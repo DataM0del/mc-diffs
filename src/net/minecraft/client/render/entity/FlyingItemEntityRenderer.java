@@ -19,7 +19,7 @@ import net.minecraft.client.render.entity.state.FlyingItemEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.FlyingItemEntity;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.math.BlockPos;
 
 @Environment(value=EnvType.CLIENT)
@@ -63,7 +63,7 @@ extends EntityRenderer<T, FlyingItemEntityRenderState> {
     @Override
     public void updateRenderState(T arg, FlyingItemEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        this.itemModelManager.updateForNonLivingEntity(arg2.itemRenderState, ((FlyingItemEntity)arg).getStack(), ModelTransformationMode.GROUND, (Entity)arg);
+        this.itemModelManager.updateForNonLivingEntity(arg2.itemRenderState, ((FlyingItemEntity)arg).getStack(), ItemDisplayContext.GROUND, (Entity)arg);
     }
 
     @Override

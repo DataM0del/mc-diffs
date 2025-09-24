@@ -24,7 +24,7 @@ import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -45,7 +45,7 @@ implements SimpleSpecialModelRenderer {
     }
 
     @Override
-    public void render(ModelTransformationMode modelTransformationMode, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
         VertexConsumer lv = this.textureId.getVertexConsumer(vertexConsumers, RenderLayer::getEntitySolid);
         this.model.setLockAndLidPitch(this.openness);
         this.model.render(matrices, lv, light, overlay);
@@ -67,7 +67,7 @@ implements SimpleSpecialModelRenderer {
         @Override
         public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
             ChestBlockModel lv = new ChestBlockModel(entityModels.getModelPart(EntityModelLayers.CHEST));
-            SpriteIdentifier lv2 = TexturedRenderLayers.createChestTextureId(this.texture);
+            SpriteIdentifier lv2 = TexturedRenderLayers.CHEST_SPRITE_MAPPER.map(this.texture);
             return new ChestModelRenderer(lv, lv2, this.openness);
         }
     }

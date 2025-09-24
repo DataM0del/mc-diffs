@@ -42,8 +42,6 @@ extends RealmsScreen {
     public static final Text TITLE = Text.translatable("mco.upload.select.world.title");
     private static final Text LOADING_ERROR_TEXT = Text.translatable("selectWorld.unable_to_load");
     static final Text WORLD_LANG = Text.translatable("selectWorld.world");
-    private static final Text HARDCORE_TEXT = Text.translatable("mco.upload.hardcore").withColor(Colors.RED);
-    private static final Text COMMANDS_TEXT = Text.translatable("selectWorld.commands");
     private static final DateFormat DATE_FORMAT = new SimpleDateFormat();
     @Nullable
     private final WorldCreationTask creationTask;
@@ -96,15 +94,15 @@ extends RealmsScreen {
     }
 
     private void upload() {
-        if (this.selectedWorld != -1 && !this.levelList.get(this.selectedWorld).isHardcore()) {
+        if (this.selectedWorld != -1) {
             LevelSummary lv = this.levelList.get(this.selectedWorld);
             this.client.setScreen(new RealmsUploadScreen(this.creationTask, this.worldId, this.slotId, this.parent, lv));
         }
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 13, Colors.WHITE);
     }
 
@@ -140,7 +138,7 @@ extends RealmsScreen {
         public void setSelected(@Nullable WorldListEntry arg) {
             super.setSelected(arg);
             RealmsSelectFileToUploadScreen.this.selectedWorld = this.children().indexOf(arg);
-            RealmsSelectFileToUploadScreen.this.uploadButton.active = RealmsSelectFileToUploadScreen.this.selectedWorld >= 0 && RealmsSelectFileToUploadScreen.this.selectedWorld < this.getEntryCount() && !RealmsSelectFileToUploadScreen.this.levelList.get(RealmsSelectFileToUploadScreen.this.selectedWorld).isHardcore();
+            RealmsSelectFileToUploadScreen.this.uploadButton.active = RealmsSelectFileToUploadScreen.this.selectedWorld >= 0 && RealmsSelectFileToUploadScreen.this.selectedWorld < this.getEntryCount();
         }
 
         @Override
@@ -165,7 +163,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             this.renderItem(context, index, x, y);
         }
 

@@ -47,7 +47,7 @@ public class BackgroundRenderer {
     private static long lastWaterFogColorUpdateTime = -1L;
     private static boolean fogEnabled = true;
 
-    public static Vector4f getFogColor(Camera camera, float tickDelta, ClientWorld world, int clampedViewDistance, float skyDarkness) {
+    public static Vector4f getFogColor(Camera camera, float tickProgress, ClientWorld world, int clampedViewDistance, float skyDarkness) {
         LivingEntity lv8;
         float w;
         float v;
@@ -96,11 +96,11 @@ public class BackgroundRenderer {
             float h;
             float x = 0.25f + 0.75f * (float)clampedViewDistance / 32.0f;
             x = 1.0f - (float)Math.pow(x, 0.25);
-            int y = world.getSkyColor(camera.getPos(), tickDelta);
+            int y = world.getSkyColor(camera.getPos(), tickProgress);
             float z = ColorHelper.getRedFloat(y);
             float aa = ColorHelper.getGreenFloat(y);
             float ab = ColorHelper.getBlueFloat(y);
-            float ac = MathHelper.clamp(MathHelper.cos(world.getSkyAngle(tickDelta) * ((float)Math.PI * 2)) * 2.0f + 0.5f, 0.0f, 1.0f);
+            float ac = MathHelper.clamp(MathHelper.cos(world.getSkyAngle(tickProgress) * ((float)Math.PI * 2)) * 2.0f + 0.5f, 0.0f, 1.0f);
             BiomeAccess lv3 = world.getBiomeAccess();
             Vec3d lv4 = camera.getPos().subtract(2.0, 2.0, 2.0).multiply(0.25);
             Vec3d lv5 = CubicSampler.sampleColor(lv4, (i, j, k) -> world.getDimensionEffects().adjustFogColor(Vec3d.unpackRgb(lv3.getBiomeForNoiseGen(i, j, k).value().getFogColor()), ac));
@@ -108,14 +108,14 @@ public class BackgroundRenderer {
             v = (float)lv5.getY();
             w = (float)lv5.getZ();
             if (clampedViewDistance >= 4) {
-                h = MathHelper.sin(world.getSkyAngleRadians(tickDelta)) > 0.0f ? -1.0f : 1.0f;
+                h = MathHelper.sin(world.getSkyAngleRadians(tickProgress)) > 0.0f ? -1.0f : 1.0f;
                 Vector3f vector3f = new Vector3f(h, 0.0f, 0.0f);
                 s = camera.getHorizontalPlane().dot(vector3f);
                 if (s < 0.0f) {
                     s = 0.0f;
                 }
-                if (s > 0.0f && world.getDimensionEffects().isSunRisingOrSetting(world.getSkyAngle(tickDelta))) {
-                    int ad = world.getDimensionEffects().getSkyColor(world.getSkyAngle(tickDelta));
+                if (s > 0.0f && world.getDimensionEffects().isSunRisingOrSetting(world.getSkyAngle(tickProgress))) {
+                    int ad = world.getDimensionEffects().getSkyColor(world.getSkyAngle(tickProgress));
                     u = u * (1.0f - (s *= ColorHelper.getAlphaFloat(ad))) + ColorHelper.getRedFloat(ad) * s;
                     v = v * (1.0f - s) + ColorHelper.getGreenFloat(ad) * s;
                     w = w * (1.0f - s) + ColorHelper.getBlueFloat(ad) * s;
@@ -124,7 +124,7 @@ public class BackgroundRenderer {
             u += (z - u) * x;
             v += (aa - v) * x;
             w += (ab - w) * x;
-            h = world.getRainGradient(tickDelta);
+            h = world.getRainGradient(tickProgress);
             if (h > 0.0f) {
                 float r2 = 1.0f - h * 0.5f;
                 s = 1.0f - h * 0.4f;
@@ -132,7 +132,7 @@ public class BackgroundRenderer {
                 v *= r2;
                 w *= s;
             }
-            if ((r = world.getThunderGradient(tickDelta)) > 0.0f) {
+            if ((r = world.getThunderGradient(tickProgress)) > 0.0f) {
                 s = 1.0f - r * 0.5f;
                 u *= s;
                 v *= s;
@@ -141,10 +141,10 @@ public class BackgroundRenderer {
             lastWaterFogColorUpdateTime = -1L;
         }
         float x = ((float)camera.getPos().y - (float)world.getBottomY()) * world.getLevelProperties().getHorizonShadingRatio();
-        StatusEffectFogModifier lv6 = BackgroundRenderer.getFogModifier(lv2, tickDelta);
+        StatusEffectFogModifier lv6 = BackgroundRenderer.getFogModifier(lv2, tickProgress);
         if (lv6 != null) {
             LivingEntity lv7 = (LivingEntity)lv2;
-            x = lv6.applyColorModifier(lv7, lv7.getStatusEffect(lv6.getStatusEffect()), x, tickDelta);
+            x = lv6.applyColorModifier(lv7, lv7.getStatusEffect(lv6.getStatusEffect()), x, tickProgress);
         }
         if (x < 1.0f && lv != CameraSubmersionType.LAVA && lv != CameraSubmersionType.POWDER_SNOW) {
             if (x < 0.0f) {
@@ -160,7 +160,7 @@ public class BackgroundRenderer {
             v = v * (1.0f - skyDarkness) + v * 0.6f * skyDarkness;
             w = w * (1.0f - skyDarkness) + w * 0.6f * skyDarkness;
         }
-        float z = lv == CameraSubmersionType.WATER ? (lv2 instanceof ClientPlayerEntity ? ((ClientPlayerEntity)lv2).getUnderwaterVisibility() : 1.0f) : (lv2 instanceof LivingEntity && (lv8 = (LivingEntity)lv2).hasStatusEffect(StatusEffects.NIGHT_VISION) && !lv8.hasStatusEffect(StatusEffects.DARKNESS) ? GameRenderer.getNightVisionStrength(lv8, tickDelta) : 0.0f);
+        float z = lv == CameraSubmersionType.WATER ? (lv2 instanceof ClientPlayerEntity ? ((ClientPlayerEntity)lv2).getUnderwaterVisibility() : 1.0f) : (lv2 instanceof LivingEntity && (lv8 = (LivingEntity)lv2).hasStatusEffect(StatusEffects.NIGHT_VISION) && !lv8.hasStatusEffect(StatusEffects.DARKNESS) ? GameRenderer.getNightVisionStrength(lv8, tickProgress) : 0.0f);
         if (u != 0.0f && v != 0.0f && w != 0.0f) {
             float aa = Math.min(1.0f / u, Math.min(1.0f / v, 1.0f / w));
             u = u * (1.0f - z) + u * aa * z;
@@ -176,22 +176,22 @@ public class BackgroundRenderer {
     }
 
     @Nullable
-    private static StatusEffectFogModifier getFogModifier(Entity entity, float tickDelta) {
+    private static StatusEffectFogModifier getFogModifier(Entity entity, float tickProgress) {
         if (entity instanceof LivingEntity) {
             LivingEntity lv = (LivingEntity)entity;
-            return FOG_MODIFIERS.stream().filter(modifier -> modifier.shouldApply(lv, tickDelta)).findFirst().orElse(null);
+            return FOG_MODIFIERS.stream().filter(modifier -> modifier.shouldApply(lv, tickProgress)).findFirst().orElse(null);
         }
         return null;
     }
 
-    public static Fog applyFog(Camera camera, FogType fogType, Vector4f color, float viewDistance, boolean thickenFog, float tickDelta) {
+    public static Fog applyFog(Camera camera, FogType fogType, Vector4f color, float viewDistance, boolean thickenFog, float tickProgress) {
         if (!fogEnabled) {
             return Fog.DUMMY;
         }
         CameraSubmersionType lv = camera.getSubmersionType();
         Entity lv2 = camera.getFocusedEntity();
         FogData lv3 = new FogData(fogType);
-        StatusEffectFogModifier lv4 = BackgroundRenderer.getFogModifier(lv2, tickDelta);
+        StatusEffectFogModifier lv4 = BackgroundRenderer.getFogModifier(lv2, tickProgress);
         if (lv == CameraSubmersionType.LAVA) {
             if (lv2.isSpectator()) {
                 lv3.fogStart = -8.0f;
@@ -215,7 +215,7 @@ public class BackgroundRenderer {
             LivingEntity lv5 = (LivingEntity)lv2;
             StatusEffectInstance lv6 = lv5.getStatusEffect(lv4.getStatusEffect());
             if (lv6 != null) {
-                lv4.applyStartEndModifier(lv3, lv5, lv6, viewDistance, tickDelta);
+                lv4.applyStartEndModifier(lv3, lv5, lv6, viewDistance, tickProgress);
             }
         } else if (lv == CameraSubmersionType.WATER) {
             lv3.fogStart = -8.0f;
@@ -254,11 +254,11 @@ public class BackgroundRenderer {
 
         public void applyStartEndModifier(FogData var1, LivingEntity var2, StatusEffectInstance var3, float var4, float var5);
 
-        default public boolean shouldApply(LivingEntity entity, float tickDelta) {
+        default public boolean shouldApply(LivingEntity entity, float tickProgress) {
             return entity.hasStatusEffect(this.getStatusEffect());
         }
 
-        default public float applyColorModifier(LivingEntity entity, StatusEffectInstance effect, float defaultModifier, float tickDelta) {
+        default public float applyColorModifier(LivingEntity entity, StatusEffectInstance effect, float defaultModifier, float tickProgress) {
             StatusEffectInstance lv = entity.getStatusEffect(this.getStatusEffect());
             if (lv != null) {
                 defaultModifier = lv.isDurationBelow(19) ? 1.0f - (float)lv.getDuration() / 20.0f : 0.0f;
@@ -298,7 +298,7 @@ public class BackgroundRenderer {
         }
 
         @Override
-        public void applyStartEndModifier(FogData fogData, LivingEntity entity, StatusEffectInstance effect, float viewDistance, float tickDelta) {
+        public void applyStartEndModifier(FogData fogData, LivingEntity entity, StatusEffectInstance effect, float viewDistance, float tickProgress) {
             float h;
             float f = h = effect.isInfinite() ? 5.0f : MathHelper.lerp(Math.min(1.0f, (float)effect.getDuration() / 20.0f), viewDistance, 5.0f);
             if (fogData.fogType == FogType.FOG_SKY) {
@@ -323,8 +323,8 @@ public class BackgroundRenderer {
         }
 
         @Override
-        public void applyStartEndModifier(FogData fogData, LivingEntity entity, StatusEffectInstance effect, float viewDistance, float tickDelta) {
-            float h = MathHelper.lerp(effect.getFadeFactor(entity, tickDelta), viewDistance, 15.0f);
+        public void applyStartEndModifier(FogData fogData, LivingEntity entity, StatusEffectInstance effect, float viewDistance, float tickProgress) {
+            float h = MathHelper.lerp(effect.getFadeFactor(entity, tickProgress), viewDistance, 15.0f);
             fogData.fogStart = switch (fogData.fogType.ordinal()) {
                 default -> throw new MatchException(null, null);
                 case 0 -> 0.0f;
@@ -334,8 +334,8 @@ public class BackgroundRenderer {
         }
 
         @Override
-        public float applyColorModifier(LivingEntity entity, StatusEffectInstance effect, float defaultModifier, float tickDelta) {
-            return 1.0f - effect.getFadeFactor(entity, tickDelta);
+        public float applyColorModifier(LivingEntity entity, StatusEffectInstance effect, float defaultModifier, float tickProgress) {
+            return 1.0f - effect.getFadeFactor(entity, tickProgress);
         }
     }
 }

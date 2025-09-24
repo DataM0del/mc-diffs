@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.data.loottable.LootTableGenerator;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.passive.FrogVariant;
@@ -26,16 +27,17 @@ import net.minecraft.loot.entry.AlternativeEntry;
 import net.minecraft.loot.entry.LootPoolEntry;
 import net.minecraft.loot.entry.LootTableEntry;
 import net.minecraft.predicate.NumberRange;
+import net.minecraft.predicate.component.ComponentMapPredicate;
+import net.minecraft.predicate.component.ComponentPredicateTypes;
+import net.minecraft.predicate.component.ComponentsPredicate;
 import net.minecraft.predicate.entity.DamageSourcePredicate;
 import net.minecraft.predicate.entity.EntityEquipmentPredicate;
 import net.minecraft.predicate.entity.EntityFlagsPredicate;
 import net.minecraft.predicate.entity.EntityPredicate;
-import net.minecraft.predicate.entity.EntitySubPredicateTypes;
 import net.minecraft.predicate.entity.SheepPredicate;
 import net.minecraft.predicate.item.EnchantmentPredicate;
 import net.minecraft.predicate.item.EnchantmentsPredicate;
 import net.minecraft.predicate.item.ItemPredicate;
-import net.minecraft.predicate.item.ItemSubPredicateTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
@@ -54,7 +56,7 @@ implements LootTableGenerator {
 
     protected final AnyOfLootCondition.Builder createSmeltLootCondition() {
         RegistryEntryLookup lv = this.registries.getOrThrow(RegistryKeys.ENCHANTMENT);
-        return AnyOfLootCondition.builder(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().flags(EntityFlagsPredicate.Builder.create().onFire(true))), EntityPropertiesLootCondition.builder(LootContext.EntityTarget.DIRECT_ATTACKER, EntityPredicate.Builder.create().equipment(EntityEquipmentPredicate.Builder.create().mainhand(ItemPredicate.Builder.create().subPredicate(ItemSubPredicateTypes.ENCHANTMENTS, EnchantmentsPredicate.enchantments(List.of(new EnchantmentPredicate(lv.getOrThrow(EnchantmentTags.SMELTS_LOOT), NumberRange.IntRange.ANY))))))));
+        return AnyOfLootCondition.builder(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().flags(EntityFlagsPredicate.Builder.create().onFire(true))), EntityPropertiesLootCondition.builder(LootContext.EntityTarget.DIRECT_ATTACKER, EntityPredicate.Builder.create().equipment(EntityEquipmentPredicate.Builder.create().mainhand(ItemPredicate.Builder.create().components(ComponentsPredicate.Builder.create().partial(ComponentPredicateTypes.ENCHANTMENTS, EnchantmentsPredicate.enchantments(List.of(new EnchantmentPredicate(lv.getOrThrow(EnchantmentTags.SMELTS_LOOT), NumberRange.IntRange.ANY)))).build())))));
     }
 
     protected EntityLootTableGenerator(FeatureSet requiredFeatures, RegistryWrapper.WrapperLookup registries) {
@@ -70,7 +72,7 @@ implements LootTableGenerator {
     public static LootPool.Builder createForSheep(Map<DyeColor, RegistryKey<LootTable>> colorLootTables) {
         AlternativeEntry.Builder lv = AlternativeEntry.builder(new LootPoolEntry.Builder[0]);
         for (Map.Entry<DyeColor, RegistryKey<LootTable>> entry : colorLootTables.entrySet()) {
-            lv = lv.alternatively((LootPoolEntry.Builder<?>)LootTableEntry.builder(entry.getValue()).conditionally(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().typeSpecific(SheepPredicate.unsheared(entry.getKey())))));
+            lv = lv.alternatively((LootPoolEntry.Builder<?>)LootTableEntry.builder(entry.getValue()).conditionally(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().components(ComponentsPredicate.Builder.create().exact(ComponentMapPredicate.of(DataComponentTypes.SHEEP_COLOR, entry.getKey())).build()).typeSpecific(SheepPredicate.unsheared()))));
         }
         return LootPool.builder().with(lv);
     }
@@ -103,7 +105,7 @@ implements LootTableGenerator {
             } else {
                 Map<RegistryKey<LootTable>, LootTable.Builder> map = this.lootTables.remove(lv);
                 if (map != null) {
-                    throw new IllegalStateException(String.format(Locale.ROOT, "Weird loottables '%s' for '%s', not a LivingEntity so should not have loot", map.keySet().stream().map(arg -> arg.getValue().toString()).collect(Collectors.joining(",")), entityType.registryKey().getValue()));
+                    throw new IllegalStateException(String.format(Locale.ROOT, "Weird loottables '%s' for '%s', not a LivingEntity so should not have loot", map.keySet().stream().map(key -> key.getValue().toString()).collect(Collectors.joining(",")), entityType.registryKey().getValue()));
                 }
             }
         });
@@ -112,12 +114,12 @@ implements LootTableGenerator {
         }
     }
 
-    protected LootCondition.Builder killedByFrog(RegistryEntryLookup<EntityType<?>> registryLookup) {
-        return DamageSourcePropertiesLootCondition.builder(DamageSourcePredicate.Builder.create().sourceEntity(EntityPredicate.Builder.create().type(registryLookup, EntityType.FROG)));
+    protected LootCondition.Builder killedByFrog(RegistryEntryLookup<EntityType<?>> entityTypeLookup) {
+        return DamageSourcePropertiesLootCondition.builder(DamageSourcePredicate.Builder.create().sourceEntity(EntityPredicate.Builder.create().type(entityTypeLookup, EntityType.FROG)));
     }
 
-    protected LootCondition.Builder killedByFrog(RegistryEntryLookup<EntityType<?>> registryLookup, RegistryKey<FrogVariant> frogVariant) {
-        return DamageSourcePropertiesLootCondition.builder(DamageSourcePredicate.Builder.create().sourceEntity(EntityPredicate.Builder.create().type(registryLookup, EntityType.FROG).typeSpecific(EntitySubPredicateTypes.frogVariant(Registries.FROG_VARIANT.getOrThrow(frogVariant)))));
+    protected LootCondition.Builder killedByFrog(RegistryEntryLookup<EntityType<?>> entityTypeLookup, RegistryEntryLookup<FrogVariant> frogVariantLookup, RegistryKey<FrogVariant> frogVariant) {
+        return DamageSourcePropertiesLootCondition.builder(DamageSourcePredicate.Builder.create().sourceEntity(EntityPredicate.Builder.create().type(entityTypeLookup, EntityType.FROG).components(ComponentsPredicate.Builder.create().exact(ComponentMapPredicate.of(DataComponentTypes.FROG_VARIANT, frogVariantLookup.getOrThrow(frogVariant))).build())));
     }
 
     protected void register(EntityType<?> entityType, LootTable.Builder lootTable) {

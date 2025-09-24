@@ -12,7 +12,6 @@ import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.decoration.LeashKnotEntity;
 import net.minecraft.entity.passive.LlamaEntity;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
 
 public class FormCaravanGoal
 extends Goal {
@@ -34,7 +33,7 @@ extends Goal {
         if (this.llama.isLeashed() || this.llama.isFollowing()) {
             return false;
         }
-        List<Entity> list = ((World)this.llama.getWorld()).getOtherEntities(this.llama, this.llama.getBoundingBox().expand(9.0, 4.0, 9.0), entity -> {
+        List<Entity> list = this.llama.getWorld().getOtherEntities(this.llama, this.llama.getBoundingBox().expand(9.0, 4.0, 9.0), entity -> {
             EntityType<?> lv = entity.getType();
             return lv == EntityType.LLAMA || lv == EntityType.TRADER_LLAMA;
         });

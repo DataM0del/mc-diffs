@@ -32,7 +32,7 @@ extends ButtonWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Text lv = this.isSelected() ? this.hoverText : this.text;
         context.drawTextWithShadow(this.textRenderer, lv, this.getX(), this.getY(), 0xFFFFFF | MathHelper.ceil(this.alpha * 255.0f) << 24);
     }

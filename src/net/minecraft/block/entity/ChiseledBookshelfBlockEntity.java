@@ -12,6 +12,7 @@ import net.minecraft.block.ChiseledBookshelfBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.entity.player.PlayerEntity;
@@ -32,6 +33,7 @@ extends BlockEntity
 implements Inventory {
     public static final int MAX_BOOKS = 6;
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final int DEFAULT_LAST_INTERACTED_SLOT = -1;
     private final DefaultedList<ItemStack> inventory = DefaultedList.ofSize(6, ItemStack.EMPTY);
     private int lastInteractedSlot = -1;
 
@@ -60,7 +62,7 @@ implements Inventory {
         super.readNbt(nbt, registries);
         this.inventory.clear();
         Inventories.readNbt(nbt, this.inventory, registries);
-        this.lastInteractedSlot = nbt.getInt("last_interacted_slot");
+        this.lastInteractedSlot = nbt.getInt("last_interacted_slot", -1);
     }
 
     @Override
@@ -149,7 +151,7 @@ implements Inventory {
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         components.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).copyTo(this.inventory);
     }

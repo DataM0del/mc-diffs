@@ -22,6 +22,7 @@ import net.minecraft.client.render.entity.model.BookModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class LecternBlockEntityRenderer
@@ -33,7 +34,7 @@ implements BlockEntityRenderer<LecternBlockEntity> {
     }
 
     @Override
-    public void render(LecternBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(LecternBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         BlockState lv = arg.getCachedState();
         if (!lv.get(LecternBlock.HAS_BOOK).booleanValue()) {
             return;

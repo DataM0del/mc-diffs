@@ -10,14 +10,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.datafixer.DataFixTypes;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.ScoreboardDisplayS2CPacket;
 import net.minecraft.network.packet.s2c.play.ScoreboardObjectiveUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ScoreboardScoreResetS2CPacket;
 import net.minecraft.network.packet.s2c.play.ScoreboardScoreUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.TeamS2CPacket;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
@@ -28,11 +26,15 @@ import net.minecraft.scoreboard.ScoreboardState;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import org.jetbrains.annotations.Nullable;
 
 public class ServerScoreboard
 extends Scoreboard {
+    public static final PersistentStateType<ScoreboardState> STATE_TYPE = new PersistentStateType<ScoreboardState>("scoreboard", context -> context.getWorldOrThrow().getScoreboard().createState(), context -> {
+        ServerScoreboard lv = context.getWorldOrThrow().getScoreboard();
+        return ScoreboardState.Packed.CODEC.xmap(lv::unpackState, ScoreboardState::pack);
+    }, DataFixTypes.SAVED_DATA_SCOREBOARD);
     private final MinecraftServer server;
     private final Set<ScoreboardObjective> syncableObjectives = Sets.newHashSet();
     private final List<Runnable> updateListeners = Lists.newArrayList();
@@ -217,18 +219,16 @@ extends Scoreboard {
         return i;
     }
 
-    public PersistentState.Type<ScoreboardState> getPersistentStateType() {
-        return new PersistentState.Type<ScoreboardState>(this::createState, this::stateFromNbt, DataFixTypes.SAVED_DATA_SCOREBOARD);
-    }
-
     private ScoreboardState createState() {
         ScoreboardState lv = new ScoreboardState(this);
         this.addUpdateListener(lv::markDirty);
         return lv;
     }
 
-    private ScoreboardState stateFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        return this.createState().readNbt(nbt, registries);
+    private ScoreboardState unpackState(ScoreboardState.Packed packedState) {
+        ScoreboardState lv = this.createState();
+        lv.unpack(packedState);
+        return lv;
     }
 
     public static enum UpdateMode {

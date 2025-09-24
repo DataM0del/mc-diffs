@@ -25,8 +25,8 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.ComponentMap;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,14 +46,14 @@ implements SpecialModelRenderer<ComponentMap> {
     }
 
     @Override
-    public void render(@Nullable ComponentMap arg, ModelTransformationMode arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
+    public void render(@Nullable ComponentMap arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
         BannerPatternsComponent lv = arg != null ? arg.getOrDefault(DataComponentTypes.BANNER_PATTERNS, BannerPatternsComponent.DEFAULT) : BannerPatternsComponent.DEFAULT;
         DyeColor lv2 = arg != null ? arg.get(DataComponentTypes.BASE_COLOR) : null;
         boolean bl2 = !lv.layers().isEmpty() || lv2 != null;
         arg3.push();
         arg3.scale(1.0f, -1.0f, -1.0f);
         SpriteIdentifier lv3 = bl2 ? ModelBaker.SHIELD_BASE : ModelBaker.SHIELD_BASE_NO_PATTERN;
-        VertexConsumer lv4 = lv3.getSprite().getTextureSpecificVertexConsumer(ItemRenderer.getItemGlintConsumer(arg4, this.model.getLayer(lv3.getAtlasId()), arg2 == ModelTransformationMode.GUI, bl));
+        VertexConsumer lv4 = lv3.getSprite().getTextureSpecificVertexConsumer(ItemRenderer.getItemGlintConsumer(arg4, this.model.getLayer(lv3.getAtlasId()), arg2 == ItemDisplayContext.GUI, bl));
         this.model.getHandle().render(arg3, lv4, i, j);
         if (bl2) {
             BannerBlockEntityRenderer.renderCanvas(arg3, arg4, i, j, this.model.getPlate(), lv3, false, Objects.requireNonNullElse(lv2, DyeColor.WHITE), lv, bl, false);

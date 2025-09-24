@@ -19,6 +19,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 @Environment(value=EnvType.CLIENT)
@@ -31,7 +32,7 @@ implements BlockEntityRenderer<MobSpawnerBlockEntity> {
     }
 
     @Override
-    public void render(MobSpawnerBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(MobSpawnerBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         World lv = arg.getWorld();
         if (lv == null) {
             return;
@@ -43,7 +44,7 @@ implements BlockEntityRenderer<MobSpawnerBlockEntity> {
         }
     }
 
-    public static void render(float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, Entity entity, EntityRenderDispatcher entityRenderDispatcher, double lastRotation, double rotation) {
+    public static void render(float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, Entity entity, EntityRenderDispatcher entityRenderDispatcher, double lastRotation, double rotation) {
         matrices.push();
         matrices.translate(0.5f, 0.0f, 0.5f);
         float g = 0.53125f;
@@ -52,11 +53,11 @@ implements BlockEntityRenderer<MobSpawnerBlockEntity> {
             g /= h;
         }
         matrices.translate(0.0f, 0.4f, 0.0f);
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)MathHelper.lerp((double)tickDelta, lastRotation, rotation) * 10.0f));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)MathHelper.lerp((double)tickProgress, lastRotation, rotation) * 10.0f));
         matrices.translate(0.0f, -0.2f, 0.0f);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-30.0f));
         matrices.scale(g, g, g);
-        entityRenderDispatcher.render(entity, 0.0, 0.0, 0.0, tickDelta, matrices, vertexConsumers, light);
+        entityRenderDispatcher.render(entity, 0.0, 0.0, 0.0, tickProgress, matrices, vertexConsumers, light);
         matrices.pop();
     }
 }

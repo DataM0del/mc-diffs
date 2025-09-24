@@ -52,7 +52,7 @@ extends EntityModel<LivingEntityRenderState> {
             g = MathHelper.cos(f) * 9.0f;
             h = -2.0f + MathHelper.cos((float)(i * 2) * 0.25f);
             j = MathHelper.sin(f) * 9.0f;
-            lv2.addChild(BlazeEntityModel.getRodName(i), lv3, ModelTransform.pivot(g, h, j));
+            lv2.addChild(BlazeEntityModel.getRodName(i), lv3, ModelTransform.origin(g, h, j));
             f += 1.5707964f;
         }
         f = 0.7853982f;
@@ -60,7 +60,7 @@ extends EntityModel<LivingEntityRenderState> {
             g = MathHelper.cos(f) * 7.0f;
             h = 2.0f + MathHelper.cos((float)(i * 2) * 0.25f);
             j = MathHelper.sin(f) * 7.0f;
-            lv2.addChild(BlazeEntityModel.getRodName(i), lv3, ModelTransform.pivot(g, h, j));
+            lv2.addChild(BlazeEntityModel.getRodName(i), lv3, ModelTransform.origin(g, h, j));
             f += 1.5707964f;
         }
         f = 0.47123894f;
@@ -68,7 +68,7 @@ extends EntityModel<LivingEntityRenderState> {
             g = MathHelper.cos(f) * 5.0f;
             h = 11.0f + MathHelper.cos((float)i * 1.5f * 0.5f);
             j = MathHelper.sin(f) * 5.0f;
-            lv2.addChild(BlazeEntityModel.getRodName(i), lv3, ModelTransform.pivot(g, h, j));
+            lv2.addChild(BlazeEntityModel.getRodName(i), lv3, ModelTransform.origin(g, h, j));
             f += 1.5707964f;
         }
         return TexturedModelData.of(lv, 64, 32);
@@ -80,26 +80,26 @@ extends EntityModel<LivingEntityRenderState> {
         super.setAngles(arg);
         float f = arg.age * (float)Math.PI * -0.1f;
         for (i = 0; i < 4; ++i) {
-            this.rods[i].pivotY = -2.0f + MathHelper.cos(((float)(i * 2) + arg.age) * 0.25f);
-            this.rods[i].pivotX = MathHelper.cos(f) * 9.0f;
-            this.rods[i].pivotZ = MathHelper.sin(f) * 9.0f;
+            this.rods[i].originY = -2.0f + MathHelper.cos(((float)(i * 2) + arg.age) * 0.25f);
+            this.rods[i].originX = MathHelper.cos(f) * 9.0f;
+            this.rods[i].originZ = MathHelper.sin(f) * 9.0f;
             f += 1.5707964f;
         }
         f = 0.7853982f + arg.age * (float)Math.PI * 0.03f;
         for (i = 4; i < 8; ++i) {
-            this.rods[i].pivotY = 2.0f + MathHelper.cos(((float)(i * 2) + arg.age) * 0.25f);
-            this.rods[i].pivotX = MathHelper.cos(f) * 7.0f;
-            this.rods[i].pivotZ = MathHelper.sin(f) * 7.0f;
+            this.rods[i].originY = 2.0f + MathHelper.cos(((float)(i * 2) + arg.age) * 0.25f);
+            this.rods[i].originX = MathHelper.cos(f) * 7.0f;
+            this.rods[i].originZ = MathHelper.sin(f) * 7.0f;
             f += 1.5707964f;
         }
         f = 0.47123894f + arg.age * (float)Math.PI * -0.05f;
         for (i = 8; i < 12; ++i) {
-            this.rods[i].pivotY = 11.0f + MathHelper.cos(((float)i * 1.5f + arg.age) * 0.5f);
-            this.rods[i].pivotX = MathHelper.cos(f) * 5.0f;
-            this.rods[i].pivotZ = MathHelper.sin(f) * 5.0f;
+            this.rods[i].originY = 11.0f + MathHelper.cos(((float)i * 1.5f + arg.age) * 0.5f);
+            this.rods[i].originX = MathHelper.cos(f) * 5.0f;
+            this.rods[i].originZ = MathHelper.sin(f) * 5.0f;
             f += 1.5707964f;
         }
-        this.head.yaw = arg.yawDegrees * ((float)Math.PI / 180);
+        this.head.yaw = arg.relativeHeadYaw * ((float)Math.PI / 180);
         this.head.pitch = arg.pitch * ((float)Math.PI / 180);
     }
 }

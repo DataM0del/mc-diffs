@@ -36,7 +36,7 @@ extends Block {
     public static final MapCodec<StonecutterBlock> CODEC = StonecutterBlock.createCodec(StonecutterBlock::new);
     private static final Text TITLE = Text.translatable("container.stonecutter");
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 9.0, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 9.0);
 
     public MapCodec<StonecutterBlock> getCodec() {
         return CODEC;

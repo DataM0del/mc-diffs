@@ -11,12 +11,14 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.AgeableMobEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.feature.SaddleFeatureRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.StriderEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.StriderEntityRenderState;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.passive.StriderEntity;
 import net.minecraft.util.Identifier;
 
@@ -27,9 +29,9 @@ extends AgeableMobEntityRenderer<StriderEntity, StriderEntityRenderState, Stride
     private static final Identifier COLD_TEXTURE = Identifier.ofVanilla("textures/entity/strider/strider_cold.png");
     private static final float BABY_SHADOW_RADIUS_SCALE = 0.5f;
 
-    public StriderEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, new StriderEntityModel(arg.getPart(EntityModelLayers.STRIDER)), new StriderEntityModel(arg.getPart(EntityModelLayers.STRIDER_BABY)), 0.5f);
-        this.addFeature(new SaddleFeatureRenderer<StriderEntityRenderState, StriderEntityModel>(this, new StriderEntityModel(arg.getPart(EntityModelLayers.STRIDER_SADDLE)), new StriderEntityModel(arg.getPart(EntityModelLayers.STRIDER_BABY_SADDLE)), Identifier.ofVanilla("textures/entity/strider/strider_saddle.png")));
+    public StriderEntityRenderer(EntityRendererFactory.Context arg2) {
+        super(arg2, new StriderEntityModel(arg2.getPart(EntityModelLayers.STRIDER)), new StriderEntityModel(arg2.getPart(EntityModelLayers.STRIDER_BABY)), 0.5f);
+        this.addFeature(new SaddleFeatureRenderer<StriderEntityRenderState, StriderEntityModel, StriderEntityModel>(this, arg2.getEquipmentRenderer(), EquipmentModel.LayerType.STRIDER_SADDLE, arg -> arg.saddleStack, new StriderEntityModel(arg2.getPart(EntityModelLayers.STRIDER_SADDLE)), new StriderEntityModel(arg2.getPart(EntityModelLayers.STRIDER_BABY_SADDLE))));
     }
 
     @Override
@@ -54,7 +56,7 @@ extends AgeableMobEntityRenderer<StriderEntity, StriderEntityRenderState, Stride
     @Override
     public void updateRenderState(StriderEntity arg, StriderEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.saddled = arg.isSaddled();
+        arg2.saddleStack = arg.getEquippedStack(EquipmentSlot.SADDLE).copy();
         arg2.cold = arg.isCold();
         arg2.hasPassengers = arg.hasPassengers();
     }

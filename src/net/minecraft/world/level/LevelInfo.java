@@ -29,7 +29,7 @@ public final class LevelInfo {
     }
 
     public static LevelInfo fromDynamic(Dynamic<?> dynamic, DataConfiguration dataConfiguration) {
-        GameMode lv = GameMode.byId(dynamic.get("GameType").asInt(0));
+        GameMode lv = GameMode.byIndex(dynamic.get("GameType").asInt(0));
         return new LevelInfo(dynamic.get("LevelName").asString(""), lv, dynamic.get("hardcore").asBoolean(false), dynamic.get("Difficulty").asNumber().map(difficulty -> Difficulty.byId(difficulty.byteValue())).result().orElse(Difficulty.NORMAL), dynamic.get("allowCommands").asBoolean(lv == GameMode.CREATIVE), new GameRules(dataConfiguration.enabledFeatures(), dynamic.get("GameRules")), dataConfiguration);
     }
 

@@ -17,7 +17,7 @@ import net.minecraft.util.shape.VoxelShape;
 public class TwistingVinesBlock
 extends AbstractPlantStemBlock {
     public static final MapCodec<TwistingVinesBlock> CODEC = TwistingVinesBlock.createCodec(TwistingVinesBlock::new);
-    public static final VoxelShape SHAPE = Block.createCuboidShape(4.0, 0.0, 4.0, 12.0, 15.0, 12.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(8.0, 0.0, 15.0);
 
     public MapCodec<TwistingVinesBlock> getCodec() {
         return CODEC;

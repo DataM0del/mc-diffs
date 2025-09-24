@@ -40,12 +40,12 @@ extends PathAwareEntity {
         return 1 + this.random.nextInt(3);
     }
 
-    protected void tickWaterBreathingAir(int air) {
-        if (this.isAlive() && !this.isInsideWaterOrBubbleColumn()) {
+    protected void tickWaterBreathingAir(ServerWorld world, int air) {
+        if (this.isAlive() && !this.isTouchingWater()) {
             this.setAir(air - 1);
             if (this.getAir() == -20) {
                 this.setAir(0);
-                this.serverDamage(this.getDamageSources().drown(), 2.0f);
+                this.damage(world, this.getDamageSources().drown(), 2.0f);
             }
         } else {
             this.setAir(300);
@@ -56,7 +56,11 @@ extends PathAwareEntity {
     public void baseTick() {
         int i = this.getAir();
         super.baseTick();
-        this.tickWaterBreathingAir(i);
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            this.tickWaterBreathingAir(lv, i);
+        }
     }
 
     @Override

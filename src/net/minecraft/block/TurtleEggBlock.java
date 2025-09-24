@@ -40,13 +40,13 @@ import org.jetbrains.annotations.Nullable;
 public class TurtleEggBlock
 extends Block {
     public static final MapCodec<TurtleEggBlock> CODEC = TurtleEggBlock.createCodec(TurtleEggBlock::new);
+    public static final IntProperty HATCH = Properties.HATCH;
+    public static final IntProperty EGGS = Properties.EGGS;
     public static final int field_31272 = 2;
     public static final int field_31273 = 1;
     public static final int field_31274 = 4;
-    private static final VoxelShape SMALL_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 12.0, 7.0, 12.0);
-    private static final VoxelShape LARGE_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 7.0, 15.0);
-    public static final IntProperty HATCH = Properties.HATCH;
-    public static final IntProperty EGGS = Properties.EGGS;
+    private static final VoxelShape SINGLE_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 12.0, 7.0, 12.0);
+    private static final VoxelShape MULTIPLE_SHAPE = Block.createColumnShape(14.0, 0.0, 7.0);
 
     public MapCodec<TurtleEggBlock> getCodec() {
         return CODEC;
@@ -66,7 +66,7 @@ extends Block {
     }
 
     @Override
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         if (!(entity instanceof ZombieEntity)) {
             this.tryBreakEgg(world, state, pos, entity, 3);
         }
@@ -166,10 +166,7 @@ extends Block {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (state.get(EGGS) > 1) {
-            return LARGE_SHAPE;
-        }
-        return SMALL_SHAPE;
+        return state.get(EGGS) == 1 ? SINGLE_SHAPE : MULTIPLE_SHAPE;
     }
 
     @Override

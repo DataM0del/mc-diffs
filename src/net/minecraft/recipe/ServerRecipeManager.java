@@ -67,7 +67,7 @@ implements RecipeManager {
         Optional<Object> optional;
         if (recipe instanceof SmithingRecipe) {
             SmithingRecipe lv = (SmithingRecipe)recipe;
-            optional = lv.base();
+            optional = Optional.of(lv.base());
         } else {
             optional = Optional.empty();
         }

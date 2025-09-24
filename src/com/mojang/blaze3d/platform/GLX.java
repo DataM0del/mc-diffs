@@ -9,7 +9,6 @@ package com.mojang.blaze3d.platform;
 
 import com.google.common.base.Joiner;
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
@@ -19,22 +18,14 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.GlDebug;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.Window;
-import net.minecraft.util.Colors;
 import net.minecraft.util.annotation.DeobfuscateClass;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.Version;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWErrorCallbackI;
 import org.lwjgl.glfw.GLFWVidMode;
-import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 import oshi.SystemInfo;
@@ -44,15 +35,8 @@ import oshi.hardware.CentralProcessor;
 @DeobfuscateClass
 public class GLX {
     private static final Logger LOGGER = LogUtils.getLogger();
+    @Nullable
     private static String cpuInfo;
-
-    public static String getOpenGLVersionString() {
-        RenderSystem.assertOnRenderThread();
-        if (GLFW.glfwGetCurrentContext() == 0L) {
-            return "NO CONTEXT";
-        }
-        return GlStateManager._getString(GL11.GL_RENDERER) + " GL version " + GlStateManager._getString(GL11.GL_VERSION) + ", " + GlStateManager._getString(GL11.GL_VENDOR);
-    }
 
     public static int _getRefreshRate(Window window) {
         RenderSystem.assertOnRenderThread();
@@ -101,62 +85,17 @@ public class GLX {
         return GLFW.glfwWindowShouldClose(window.getHandle());
     }
 
-    public static void _init(int debugVerbosity, boolean debugSync) {
-        try {
-            CentralProcessor centralProcessor = new SystemInfo().getHardware().getProcessor();
-            cpuInfo = String.format(Locale.ROOT, "%dx %s", centralProcessor.getLogicalProcessorCount(), centralProcessor.getProcessorIdentifier().getName()).replaceAll("\\s+", " ");
-        } catch (Throwable throwable) {
-            // empty catch block
-        }
-        GlDebug.enableDebug(debugVerbosity, debugSync);
-    }
-
     public static String _getCpuInfo() {
-        return cpuInfo == null ? "<unknown>" : cpuInfo;
-    }
-
-    public static void _renderCrosshair(int size, boolean drawX, boolean drawY, boolean drawZ) {
-        if (!(drawX || drawY || drawZ)) {
-            return;
+        if (cpuInfo == null) {
+            cpuInfo = "<unknown>";
+            try {
+                CentralProcessor centralProcessor = new SystemInfo().getHardware().getProcessor();
+                cpuInfo = String.format(Locale.ROOT, "%dx %s", centralProcessor.getLogicalProcessorCount(), centralProcessor.getProcessorIdentifier().getName()).replaceAll("\\s+", " ");
+            } catch (Throwable throwable) {
+                // empty catch block
+            }
         }
-        RenderSystem.assertOnRenderThread();
-        GlStateManager._depthMask(false);
-        GlStateManager._disableCull();
-        RenderSystem.setShader(ShaderProgramKeys.RENDERTYPE_LINES);
-        Tessellator lv = RenderSystem.renderThreadTesselator();
-        BufferBuilder lv2 = lv.begin(VertexFormat.DrawMode.LINES, VertexFormats.LINES);
-        RenderSystem.lineWidth(4.0f);
-        if (drawX) {
-            lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.BLACK).normal(1.0f, 0.0f, 0.0f);
-            lv2.vertex(size, 0.0f, 0.0f).color(Colors.BLACK).normal(1.0f, 0.0f, 0.0f);
-        }
-        if (drawY) {
-            lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.BLACK).normal(0.0f, 1.0f, 0.0f);
-            lv2.vertex(0.0f, size, 0.0f).color(Colors.BLACK).normal(0.0f, 1.0f, 0.0f);
-        }
-        if (drawZ) {
-            lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.BLACK).normal(0.0f, 0.0f, 1.0f);
-            lv2.vertex(0.0f, 0.0f, size).color(Colors.BLACK).normal(0.0f, 0.0f, 1.0f);
-        }
-        BufferRenderer.drawWithGlobalProgram(lv2.end());
-        RenderSystem.lineWidth(2.0f);
-        lv2 = lv.begin(VertexFormat.DrawMode.LINES, VertexFormats.LINES);
-        if (drawX) {
-            lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.RED).normal(1.0f, 0.0f, 0.0f);
-            lv2.vertex(size, 0.0f, 0.0f).color(Colors.RED).normal(1.0f, 0.0f, 0.0f);
-        }
-        if (drawY) {
-            lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.GREEN).normal(0.0f, 1.0f, 0.0f);
-            lv2.vertex(0.0f, size, 0.0f).color(Colors.GREEN).normal(0.0f, 1.0f, 0.0f);
-        }
-        if (drawZ) {
-            lv2.vertex(0.0f, 0.0f, 0.0f).color(-8421377).normal(0.0f, 0.0f, 1.0f);
-            lv2.vertex(0.0f, 0.0f, size).color(-8421377).normal(0.0f, 0.0f, 1.0f);
-        }
-        BufferRenderer.drawWithGlobalProgram(lv2.end());
-        RenderSystem.lineWidth(1.0f);
-        GlStateManager._enableCull();
-        GlStateManager._depthMask(true);
+        return cpuInfo;
     }
 
     public static <T> T make(Supplier<T> factory) {

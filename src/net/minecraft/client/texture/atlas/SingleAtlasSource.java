@@ -15,40 +15,34 @@ import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.atlas.AtlasSource;
-import net.minecraft.client.texture.atlas.AtlasSourceManager;
-import net.minecraft.client.texture.atlas.AtlasSourceType;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
-public class SingleAtlasSource
-implements AtlasSource {
+public record SingleAtlasSource(Identifier resourceId, Optional<Identifier> spriteId) implements AtlasSource
+{
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final MapCodec<SingleAtlasSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("resource")).forGetter(arg -> arg.resource), Identifier.CODEC.optionalFieldOf("sprite").forGetter(arg -> arg.sprite)).apply((Applicative<SingleAtlasSource, ?>)instance, SingleAtlasSource::new));
-    private final Identifier resource;
-    private final Optional<Identifier> sprite;
+    public static final MapCodec<SingleAtlasSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("resource")).forGetter(SingleAtlasSource::resourceId), Identifier.CODEC.optionalFieldOf("sprite").forGetter(SingleAtlasSource::spriteId)).apply((Applicative<SingleAtlasSource, ?>)instance, SingleAtlasSource::new));
 
-    public SingleAtlasSource(Identifier resource, Optional<Identifier> sprite) {
-        this.resource = resource;
-        this.sprite = sprite;
+    public SingleAtlasSource(Identifier resourceId) {
+        this(resourceId, Optional.empty());
     }
 
     @Override
     public void load(ResourceManager resourceManager, AtlasSource.SpriteRegions regions) {
-        Identifier lv = RESOURCE_FINDER.toResourcePath(this.resource);
+        Identifier lv = RESOURCE_FINDER.toResourcePath(this.resourceId);
         Optional<Resource> optional = resourceManager.getResource(lv);
         if (optional.isPresent()) {
-            regions.add(this.sprite.orElse(this.resource), optional.get());
+            regions.add(this.spriteId.orElse(this.resourceId), optional.get());
         } else {
             LOGGER.warn("Missing sprite: {}", (Object)lv);
         }
     }
 
-    @Override
-    public AtlasSourceType getType() {
-        return AtlasSourceManager.SINGLE;
+    public MapCodec<SingleAtlasSource> getCodec() {
+        return CODEC;
     }
 }
 

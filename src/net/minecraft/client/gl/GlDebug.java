@@ -15,8 +15,10 @@ import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.GlBackend;
 import net.minecraft.client.util.Untracker;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBDebugOutput;
@@ -33,12 +35,11 @@ import org.slf4j.Logger;
 public class GlDebug {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int DEBUG_MESSAGE_QUEUE_SIZE = 10;
-    private static final Queue<DebugMessage> DEBUG_MESSAGES = EvictingQueue.create(10);
+    private final Queue<DebugMessage> debugMessages = EvictingQueue.create(10);
     @Nullable
-    private static volatile DebugMessage lastDebugMessage;
-    private static final List<Integer> KHR_VERBOSITY_LEVELS;
-    private static final List<Integer> ARB_VERBOSITY_LEVELS;
-    private static boolean debugMessageEnabled;
+    private volatile DebugMessage lastDebugMessage;
+    private static final List<Integer> KHR_VERBOSITY_LEVELS = ImmutableList.of(Integer.valueOf(37190), Integer.valueOf(37191), Integer.valueOf(37192), Integer.valueOf(33387));
+    private static final List<Integer> ARB_VERBOSITY_LEVELS = ImmutableList.of(Integer.valueOf(37190), Integer.valueOf(37191), Integer.valueOf(37192));
 
     private static String unknown(int opcode) {
         return "Unknown (0x" + Integer.toHexString(opcode).toUpperCase() + ")";
@@ -116,16 +117,16 @@ public class GlDebug {
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
-    private static void info(int source, int type, int id, int severity, int messageLength, long message, long o) {
+    private void onDebugMessage(int source, int type, int id, int severity, int length, long message, long o) {
         DebugMessage lv;
-        String string = GLDebugMessageCallback.getMessage(messageLength, message);
-        Queue<DebugMessage> queue = DEBUG_MESSAGES;
+        String string = GLDebugMessageCallback.getMessage(length, message);
+        Queue<DebugMessage> queue = this.debugMessages;
         synchronized (queue) {
-            lv = lastDebugMessage;
+            lv = this.lastDebugMessage;
             if (lv == null || !lv.equals(source, type, id, severity, string)) {
                 lv = new DebugMessage(source, type, id, severity, string);
-                DEBUG_MESSAGES.add(lv);
-                lastDebugMessage = lv;
+                this.debugMessages.add(lv);
+                this.lastDebugMessage = lv;
             } else {
                 ++lv.count;
             }
@@ -136,28 +137,26 @@ public class GlDebug {
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
-    public static List<String> collectDebugMessages() {
-        Queue<DebugMessage> queue = DEBUG_MESSAGES;
+    public List<String> collectDebugMessages() {
+        Queue<DebugMessage> queue = this.debugMessages;
         synchronized (queue) {
-            ArrayList<String> list = Lists.newArrayListWithCapacity(DEBUG_MESSAGES.size());
-            for (DebugMessage lv : DEBUG_MESSAGES) {
+            ArrayList<String> list = Lists.newArrayListWithCapacity(this.debugMessages.size());
+            for (DebugMessage lv : this.debugMessages) {
                 list.add(String.valueOf(lv) + " x " + lv.count);
             }
             return list;
         }
     }
 
-    public static boolean isDebugMessageEnabled() {
-        return debugMessageEnabled;
-    }
-
-    public static void enableDebug(int verbosity, boolean sync) {
+    @Nullable
+    public static GlDebug enableDebug(int verbosity, boolean sync, Set<String> usedGlCaps) {
         if (verbosity <= 0) {
-            return;
+            return null;
         }
         GLCapabilities gLCapabilities = GL.getCapabilities();
-        if (gLCapabilities.GL_KHR_debug) {
-            debugMessageEnabled = true;
+        if (gLCapabilities.GL_KHR_debug && GlBackend.allowGlKhrDebug) {
+            GlDebug lv = new GlDebug();
+            usedGlCaps.add("GL_KHR_debug");
             GL11.glEnable(GL43.GL_DEBUG_OUTPUT);
             if (sync) {
                 GL11.glEnable(GL43.GL_DEBUG_OUTPUT_SYNCHRONOUS);
@@ -166,9 +165,12 @@ public class GlDebug {
                 boolean bl2 = j < verbosity;
                 KHRDebug.glDebugMessageControl(GL11.GL_DONT_CARE, GL11.GL_DONT_CARE, (int)KHR_VERBOSITY_LEVELS.get(j), (int[])null, bl2);
             }
-            KHRDebug.glDebugMessageCallback(GLX.make(GLDebugMessageCallback.create(GlDebug::info), Untracker::untrack), 0L);
-        } else if (gLCapabilities.GL_ARB_debug_output) {
-            debugMessageEnabled = true;
+            KHRDebug.glDebugMessageCallback(GLX.make(GLDebugMessageCallback.create(lv::onDebugMessage), Untracker::untrack), 0L);
+            return lv;
+        }
+        if (gLCapabilities.GL_ARB_debug_output && GlBackend.allowGlArbDebugOutput) {
+            GlDebug lv = new GlDebug();
+            usedGlCaps.add("GL_ARB_debug_output");
             if (sync) {
                 GL11.glEnable(GL43.GL_DEBUG_OUTPUT_SYNCHRONOUS);
             }
@@ -176,13 +178,10 @@ public class GlDebug {
                 boolean bl2 = j < verbosity;
                 ARBDebugOutput.glDebugMessageControlARB(GL11.GL_DONT_CARE, GL11.GL_DONT_CARE, (int)ARB_VERBOSITY_LEVELS.get(j), (int[])null, bl2);
             }
-            ARBDebugOutput.glDebugMessageCallbackARB(GLX.make(GLDebugMessageARBCallback.create(GlDebug::info), Untracker::untrack), 0L);
+            ARBDebugOutput.glDebugMessageCallbackARB(GLX.make(GLDebugMessageARBCallback.create(lv::onDebugMessage), Untracker::untrack), 0L);
+            return lv;
         }
-    }
-
-    static {
-        KHR_VERBOSITY_LEVELS = ImmutableList.of(Integer.valueOf(37190), Integer.valueOf(37191), Integer.valueOf(37192), Integer.valueOf(33387));
-        ARB_VERBOSITY_LEVELS = ImmutableList.of(Integer.valueOf(37190), Integer.valueOf(37191), Integer.valueOf(37192));
+        return null;
     }
 
     @Environment(value=EnvType.CLIENT)

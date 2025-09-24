@@ -19,7 +19,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 @Deprecated
 public class CountMultilayerPlacementModifier
 extends PlacementModifier {
-    public static final MapCodec<CountMultilayerPlacementModifier> MODIFIER_CODEC = ((MapCodec)IntProvider.createValidatingCodec(0, 256).fieldOf("count")).xmap(CountMultilayerPlacementModifier::new, arg -> arg.count);
+    public static final MapCodec<CountMultilayerPlacementModifier> MODIFIER_CODEC = ((MapCodec)IntProvider.createValidatingCodec(0, 256).fieldOf("count")).xmap(CountMultilayerPlacementModifier::new, placementModifier -> placementModifier.count);
     private final IntProvider count;
 
     private CountMultilayerPlacementModifier(IntProvider count) {

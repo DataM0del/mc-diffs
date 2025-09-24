@@ -78,14 +78,16 @@ public class RunArgs {
         public final boolean multiplayerDisabled;
         public final boolean onlineChatDisabled;
         public final boolean tracyEnabled;
+        public final boolean renderDebugLabels;
 
-        public Game(boolean demo, String version, String versionType, boolean multiplayerDisabled, boolean onlineChatDisabled, boolean tracyEnabled) {
+        public Game(boolean demo, String version, String versionType, boolean multiplayerDisabled, boolean onlineChatDisabled, boolean tracyEnabled, boolean renderDebugLabels) {
             this.demo = demo;
             this.version = version;
             this.versionType = versionType;
             this.multiplayerDisabled = multiplayerDisabled;
             this.onlineChatDisabled = onlineChatDisabled;
             this.tracyEnabled = tracyEnabled;
+            this.renderDebugLabels = renderDebugLabels;
         }
     }
 

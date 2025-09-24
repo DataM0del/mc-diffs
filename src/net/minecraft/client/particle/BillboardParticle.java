@@ -38,42 +38,42 @@ extends Particle {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
         Quaternionf quaternionf = new Quaternionf();
-        this.getRotator().setRotation(quaternionf, camera, tickDelta);
+        this.getRotator().setRotation(quaternionf, camera, tickProgress);
         if (this.angle != 0.0f) {
-            quaternionf.rotateZ(MathHelper.lerp(tickDelta, this.prevAngle, this.angle));
+            quaternionf.rotateZ(MathHelper.lerp(tickProgress, this.lastAngle, this.angle));
         }
-        this.method_60373(vertexConsumer, camera, quaternionf, tickDelta);
+        this.render(vertexConsumer, camera, quaternionf, tickProgress);
     }
 
-    protected void method_60373(VertexConsumer arg, Camera arg2, Quaternionf quaternionf, float f) {
-        Vec3d lv = arg2.getPos();
-        float g = (float)(MathHelper.lerp((double)f, this.prevPosX, this.x) - lv.getX());
-        float h = (float)(MathHelper.lerp((double)f, this.prevPosY, this.y) - lv.getY());
-        float i = (float)(MathHelper.lerp((double)f, this.prevPosZ, this.z) - lv.getZ());
-        this.method_60374(arg, quaternionf, g, h, i, f);
+    protected void render(VertexConsumer vertexConsumer, Camera camera, Quaternionf quaternionf, float tickProgress) {
+        Vec3d lv = camera.getPos();
+        float g = (float)(MathHelper.lerp((double)tickProgress, this.lastX, this.x) - lv.getX());
+        float h = (float)(MathHelper.lerp((double)tickProgress, this.lastY, this.y) - lv.getY());
+        float i = (float)(MathHelper.lerp((double)tickProgress, this.lastZ, this.z) - lv.getZ());
+        this.render(vertexConsumer, quaternionf, g, h, i, tickProgress);
     }
 
-    protected void method_60374(VertexConsumer arg, Quaternionf quaternionf, float f, float g, float h, float i) {
-        float j = this.getSize(i);
+    protected void render(VertexConsumer vertexConsumer, Quaternionf quaternionf, float x, float y, float z, float tickProgress) {
+        float j = this.getSize(tickProgress);
         float k = this.getMinU();
         float l = this.getMaxU();
         float m = this.getMinV();
         float n = this.getMaxV();
-        int o = this.getBrightness(i);
-        this.method_60375(arg, quaternionf, f, g, h, 1.0f, -1.0f, j, l, n, o);
-        this.method_60375(arg, quaternionf, f, g, h, 1.0f, 1.0f, j, l, m, o);
-        this.method_60375(arg, quaternionf, f, g, h, -1.0f, 1.0f, j, k, m, o);
-        this.method_60375(arg, quaternionf, f, g, h, -1.0f, -1.0f, j, k, n, o);
+        int o = this.getBrightness(tickProgress);
+        this.renderVertex(vertexConsumer, quaternionf, x, y, z, 1.0f, -1.0f, j, l, n, o);
+        this.renderVertex(vertexConsumer, quaternionf, x, y, z, 1.0f, 1.0f, j, l, m, o);
+        this.renderVertex(vertexConsumer, quaternionf, x, y, z, -1.0f, 1.0f, j, k, m, o);
+        this.renderVertex(vertexConsumer, quaternionf, x, y, z, -1.0f, -1.0f, j, k, n, o);
     }
 
-    private void method_60375(VertexConsumer arg, Quaternionf quaternionf, float f, float g, float h, float i, float j, float k, float l, float m, int n) {
-        Vector3f vector3f = new Vector3f(i, j, 0.0f).rotate(quaternionf).mul(k).add(f, g, h);
-        arg.vertex(vector3f.x(), vector3f.y(), vector3f.z()).texture(l, m).color(this.red, this.green, this.blue, this.alpha).light(n);
+    private void renderVertex(VertexConsumer vertexConsumer, Quaternionf quaternionf, float x, float y, float z, float i, float j, float size, float u, float v, int light) {
+        Vector3f vector3f = new Vector3f(i, j, 0.0f).rotate(quaternionf).mul(size).add(x, y, z);
+        vertexConsumer.vertex(vector3f.x(), vector3f.y(), vector3f.z()).texture(u, v).color(this.red, this.green, this.blue, this.alpha).light(light);
     }
 
-    public float getSize(float tickDelta) {
+    public float getSize(float tickProgress) {
         return this.scale;
     }
 
@@ -93,8 +93,8 @@ extends Particle {
 
     @Environment(value=EnvType.CLIENT)
     public static interface Rotator {
-        public static final Rotator ALL_AXIS = (quaternion, camera, tickDelta) -> quaternion.set(camera.getRotation());
-        public static final Rotator Y_AND_W_ONLY = (quaternion, camera, tickDelta) -> quaternion.set(0.0f, camera.getRotation().y, 0.0f, camera.getRotation().w);
+        public static final Rotator ALL_AXIS = (quaternion, camera, tickProgress) -> quaternion.set(camera.getRotation());
+        public static final Rotator Y_AND_W_ONLY = (quaternion, camera, tickProgress) -> quaternion.set(0.0f, camera.getRotation().y, 0.0f, camera.getRotation().w);
 
         public void setRotation(Quaternionf var1, Camera var2, float var3);
     }

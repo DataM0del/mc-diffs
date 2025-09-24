@@ -54,8 +54,8 @@ public record StructurePiecesList(List<StructurePiece> pieces) {
     public static StructurePiecesList fromNbt(NbtList list, StructureContext context) {
         ArrayList<StructurePiece> list2 = Lists.newArrayList();
         for (int i = 0; i < list.size(); ++i) {
-            NbtCompound lv = list.getCompound(i);
-            String string = lv.getString("id").toLowerCase(Locale.ROOT);
+            NbtCompound lv = list.getCompoundOrEmpty(i);
+            String string = lv.getString("id", "").toLowerCase(Locale.ROOT);
             Identifier lv2 = Identifier.of(string);
             Identifier lv3 = ID_UPDATES.getOrDefault(lv2, lv2);
             StructurePieceType lv4 = Registries.STRUCTURE_PIECE.get(lv3);

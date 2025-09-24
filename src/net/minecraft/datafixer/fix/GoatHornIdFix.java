@@ -5,10 +5,10 @@ package net.minecraft.datafixer.fix;
 
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.serialization.Dynamic;
-import net.minecraft.datafixer.fix.ItemNbtFix;
+import net.minecraft.datafixer.fix.SimpleItemNbtFix;
 
 public class GoatHornIdFix
-extends ItemNbtFix {
+extends SimpleItemNbtFix {
     private static final String[] GOAT_HORN_IDS = new String[]{"minecraft:ponder_goat_horn", "minecraft:sing_goat_horn", "minecraft:seek_goat_horn", "minecraft:feel_goat_horn", "minecraft:admire_goat_horn", "minecraft:call_goat_horn", "minecraft:yearn_goat_horn", "minecraft:dream_goat_horn"};
 
     public GoatHornIdFix(Schema outputSchema) {

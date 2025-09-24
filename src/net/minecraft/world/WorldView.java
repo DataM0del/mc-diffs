@@ -43,6 +43,10 @@ BiomeAccess.Storage {
 
     public int getTopY(Heightmap.Type var1, int var2, int var3);
 
+    default public int getTopY(Heightmap.Type heightmap, BlockPos pos) {
+        return this.getTopY(heightmap, pos.getX(), pos.getZ());
+    }
+
     public int getAmbientDarkness();
 
     public BiomeAccess getBiomeAccess();

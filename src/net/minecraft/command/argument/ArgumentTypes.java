@@ -13,7 +13,6 @@ import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.SharedConstants;
 import net.minecraft.command.argument.AngleArgumentType;
 import net.minecraft.command.argument.BlockMirrorArgumentType;
 import net.minecraft.command.argument.BlockPosArgumentType;
@@ -45,6 +44,7 @@ import net.minecraft.command.argument.RegistryEntryPredicateArgumentType;
 import net.minecraft.command.argument.RegistryEntryReferenceArgumentType;
 import net.minecraft.command.argument.RegistryKeyArgumentType;
 import net.minecraft.command.argument.RegistryPredicateArgumentType;
+import net.minecraft.command.argument.RegistrySelectorArgumentType;
 import net.minecraft.command.argument.RotationArgumentType;
 import net.minecraft.command.argument.ScoreHolderArgumentType;
 import net.minecraft.command.argument.ScoreboardCriterionArgumentType;
@@ -54,8 +54,6 @@ import net.minecraft.command.argument.SlotRangeArgumentType;
 import net.minecraft.command.argument.StyleArgumentType;
 import net.minecraft.command.argument.SwizzleArgumentType;
 import net.minecraft.command.argument.TeamArgumentType;
-import net.minecraft.command.argument.TestClassArgumentType;
-import net.minecraft.command.argument.TestFunctionArgumentType;
 import net.minecraft.command.argument.TextArgumentType;
 import net.minecraft.command.argument.TimeArgumentType;
 import net.minecraft.command.argument.UuidArgumentType;
@@ -126,16 +124,13 @@ public class ArgumentTypes {
         ArgumentTypes.register(registry, "resource_or_tag_key", ArgumentTypes.upcast(RegistryPredicateArgumentType.class), new RegistryPredicateArgumentType.Serializer());
         ArgumentTypes.register(registry, "resource", ArgumentTypes.upcast(RegistryEntryReferenceArgumentType.class), new RegistryEntryReferenceArgumentType.Serializer());
         ArgumentTypes.register(registry, "resource_key", ArgumentTypes.upcast(RegistryKeyArgumentType.class), new RegistryKeyArgumentType.Serializer());
+        ArgumentTypes.register(registry, "resource_selector", ArgumentTypes.upcast(RegistrySelectorArgumentType.class), new RegistrySelectorArgumentType.Serializer());
         ArgumentTypes.register(registry, "template_mirror", BlockMirrorArgumentType.class, ConstantArgumentSerializer.of(BlockMirrorArgumentType::blockMirror));
         ArgumentTypes.register(registry, "template_rotation", BlockRotationArgumentType.class, ConstantArgumentSerializer.of(BlockRotationArgumentType::blockRotation));
         ArgumentTypes.register(registry, "heightmap", HeightmapArgumentType.class, ConstantArgumentSerializer.of(HeightmapArgumentType::heightmap));
         ArgumentTypes.register(registry, "loot_table", RegistryEntryArgumentType.LootTableArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::lootTable));
         ArgumentTypes.register(registry, "loot_predicate", RegistryEntryArgumentType.LootConditionArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::lootCondition));
         ArgumentTypes.register(registry, "loot_modifier", RegistryEntryArgumentType.LootFunctionArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::lootFunction));
-        if (SharedConstants.isDevelopment) {
-            ArgumentTypes.register(registry, "test_argument", TestFunctionArgumentType.class, ConstantArgumentSerializer.of(TestFunctionArgumentType::testFunction));
-            ArgumentTypes.register(registry, "test_class", TestClassArgumentType.class, ConstantArgumentSerializer.of(TestClassArgumentType::testClass));
-        }
         return ArgumentTypes.register(registry, "uuid", UuidArgumentType.class, ConstantArgumentSerializer.of(UuidArgumentType::uuid));
     }
 

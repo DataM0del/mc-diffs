@@ -7,6 +7,8 @@ import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.mojang.serialization.Codec;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.OptionalInt;
@@ -44,7 +46,7 @@ extends Feature<TreeFeatureConfig> {
         super(codec);
     }
 
-    private static boolean isVine(TestableWorld world, BlockPos pos) {
+    public static boolean isVine(TestableWorld world, BlockPos pos) {
         return world.testBlockState(pos, state -> state.isOf(Blocks.VINE));
     }
 
@@ -149,7 +151,7 @@ extends Feature<TreeFeatureConfig> {
         }
         return BlockBox.encompassPositions(Iterables.concat(set, set2, set3, set4)).map(box -> {
             VoxelSet lv = TreeFeature.placeLogsAndLeaves(lv, box, set2, set4, set);
-            StructureTemplate.updateCorner(lv, 3, lv, box.getMinX(), box.getMinY(), box.getMinZ());
+            StructureTemplate.updateCorner(lv, Block.NOTIFY_ALL, lv, box.getMinX(), box.getMinY(), box.getMinZ());
             return true;
         }).orElse(false);
     }
@@ -203,6 +205,21 @@ extends Feature<TreeFeatureConfig> {
             break;
         }
         return lv;
+    }
+
+    public static List<BlockPos> getLeafLitterPositions(TreeDecorator.Generator decoratorGenerator) {
+        ArrayList<BlockPos> list = Lists.newArrayList();
+        ObjectArrayList<BlockPos> list2 = decoratorGenerator.getRootPositions();
+        ObjectArrayList<BlockPos> list3 = decoratorGenerator.getLogPositions();
+        if (list2.isEmpty()) {
+            list.addAll(list3);
+        } else if (!list3.isEmpty() && ((BlockPos)list2.get(0)).getY() == ((BlockPos)list3.get(0)).getY()) {
+            list.addAll(list3);
+            list.addAll(list2);
+        } else {
+            list.addAll(list2);
+        }
+        return list;
     }
 }
 

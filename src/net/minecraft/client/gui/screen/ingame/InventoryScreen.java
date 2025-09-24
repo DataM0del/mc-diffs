@@ -45,14 +45,14 @@ extends RecipeBookScreen<PlayerScreenHandler> {
     @Override
     public void handledScreenTick() {
         super.handledScreenTick();
-        if (this.client.interactionManager.hasCreativeInventory()) {
+        if (this.client.player.isInCreativeMode()) {
             this.client.setScreen(new CreativeInventoryScreen(this.client.player, this.client.player.networkHandler.getEnabledFeatures(), this.client.options.getOperatorItemsTab().getValue()));
         }
     }
 
     @Override
     protected void init() {
-        if (this.client.interactionManager.hasCreativeInventory()) {
+        if (this.client.player.isInCreativeMode()) {
             this.client.setScreen(new CreativeInventoryScreen(this.client.player, this.client.player.networkHandler.getEnabledFeatures(), this.client.options.getOperatorItemsTab().getValue()));
             return;
         }
@@ -75,9 +75,9 @@ extends RecipeBookScreen<PlayerScreenHandler> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        this.statusEffectsDisplay.drawStatusEffects(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
+        this.statusEffectsDisplay.drawStatusEffects(context, mouseX, mouseY, deltaTicks);
         this.mouseX = mouseX;
         this.mouseY = mouseY;
     }
@@ -93,7 +93,7 @@ extends RecipeBookScreen<PlayerScreenHandler> {
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int k = this.x;
         int l = this.y;
         context.drawTexture(RenderLayer::getGuiTextured, BACKGROUND_TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
@@ -112,13 +112,13 @@ extends RecipeBookScreen<PlayerScreenHandler> {
         float r = entity.bodyYaw;
         float s = entity.getYaw();
         float t = entity.getPitch();
-        float u = entity.prevHeadYaw;
+        float u = entity.lastHeadYaw;
         float v = entity.headYaw;
         entity.bodyYaw = 180.0f + p * 20.0f;
         entity.setYaw(180.0f + p * 40.0f);
         entity.setPitch(-q * 20.0f);
         entity.headYaw = entity.getYaw();
-        entity.prevHeadYaw = entity.getYaw();
+        entity.lastHeadYaw = entity.getYaw();
         float w = entity.getScale();
         Vector3f vector3f = new Vector3f(0.0f, entity.getHeight() / 2.0f + f * w, 0.0f);
         float x = (float)size / w;
@@ -126,7 +126,7 @@ extends RecipeBookScreen<PlayerScreenHandler> {
         entity.bodyYaw = r;
         entity.setYaw(s);
         entity.setPitch(t);
-        entity.prevHeadYaw = u;
+        entity.lastHeadYaw = u;
         entity.headYaw = v;
         context.disableScissor();
     }
@@ -138,7 +138,7 @@ extends RecipeBookScreen<PlayerScreenHandler> {
         context.getMatrices().translate(vector3f.x, vector3f.y, vector3f.z);
         context.getMatrices().multiply(quaternionf);
         context.draw();
-        DiffuseLighting.method_34742();
+        DiffuseLighting.enableGuiShaderLighting();
         EntityRenderDispatcher lv = MinecraftClient.getInstance().getEntityRenderDispatcher();
         if (quaternionf2 != null) {
             lv.setRotation(quaternionf2.conjugate(new Quaternionf()).rotateY((float)Math.PI));

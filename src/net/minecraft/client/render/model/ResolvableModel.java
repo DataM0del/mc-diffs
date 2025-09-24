@@ -9,7 +9,6 @@ package net.minecraft.client.render.model;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.model.UnbakedModel;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -18,7 +17,7 @@ public interface ResolvableModel {
 
     @Environment(value=EnvType.CLIENT)
     public static interface Resolver {
-        public UnbakedModel resolve(Identifier var1);
+        public void markDependency(Identifier var1);
     }
 }
 

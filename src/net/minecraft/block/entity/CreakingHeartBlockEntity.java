@@ -13,6 +13,7 @@ import net.minecraft.block.CreakingHeartBlock;
 import net.minecraft.block.MultifaceBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.block.enums.CreakingHeartState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
@@ -32,6 +33,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Util;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -76,7 +78,7 @@ extends BlockEntity {
     }
 
     public static void tick(World world, BlockPos pos, BlockState state, CreakingHeartBlockEntity blockEntity) {
-        CreakingEntity lv5;
+        CreakingEntity lv6;
         ++blockEntity.ticks;
         if (!(world instanceof ServerWorld)) {
             return;
@@ -108,29 +110,25 @@ extends BlockEntity {
         if (blockEntity.creakingUpdateTimer-- >= 0) {
             return;
         }
-        int n = blockEntity.creakingUpdateTimer = blockEntity.world == null ? 20 : blockEntity.world.random.nextInt(5) + 20;
+        blockEntity.creakingUpdateTimer = blockEntity.world == null ? 20 : blockEntity.world.random.nextInt(5) + 20;
+        BlockState lv5 = CreakingHeartBlockEntity.getBlockState(world, state, pos, blockEntity);
+        if (lv5 != state) {
+            world.setBlockState(pos, lv5, Block.NOTIFY_ALL);
+            if (lv5.get(CreakingHeartBlock.ACTIVE) == CreakingHeartState.UPROOTED) {
+                return;
+            }
+        }
         if (blockEntity.creakingPuppet != null) {
             Optional<CreakingEntity> optional = blockEntity.getCreakingPuppet();
             if (optional.isPresent()) {
-                CreakingEntity lv52 = optional.get();
-                if (!CreakingHeartBlock.isNightAndNatural(world) || blockEntity.getDistanceToPuppet() > 34.0 || lv52.isStuckWithPlayer()) {
+                lv6 = optional.get();
+                if (!CreakingHeartBlock.isNightAndNatural(world) && !lv6.isPersistent() || blockEntity.getDistanceToPuppet() > 34.0 || lv6.isStuckWithPlayer()) {
                     blockEntity.killPuppet(null);
-                    return;
-                }
-                if (!CreakingHeartBlock.shouldBeEnabled(state, world, pos) && blockEntity.creakingPuppet == null) {
-                    world.setBlockState(pos, (BlockState)state.with(CreakingHeartBlock.ACTIVE, false), Block.NOTIFY_ALL);
                 }
             }
             return;
         }
-        if (!CreakingHeartBlock.shouldBeEnabled(state, world, pos)) {
-            world.setBlockState(pos, (BlockState)state.with(CreakingHeartBlock.ACTIVE, false), Block.NOTIFY_ALL);
-            return;
-        }
-        if (!state.get(CreakingHeartBlock.ACTIVE).booleanValue()) {
-            return;
-        }
-        if (!CreakingHeartBlock.isNightAndNatural(world)) {
+        if (lv5.get(CreakingHeartBlock.ACTIVE) != CreakingHeartState.AWAKE) {
             return;
         }
         if (world.getDifficulty() == Difficulty.PEACEFUL) {
@@ -139,12 +137,20 @@ extends BlockEntity {
         if (!lv.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
             return;
         }
-        PlayerEntity lv6 = world.getClosestPlayer((double)pos.getX(), (double)pos.getY(), (double)pos.getZ(), 32.0, false);
-        if (lv6 != null && (lv5 = CreakingHeartBlockEntity.spawnCreakingPuppet(lv, blockEntity)) != null) {
-            blockEntity.setCreakingPuppet(lv5);
-            lv5.playSound(SoundEvents.ENTITY_CREAKING_SPAWN);
+        PlayerEntity lv7 = world.getClosestPlayer((double)pos.getX(), (double)pos.getY(), (double)pos.getZ(), 32.0, false);
+        if (lv7 != null && (lv6 = CreakingHeartBlockEntity.spawnCreakingPuppet(lv, blockEntity)) != null) {
+            blockEntity.setCreakingPuppet(lv6);
+            lv6.playSound(SoundEvents.ENTITY_CREAKING_SPAWN);
             world.playSound(null, blockEntity.getPos(), SoundEvents.BLOCK_CREAKING_HEART_SPAWN, SoundCategory.BLOCKS, 1.0f, 1.0f);
         }
+    }
+
+    private static BlockState getBlockState(World world, BlockState state, BlockPos pos, CreakingHeartBlockEntity creakingHeart) {
+        if (!CreakingHeartBlock.shouldBeEnabled(state, world, pos) && creakingHeart.creakingPuppet == null) {
+            return (BlockState)state.with(CreakingHeartBlock.ACTIVE, CreakingHeartState.UPROOTED);
+        }
+        boolean bl = CreakingHeartBlock.isNightAndNatural(world);
+        return (BlockState)state.with(CreakingHeartBlock.ACTIVE, bl ? CreakingHeartState.AWAKE : CreakingHeartState.DORMANT);
     }
 
     private double getDistanceToPuppet() {
@@ -236,12 +242,14 @@ extends BlockEntity {
             return;
         }
         this.spawnTrailParticles(lv2, 20, false);
-        int i = this.world.getRandom().nextBetween(2, 3);
-        for (int j = 0; j < i; ++j) {
-            this.findResinGenerationPos().ifPresent(pos -> {
-                this.world.playSound(null, (BlockPos)pos, SoundEvents.BLOCK_RESIN_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
-                this.world.emitGameEvent((RegistryEntry<GameEvent>)GameEvent.BLOCK_PLACE, (BlockPos)pos, GameEvent.Emitter.of(this.world.getBlockState((BlockPos)pos)));
-            });
+        if (this.getCachedState().get(CreakingHeartBlock.ACTIVE) == CreakingHeartState.AWAKE) {
+            int i = this.world.getRandom().nextBetween(2, 3);
+            for (int j = 0; j < i; ++j) {
+                this.findResinGenerationPos().ifPresent(pos -> {
+                    this.world.playSound(null, (BlockPos)pos, SoundEvents.BLOCK_RESIN_PLACE, SoundCategory.BLOCKS, 1.0f, 1.0f);
+                    this.world.emitGameEvent((RegistryEntry<GameEvent>)GameEvent.BLOCK_PLACE, (BlockPos)pos, GameEvent.Emitter.of(this.getCachedState()));
+                });
+            }
         }
         this.trailParticlesSpawnTimer = 100;
         this.lastCreakingPuppetPos = lv.getBoundingBox().getCenter();
@@ -300,6 +308,11 @@ extends BlockEntity {
         }
     }
 
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        this.killPuppet(null);
+    }
+
     public void killPuppet(@Nullable DamageSource damageSource) {
         Object var3_2 = this.getCreakingPuppet().orElse(null);
         if (var3_2 instanceof CreakingEntity) {
@@ -335,18 +348,14 @@ extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        if (nbt.contains("creaking")) {
-            this.setCreakingPuppetFromUuid(nbt.getUuid("creaking"));
-        } else {
-            this.clearCreakingPuppet();
-        }
+        nbt.get("creaking", Uuids.INT_STREAM_CODEC).ifPresentOrElse(this::setCreakingPuppetFromUuid, this::clearCreakingPuppet);
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         if (this.creakingPuppet != null) {
-            nbt.putUuid("creaking", this.creakingPuppet.map(Entity::getUuid, uuid -> uuid));
+            nbt.put("creaking", Uuids.INT_STREAM_CODEC, this.creakingPuppet.map(Entity::getUuid, uuid -> uuid));
         }
     }
 

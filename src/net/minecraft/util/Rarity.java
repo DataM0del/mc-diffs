@@ -43,7 +43,7 @@ public enum Rarity implements StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createBasicCodec(Rarity::values);
-        ID_TO_VALUE = ValueLists.createIdToValueFunction(value -> value.index, Rarity.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        ID_TO_VALUE = ValueLists.createIndexToValueFunction(value -> value.index, Rarity.values(), ValueLists.OutOfBoundsHandling.ZERO);
         PACKET_CODEC = PacketCodecs.indexed(ID_TO_VALUE, value -> value.index);
     }
 }

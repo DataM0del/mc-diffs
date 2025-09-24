@@ -13,7 +13,6 @@ import com.mojang.serialization.MapLike;
 import io.netty.buffer.ByteBuf;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.component.ComponentType;
 import net.minecraft.entity.Entity;
@@ -38,7 +37,7 @@ public final class NbtComponent {
     public static final NbtComponent DEFAULT = new NbtComponent(new NbtCompound());
     private static final String ID_KEY = "id";
     public static final Codec<NbtComponent> CODEC = Codec.withAlternative(NbtCompound.CODEC, StringNbtReader.STRINGIFIED_CODEC).xmap(NbtComponent::new, component -> component.nbt);
-    public static final Codec<NbtComponent> CODEC_WITH_ID = CODEC.validate(component -> component.getNbt().contains(ID_KEY, NbtElement.STRING_TYPE) ? DataResult.success(component) : DataResult.error(() -> "Missing id for entity in: " + String.valueOf(component)));
+    public static final Codec<NbtComponent> CODEC_WITH_ID = CODEC.validate(component -> component.getNbt().getString(ID_KEY).isPresent() ? DataResult.success(component) : DataResult.error(() -> "Missing id for entity in: " + String.valueOf(component)));
     @Deprecated
     public static final PacketCodec<ByteBuf, NbtComponent> PACKET_CODEC = PacketCodecs.NBT_COMPOUND.xmap(NbtComponent::new, component -> component.nbt);
     private final NbtCompound nbt;
@@ -49,13 +48,6 @@ public final class NbtComponent {
 
     public static NbtComponent of(NbtCompound nbt) {
         return new NbtComponent(nbt.copy());
-    }
-
-    public static Predicate<ItemStack> createPredicate(ComponentType<NbtComponent> type, NbtCompound nbt) {
-        return stack -> {
-            NbtComponent lv = stack.getOrDefault(type, DEFAULT);
-            return lv.matches(nbt);
-        };
     }
 
     public boolean matches(NbtCompound nbt) {
@@ -87,10 +79,7 @@ public final class NbtComponent {
 
     @Nullable
     public Identifier getId() {
-        if (!this.nbt.contains(ID_KEY, NbtElement.STRING_TYPE)) {
-            return null;
-        }
-        return Identifier.tryParse(this.nbt.getString(ID_KEY));
+        return this.nbt.get(ID_KEY, Identifier.CODEC).orElse(null);
     }
 
     @Nullable

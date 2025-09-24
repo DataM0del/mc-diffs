@@ -23,7 +23,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import java.io.BufferedReader;
 import java.io.File;
@@ -36,7 +35,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -75,6 +73,8 @@ import net.minecraft.client.util.Window;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.entity.player.PlayerModelPart;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.network.message.ChatVisibility;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
 import net.minecraft.particle.ParticlesMode;
@@ -273,11 +273,7 @@ public class GameOptions {
     private static final Text ALLOW_SERVER_LISTING_TOOLTIP = Text.translatable("options.allowServerListing.tooltip");
     private final SimpleOption<Boolean> allowServerListing = SimpleOption.ofBoolean("options.allowServerListing", SimpleOption.constantTooltip(ALLOW_SERVER_LISTING_TOOLTIP), true, boolean_ -> {});
     private final SimpleOption<Boolean> reducedDebugInfo = SimpleOption.ofBoolean("options.reducedDebugInfo", false);
-    private final Map<SoundCategory, SimpleOption<Double>> soundVolumeLevels = Util.make(new EnumMap(SoundCategory.class), soundVolumeLevels -> {
-        for (SoundCategory lv : SoundCategory.values()) {
-            soundVolumeLevels.put(lv, this.createSoundVolumeOption("soundCategory." + lv.getName(), lv));
-        }
-    });
+    private final Map<SoundCategory, SimpleOption<Double>> soundVolumeLevels = Util.mapEnum(SoundCategory.class, arg -> this.createSoundVolumeOption("soundCategory." + arg.getName(), (SoundCategory)((Object)arg)));
     private final SimpleOption<Boolean> showSubtitles = SimpleOption.ofBoolean("options.showSubtitles", false);
     private static final Text DIRECTIONAL_AUDIO_ON_TOOLTIP = Text.translatable("options.directionalAudio.on.tooltip");
     private static final Text DIRECTIONAL_AUDIO_OFF_TOOLTIP = Text.translatable("options.directionalAudio.off.tooltip");
@@ -417,6 +413,7 @@ public class GameOptions {
     });
     public boolean onboardAccessibility = true;
     public boolean syncChunkWrites;
+    public boolean startedCleanly = true;
 
     public SimpleOption<Boolean> getMonochromeLogo() {
         return this.monochromeLogo;
@@ -889,6 +886,7 @@ public class GameOptions {
         visitor.accept("telemetryOptInExtra", this.telemetryOptInExtra);
         this.onboardAccessibility = visitor.visitBoolean("onboardAccessibility", this.onboardAccessibility);
         visitor.accept("menuBackgroundBlurriness", this.menuBackgroundBlurriness);
+        this.startedCleanly = visitor.visitBoolean("startedCleanly", this.startedCleanly);
         for (KeyBinding keyBinding : this.allKeys) {
             String string2;
             String string = keyBinding.getBoundKeyTranslationKey();
@@ -923,18 +921,30 @@ public class GameOptions {
                 });
             }
             final NbtCompound lv2 = this.update(lv);
-            if (!lv2.contains("graphicsMode") && lv2.contains("fancyGraphics")) {
-                if (GameOptions.isTrue(lv2.getString("fancyGraphics"))) {
-                    this.graphicsMode.setValue(GraphicsMode.FANCY);
-                } else {
-                    this.graphicsMode.setValue(GraphicsMode.FAST);
-                }
+            Optional<String> optional = lv2.getString("fancyGraphics");
+            if (optional.isPresent() && !lv2.contains("graphicsMode")) {
+                this.graphicsMode.setValue(GameOptions.isTrue(optional.get()) ? GraphicsMode.FANCY : GraphicsMode.FAST);
             }
             this.accept(new Visitor(){
 
+                /*
+                 * Enabled force condition propagation
+                 * Lifted jumps to return sites
+                 */
                 @Nullable
                 private String find(String key) {
-                    return lv2.contains(key) ? lv2.get(key).asString() : null;
+                    NbtElement lv = lv2.get(key);
+                    if (lv == null) {
+                        return null;
+                    }
+                    if (!(lv instanceof NbtString)) throw new IllegalStateException("Cannot read field of wrong type, expected string: " + String.valueOf(lv));
+                    NbtString nbtString = (NbtString)lv;
+                    try {
+                        String string = nbtString.value();
+                        return string;
+                    } catch (Throwable throwable) {
+                        throw new MatchException(throwable.toString(), throwable);
+                    }
                 }
 
                 @Override
@@ -943,9 +953,7 @@ public class GameOptions {
                     if (string2 != null) {
                         JsonReader jsonReader = new JsonReader(new StringReader(string2.isEmpty() ? "\"\"" : string2));
                         JsonElement jsonElement = JsonParser.parseReader(jsonReader);
-                        DataResult dataResult = option.getCodec().parse(JsonOps.INSTANCE, jsonElement);
-                        dataResult.error().ifPresent(error -> LOGGER.error("Error parsing option value " + string2 + " for option " + String.valueOf(option) + ": " + error.message()));
-                        dataResult.ifSuccess(option::setValue);
+                        option.getCodec().parse(JsonOps.INSTANCE, jsonElement).ifError(error -> LOGGER.error("Error parsing option value {} for option {}: {}", string2, option, error.message())).ifSuccess(option::setValue);
                     }
                 }
 
@@ -998,9 +1006,9 @@ public class GameOptions {
                     return string2 == null ? current : decoder.apply(string2);
                 }
             });
-            if (lv2.contains("fullscreenResolution")) {
-                this.fullscreenResolution = lv2.getString("fullscreenResolution");
-            }
+            lv2.getString("fullscreenResolution").ifPresent(string -> {
+                this.fullscreenResolution = string;
+            });
             KeyBinding.updateKeysByCode();
         } catch (Exception exception) {
             LOGGER.error("Failed to load options", exception);
@@ -1018,7 +1026,7 @@ public class GameOptions {
     private NbtCompound update(NbtCompound nbt) {
         int i = 0;
         try {
-            i = Integer.parseInt(nbt.getString("version"));
+            i = nbt.getString("version").map(Integer::parseInt).orElse(0);
         } catch (RuntimeException runtimeException) {
             // empty catch block
         }
@@ -1078,13 +1086,26 @@ public class GameOptions {
                     return current;
                 }
             });
-            if (this.client.getWindow().getFullscreenVideoMode().isPresent()) {
-                printWriter.println("fullscreenResolution:" + this.client.getWindow().getFullscreenVideoMode().get().asString());
+            String string = this.getFullscreenResolution();
+            if (string != null) {
+                printWriter.println("fullscreenResolution:" + string);
             }
         } catch (Exception exception) {
             LOGGER.error("Failed to save options", exception);
         }
         this.sendClientSettings();
+    }
+
+    @Nullable
+    private String getFullscreenResolution() {
+        Window lv = this.client.getWindow();
+        if (lv == null) {
+            return this.fullscreenResolution;
+        }
+        if (lv.getFullscreenVideoMode().isPresent()) {
+            return lv.getFullscreenVideoMode().get().asString();
+        }
+        return null;
     }
 
     public SyncedClientOptions getSyncedOptions() {

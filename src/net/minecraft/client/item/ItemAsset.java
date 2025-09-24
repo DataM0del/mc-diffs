@@ -15,10 +15,25 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.item.model.ItemModel;
 import net.minecraft.client.render.item.model.ItemModelTypes;
+import net.minecraft.registry.ContextSwapper;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
-public record ItemAsset(ItemModel.Unbaked model, Properties properties) {
+public record ItemAsset(ItemModel.Unbaked model, Properties properties, @Nullable ContextSwapper registrySwapper) {
     public static final Codec<ItemAsset> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)ItemModelTypes.CODEC.fieldOf("model")).forGetter(ItemAsset::model), Properties.CODEC.forGetter(ItemAsset::properties)).apply((Applicative<ItemAsset, ?>)instance, ItemAsset::new));
+
+    public ItemAsset(ItemModel.Unbaked model, Properties properties) {
+        this(model, properties, null);
+    }
+
+    public ItemAsset withContextSwapper(ContextSwapper contextSwapper) {
+        return new ItemAsset(this.model, this.properties, contextSwapper);
+    }
+
+    @Nullable
+    public ContextSwapper registrySwapper() {
+        return this.registrySwapper;
+    }
 
     @Environment(value=EnvType.CLIENT)
     public record Properties(boolean handAnimationOnSwap) {

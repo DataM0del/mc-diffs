@@ -4,6 +4,7 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.Map;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -41,15 +42,7 @@ public class AnvilBlock
 extends FallingBlock {
     public static final MapCodec<AnvilBlock> CODEC = AnvilBlock.createCodec(AnvilBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
-    private static final VoxelShape BASE_SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 4.0, 14.0);
-    private static final VoxelShape X_STEP_SHAPE = Block.createCuboidShape(3.0, 4.0, 4.0, 13.0, 5.0, 12.0);
-    private static final VoxelShape X_STEM_SHAPE = Block.createCuboidShape(4.0, 5.0, 6.0, 12.0, 10.0, 10.0);
-    private static final VoxelShape X_FACE_SHAPE = Block.createCuboidShape(0.0, 10.0, 3.0, 16.0, 16.0, 13.0);
-    private static final VoxelShape Z_STEP_SHAPE = Block.createCuboidShape(4.0, 4.0, 3.0, 12.0, 5.0, 13.0);
-    private static final VoxelShape Z_STEM_SHAPE = Block.createCuboidShape(6.0, 5.0, 4.0, 10.0, 10.0, 12.0);
-    private static final VoxelShape Z_FACE_SHAPE = Block.createCuboidShape(3.0, 10.0, 0.0, 13.0, 16.0, 16.0);
-    private static final VoxelShape X_AXIS_SHAPE = VoxelShapes.union(BASE_SHAPE, X_STEP_SHAPE, X_STEM_SHAPE, X_FACE_SHAPE);
-    private static final VoxelShape Z_AXIS_SHAPE = VoxelShapes.union(BASE_SHAPE, Z_STEP_SHAPE, Z_STEM_SHAPE, Z_FACE_SHAPE);
+    private static final Map<Direction.Axis, VoxelShape> SHAPES_BY_AXIS = VoxelShapes.createHorizontalAxisShapeMap(VoxelShapes.union(Block.createColumnShape(12.0, 0.0, 4.0), Block.createColumnShape(8.0, 10.0, 4.0, 5.0), Block.createColumnShape(4.0, 8.0, 5.0, 10.0), Block.createColumnShape(10.0, 16.0, 10.0, 16.0)));
     private static final Text TITLE = Text.translatable("container.repair");
     private static final float FALLING_BLOCK_ENTITY_DAMAGE_MULTIPLIER = 2.0f;
     private static final int FALLING_BLOCK_ENTITY_MAX_DAMAGE = 40;
@@ -85,11 +78,7 @@ extends FallingBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Direction lv = state.get(FACING);
-        if (lv.getAxis() == Direction.Axis.X) {
-            return X_AXIS_SHAPE;
-        }
-        return Z_AXIS_SHAPE;
+        return SHAPES_BY_AXIS.get(state.get(FACING).getAxis());
     }
 
     @Override

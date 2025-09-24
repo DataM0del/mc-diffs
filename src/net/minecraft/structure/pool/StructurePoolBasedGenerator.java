@@ -192,7 +192,7 @@ public class StructurePoolBasedGenerator {
                 BlockPos lv10 = lv9.offset(lv8);
                 int k = lv9.getY() - j;
                 int l = Integer.MIN_VALUE;
-                RegistryKey<StructurePool> lv11 = StructurePoolGenerator.lookupPool(lv6, aliasLookup);
+                RegistryKey<StructurePool> lv11 = aliasLookup.lookup(lv6.pool());
                 Optional<RegistryEntry.Reference<StructurePool>> optional = this.registry.getOptional(lv11);
                 if (optional.isEmpty()) {
                     LOGGER.warn("Empty or non-existent pool: {}", (Object)lv11.getValue());
@@ -233,7 +233,7 @@ public class StructurePoolBasedGenerator {
                             if (!lv16.contains(lv.pos().offset(JigsawBlock.getFacing(lv.state())))) {
                                 return 0;
                             }
-                            RegistryKey<StructurePool> lv2 = StructurePoolGenerator.lookupPool(jigsawInfo, aliasLookup);
+                            RegistryKey<StructurePool> lv2 = aliasLookup.lookup(jigsawInfo.pool());
                             Optional<RegistryEntry.Reference<StructurePool>> optional = this.registry.getOptional(lv2);
                             Optional<RegistryEntry> optional2 = optional.map(entry -> ((StructurePool)entry.value()).getFallback());
                             int i = optional.map(entry -> ((StructurePool)entry.value()).getHighestY(this.structureTemplateManager)).orElse(0);
@@ -294,10 +294,6 @@ public class StructurePoolBasedGenerator {
                     }
                 }
             }
-        }
-
-        private static RegistryKey<StructurePool> lookupPool(StructureTemplate.JigsawBlockInfo jigsawInfo, StructurePoolAliasLookup aliasLookup) {
-            return aliasLookup.lookup(StructurePools.of(jigsawInfo.pool()));
         }
     }
 

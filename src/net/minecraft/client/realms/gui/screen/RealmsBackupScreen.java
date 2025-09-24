@@ -89,8 +89,8 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         if (this.noBackups && this.selectionList != null) {
             context.drawTextWithShadow(this.textRenderer, NO_BACKUPS_TEXT, this.width / 2 - this.textRenderer.getWidth(NO_BACKUPS_TEXT) / 2, this.selectionList.getY() + this.selectionList.getHeight() / 2 - this.textRenderer.fontHeight / 2, Colors.WHITE);
         }
@@ -224,7 +224,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             int p = y + entryHeight / 2;
             int q = p - ((RealmsBackupScreen)RealmsBackupScreen.this).textRenderer.fontHeight - 2;
             int r = p + 2;
@@ -236,12 +236,12 @@ extends RealmsScreen {
             if (this.restoreButton != null) {
                 this.restoreButton.setX(x + entryWidth - (t += this.restoreButton.getWidth() + 8));
                 this.restoreButton.setY(u);
-                this.restoreButton.render(context, mouseX, mouseY, tickDelta);
+                this.restoreButton.render(context, mouseX, mouseY, tickProgress);
             }
             if (this.changesButton != null) {
                 this.changesButton.setX(x + entryWidth - (t += this.changesButton.getWidth() + 8));
                 this.changesButton.setY(u);
-                this.changesButton.render(context, mouseX, mouseY, tickDelta);
+                this.changesButton.render(context, mouseX, mouseY, tickProgress);
             }
         }
 

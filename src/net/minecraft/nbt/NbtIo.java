@@ -3,6 +3,7 @@
  */
 package net.minecraft.nbt;
 
+import com.google.common.annotations.VisibleForTesting;
 import java.io.BufferedOutputStream;
 import java.io.DataInput;
 import java.io.DataInputStream;
@@ -180,7 +181,8 @@ public class NbtIo {
         NbtIo.writeUnsafe(nbt, new InvalidUtfSkippingDataOutput(output));
     }
 
-    private static NbtElement readElement(DataInput input, NbtSizeTracker tracker) throws IOException {
+    @VisibleForTesting
+    public static NbtElement readElement(DataInput input, NbtSizeTracker tracker) throws IOException {
         byte b = input.readByte();
         if (b == 0) {
             return NbtEnd.INSTANCE;

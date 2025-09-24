@@ -7,7 +7,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import com.mojang.datafixers.DataFixUtils;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.DynamicOps;
 import java.util.Optional;
@@ -25,30 +24,26 @@ public class TextFixes {
         return new Dynamic<T>(ops, ops.createString(EMPTY_TEXT));
     }
 
-    private static String text(String string) {
+    public static String text(String string) {
         JsonObject jsonObject = new JsonObject();
         jsonObject.addProperty("text", string);
         return JsonHelper.toSortedString(jsonObject);
     }
 
-    public static <T> Dynamic<T> translate(DynamicOps<T> ops, String key) {
+    public static String method_66041(String string) {
         JsonObject jsonObject = new JsonObject();
-        jsonObject.addProperty("translate", key);
-        return new Dynamic<T>(ops, ops.createString(JsonHelper.toSortedString(jsonObject)));
+        jsonObject.addProperty("translate", string);
+        return JsonHelper.toSortedString(jsonObject);
     }
 
-    public static <T> Dynamic<T> fixText(Dynamic<T> dynamic) {
-        return DataFixUtils.orElse(dynamic.asString().map(string -> TextFixes.text(dynamic.getOps(), string)).result(), dynamic);
+    public static <T> Dynamic<T> translate(DynamicOps<T> ops, String key) {
+        String string2 = TextFixes.method_66041(key);
+        return new Dynamic<T>(ops, ops.createString(string2));
     }
 
-    public static Dynamic<?> text(Dynamic<?> dynamic) {
-        Optional<String> optional = dynamic.asString().result();
-        if (optional.isEmpty()) {
-            return dynamic;
-        }
-        String string = optional.get();
+    public static String method_56629(String string) {
         if (string.isEmpty() || string.equals("null")) {
-            return TextFixes.empty(dynamic.getOps());
+            return EMPTY_TEXT;
         }
         char c = string.charAt(0);
         char d = string.charAt(string.length() - 1);
@@ -56,14 +51,14 @@ public class TextFixes {
             try {
                 JsonElement jsonElement = JsonParser.parseString(string);
                 if (jsonElement.isJsonPrimitive()) {
-                    return TextFixes.text(dynamic.getOps(), jsonElement.getAsString());
+                    return TextFixes.text(jsonElement.getAsString());
                 }
-                return dynamic.createString(JsonHelper.toSortedString(jsonElement));
+                return JsonHelper.toSortedString(jsonElement);
             } catch (JsonParseException jsonParseException) {
                 // empty catch block
             }
         }
-        return TextFixes.text(dynamic.getOps(), string);
+        return TextFixes.text(string);
     }
 
     public static Optional<String> getTranslate(String json) {

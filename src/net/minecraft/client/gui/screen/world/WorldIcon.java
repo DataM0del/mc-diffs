@@ -50,7 +50,7 @@ implements AutoCloseable {
         try {
             this.assertOpen();
             if (this.texture == null) {
-                this.texture = new NativeImageBackedTexture(image);
+                this.texture = new NativeImageBackedTexture(() -> "Favicon " + String.valueOf(this.id), image);
             } else {
                 this.texture.setImage(image);
                 this.texture.upload();

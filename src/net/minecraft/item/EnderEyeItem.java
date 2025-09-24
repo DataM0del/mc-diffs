@@ -60,7 +60,9 @@ extends Item {
             BlockPos lv6 = lv5.getFrontTopLeft().add(-3, 0, -3);
             for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j) {
-                    lv.setBlockState(lv6.add(i, 0, j), Blocks.END_PORTAL.getDefaultState(), Block.NOTIFY_LISTENERS);
+                    BlockPos lv7 = lv6.add(i, 0, j);
+                    lv.breakBlock(lv7, true, null);
+                    lv.setBlockState(lv7, Blocks.END_PORTAL.getDefaultState(), Block.NOTIFY_LISTENERS);
                 }
             }
             lv.syncGlobalEvent(WorldEvents.END_PORTAL_OPENED, lv6.add(1, 0, 1), 0);

@@ -12,6 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.AgeableMobEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.feature.SheepWoolFeatureRenderer;
+import net.minecraft.client.render.entity.feature.SheepWoolUndercoatFeatureRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.SheepEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
@@ -27,6 +28,7 @@ extends AgeableMobEntityRenderer<SheepEntity, SheepEntityRenderState, SheepEntit
 
     public SheepEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new SheepEntityModel(arg.getPart(EntityModelLayers.SHEEP)), new SheepEntityModel(arg.getPart(EntityModelLayers.SHEEP_BABY)), 0.7f);
+        this.addFeature(new SheepWoolUndercoatFeatureRenderer(this, arg.getEntityModels()));
         this.addFeature(new SheepWoolFeatureRenderer(this, arg.getEntityModels()));
     }
 

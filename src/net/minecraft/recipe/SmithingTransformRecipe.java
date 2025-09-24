@@ -16,6 +16,7 @@ import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.IngredientPlacement;
 import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.SmithingRecipe;
+import net.minecraft.recipe.TransmuteRecipeResult;
 import net.minecraft.recipe.display.RecipeDisplay;
 import net.minecraft.recipe.display.SlotDisplay;
 import net.minecraft.recipe.display.SmithingRecipeDisplay;
@@ -26,13 +27,13 @@ import org.jetbrains.annotations.Nullable;
 public class SmithingTransformRecipe
 implements SmithingRecipe {
     final Optional<Ingredient> template;
-    final Optional<Ingredient> base;
+    final Ingredient base;
     final Optional<Ingredient> addition;
-    final ItemStack result;
+    final TransmuteRecipeResult result;
     @Nullable
     private IngredientPlacement ingredientPlacement;
 
-    public SmithingTransformRecipe(Optional<Ingredient> template, Optional<Ingredient> base, Optional<Ingredient> addition, ItemStack result) {
+    public SmithingTransformRecipe(Optional<Ingredient> template, Ingredient base, Optional<Ingredient> addition, TransmuteRecipeResult result) {
         this.template = template;
         this.base = base;
         this.addition = addition;
@@ -41,9 +42,7 @@ implements SmithingRecipe {
 
     @Override
     public ItemStack craft(SmithingRecipeInput arg, RegistryWrapper.WrapperLookup arg2) {
-        ItemStack lv = arg.base().copyComponentsToNewStack(this.result.getItem(), this.result.getCount());
-        lv.applyUnvalidatedChanges(this.result.getComponentChanges());
-        return lv;
+        return this.result.apply(arg.base());
     }
 
     @Override
@@ -52,7 +51,7 @@ implements SmithingRecipe {
     }
 
     @Override
-    public Optional<Ingredient> base() {
+    public Ingredient base() {
         return this.base;
     }
 
@@ -69,20 +68,20 @@ implements SmithingRecipe {
     @Override
     public IngredientPlacement getIngredientPlacement() {
         if (this.ingredientPlacement == null) {
-            this.ingredientPlacement = IngredientPlacement.forMultipleSlots(List.of(this.template, this.base, this.addition));
+            this.ingredientPlacement = IngredientPlacement.forMultipleSlots(List.of(this.template, Optional.of(this.base), this.addition));
         }
         return this.ingredientPlacement;
     }
 
     @Override
     public List<RecipeDisplay> getDisplays() {
-        return List.of(new SmithingRecipeDisplay(Ingredient.toDisplay(this.template), Ingredient.toDisplay(this.base), Ingredient.toDisplay(this.addition), new SlotDisplay.StackSlotDisplay(this.result), new SlotDisplay.ItemSlotDisplay(Items.SMITHING_TABLE)));
+        return List.of(new SmithingRecipeDisplay(Ingredient.toDisplay(this.template), this.base.toDisplay(), Ingredient.toDisplay(this.addition), this.result.createSlotDisplay(), new SlotDisplay.ItemSlotDisplay(Items.SMITHING_TABLE)));
     }
 
     public static class Serializer
     implements RecipeSerializer<SmithingTransformRecipe> {
-        private static final MapCodec<SmithingTransformRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Ingredient.CODEC.optionalFieldOf("template").forGetter(recipe -> recipe.template), Ingredient.CODEC.optionalFieldOf("base").forGetter(recipe -> recipe.base), Ingredient.CODEC.optionalFieldOf("addition").forGetter(recipe -> recipe.addition), ((MapCodec)ItemStack.VALIDATED_CODEC.fieldOf("result")).forGetter(recipe -> recipe.result)).apply((Applicative<SmithingTransformRecipe, ?>)instance, SmithingTransformRecipe::new));
-        public static final PacketCodec<RegistryByteBuf, SmithingTransformRecipe> PACKET_CODEC = PacketCodec.tuple(Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.template, Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.base, Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.addition, ItemStack.PACKET_CODEC, recipe -> recipe.result, SmithingTransformRecipe::new);
+        private static final MapCodec<SmithingTransformRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Ingredient.CODEC.optionalFieldOf("template").forGetter(recipe -> recipe.template), ((MapCodec)Ingredient.CODEC.fieldOf("base")).forGetter(recipe -> recipe.base), Ingredient.CODEC.optionalFieldOf("addition").forGetter(recipe -> recipe.addition), ((MapCodec)TransmuteRecipeResult.CODEC.fieldOf("result")).forGetter(recipe -> recipe.result)).apply((Applicative<SmithingTransformRecipe, ?>)instance, SmithingTransformRecipe::new));
+        public static final PacketCodec<RegistryByteBuf, SmithingTransformRecipe> PACKET_CODEC = PacketCodec.tuple(Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.template, Ingredient.PACKET_CODEC, recipe -> recipe.base, Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.addition, TransmuteRecipeResult.PACKET_CODEC, recipe -> recipe.result, SmithingTransformRecipe::new);
 
         @Override
         public MapCodec<SmithingTransformRecipe> codec() {

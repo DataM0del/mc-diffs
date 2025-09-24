@@ -13,8 +13,8 @@ import net.minecraft.datafixer.TypeReferences;
 
 public class ObjectiveRenderTypeFix
 extends DataFix {
-    public ObjectiveRenderTypeFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType);
+    public ObjectiveRenderTypeFix(Schema schema) {
+        super(schema, false);
     }
 
     private static String parseLegacyRenderType(String oldName) {

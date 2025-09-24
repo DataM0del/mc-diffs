@@ -10,7 +10,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.projectile.AbstractFireballEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -20,6 +19,7 @@ import net.minecraft.world.World;
 
 public class FireballEntity
 extends AbstractFireballEntity {
+    private static final byte DEFAULT_EXPLOSION_POWER = 1;
     private int explosionPower = 1;
 
     public FireballEntity(EntityType<? extends FireballEntity> arg, World arg2) {
@@ -67,9 +67,7 @@ extends AbstractFireballEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("ExplosionPower", NbtElement.NUMBER_TYPE)) {
-            this.explosionPower = nbt.getByte("ExplosionPower");
-        }
+        this.explosionPower = nbt.getByte("ExplosionPower", (byte)1);
     }
 }
 

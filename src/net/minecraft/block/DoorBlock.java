@@ -6,6 +6,7 @@ package net.minecraft.block;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
@@ -39,6 +40,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -52,15 +54,11 @@ public class DoorBlock
 extends Block {
     public static final MapCodec<DoorBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)BlockSetType.CODEC.fieldOf("block_set_type")).forGetter(DoorBlock::getBlockSetType), DoorBlock.createSettingsCodec()).apply((Applicative<DoorBlock, ?>)instance, DoorBlock::new));
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
-    public static final BooleanProperty OPEN = Properties.OPEN;
-    public static final EnumProperty<DoorHinge> HINGE = Properties.DOOR_HINGE;
-    public static final BooleanProperty POWERED = Properties.POWERED;
     public static final EnumProperty<DoubleBlockHalf> HALF = Properties.DOUBLE_BLOCK_HALF;
-    protected static final float field_31083 = 3.0f;
-    protected static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 3.0);
-    protected static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 13.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape EAST_SHAPE = Block.createCuboidShape(13.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape WEST_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 3.0, 16.0, 16.0);
+    public static final EnumProperty<DoorHinge> HINGE = Properties.DOOR_HINGE;
+    public static final BooleanProperty OPEN = Properties.OPEN;
+    public static final BooleanProperty POWERED = Properties.POWERED;
+    private static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(16.0, 13.0, 16.0));
     private final BlockSetType blockSetType;
 
     public MapCodec<? extends DoorBlock> getCodec() {
@@ -80,38 +78,8 @@ extends Block {
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         Direction lv = state.get(FACING);
-        boolean bl = state.get(OPEN) == false;
-        boolean bl2 = state.get(HINGE) == DoorHinge.RIGHT;
-        return switch (lv) {
-            default -> {
-                if (bl) {
-                    yield WEST_SHAPE;
-                }
-                if (bl2) {
-                    yield SOUTH_SHAPE;
-                }
-                yield NORTH_SHAPE;
-            }
-            case Direction.SOUTH -> {
-                if (bl) {
-                    yield NORTH_SHAPE;
-                }
-                if (bl2) {
-                    yield WEST_SHAPE;
-                }
-                yield EAST_SHAPE;
-            }
-            case Direction.WEST -> {
-                if (bl) {
-                    yield EAST_SHAPE;
-                }
-                if (bl2) {
-                    yield NORTH_SHAPE;
-                }
-                yield SOUTH_SHAPE;
-            }
-            case Direction.NORTH -> bl ? SOUTH_SHAPE : (bl2 ? EAST_SHAPE : WEST_SHAPE);
-        };
+        Direction lv2 = state.get(OPEN).booleanValue() ? (state.get(HINGE) == DoorHinge.RIGHT ? lv.rotateYCounterclockwise() : lv.rotateYClockwise()) : lv;
+        return SHAPES_BY_DIRECTION.get(lv2);
     }
 
     @Override
@@ -139,7 +107,7 @@ extends Block {
 
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        if (!(world.isClient || !player.isCreative() && player.canHarvest(state))) {
+        if (!(world.isClient || !player.shouldSkipBlockDrops() && player.canHarvest(state))) {
             TallPlantBlock.onBreakInCreative(world, pos, state, player);
         }
         return super.onBreak(world, pos, state, player);

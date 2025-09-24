@@ -23,6 +23,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class EnchantingTableBlockEntityRenderer
@@ -35,7 +36,7 @@ implements BlockEntityRenderer<EnchantingTableBlockEntity> {
     }
 
     @Override
-    public void render(EnchantingTableBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(EnchantingTableBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         float h;
         arg2.push();
         arg2.translate(0.5f, 0.75f, 0.5f);

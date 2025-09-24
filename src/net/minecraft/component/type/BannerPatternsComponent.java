@@ -11,7 +11,12 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.block.entity.BannerPattern;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.item.Item;
+import net.minecraft.item.tooltip.TooltipAppender;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -21,9 +26,11 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
+import net.minecraft.util.Formatting;
 import org.slf4j.Logger;
 
-public record BannerPatternsComponent(List<Layer> layers) {
+public record BannerPatternsComponent(List<Layer> layers) implements TooltipAppender
+{
     static final Logger LOGGER = LogUtils.getLogger();
     public static final BannerPatternsComponent DEFAULT = new BannerPatternsComponent(List.of());
     public static final Codec<BannerPatternsComponent> CODEC = Layer.CODEC.listOf().xmap(BannerPatternsComponent::new, BannerPatternsComponent::layers);
@@ -33,13 +40,20 @@ public record BannerPatternsComponent(List<Layer> layers) {
         return new BannerPatternsComponent(List.copyOf(this.layers.subList(0, this.layers.size() - 1)));
     }
 
+    @Override
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        for (int i = 0; i < Math.min(this.layers().size(), 6); ++i) {
+            textConsumer.accept(this.layers().get(i).getTooltipText().formatted(Formatting.GRAY));
+        }
+    }
+
     public record Layer(RegistryEntry<BannerPattern> pattern, DyeColor color) {
         public static final Codec<Layer> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)BannerPattern.ENTRY_CODEC.fieldOf("pattern")).forGetter(Layer::pattern), ((MapCodec)DyeColor.CODEC.fieldOf("color")).forGetter(Layer::color)).apply((Applicative<Layer, ?>)instance, Layer::new));
         public static final PacketCodec<RegistryByteBuf, Layer> PACKET_CODEC = PacketCodec.tuple(BannerPattern.ENTRY_PACKET_CODEC, Layer::pattern, DyeColor.PACKET_CODEC, Layer::color, Layer::new);
 
         public MutableText getTooltipText() {
             String string = this.pattern.value().translationKey();
-            return Text.translatable(string + "." + this.color.getName());
+            return Text.translatable(string + "." + this.color.getId());
         }
     }
 

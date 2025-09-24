@@ -28,7 +28,7 @@ import net.minecraft.registry.tag.TagKey;
 import net.minecraft.registry.tag.WorldPresetTags;
 import net.minecraft.resource.DataConfiguration;
 import net.minecraft.text.Text;
-import net.minecraft.util.PathUtil;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;

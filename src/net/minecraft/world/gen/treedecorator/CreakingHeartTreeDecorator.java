@@ -11,6 +11,7 @@ import java.util.Optional;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CreakingHeartBlock;
+import net.minecraft.block.enums.CreakingHeartState;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
@@ -55,7 +56,7 @@ extends TreeDecorator {
         if (optional.isEmpty()) {
             return;
         }
-        generator.replace(optional.get(), (BlockState)((BlockState)Blocks.CREAKING_HEART.getDefaultState().with(CreakingHeartBlock.ACTIVE, true)).with(CreakingHeartBlock.NATURAL, true));
+        generator.replace(optional.get(), (BlockState)((BlockState)Blocks.CREAKING_HEART.getDefaultState().with(CreakingHeartBlock.ACTIVE, CreakingHeartState.DORMANT)).with(CreakingHeartBlock.NATURAL, true));
     }
 }
 

@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import net.minecraft.block.ShapeContext;
-import net.minecraft.block.spawner.MobSpawnerEntry;
 import net.minecraft.block.spawner.TrialSpawnerConfig;
 import net.minecraft.block.spawner.TrialSpawnerData;
 import net.minecraft.block.spawner.TrialSpawnerLogic;
@@ -113,7 +112,7 @@ public enum TrialSpawnerState implements StringIdentifiable
                         ++arg.totalSpawnedMobs;
                         arg.nextMobSpawnsAt = world.getTime() + (long)lv2.ticksBetweenSpawn();
                         lv2.spawnPotentials().getOrEmpty(world.getRandom()).ifPresent(spawnData -> {
-                            arg.spawnData = Optional.of((MobSpawnerEntry)spawnData.data());
+                            arg.spawnData = Optional.of(spawnData);
                             logic.updateListeners();
                         });
                     });
@@ -137,7 +136,7 @@ public enum TrialSpawnerState implements StringIdentifiable
                     yield COOLDOWN;
                 }
                 if (lv.rewardLootTable.isEmpty()) {
-                    lv.rewardLootTable = lv2.lootTablesToEject().getDataOrEmpty(world.getRandom());
+                    lv.rewardLootTable = lv2.lootTablesToEject().getOrEmpty(world.getRandom());
                 }
                 lv.rewardLootTable.ifPresent(lootTable -> logic.ejectLootTable(world, pos, (RegistryKey<LootTable>)lootTable));
                 lv.players.remove(lv.players.iterator().next());
@@ -163,7 +162,7 @@ public enum TrialSpawnerState implements StringIdentifiable
     private void spawnOminousItemSpawner(ServerWorld world, BlockPos pos2, TrialSpawnerLogic logic) {
         TrialSpawnerConfig lv2;
         TrialSpawnerData lv = logic.getData();
-        ItemStack lv3 = lv.getItemsToDropWhenOminous(world, lv2 = logic.getConfig(), pos2).getDataOrEmpty(world.random).orElse(ItemStack.EMPTY);
+        ItemStack lv3 = lv.getItemsToDropWhenOminous(world, lv2 = logic.getConfig(), pos2).getOrEmpty(world.random).orElse(ItemStack.EMPTY);
         if (lv3.isEmpty()) {
             return;
         }
@@ -278,7 +277,7 @@ public enum TrialSpawnerState implements StringIdentifiable
         };
 
         private static void emitParticle(SimpleParticleType type, Vec3d pos, World world) {
-            world.addParticle(type, pos.getX(), pos.getY(), pos.getZ(), 0.0, 0.0, 0.0);
+            world.addParticleClient(type, pos.getX(), pos.getY(), pos.getZ(), 0.0, 0.0, 0.0);
         }
 
         public void emit(World var1, Random var2, BlockPos var3, boolean var4);

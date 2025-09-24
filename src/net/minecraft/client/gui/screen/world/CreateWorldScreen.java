@@ -87,9 +87,9 @@ import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.Util;
 import net.minecraft.util.WorldSavePath;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.path.SymlinkFinder;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
@@ -160,8 +160,9 @@ extends Screen {
     private static void show(MinecraftClient client, @Nullable Screen parent, Function<SaveLoading.LoadContextSupplierContext, WorldGenSettings> settingsSupplier, GeneratorOptionsFactory generatorOptionsFactory, RegistryKey<WorldPreset> presetKey, CreateWorldCallback callback) {
         CreateWorldScreen.showMessage(client, PREPARING_TEXT);
         ResourcePackManager lv = new ResourcePackManager(new VanillaDataPackProvider(client.getSymlinkFinder()));
-        SaveLoading.ServerConfig lv2 = CreateWorldScreen.createServerConfig(lv, DataConfiguration.SAFE_MODE);
-        CompletableFuture<GeneratorOptionsHolder> completableFuture = SaveLoading.load(lv2, context -> new SaveLoading.LoadContext<WorldCreationSettings>(new WorldCreationSettings((WorldGenSettings)settingsSupplier.apply(context), context.dataConfiguration()), context.dimensionsRegistryManager()), (resourceManager, dataPackContents, dynamicRegistries, settings) -> {
+        DataConfiguration lv2 = SharedConstants.isDevelopment ? new DataConfiguration(new DataPackSettings(List.of("vanilla", "tests"), List.of()), FeatureFlags.DEFAULT_ENABLED_FEATURES) : DataConfiguration.SAFE_MODE;
+        SaveLoading.ServerConfig lv3 = CreateWorldScreen.createServerConfig(lv, lv2);
+        CompletableFuture<GeneratorOptionsHolder> completableFuture = SaveLoading.load(lv3, context -> new SaveLoading.LoadContext<WorldCreationSettings>(new WorldCreationSettings((WorldGenSettings)settingsSupplier.apply(context), context.dataConfiguration()), context.dimensionsRegistryManager()), (resourceManager, dataPackContents, dynamicRegistries, settings) -> {
             resourceManager.close();
             return generatorOptionsFactory.apply(dataPackContents, dynamicRegistries, (WorldCreationSettings)settings);
         }, Util.getMainWorkerExecutor(), client);
@@ -307,8 +308,8 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawTexture(RenderLayer::getGuiTextured, Screen.FOOTER_SEPARATOR_TEXTURE, 0, this.height - this.layout.getFooterHeight() - 2, 0.0f, 0.0f, this.width, 2, 32, 2);
     }
 

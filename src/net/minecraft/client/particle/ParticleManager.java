@@ -60,6 +60,7 @@ import net.minecraft.client.particle.ExplosionEmitterParticle;
 import net.minecraft.client.particle.ExplosionLargeParticle;
 import net.minecraft.client.particle.ExplosionSmokeParticle;
 import net.minecraft.client.particle.FireSmokeParticle;
+import net.minecraft.client.particle.FireflyParticle;
 import net.minecraft.client.particle.FireworksSparkParticle;
 import net.minecraft.client.particle.FishingParticle;
 import net.minecraft.client.particle.FlameParticle;
@@ -108,6 +109,7 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.texture.SpriteLoader;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
@@ -142,13 +144,11 @@ public class ParticleManager
 implements ResourceReloader {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceFinder FINDER = ResourceFinder.json("particles");
-    private static final Identifier PARTICLES_PATH = Identifier.ofVanilla("particles");
     private static final int MAX_PARTICLE_COUNT = 16384;
     private static final List<ParticleTextureSheet> PARTICLE_TEXTURE_SHEETS = List.of(ParticleTextureSheet.TERRAIN_SHEET, ParticleTextureSheet.PARTICLE_SHEET_OPAQUE, ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT);
     protected ClientWorld world;
     private final Map<ParticleTextureSheet, Queue<Particle>> particles = Maps.newIdentityHashMap();
     private final Queue<EmitterParticle> newEmitterParticles = Queues.newArrayDeque();
-    private final TextureManager textureManager;
     private final Random random = Random.create();
     private final Int2ObjectMap<ParticleFactory<?>> factories = new Int2ObjectOpenHashMap();
     private final Queue<Particle> newParticles = Queues.newArrayDeque();
@@ -160,7 +160,6 @@ implements ResourceReloader {
         this.particleAtlasTexture = new SpriteAtlasTexture(SpriteAtlasTexture.PARTICLE_ATLAS_TEXTURE);
         textureManager.registerTexture(this.particleAtlasTexture.getId(), this.particleAtlasTexture);
         this.world = world;
-        this.textureManager = textureManager;
         this.registerDefaultFactories();
     }
 
@@ -256,6 +255,7 @@ implements ResourceReloader {
         this.registerBlockLeakFactory(ParticleTypes.FALLING_DRIPSTONE_WATER, BlockLeakParticle::createFallingDripstoneWater);
         this.registerFactory(ParticleTypes.CHERRY_LEAVES, LeavesParticle.CherryLeavesFactory::new);
         this.registerFactory(ParticleTypes.PALE_OAK_LEAVES, LeavesParticle.PaleOakLeavesFactory::new);
+        this.registerFactory(ParticleTypes.TINTED_LEAVES, LeavesParticle.TintedLeavesFactory::new);
         this.registerBlockLeakFactory(ParticleTypes.DRIPPING_DRIPSTONE_LAVA, BlockLeakParticle::createDrippingDripstoneLava);
         this.registerBlockLeakFactory(ParticleTypes.FALLING_DRIPSTONE_LAVA, BlockLeakParticle::createFallingDripstoneLava);
         this.registerFactory(ParticleTypes.VIBRATION, VibrationParticle.Factory::new);
@@ -277,6 +277,7 @@ implements ResourceReloader {
         this.registerFactory(ParticleTypes.TRIAL_OMEN, SpellParticle.DefaultFactory::new);
         this.registerFactory(ParticleTypes.OMINOUS_SPAWNING, OminousSpawningParticle.Factory::new);
         this.registerFactory(ParticleTypes.BLOCK_CRUMBLE, new BlockDustParticle.CrumbleFactory());
+        this.registerFactory(ParticleTypes.FIREFLY, FireflyParticle.Factory::new);
     }
 
     private <T extends ParticleEffect> void registerFactory(ParticleType<T> type, ParticleFactory<T> factory) {
@@ -314,7 +315,7 @@ implements ResourceReloader {
             });
             return Util.combineSafe(list);
         });
-        CompletionStage completableFuture2 = SpriteLoader.fromAtlas(this.particleAtlasTexture).load(manager, PARTICLES_PATH, 0, prepareExecutor).thenCompose(SpriteLoader.StitchResult::whenComplete);
+        CompletionStage completableFuture2 = SpriteLoader.fromAtlas(this.particleAtlasTexture).load(manager, Atlases.PARTICLES, 0, prepareExecutor).thenCompose(SpriteLoader.StitchResult::whenComplete);
         return ((CompletableFuture)CompletableFuture.allOf(new CompletableFuture[]{completableFuture2, completableFuture}).thenCompose(synchronizer::whenPrepared)).thenAcceptAsync(void_ -> {
             this.clearParticles();
             Profiler lv = Profilers.get();
@@ -477,24 +478,24 @@ implements ResourceReloader {
         }
     }
 
-    public void renderParticles(Camera camera, float tickDelta, VertexConsumerProvider.Immediate vertexConsumers) {
+    public void renderParticles(Camera camera, float tickProgress, VertexConsumerProvider.Immediate vertexConsumers) {
         for (ParticleTextureSheet lv : PARTICLE_TEXTURE_SHEETS) {
             Queue<Particle> queue = this.particles.get(lv);
             if (queue == null || queue.isEmpty()) continue;
-            ParticleManager.renderParticles(camera, tickDelta, vertexConsumers, lv, queue);
+            ParticleManager.renderParticles(camera, tickProgress, vertexConsumers, lv, queue);
         }
         Queue<Particle> queue2 = this.particles.get(ParticleTextureSheet.CUSTOM);
         if (queue2 != null && !queue2.isEmpty()) {
-            ParticleManager.renderCustomParticles(camera, tickDelta, vertexConsumers, queue2);
+            ParticleManager.renderCustomParticles(camera, tickProgress, vertexConsumers, queue2);
         }
         vertexConsumers.draw();
     }
 
-    private static void renderParticles(Camera camera, float tickDelta, VertexConsumerProvider.Immediate vertexConsumers, ParticleTextureSheet sheet, Queue<Particle> particles) {
+    private static void renderParticles(Camera camera, float tickProgress, VertexConsumerProvider.Immediate vertexConsumers, ParticleTextureSheet sheet, Queue<Particle> particles) {
         VertexConsumer lv = vertexConsumers.getBuffer(Objects.requireNonNull(sheet.renderType()));
         for (Particle lv2 : particles) {
             try {
-                lv2.render(lv, camera, tickDelta);
+                lv2.render(lv, camera, tickProgress);
             } catch (Throwable throwable) {
                 CrashReport lv3 = CrashReport.create(throwable, "Rendering Particle");
                 CrashReportSection lv4 = lv3.addElement("Particle being rendered");
@@ -505,11 +506,11 @@ implements ResourceReloader {
         }
     }
 
-    private static void renderCustomParticles(Camera camera, float tickDelta, VertexConsumerProvider.Immediate vertexConsumers, Queue<Particle> particles) {
+    private static void renderCustomParticles(Camera camera, float tickProgress, VertexConsumerProvider.Immediate vertexConsumers, Queue<Particle> particles) {
         MatrixStack lv = new MatrixStack();
         for (Particle lv2 : particles) {
             try {
-                lv2.renderCustom(lv, vertexConsumers, camera, tickDelta);
+                lv2.renderCustom(lv, vertexConsumers, camera, tickProgress);
             } catch (Throwable throwable) {
                 CrashReport lv3 = CrashReport.create(throwable, "Rendering Particle");
                 CrashReportSection lv4 = lv3.addElement("Particle being rendered");

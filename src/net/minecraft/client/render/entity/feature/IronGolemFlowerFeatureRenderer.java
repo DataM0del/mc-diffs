@@ -38,7 +38,7 @@ extends FeatureRenderer<IronGolemEntityRenderState, IronGolemEntityModel> {
         }
         arg.push();
         ModelPart lv = ((IronGolemEntityModel)this.getContextModel()).getRightArm();
-        lv.rotate(arg);
+        lv.applyTransform(arg);
         arg.translate(-1.1875f, 1.0625f, -0.9375f);
         arg.translate(0.5f, 0.5f, 0.5f);
         float h = 0.5f;

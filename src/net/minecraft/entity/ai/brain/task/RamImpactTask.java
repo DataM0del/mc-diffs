@@ -77,17 +77,20 @@ extends MultiTickTask<GoatEntity> {
         List<LivingEntity> list = arg.getTargets(LivingEntity.class, this.targetPredicate, arg2, arg2.getBoundingBox());
         Brain<GoatEntity> lv = arg2.getBrain();
         if (!list.isEmpty()) {
+            float f;
             DamageSource lv3;
             LivingEntity lv2 = list.get(0);
-            if (lv2.damage(arg, lv3 = arg.getDamageSources().mobAttackNoAggro(arg2), (float)arg2.getAttributeValue(EntityAttributes.ATTACK_DAMAGE))) {
+            if (lv2.damage(arg, lv3 = arg.getDamageSources().mobAttackNoAggro(arg2), f = (float)arg2.getAttributeValue(EntityAttributes.ATTACK_DAMAGE))) {
                 EnchantmentHelper.onTargetDamaged(arg, lv2, lv3);
             }
             int i = arg2.hasStatusEffect(StatusEffects.SPEED) ? arg2.getStatusEffect(StatusEffects.SPEED).getAmplifier() + 1 : 0;
             int j = arg2.hasStatusEffect(StatusEffects.SLOWNESS) ? arg2.getStatusEffect(StatusEffects.SLOWNESS).getAmplifier() + 1 : 0;
-            float f = 0.25f * (float)(i - j);
-            float g = MathHelper.clamp(arg2.getMovementSpeed() * 1.65f, 0.2f, 3.0f) + f;
-            float h = lv2.blockedByShield(arg.getDamageSources().mobAttack(arg2)) ? 0.5f : 1.0f;
-            lv2.takeKnockback((double)(h * g) * this.strengthMultiplierFactory.applyAsDouble(arg2), this.direction.getX(), this.direction.getZ());
+            float g = 0.25f * (float)(i - j);
+            float h = MathHelper.clamp(arg2.getMovementSpeed() * 1.65f, 0.2f, 3.0f) + g;
+            DamageSource lv4 = arg.getDamageSources().mobAttack(arg2);
+            float k = lv2.getDamageBlockedAmount(arg, lv4, f);
+            float m = k > 0.0f ? 0.5f : 1.0f;
+            lv2.takeKnockback((double)(m * h) * this.strengthMultiplierFactory.applyAsDouble(arg2), this.direction.getX(), this.direction.getZ());
             this.finishRam(arg, arg2);
             arg.playSoundFromEntity(null, arg2, this.impactSoundFactory.apply(arg2), SoundCategory.NEUTRAL, 1.0f, 1.0f);
         } else if (this.shouldSnapHorn(arg, arg2)) {

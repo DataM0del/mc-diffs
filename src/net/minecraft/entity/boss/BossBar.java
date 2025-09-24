@@ -3,9 +3,11 @@
  */
 package net.minecraft.entity.boss;
 
+import com.mojang.serialization.Codec;
 import java.util.UUID;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.StringIdentifiable;
 
 public abstract class BossBar {
     private final UUID uuid;
@@ -88,7 +90,8 @@ public abstract class BossBar {
         return this.thickenFog;
     }
 
-    public static enum Color {
+    public static enum Color implements StringIdentifiable
+    {
         PINK("pink", Formatting.RED),
         BLUE("blue", Formatting.BLUE),
         RED("red", Formatting.DARK_RED),
@@ -97,6 +100,7 @@ public abstract class BossBar {
         PURPLE("purple", Formatting.DARK_BLUE),
         WHITE("white", Formatting.WHITE);
 
+        public static final Codec<Color> CODEC;
         private final String name;
         private final Formatting format;
 
@@ -113,22 +117,25 @@ public abstract class BossBar {
             return this.name;
         }
 
-        public static Color byName(String name) {
-            for (Color lv : Color.values()) {
-                if (!lv.name.equals(name)) continue;
-                return lv;
-            }
-            return WHITE;
+        @Override
+        public String asString() {
+            return this.name;
+        }
+
+        static {
+            CODEC = StringIdentifiable.createCodec(Color::values);
         }
     }
 
-    public static enum Style {
+    public static enum Style implements StringIdentifiable
+    {
         PROGRESS("progress"),
         NOTCHED_6("notched_6"),
         NOTCHED_10("notched_10"),
         NOTCHED_12("notched_12"),
         NOTCHED_20("notched_20");
 
+        public static final Codec<Style> CODEC;
         private final String name;
 
         private Style(String name) {
@@ -139,12 +146,13 @@ public abstract class BossBar {
             return this.name;
         }
 
-        public static Style byName(String name) {
-            for (Style lv : Style.values()) {
-                if (!lv.name.equals(name)) continue;
-                return lv;
-            }
-            return PROGRESS;
+        @Override
+        public String asString() {
+            return this.name;
+        }
+
+        static {
+            CODEC = StringIdentifiable.createCodec(Style::values);
         }
     }
 }

@@ -44,7 +44,7 @@ extends AbstractSittingPhase {
                 double h = e + this.dragon.getRandom().nextGaussian() / 2.0;
                 double j = f + this.dragon.getRandom().nextGaussian() / 2.0;
                 for (int k = 0; k < 6; ++k) {
-                    this.dragon.getWorld().addParticle(ParticleTypes.DRAGON_BREATH, g, h, j, -lv.x * (double)0.08f * (double)k, -lv.y * (double)0.6f, -lv.z * (double)0.08f * (double)k);
+                    this.dragon.getWorld().addParticleClient(ParticleTypes.DRAGON_BREATH, g, h, j, -lv.x * (double)0.08f * (double)k, -lv.y * (double)0.6f, -lv.z * (double)0.08f * (double)k);
                 }
                 lv.rotateY(0.19634955f);
             }
@@ -81,6 +81,7 @@ extends AbstractSittingPhase {
             this.dragonBreathEntity.setRadius(5.0f);
             this.dragonBreathEntity.setDuration(200);
             this.dragonBreathEntity.setParticleType(ParticleTypes.DRAGON_BREATH);
+            this.dragonBreathEntity.setPotionDurationScale(0.25f);
             this.dragonBreathEntity.addEffect(new StatusEffectInstance(StatusEffects.INSTANT_DAMAGE));
             world.spawnEntity(this.dragonBreathEntity);
         }

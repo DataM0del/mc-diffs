@@ -65,6 +65,7 @@ public final class SpawnHelper {
     private static final int MIN_SPAWN_DISTANCE = 24;
     public static final int field_30972 = 8;
     public static final int field_30973 = 128;
+    public static final int field_56560 = MathHelper.floor(8.0f / MathHelper.SQUARE_ROOT_OF_TWO);
     static final int CHUNK_AREA = (int)Math.pow(17.0, 2.0);
     private static final SpawnGroup[] SPAWNABLE_GROUPS = (SpawnGroup[])Stream.of(SpawnGroup.values()).filter(spawnGroup -> spawnGroup != SpawnGroup.MISC).toArray(SpawnGroup[]::new);
 
@@ -158,10 +159,10 @@ public final class SpawnHelper {
                     Optional<SpawnSettings.SpawnEntry> optional = SpawnHelper.pickRandomSpawnEntry(world, lv, lv2, group, world.random, lv4);
                     if (optional.isEmpty()) continue block0;
                     lv5 = optional.get();
-                    o = lv5.minGroupSize + world.random.nextInt(1 + lv5.maxGroupSize - lv5.minGroupSize);
+                    o = lv5.minGroupSize() + world.random.nextInt(1 + lv5.maxGroupSize() - lv5.minGroupSize());
                 }
-                if (!SpawnHelper.canSpawn(world, group, lv, lv2, lv5, lv4, f) || !checker.test(lv5.type, lv4, chunk)) continue;
-                MobEntity lv8 = SpawnHelper.createMob(world, lv5.type);
+                if (!SpawnHelper.canSpawn(world, group, lv, lv2, lv5, lv4, f) || !checker.test(lv5.type(), lv4, chunk)) continue;
+                MobEntity lv8 = SpawnHelper.createMob(world, lv5.type());
                 if (lv8 == null) {
                     return;
                 }
@@ -186,11 +187,12 @@ public final class SpawnHelper {
         if (world.getSpawnPos().isWithinDistance(new Vec3d((double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5), 24.0)) {
             return false;
         }
-        return Objects.equals(new ChunkPos(pos), chunk.getPos()) || world.shouldTick(pos);
+        ChunkPos lv = new ChunkPos(pos);
+        return Objects.equals(lv, chunk.getPos()) || world.canSpawnEntitiesAt(lv);
     }
 
     private static boolean canSpawn(ServerWorld world, SpawnGroup group, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, SpawnSettings.SpawnEntry spawnEntry, BlockPos.Mutable pos, double squaredDistance) {
-        EntityType<?> lv = spawnEntry.type;
+        EntityType<?> lv = spawnEntry.type();
         if (lv.getSpawnGroup() == SpawnGroup.MISC) {
             return false;
         }
@@ -240,7 +242,7 @@ public final class SpawnHelper {
     }
 
     private static boolean containsSpawnEntry(ServerWorld world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, SpawnGroup spawnGroup, SpawnSettings.SpawnEntry spawnEntry, BlockPos pos) {
-        return SpawnHelper.getSpawnEntries(world, structureAccessor, chunkGenerator, spawnGroup, pos, null).getEntries().contains(spawnEntry);
+        return SpawnHelper.getSpawnEntries(world, structureAccessor, chunkGenerator, spawnGroup, pos, null).contains(spawnEntry);
     }
 
     private static Pool<SpawnSettings.SpawnEntry> getSpawnEntries(ServerWorld world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, SpawnGroup spawnGroup, BlockPos pos, @Nullable RegistryEntry<Biome> biomeEntry) {
@@ -298,7 +300,7 @@ public final class SpawnHelper {
             Optional<SpawnSettings.SpawnEntry> optional = lv2.getOrEmpty(random);
             if (optional.isEmpty()) continue;
             SpawnSettings.SpawnEntry lv3 = optional.get();
-            int k = lv3.minGroupSize + random.nextInt(1 + lv3.maxGroupSize - lv3.minGroupSize);
+            int k = lv3.minGroupSize() + random.nextInt(1 + lv3.maxGroupSize() - lv3.minGroupSize());
             EntityData lv4 = null;
             int l = i + random.nextInt(16);
             int m = j + random.nextInt(16);
@@ -307,16 +309,16 @@ public final class SpawnHelper {
             for (int p = 0; p < k; ++p) {
                 boolean bl = false;
                 for (int q = 0; !bl && q < 4; ++q) {
-                    BlockPos lv5 = SpawnHelper.getEntitySpawnPos(world, lv3.type, l, m);
-                    if (lv3.type.isSummonable() && SpawnRestriction.isSpawnPosAllowed(lv3.type, world, lv5)) {
+                    BlockPos lv5 = SpawnHelper.getEntitySpawnPos(world, lv3.type(), l, m);
+                    if (lv3.type().isSummonable() && SpawnRestriction.isSpawnPosAllowed(lv3.type(), world, lv5)) {
                         MobEntity lv7;
                         Object lv6;
-                        float f = lv3.type.getWidth();
+                        float f = lv3.type().getWidth();
                         double d = MathHelper.clamp((double)l, (double)i + (double)f, (double)i + 16.0 - (double)f);
                         double e = MathHelper.clamp((double)m, (double)j + (double)f, (double)j + 16.0 - (double)f);
-                        if (!world.isSpaceEmpty(lv3.type.getSpawnBox(d, lv5.getY(), e)) || !SpawnRestriction.canSpawn(lv3.type, world, SpawnReason.CHUNK_GENERATION, BlockPos.ofFloored(d, lv5.getY(), e), world.getRandom())) continue;
+                        if (!world.isSpaceEmpty(lv3.type().getSpawnBox(d, lv5.getY(), e)) || !SpawnRestriction.canSpawn(lv3.type(), world, SpawnReason.CHUNK_GENERATION, BlockPos.ofFloored(d, lv5.getY(), e), world.getRandom())) continue;
                         try {
-                            lv6 = lv3.type.create(world.toServerWorld(), SpawnReason.NATURAL);
+                            lv6 = lv3.type().create(world.toServerWorld(), SpawnReason.NATURAL);
                         } catch (Exception exception) {
                             LOGGER.warn("Failed to create mob", exception);
                             continue;

@@ -50,7 +50,7 @@ extends MultiTickTask<VillagerEntity> {
         if (!arg.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
             return false;
         }
-        if (arg2.getVillagerData().getProfession() != VillagerProfession.FARMER) {
+        if (!arg2.getVillagerData().profession().matchesKey(VillagerProfession.FARMER)) {
             return false;
         }
         BlockPos.Mutable lv = arg2.getBlockPos().mutableCopy();

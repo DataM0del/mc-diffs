@@ -11,30 +11,37 @@ import com.mojang.logging.LogUtils;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.item.ItemAsset;
-import net.minecraft.client.model.ModelNameSupplier;
-import net.minecraft.client.model.SpriteGetter;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.item.model.ItemModel;
 import net.minecraft.client.render.item.model.MissingItemModel;
-import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BakedGeometry;
+import net.minecraft.client.render.model.BakedSimpleModel;
 import net.minecraft.client.render.model.Baker;
-import net.minecraft.client.render.model.GroupableModel;
-import net.minecraft.client.render.model.ModelBakeSettings;
+import net.minecraft.client.render.model.BlockStateModel;
+import net.minecraft.client.render.model.ErrorCollectingSpriteGetter;
+import net.minecraft.client.render.model.GeometryBakedModel;
 import net.minecraft.client.render.model.ModelRotation;
-import net.minecraft.client.render.model.UnbakedModel;
+import net.minecraft.client.render.model.ModelSettings;
+import net.minecraft.client.render.model.ModelTextures;
+import net.minecraft.client.render.model.SimpleBlockStateModel;
+import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.AffineTransformation;
+import net.minecraft.util.thread.AsyncHelper;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -47,75 +54,105 @@ public class ModelBaker {
     public static final SpriteIdentifier BANNER_BASE = new SpriteIdentifier(TexturedRenderLayers.BANNER_PATTERNS_ATLAS_TEXTURE, Identifier.ofVanilla("entity/banner_base"));
     public static final SpriteIdentifier SHIELD_BASE = new SpriteIdentifier(TexturedRenderLayers.SHIELD_PATTERNS_ATLAS_TEXTURE, Identifier.ofVanilla("entity/shield_base"));
     public static final SpriteIdentifier SHIELD_BASE_NO_PATTERN = new SpriteIdentifier(TexturedRenderLayers.SHIELD_PATTERNS_ATLAS_TEXTURE, Identifier.ofVanilla("entity/shield_base_nopattern"));
-    public static final int field_32983 = 10;
+    public static final int MAX_BLOCK_DESTRUCTION_STAGE = 10;
     public static final List<Identifier> BLOCK_DESTRUCTION_STAGES = IntStream.range(0, 10).mapToObj(stage -> Identifier.ofVanilla("block/destroy_stage_" + stage)).collect(Collectors.toList());
     public static final List<Identifier> BLOCK_DESTRUCTION_STAGE_TEXTURES = BLOCK_DESTRUCTION_STAGES.stream().map(id -> id.withPath(path -> "textures/" + path + ".png")).collect(Collectors.toList());
     public static final List<RenderLayer> BLOCK_DESTRUCTION_RENDER_LAYERS = BLOCK_DESTRUCTION_STAGE_TEXTURES.stream().map(RenderLayer::getBlockBreaking).collect(Collectors.toList());
     static final Logger LOGGER = LogUtils.getLogger();
     private final LoadedEntityModels entityModels;
-    final Map<BakedModelCacheKey, BakedModel> bakedModelCache = new HashMap<BakedModelCacheKey, BakedModel>();
-    private final Map<ModelIdentifier, GroupableModel> blockModels;
+    private final Map<BlockState, BlockStateModel.UnbakedGrouped> blockModels;
     private final Map<Identifier, ItemAsset> itemAssets;
-    final Map<Identifier, UnbakedModel> allModels;
-    final UnbakedModel missingModel;
+    final Map<Identifier, BakedSimpleModel> simpleModels;
+    final BakedSimpleModel missingModel;
 
-    public ModelBaker(LoadedEntityModels entityModels, Map<ModelIdentifier, GroupableModel> blockModels, Map<Identifier, ItemAsset> itemModels, Map<Identifier, UnbakedModel> allModels, UnbakedModel missingModel) {
+    public ModelBaker(LoadedEntityModels entityModels, Map<BlockState, BlockStateModel.UnbakedGrouped> blockModels, Map<Identifier, ItemAsset> itemModels, Map<Identifier, BakedSimpleModel> simpleModels, BakedSimpleModel missingModel) {
         this.entityModels = entityModels;
         this.blockModels = blockModels;
         this.itemAssets = itemModels;
-        this.allModels = allModels;
+        this.simpleModels = simpleModels;
         this.missingModel = missingModel;
     }
 
-    public BakedModels bake(ErrorCollectingSpriteGetter spriteGetter) {
-        BakedModel lv = UnbakedModel.bake(this.missingModel, new BakerImpl(spriteGetter, () -> "missing"), ModelRotation.X0_Y0);
-        HashMap<ModelIdentifier, BakedModel> map = new HashMap<ModelIdentifier, BakedModel>(this.blockModels.size());
-        this.blockModels.forEach((id, model) -> {
+    public CompletableFuture<BakedModels> bake(ErrorCollectingSpriteGetter spriteGetter, Executor executor) {
+        BlockItemModels lv = BlockItemModels.bake(this.missingModel, spriteGetter);
+        BakerImpl lv2 = new BakerImpl(spriteGetter);
+        CompletableFuture<Map<BlockState, BlockStateModel>> completableFuture = AsyncHelper.mapValues(this.blockModels, (state, unbaked) -> {
             try {
-                BakedModel lv = model.bake(new BakerImpl(spriteGetter, id::toString));
-                map.put((ModelIdentifier)id, lv);
+                return unbaked.bake((BlockState)state, lv2);
             } catch (Exception exception) {
-                LOGGER.warn("Unable to bake model: '{}': {}", id, (Object)exception);
+                LOGGER.warn("Unable to bake model: '{}': {}", state, (Object)exception);
+                return null;
+            }
+        }, executor);
+        CompletableFuture<Map<Identifier, ItemModel>> completableFuture2 = AsyncHelper.mapValues(this.itemAssets, (state, asset) -> {
+            try {
+                return asset.model().bake(new ItemModel.BakeContext(lv2, this.entityModels, arg2.item, asset.registrySwapper()));
+            } catch (Exception exception) {
+                LOGGER.warn("Unable to bake item model: '{}'", state, (Object)exception);
+                return null;
+            }
+        }, executor);
+        HashMap map = new HashMap(this.itemAssets.size());
+        this.itemAssets.forEach((id, asset) -> {
+            ItemAsset.Properties lv = asset.properties();
+            if (!lv.equals(ItemAsset.Properties.DEFAULT)) {
+                map.put(id, lv);
             }
         });
-        MissingItemModel lv2 = new MissingItemModel(lv);
-        HashMap<Identifier, ItemModel> map2 = new HashMap<Identifier, ItemModel>(this.itemAssets.size());
-        HashMap<Identifier, ItemAsset.Properties> map3 = new HashMap<Identifier, ItemAsset.Properties>(this.itemAssets.size());
-        this.itemAssets.forEach((id, item) -> {
-            ModelNameSupplier lv = () -> String.valueOf(id) + "#inventory";
-            BakerImpl lv2 = new BakerImpl(spriteGetter, lv);
-            ItemModel.BakeContext lv3 = new ItemModel.BakeContext(lv2, this.entityModels, lv2);
-            try {
-                ItemModel lv4 = item.model().bake(lv3);
-                map2.put((Identifier)id, lv4);
-                if (!item.properties().equals(ItemAsset.Properties.DEFAULT)) {
-                    map3.put((Identifier)id, item.properties());
+        return completableFuture.thenCombine(completableFuture2, (blockStateModels, itemModels) -> new BakedModels(lv, (Map<BlockState, BlockStateModel>)blockStateModels, (Map<Identifier, ItemModel>)itemModels, map));
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record BlockItemModels(BlockStateModel block, ItemModel item) {
+        public static BlockItemModels bake(BakedSimpleModel model, final ErrorCollectingSpriteGetter arg2) {
+            Baker lv = new Baker(){
+
+                @Override
+                public BakedSimpleModel getModel(Identifier id) {
+                    throw new IllegalStateException("Missing model can't have dependencies, but asked for " + String.valueOf(id));
                 }
-            } catch (Exception exception) {
-                LOGGER.warn("Unable to bake item model: '{}'", id, (Object)exception);
-            }
-        });
-        return new BakedModels(lv, map, lv2, map2, map3);
+
+                @Override
+                public <T> T compute(Baker.ResolvableCacheKey<T> key) {
+                    return key.compute(this);
+                }
+
+                @Override
+                public ErrorCollectingSpriteGetter getSpriteGetter() {
+                    return arg2;
+                }
+            };
+            ModelTextures lv2 = model.getTextures();
+            boolean bl = model.getAmbientOcclusion();
+            boolean bl2 = model.getGuiLight().isSide();
+            ModelTransformation lv3 = model.getTransformations();
+            BakedGeometry lv4 = model.bakeGeometry(lv2, lv, ModelRotation.X0_Y0);
+            Sprite lv5 = model.getParticleTexture(lv2, lv);
+            SimpleBlockStateModel lv6 = new SimpleBlockStateModel(new GeometryBakedModel(lv4, bl, lv5));
+            MissingItemModel lv7 = new MissingItemModel(lv4.getAllQuads(), new ModelSettings(bl2, lv5, lv3));
+            return new BlockItemModels(lv6, lv7);
+        }
     }
 
     @Environment(value=EnvType.CLIENT)
     class BakerImpl
     implements Baker {
-        private final ModelNameSupplier modelNameSupplier;
-        private final SpriteGetter spriteGetter;
+        private final ErrorCollectingSpriteGetter spriteGetter;
+        private final Map<Baker.ResolvableCacheKey<Object>, Object> cache = new ConcurrentHashMap<Baker.ResolvableCacheKey<Object>, Object>();
+        private final Function<Baker.ResolvableCacheKey<Object>, Object> cacheValueFunction = key -> key.compute(this);
 
-        BakerImpl(ErrorCollectingSpriteGetter spriteGetter, ModelNameSupplier modelNameSupplier) {
-            this.spriteGetter = spriteGetter.toSpriteGetter(modelNameSupplier);
-            this.modelNameSupplier = modelNameSupplier;
+        BakerImpl(ErrorCollectingSpriteGetter spriteGetter) {
+            this.spriteGetter = spriteGetter;
         }
 
         @Override
-        public SpriteGetter getSpriteGetter() {
+        public ErrorCollectingSpriteGetter getSpriteGetter() {
             return this.spriteGetter;
         }
 
-        private UnbakedModel getModel(Identifier id) {
-            UnbakedModel lv = ModelBaker.this.allModels.get(id);
+        @Override
+        public BakedSimpleModel getModel(Identifier id) {
+            BakedSimpleModel lv = ModelBaker.this.simpleModels.get(id);
             if (lv == null) {
                 LOGGER.warn("Requested a model that was not discovered previously: {}", (Object)id);
                 return ModelBaker.this.missingModel;
@@ -124,52 +161,13 @@ public class ModelBaker {
         }
 
         @Override
-        public BakedModel bake(Identifier id, ModelBakeSettings settings) {
-            BakedModelCacheKey lv = new BakedModelCacheKey(id, settings.getRotation(), settings.isUvLocked());
-            BakedModel lv2 = ModelBaker.this.bakedModelCache.get(lv);
-            if (lv2 != null) {
-                return lv2;
-            }
-            UnbakedModel lv3 = this.getModel(id);
-            BakedModel lv4 = UnbakedModel.bake(lv3, this, settings);
-            ModelBaker.this.bakedModelCache.put(lv, lv4);
-            return lv4;
-        }
-
-        @Override
-        public ModelNameSupplier getModelNameSupplier() {
-            return this.modelNameSupplier;
+        public <T> T compute(Baker.ResolvableCacheKey<T> key) {
+            return (T)this.cache.computeIfAbsent(key, this.cacheValueFunction);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static interface ErrorCollectingSpriteGetter {
-        public Sprite get(ModelNameSupplier var1, SpriteIdentifier var2);
-
-        public Sprite getMissing(ModelNameSupplier var1, String var2);
-
-        default public SpriteGetter toSpriteGetter(final ModelNameSupplier modelNameSupplier) {
-            return new SpriteGetter(){
-
-                @Override
-                public Sprite get(SpriteIdentifier spriteId) {
-                    return this.get(modelNameSupplier, spriteId);
-                }
-
-                @Override
-                public Sprite getMissing(String textureId) {
-                    return this.getMissing(modelNameSupplier, textureId);
-                }
-            };
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    public record BakedModels(BakedModel missingModel, Map<ModelIdentifier, BakedModel> blockStateModels, ItemModel missingItemModel, Map<Identifier, ItemModel> itemStackModels, Map<Identifier, ItemAsset.Properties> itemProperties) {
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    record BakedModelCacheKey(Identifier id, AffineTransformation transformation, boolean isUvLocked) {
+    public record BakedModels(BlockItemModels missingModels, Map<BlockState, BlockStateModel> blockStateModels, Map<Identifier, ItemModel> itemStackModels, Map<Identifier, ItemAsset.Properties> itemProperties) {
     }
 }
 

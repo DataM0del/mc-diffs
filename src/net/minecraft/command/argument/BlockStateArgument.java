@@ -60,17 +60,27 @@ implements Predicate<CachedBlockPosition> {
 
     public boolean setBlockState(ServerWorld world, BlockPos pos, int flags) {
         BlockEntity lv2;
-        BlockState lv = Block.postProcessState(this.state, world, pos);
+        BlockState lv;
+        BlockState blockState = lv = (flags & Block.FORCE_STATE) != 0 ? this.state : Block.postProcessState(this.state, world, pos);
         if (lv.isAir()) {
             lv = this.state;
         }
-        if (!world.setBlockState(pos, lv = this.copyPropertiesTo(lv), flags)) {
-            return false;
+        lv = this.copyPropertiesTo(lv);
+        boolean bl = false;
+        if (world.setBlockState(pos, lv, flags)) {
+            bl = true;
         }
         if (this.data != null && (lv2 = world.getBlockEntity(pos)) != null) {
+            NbtCompound lv3 = lv2.createNbt(world.getRegistryManager());
             lv2.read(this.data, world.getRegistryManager());
+            NbtCompound lv4 = lv2.createNbt(world.getRegistryManager());
+            if (!lv4.equals(lv3)) {
+                bl = true;
+                lv2.markDirty();
+                world.getChunkManager().markForUpdate(pos);
+            }
         }
-        return true;
+        return bl;
     }
 
     private BlockState copyPropertiesTo(BlockState state) {
@@ -84,7 +94,7 @@ implements Predicate<CachedBlockPosition> {
     }
 
     private static <T extends Comparable<T>> BlockState copyProperty(BlockState to, BlockState from, Property<T> property) {
-        return (BlockState)to.with(property, from.get(property));
+        return (BlockState)to.withIfExists(property, from.get(property));
     }
 
     @Override

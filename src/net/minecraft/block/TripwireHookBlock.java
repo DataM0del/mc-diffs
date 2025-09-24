@@ -5,6 +5,7 @@ package net.minecraft.block;
 
 import com.google.common.base.MoreObjects;
 import com.mojang.serialization.MapCodec;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
@@ -29,6 +30,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -47,11 +49,7 @@ extends Block {
     protected static final int field_31268 = 1;
     protected static final int field_31269 = 42;
     private static final int SCHEDULED_TICK_DELAY = 10;
-    protected static final int field_31270 = 3;
-    protected static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(5.0, 0.0, 10.0, 11.0, 10.0, 16.0);
-    protected static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(5.0, 0.0, 0.0, 11.0, 10.0, 6.0);
-    protected static final VoxelShape EAST_SHAPE = Block.createCuboidShape(10.0, 0.0, 5.0, 16.0, 10.0, 11.0);
-    protected static final VoxelShape WEST_SHAPE = Block.createCuboidShape(0.0, 0.0, 5.0, 6.0, 10.0, 11.0);
+    private static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(6.0, 0.0, 10.0, 10.0, 16.0));
 
     public MapCodec<TripwireHookBlock> getCodec() {
         return CODEC;
@@ -64,19 +62,7 @@ extends Block {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        switch (state.get(FACING)) {
-            default: {
-                return WEST_SHAPE;
-            }
-            case WEST: {
-                return EAST_SHAPE;
-            }
-            case SOUTH: {
-                return NORTH_SHAPE;
-            }
-            case NORTH: 
-        }
-        return SOUTH_SHAPE;
+        return SHAPES_BY_DIRECTION.get(state.get(FACING));
     }
 
     @Override
@@ -208,8 +194,8 @@ extends Block {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (moved || state.isOf(newState.getBlock())) {
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        if (moved) {
             return;
         }
         boolean bl2 = state.get(ATTACHED);
@@ -220,7 +206,6 @@ extends Block {
         if (bl3) {
             TripwireHookBlock.updateNeighborsOnAxis(this, world, pos, state.get(FACING));
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
     }
 
     @Override

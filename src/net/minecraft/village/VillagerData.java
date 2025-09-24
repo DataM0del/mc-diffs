@@ -11,44 +11,38 @@ import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryEntryLookup;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.village.VillagerType;
 
-public class VillagerData {
+public record VillagerData(RegistryEntry<VillagerType> type, RegistryEntry<VillagerProfession> profession, int level) {
     public static final int MIN_LEVEL = 1;
     public static final int MAX_LEVEL = 5;
     private static final int[] LEVEL_BASE_EXPERIENCE = new int[]{0, 10, 70, 150, 250};
-    public static final Codec<VillagerData> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Registries.VILLAGER_TYPE.getCodec().fieldOf("type")).orElseGet(() -> VillagerType.PLAINS).forGetter(data -> data.type), ((MapCodec)Registries.VILLAGER_PROFESSION.getCodec().fieldOf("profession")).orElseGet(() -> VillagerProfession.NONE).forGetter(data -> data.profession), ((MapCodec)Codec.INT.fieldOf("level")).orElse(1).forGetter(data -> data.level)).apply((Applicative<VillagerData, ?>)instance, VillagerData::new));
-    public static final PacketCodec<RegistryByteBuf, VillagerData> PACKET_CODEC = PacketCodec.tuple(PacketCodecs.registryValue(RegistryKeys.VILLAGER_TYPE), data -> data.type, PacketCodecs.registryValue(RegistryKeys.VILLAGER_PROFESSION), data -> data.profession, PacketCodecs.VAR_INT, data -> data.level, VillagerData::new);
-    private final VillagerType type;
-    private final VillagerProfession profession;
-    private final int level;
+    public static final Codec<VillagerData> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Registries.VILLAGER_TYPE.getEntryCodec().fieldOf("type")).orElseGet(() -> Registries.VILLAGER_TYPE.getOrThrow(VillagerType.PLAINS)).forGetter(data -> data.type), ((MapCodec)Registries.VILLAGER_PROFESSION.getEntryCodec().fieldOf("profession")).orElseGet(() -> Registries.VILLAGER_PROFESSION.getOrThrow(VillagerProfession.NONE)).forGetter(data -> data.profession), ((MapCodec)Codec.INT.fieldOf("level")).orElse(1).forGetter(data -> data.level)).apply((Applicative<VillagerData, ?>)instance, VillagerData::new));
+    public static final PacketCodec<RegistryByteBuf, VillagerData> PACKET_CODEC = PacketCodec.tuple(PacketCodecs.registryEntry(RegistryKeys.VILLAGER_TYPE), VillagerData::type, PacketCodecs.registryEntry(RegistryKeys.VILLAGER_PROFESSION), VillagerData::profession, PacketCodecs.VAR_INT, VillagerData::level, VillagerData::new);
 
-    public VillagerData(VillagerType type, VillagerProfession profession, int level) {
-        this.type = type;
-        this.profession = profession;
-        this.level = Math.max(1, level);
+    public VillagerData {
+        level = Math.max(1, level);
     }
 
-    public VillagerType getType() {
-        return this.type;
-    }
-
-    public VillagerProfession getProfession() {
-        return this.profession;
-    }
-
-    public int getLevel() {
-        return this.level;
-    }
-
-    public VillagerData withType(VillagerType type) {
+    public VillagerData withType(RegistryEntry<VillagerType> type) {
         return new VillagerData(type, this.profession, this.level);
     }
 
-    public VillagerData withProfession(VillagerProfession profession) {
+    public VillagerData withType(RegistryEntryLookup.RegistryLookup registries, RegistryKey<VillagerType> typeKey) {
+        return this.withType(registries.getEntryOrThrow(typeKey));
+    }
+
+    public VillagerData withProfession(RegistryEntry<VillagerProfession> profession) {
         return new VillagerData(this.type, profession, this.level);
+    }
+
+    public VillagerData withProfession(RegistryEntryLookup.RegistryLookup registries, RegistryKey<VillagerProfession> professionKey) {
+        return this.withProfession(registries.getEntryOrThrow(professionKey));
     }
 
     public VillagerData withLevel(int level) {

@@ -20,7 +20,6 @@ import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.SidedInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ShulkerBoxScreenHandler;
@@ -53,7 +52,7 @@ implements SidedInventory {
     private int viewerCount;
     private AnimationStage animationStage = AnimationStage.CLOSED;
     private float animationProgress;
-    private float prevAnimationProgress;
+    private float lastAnimationProgress;
     @Nullable
     private final DyeColor cachedColor;
 
@@ -80,7 +79,7 @@ implements SidedInventory {
     }
 
     private void updateAnimation(World world, BlockPos pos, BlockState state) {
-        this.prevAnimationProgress = this.animationProgress;
+        this.lastAnimationProgress = this.animationProgress;
         switch (this.animationStage.ordinal()) {
             case 0: {
                 this.animationProgress = 0.0f;
@@ -88,7 +87,7 @@ implements SidedInventory {
             }
             case 1: {
                 this.animationProgress += 0.1f;
-                if (this.prevAnimationProgress == 0.0f) {
+                if (this.lastAnimationProgress == 0.0f) {
                     ShulkerBoxBlockEntity.updateNeighborStates(world, pos, state);
                 }
                 if (this.animationProgress >= 1.0f) {
@@ -101,7 +100,7 @@ implements SidedInventory {
             }
             case 3: {
                 this.animationProgress -= 0.1f;
-                if (this.prevAnimationProgress == 1.0f) {
+                if (this.lastAnimationProgress == 1.0f) {
                     ShulkerBoxBlockEntity.updateNeighborStates(world, pos, state);
                 }
                 if (!(this.animationProgress <= 0.0f)) break;
@@ -130,7 +129,7 @@ implements SidedInventory {
             return;
         }
         Direction lv = state.get(ShulkerBoxBlock.FACING);
-        Box lv2 = ShulkerEntity.calculateBoundingBox(1.0f, lv, this.prevAnimationProgress, this.animationProgress, pos.toBottomCenterPos());
+        Box lv2 = ShulkerEntity.calculateBoundingBox(1.0f, lv, this.lastAnimationProgress, this.animationProgress, pos.toBottomCenterPos());
         List<Entity> list = world.getOtherEntities(null, lv2);
         if (list.isEmpty()) {
             return;
@@ -163,7 +162,11 @@ implements SidedInventory {
 
     private static void updateNeighborStates(World world, BlockPos pos, BlockState state) {
         state.updateNeighbors(world, pos, Block.NOTIFY_ALL);
-        world.updateNeighborsAlways(pos, state.getBlock());
+        world.updateNeighbors(pos, state.getBlock());
+    }
+
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
     }
 
     @Override
@@ -214,7 +217,7 @@ implements SidedInventory {
 
     public void readInventoryNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         this.inventory = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
-        if (!this.readLootTable(nbt) && nbt.contains("Items", NbtElement.LIST_TYPE)) {
+        if (!this.readLootTable(nbt)) {
             Inventories.readNbt(nbt, this.inventory, registries);
         }
     }
@@ -244,8 +247,8 @@ implements SidedInventory {
         return true;
     }
 
-    public float getAnimationProgress(float delta) {
-        return MathHelper.lerp(delta, this.prevAnimationProgress, this.animationProgress);
+    public float getAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastAnimationProgress, this.animationProgress);
     }
 
     @Nullable

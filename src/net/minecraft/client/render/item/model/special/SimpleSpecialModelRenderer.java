@@ -12,8 +12,8 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -26,11 +26,11 @@ extends SpecialModelRenderer<Void> {
     }
 
     @Override
-    default public void render(@Nullable Void void_, ModelTransformationMode arg, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, boolean bl) {
+    default public void render(@Nullable Void void_, ItemDisplayContext arg, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, boolean bl) {
         this.render(arg, arg2, arg3, i, j, bl);
     }
 
-    public void render(ModelTransformationMode var1, MatrixStack var2, VertexConsumerProvider var3, int var4, int var5, boolean var6);
+    public void render(ItemDisplayContext var1, MatrixStack var2, VertexConsumerProvider var3, int var4, int var5, boolean var6);
 
     @Override
     @Nullable

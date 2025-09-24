@@ -17,6 +17,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.Leashable;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
+import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
@@ -34,6 +35,7 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
@@ -64,15 +66,9 @@ implements Leashable {
     public static final double EMIT_SOUND_EVENT_PADDLE_ROTATION = 0.7853981852531433;
     public static final int field_54447 = 60;
     private final float[] paddlePhases = new float[2];
-    private float velocityDecay;
     private float ticksUnderwater;
     private float yawVelocity;
-    private int lerpTicks;
-    private double x;
-    private double y;
-    private double z;
-    private double boatYaw;
-    private double boatPitch;
+    private final PositionInterpolator interpolator = new PositionInterpolator((Entity)this, 3);
     private boolean pressingLeft;
     private boolean pressingRight;
     private boolean pressingForward;
@@ -99,9 +95,9 @@ implements Leashable {
 
     public void initPosition(double x, double y, double z) {
         this.setPosition(x, y, z);
-        this.prevX = x;
-        this.prevY = y;
-        this.prevZ = z;
+        this.lastX = x;
+        this.lastY = y;
+        this.lastZ = z;
     }
 
     @Override
@@ -157,17 +153,17 @@ implements Leashable {
     }
 
     @Override
-    public void onBubbleColumnSurfaceCollision(boolean drag) {
-        if (!this.getWorld().isClient) {
+    public void onBubbleColumnSurfaceCollision(boolean drag, BlockPos pos) {
+        if (this.getWorld() instanceof ServerWorld) {
             this.onBubbleColumnSurface = true;
             this.bubbleColumnIsDrag = drag;
             if (this.getBubbleWobbleTicks() == 0) {
                 this.setBubbleWobbleTicks(60);
             }
         }
-        this.getWorld().addParticle(ParticleTypes.SPLASH, this.getX() + (double)this.random.nextFloat(), this.getY() + 0.7, this.getZ() + (double)this.random.nextFloat(), 0.0, 0.0, 0.0);
-        if (this.random.nextInt(20) == 0) {
-            this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), this.getSplashSound(), this.getSoundCategory(), 1.0f, 0.8f + 0.4f * this.random.nextFloat(), false);
+        if (!this.isSubmergedInWater() && this.random.nextInt(100) == 0) {
+            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), this.getSplashSound(), this.getSoundCategory(), 1.0f, 0.8f + 0.4f * this.random.nextFloat(), false);
+            this.getWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + (double)this.random.nextFloat(), this.getY() + 0.7, this.getZ() + (double)this.random.nextFloat(), 0.0, 0.0, 0.0);
             this.emitGameEvent(GameEvent.SPLASH, this.getControllingPassenger());
         }
     }
@@ -196,43 +192,8 @@ implements Leashable {
     }
 
     @Override
-    public void resetLerp() {
-        this.lerpTicks = 0;
-    }
-
-    @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
-        this.boatYaw = yaw;
-        this.boatPitch = pitch;
-        this.lerpTicks = interpolationSteps;
-    }
-
-    @Override
-    public double getLerpTargetX() {
-        return this.lerpTicks > 0 ? this.x : this.getX();
-    }
-
-    @Override
-    public double getLerpTargetY() {
-        return this.lerpTicks > 0 ? this.y : this.getY();
-    }
-
-    @Override
-    public double getLerpTargetZ() {
-        return this.lerpTicks > 0 ? this.z : this.getZ();
-    }
-
-    @Override
-    public float getLerpTargetPitch() {
-        return this.lerpTicks > 0 ? (float)this.boatPitch : this.getPitch();
-    }
-
-    @Override
-    public float getLerpTargetYaw() {
-        return this.lerpTicks > 0 ? (float)this.boatYaw : this.getYaw();
+    public PositionInterpolator getInterpolator() {
+        return this.interpolator;
     }
 
     @Override
@@ -255,7 +216,7 @@ implements Leashable {
             this.setDamageWobbleStrength(this.getDamageWobbleStrength() - 1.0f);
         }
         super.tick();
-        this.updatePositionAndRotation();
+        this.interpolator.tick();
         if (this.isLogicalSideForUpdatingMovement()) {
             if (!(this.getFirstPassenger() instanceof PlayerEntity)) {
                 this.setPaddlesMoving(false, false);
@@ -307,7 +268,7 @@ implements Leashable {
             this.bubbleWobbleStrength = i > 0 ? (this.bubbleWobbleStrength += 0.05f) : (this.bubbleWobbleStrength -= 0.1f);
             this.bubbleWobbleStrength = MathHelper.clamp(this.bubbleWobbleStrength, 0.0f, 1.0f);
             this.lastBubbleWobble = this.bubbleWobble;
-            this.bubbleWobble = 10.0f * (float)Math.sin(0.5f * (float)this.getWorld().getTime()) * this.bubbleWobbleStrength;
+            this.bubbleWobble = 10.0f * (float)Math.sin(0.5 * (double)this.age) * this.bubbleWobbleStrength;
         } else {
             int i;
             if (!this.onBubbleColumnSurface) {
@@ -333,25 +294,11 @@ implements Leashable {
 
     @Nullable
     protected SoundEvent getPaddleSound() {
-        switch (this.checkLocation().ordinal()) {
-            case 0: 
-            case 1: 
-            case 2: {
-                return SoundEvents.ENTITY_BOAT_PADDLE_WATER;
-            }
-            case 3: {
-                return SoundEvents.ENTITY_BOAT_PADDLE_LAND;
-            }
-        }
-        return null;
-    }
-
-    private void updatePositionAndRotation() {
-        if (this.lerpTicks <= 0) {
-            return;
-        }
-        this.lerpPosAndRotation(this.lerpTicks, this.x, this.y, this.z, this.boatYaw, this.boatPitch);
-        --this.lerpTicks;
+        return switch (this.checkLocation().ordinal()) {
+            case 0, 1, 2 -> SoundEvents.ENTITY_BOAT_PADDLE_WATER;
+            case 3 -> SoundEvents.ENTITY_BOAT_PADDLE_LAND;
+            default -> null;
+        };
     }
 
     public void setPaddlesMoving(boolean left, boolean right) {
@@ -359,9 +306,9 @@ implements Leashable {
         this.dataTracker.set(RIGHT_PADDLE_MOVING, right);
     }
 
-    public float lerpPaddlePhase(int paddle, float tickDelta) {
+    public float lerpPaddlePhase(int paddle, float tickProgress) {
         if (this.isPaddleMoving(paddle)) {
-            return MathHelper.clampedLerp(this.paddlePhases[paddle] - 0.3926991f, this.paddlePhases[paddle], tickDelta);
+            return MathHelper.clampedLerp(this.paddlePhases[paddle] - 0.3926991f, this.paddlePhases[paddle], tickProgress);
         }
         return 0.0f;
     }
@@ -455,7 +402,7 @@ implements Leashable {
                     if (r > 0 && (s == k || s == l - 1)) continue;
                     lv4.set(p, s, q);
                     BlockState lv5 = this.getWorld().getBlockState(lv4);
-                    if (lv5.getBlock() instanceof LilyPadBlock || !VoxelShapes.matchesAnywhere(lv5.getCollisionShape(this.getWorld(), lv4).offset(p, s, q), lv3, BooleanBiFunction.AND)) continue;
+                    if (lv5.getBlock() instanceof LilyPadBlock || !VoxelShapes.matchesAnywhere(lv5.getCollisionShape(this.getWorld(), lv4).offset(lv4), lv3, BooleanBiFunction.AND)) continue;
                     f += lv5.getBlock().getSlipperiness();
                     ++o;
                 }
@@ -527,12 +474,12 @@ implements Leashable {
     private void updateVelocity() {
         double d = -this.getFinalGravity();
         double e = 0.0;
-        this.velocityDecay = 0.05f;
+        float f = 0.05f;
         if (this.lastLocation == Location.IN_AIR && this.location != Location.IN_AIR && this.location != Location.ON_LAND) {
             this.waterLevel = this.getBodyY(1.0);
-            double f = (double)(this.getWaterHeightBelow() - this.getHeight()) + 0.101;
-            if (this.getWorld().isSpaceEmpty(this, this.getBoundingBox().offset(0.0, f - this.getY(), 0.0))) {
-                this.setPosition(this.getX(), f, this.getZ());
+            double g = (double)(this.getWaterHeightBelow() - this.getHeight()) + 0.101;
+            if (this.getWorld().isSpaceEmpty(this, this.getBoundingBox().offset(0.0, g - this.getY(), 0.0))) {
+                this.setPosition(this.getX(), g, this.getZ());
                 this.setVelocity(this.getVelocity().multiply(1.0, 0.0, 1.0));
                 this.fallVelocity = 0.0;
             }
@@ -540,24 +487,24 @@ implements Leashable {
         } else {
             if (this.location == Location.IN_WATER) {
                 e = (this.waterLevel - this.getY()) / (double)this.getHeight();
-                this.velocityDecay = 0.9f;
+                f = 0.9f;
             } else if (this.location == Location.UNDER_FLOWING_WATER) {
                 d = -7.0E-4;
-                this.velocityDecay = 0.9f;
+                f = 0.9f;
             } else if (this.location == Location.UNDER_WATER) {
                 e = 0.01f;
-                this.velocityDecay = 0.45f;
+                f = 0.45f;
             } else if (this.location == Location.IN_AIR) {
-                this.velocityDecay = 0.9f;
+                f = 0.9f;
             } else if (this.location == Location.ON_LAND) {
-                this.velocityDecay = this.nearbySlipperiness;
+                f = this.nearbySlipperiness;
                 if (this.getControllingPassenger() instanceof PlayerEntity) {
                     this.nearbySlipperiness /= 2.0f;
                 }
             }
             Vec3d lv = this.getVelocity();
-            this.setVelocity(lv.x * (double)this.velocityDecay, lv.y + d, lv.z * (double)this.velocityDecay);
-            this.yawVelocity *= this.velocityDecay;
+            this.setVelocity(lv.x * (double)f, lv.y + d, lv.z * (double)f);
+            this.yawVelocity *= f;
             if (e > 0.0) {
                 Vec3d lv2 = this.getVelocity();
                 this.setVelocity(lv2.x, (lv2.y + e * (this.getGravity() / 0.65)) * 0.75, lv2.z);
@@ -646,7 +593,7 @@ implements Leashable {
         passenger.setBodyYaw(this.getYaw());
         float f = MathHelper.wrapDegrees(passenger.getYaw() - this.getYaw());
         float g = MathHelper.clamp(f, -105.0f, 105.0f);
-        passenger.prevYaw += g - f;
+        passenger.lastYaw += g - f;
         passenger.setYaw(passenger.getYaw() + g - f);
         passenger.setHeadYaw(passenger.getYaw());
     }
@@ -695,7 +642,7 @@ implements Leashable {
         if (onGround) {
             this.onLanding();
         } else if (!this.getWorld().getFluidState(this.getBlockPos().down()).isIn(FluidTags.WATER) && heightDifference < 0.0) {
-            this.fallDistance -= (float)heightDifference;
+            this.fallDistance -= (double)((float)heightDifference);
         }
     }
 
@@ -711,8 +658,8 @@ implements Leashable {
         return this.dataTracker.get(BUBBLE_WOBBLE_TICKS);
     }
 
-    public float lerpBubbleWobble(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastBubbleWobble, this.bubbleWobble);
+    public float lerpBubbleWobble(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastBubbleWobble, this.bubbleWobble);
     }
 
     @Override

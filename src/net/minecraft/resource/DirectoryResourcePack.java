@@ -29,8 +29,8 @@ import net.minecraft.resource.ResourcePackInfo;
 import net.minecraft.resource.ResourcePackProfile;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.Util;
+import net.minecraft.util.path.PathUtil;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 

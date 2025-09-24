@@ -14,11 +14,11 @@ import io.netty.channel.ChannelPromise;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
 import io.netty.util.ReferenceCountUtil;
-import net.minecraft.network.NetworkState;
 import net.minecraft.network.handler.DecoderHandler;
 import net.minecraft.network.handler.EncoderHandler;
 import net.minecraft.network.listener.PacketListener;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.network.state.NetworkState;
 
 public class NetworkStateTransitions {
     public static <T extends PacketListener> DecoderTransitioner decoderTransitioner(NetworkState<T> newState) {

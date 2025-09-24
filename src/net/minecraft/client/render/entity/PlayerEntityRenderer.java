@@ -41,9 +41,9 @@ import net.minecraft.entity.passive.ParrotEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerModelPart;
 import net.minecraft.item.CrossbowItem;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.item.consume.UseAction;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.scoreboard.ReadableScoreboardScore;
@@ -111,6 +111,9 @@ extends LivingEntityRenderer<AbstractClientPlayerEntity, PlayerEntityRenderState
         if (stack.isEmpty()) {
             return BipedEntityModel.ArmPose.EMPTY;
         }
+        if (!player.handSwinging && stack.isOf(Items.CROSSBOW) && CrossbowItem.isCharged(stack)) {
+            return BipedEntityModel.ArmPose.CROSSBOW_HOLD;
+        }
         if (player.getActiveHand() == hand && player.getItemUseTimeLeft() > 0) {
             UseAction lv = stack.getUseAction();
             if (lv == UseAction.BLOCK) {
@@ -134,8 +137,6 @@ extends LivingEntityRenderer<AbstractClientPlayerEntity, PlayerEntityRenderState
             if (lv == UseAction.BRUSH) {
                 return BipedEntityModel.ArmPose.BRUSH;
             }
-        } else if (!player.handSwinging && stack.isOf(Items.CROSSBOW) && CrossbowItem.isCharged(stack)) {
-            return BipedEntityModel.ArmPose.CROSSBOW_HOLD;
         }
         return BipedEntityModel.ArmPose.ITEM;
     }
@@ -209,32 +210,30 @@ extends LivingEntityRenderer<AbstractClientPlayerEntity, PlayerEntityRenderState
         arg2.name = arg.getGameProfile().getName();
         arg2.spyglassState.clear();
         if (arg2.isUsingItem && (lv5 = arg.getStackInHand(arg2.activeHand)).isOf(Items.SPYGLASS)) {
-            this.itemModelResolver.updateForLivingEntity(arg2.spyglassState, lv5, ModelTransformationMode.HEAD, false, arg);
+            this.itemModelResolver.updateForLivingEntity(arg2.spyglassState, lv5, ItemDisplayContext.HEAD, arg);
         }
     }
 
-    private static void updateGliding(AbstractClientPlayerEntity player, PlayerEntityRenderState state, float tickDelta) {
-        state.glidingTicks = (float)player.getGlidingTicks() + tickDelta;
-        Vec3d lv = player.getRotationVec(tickDelta);
-        Vec3d lv2 = player.lerpVelocity(tickDelta);
-        double d = lv2.horizontalLengthSquared();
-        double e = lv.horizontalLengthSquared();
-        if (d > 0.0 && e > 0.0) {
+    private static void updateGliding(AbstractClientPlayerEntity player, PlayerEntityRenderState state, float tickProgress) {
+        state.glidingTicks = (float)player.getGlidingTicks() + tickProgress;
+        Vec3d lv = player.getRotationVec(tickProgress);
+        Vec3d lv2 = player.lerpVelocity(tickProgress);
+        if (lv2.horizontalLengthSquared() > (double)1.0E-5f && lv.horizontalLengthSquared() > (double)1.0E-5f) {
             state.applyFlyingRotation = true;
-            double g = Math.min(1.0, (lv2.x * lv.x + lv2.z * lv.z) / Math.sqrt(d * e));
-            double h = lv2.x * lv.z - lv2.z * lv.x;
-            state.flyingRotation = (float)(Math.signum(h) * Math.acos(g));
+            double d = lv2.getHorizontal().normalize().dotProduct(lv.getHorizontal().normalize());
+            double e = lv2.x * lv.z - lv2.z * lv.x;
+            state.flyingRotation = (float)(Math.signum(e) * Math.acos(Math.min(1.0, Math.abs(d))));
         } else {
             state.applyFlyingRotation = false;
             state.flyingRotation = 0.0f;
         }
     }
 
-    private static void updateCape(AbstractClientPlayerEntity player, PlayerEntityRenderState state, float tickDelta) {
-        double d = MathHelper.lerp((double)tickDelta, player.prevCapeX, player.capeX) - MathHelper.lerp((double)tickDelta, player.prevX, player.getX());
-        double e = MathHelper.lerp((double)tickDelta, player.prevCapeY, player.capeY) - MathHelper.lerp((double)tickDelta, player.prevY, player.getY());
-        double g = MathHelper.lerp((double)tickDelta, player.prevCapeZ, player.capeZ) - MathHelper.lerp((double)tickDelta, player.prevZ, player.getZ());
-        float h = MathHelper.lerpAngleDegrees(tickDelta, player.prevBodyYaw, player.bodyYaw);
+    private static void updateCape(AbstractClientPlayerEntity player, PlayerEntityRenderState state, float tickProgress) {
+        double d = MathHelper.lerp((double)tickProgress, player.lastCapeX, player.capeX) - MathHelper.lerp((double)tickProgress, player.lastX, player.getX());
+        double e = MathHelper.lerp((double)tickProgress, player.lastCapeY, player.capeY) - MathHelper.lerp((double)tickProgress, player.lastY, player.getY());
+        double g = MathHelper.lerp((double)tickProgress, player.lastCapeZ, player.capeZ) - MathHelper.lerp((double)tickProgress, player.lastZ, player.getZ());
+        float h = MathHelper.lerpAngleDegrees(tickProgress, player.lastBodyYaw, player.bodyYaw);
         double i = MathHelper.sin(h * ((float)Math.PI / 180));
         double j = -MathHelper.cos(h * ((float)Math.PI / 180));
         state.field_53536 = (float)e * 10.0f;
@@ -244,8 +243,8 @@ extends LivingEntityRenderer<AbstractClientPlayerEntity, PlayerEntityRenderState
         state.field_53537 = MathHelper.clamp(state.field_53537, 0.0f, 150.0f);
         state.field_53538 = (float)(d * j - g * i) * 100.0f;
         state.field_53538 = MathHelper.clamp(state.field_53538, -20.0f, 20.0f);
-        float k = MathHelper.lerp(tickDelta, player.prevStrideDistance, player.strideDistance);
-        float l = MathHelper.lerp(tickDelta, player.lastDistanceMoved, player.distanceMoved);
+        float k = MathHelper.lerp(tickProgress, player.lastStrideDistance, player.strideDistance);
+        float l = MathHelper.lerp(tickProgress, player.lastDistanceMoved, player.distanceMoved);
         state.field_53536 += MathHelper.sin(l * 6.0f) * 32.0f * k;
     }
 
@@ -253,8 +252,12 @@ extends LivingEntityRenderer<AbstractClientPlayerEntity, PlayerEntityRenderState
     private static ParrotEntity.Variant getShoulderParrotVariant(AbstractClientPlayerEntity player, boolean left) {
         NbtCompound lv;
         NbtCompound nbtCompound = lv = left ? player.getShoulderEntityLeft() : player.getShoulderEntityRight();
-        if (EntityType.get(lv.getString("id")).filter(type -> type == EntityType.PARROT).isPresent()) {
-            return ParrotEntity.Variant.byIndex(lv.getInt("Variant"));
+        if (lv.isEmpty()) {
+            return null;
+        }
+        EntityType lv2 = lv.get("id", EntityType.CODEC).orElse(null);
+        if (lv2 == EntityType.PARROT) {
+            return lv.get("Variant", ParrotEntity.Variant.INDEX_CODEC).orElse(ParrotEntity.Variant.RED_BLUE);
         }
         return null;
     }

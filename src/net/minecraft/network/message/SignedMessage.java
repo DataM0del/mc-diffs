@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.minecraft.network.encryption.SignatureUpdatable;
 import net.minecraft.network.encryption.SignatureVerifier;
 import net.minecraft.network.message.FilterMask;
@@ -121,6 +122,10 @@ public record SignedMessage(MessageLink link, @Nullable MessageSignatureData sig
 
     public boolean isFullyFiltered() {
         return this.filterMask.isFullyFiltered();
+    }
+
+    public static String toString(SignedMessage message) {
+        return "'" + message.signedBody.content() + "' @ " + String.valueOf(message.signedBody.timestamp()) + "\n - From: " + String.valueOf(message.link.sender()) + "/" + String.valueOf(message.link.sessionId()) + ", message #" + message.link.index() + "\n - Salt: " + message.signedBody.salt() + "\n - Signature: " + MessageSignatureData.toString(message.signature) + "\n - Last Seen: [\n" + message.signedBody.lastSeenMessages().entries().stream().map(entry -> "     " + MessageSignatureData.toString(entry) + "\n").collect(Collectors.joining()) + " ]\n";
     }
 
     @Nullable

@@ -20,8 +20,8 @@ import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,7 +43,7 @@ implements SpecialModelRenderer<BannerPatternsComponent> {
     }
 
     @Override
-    public void render(@Nullable BannerPatternsComponent arg, ModelTransformationMode arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
+    public void render(@Nullable BannerPatternsComponent arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
         this.blockEntityRenderer.renderAsItem(arg3, arg4, i, j, this.baseColor, Objects.requireNonNullElse(arg, BannerPatternsComponent.DEFAULT));
     }
 

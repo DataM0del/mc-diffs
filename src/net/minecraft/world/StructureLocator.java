@@ -14,6 +14,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -21,6 +22,7 @@ import net.minecraft.nbt.NbtInt;
 import net.minecraft.nbt.scanner.NbtScanQuery;
 import net.minecraft.nbt.scanner.SelectiveNbtCollector;
 import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
@@ -130,28 +132,33 @@ public class StructureLocator {
 
     @Nullable
     private Object2IntMap<Structure> collectStructuresAndReferences(NbtCompound nbt) {
-        if (!nbt.contains("structures", NbtElement.COMPOUND_TYPE)) {
+        Optional optional = nbt.getCompound("structures").flatMap(arg -> arg.getCompound("starts"));
+        if (optional.isEmpty()) {
             return null;
         }
-        NbtCompound lv = nbt.getCompound("structures");
-        if (!lv.contains("starts", NbtElement.COMPOUND_TYPE)) {
-            return null;
-        }
-        NbtCompound lv2 = lv.getCompound("starts");
-        if (lv2.isEmpty()) {
+        NbtCompound lv = (NbtCompound)optional.get();
+        if (lv.isEmpty()) {
             return Object2IntMaps.emptyMap();
         }
         Object2IntOpenHashMap<Structure> object2IntMap = new Object2IntOpenHashMap<Structure>();
-        RegistryWrapper.Impl lv3 = this.registryManager.getOrThrow(RegistryKeys.STRUCTURE);
-        for (String string : lv2.getKeys()) {
-            String string2;
-            NbtCompound lv6;
-            Structure lv5;
-            Identifier lv4 = Identifier.tryParse(string);
-            if (lv4 == null || (lv5 = (Structure)lv3.get(lv4)) == null || (lv6 = lv2.getCompound(string)).isEmpty() || "INVALID".equals(string2 = lv6.getString("id"))) continue;
-            int i = lv6.getInt("references");
-            object2IntMap.put(lv5, i);
-        }
+        RegistryWrapper.Impl lv2 = this.registryManager.getOrThrow(RegistryKeys.STRUCTURE);
+        lv.forEach((string, arg22) -> {
+            Identifier lv = Identifier.tryParse(string);
+            if (lv == null) {
+                return;
+            }
+            Structure lv2 = (Structure)((Registry)lv2).get(lv);
+            if (lv2 == null) {
+                return;
+            }
+            arg22.asCompound().ifPresent(arg2 -> {
+                String string = arg2.getString("id", "");
+                if (!"INVALID".equals(string)) {
+                    int i = arg2.getInt("references", 0);
+                    object2IntMap.put(lv2, i);
+                }
+            });
+        });
         return object2IntMap;
     }
 

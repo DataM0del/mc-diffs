@@ -1,4 +1,4 @@
-Summary for /home/catloaf/Documents/mc/yarn/build/1.21.4-named.jar
+Summary for /home/catloaf/Documents/mc/yarn/build/1.21.5-named.jar
 Decompiled with CFR 0.2.2 (FabricMC 7c48b8c4)
 
 
@@ -23,10 +23,17 @@ generate(net.minecraft.world.gen.feature.util.FeatureContext<net.minecraft.world
   Could not resolve type clashes
 
 
+net.minecraft.server.command.DataCommand
+----------------------------
+
+executeGet(net.minecraft.server.command.ServerCommandSource net.minecraft.command.DataCommandObject net.minecraft.command.argument.NbtPathArgumentType$NbtPath )
+  Loose catch block
+
+
 net.minecraft.server.command.ExecuteCommand
 ----------------------------
 
-enqueueExecutions(T java.util.List<T> java.util.function.Function<T, T> java.util.function.IntPredicate com.mojang.brigadier.context.ContextChain<T> net.minecraft.nbt.NbtCompound net.minecraft.command.ExecutionControl<T> net.minecraft.server.command.ExecuteCommand$FunctionNamesGetter<T, java.util.Collection<net.minecraft.server.function.CommandFunction<T>>> net.minecraft.command.ExecutionFlags )
+enqueueExecutions(T java.util.List<T> java.util.function.Function<T, T> java.util.function.IntPredicate com.mojang.brigadier.context.ContextChain<T> net.minecraft.nbt.NbtCompound net.minecraft.command.ExecutionControl<T> net.minecraft.command.ArgumentGetter<com.mojang.brigadier.context.CommandContext<T>, java.util.Collection<net.minecraft.server.function.CommandFunction<T>>> net.minecraft.command.ExecutionFlags )
   Exception : org.benf.cfr.reader.util.ConfusedCFRException: Started 2 blocks at once
 
 
@@ -47,7 +54,7 @@ damage(net.minecraft.server.world.ServerWorld net.minecraft.entity.damage.Damage
 net.minecraft.client.gl.PostEffectProcessor
 ----------------------------
 
-render(net.minecraft.client.render.FrameGraphBuilder int int net.minecraft.client.gl.PostEffectProcessor$FramebufferSet )
+render(net.minecraft.client.render.FrameGraphBuilder int int net.minecraft.client.gl.PostEffectProcessor$FramebufferSet java.util.function.Consumer<com.mojang.blaze3d.systems.RenderPass> )
   Could not resolve type clashes
   Loose catch block
 
@@ -85,6 +92,13 @@ net.minecraft.client.gui.screen.world.CreateWorldScreen
 
 createSession(net.minecraft.client.MinecraftClient java.lang.String java.nio.file.Path )
   WARNING - bad return control flow
+
+
+net.minecraft.item.MaceItem
+----------------------------
+
+method_58661(net.minecraft.entity.Entity net.minecraft.entity.Entity net.minecraft.entity.LivingEntity )
+  Unable to fully structure code
 
 
 net.minecraft.world.gen.feature.TreeFeature

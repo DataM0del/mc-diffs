@@ -80,11 +80,15 @@ extends Block {
             return ActionResult.PASS;
         }
         if (RespawnAnchorBlock.isNether(world)) {
-            ServerPlayerEntity lv;
-            if (!(world.isClient || (lv = (ServerPlayerEntity)player).getSpawnPointDimension() == world.getRegistryKey() && pos.equals(lv.getSpawnPointPosition()))) {
-                lv.setSpawnPoint(world.getRegistryKey(), pos, 0.0f, false, true);
-                world.playSound(null, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, SoundCategory.BLOCKS, 1.0f, 1.0f);
-                return ActionResult.SUCCESS_SERVER;
+            if (player instanceof ServerPlayerEntity) {
+                ServerPlayerEntity lv = (ServerPlayerEntity)player;
+                ServerPlayerEntity.Respawn lv2 = lv.getRespawn();
+                ServerPlayerEntity.Respawn lv3 = new ServerPlayerEntity.Respawn(world.getRegistryKey(), pos, 0.0f, false);
+                if (lv2 == null || !lv2.posEquals(lv3)) {
+                    lv.setSpawnPoint(lv3, true);
+                    world.playSound(null, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, SoundCategory.BLOCKS, 1.0f, 1.0f);
+                    return ActionResult.SUCCESS_SERVER;
+                }
             }
             return ActionResult.CONSUME;
         }
@@ -153,13 +157,13 @@ extends Block {
             return;
         }
         if (random.nextInt(100) == 0) {
-            world.playSoundAtBlockCenter(pos, SoundEvents.BLOCK_RESPAWN_ANCHOR_AMBIENT, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
+            world.playSoundAtBlockCenterClient(pos, SoundEvents.BLOCK_RESPAWN_ANCHOR_AMBIENT, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
         }
         double d = (double)pos.getX() + 0.5 + (0.5 - random.nextDouble());
         double e = (double)pos.getY() + 1.0;
         double f = (double)pos.getZ() + 0.5 + (0.5 - random.nextDouble());
         double g = (double)random.nextFloat() * 0.04;
-        world.addParticle(ParticleTypes.REVERSE_PORTAL, d, e, f, 0.0, g, 0.0);
+        world.addParticleClient(ParticleTypes.REVERSE_PORTAL, d, e, f, 0.0, g, 0.0);
     }
 
     @Override

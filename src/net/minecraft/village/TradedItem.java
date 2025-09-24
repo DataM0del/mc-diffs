@@ -15,14 +15,13 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.predicate.ComponentPredicate;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.predicate.component.ComponentMapPredicate;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.dynamic.Codecs;
 
-public record TradedItem(RegistryEntry<Item> item, int count, ComponentPredicate components, ItemStack itemStack) {
-    public static final Codec<TradedItem> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Item.ENTRY_CODEC.fieldOf("id")).forGetter(TradedItem::item), ((MapCodec)Codecs.POSITIVE_INT.fieldOf("count")).orElse(1).forGetter(TradedItem::count), ComponentPredicate.CODEC.optionalFieldOf("components", ComponentPredicate.EMPTY).forGetter(TradedItem::components)).apply((Applicative<TradedItem, ?>)instance, TradedItem::new));
-    public static final PacketCodec<RegistryByteBuf, TradedItem> PACKET_CODEC = PacketCodec.tuple(PacketCodecs.registryEntry(RegistryKeys.ITEM), TradedItem::item, PacketCodecs.VAR_INT, TradedItem::count, ComponentPredicate.PACKET_CODEC, TradedItem::components, TradedItem::new);
+public record TradedItem(RegistryEntry<Item> item, int count, ComponentMapPredicate components, ItemStack itemStack) {
+    public static final Codec<TradedItem> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Item.ENTRY_CODEC.fieldOf("id")).forGetter(TradedItem::item), ((MapCodec)Codecs.POSITIVE_INT.fieldOf("count")).orElse(1).forGetter(TradedItem::count), ComponentMapPredicate.CODEC.optionalFieldOf("components", ComponentMapPredicate.EMPTY).forGetter(TradedItem::components)).apply((Applicative<TradedItem, ?>)instance, TradedItem::new));
+    public static final PacketCodec<RegistryByteBuf, TradedItem> PACKET_CODEC = PacketCodec.tuple(Item.ENTRY_PACKET_CODEC, TradedItem::item, PacketCodecs.VAR_INT, TradedItem::count, ComponentMapPredicate.PACKET_CODEC, TradedItem::components, TradedItem::new);
     public static final PacketCodec<RegistryByteBuf, Optional<TradedItem>> OPTIONAL_PACKET_CODEC = PACKET_CODEC.collect(PacketCodecs::optional);
 
     public TradedItem(ItemConvertible item) {
@@ -30,18 +29,18 @@ public record TradedItem(RegistryEntry<Item> item, int count, ComponentPredicate
     }
 
     public TradedItem(ItemConvertible item, int count) {
-        this(item.asItem().getRegistryEntry(), count, ComponentPredicate.EMPTY);
+        this(item.asItem().getRegistryEntry(), count, ComponentMapPredicate.EMPTY);
     }
 
-    public TradedItem(RegistryEntry<Item> item, int count, ComponentPredicate components) {
+    public TradedItem(RegistryEntry<Item> item, int count, ComponentMapPredicate components) {
         this(item, count, components, TradedItem.createDisplayStack(item, count, components));
     }
 
-    public TradedItem withComponents(UnaryOperator<ComponentPredicate.Builder> builderCallback) {
-        return new TradedItem(this.item, this.count, ((ComponentPredicate.Builder)builderCallback.apply(ComponentPredicate.builder())).build());
+    public TradedItem withComponents(UnaryOperator<ComponentMapPredicate.Builder> builderCallback) {
+        return new TradedItem(this.item, this.count, ((ComponentMapPredicate.Builder)builderCallback.apply(ComponentMapPredicate.builder())).build());
     }
 
-    private static ItemStack createDisplayStack(RegistryEntry<Item> item, int count, ComponentPredicate components) {
+    private static ItemStack createDisplayStack(RegistryEntry<Item> item, int count, ComponentMapPredicate components) {
         return new ItemStack(item, count, components.toChanges());
     }
 

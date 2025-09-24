@@ -8,7 +8,8 @@
 package net.minecraft.client.font;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.datafixers.util.Either;
 import com.mojang.logging.LogUtils;
@@ -342,11 +343,12 @@ implements Font {
                 }
 
                 @Override
-                public void upload(int x, int y) {
+                public void upload(int x, int y, GpuTexture texture) {
                     IntBuffer intBuffer = MemoryUtil.memAllocInt(this.width() * 16);
                     UnihexFont.addGlyphPixels(intBuffer, contents, left, right);
                     intBuffer.rewind();
-                    GlStateManager.upload(0, x, y, this.width(), 16, NativeImage.Format.RGBA, intBuffer, MemoryUtil::memFree);
+                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, intBuffer, NativeImage.Format.RGBA, 0, x, y, this.width(), 16);
+                    MemoryUtil.memFree(intBuffer);
                 }
 
                 @Override

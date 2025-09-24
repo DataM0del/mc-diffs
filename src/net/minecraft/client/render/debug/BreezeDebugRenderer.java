@@ -46,7 +46,7 @@ public class BreezeDebugRenderer {
         ClientPlayerEntity lv = this.client.player;
         lv.getWorld().getEntitiesByType(EntityType.BREEZE, lv.getBoundingBox().expand(100.0), entity -> true).forEach(breeze -> {
             Optional<DebugBreezeCustomPayload.BreezeInfo> optional = Optional.ofNullable(this.breezes.get(breeze.getId()));
-            optional.map(DebugBreezeCustomPayload.BreezeInfo::attackTarget).map(attackTarget -> lv.getWorld().getEntityById((int)attackTarget)).map(attackTarget -> attackTarget.getLerpedPos(this.client.getRenderTickCounter().getTickDelta(true))).ifPresent(targetPos -> {
+            optional.map(DebugBreezeCustomPayload.BreezeInfo::attackTarget).map(attackTarget -> lv.getWorld().getEntityById((int)attackTarget)).map(attackTarget -> attackTarget.getLerpedPos(this.client.getRenderTickCounter().getTickProgress(true))).ifPresent(targetPos -> {
                 BreezeDebugRenderer.drawLine(matrices, vertexConsumers, cameraX, cameraY, cameraZ, breeze.getPos(), targetPos, LIGHT_BLUE);
                 Vec3d lv = targetPos.add(0.0, 0.01f, 0.0);
                 BreezeDebugRenderer.drawCurve(matrices.peek().getPositionMatrix(), cameraX, cameraY, cameraZ, vertexConsumers.getBuffer(RenderLayer.getDebugLineStrip(2.0)), lv, 4.0f, GREEN);

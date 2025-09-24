@@ -4,7 +4,6 @@
 package net.minecraft.structure;
 
 import com.google.common.collect.Lists;
-import com.mojang.logging.LogUtils;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -22,8 +21,6 @@ import net.minecraft.entity.vehicle.ChestMinecartEntity;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.LootTables;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.structure.StructureContext;
@@ -43,10 +40,8 @@ import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.structure.MineshaftStructure;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class MineshaftGenerator {
-    static final Logger LOGGER = LogUtils.getLogger();
     private static final int field_31551 = 3;
     private static final int field_31552 = 3;
     private static final int field_31553 = 5;
@@ -99,15 +94,15 @@ public class MineshaftGenerator {
 
         public MineshaftCrossing(NbtCompound nbt) {
             super(StructurePieceType.MINESHAFT_CROSSING, nbt);
-            this.twoFloors = nbt.getBoolean("tf");
-            this.direction = Direction.fromHorizontalQuarterTurns(nbt.getInt("D"));
+            this.twoFloors = nbt.getBoolean("tf", false);
+            this.direction = nbt.get("D", Direction.HORIZONTAL_QUARTER_TURNS_CODEC).orElse(Direction.SOUTH);
         }
 
         @Override
         protected void writeNbt(StructureContext context, NbtCompound nbt) {
             super.writeNbt(context, nbt);
             nbt.putBoolean("tf", this.twoFloors);
-            nbt.putInt("D", this.direction.getHorizontalQuarterTurns());
+            nbt.put("D", Direction.HORIZONTAL_QUARTER_TURNS_CODEC, this.direction);
         }
 
         public MineshaftCrossing(int chainLength, BlockBox boundingBox, @Nullable Direction orientation, MineshaftStructure.Type type) {
@@ -284,10 +279,10 @@ public class MineshaftGenerator {
 
         public MineshaftCorridor(NbtCompound nbt) {
             super(StructurePieceType.MINESHAFT_CORRIDOR, nbt);
-            this.hasRails = nbt.getBoolean("hr");
-            this.hasCobwebs = nbt.getBoolean("sc");
-            this.hasSpawner = nbt.getBoolean("hps");
-            this.length = nbt.getInt("Num");
+            this.hasRails = nbt.getBoolean("hr", false);
+            this.hasCobwebs = nbt.getBoolean("sc", false);
+            this.hasSpawner = nbt.getBoolean("hps", false);
+            this.length = nbt.getInt("Num", 0);
         }
 
         @Override
@@ -631,7 +626,7 @@ public class MineshaftGenerator {
 
         public MineshaftPart(StructurePieceType arg, NbtCompound arg2) {
             super(arg, arg2);
-            this.mineshaftType = MineshaftStructure.Type.byId(arg2.getInt("MST"));
+            this.mineshaftType = MineshaftStructure.Type.byId(arg2.getInt("MST", 0));
         }
 
         @Override
@@ -719,7 +714,7 @@ public class MineshaftGenerator {
 
         public MineshaftRoom(NbtCompound nbt) {
             super(StructurePieceType.MINESHAFT_ROOM, nbt);
-            BlockBox.CODEC.listOf().parse(NbtOps.INSTANCE, nbt.getList("Entrances", NbtElement.INT_ARRAY_TYPE)).resultOrPartial(LOGGER::error).ifPresent(this.entrances::addAll);
+            this.entrances.addAll(nbt.get("Entrances", BlockBox.CODEC.listOf()).orElse(List.of()));
         }
 
         @Override
@@ -781,7 +776,7 @@ public class MineshaftGenerator {
         @Override
         protected void writeNbt(StructureContext context, NbtCompound nbt) {
             super.writeNbt(context, nbt);
-            BlockBox.CODEC.listOf().encodeStart(NbtOps.INSTANCE, this.entrances).resultOrPartial(LOGGER::error).ifPresent(arg2 -> nbt.put("Entrances", (NbtElement)arg2));
+            nbt.put("Entrances", BlockBox.CODEC.listOf(), this.entrances);
         }
     }
 }

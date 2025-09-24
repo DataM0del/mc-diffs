@@ -15,6 +15,7 @@ import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.state.property.Property;
@@ -32,9 +33,9 @@ import org.jetbrains.annotations.Nullable;
 public abstract class AbstractRailBlock
 extends Block
 implements Waterloggable {
-    protected static final VoxelShape STRAIGHT_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0);
-    protected static final VoxelShape ASCENDING_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
+    private static final VoxelShape STRAIGHT_SHAPE = Block.createColumnShape(16.0, 0.0, 2.0);
+    private static final VoxelShape ASCENDING_SHAPE = Block.createColumnShape(16.0, 0.0, 8.0);
     private final boolean forbidCurves;
 
     public static boolean isRail(World world, BlockPos pos) {
@@ -58,12 +59,7 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        RailShape lv;
-        RailShape railShape = lv = state.isOf(this) ? state.get(this.getShapeProperty()) : null;
-        if (lv != null && lv.isAscending()) {
-            return ASCENDING_SHAPE;
-        }
-        return STRAIGHT_SHAPE;
+        return state.get(this.getShapeProperty()).isAscending() ? ASCENDING_SHAPE : STRAIGHT_SHAPE;
     }
 
     @Override
@@ -134,17 +130,16 @@ implements Waterloggable {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
         if (moved) {
             return;
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
         if (state.get(this.getShapeProperty()).isAscending()) {
-            world.updateNeighborsAlways(pos.up(), this);
+            world.updateNeighbors(pos.up(), this);
         }
         if (this.forbidCurves) {
-            world.updateNeighborsAlways(pos, this);
-            world.updateNeighborsAlways(pos.down(), this);
+            world.updateNeighbors(pos, this);
+            world.updateNeighbors(pos.down(), this);
         }
     }
 

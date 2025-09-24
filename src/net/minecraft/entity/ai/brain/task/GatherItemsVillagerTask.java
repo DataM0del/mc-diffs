@@ -54,10 +54,11 @@ extends MultiTickTask<VillagerEntity> {
         }
         TargetUtil.lookAtAndWalkTowardsEachOther(arg2, lv, 0.5f, 2);
         arg2.talkWithVillager(arg, lv, l);
-        if (arg2.canShareFoodForBreeding() && (arg2.getVillagerData().getProfession() == VillagerProfession.FARMER || lv.needsFoodForBreeding())) {
+        boolean bl = arg2.getVillagerData().profession().matchesKey(VillagerProfession.FARMER);
+        if (arg2.canShareFoodForBreeding() && (bl || lv.needsFoodForBreeding())) {
             GatherItemsVillagerTask.giveHalfOfStack(arg2, VillagerEntity.ITEM_FOOD_VALUES.keySet(), lv);
         }
-        if (lv.getVillagerData().getProfession() == VillagerProfession.FARMER && arg2.getInventory().count(Items.WHEAT) > Items.WHEAT.getMaxCount() / 2) {
+        if (bl && arg2.getInventory().count(Items.WHEAT) > Items.WHEAT.getMaxCount() / 2) {
             GatherItemsVillagerTask.giveHalfOfStack(arg2, ImmutableSet.of(Items.WHEAT), lv);
         }
         if (!this.items.isEmpty() && arg2.getInventory().containsAny(this.items)) {
@@ -71,8 +72,8 @@ extends MultiTickTask<VillagerEntity> {
     }
 
     private static Set<Item> getGatherableItems(VillagerEntity entity, VillagerEntity target) {
-        ImmutableSet<Item> immutableSet = target.getVillagerData().getProfession().gatherableItems();
-        ImmutableSet<Item> immutableSet2 = entity.getVillagerData().getProfession().gatherableItems();
+        ImmutableSet<Item> immutableSet = target.getVillagerData().profession().value().gatherableItems();
+        ImmutableSet<Item> immutableSet2 = entity.getVillagerData().profession().value().gatherableItems();
         return immutableSet.stream().filter(item -> !immutableSet2.contains(item)).collect(Collectors.toSet());
     }
 

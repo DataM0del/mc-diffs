@@ -53,16 +53,16 @@ public class ElytraFlightController {
         this.leftWingRoll += (h - this.leftWingRoll) * 0.3f;
     }
 
-    public float leftWingPitch(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastLeftWingPitch, this.leftWingPitch);
+    public float leftWingPitch(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastLeftWingPitch, this.leftWingPitch);
     }
 
-    public float leftWingYaw(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastLeftWingYaw, this.leftWingYaw);
+    public float leftWingYaw(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastLeftWingYaw, this.leftWingYaw);
     }
 
-    public float leftWingRoll(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastLeftWingRoll, this.leftWingRoll);
+    public float leftWingRoll(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastLeftWingRoll, this.leftWingRoll);
     }
 }
 

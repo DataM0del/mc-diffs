@@ -49,7 +49,7 @@ public class ParticleUtil {
             double h = bl ? MathHelper.nextDouble(world.random, -1.0, 1.0) : 0.0;
             double k = bl2 ? MathHelper.nextDouble(world.random, -1.0, 1.0) : 0.0;
             double l = bl3 ? MathHelper.nextDouble(world.random, -1.0, 1.0) : 0.0;
-            world.addParticle(effect, e, f, g, h, k, l);
+            world.addParticleClient(effect, e, f, g, h, k, l);
         }
     }
 
@@ -64,14 +64,14 @@ public class ParticleUtil {
         double h = i == 0 ? velocity.getX() : 0.0;
         double l = j == 0 ? velocity.getY() : 0.0;
         double m = k == 0 ? velocity.getZ() : 0.0;
-        world.addParticle(effect, e, f, g, h, l, m);
+        world.addParticleClient(effect, e, f, g, h, l, m);
     }
 
     public static void spawnParticle(World world, BlockPos pos, Random random, ParticleEffect effect) {
         double d = (double)pos.getX() + random.nextDouble();
         double e = (double)pos.getY() - 0.05;
         double f = (double)pos.getZ() + random.nextDouble();
-        world.addParticle(effect, d, e, f, 0.0, 0.0, 0.0);
+        world.addParticleClient(effect, d, e, f, 0.0, 0.0, 0.0);
     }
 
     public static void spawnParticlesAround(WorldAccess world, BlockPos pos, int count, ParticleEffect effect) {
@@ -92,7 +92,7 @@ public class ParticleUtil {
             double m = (double)pos.getY() + lv.nextDouble() * verticalOffset;
             double n = (double)pos.getZ() + k + lv.nextDouble() * horizontalOffset * 2.0;
             if (!force && world.getBlockState(BlockPos.ofFloored(l, m, n).down()).isAir()) continue;
-            world.addParticle(effect, l, m, n, f, g, h);
+            world.addParticleClient(effect, l, m, n, f, g, h);
         }
     }
 
@@ -113,7 +113,7 @@ public class ParticleUtil {
             g = world.getRandom().nextGaussian() * (double)0.2f;
             h = world.getRandom().nextGaussian() * (double)0.2f;
             k = world.getRandom().nextGaussian() * (double)0.2f;
-            world.addParticle(lv2, d, e, f, g, h, k);
+            world.addParticleClient(lv2, d, e, f, g, h, k);
             ++j;
         }
         j = 0;
@@ -124,7 +124,7 @@ public class ParticleUtil {
             g = world.getRandom().nextGaussian() * (double)0.05f;
             h = world.getRandom().nextGaussian() * (double)0.05f;
             k = world.getRandom().nextGaussian() * (double)0.05f;
-            world.addParticle(lv2, d, e, f, g, h, k);
+            world.addParticleClient(lv2, d, e, f, g, h, k);
             ++j;
         }
     }

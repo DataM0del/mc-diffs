@@ -9,6 +9,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.Dismounting;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
@@ -18,7 +19,6 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemSteerable;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.Saddleable;
 import net.minecraft.entity.SaddledComponent;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.ai.goal.AnimalMateGoal;
@@ -51,12 +51,11 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
@@ -77,22 +76,20 @@ import org.jetbrains.annotations.Nullable;
 
 public class StriderEntity
 extends AnimalEntity
-implements ItemSteerable,
-Saddleable {
+implements ItemSteerable {
     private static final Identifier SUFFOCATING_MODIFIER_ID = Identifier.ofVanilla("suffocating");
     private static final EntityAttributeModifier SUFFOCATING_MODIFIER = new EntityAttributeModifier(SUFFOCATING_MODIFIER_ID, -0.34f, EntityAttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     private static final float COLD_SADDLED_SPEED = 0.35f;
     private static final float DEFAULT_SADDLED_SPEED = 0.55f;
     private static final TrackedData<Integer> BOOST_TIME = DataTracker.registerData(StriderEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Boolean> COLD = DataTracker.registerData(StriderEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Boolean> SADDLED = DataTracker.registerData(StriderEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private final SaddledComponent saddledComponent;
     @Nullable
     private TemptGoal temptGoal;
 
     public StriderEntity(EntityType<? extends StriderEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
-        this.saddledComponent = new SaddledComponent(this.dataTracker, BOOST_TIME, SADDLED);
+        this.saddledComponent = new SaddledComponent(this.dataTracker, BOOST_TIME);
         this.intersectionChecked = true;
         this.setPathfindingPenalty(PathNodeType.WATER, -1.0f);
         this.setPathfindingPenalty(PathNodeType.LAVA, 0.0f);
@@ -121,37 +118,27 @@ Saddleable {
         super.initDataTracker(builder);
         builder.add(BOOST_TIME, 0);
         builder.add(COLD, false);
-        builder.add(SADDLED, false);
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        this.saddledComponent.writeNbt(nbt);
-    }
-
-    @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.saddledComponent.readNbt(nbt);
-    }
-
-    @Override
-    public boolean isSaddled() {
-        return this.saddledComponent.isSaddled();
-    }
-
-    @Override
-    public boolean canBeSaddled() {
-        return this.isAlive() && !this.isBaby();
-    }
-
-    @Override
-    public void saddle(ItemStack stack, @Nullable SoundCategory soundCategory) {
-        this.saddledComponent.setSaddled(true);
-        if (soundCategory != null) {
-            this.getWorld().playSoundFromEntity(null, this, SoundEvents.ENTITY_STRIDER_SADDLE, soundCategory, 0.5f, 1.0f);
+    public boolean canUseSlot(EquipmentSlot slot) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return this.isAlive() && !this.isBaby();
         }
+        return super.canUseSlot(slot);
+    }
+
+    @Override
+    protected boolean canDispenserEquipSlot(EquipmentSlot slot) {
+        return slot == EquipmentSlot.SADDLE || super.canDispenserEquipSlot(slot);
+    }
+
+    @Override
+    protected RegistryEntry<SoundEvent> getEquipSound(EquipmentSlot slot, ItemStack stack, EquippableComponent equippableComponent) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return SoundEvents.ENTITY_STRIDER_SADDLE;
+        }
+        return super.getEquipSound(slot, stack, equippableComponent);
     }
 
     @Override
@@ -191,8 +178,11 @@ Saddleable {
 
     @Override
     protected Vec3d getPassengerAttachmentPos(Entity passenger, EntityDimensions dimensions, float scaleFactor) {
+        if (!this.getWorld().isClient()) {
+            return super.getPassengerAttachmentPos(passenger, dimensions, scaleFactor);
+        }
         float g = Math.min(0.25f, this.limbAnimator.getSpeed());
-        float h = this.limbAnimator.getPos();
+        float h = this.limbAnimator.getAnimationProgress();
         float i = 0.12f * MathHelper.cos(h * 1.5f) * 2.0f * g;
         return super.getPassengerAttachmentPos(passenger, dimensions, scaleFactor).add(0.0, i * scaleFactor, 0.0);
     }
@@ -207,7 +197,7 @@ Saddleable {
     public LivingEntity getControllingPassenger() {
         PlayerEntity lv;
         Entity entity;
-        if (this.isSaddled() && (entity = this.getFirstPassenger()) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isHolding(Items.WARPED_FUNGUS_ON_A_STICK)) {
+        if (this.hasSaddleEquipped() && (entity = this.getFirstPassenger()) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isHolding(Items.WARPED_FUNGUS_ON_A_STICK)) {
             return lv;
         }
         return super.getControllingPassenger();
@@ -245,7 +235,7 @@ Saddleable {
     protected void tickControlled(PlayerEntity controllingPlayer, Vec3d movementInput) {
         this.setRotation(controllingPlayer.getYaw(), controllingPlayer.getPitch() * 0.5f);
         this.bodyYaw = this.headYaw = this.getYaw();
-        this.prevYaw = this.headYaw;
+        this.lastYaw = this.headYaw;
         this.saddledComponent.tickBoost();
         super.tickControlled(controllingPlayer, movementInput);
     }
@@ -386,17 +376,9 @@ Saddleable {
     }
 
     @Override
-    protected void dropInventory(ServerWorld world) {
-        super.dropInventory(world);
-        if (this.isSaddled()) {
-            this.dropItem(world, Items.SADDLE);
-        }
-    }
-
-    @Override
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         boolean bl = this.isBreedingItem(player.getStackInHand(hand));
-        if (!bl && this.isSaddled() && !this.hasPassengers() && !player.shouldCancelInteraction()) {
+        if (!bl && this.hasSaddleEquipped() && !this.hasPassengers() && !player.shouldCancelInteraction()) {
             if (!this.getWorld().isClient) {
                 player.startRiding(this);
             }
@@ -405,7 +387,7 @@ Saddleable {
         ActionResult lv = super.interactMob(player, hand);
         if (!lv.isAccepted()) {
             ItemStack lv2 = player.getStackInHand(hand);
-            if (lv2.isOf(Items.SADDLE)) {
+            if (this.canEquip(lv2, EquipmentSlot.SADDLE)) {
                 return lv2.useOnEntity(player, this, hand);
             }
             return ActionResult.PASS;
@@ -433,7 +415,8 @@ Saddleable {
             if (lv2 != null) {
                 entityData = this.initializeRider(world, difficulty, lv2, new ZombieEntity.ZombieData(ZombieEntity.shouldBeBaby(lv), false));
                 lv2.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.WARPED_FUNGUS_ON_A_STICK));
-                this.saddle(new ItemStack(Items.SADDLE), null);
+                this.equipStack(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+                this.setDropGuaranteed(EquipmentSlot.SADDLE);
             }
         } else if (lv.nextInt(10) == 0) {
             PassiveEntity lv3 = EntityType.STRIDER.create(world.toServerWorld(), SpawnReason.JOCKEY);

@@ -11,8 +11,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.StructureBlockBlockEntity;
-import net.minecraft.block.enums.StructureBlockMode;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.StructureBoxRendering;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -21,159 +21,108 @@ import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.test.StructureTestUtil;
-import net.minecraft.util.BlockMirror;
-import net.minecraft.util.BlockRotation;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.shape.BitSetVoxelSet;
 import net.minecraft.util.shape.VoxelSet;
+import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 
 @Environment(value=EnvType.CLIENT)
-public class StructureBlockBlockEntityRenderer
-implements BlockEntityRenderer<StructureBlockBlockEntity> {
+public class StructureBlockBlockEntityRenderer<T extends BlockEntity>
+implements BlockEntityRenderer<T> {
     public StructureBlockBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
     }
 
     @Override
-    public void render(StructureBlockBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
-        double o;
-        double n;
-        double m;
-        double k;
+    public void render(T entity, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Vec3d cameraPos) {
         if (!MinecraftClient.getInstance().player.isCreativeLevelTwoOp() && !MinecraftClient.getInstance().player.isSpectator()) {
             return;
         }
-        BlockPos lv = arg.getOffset();
-        Vec3i lv2 = arg.getSize();
-        if (lv2.getX() < 1 || lv2.getY() < 1 || lv2.getZ() < 1) {
+        StructureBoxRendering.RenderMode lv = ((StructureBoxRendering)entity).getRenderMode();
+        if (lv == StructureBoxRendering.RenderMode.NONE) {
             return;
         }
-        if (arg.getMode() != StructureBlockMode.SAVE && arg.getMode() != StructureBlockMode.LOAD) {
+        StructureBoxRendering.StructureBox lv2 = ((StructureBoxRendering)entity).getStructureBox();
+        BlockPos lv3 = lv2.localPos();
+        Vec3i lv4 = lv2.size();
+        if (lv4.getX() < 1 || lv4.getY() < 1 || lv4.getZ() < 1) {
             return;
         }
-        double d = lv.getX();
-        double e = lv.getZ();
-        double g = lv.getY();
-        double h = g + (double)lv2.getY();
-        double l = switch (arg.getMirror()) {
-            case BlockMirror.LEFT_RIGHT -> {
-                k = lv2.getX();
-                yield -lv2.getZ();
-            }
-            case BlockMirror.FRONT_BACK -> {
-                k = -lv2.getX();
-                yield lv2.getZ();
-            }
-            default -> {
-                k = lv2.getX();
-                yield lv2.getZ();
-            }
-        };
-        double p = switch (arg.getRotation()) {
-            case BlockRotation.CLOCKWISE_90 -> {
-                m = l < 0.0 ? d : d + 1.0;
-                n = k < 0.0 ? e + 1.0 : e;
-                o = m - l;
-                yield n + k;
-            }
-            case BlockRotation.CLOCKWISE_180 -> {
-                m = k < 0.0 ? d : d + 1.0;
-                n = l < 0.0 ? e : e + 1.0;
-                o = m - k;
-                yield n - l;
-            }
-            case BlockRotation.COUNTERCLOCKWISE_90 -> {
-                m = l < 0.0 ? d + 1.0 : d;
-                n = k < 0.0 ? e : e + 1.0;
-                o = m + l;
-                yield n - k;
-            }
-            default -> {
-                m = k < 0.0 ? d + 1.0 : d;
-                n = l < 0.0 ? e + 1.0 : e;
-                o = m + k;
-                yield n + l;
-            }
-        };
-        float q = 1.0f;
-        float r = 0.9f;
-        float s = 0.5f;
-        if (arg.getMode() == StructureBlockMode.SAVE || arg.shouldShowBoundingBox()) {
-            VertexConsumer lv3 = arg3.getBuffer(RenderLayer.getLines());
-            VertexRendering.drawBox(arg2, lv3, m, g, n, o, h, p, 0.9f, 0.9f, 0.9f, 1.0f, 0.5f, 0.5f, 0.5f);
-        }
-        if (arg.getMode() == StructureBlockMode.SAVE && arg.shouldShowAir()) {
-            this.renderInvisibleBlocks(arg, arg3, arg2);
+        float g = 1.0f;
+        float h = 0.9f;
+        float k = 0.5f;
+        VertexConsumer lv5 = vertexConsumers.getBuffer(RenderLayer.getLines());
+        BlockPos lv6 = lv3.add(lv4);
+        VertexRendering.drawBox(matrices, lv5, lv3.getX(), lv3.getY(), lv3.getZ(), lv6.getX(), lv6.getY(), lv6.getZ(), 0.9f, 0.9f, 0.9f, 1.0f, 0.5f, 0.5f, 0.5f);
+        if (lv == StructureBoxRendering.RenderMode.BOX_AND_INVISIBLE_BLOCKS && ((BlockEntity)entity).getWorld() != null) {
+            this.renderInvisibleBlocks(entity, ((BlockEntity)entity).getWorld(), lv3, lv4, vertexConsumers, matrices);
         }
     }
 
-    private void renderInvisibleBlocks(StructureBlockBlockEntity entity, VertexConsumerProvider vertexConsumers, MatrixStack matrices) {
-        World lv = entity.getWorld();
-        VertexConsumer lv2 = vertexConsumers.getBuffer(RenderLayer.getLines());
-        BlockPos lv3 = entity.getPos();
-        BlockPos lv4 = StructureTestUtil.getOrigin(entity);
-        for (BlockPos lv5 : BlockPos.iterate(lv4, lv4.add(entity.getSize()).add(-1, -1, -1))) {
+    private void renderInvisibleBlocks(T entity, BlockView world, BlockPos pos, Vec3i size, VertexConsumerProvider vertexConsumers, MatrixStack matrices) {
+        VertexConsumer lv = vertexConsumers.getBuffer(RenderLayer.getLines());
+        BlockPos lv2 = ((BlockEntity)entity).getPos();
+        BlockPos lv3 = lv2.add(pos);
+        for (BlockPos lv4 : BlockPos.iterate(lv3, lv3.add(size).add(-1, -1, -1))) {
             boolean bl5;
-            BlockState lv6 = lv.getBlockState(lv5);
-            boolean bl = lv6.isAir();
-            boolean bl2 = lv6.isOf(Blocks.STRUCTURE_VOID);
-            boolean bl3 = lv6.isOf(Blocks.BARRIER);
-            boolean bl4 = lv6.isOf(Blocks.LIGHT);
+            BlockState lv5 = world.getBlockState(lv4);
+            boolean bl = lv5.isAir();
+            boolean bl2 = lv5.isOf(Blocks.STRUCTURE_VOID);
+            boolean bl3 = lv5.isOf(Blocks.BARRIER);
+            boolean bl4 = lv5.isOf(Blocks.LIGHT);
             boolean bl6 = bl5 = bl2 || bl3 || bl4;
             if (!bl && !bl5) continue;
             float f = bl ? 0.05f : 0.0f;
-            double d = (float)(lv5.getX() - lv3.getX()) + 0.45f - f;
-            double e = (float)(lv5.getY() - lv3.getY()) + 0.45f - f;
-            double g = (float)(lv5.getZ() - lv3.getZ()) + 0.45f - f;
-            double h = (float)(lv5.getX() - lv3.getX()) + 0.55f + f;
-            double i = (float)(lv5.getY() - lv3.getY()) + 0.55f + f;
-            double j = (float)(lv5.getZ() - lv3.getZ()) + 0.55f + f;
+            double d = (float)(lv4.getX() - lv2.getX()) + 0.45f - f;
+            double e = (float)(lv4.getY() - lv2.getY()) + 0.45f - f;
+            double g = (float)(lv4.getZ() - lv2.getZ()) + 0.45f - f;
+            double h = (float)(lv4.getX() - lv2.getX()) + 0.55f + f;
+            double i = (float)(lv4.getY() - lv2.getY()) + 0.55f + f;
+            double j = (float)(lv4.getZ() - lv2.getZ()) + 0.55f + f;
             if (bl) {
-                VertexRendering.drawBox(matrices, lv2, d, e, g, h, i, j, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 1.0f);
+                VertexRendering.drawBox(matrices, lv, d, e, g, h, i, j, 0.5f, 0.5f, 1.0f, 1.0f, 0.5f, 0.5f, 1.0f);
                 continue;
             }
             if (bl2) {
-                VertexRendering.drawBox(matrices, lv2, d, e, g, h, i, j, 1.0f, 0.75f, 0.75f, 1.0f, 1.0f, 0.75f, 0.75f);
+                VertexRendering.drawBox(matrices, lv, d, e, g, h, i, j, 1.0f, 0.75f, 0.75f, 1.0f, 1.0f, 0.75f, 0.75f);
                 continue;
             }
             if (bl3) {
-                VertexRendering.drawBox(matrices, lv2, d, e, g, h, i, j, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f);
+                VertexRendering.drawBox(matrices, lv, d, e, g, h, i, j, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f);
                 continue;
             }
             if (!bl4) continue;
-            VertexRendering.drawBox(matrices, lv2, d, e, g, h, i, j, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f);
+            VertexRendering.drawBox(matrices, lv, d, e, g, h, i, j, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f);
         }
     }
 
-    private void method_61047(StructureBlockBlockEntity entity, VertexConsumer vertexConsumer, MatrixStack matrices) {
-        World lv = entity.getWorld();
+    private void renderStructureVoids(T entity, BlockPos pos, Vec3i size, VertexConsumer vertexConsumer, MatrixStack matrices) {
+        World lv = ((BlockEntity)entity).getWorld();
         if (lv == null) {
             return;
         }
-        BlockPos lv2 = entity.getPos();
-        BlockPos lv3 = StructureTestUtil.getOrigin(entity);
-        Vec3i lv4 = entity.getSize();
-        BitSetVoxelSet lv5 = new BitSetVoxelSet(lv4.getX(), lv4.getY(), lv4.getZ());
-        for (BlockPos lv6 : BlockPos.iterate(lv3, lv3.add(lv4).add(-1, -1, -1))) {
-            if (!lv.getBlockState(lv6).isOf(Blocks.STRUCTURE_VOID)) continue;
-            ((VoxelSet)lv5).set(lv6.getX() - lv3.getX(), lv6.getY() - lv3.getY(), lv6.getZ() - lv3.getZ());
+        BlockPos lv2 = ((BlockEntity)entity).getPos();
+        BitSetVoxelSet lv3 = new BitSetVoxelSet(size.getX(), size.getY(), size.getZ());
+        for (BlockPos lv4 : BlockPos.iterate(pos, pos.add(size).add(-1, -1, -1))) {
+            if (!lv.getBlockState(lv4).isOf(Blocks.STRUCTURE_VOID)) continue;
+            ((VoxelSet)lv3).set(lv4.getX() - pos.getX(), lv4.getY() - pos.getY(), lv4.getZ() - pos.getZ());
         }
-        lv5.forEachDirection((direction, x, y, z) -> {
+        lv3.forEachDirection((direction, x, y, z) -> {
             float f = 0.48f;
-            float g = (float)(x + lv3.getX() - lv2.getX()) + 0.5f - 0.48f;
-            float h = (float)(y + lv3.getY() - lv2.getY()) + 0.5f - 0.48f;
-            float l = (float)(z + lv3.getZ() - lv2.getZ()) + 0.5f - 0.48f;
-            float m = (float)(x + lv3.getX() - lv2.getX()) + 0.5f + 0.48f;
-            float n = (float)(y + lv3.getY() - lv2.getY()) + 0.5f + 0.48f;
-            float o = (float)(z + lv3.getZ() - lv2.getZ()) + 0.5f + 0.48f;
+            float g = (float)(x + pos.getX() - lv2.getX()) + 0.5f - 0.48f;
+            float h = (float)(y + pos.getY() - lv2.getY()) + 0.5f - 0.48f;
+            float l = (float)(z + pos.getZ() - lv2.getZ()) + 0.5f - 0.48f;
+            float m = (float)(x + pos.getX() - lv2.getX()) + 0.5f + 0.48f;
+            float n = (float)(y + pos.getY() - lv2.getY()) + 0.5f + 0.48f;
+            float o = (float)(z + pos.getZ() - lv2.getZ()) + 0.5f + 0.48f;
             VertexRendering.drawSide(matrices, vertexConsumer, direction, g, h, l, m, n, o, 0.75f, 0.75f, 1.0f, 0.2f);
         });
     }
 
     @Override
-    public boolean rendersOutsideBoundingBox(StructureBlockBlockEntity arg) {
+    public boolean rendersOutsideBoundingBox(T blockEntity) {
         return true;
     }
 

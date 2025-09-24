@@ -146,7 +146,7 @@ SaveProperties {
         NbtHelper.putDataVersion(levelNbt);
         RegistryOps<NbtElement> dynamicOps = registryManager.getOps(NbtOps.INSTANCE);
         WorldGenSettings.encode(dynamicOps, this.generatorOptions, registryManager).resultOrPartial(Util.addPrefix("WorldGenSettings: ", LOGGER::error)).ifPresent(arg2 -> levelNbt.put(WORLD_GEN_SETTINGS_KEY, (NbtElement)arg2));
-        levelNbt.putInt("GameType", this.levelInfo.getGameMode().getId());
+        levelNbt.putInt("GameType", this.levelInfo.getGameMode().getIndex());
         levelNbt.putInt("SpawnX", this.spawnPos.getX());
         levelNbt.putInt("SpawnY", this.spawnPos.getY());
         levelNbt.putInt("SpawnZ", this.spawnPos.getZ());
@@ -168,20 +168,18 @@ SaveProperties {
         levelNbt.putByte("Difficulty", (byte)this.levelInfo.getDifficulty().getId());
         levelNbt.putBoolean("DifficultyLocked", this.difficultyLocked);
         levelNbt.put("GameRules", this.levelInfo.getGameRules().toNbt());
-        levelNbt.put("DragonFight", EnderDragonFight.Data.CODEC.encodeStart(NbtOps.INSTANCE, this.dragonFight).getOrThrow());
+        levelNbt.put("DragonFight", EnderDragonFight.Data.CODEC, this.dragonFight);
         if (playerNbt != null) {
             levelNbt.put(PLAYER_KEY, playerNbt);
         }
-        DataConfiguration.CODEC.encodeStart(NbtOps.INSTANCE, this.levelInfo.getDataConfiguration()).ifSuccess(dataConfiguration -> levelNbt.copyFrom((NbtCompound)dataConfiguration)).ifError(error -> LOGGER.warn("Failed to encode configuration {}", (Object)error.message()));
+        levelNbt.copyFromCodec(DataConfiguration.MAP_CODEC, this.levelInfo.getDataConfiguration());
         if (this.customBossEvents != null) {
             levelNbt.put("CustomBossEvents", this.customBossEvents);
         }
         levelNbt.put("ScheduledEvents", this.scheduledEvents.toNbt());
         levelNbt.putInt("WanderingTraderSpawnDelay", this.wanderingTraderSpawnDelay);
         levelNbt.putInt("WanderingTraderSpawnChance", this.wanderingTraderSpawnChance);
-        if (this.wanderingTraderId != null) {
-            levelNbt.putUuid("WanderingTraderId", this.wanderingTraderId);
-        }
+        levelNbt.putNullable("WanderingTraderId", Uuids.INT_STREAM_CODEC, this.wanderingTraderId);
     }
 
     private static NbtList createStringList(Set<String> strings) {

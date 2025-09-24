@@ -3,26 +3,20 @@
  */
 package net.minecraft.world.tick;
 
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.Hash;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.tick.OrderedTick;
 import net.minecraft.world.tick.TickPriority;
 import org.jetbrains.annotations.Nullable;
 
 public record Tick<T>(T type, BlockPos pos, int delay, TickPriority priority) {
-    private static final String TYPE_NBT_KEY = "i";
-    private static final String X_NBT_KEY = "x";
-    private static final String Y_NBT_KEY = "y";
-    private static final String Z_NBT_KEY = "z";
-    private static final String DELAY_NBT_KEY = "t";
-    private static final String PRIORITY_NBT_KEY = "p";
     public static final Hash.Strategy<Tick<?>> HASH_STRATEGY = new Hash.Strategy<Tick<?>>(){
 
         @Override
@@ -52,40 +46,14 @@ public record Tick<T>(T type, BlockPos pos, int delay, TickPriority priority) {
         }
     };
 
-    public static <T> List<Tick<T>> tick(NbtList tickList, Function<String, Optional<T>> nameToTypeFunction, ChunkPos pos) {
-        ArrayList list = new ArrayList(tickList.size());
-        long l = pos.toLong();
-        for (int i = 0; i < tickList.size(); ++i) {
-            NbtCompound lv = tickList.getCompound(i);
-            Tick.fromNbt(lv, nameToTypeFunction).ifPresent(tick -> {
-                if (ChunkPos.toLong(tick.pos()) == l) {
-                    list.add((Tick)tick);
-                }
-            });
-        }
-        return list;
+    public static <T> Codec<Tick<T>> createCodec(Codec<T> typeCodec) {
+        MapCodec mapCodec = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("x")).forGetter(Vec3i::getX), ((MapCodec)Codec.INT.fieldOf("y")).forGetter(Vec3i::getY), ((MapCodec)Codec.INT.fieldOf("z")).forGetter(Vec3i::getZ)).apply((Applicative<BlockPos, ?>)instance, BlockPos::new));
+        return RecordCodecBuilder.create(instance -> instance.group(((MapCodec)typeCodec.fieldOf("i")).forGetter(Tick::type), mapCodec.forGetter(Tick::pos), ((MapCodec)Codec.INT.fieldOf("t")).forGetter(Tick::delay), ((MapCodec)TickPriority.CODEC.fieldOf("p")).forGetter(Tick::priority)).apply((Applicative<Tick, ?>)instance, Tick::new));
     }
 
-    public static <T> Optional<Tick<T>> fromNbt(NbtCompound nbt, Function<String, Optional<T>> nameToType) {
-        return nameToType.apply(nbt.getString(TYPE_NBT_KEY)).map(type -> {
-            BlockPos lv = new BlockPos(nbt.getInt(X_NBT_KEY), nbt.getInt(Y_NBT_KEY), nbt.getInt(Z_NBT_KEY));
-            return new Tick<Object>(type, lv, nbt.getInt(DELAY_NBT_KEY), TickPriority.byIndex(nbt.getInt(PRIORITY_NBT_KEY)));
-        });
-    }
-
-    private static NbtCompound toNbt(String type, BlockPos pos, int delay, TickPriority priority) {
-        NbtCompound lv = new NbtCompound();
-        lv.putString(TYPE_NBT_KEY, type);
-        lv.putInt(X_NBT_KEY, pos.getX());
-        lv.putInt(Y_NBT_KEY, pos.getY());
-        lv.putInt(Z_NBT_KEY, pos.getZ());
-        lv.putInt(DELAY_NBT_KEY, delay);
-        lv.putInt(PRIORITY_NBT_KEY, priority.getIndex());
-        return lv;
-    }
-
-    public NbtCompound toNbt(Function<T, String> typeToNameFunction) {
-        return Tick.toNbt(typeToNameFunction.apply(this.type), this.pos, this.delay, this.priority);
+    public static <T> List<Tick<T>> filter(List<Tick<T>> ticks, ChunkPos chunkPos) {
+        long l = chunkPos.toLong();
+        return ticks.stream().filter(tick -> ChunkPos.toLong(tick.pos()) == l).toList();
     }
 
     public OrderedTick<T> createOrderedTick(long time, long subTickOrder) {

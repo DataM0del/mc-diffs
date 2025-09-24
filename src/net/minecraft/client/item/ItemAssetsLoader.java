@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.item;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
@@ -20,6 +21,10 @@ import java.util.concurrent.Executor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.item.ItemAsset;
+import net.minecraft.client.network.ClientDynamicRegistryType;
+import net.minecraft.registry.ContextSwappableRegistryLookup;
+import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
@@ -33,16 +38,24 @@ public class ItemAssetsLoader {
     private static final ResourceFinder FINDER = ResourceFinder.json("items");
 
     public static CompletableFuture<Result> load(ResourceManager resourceManager, Executor executor) {
-        return CompletableFuture.supplyAsync(() -> FINDER.findResources(resourceManager), executor).thenCompose(resources -> {
-            ArrayList list = new ArrayList(resources.size());
-            resources.forEach((id, resource) -> list.add(CompletableFuture.supplyAsync(() -> {
+        DynamicRegistryManager.Immutable lv = ClientDynamicRegistryType.createCombinedDynamicRegistries().getCombinedRegistryManager();
+        return CompletableFuture.supplyAsync(() -> FINDER.findResources(resourceManager), executor).thenCompose(itemAssets -> {
+            ArrayList list = new ArrayList(itemAssets.size());
+            itemAssets.forEach((itemId, itemResource) -> list.add(CompletableFuture.supplyAsync(() -> {
                 Definition definition;
                 block8: {
-                    Identifier lv = FINDER.toResourceId((Identifier)id);
-                    BufferedReader reader = resource.getReader();
+                    Identifier lv = FINDER.toResourceId((Identifier)itemId);
+                    BufferedReader reader = itemResource.getReader();
                     try {
-                        ItemAsset lv2 = ItemAsset.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).ifError(error -> LOGGER.error("Couldn't parse item model '{}' from pack '{}': {}", lv, resource.getPackId(), error.message())).result().orElse(null);
-                        definition = new Definition(lv, lv2);
+                        ContextSwappableRegistryLookup lv2 = new ContextSwappableRegistryLookup(lv);
+                        RegistryOps<JsonElement> dynamicOps = lv2.createRegistryOps(JsonOps.INSTANCE);
+                        ItemAsset lv3 = ItemAsset.CODEC.parse(dynamicOps, JsonParser.parseReader(reader)).ifError(error -> LOGGER.error("Couldn't parse item model '{}' from pack '{}': {}", lv, itemResource.getPackId(), error.message())).result().map(itemAsset -> {
+                            if (lv2.hasEntries()) {
+                                return itemAsset.withContextSwapper(lv2.createContextSwapper());
+                            }
+                            return itemAsset;
+                        }).orElse(null);
+                        definition = new Definition(lv, lv3);
                         if (reader == null) break block8;
                     } catch (Throwable throwable) {
                         try {
@@ -55,7 +68,7 @@ public class ItemAssetsLoader {
                             }
                             throw throwable;
                         } catch (Exception exception) {
-                            LOGGER.error("Failed to open item model {} from pack '{}'", id, resource.getPackId(), exception);
+                            LOGGER.error("Failed to open item model {} from pack '{}'", itemId, itemResource.getPackId(), exception);
                             return new Definition(lv, null);
                         }
                     }

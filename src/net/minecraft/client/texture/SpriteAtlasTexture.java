@@ -9,6 +9,7 @@ package net.minecraft.client.texture;
 
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.logging.LogUtils;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -58,12 +59,12 @@ TextureTickListener {
 
     public SpriteAtlasTexture(Identifier id) {
         this.id = id;
-        this.maxTextureSize = RenderSystem.maxSupportedTextureSize();
+        this.maxTextureSize = RenderSystem.getDevice().getMaxTextureSize();
     }
 
     public void upload(SpriteLoader.StitchResult stitchResult) {
         LOGGER.info("Created: {}x{}x{} {}-atlas", stitchResult.width(), stitchResult.height(), stitchResult.mipLevel(), this.id);
-        TextureUtil.prepareImage(this.getGlId(), stitchResult.mipLevel(), stitchResult.width(), stitchResult.height());
+        this.glTexture = RenderSystem.getDevice().createTexture(this.id::toString, TextureFormat.RGBA8, stitchResult.width(), stitchResult.height(), stitchResult.mipLevel() + 1);
         this.width = stitchResult.width();
         this.height = stitchResult.height();
         this.mipLevel = stitchResult.mipLevel();
@@ -79,7 +80,7 @@ TextureTickListener {
         for (Sprite lv : stitchResult.regions().values()) {
             list.add(lv.getContents());
             try {
-                lv.upload();
+                lv.upload(this.glTexture);
             } catch (Throwable throwable) {
                 CrashReport lv2 = CrashReport.create(throwable, "Stitching texture atlas");
                 CrashReportSection lv3 = lv2.addElement("Texture being stitched together");
@@ -98,7 +99,7 @@ TextureTickListener {
     @Override
     public void save(Identifier id, Path path) throws IOException {
         String string = id.toUnderscoreSeparatedString();
-        TextureUtil.writeAsPNG(path, string, this.getGlId(), this.mipLevel, this.width, this.height);
+        TextureUtil.writeAsPNG(path, string, this.getGlTexture(), this.mipLevel, color -> color);
         SpriteAtlasTexture.dumpAtlasInfos(path, string, this.sprites);
     }
 
@@ -115,9 +116,11 @@ TextureTickListener {
     }
 
     public void tickAnimatedSprites() {
-        this.bindTexture();
+        if (this.glTexture == null) {
+            return;
+        }
         for (Sprite.TickableAnimation lv : this.animatedSprites) {
-            lv.tick();
+            lv.tick(this.glTexture);
         }
     }
 

@@ -66,7 +66,8 @@ implements Fertilizable {
             if (random.nextInt(8) == 0) {
                 List<ConfiguredFeature<?, ?>> list = world.getBiome(lv3).value().getGenerationSettings().getFlowerFeatures();
                 if (list.isEmpty()) continue;
-                lv6 = ((RandomPatchFeatureConfig)list.get(0).config()).feature();
+                int k = random.nextInt(list.size());
+                lv6 = ((RandomPatchFeatureConfig)list.get(k).config()).feature();
             } else {
                 if (!optional.isPresent()) continue;
                 lv6 = (RegistryEntry<PlacedFeature>)optional.get();

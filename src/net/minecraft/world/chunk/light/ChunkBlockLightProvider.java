@@ -66,7 +66,7 @@ extends ChunkLightProvider<BlockLightStorage.Data, BlockLightStorage> {
             if (this.shapesCoverFullCube(lv, lv3, lv2)) continue;
             ((BlockLightStorage)this.lightStorage).set(n, o);
             if (o <= 1) continue;
-            this.method_51566(n, ChunkLightProvider.class_8531.method_51574(o, ChunkBlockLightProvider.isTrivialForLighting(lv3), lv2.getOpposite()));
+            this.method_51566(n, ChunkLightProvider.class_8531.packWithOneDirectionCleared(o, ChunkBlockLightProvider.isTrivialForLighting(lv3), lv2.getOpposite()));
         }
     }
 

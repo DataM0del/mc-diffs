@@ -8,6 +8,8 @@
 package net.minecraft.client.render.chunk;
 
 import com.mojang.blaze3d.systems.VertexSorter;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +23,6 @@ import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
@@ -31,6 +32,7 @@ import net.minecraft.client.render.chunk.BlockBufferAllocatorStorage;
 import net.minecraft.client.render.chunk.ChunkOcclusionData;
 import net.minecraft.client.render.chunk.ChunkOcclusionDataBuilder;
 import net.minecraft.client.render.chunk.ChunkRendererRegion;
+import net.minecraft.client.render.model.BlockModelPart;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.fluid.FluidState;
@@ -58,6 +60,7 @@ public class SectionBuilder {
         BlockModelRenderer.enableBrightnessCache();
         Reference2ObjectArrayMap<RenderLayer, BufferBuilder> map = new Reference2ObjectArrayMap<RenderLayer, BufferBuilder>(RenderLayer.getBlockLayers().size());
         Random lv6 = Random.create();
+        ObjectArrayList<BlockModelPart> list = new ObjectArrayList<BlockModelPart>();
         for (BlockPos blockPos : BlockPos.iterate(lv2, lv3)) {
             BufferBuilder lv12;
             RenderLayer lv11;
@@ -78,10 +81,13 @@ public class SectionBuilder {
             if (lv8.getRenderType() != BlockRenderType.MODEL) continue;
             lv11 = RenderLayers.getBlockLayer(lv8);
             lv12 = this.beginBufferBuilding(map, allocatorStorage, lv11);
+            lv6.setSeed(lv8.getRenderingSeed(blockPos));
+            this.blockRenderManager.getModel(lv8).addParts(lv6, list);
             lv5.push();
             lv5.translate(ChunkSectionPos.getLocalCoord(blockPos.getX()), ChunkSectionPos.getLocalCoord(blockPos.getY()), ChunkSectionPos.getLocalCoord(blockPos.getZ()));
-            this.blockRenderManager.renderBlock(lv8, blockPos, renderRegion, lv5, lv12, true, lv6);
+            this.blockRenderManager.renderBlock(lv8, blockPos, renderRegion, lv5, lv12, true, list);
             lv5.pop();
+            list.clear();
         }
         for (Map.Entry entry : map.entrySet()) {
             RenderLayer lv13 = (RenderLayer)entry.getKey();

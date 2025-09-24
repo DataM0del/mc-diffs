@@ -33,10 +33,14 @@ extends QuadrupedEntityModel<LivingEntityRenderState> {
     }
 
     public static TexturedModelData getTexturedModelData(Dilation dilation) {
+        return TexturedModelData.of(PigEntityModel.getModelData(dilation), 64, 64);
+    }
+
+    protected static ModelData getModelData(Dilation dilation) {
         ModelData lv = QuadrupedEntityModel.getModelData(6, dilation);
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f, dilation).uv(16, 16).cuboid(-2.0f, 0.0f, -9.0f, 4.0f, 3.0f, 1.0f, dilation), ModelTransform.pivot(0.0f, 12.0f, -6.0f));
-        return TexturedModelData.of(lv, 64, 32);
+        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f, dilation).uv(16, 16).cuboid(-2.0f, 0.0f, -9.0f, 4.0f, 3.0f, 1.0f, dilation), ModelTransform.origin(0.0f, 12.0f, -6.0f));
+        return lv;
     }
 }
 

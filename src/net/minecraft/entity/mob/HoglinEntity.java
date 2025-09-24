@@ -66,10 +66,13 @@ Hoglin {
     private static final float KNOCKBACK_RESISTANCE = 0.6f;
     private static final int ATTACK_DAMAGE = 6;
     private static final float BABY_ATTACK_DAMAGE = 0.5f;
+    private static final boolean DEFAULT_IS_IMMUNE_TO_ZOMBIFICATION = false;
+    private static final int DEFAULT_TIME_IN_OVERWORLD = 0;
+    private static final boolean DEFAULT_CANNOT_BE_HUNTED = false;
     public static final int CONVERSION_TIME = 300;
     private int movementCooldownTicks;
-    private int timeInOverworld;
-    private boolean cannotBeHunted;
+    private int timeInOverworld = 0;
+    private boolean cannotBeHunted = false;
     protected static final ImmutableList<? extends SensorType<? extends Sensor<? super HoglinEntity>>> SENSOR_TYPES = ImmutableList.of(SensorType.NEAREST_LIVING_ENTITIES, SensorType.NEAREST_PLAYERS, SensorType.NEAREST_ADULT, SensorType.HOGLIN_SPECIFIC_SENSOR);
     protected static final ImmutableList<? extends MemoryModuleType<?>> MEMORY_MODULE_TYPES = ImmutableList.of(MemoryModuleType.BREED_TARGET, MemoryModuleType.MOBS, MemoryModuleType.VISIBLE_MOBS, MemoryModuleType.NEAREST_VISIBLE_PLAYER, MemoryModuleType.NEAREST_VISIBLE_TARGETABLE_PLAYER, MemoryModuleType.LOOK_TARGET, MemoryModuleType.WALK_TARGET, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, MemoryModuleType.PATH, MemoryModuleType.ATTACK_TARGET, MemoryModuleType.ATTACK_COOLING_DOWN, MemoryModuleType.NEAREST_VISIBLE_ADULT_PIGLIN, new MemoryModuleType[]{MemoryModuleType.AVOID_TARGET, MemoryModuleType.VISIBLE_ADULT_PIGLIN_COUNT, MemoryModuleType.VISIBLE_ADULT_HOGLIN_COUNT, MemoryModuleType.NEAREST_VISIBLE_ADULT_HOGLINS, MemoryModuleType.NEAREST_VISIBLE_ADULT, MemoryModuleType.NEAREST_REPELLENT, MemoryModuleType.PACIFIED, MemoryModuleType.IS_PANICKING});
 
@@ -258,21 +261,17 @@ Hoglin {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (this.isImmuneToZombification()) {
-            nbt.putBoolean("IsImmuneToZombification", true);
-        }
+        nbt.putBoolean("IsImmuneToZombification", this.isImmuneToZombification());
         nbt.putInt("TimeInOverworld", this.timeInOverworld);
-        if (this.cannotBeHunted) {
-            nbt.putBoolean("CannotBeHunted", true);
-        }
+        nbt.putBoolean("CannotBeHunted", this.cannotBeHunted);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setImmuneToZombification(nbt.getBoolean("IsImmuneToZombification"));
-        this.timeInOverworld = nbt.getInt("TimeInOverworld");
-        this.setCannotBeHunted(nbt.getBoolean("CannotBeHunted"));
+        this.setImmuneToZombification(nbt.getBoolean("IsImmuneToZombification", false));
+        this.timeInOverworld = nbt.getInt("TimeInOverworld", 0);
+        this.setCannotBeHunted(nbt.getBoolean("CannotBeHunted", false));
     }
 
     public void setImmuneToZombification(boolean immuneToZombification) {

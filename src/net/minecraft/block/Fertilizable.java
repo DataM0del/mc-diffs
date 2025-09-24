@@ -3,9 +3,12 @@
  */
 package net.minecraft.block;
 
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.block.BlockState;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -16,6 +19,23 @@ public interface Fertilizable {
     public boolean canGrow(World var1, Random var2, BlockPos var3, BlockState var4);
 
     public void grow(ServerWorld var1, Random var2, BlockPos var3, BlockState var4);
+
+    public static boolean canSpread(WorldView world, BlockPos pos, BlockState state) {
+        return Fertilizable.findPosToSpreadTo(Direction.Type.HORIZONTAL.stream().toList(), world, pos, state).isPresent();
+    }
+
+    public static Optional<BlockPos> findPosToSpreadTo(World world, BlockPos pos, BlockState state) {
+        return Fertilizable.findPosToSpreadTo(Direction.Type.HORIZONTAL.getShuffled(world.random), world, pos, state);
+    }
+
+    private static Optional<BlockPos> findPosToSpreadTo(List<Direction> directions, WorldView world, BlockPos pos, BlockState state) {
+        for (Direction lv : directions) {
+            BlockPos lv2 = pos.offset(lv);
+            if (!world.isAir(lv2) || !state.canPlaceAt(world, lv2)) continue;
+            return Optional.of(lv2);
+        }
+        return Optional.empty();
+    }
 
     default public BlockPos getFertilizeParticlePos(BlockPos pos) {
         return switch (this.getFertilizableType().ordinal()) {

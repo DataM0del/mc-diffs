@@ -5,6 +5,7 @@ package net.minecraft.util;
 
 import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -42,6 +43,7 @@ public enum Formatting implements StringIdentifiable
     RESET("RESET", 'r', -1, null);
 
     public static final Codec<Formatting> CODEC;
+    public static final Codec<Formatting> COLOR_CODEC;
     public static final char FORMATTING_CODE_PREFIX = '\u00a7';
     private static final Map<String, Formatting> BY_NAME;
     private static final Pattern FORMATTING_CODE_PATTERN;
@@ -155,6 +157,7 @@ public enum Formatting implements StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createCodec(Formatting::values);
+        COLOR_CODEC = CODEC.validate(formatting -> formatting.isModifier() ? DataResult.error(() -> "Formatting was not a valid color: " + String.valueOf(formatting)) : DataResult.success(formatting));
         BY_NAME = Arrays.stream(Formatting.values()).collect(Collectors.toMap(f -> Formatting.sanitize(f.name), f -> f));
         FORMATTING_CODE_PATTERN = Pattern.compile("(?i)\u00a7[0-9A-FK-OR]");
     }

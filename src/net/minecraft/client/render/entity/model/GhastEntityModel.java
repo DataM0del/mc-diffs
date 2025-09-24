@@ -41,13 +41,13 @@ extends EntityModel<GhastEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -8.0f, -8.0f, 16.0f, 16.0f, 16.0f), ModelTransform.pivot(0.0f, 17.6f, 0.0f));
+        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -8.0f, -8.0f, 16.0f, 16.0f, 16.0f), ModelTransform.origin(0.0f, 17.6f, 0.0f));
         Random lv3 = Random.create(1660L);
         for (int i = 0; i < 9; ++i) {
             float f = (((float)(i % 3) - (float)(i / 3 % 2) * 0.5f + 0.25f) / 2.0f * 2.0f - 1.0f) * 5.0f;
             float g = ((float)(i / 3) / 2.0f * 2.0f - 1.0f) * 5.0f;
             int j = lv3.nextInt(7) + 8;
-            lv2.addChild(GhastEntityModel.getTentacleName(i), ModelPartBuilder.create().uv(0, 0).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, j, 2.0f), ModelTransform.pivot(f, 24.6f, g));
+            lv2.addChild(GhastEntityModel.getTentacleName(i), ModelPartBuilder.create().uv(0, 0).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, j, 2.0f), ModelTransform.origin(f, 24.6f, g));
         }
         return TexturedModelData.of(lv, 64, 32).transform(ModelTransformer.scaling(4.5f));
     }

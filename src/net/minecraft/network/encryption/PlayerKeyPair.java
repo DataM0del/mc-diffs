@@ -16,7 +16,7 @@ import net.minecraft.util.dynamic.Codecs;
 public record PlayerKeyPair(PrivateKey privateKey, PlayerPublicKey publicKey, Instant refreshedAfter) {
     public static final Codec<PlayerKeyPair> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)NetworkEncryptionUtils.RSA_PRIVATE_KEY_CODEC.fieldOf("private_key")).forGetter(PlayerKeyPair::privateKey), ((MapCodec)PlayerPublicKey.CODEC.fieldOf("public_key")).forGetter(PlayerKeyPair::publicKey), ((MapCodec)Codecs.INSTANT.fieldOf("refreshed_after")).forGetter(PlayerKeyPair::refreshedAfter)).apply((Applicative<PlayerKeyPair, ?>)instance, PlayerKeyPair::new));
 
-    public boolean isExpired() {
+    public boolean needsRefreshing() {
         return this.refreshedAfter.isBefore(Instant.now());
     }
 }

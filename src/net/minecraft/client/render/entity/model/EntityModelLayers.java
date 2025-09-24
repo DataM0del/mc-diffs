@@ -61,6 +61,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer BREEZE_WIND = EntityModelLayers.registerMain("breeze_wind");
     public static final EntityModelLayer CAMEL = EntityModelLayers.registerMain("camel");
     public static final EntityModelLayer CAMEL_BABY = EntityModelLayers.registerMain("camel_baby");
+    public static final EntityModelLayer CAMEL_SADDLE = EntityModelLayers.register("camel", "saddle");
+    public static final EntityModelLayer CAMEL_BABY_SADDLE = EntityModelLayers.register("camel_baby", "saddle");
     public static final EntityModelLayer CAT = EntityModelLayers.registerMain("cat");
     public static final EntityModelLayer CAT_BABY = EntityModelLayers.registerMain("cat_baby");
     public static final EntityModelLayer CAT_BABY_COLLAR = EntityModelLayers.register("cat_baby", "collar");
@@ -73,6 +75,12 @@ public class EntityModelLayers {
     public static final EntityModelLayer CHICKEN = EntityModelLayers.registerMain("chicken");
     public static final EntityModelLayer CHICKEN_BABY = EntityModelLayers.registerMain("chicken_baby");
     public static final EntityModelLayer COD = EntityModelLayers.registerMain("cod");
+    public static final EntityModelLayer COLD_CHICKEN = EntityModelLayers.registerMain("cold_chicken");
+    public static final EntityModelLayer COLD_CHICKEN_BABY = EntityModelLayers.registerMain("cold_chicken_baby");
+    public static final EntityModelLayer COLD_COW = EntityModelLayers.registerMain("cold_cow");
+    public static final EntityModelLayer COLD_COW_BABY = EntityModelLayers.registerMain("cold_cow_baby");
+    public static final EntityModelLayer COLD_PIG = EntityModelLayers.registerMain("cold_pig");
+    public static final EntityModelLayer COLD_PIG_BABY = EntityModelLayers.registerMain("cold_pig_baby");
     public static final EntityModelLayer COMMAND_BLOCK_MINECART = EntityModelLayers.registerMain("command_block_minecart");
     public static final EntityModelLayer CONDUIT = EntityModelLayers.register("conduit", "cage");
     public static final EntityModelLayer CONDUIT_EYE = EntityModelLayers.register("conduit", "eye");
@@ -92,6 +100,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer DOLPHIN_BABY = EntityModelLayers.registerMain("dolphin_baby");
     public static final EntityModelLayer DONKEY = EntityModelLayers.registerMain("donkey");
     public static final EntityModelLayer DONKEY_BABY = EntityModelLayers.registerMain("donkey_baby");
+    public static final EntityModelLayer DONKEY_SADDLE = EntityModelLayers.register("donkey", "saddle");
+    public static final EntityModelLayer DONKEY_BABY_SADDLE = EntityModelLayers.register("donkey_baby", "saddle");
     public static final EntityModelLayer DOUBLE_CHEST_LEFT = EntityModelLayers.registerMain("double_chest_left");
     public static final EntityModelLayer DOUBLE_CHEST_RIGHT = EntityModelLayers.registerMain("double_chest_right");
     public static final EntityModelLayer DRAGON_SKULL = EntityModelLayers.registerMain("dragon_skull");
@@ -130,8 +140,10 @@ public class EntityModelLayers {
     public static final EntityModelLayer HOPPER_MINECART = EntityModelLayers.registerMain("hopper_minecart");
     public static final EntityModelLayer HORSE = EntityModelLayers.registerMain("horse");
     public static final EntityModelLayer HORSE_ARMOR = EntityModelLayers.registerMain("horse_armor");
+    public static final EntityModelLayer HORSE_SADDLE = EntityModelLayers.register("horse", "saddle");
     public static final EntityModelLayer HORSE_BABY = EntityModelLayers.registerMain("horse_baby");
     public static final EntityModelLayer HORSE_ARMOR_BABY = EntityModelLayers.registerMain("horse_armor_baby");
+    public static final EntityModelLayer HORSE_BABY_SADDLE = EntityModelLayers.register("horse_baby", "saddle");
     public static final EntityModelLayer HUSK = EntityModelLayers.registerMain("husk");
     public static final EntityModelLayer HUSK_BABY = EntityModelLayers.registerMain("husk_baby");
     public static final EntityModelLayer HUSK_BABY_INNER_ARMOR = EntityModelLayers.createInnerArmor("husk_baby");
@@ -156,6 +168,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer MOOSHROOM_BABY = EntityModelLayers.registerMain("mooshroom_baby");
     public static final EntityModelLayer MULE = EntityModelLayers.registerMain("mule");
     public static final EntityModelLayer MULE_BABY = EntityModelLayers.registerMain("mule_baby");
+    public static final EntityModelLayer MULE_SADDLE = EntityModelLayers.register("mule", "saddle");
+    public static final EntityModelLayer MULE_BABY_SADDLE = EntityModelLayers.register("mule_baby", "saddle");
     public static final EntityModelLayer OAK_BOAT = EntityModelLayers.registerMain("boat/oak");
     public static final EntityModelLayer OAK_CHEST_BOAT = EntityModelLayers.registerMain("chest_boat/oak");
     public static final EntityModelLayer OCELOT = EntityModelLayers.registerMain("ocelot");
@@ -206,6 +220,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer SHEEP_BABY = EntityModelLayers.registerMain("sheep_baby");
     public static final EntityModelLayer SHEEP_BABY_WOOL = EntityModelLayers.register("sheep_baby", "wool");
     public static final EntityModelLayer SHEEP_WOOL = EntityModelLayers.register("sheep", "wool");
+    public static final EntityModelLayer SHEEP_WOOL_UNDERCOAT = EntityModelLayers.register("sheep", "wool_undercoat");
+    public static final EntityModelLayer SHEEP_BABY_WOOL_UNDERCOAT = EntityModelLayers.register("sheep_baby", "wool_undercoat");
     public static final EntityModelLayer SHIELD = EntityModelLayers.registerMain("shield");
     public static final EntityModelLayer SHULKER = EntityModelLayers.registerMain("shulker");
     public static final EntityModelLayer SHULKER_BOX = EntityModelLayers.registerMain("shulker_box");
@@ -214,6 +230,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer SKELETON = EntityModelLayers.registerMain("skeleton");
     public static final EntityModelLayer SKELETON_HORSE = EntityModelLayers.registerMain("skeleton_horse");
     public static final EntityModelLayer SKELETON_HORSE_BABY = EntityModelLayers.registerMain("skeleton_horse_baby");
+    public static final EntityModelLayer SKELETON_HORSE_SADDLE = EntityModelLayers.register("skeleton_horse", "saddle");
+    public static final EntityModelLayer SKELETON_HORSE_BABY_SADDLE = EntityModelLayers.register("skeleton_horse_baby", "saddle");
     public static final EntityModelLayer SKELETON_INNER_ARMOR = EntityModelLayers.createInnerArmor("skeleton");
     public static final EntityModelLayer SKELETON_OUTER_ARMOR = EntityModelLayers.createOuterArmor("skeleton");
     public static final EntityModelLayer SKELETON_SKULL = EntityModelLayers.registerMain("skeleton_skull");
@@ -253,6 +271,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer VINDICATOR = EntityModelLayers.registerMain("vindicator");
     public static final EntityModelLayer WANDERING_TRADER = EntityModelLayers.registerMain("wandering_trader");
     public static final EntityModelLayer WARDEN = EntityModelLayers.registerMain("warden");
+    public static final EntityModelLayer WARM_COW = EntityModelLayers.registerMain("warm_cow");
+    public static final EntityModelLayer WARM_COW_BABY = EntityModelLayers.registerMain("warm_cow_baby");
     public static final EntityModelLayer WIND_CHARGE = EntityModelLayers.registerMain("wind_charge");
     public static final EntityModelLayer WITCH = EntityModelLayers.registerMain("witch");
     public static final EntityModelLayer WITHER = EntityModelLayers.registerMain("wither");
@@ -275,6 +295,8 @@ public class EntityModelLayers {
     public static final EntityModelLayer ZOMBIE_HEAD = EntityModelLayers.registerMain("zombie_head");
     public static final EntityModelLayer ZOMBIE_HORSE = EntityModelLayers.registerMain("zombie_horse");
     public static final EntityModelLayer ZOMBIE_HORSE_BABY = EntityModelLayers.registerMain("zombie_horse_baby");
+    public static final EntityModelLayer ZOMBIE_HORSE_SADDLE = EntityModelLayers.register("zombie_horse", "saddle");
+    public static final EntityModelLayer ZOMBIE_HORSE_BABY_SADDLE = EntityModelLayers.register("zombie_horse_baby", "saddle");
     public static final EntityModelLayer ZOMBIE_INNER_ARMOR = EntityModelLayers.createInnerArmor("zombie");
     public static final EntityModelLayer ZOMBIE_OUTER_ARMOR = EntityModelLayers.createOuterArmor("zombie");
     public static final EntityModelLayer ZOMBIE_VILLAGER = EntityModelLayers.registerMain("zombie_villager");

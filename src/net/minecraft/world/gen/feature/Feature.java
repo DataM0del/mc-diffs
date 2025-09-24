@@ -57,6 +57,8 @@ import net.minecraft.world.gen.feature.EndIslandFeature;
 import net.minecraft.world.gen.feature.EndPlatformFeature;
 import net.minecraft.world.gen.feature.EndSpikeFeature;
 import net.minecraft.world.gen.feature.EndSpikeFeatureConfig;
+import net.minecraft.world.gen.feature.FallenTreeFeature;
+import net.minecraft.world.gen.feature.FallenTreeFeatureConfig;
 import net.minecraft.world.gen.feature.FeatureConfig;
 import net.minecraft.world.gen.feature.FillLayerFeature;
 import net.minecraft.world.gen.feature.FillLayerFeatureConfig;
@@ -126,6 +128,7 @@ import net.minecraft.world.gen.feature.util.FeatureContext;
 public abstract class Feature<FC extends FeatureConfig> {
     public static final Feature<DefaultFeatureConfig> NO_OP = Feature.register("no_op", new NoOpFeature(DefaultFeatureConfig.CODEC));
     public static final Feature<TreeFeatureConfig> TREE = Feature.register("tree", new TreeFeature(TreeFeatureConfig.CODEC));
+    public static final Feature<FallenTreeFeatureConfig> FALLEN_TREE = Feature.register("fallen_tree", new FallenTreeFeature(FallenTreeFeatureConfig.CODEC));
     public static final Feature<RandomPatchFeatureConfig> FLOWER = Feature.register("flower", new RandomPatchFeature(RandomPatchFeatureConfig.CODEC));
     public static final Feature<RandomPatchFeatureConfig> NO_BONEMEAL_FLOWER = Feature.register("no_bonemeal_flower", new RandomPatchFeature(RandomPatchFeatureConfig.CODEC));
     public static final Feature<RandomPatchFeatureConfig> RANDOM_PATCH = Feature.register("random_patch", new RandomPatchFeature(RandomPatchFeatureConfig.CODEC));

@@ -33,7 +33,7 @@ extends ClickableWidget {
     }
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int k = this.getX() + this.getWidth() / 2;
         int l = this.getY() + this.getHeight() / 2;
         Text lv = this.getMessage();

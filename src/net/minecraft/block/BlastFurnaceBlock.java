@@ -64,7 +64,7 @@ extends AbstractFurnaceBlock {
         double e = pos.getY();
         double f = (double)pos.getZ() + 0.5;
         if (random.nextDouble() < 0.1) {
-            world.playSound(d, e, f, SoundEvents.BLOCK_BLASTFURNACE_FIRE_CRACKLE, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
+            world.playSoundClient(d, e, f, SoundEvents.BLOCK_BLASTFURNACE_FIRE_CRACKLE, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
         }
         Direction lv = (Direction)state.get(FACING);
         Direction.Axis lv2 = lv.getAxis();
@@ -73,7 +73,7 @@ extends AbstractFurnaceBlock {
         double i = lv2 == Direction.Axis.X ? (double)lv.getOffsetX() * 0.52 : h;
         double j = random.nextDouble() * 9.0 / 16.0;
         double k = lv2 == Direction.Axis.Z ? (double)lv.getOffsetZ() * 0.52 : h;
-        world.addParticle(ParticleTypes.SMOKE, d + i, e + j, f + k, 0.0, 0.0, 0.0);
+        world.addParticleClient(ParticleTypes.SMOKE, d + i, e + j, f + k, 0.0, 0.0, 0.0);
     }
 }
 

@@ -131,7 +131,7 @@ Element {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (!this.visible) {
             return;
         }
@@ -143,7 +143,7 @@ Element {
         int n = 4;
         context.drawGuiTexture(RenderLayer::getGuiTextured, OVERLAY_RECIPE_TEXTURE, this.buttonX, this.buttonY, l * 25 + 8, m * 25 + 8);
         for (AlternativeButtonWidget lv : this.alternativeButtons) {
-            lv.render(context, mouseX, mouseY, delta);
+            lv.render(context, mouseX, mouseY, deltaTicks);
         }
         context.getMatrices().pop();
     }
@@ -275,7 +275,7 @@ Element {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
             context.drawGuiTexture(RenderLayer::getGuiTextured, this.getOverlayTexture(this.craftable), this.getX(), this.getY(), this.width, this.height);
             float g = this.getX() + 2;
             float h = this.getY() + 2;

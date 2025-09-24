@@ -7,7 +7,9 @@ import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Map;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockSetType;
@@ -16,6 +18,7 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.WallMountedBlock;
 import net.minecraft.block.enums.BlockFace;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.ItemStack;
@@ -26,11 +29,13 @@ import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
+import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
@@ -44,28 +49,9 @@ public class ButtonBlock
 extends WallMountedBlock {
     public static final MapCodec<ButtonBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)BlockSetType.CODEC.fieldOf("block_set_type")).forGetter(block -> block.blockSetType), ((MapCodec)Codec.intRange(1, 1024).fieldOf("ticks_to_stay_pressed")).forGetter(block -> block.pressTicks), ButtonBlock.createSettingsCodec()).apply((Applicative<ButtonBlock, ?>)instance, ButtonBlock::new));
     public static final BooleanProperty POWERED = Properties.POWERED;
-    private static final int field_31040 = 1;
-    private static final int field_31041 = 2;
-    protected static final int field_31042 = 2;
-    protected static final int field_31043 = 3;
-    protected static final VoxelShape CEILING_X_SHAPE = Block.createCuboidShape(6.0, 14.0, 5.0, 10.0, 16.0, 11.0);
-    protected static final VoxelShape CEILING_Z_SHAPE = Block.createCuboidShape(5.0, 14.0, 6.0, 11.0, 16.0, 10.0);
-    protected static final VoxelShape FLOOR_X_SHAPE = Block.createCuboidShape(6.0, 0.0, 5.0, 10.0, 2.0, 11.0);
-    protected static final VoxelShape FLOOR_Z_SHAPE = Block.createCuboidShape(5.0, 0.0, 6.0, 11.0, 2.0, 10.0);
-    protected static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(5.0, 6.0, 14.0, 11.0, 10.0, 16.0);
-    protected static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(5.0, 6.0, 0.0, 11.0, 10.0, 2.0);
-    protected static final VoxelShape WEST_SHAPE = Block.createCuboidShape(14.0, 6.0, 5.0, 16.0, 10.0, 11.0);
-    protected static final VoxelShape EAST_SHAPE = Block.createCuboidShape(0.0, 6.0, 5.0, 2.0, 10.0, 11.0);
-    protected static final VoxelShape CEILING_X_PRESSED_SHAPE = Block.createCuboidShape(6.0, 15.0, 5.0, 10.0, 16.0, 11.0);
-    protected static final VoxelShape CEILING_Z_PRESSED_SHAPE = Block.createCuboidShape(5.0, 15.0, 6.0, 11.0, 16.0, 10.0);
-    protected static final VoxelShape FLOOR_X_PRESSED_SHAPE = Block.createCuboidShape(6.0, 0.0, 5.0, 10.0, 1.0, 11.0);
-    protected static final VoxelShape FLOOR_Z_PRESSED_SHAPE = Block.createCuboidShape(5.0, 0.0, 6.0, 11.0, 1.0, 10.0);
-    protected static final VoxelShape NORTH_PRESSED_SHAPE = Block.createCuboidShape(5.0, 6.0, 15.0, 11.0, 10.0, 16.0);
-    protected static final VoxelShape SOUTH_PRESSED_SHAPE = Block.createCuboidShape(5.0, 6.0, 0.0, 11.0, 10.0, 1.0);
-    protected static final VoxelShape WEST_PRESSED_SHAPE = Block.createCuboidShape(15.0, 6.0, 5.0, 16.0, 10.0, 11.0);
-    protected static final VoxelShape EAST_PRESSED_SHAPE = Block.createCuboidShape(0.0, 6.0, 5.0, 1.0, 10.0, 11.0);
     private final BlockSetType blockSetType;
     private final int pressTicks;
+    private final Function<BlockState, VoxelShape> shapeFunction;
 
     public MapCodec<ButtonBlock> getCodec() {
         return CODEC;
@@ -76,48 +62,19 @@ extends WallMountedBlock {
         this.blockSetType = blockSetType;
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(FACING, Direction.NORTH)).with(POWERED, false)).with(FACE, BlockFace.WALL));
         this.pressTicks = pressTicks;
+        this.shapeFunction = this.createShapeFunction();
+    }
+
+    private Function<BlockState, VoxelShape> createShapeFunction() {
+        VoxelShape lv = Block.createCubeShape(14.0);
+        VoxelShape lv2 = Block.createCubeShape(12.0);
+        Map<BlockFace, Map<Direction, VoxelShape>> map = VoxelShapes.createBlockFaceHorizontalFacingShapeMap(Block.createCuboidZShape(6.0, 4.0, 8.0, 16.0));
+        return this.createShapeFunction(state -> VoxelShapes.combineAndSimplify((VoxelShape)((Map)map.get(state.get(FACE))).get(state.get(FACING)), state.get(POWERED) != false ? lv : lv2, BooleanBiFunction.ONLY_FIRST));
     }
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Direction lv = (Direction)state.get(FACING);
-        boolean bl = state.get(POWERED);
-        switch ((BlockFace)state.get(FACE)) {
-            case FLOOR: {
-                if (lv.getAxis() == Direction.Axis.X) {
-                    return bl ? FLOOR_X_PRESSED_SHAPE : FLOOR_X_SHAPE;
-                }
-                return bl ? FLOOR_Z_PRESSED_SHAPE : FLOOR_Z_SHAPE;
-            }
-            case WALL: {
-                return switch (lv) {
-                    default -> throw new MatchException(null, null);
-                    case Direction.EAST -> {
-                        if (bl) {
-                            yield EAST_PRESSED_SHAPE;
-                        }
-                        yield EAST_SHAPE;
-                    }
-                    case Direction.WEST -> {
-                        if (bl) {
-                            yield WEST_PRESSED_SHAPE;
-                        }
-                        yield WEST_SHAPE;
-                    }
-                    case Direction.SOUTH -> {
-                        if (bl) {
-                            yield SOUTH_PRESSED_SHAPE;
-                        }
-                        yield SOUTH_SHAPE;
-                    }
-                    case Direction.NORTH, Direction.UP, Direction.DOWN -> bl ? NORTH_PRESSED_SHAPE : NORTH_SHAPE;
-                };
-            }
-        }
-        if (lv.getAxis() == Direction.Axis.X) {
-            return bl ? CEILING_X_PRESSED_SHAPE : CEILING_X_SHAPE;
-        }
-        return bl ? CEILING_Z_PRESSED_SHAPE : CEILING_Z_SHAPE;
+        return this.shapeFunction.apply(state);
     }
 
     @Override
@@ -154,14 +111,10 @@ extends WallMountedBlock {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (moved || state.isOf(newState.getBlock())) {
-            return;
-        }
-        if (state.get(POWERED).booleanValue()) {
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        if (!moved && state.get(POWERED).booleanValue()) {
             this.updateNeighbors(state, world, pos);
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
     }
 
     @Override
@@ -191,7 +144,7 @@ extends WallMountedBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (world.isClient || !this.blockSetType.canButtonBeActivatedByArrows() || state.get(POWERED).booleanValue()) {
             return;
         }
@@ -213,11 +166,11 @@ extends WallMountedBlock {
         }
     }
 
-    private void updateNeighbors(BlockState arg, World arg2, BlockPos pos) {
+    private void updateNeighbors(BlockState state, World world, BlockPos pos) {
         Direction lv;
-        WireOrientation lv2 = OrientationHelper.getEmissionOrientation(arg2, lv, (lv = ButtonBlock.getDirection(arg).getOpposite()).getAxis().isHorizontal() ? Direction.UP : (Direction)arg.get(FACING));
-        arg2.updateNeighborsAlways(pos, this, lv2);
-        arg2.updateNeighborsAlways(pos.offset(lv), this, lv2);
+        WireOrientation lv2 = OrientationHelper.getEmissionOrientation(world, lv, (lv = ButtonBlock.getDirection(state).getOpposite()).getAxis().isHorizontal() ? Direction.UP : (Direction)state.get(FACING));
+        world.updateNeighborsAlways(pos, this, lv2);
+        world.updateNeighborsAlways(pos.offset(lv), this, lv2);
     }
 
     @Override

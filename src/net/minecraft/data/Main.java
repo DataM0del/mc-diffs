@@ -37,11 +37,9 @@ import net.minecraft.data.report.PacketReportProvider;
 import net.minecraft.data.report.RegistryDumpProvider;
 import net.minecraft.data.tag.TagProvider;
 import net.minecraft.data.tag.rebalance.TradeRebalanceEnchantmentTagProvider;
-import net.minecraft.data.tag.rebalance.TradeRebalanceStructureTagProvider;
 import net.minecraft.data.tag.vanilla.VanillaBannerPatternTagProvider;
 import net.minecraft.data.tag.vanilla.VanillaBiomeTagProvider;
 import net.minecraft.data.tag.vanilla.VanillaBlockTagProvider;
-import net.minecraft.data.tag.vanilla.VanillaCatVariantTagProvider;
 import net.minecraft.data.tag.vanilla.VanillaDamageTypeTagProvider;
 import net.minecraft.data.tag.vanilla.VanillaEnchantmentTagProvider;
 import net.minecraft.data.tag.vanilla.VanillaEntityTypeTagProvider;
@@ -114,7 +112,6 @@ public class Main {
         TagProvider lv5 = lv2.addProvider(Main.toFactory(VanillaBiomeTagProvider::new, completableFuture));
         TagProvider lv6 = lv2.addProvider(Main.toFactory(VanillaBannerPatternTagProvider::new, completableFuture));
         TagProvider lv7 = lv2.addProvider(Main.toFactory(VanillaStructureTagProvider::new, completableFuture));
-        lv2.addProvider(Main.toFactory(VanillaCatVariantTagProvider::new, completableFuture));
         lv2.addProvider(Main.toFactory(VanillaDamageTypeTagProvider::new, completableFuture));
         lv2.addProvider(Main.toFactory(VanillaEntityTypeTagProvider::new, completableFuture));
         lv2.addProvider(Main.toFactory(VanillaFlatLevelGeneratorPresetTagProvider::new, completableFuture));
@@ -141,7 +138,6 @@ public class Main {
         lv8.addProvider(Main.toFactory(DynamicRegistriesProvider::new, (CompletableFuture<RegistryWrapper.WrapperLookup>)completableFuture3));
         lv8.addProvider(output -> MetadataProvider.create(output, Text.translatable("dataPack.trade_rebalance.description"), FeatureSet.of(FeatureFlags.TRADE_REBALANCE)));
         lv8.addProvider(Main.toFactory(TradeRebalanceLootTableProviders::createTradeRebalanceProvider, completableFuture));
-        lv8.addProvider(Main.toFactory(TradeRebalanceStructureTagProvider::new, completableFuture));
         lv8.addProvider(Main.toFactory(TradeRebalanceEnchantmentTagProvider::new, completableFuture));
         lv2 = dataGenerator.createVanillaSubPack(includeClient, "redstone_experiments");
         lv2.addProvider(output -> MetadataProvider.create(output, Text.translatable("dataPack.redstone_experiments.description"), FeatureSet.of(FeatureFlags.REDSTONE_EXPERIMENTS)));

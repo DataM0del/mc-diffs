@@ -24,6 +24,7 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.block.OrientationHelper;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.tick.ScheduledTickView;
+import net.minecraft.world.tick.WorldTickScheduler;
 
 public class ObserverBlock
 extends FacingBlock {
@@ -118,11 +119,8 @@ extends FacingBlock {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        if (!world.isClient && state.get(POWERED).booleanValue() && world.getBlockTickScheduler().isQueued(pos, this)) {
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        if (state.get(POWERED).booleanValue() && ((WorldTickScheduler)world.getBlockTickScheduler()).isQueued(pos, this)) {
             this.updateNeighbors(world, pos, (BlockState)state.with(POWERED, false));
         }
     }

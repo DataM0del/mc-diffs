@@ -11,10 +11,9 @@ import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FireworkExplosionComponent;
 import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.NumberRange;
 import net.minecraft.predicate.collection.CollectionPredicate;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.predicate.item.FireworkExplosionPredicate;
 
 public record FireworksPredicate(Optional<CollectionPredicate<FireworkExplosionComponent, FireworkExplosionPredicate.Predicate>> explosions, NumberRange.IntRange flightDuration) implements ComponentSubPredicate<FireworksComponent>
@@ -27,11 +26,11 @@ public record FireworksPredicate(Optional<CollectionPredicate<FireworkExplosionC
     }
 
     @Override
-    public boolean test(ItemStack arg, FireworksComponent arg2) {
-        if (this.explosions.isPresent() && !this.explosions.get().test(arg2.explosions())) {
+    public boolean test(FireworksComponent arg) {
+        if (this.explosions.isPresent() && !this.explosions.get().test(arg.explosions())) {
             return false;
         }
-        return this.flightDuration.test(arg2.flightDuration());
+        return this.flightDuration.test(arg.flightDuration());
     }
 }
 

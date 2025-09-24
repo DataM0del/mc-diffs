@@ -34,23 +34,39 @@ public class InactivityFpsLimiter {
     }
 
     public int update() {
+        return switch (this.getLimitReason().ordinal()) {
+            default -> throw new MatchException(null, null);
+            case 0 -> this.maxFps;
+            case 1 -> 10;
+            case 2 -> 10;
+            case 3 -> Math.min(this.maxFps, 30);
+            case 4 -> 60;
+        };
+    }
+
+    public LimitReason getLimitReason() {
         InactivityFpsLimit lv = this.options.getInactivityFpsLimit().getValue();
         if (this.client.getWindow().isMinimized()) {
-            return 10;
+            return LimitReason.WINDOW_ICONIFIED;
         }
         if (lv == InactivityFpsLimit.AFK) {
             long l = Util.getMeasuringTimeMs() - this.lastInputTime;
             if (l > 600000L) {
-                return 10;
+                return LimitReason.LONG_AFK;
             }
             if (l > 60000L) {
-                return Math.min(this.maxFps, 30);
+                return LimitReason.SHORT_AFK;
             }
         }
         if (this.client.world == null && (this.client.currentScreen != null || this.client.getOverlay() != null)) {
-            return 60;
+            return LimitReason.OUT_OF_LEVEL_MENU;
         }
-        return this.maxFps;
+        return LimitReason.NONE;
+    }
+
+    public boolean shouldDisableProfilerTimeout() {
+        LimitReason lv = this.getLimitReason();
+        return lv == LimitReason.WINDOW_ICONIFIED || lv == LimitReason.LONG_AFK;
     }
 
     public void setMaxFps(int maxFps) {
@@ -59,6 +75,16 @@ public class InactivityFpsLimiter {
 
     public void onInput() {
         this.lastInputTime = Util.getMeasuringTimeMs();
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static enum LimitReason {
+        NONE,
+        WINDOW_ICONIFIED,
+        LONG_AFK,
+        SHORT_AFK,
+        OUT_OF_LEVEL_MENU;
+
     }
 }
 

@@ -34,7 +34,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
@@ -51,6 +50,10 @@ extends HostileEntity {
     private static final TrackedData<Integer> FUSE_SPEED = DataTracker.registerData(CreeperEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Boolean> CHARGED = DataTracker.registerData(CreeperEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> IGNITED = DataTracker.registerData(CreeperEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final boolean DEFAULT_CHARGED = false;
+    private static final boolean DEFAULT_IGNITED = false;
+    private static final short DEFAULT_FUSE = 30;
+    private static final byte DEFAULT_EXPLOSION_RADIUS = 3;
     private int lastFuseTime;
     private int currentFuseTime;
     private int fuseTime = 30;
@@ -88,9 +91,9 @@ extends HostileEntity {
     }
 
     @Override
-    public boolean handleFallDamage(float fallDistance, float damageMultiplier, DamageSource damageSource) {
-        boolean bl = super.handleFallDamage(fallDistance, damageMultiplier, damageSource);
-        this.currentFuseTime += (int)(fallDistance * 1.5f);
+    public boolean handleFallDamage(double fallDistance, float damagePerDistance, DamageSource damageSource) {
+        boolean bl = super.handleFallDamage(fallDistance, damagePerDistance, damageSource);
+        this.currentFuseTime += (int)(fallDistance * 1.5);
         if (this.currentFuseTime > this.fuseTime - 5) {
             this.currentFuseTime = this.fuseTime - 5;
         }
@@ -108,9 +111,7 @@ extends HostileEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (this.dataTracker.get(CHARGED).booleanValue()) {
-            nbt.putBoolean("powered", true);
-        }
+        nbt.putBoolean("powered", this.isCharged());
         nbt.putShort("Fuse", (short)this.fuseTime);
         nbt.putByte("ExplosionRadius", (byte)this.explosionRadius);
         nbt.putBoolean("ignited", this.isIgnited());
@@ -119,14 +120,10 @@ extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.dataTracker.set(CHARGED, nbt.getBoolean("powered"));
-        if (nbt.contains("Fuse", NbtElement.NUMBER_TYPE)) {
-            this.fuseTime = nbt.getShort("Fuse");
-        }
-        if (nbt.contains("ExplosionRadius", NbtElement.NUMBER_TYPE)) {
-            this.explosionRadius = nbt.getByte("ExplosionRadius");
-        }
-        if (nbt.getBoolean("ignited")) {
+        this.dataTracker.set(CHARGED, nbt.getBoolean("powered", false));
+        this.fuseTime = nbt.getShort("Fuse", (short)30);
+        this.explosionRadius = nbt.getByte("ExplosionRadius", (byte)3);
+        if (nbt.getBoolean("ignited", false)) {
             this.ignite();
         }
     }
@@ -193,8 +190,8 @@ extends HostileEntity {
         return this.dataTracker.get(CHARGED);
     }
 
-    public float getClientFuseTime(float timeDelta) {
-        return MathHelper.lerp(timeDelta, (float)this.lastFuseTime, (float)this.currentFuseTime) / (float)(this.fuseTime - 2);
+    public float getLerpedFuseTime(float tickProgress) {
+        return MathHelper.lerp(tickProgress, (float)this.lastFuseTime, (float)this.currentFuseTime) / (float)(this.fuseTime - 2);
     }
 
     public int getFuseSpeed() {
@@ -216,7 +213,7 @@ extends HostileEntity {
         ItemStack lv = player.getStackInHand(hand);
         if (lv.isIn(ItemTags.CREEPER_IGNITERS)) {
             SoundEvent lv2 = lv.isOf(Items.FIRE_CHARGE) ? SoundEvents.ITEM_FIRECHARGE_USE : SoundEvents.ITEM_FLINTANDSTEEL_USE;
-            this.getWorld().playSound(player, this.getX(), this.getY(), this.getZ(), lv2, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.4f + 0.8f);
+            this.getWorld().playSound((Entity)player, this.getX(), this.getY(), this.getZ(), lv2, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.4f + 0.8f);
             if (!this.getWorld().isClient) {
                 this.ignite();
                 if (!lv.isDamageable()) {
@@ -250,7 +247,8 @@ extends HostileEntity {
             lv.setRadius(2.5f);
             lv.setRadiusOnUse(-0.5f);
             lv.setWaitTime(10);
-            lv.setDuration(lv.getDuration() / 2);
+            lv.setDuration(300);
+            lv.setPotionDurationScale(0.25f);
             lv.setRadiusGrowth(-lv.getRadius() / (float)lv.getDuration());
             for (StatusEffectInstance lv2 : collection) {
                 lv.addEffect(new StatusEffectInstance(lv2));

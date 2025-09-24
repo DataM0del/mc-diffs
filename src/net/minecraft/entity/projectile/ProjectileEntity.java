@@ -5,6 +5,7 @@ package net.minecraft.entity.projectile;
 
 import com.google.common.base.MoreObjects;
 import it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.block.BlockState;
@@ -27,6 +28,7 @@ import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -42,12 +44,14 @@ import org.jetbrains.annotations.Nullable;
 public abstract class ProjectileEntity
 extends Entity
 implements Ownable {
+    private static final boolean DEFAULT_LEFT_OWNER = false;
+    private static final boolean DEFAULT_SHOT = false;
     @Nullable
     private UUID ownerUuid;
     @Nullable
     private Entity owner;
-    private boolean leftOwner;
-    private boolean shot;
+    private boolean leftOwner = false;
+    private boolean shot = false;
     @Nullable
     private Entity lastDeflectedEntity;
 
@@ -91,9 +95,7 @@ implements Ownable {
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
-        if (this.ownerUuid != null) {
-            nbt.putUuid("Owner", this.ownerUuid);
-        }
+        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.ownerUuid);
         if (this.leftOwner) {
             nbt.putBoolean("LeftOwner", true);
         }
@@ -106,17 +108,15 @@ implements Ownable {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        if (nbt.containsUuid("Owner")) {
-            this.setOwner(nbt.getUuid("Owner"));
-        }
-        this.leftOwner = nbt.getBoolean("LeftOwner");
-        this.shot = nbt.getBoolean("HasBeenShot");
+        this.setOwner((UUID)nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null));
+        this.leftOwner = nbt.getBoolean("LeftOwner", false);
+        this.shot = nbt.getBoolean("HasBeenShot", false);
     }
 
-    protected void setOwner(UUID uuid) {
-        if (this.ownerUuid != uuid) {
-            this.ownerUuid = uuid;
-            this.owner = this.getEntity(uuid);
+    protected void setOwner(@Nullable UUID ownerUuid) {
+        if (!Objects.equals(this.ownerUuid, ownerUuid)) {
+            this.ownerUuid = ownerUuid;
+            this.owner = ownerUuid != null ? this.getEntity(ownerUuid) : null;
         }
     }
 
@@ -162,8 +162,8 @@ implements Ownable {
         double i = lv.horizontalLength();
         this.setYaw((float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875));
         this.setPitch((float)(MathHelper.atan2(lv.y, i) * 57.2957763671875));
-        this.prevYaw = this.getYaw();
-        this.prevPitch = this.getPitch();
+        this.lastYaw = this.getYaw();
+        this.lastPitch = this.getPitch();
     }
 
     public void setVelocity(Entity shooter, float pitch, float yaw, float roll, float speed, float divergence) {
@@ -173,6 +173,20 @@ implements Ownable {
         this.setVelocity(k, l, m, speed, divergence);
         Vec3d lv = shooter.getMovement();
         this.setVelocity(this.getVelocity().add(lv.x, shooter.isOnGround() ? 0.0 : lv.y, lv.z));
+    }
+
+    @Override
+    public void onBubbleColumnSurfaceCollision(boolean drag, BlockPos pos) {
+        double d = drag ? -0.03 : 0.1;
+        this.setVelocity(this.getVelocity().add(0.0, d, 0.0));
+        ProjectileEntity.spawnBubbleColumnParticles(this.getWorld(), pos);
+    }
+
+    @Override
+    public void onBubbleColumnCollision(boolean drag) {
+        double d = drag ? -0.03 : 0.06;
+        this.setVelocity(this.getVelocity().add(0.0, d, 0.0));
+        this.onLanding();
     }
 
     public static <T extends ProjectileEntity> T spawnWithVelocity(ProjectileCreator<T> creator, ServerWorld world, ItemStack projectileStack, LivingEntity shooter, float roll, float power, float divergence) {
@@ -286,18 +300,18 @@ implements Ownable {
     protected void updateRotation() {
         Vec3d lv = this.getVelocity();
         double d = lv.horizontalLength();
-        this.setPitch(ProjectileEntity.updateRotation(this.prevPitch, (float)(MathHelper.atan2(lv.y, d) * 57.2957763671875)));
-        this.setYaw(ProjectileEntity.updateRotation(this.prevYaw, (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875)));
+        this.setPitch(ProjectileEntity.updateRotation(this.lastPitch, (float)(MathHelper.atan2(lv.y, d) * 57.2957763671875)));
+        this.setYaw(ProjectileEntity.updateRotation(this.lastYaw, (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875)));
     }
 
-    protected static float updateRotation(float prevRot, float newRot) {
-        while (newRot - prevRot < -180.0f) {
-            prevRot -= 360.0f;
+    protected static float updateRotation(float lastRot, float newRot) {
+        while (newRot - lastRot < -180.0f) {
+            lastRot -= 360.0f;
         }
-        while (newRot - prevRot >= 180.0f) {
-            prevRot += 360.0f;
+        while (newRot - lastRot >= 180.0f) {
+            lastRot += 360.0f;
         }
-        return MathHelper.lerp(0.2f, prevRot, newRot);
+        return MathHelper.lerp(0.2f, lastRot, newRot);
     }
 
     @Override
@@ -309,11 +323,9 @@ implements Ownable {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        Vec3d lv = new Vec3d(packet.getVelocityX(), packet.getVelocityY(), packet.getVelocityZ());
-        this.setVelocity(lv);
-        Entity lv2 = this.getWorld().getEntityById(packet.getEntityData());
-        if (lv2 != null) {
-            this.setOwner(lv2);
+        Entity lv = this.getWorld().getEntityById(packet.getEntityData());
+        if (lv != null) {
+            this.setOwner(lv);
         }
     }
 

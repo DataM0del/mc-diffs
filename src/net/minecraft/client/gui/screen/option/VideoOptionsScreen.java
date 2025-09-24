@@ -17,6 +17,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.DialogScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.GraphicsMode;
@@ -158,6 +159,14 @@ extends GameOptionsScreen {
             return false;
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    public void updateFullscreenButtonValue(boolean fullscreen) {
+        ClickableWidget lv;
+        if (this.body != null && (lv = this.body.getWidgetFor(this.gameOptions.getFullscreen())) != null) {
+            CyclingButtonWidget lv2 = (CyclingButtonWidget)lv;
+            lv2.setValue(fullscreen);
+        }
     }
 }
 

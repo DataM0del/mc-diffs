@@ -12,6 +12,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSyntaxException;
+import com.google.gson.internal.Streams;
 import com.google.gson.reflect.TypeToken;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
@@ -19,6 +20,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -607,6 +609,50 @@ public class JsonHelper {
         ArrayList<Map.Entry<String, JsonElement>> list = new ArrayList<Map.Entry<String, JsonElement>>(entries);
         list.sort(Map.Entry.comparingByKey(comparator));
         return list;
+    }
+
+    public static boolean isTooLarge(JsonElement json, int maxLength) {
+        try {
+            Streams.write(json, new JsonWriter(Streams.writerForAppendable(new CharacterCounter(maxLength))));
+        } catch (IllegalStateException illegalStateException) {
+            return true;
+        } catch (IOException iOException) {
+            throw new UncheckedIOException(iOException);
+        }
+        return false;
+    }
+
+    static class CharacterCounter
+    implements Appendable {
+        private int length;
+        private final int maxLength;
+
+        public CharacterCounter(int maxLength) {
+            this.maxLength = maxLength;
+        }
+
+        private Appendable addCharacters(int count) {
+            this.length += count;
+            if (this.length > this.maxLength) {
+                throw new IllegalStateException("Character count over limit: " + this.length + " > " + this.maxLength);
+            }
+            return this;
+        }
+
+        @Override
+        public Appendable append(CharSequence charSequence) {
+            return this.addCharacters(charSequence.length());
+        }
+
+        @Override
+        public Appendable append(CharSequence charSequence, int from, int to) {
+            return this.addCharacters(to - from);
+        }
+
+        @Override
+        public Appendable append(char c) {
+            return this.addCharacters(1);
+        }
     }
 }
 

@@ -223,10 +223,10 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         this.renderVignette(context);
-        this.time = Math.max(0.0f, this.time + delta * this.speed);
+        this.time = Math.max(0.0f, this.time + deltaTicks * this.speed);
         int k = this.width / 2 - 128;
         int l = this.height + 50;
         float g = -this.time;
@@ -257,11 +257,11 @@ extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.endCredits) {
             context.fillWithLayer(RenderLayer.getEndPortal(), 0, 0, this.width, this.height, 0);
         } else {
-            super.renderBackground(context, mouseX, mouseY, delta);
+            super.renderBackground(context, mouseX, mouseY, deltaTicks);
         }
     }
 

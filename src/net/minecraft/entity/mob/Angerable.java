@@ -12,6 +12,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Uuids;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -33,35 +34,22 @@ public interface Angerable {
 
     default public void writeAngerToNbt(NbtCompound nbt) {
         nbt.putInt(ANGER_TIME_KEY, this.getAngerTime());
-        if (this.getAngryAt() != null) {
-            nbt.putUuid(ANGRY_AT_KEY, this.getAngryAt());
-        }
+        nbt.putNullable(ANGRY_AT_KEY, Uuids.INT_STREAM_CODEC, this.getAngryAt());
     }
 
     default public void readAngerFromNbt(World world, NbtCompound nbt) {
-        this.setAngerTime(nbt.getInt(ANGER_TIME_KEY));
+        Entity lv2;
+        this.setAngerTime(nbt.getInt(ANGER_TIME_KEY, 0));
         if (!(world instanceof ServerWorld)) {
             return;
         }
-        if (!nbt.containsUuid(ANGRY_AT_KEY)) {
-            this.setAngryAt(null);
-            return;
-        }
-        UUID uUID = nbt.getUuid(ANGRY_AT_KEY);
+        ServerWorld lv = (ServerWorld)world;
+        UUID uUID = nbt.get(ANGRY_AT_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
         this.setAngryAt(uUID);
-        Entity lv = ((ServerWorld)world).getEntity(uUID);
-        if (lv == null) {
-            return;
-        }
-        if (lv instanceof MobEntity) {
-            MobEntity lv2 = (MobEntity)lv;
-            this.setTarget(lv2);
-            this.setAttacker(lv2);
-        }
-        if (lv instanceof PlayerEntity) {
-            PlayerEntity lv3 = (PlayerEntity)lv;
+        Entity entity = lv2 = uUID != null ? lv.getEntity(uUID) : null;
+        if (lv2 instanceof LivingEntity) {
+            LivingEntity lv3 = (LivingEntity)lv2;
             this.setTarget(lv3);
-            this.setAttacking(lv3);
         }
     }
 
@@ -128,8 +116,6 @@ public interface Angerable {
     public LivingEntity getAttacker();
 
     public void setAttacker(@Nullable LivingEntity var1);
-
-    public void setAttacking(@Nullable PlayerEntity var1);
 
     public void setTarget(@Nullable LivingEntity var1);
 

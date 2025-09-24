@@ -17,7 +17,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class RandomOffsetPlacementModifier
 extends PlacementModifier {
-    public static final MapCodec<RandomOffsetPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)IntProvider.createValidatingCodec(-16, 16).fieldOf("xz_spread")).forGetter(arg -> arg.spreadXz), ((MapCodec)IntProvider.createValidatingCodec(-16, 16).fieldOf("y_spread")).forGetter(arg -> arg.spreadY)).apply((Applicative<RandomOffsetPlacementModifier, ?>)instance, RandomOffsetPlacementModifier::new));
+    public static final MapCodec<RandomOffsetPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)IntProvider.createValidatingCodec(-16, 16).fieldOf("xz_spread")).forGetter(placementModifier -> placementModifier.spreadXz), ((MapCodec)IntProvider.createValidatingCodec(-16, 16).fieldOf("y_spread")).forGetter(placementModifier -> placementModifier.spreadY)).apply((Applicative<RandomOffsetPlacementModifier, ?>)instance, RandomOffsetPlacementModifier::new));
     private final IntProvider spreadXz;
     private final IntProvider spreadY;
 

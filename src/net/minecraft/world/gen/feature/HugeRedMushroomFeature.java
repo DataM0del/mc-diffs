@@ -34,12 +34,11 @@ extends HugeMushroomFeature {
                     boolean bl7 = bl6 = bl3 || bl4;
                     if (j < y && bl5 == bl6) continue;
                     mutable.set(start, m, j, n);
-                    if (world.getBlockState(mutable).isOpaqueFullCube()) continue;
                     BlockState lv = config.capProvider.get(random, start);
                     if (lv.contains(MushroomBlock.WEST) && lv.contains(MushroomBlock.EAST) && lv.contains(MushroomBlock.NORTH) && lv.contains(MushroomBlock.SOUTH) && lv.contains(MushroomBlock.UP)) {
                         lv = (BlockState)((BlockState)((BlockState)((BlockState)((BlockState)lv.with(MushroomBlock.UP, j >= y - 1)).with(MushroomBlock.WEST, m < -l)).with(MushroomBlock.EAST, m > l)).with(MushroomBlock.NORTH, n < -l)).with(MushroomBlock.SOUTH, n > l);
                     }
-                    this.setBlockState(world, mutable, lv);
+                    this.generateStem(world, mutable, lv);
                 }
             }
         }

@@ -43,7 +43,7 @@ public class SlotRanges {
         SlotRanges.createAndAdd((List<SlotRange>)list, "armor.feet", l);
         SlotRanges.createAndAdd((List<SlotRange>)list, "armor.body", m);
         SlotRanges.createAndAdd((List<SlotRange>)list, "armor.*", i, j, k, l, m);
-        SlotRanges.createAndAdd((List<SlotRange>)list, "horse.saddle", 400);
+        SlotRanges.createAndAdd((List<SlotRange>)list, "saddle", EquipmentSlot.SADDLE.getOffsetEntitySlotId(106));
         SlotRanges.createAndAdd((List<SlotRange>)list, "horse.chest", 499);
         SlotRanges.createAndAdd((List<SlotRange>)list, "player.cursor", 499);
         SlotRanges.createAndAdd((List<SlotRange>)list, "player.crafting.", 500, 4);

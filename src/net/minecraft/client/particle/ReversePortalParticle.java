@@ -27,16 +27,16 @@ extends PortalParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        float g = 1.0f - ((float)this.age + tickDelta) / ((float)this.maxAge * 1.5f);
+    public float getSize(float tickProgress) {
+        float g = 1.0f - ((float)this.age + tickProgress) / ((float)this.maxAge * 1.5f);
         return this.scale * g;
     }
 
     @Override
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;

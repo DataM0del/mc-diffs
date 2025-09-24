@@ -34,7 +34,7 @@ extends RedstoneController {
                 set.add(pos.offset(lv));
             }
             for (BlockPos lv2 : set) {
-                world.updateNeighborsAlways(lv2, this.wire);
+                world.updateNeighbors(lv2, this.wire);
             }
         }
     }

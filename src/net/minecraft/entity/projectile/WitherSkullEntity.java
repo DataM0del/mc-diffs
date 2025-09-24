@@ -31,6 +31,7 @@ import net.minecraft.world.explosion.Explosion;
 public class WitherSkullEntity
 extends ExplosiveProjectileEntity {
     private static final TrackedData<Boolean> CHARGED = DataTracker.registerData(WitherSkullEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final boolean DEFAULT_DANGEROUS = false;
 
     public WitherSkullEntity(EntityType<? extends WitherSkullEntity> arg, World arg2) {
         super((EntityType<? extends ExplosiveProjectileEntity>)arg, arg2);
@@ -134,7 +135,7 @@ extends ExplosiveProjectileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setCharged(nbt.getBoolean("dangerous"));
+        this.setCharged(nbt.getBoolean("dangerous", false));
     }
 }
 

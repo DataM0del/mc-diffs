@@ -3,6 +3,7 @@
  */
 package net.minecraft.item;
 
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
@@ -18,7 +19,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Position;
 import net.minecraft.world.World;
 
-public class ThrowablePotionItem
+public abstract class ThrowablePotionItem
 extends PotionItem
 implements ProjectileItem {
     public static float POWER = 0.5f;
@@ -32,16 +33,20 @@ implements ProjectileItem {
         ItemStack lv = user.getStackInHand(hand);
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
-            ProjectileEntity.spawnWithVelocity(PotionEntity::new, lv2, lv, user, -20.0f, POWER, 1.0f);
+            ProjectileEntity.spawnWithVelocity(this::createEntity, lv2, lv, user, -20.0f, POWER, 1.0f);
         }
         user.incrementStat(Stats.USED.getOrCreateStat(this));
         lv.decrementUnlessCreative(1, user);
         return ActionResult.SUCCESS;
     }
 
+    protected abstract PotionEntity createEntity(ServerWorld var1, LivingEntity var2, ItemStack var3);
+
+    protected abstract PotionEntity createEntity(World var1, Position var2, ItemStack var3);
+
     @Override
     public ProjectileEntity createEntity(World world, Position pos, ItemStack stack, Direction direction) {
-        return new PotionEntity(world, pos.getX(), pos.getY(), pos.getZ(), stack);
+        return this.createEntity(world, pos, stack);
     }
 
     @Override

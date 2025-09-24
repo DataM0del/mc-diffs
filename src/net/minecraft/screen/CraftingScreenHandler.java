@@ -71,7 +71,7 @@ extends AbstractCraftingScreenHandler {
             }
         }
         resultInventory.setStack(0, lv3);
-        handler.setPreviousTrackedSlot(0, lv3);
+        handler.setReceivedStack(0, lv3);
         lv2.networkHandler.sendPacket(new ScreenHandlerSlotUpdateS2CPacket(handler.syncId, handler.nextRevision(), 0, lv3));
     }
 
@@ -117,7 +117,7 @@ extends AbstractCraftingScreenHandler {
             ItemStack lv3 = lv2.getStack();
             lv = lv3.copy();
             if (slot == 0) {
-                this.context.run((world, pos) -> lv3.getItem().onCraftByPlayer(lv3, (World)world, player));
+                lv3.getItem().onCraftByPlayer(lv3, player);
                 if (!this.insertItem(lv3, 10, 46, true)) {
                     return ItemStack.EMPTY;
                 }

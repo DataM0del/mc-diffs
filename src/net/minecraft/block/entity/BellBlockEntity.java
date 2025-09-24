@@ -50,7 +50,7 @@ extends BlockEntity {
         if (type == 1) {
             this.notifyMemoriesOfBell();
             this.resonateTime = 0;
-            this.lastSideHit = Direction.byId(data);
+            this.lastSideHit = Direction.byIndex(data);
             this.ringTicks = 0;
             this.ringing = true;
             return true;
@@ -96,7 +96,7 @@ extends BlockEntity {
         } else {
             this.ringing = true;
         }
-        this.world.addSyncedBlockEvent(lv, this.getCachedState().getBlock(), 1, direction.getId());
+        this.world.addSyncedBlockEvent(lv, this.getCachedState().getBlock(), 1, direction.getIndex());
     }
 
     private void notifyMemoriesOfBell() {
@@ -137,7 +137,7 @@ extends BlockEntity {
             int j = MathHelper.clamp((i - 21) / -2, 3, 15);
             for (int k = 0; k < j; ++k) {
                 int l = mutableInt.addAndGet(5);
-                world.addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, l), e, (float)pos.getY() + 0.5f, g, 0.0, 0.0, 0.0);
+                world.addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, l), e, (float)pos.getY() + 0.5f, g, 0.0, 0.0, 0.0);
             }
         });
     }

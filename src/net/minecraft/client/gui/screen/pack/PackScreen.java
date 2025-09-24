@@ -297,7 +297,7 @@ extends Screen {
                 InputStream inputStream = lv2.get();
                 try {
                     NativeImage lv4 = NativeImage.read(inputStream);
-                    textureManager.registerTexture(lv3, new NativeImageBackedTexture(lv4));
+                    textureManager.registerTexture(lv3, new NativeImageBackedTexture(lv3::toString, lv4));
                     identifier = lv3;
                     if (inputStream == null) break block16;
                 } catch (Throwable throwable) {

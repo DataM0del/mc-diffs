@@ -35,7 +35,7 @@ extends MobEntityRenderer<T, LivingEntityRenderState, SpiderEntityModel> {
     }
 
     @Override
-    protected float method_3919() {
+    protected float getLyingPositionRotationDegrees() {
         return 180.0f;
     }
 

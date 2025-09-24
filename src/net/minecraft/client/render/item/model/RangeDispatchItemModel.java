@@ -27,8 +27,8 @@ import net.minecraft.client.render.item.property.numeric.NumericProperty;
 import net.minecraft.client.render.model.ResolvableModel;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -66,11 +66,11 @@ implements ItemModel {
     }
 
     @Override
-    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ModelTransformationMode transformationMode, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
         int j;
         float f = this.property.getValue(stack, world, user, seed) * this.scale;
         ItemModel lv = Float.isNaN(f) ? this.fallback : ((j = RangeDispatchItemModel.getIndex(this.thresholds, f)) == -1 ? this.fallback : this.models[j]);
-        lv.update(state, stack, resolver, transformationMode, world, user, seed);
+        lv.update(state, stack, resolver, displayContext, world, user, seed);
     }
 
     @Environment(value=EnvType.CLIENT)

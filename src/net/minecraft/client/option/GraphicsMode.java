@@ -53,7 +53,7 @@ public enum GraphicsMode implements TranslatableOption
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(GraphicsMode::getId, GraphicsMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(GraphicsMode::getId, GraphicsMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

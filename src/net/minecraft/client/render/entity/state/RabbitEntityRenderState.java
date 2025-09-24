@@ -17,6 +17,6 @@ public class RabbitEntityRenderState
 extends LivingEntityRenderState {
     public float jumpProgress;
     public boolean isToast;
-    public RabbitEntity.RabbitType type = RabbitEntity.RabbitType.BROWN;
+    public RabbitEntity.Variant type = RabbitEntity.Variant.DEFAULT;
 }
 

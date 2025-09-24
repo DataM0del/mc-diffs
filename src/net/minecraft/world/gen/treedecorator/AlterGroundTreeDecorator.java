@@ -3,12 +3,11 @@
  */
 package net.minecraft.world.gen.treedecorator;
 
-import com.google.common.collect.Lists;
 import com.mojang.serialization.MapCodec;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.gen.feature.Feature;
+import net.minecraft.world.gen.feature.TreeFeature;
 import net.minecraft.world.gen.stateprovider.BlockStateProvider;
 import net.minecraft.world.gen.treedecorator.TreeDecorator;
 import net.minecraft.world.gen.treedecorator.TreeDecoratorType;
@@ -29,21 +28,11 @@ extends TreeDecorator {
 
     @Override
     public void generate(TreeDecorator.Generator generator) {
-        ArrayList<BlockPos> list = Lists.newArrayList();
-        ObjectArrayList<BlockPos> list2 = generator.getRootPositions();
-        ObjectArrayList<BlockPos> list3 = generator.getLogPositions();
-        if (list2.isEmpty()) {
-            list.addAll(list3);
-        } else if (!list3.isEmpty() && ((BlockPos)list2.get(0)).getY() == ((BlockPos)list3.get(0)).getY()) {
-            list.addAll(list3);
-            list.addAll(list2);
-        } else {
-            list.addAll(list2);
-        }
+        List<BlockPos> list = TreeFeature.getLeafLitterPositions(generator);
         if (list.isEmpty()) {
             return;
         }
-        int i = ((BlockPos)list.get(0)).getY();
+        int i = list.get(0).getY();
         list.stream().filter(pos -> pos.getY() == i).forEach(pos -> {
             this.setArea(generator, pos.west().north());
             this.setArea(generator, pos.east(2).north());

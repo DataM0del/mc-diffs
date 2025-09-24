@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import net.minecraft.block.AbstractRailBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockState;
@@ -25,7 +26,6 @@ import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.packet.s2c.play.ChunkData;
 import net.minecraft.registry.Registry;
@@ -233,52 +233,64 @@ extends Chunk {
 
     @Override
     @Nullable
-    public BlockState setBlockState(BlockPos pos, BlockState state, boolean moved) {
+    public BlockState setBlockState(BlockPos pos, BlockState state, int flags) {
+        World world;
+        BlockEntity lv5;
+        boolean bl5;
+        int m;
         int l;
-        int k;
-        int i = pos.getY();
-        ChunkSection lv = this.getSection(this.getSectionIndex(i));
-        boolean bl2 = lv.isEmpty();
-        if (bl2 && state.isAir()) {
+        int j = pos.getY();
+        ChunkSection lv = this.getSection(this.getSectionIndex(j));
+        boolean bl = lv.isEmpty();
+        if (bl && state.isAir()) {
             return null;
         }
-        int j = pos.getX() & 0xF;
-        BlockState lv2 = lv.setBlockState(j, k = i & 0xF, l = pos.getZ() & 0xF, state);
+        int k = pos.getX() & 0xF;
+        BlockState lv2 = lv.setBlockState(k, l = j & 0xF, m = pos.getZ() & 0xF, state);
         if (lv2 == state) {
             return null;
         }
         Block lv3 = state.getBlock();
-        ((Heightmap)this.heightmaps.get(Heightmap.Type.MOTION_BLOCKING)).trackUpdate(j, i, l, state);
-        ((Heightmap)this.heightmaps.get(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES)).trackUpdate(j, i, l, state);
-        ((Heightmap)this.heightmaps.get(Heightmap.Type.OCEAN_FLOOR)).trackUpdate(j, i, l, state);
-        ((Heightmap)this.heightmaps.get(Heightmap.Type.WORLD_SURFACE)).trackUpdate(j, i, l, state);
-        boolean bl3 = lv.isEmpty();
-        if (bl2 != bl3) {
-            this.world.getChunkManager().getLightingProvider().setSectionStatus(pos, bl3);
-            this.world.getChunkManager().onSectionStatusChanged(this.pos.x, ChunkSectionPos.getSectionCoord(i), this.pos.z, bl3);
+        ((Heightmap)this.heightmaps.get(Heightmap.Type.MOTION_BLOCKING)).trackUpdate(k, j, m, state);
+        ((Heightmap)this.heightmaps.get(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES)).trackUpdate(k, j, m, state);
+        ((Heightmap)this.heightmaps.get(Heightmap.Type.OCEAN_FLOOR)).trackUpdate(k, j, m, state);
+        ((Heightmap)this.heightmaps.get(Heightmap.Type.WORLD_SURFACE)).trackUpdate(k, j, m, state);
+        boolean bl2 = lv.isEmpty();
+        if (bl != bl2) {
+            this.world.getChunkManager().getLightingProvider().setSectionStatus(pos, bl2);
+            this.world.getChunkManager().onSectionStatusChanged(this.pos.x, ChunkSectionPos.getSectionCoord(j), this.pos.z, bl2);
         }
         if (ChunkLightProvider.needsLightUpdate(lv2, state)) {
             Profiler lv4 = Profilers.get();
             lv4.push("updateSkyLightSources");
-            this.chunkSkyLight.isSkyLightAccessible(this, j, i, l);
+            this.chunkSkyLight.isSkyLightAccessible(this, k, j, m);
             lv4.swap("queueCheckLight");
             this.world.getChunkManager().getLightingProvider().checkBlock(pos);
             lv4.pop();
         }
-        boolean bl4 = lv2.hasBlockEntity();
-        if (!this.world.isClient) {
-            lv2.onStateReplaced(this.world, pos, state, moved);
-        } else if (!lv2.isOf(lv3) && bl4) {
+        boolean bl3 = !lv2.isOf(lv3);
+        boolean bl4 = (flags & Block.MOVED) != 0;
+        boolean bl6 = bl5 = (flags & Block.SKIP_BLOCK_ENTITY_REPLACED_CALLBACK) == 0;
+        if (bl3 && lv2.hasBlockEntity()) {
+            if (!this.world.isClient && bl5 && (lv5 = this.world.getBlockEntity(pos)) != null) {
+                lv5.onBlockReplaced(pos, lv2);
+            }
             this.removeBlockEntity(pos);
         }
-        if (!lv.getBlockState(j, k, l).isOf(lv3)) {
+        if ((bl3 || lv3 instanceof AbstractRailBlock) && (world = this.world) instanceof ServerWorld) {
+            ServerWorld lv6 = (ServerWorld)world;
+            if ((flags & Block.NOTIFY_NEIGHBORS) != 0 || bl4) {
+                lv2.onStateReplaced(lv6, pos, bl4);
+            }
+        }
+        if (!lv.getBlockState(k, l, m).isOf(lv3)) {
             return null;
         }
-        if (!this.world.isClient) {
-            state.onBlockAdded(this.world, pos, lv2, moved);
+        if (!this.world.isClient && (flags & Block.SKIP_BLOCK_ADDED_CALLBACK) == 0) {
+            state.onBlockAdded(this.world, pos, lv2, bl4);
         }
         if (state.hasBlockEntity()) {
-            BlockEntity lv5 = this.getBlockEntity(pos, CreationType.CHECK);
+            lv5 = this.getBlockEntity(pos, CreationType.CHECK);
             if (lv5 != null && !lv5.supports(state)) {
                 LOGGER.warn("Found mismatched block entity @ {}: type = {}, state = {}", pos, lv5.getType().getRegistryEntry().registryKey().getValue(), state);
                 this.removeBlockEntity(pos);
@@ -455,16 +467,12 @@ extends Chunk {
         return false;
     }
 
-    public void loadFromPacket(PacketByteBuf buf, NbtCompound nbt, Consumer<ChunkData.BlockEntityVisitor> blockEntityVisitorConsumer) {
+    public void loadFromPacket(PacketByteBuf buf, Map<Heightmap.Type, long[]> heightmaps, Consumer<ChunkData.BlockEntityVisitor> blockEntityVisitorConsumer) {
         this.clear();
         for (ChunkSection lv : this.sectionArray) {
             lv.readDataPacket(buf);
         }
-        for (Heightmap.Type lv2 : Heightmap.Type.values()) {
-            String string = lv2.getName();
-            if (!nbt.contains(string, NbtElement.LONG_ARRAY_TYPE)) continue;
-            this.setHeightmap(lv2, nbt.getLongArray(string));
-        }
+        heightmaps.forEach(this::setHeightmap);
         this.refreshSurfaceY();
         blockEntityVisitorConsumer.accept((pos, blockEntityType, nbtx) -> {
             BlockEntity lv = this.getBlockEntity(pos, CreationType.IMMEDIATE);
@@ -505,7 +513,7 @@ extends Chunk {
                     lv4.onScheduledTick(world, lv2, lv3);
                 }
                 if (lv3.getBlock() instanceof FluidBlock || (lv5 = Block.postProcessState(lv3, world, lv2)) == lv3) continue;
-                world.setBlockState(lv2, lv5, Block.NO_REDRAW | Block.FORCE_STATE);
+                world.setBlockState(lv2, lv5, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.FORCE_STATE);
             }
             this.postProcessingLists[i].clear();
         }
@@ -520,7 +528,7 @@ extends Chunk {
     private BlockEntity loadBlockEntity(BlockPos pos, NbtCompound nbt) {
         BlockEntity lv2;
         BlockState lv = this.getBlockState(pos);
-        if ("DUMMY".equals(nbt.getString("id"))) {
+        if ("DUMMY".equals(nbt.getString("id", ""))) {
             if (lv.hasBlockEntity()) {
                 lv2 = ((BlockEntityProvider)((Object)lv.getBlock())).createBlockEntity(pos, lv);
             } else {

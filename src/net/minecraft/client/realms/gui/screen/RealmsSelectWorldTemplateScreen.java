@@ -203,8 +203,8 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         this.currentLink = null;
         if (this.noTemplatesMessage != null) {
             this.renderMessages(context, mouseX, mouseY, this.noTemplatesMessage);
@@ -293,7 +293,7 @@ extends RealmsScreen {
         private static final Text INFO_TOOLTIP_TEXT = Text.translatable("mco.template.info.tooltip");
         private static final Text TRAILER_TOOLTIP_TEXT = Text.translatable("mco.template.trailer.tooltip");
         public final WorldTemplate mTemplate;
-        private long prevClickTime;
+        private long lastClickTime;
         @Nullable
         private TexturedButtonWidget infoButton;
         @Nullable
@@ -315,10 +315,10 @@ extends RealmsScreen {
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             RealmsSelectWorldTemplateScreen.this.selectedTemplate = this.mTemplate;
             RealmsSelectWorldTemplateScreen.this.updateButtonStates();
-            if (Util.getMeasuringTimeMs() - this.prevClickTime < 250L && this.isFocused()) {
+            if (Util.getMeasuringTimeMs() - this.lastClickTime < 250L && this.isFocused()) {
                 RealmsSelectWorldTemplateScreen.this.callback.accept(this.mTemplate);
             }
-            this.prevClickTime = Util.getMeasuringTimeMs();
+            this.lastClickTime = Util.getMeasuringTimeMs();
             if (this.infoButton != null) {
                 this.infoButton.mouseClicked(mouseX, mouseY, button);
             }
@@ -329,18 +329,18 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             context.drawTexture(RenderLayer::getGuiTextured, RealmsTextureManager.getTextureId(this.mTemplate.id, this.mTemplate.image), x + 1, y + 1 + 1, 0.0f, 0.0f, 38, 38, 38, 38);
             context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_FRAME_TEXTURE, x, y + 1, 40, 40);
             int p = 5;
             int q = RealmsSelectWorldTemplateScreen.this.textRenderer.getWidth(this.mTemplate.version);
             if (this.infoButton != null) {
                 this.infoButton.setPosition(x + entryWidth - q - this.infoButton.getWidth() - 10, y);
-                this.infoButton.render(context, mouseX, mouseY, tickDelta);
+                this.infoButton.render(context, mouseX, mouseY, tickProgress);
             }
             if (this.trailerButton != null) {
                 this.trailerButton.setPosition(x + entryWidth - q - this.trailerButton.getWidth() * 2 - 15, y);
-                this.trailerButton.render(context, mouseX, mouseY, tickDelta);
+                this.trailerButton.render(context, mouseX, mouseY, tickProgress);
             }
             int r = x + 45 + 20;
             int s = y + 5;

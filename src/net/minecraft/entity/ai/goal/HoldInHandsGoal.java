@@ -41,13 +41,13 @@ extends Goal {
 
     @Override
     public void start() {
-        ((MobEntity)this.actor).equipStack(EquipmentSlot.MAINHAND, this.item.copy());
+        ((LivingEntity)this.actor).equipStack(EquipmentSlot.MAINHAND, this.item.copy());
         ((LivingEntity)this.actor).setCurrentHand(Hand.MAIN_HAND);
     }
 
     @Override
     public void stop() {
-        ((MobEntity)this.actor).equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        ((LivingEntity)this.actor).equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         if (this.sound != null) {
             ((Entity)this.actor).playSound(this.sound, 1.0f, ((Entity)this.actor).getRandom().nextFloat() * 0.2f + 0.9f);
         }

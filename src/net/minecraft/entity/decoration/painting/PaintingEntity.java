@@ -3,13 +3,14 @@
  */
 package net.minecraft.entity.decoration.painting;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import java.util.ArrayList;
 import java.util.Optional;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.VariantHolder;
+import net.minecraft.entity.Variants;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
@@ -19,7 +20,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
@@ -39,11 +39,8 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public class PaintingEntity
-extends AbstractDecorationEntity
-implements VariantHolder<RegistryEntry<PaintingVariant>> {
+extends AbstractDecorationEntity {
     private static final TrackedData<RegistryEntry<PaintingVariant>> VARIANT = DataTracker.registerData(PaintingEntity.class, TrackedDataHandlerRegistry.PAINTING_VARIANT);
-    public static final MapCodec<RegistryEntry<PaintingVariant>> VARIANT_MAP_CODEC = PaintingVariant.ENTRY_CODEC.fieldOf("variant");
-    public static final Codec<RegistryEntry<PaintingVariant>> VARIANT_ENTRY_CODEC = VARIANT_MAP_CODEC.codec();
     public static final float field_51595 = 0.0625f;
 
     public PaintingEntity(EntityType<? extends PaintingEntity> arg, World arg2) {
@@ -52,7 +49,7 @@ implements VariantHolder<RegistryEntry<PaintingVariant>> {
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
-        builder.add(VARIANT, (RegistryEntry)this.getRegistryManager().getOrThrow(RegistryKeys.PAINTING_VARIANT).getDefaultEntry().orElseThrow());
+        builder.add(VARIANT, Variants.getDefaultOrThrow(this.getRegistryManager(), RegistryKeys.PAINTING_VARIANT));
     }
 
     @Override
@@ -62,14 +59,36 @@ implements VariantHolder<RegistryEntry<PaintingVariant>> {
         }
     }
 
-    @Override
-    public void setVariant(RegistryEntry<PaintingVariant> variant) {
+    private void setVariant(RegistryEntry<PaintingVariant> variant) {
         this.dataTracker.set(VARIANT, variant);
     }
 
-    @Override
     public RegistryEntry<PaintingVariant> getVariant() {
         return this.dataTracker.get(VARIANT);
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.PAINTING_VARIANT) {
+            return PaintingEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.PAINTING_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.PAINTING_VARIANT) {
+            this.setVariant(PaintingEntity.castComponentValue(DataComponentTypes.PAINTING_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     public static Optional<PaintingEntity> placePainting(World world, BlockPos pos, Direction facing) {
@@ -114,24 +133,24 @@ implements VariantHolder<RegistryEntry<PaintingVariant>> {
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
-        VARIANT_ENTRY_CODEC.encodeStart(this.getRegistryManager().getOps(NbtOps.INSTANCE), (RegistryEntry<PaintingVariant>)this.getVariant()).ifSuccess(arg2 -> nbt.copyFrom((NbtCompound)arg2));
-        nbt.putByte("facing", (byte)this.facing.getHorizontalQuarterTurns());
+        nbt.put("facing", Direction.HORIZONTAL_QUARTER_TURNS_CODEC, this.facing);
         super.writeCustomDataToNbt(nbt);
+        Variants.writeVariantToNbt(nbt, this.getVariant());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        VARIANT_ENTRY_CODEC.parse(this.getRegistryManager().getOps(NbtOps.INSTANCE), nbt).ifSuccess(this::setVariant);
-        this.facing = Direction.fromHorizontalQuarterTurns(nbt.getByte("facing"));
+        this.facing = nbt.get("facing", Direction.HORIZONTAL_QUARTER_TURNS_CODEC).orElse(Direction.SOUTH);
         super.readCustomDataFromNbt(nbt);
         this.setFacing(this.facing);
+        Variants.readVariantFromNbt(nbt, this.getRegistryManager(), RegistryKeys.PAINTING_VARIANT).ifPresent(this::setVariant);
     }
 
     @Override
     protected Box calculateBoundingBox(BlockPos pos, Direction side) {
         float f = 0.46875f;
         Vec3d lv = Vec3d.ofCenter(pos).offset(side, -0.46875);
-        PaintingVariant lv2 = (PaintingVariant)this.getVariant().value();
+        PaintingVariant lv2 = this.getVariant().value();
         double d = this.getOffset(lv2.width());
         double e = this.getOffset(lv2.height());
         Direction lv3 = side.rotateYCounterclockwise();
@@ -171,39 +190,24 @@ implements VariantHolder<RegistryEntry<PaintingVariant>> {
     }
 
     @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        this.setPosition(x, y, z);
-    }
-
-    @Override
     public Vec3d getSyncedPos() {
         return Vec3d.of(this.attachedBlockPos);
     }
 
     @Override
     public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
-        return new EntitySpawnS2CPacket((Entity)this, this.facing.getId(), this.getAttachedBlockPos());
+        return new EntitySpawnS2CPacket((Entity)this, this.facing.getIndex(), this.getAttachedBlockPos());
     }
 
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        this.setFacing(Direction.byId(packet.getEntityData()));
+        this.setFacing(Direction.byIndex(packet.getEntityData()));
     }
 
     @Override
     public ItemStack getPickBlockStack() {
         return new ItemStack(Items.PAINTING);
-    }
-
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
-    }
-
-    @Override
-    public /* synthetic */ void setVariant(Object variant) {
-        this.setVariant((RegistryEntry)variant);
     }
 }
 

@@ -9,6 +9,7 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.Sherds;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.inventory.LootableInventory;
@@ -18,9 +19,11 @@ import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
@@ -51,18 +54,23 @@ SingleStackInventory.SingleStackBlockEntityInventory {
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
-        this.sherds.toNbt(nbt);
+        if (!this.sherds.equals(Sherds.DEFAULT)) {
+            nbt.put(SHERDS_NBT_KEY, Sherds.CODEC, this.sherds);
+        }
         if (!this.writeLootTable(nbt) && !this.stack.isEmpty()) {
-            nbt.put(ITEM_NBT_KEY, this.stack.toNbt(registries));
+            nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, registries.getOps(NbtOps.INSTANCE), this.stack);
         }
     }
 
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.sherds = Sherds.fromNbt(nbt);
+        this.sherds = nbt.get(SHERDS_NBT_KEY, Sherds.CODEC).orElse(Sherds.DEFAULT);
         if (!this.readLootTable(nbt)) {
-            this.stack = nbt.contains(ITEM_NBT_KEY, NbtElement.COMPOUND_TYPE) ? ItemStack.fromNbt(registries, nbt.getCompound(ITEM_NBT_KEY)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+            RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+            this.stack = nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY);
+        } else {
+            this.stack = ItemStack.EMPTY;
         }
     }
 
@@ -118,7 +126,7 @@ SingleStackInventory.SingleStackBlockEntityInventory {
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         this.sherds = components.getOrDefault(DataComponentTypes.POT_DECORATIONS, Sherds.DEFAULT);
         this.stack = components.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).copyFirstStack();

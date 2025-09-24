@@ -31,8 +31,6 @@ public class EntityStatuses {
     public static final byte SET_OP_LEVEL_2 = 26;
     public static final byte SET_OP_LEVEL_3 = 27;
     public static final byte SET_OP_LEVEL_4 = 28;
-    public static final byte BLOCK_WITH_SHIELD = 29;
-    public static final byte BREAK_SHIELD = 30;
     public static final byte PULL_HOOKED_ENTITY = 31;
     public static final byte HIT_ARMOR_STAND = 32;
     public static final byte STOP_LOOKING_AT_VILLAGER = 34;
@@ -63,5 +61,7 @@ public class EntityStatuses {
     public static final byte PEEKING = 64;
     public static final byte BREAK_BODY = 65;
     public static final byte INVULNERABLE_CREAKING_HIT = 66;
+    public static final byte ADD_BUBBLE_PARTICLES = 67;
+    public static final byte BREAK_SADDLE = 68;
 }
 

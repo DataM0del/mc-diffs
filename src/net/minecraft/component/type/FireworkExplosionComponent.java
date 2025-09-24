@@ -13,6 +13,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.item.Item;
 import net.minecraft.item.tooltip.TooltipAppender;
 import net.minecraft.item.tooltip.TooltipType;
@@ -36,13 +37,9 @@ public record FireworkExplosionComponent(Type shape, IntList colors, IntList fad
     private static final Text CUSTOM_COLOR_TEXT = Text.translatable("item.minecraft.firework_star.custom_color");
 
     @Override
-    public void appendTooltip(Item.TooltipContext context, Consumer<Text> tooltip, TooltipType type) {
-        this.appendShapeTooltip(tooltip);
-        this.appendOptionalTooltip(tooltip);
-    }
-
-    public void appendShapeTooltip(Consumer<Text> textConsumer) {
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
         textConsumer.accept(this.shape.getName().formatted(Formatting.GRAY));
+        this.appendOptionalTooltip(textConsumer);
     }
 
     public void appendOptionalTooltip(Consumer<Text> textConsumer) {
@@ -75,7 +72,7 @@ public record FireworkExplosionComponent(Type shape, IntList colors, IntList fad
         if (lv == null) {
             return CUSTOM_COLOR_TEXT;
         }
-        return Text.translatable("item.minecraft.firework_star." + lv.getName());
+        return Text.translatable("item.minecraft.firework_star." + lv.getId());
     }
 
     public FireworkExplosionComponent withFadeColors(IntList fadeColors) {
@@ -119,7 +116,7 @@ public record FireworkExplosionComponent(Type shape, IntList colors, IntList fad
         }
 
         static {
-            BY_ID = ValueLists.createIdToValueFunction(Type::getId, Type.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            BY_ID = ValueLists.createIndexToValueFunction(Type::getId, Type.values(), ValueLists.OutOfBoundsHandling.ZERO);
             PACKET_CODEC = PacketCodecs.indexed(BY_ID, Type::getId);
             CODEC = StringIdentifiable.createBasicCodec(Type::values);
         }

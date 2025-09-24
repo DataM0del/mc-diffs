@@ -9,7 +9,7 @@ import net.minecraft.state.property.Property;
 
 public final class BooleanProperty
 extends Property<Boolean> {
-    private static final List<Boolean> values = List.of(Boolean.valueOf(true), Boolean.valueOf(false));
+    private static final List<Boolean> VALUES = List.of(Boolean.valueOf(true), Boolean.valueOf(false));
     private static final int TRUE_ORDINAL = 0;
     private static final int FALSE_ORDINAL = 1;
 
@@ -19,7 +19,7 @@ extends Property<Boolean> {
 
     @Override
     public List<Boolean> getValues() {
-        return values;
+        return VALUES;
     }
 
     public static BooleanProperty of(String name) {

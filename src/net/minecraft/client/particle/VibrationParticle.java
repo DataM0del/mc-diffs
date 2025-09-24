@@ -51,15 +51,15 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-        float g = MathHelper.sin(((float)this.age + tickDelta - (float)Math.PI * 2) * 0.05f) * 2.0f;
-        float h = MathHelper.lerp(tickDelta, this.field_28248, this.field_28250);
-        float i = MathHelper.lerp(tickDelta, this.field_40508, this.field_40507) + 1.5707964f;
+    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+        float g = MathHelper.sin(((float)this.age + tickProgress - (float)Math.PI * 2) * 0.05f) * 2.0f;
+        float h = MathHelper.lerp(tickProgress, this.field_28248, this.field_28250);
+        float i = MathHelper.lerp(tickProgress, this.field_40508, this.field_40507) + 1.5707964f;
         Quaternionf quaternionf = new Quaternionf();
         quaternionf.rotationY(h).rotateX(-i).rotateY(g);
-        this.method_60373(vertexConsumer, camera, quaternionf, tickDelta);
+        this.render(vertexConsumer, camera, quaternionf, tickProgress);
         quaternionf.rotationY((float)(-Math.PI) + h).rotateX(i).rotateY(g);
-        this.method_60373(vertexConsumer, camera, quaternionf, tickDelta);
+        this.render(vertexConsumer, camera, quaternionf, tickProgress);
     }
 
     @Override
@@ -74,9 +74,9 @@ extends SpriteBillboardParticle {
 
     @Override
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;

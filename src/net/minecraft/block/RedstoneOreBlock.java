@@ -111,7 +111,7 @@ extends Block {
             double e = lv4 == Direction.Axis.X ? 0.5 + 0.5625 * (double)lv2.getOffsetX() : (double)lv.nextFloat();
             double f = lv4 == Direction.Axis.Y ? 0.5 + 0.5625 * (double)lv2.getOffsetY() : (double)lv.nextFloat();
             double g = lv4 == Direction.Axis.Z ? 0.5 + 0.5625 * (double)lv2.getOffsetZ() : (double)lv.nextFloat();
-            world.addParticle(DustParticleEffect.DEFAULT, (double)pos.getX() + e, (double)pos.getY() + f, (double)pos.getZ() + g, 0.0, 0.0, 0.0);
+            world.addParticleClient(DustParticleEffect.DEFAULT, (double)pos.getX() + e, (double)pos.getY() + f, (double)pos.getZ() + g, 0.0, 0.0, 0.0);
         }
     }
 

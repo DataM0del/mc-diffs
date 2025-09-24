@@ -16,7 +16,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
@@ -98,12 +100,12 @@ implements FlyingItemEntity {
     @Override
     public void setVelocityClient(double x, double y, double z) {
         this.setVelocity(x, y, z);
-        if (this.prevPitch == 0.0f && this.prevYaw == 0.0f) {
+        if (this.lastPitch == 0.0f && this.lastYaw == 0.0f) {
             double g = Math.sqrt(x * x + z * z);
             this.setYaw((float)(MathHelper.atan2(x, z) * 57.2957763671875));
             this.setPitch((float)(MathHelper.atan2(y, g) * 57.2957763671875));
-            this.prevYaw = this.getYaw();
-            this.prevPitch = this.getPitch();
+            this.lastYaw = this.getYaw();
+            this.lastPitch = this.getPitch();
         }
     }
 
@@ -115,8 +117,8 @@ implements FlyingItemEntity {
         double e = this.getY() + lv.y;
         double f = this.getZ() + lv.z;
         double g = lv.horizontalLength();
-        this.setPitch(ProjectileEntity.updateRotation(this.prevPitch, (float)(MathHelper.atan2(lv.y, g) * 57.2957763671875)));
-        this.setYaw(ProjectileEntity.updateRotation(this.prevYaw, (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875)));
+        this.setPitch(ProjectileEntity.updateRotation(this.lastPitch, (float)(MathHelper.atan2(lv.y, g) * 57.2957763671875)));
+        this.setYaw(ProjectileEntity.updateRotation(this.lastYaw, (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875)));
         if (!this.getWorld().isClient) {
             double h = this.targetX - d;
             double i = this.targetZ - f;
@@ -135,10 +137,10 @@ implements FlyingItemEntity {
         float o = 0.25f;
         if (this.isTouchingWater()) {
             for (int p = 0; p < 4; ++p) {
-                this.getWorld().addParticle(ParticleTypes.BUBBLE, d - lv.x * 0.25, e - lv.y * 0.25, f - lv.z * 0.25, lv.x, lv.y, lv.z);
+                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, d - lv.x * 0.25, e - lv.y * 0.25, f - lv.z * 0.25, lv.x, lv.y, lv.z);
             }
         } else {
-            this.getWorld().addParticle(ParticleTypes.PORTAL, d - lv.x * 0.25 + this.random.nextDouble() * 0.6 - 0.3, e - lv.y * 0.25 - 0.5, f - lv.z * 0.25 + this.random.nextDouble() * 0.6 - 0.3, lv.x, lv.y, lv.z);
+            this.getWorld().addParticleClient(ParticleTypes.PORTAL, d - lv.x * 0.25 + this.random.nextDouble() * 0.6 - 0.3, e - lv.y * 0.25 - 0.5, f - lv.z * 0.25 + this.random.nextDouble() * 0.6 - 0.3, lv.x, lv.y, lv.z);
         }
         if (!this.getWorld().isClient) {
             this.setPosition(d, e, f);
@@ -153,22 +155,20 @@ implements FlyingItemEntity {
                 }
             }
         } else {
-            this.setPos(d, e, f);
+            this.setPosition(d, e, f);
         }
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.put("Item", this.getStack().toNbt(this.getRegistryManager()));
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        nbt.put("Item", ItemStack.CODEC, lv, this.getStack());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        if (nbt.contains("Item", NbtElement.COMPOUND_TYPE)) {
-            this.setItem(ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("Item")).orElse(this.getItem()));
-        } else {
-            this.setItem(this.getItem());
-        }
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setItem(nbt.get("Item", ItemStack.CODEC, lv).orElse(this.getItem()));
     }
 
     private ItemStack getItem() {

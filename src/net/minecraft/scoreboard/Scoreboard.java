@@ -4,7 +4,11 @@
 package net.minecraft.scoreboard;
 
 import com.google.common.collect.Lists;
+import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
@@ -21,9 +25,6 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.scoreboard.ReadableScoreboardScore;
 import net.minecraft.scoreboard.ScoreAccess;
 import net.minecraft.scoreboard.ScoreHolder;
@@ -345,30 +346,44 @@ public class Scoreboard {
         this.clearTeam(entity.getNameForScoreboard());
     }
 
-    protected NbtList toNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtList lv = new NbtList();
-        this.scores.forEach((name, scores) -> scores.getScores().forEach((objective, score) -> {
-            NbtCompound lv = score.toNbt(registries);
-            lv.putString("Name", (String)name);
-            lv.putString("Objective", objective.getName());
-            lv.add(lv);
-        }));
-        return lv;
+    protected List<PackedEntry> pack() {
+        return this.scores.entrySet().stream().flatMap(entry -> {
+            String string = (String)entry.getKey();
+            return ((Scores)entry.getValue()).getScores().entrySet().stream().map(entryx -> new PackedEntry(string, ((ScoreboardObjective)entryx.getKey()).getName(), (ScoreboardScore)entryx.getValue()));
+        }).toList();
     }
 
-    protected void readNbt(NbtList list, RegistryWrapper.WrapperLookup registries) {
-        for (int i = 0; i < list.size(); ++i) {
-            NbtCompound lv = list.getCompound(i);
-            ScoreboardScore lv2 = ScoreboardScore.fromNbt(lv, registries);
-            String string = lv.getString("Name");
-            String string2 = lv.getString("Objective");
-            ScoreboardObjective lv3 = this.getNullableObjective(string2);
-            if (lv3 == null) {
-                LOGGER.error("Unknown objective {} for name {}, ignoring", (Object)string2, (Object)string);
-                continue;
-            }
-            this.getScores(string).put(lv3, lv2);
+    protected void addEntry(PackedEntry packedEntry) {
+        ScoreboardObjective lv = this.getNullableObjective(packedEntry.objective);
+        if (lv == null) {
+            LOGGER.error("Unknown objective {} for name {}, ignoring", (Object)packedEntry.objective, (Object)packedEntry.owner);
+            return;
         }
+        this.getScores(packedEntry.owner).put(lv, packedEntry.score);
+    }
+
+    protected void addTeam(Team.Packed packedTeam) {
+        Team lv = this.addTeam(packedTeam.name());
+        packedTeam.displayName().ifPresent(lv::setDisplayName);
+        packedTeam.color().ifPresent(lv::setColor);
+        lv.setFriendlyFireAllowed(packedTeam.allowFriendlyFire());
+        lv.setShowFriendlyInvisibles(packedTeam.seeFriendlyInvisibles());
+        lv.setPrefix(packedTeam.memberNamePrefix());
+        lv.setSuffix(packedTeam.memberNameSuffix());
+        lv.setNameTagVisibilityRule(packedTeam.nameTagVisibility());
+        lv.setDeathMessageVisibilityRule(packedTeam.deathMessageVisibility());
+        lv.setCollisionRule(packedTeam.collisionRule());
+        for (String string : packedTeam.players()) {
+            this.addScoreHolderToTeam(string, lv);
+        }
+    }
+
+    protected void addObjective(ScoreboardObjective.Packed packedObjective) {
+        this.addObjective(packedObjective.name(), packedObjective.criteria(), packedObjective.displayName(), packedObjective.renderType(), packedObjective.displayAutoUpdate(), packedObjective.numberFormat().orElse(null));
+    }
+
+    public record PackedEntry(String owner, String objective, ScoreboardScore score) {
+        public static final Codec<PackedEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("Name")).forGetter(PackedEntry::owner), ((MapCodec)Codec.STRING.fieldOf("Objective")).forGetter(PackedEntry::objective), ScoreboardScore.CODEC.forGetter(PackedEntry::score)).apply((Applicative<PackedEntry, ?>)instance, PackedEntry::new));
     }
 }
 

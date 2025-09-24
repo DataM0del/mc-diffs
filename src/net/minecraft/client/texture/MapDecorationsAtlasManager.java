@@ -12,6 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasHolder;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.item.map.MapDecoration;
 import net.minecraft.util.Identifier;
 
@@ -19,7 +20,7 @@ import net.minecraft.util.Identifier;
 public class MapDecorationsAtlasManager
 extends SpriteAtlasHolder {
     public MapDecorationsAtlasManager(TextureManager manager) {
-        super(manager, Identifier.ofVanilla("textures/atlas/map_decorations.png"), Identifier.ofVanilla("map_decorations"));
+        super(manager, Identifier.ofVanilla("textures/atlas/map_decorations.png"), Atlases.MAP_DECORATIONS);
     }
 
     public Sprite getSprite(MapDecoration decoration) {

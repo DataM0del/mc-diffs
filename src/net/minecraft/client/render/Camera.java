@@ -52,10 +52,10 @@ public class Camera {
     private boolean thirdPerson;
     private float cameraY;
     private float lastCameraY;
-    private float lastTickDelta;
+    private float lastTickProgress;
     public static final float field_32133 = 0.083333336f;
 
-    public void update(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickDelta) {
+    public void update(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickProgress) {
         ExperimentalMinecartController lv2;
         MinecartEntity lv;
         Object object;
@@ -63,14 +63,14 @@ public class Camera {
         this.area = area;
         this.focusedEntity = focusedEntity;
         this.thirdPerson = thirdPerson;
-        this.lastTickDelta = tickDelta;
+        this.lastTickProgress = tickProgress;
         if (focusedEntity.hasVehicle() && (object = focusedEntity.getVehicle()) instanceof MinecartEntity && (object = (lv = (MinecartEntity)object).getController()) instanceof ExperimentalMinecartController && (lv2 = (ExperimentalMinecartController)object).hasCurrentLerpSteps()) {
-            Vec3d lv3 = lv.getPassengerRidingPos(focusedEntity).subtract(lv.getPos()).subtract(focusedEntity.getVehicleAttachmentPos(lv)).add(new Vec3d(0.0, MathHelper.lerp(tickDelta, this.lastCameraY, this.cameraY), 0.0));
-            this.setRotation(focusedEntity.getYaw(tickDelta), focusedEntity.getPitch(tickDelta));
-            this.setPos(lv2.getLerpedPosition(tickDelta).add(lv3));
+            Vec3d lv3 = lv.getPassengerRidingPos(focusedEntity).subtract(lv.getPos()).subtract(focusedEntity.getVehicleAttachmentPos(lv)).add(new Vec3d(0.0, MathHelper.lerp(tickProgress, this.lastCameraY, this.cameraY), 0.0));
+            this.setRotation(focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress));
+            this.setPos(lv2.getLerpedPosition(tickProgress).add(lv3));
         } else {
-            this.setRotation(focusedEntity.getYaw(tickDelta), focusedEntity.getPitch(tickDelta));
-            this.setPos(MathHelper.lerp((double)tickDelta, focusedEntity.prevX, focusedEntity.getX()), MathHelper.lerp((double)tickDelta, focusedEntity.prevY, focusedEntity.getY()) + (double)MathHelper.lerp(tickDelta, this.lastCameraY, this.cameraY), MathHelper.lerp((double)tickDelta, focusedEntity.prevZ, focusedEntity.getZ()));
+            this.setRotation(focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress));
+            this.setPos(MathHelper.lerp((double)tickProgress, focusedEntity.lastX, focusedEntity.getX()), MathHelper.lerp((double)tickProgress, focusedEntity.lastY, focusedEntity.getY()) + (double)MathHelper.lerp(tickProgress, this.lastCameraY, this.cameraY), MathHelper.lerp((double)tickProgress, focusedEntity.lastZ, focusedEntity.getZ()));
         }
         if (thirdPerson) {
             float f;
@@ -224,8 +224,8 @@ public class Camera {
         this.ready = false;
     }
 
-    public float getLastTickDelta() {
-        return this.lastTickDelta;
+    public float getLastTickProgress() {
+        return this.lastTickProgress;
     }
 
     @Environment(value=EnvType.CLIENT)

@@ -7,7 +7,6 @@
  */
 package net.minecraft.client.texture;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -56,7 +55,7 @@ AutoCloseable {
     public TextureManager(ResourceManager resourceManager) {
         this.resourceContainer = resourceManager;
         NativeImage lv = MissingSprite.createImage();
-        this.registerTexture(MissingSprite.getMissingSpriteId(), new NativeImageBackedTexture(lv));
+        this.registerTexture(MissingSprite.getMissingSpriteId(), new NativeImageBackedTexture(() -> "(intentionally-)Missing Texture", lv));
     }
 
     public void registerTexture(Identifier id, ReloadableTexture texture) {
@@ -105,7 +104,6 @@ AutoCloseable {
         } catch (Exception exception) {
             LOGGER.warn("Failed to close texture {}", (Object)id, (Object)exception);
         }
-        texture.clearGlId();
     }
 
     public AbstractTexture getTexture(Identifier id) {
@@ -148,7 +146,7 @@ AutoCloseable {
                 list.add(TextureManager.reloadTexture(manager, id, lv, prepareExecutor));
             }
         });
-        return ((CompletableFuture)CompletableFuture.allOf((CompletableFuture[])list.stream().map(ReloadedTexture::newContents).toArray(CompletableFuture[]::new)).thenCompose(synchronizer::whenPrepared)).thenAcceptAsync(void_ -> {
+        return ((CompletableFuture)CompletableFuture.allOf((CompletableFuture[])list.stream().map(ReloadedTexture::newContents).toArray(CompletableFuture[]::new)).thenCompose(synchronizer::whenPrepared)).thenAcceptAsync(v -> {
             BuyRealmsScreen.refreshImages(this.resourceContainer);
             for (ReloadedTexture lv : list) {
                 lv.texture.reload(lv.newContents.join());
@@ -157,14 +155,6 @@ AutoCloseable {
     }
 
     public void dumpDynamicTextures(Path path) {
-        if (!RenderSystem.isOnRenderThread()) {
-            RenderSystem.recordRenderCall(() -> this.dumpDynamicTexturesInternal(path));
-        } else {
-            this.dumpDynamicTexturesInternal(path);
-        }
-    }
-
-    private void dumpDynamicTexturesInternal(Path path) {
         try {
             Files.createDirectories(path, new FileAttribute[0]);
         } catch (IOException iOException) {

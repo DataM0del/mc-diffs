@@ -148,7 +148,7 @@ extends RealmsScreen {
     private static final int field_46671 = 20;
     private static final int field_46215 = 216;
     private static final int field_46216 = 36;
-    private static final boolean gameOnSnapshot;
+    private static final boolean GAME_ON_SNAPSHOT;
     private static boolean showingSnapshotRealms;
     private final CompletableFuture<RealmsAvailability.Info> availabilityInfo = RealmsAvailability.check();
     @Nullable
@@ -231,7 +231,7 @@ extends RealmsScreen {
     }
 
     public static boolean isSnapshotRealmsEligible() {
-        return gameOnSnapshot && showingSnapshotRealms;
+        return GAME_ON_SNAPSHOT && showingSnapshotRealms;
     }
 
     @Override
@@ -564,8 +564,8 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         if (RealmsMainScreen.isSnapshotRealmsEligible()) {
             context.drawTextWithShadow(this.textRenderer, "Minecraft " + SharedConstants.getGameVersion().getName(), 2, this.height - 10, Colors.WHITE);
         }
@@ -656,7 +656,7 @@ extends RealmsScreen {
         if (hardcore) {
             return Text.translatable("gameMode.hardcore").withColor(Colors.RED);
         }
-        return GameMode.byId(id).getTranslatableName();
+        return GameMode.byIndex(id).getTranslatableName();
     }
 
     static boolean isSelfOwnedServer(RealmsServer server) {
@@ -677,7 +677,7 @@ extends RealmsScreen {
     }
 
     static {
-        showingSnapshotRealms = gameOnSnapshot = !SharedConstants.getGameVersion().isStable();
+        showingSnapshotRealms = GAME_ON_SNAPSHOT = !SharedConstants.getGameVersion().isStable();
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -762,8 +762,8 @@ extends RealmsScreen {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.renderWidget(context, mouseX, mouseY, delta);
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+            super.renderWidget(context, mouseX, mouseY, deltaTicks);
             if (this.active && this.notificationCount != 0) {
                 this.render(context);
             }
@@ -808,7 +808,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             if (this.server.state == RealmsServer.State.UNINITIALIZED) {
                 context.drawGuiTexture(RenderLayer::getGuiTextured, NEW_REALM_ICON_TEXTURE, x - 5, y + entryHeight / 2 - 10, 40, 20);
                 int p = y + entryHeight / 2 - ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight / 2;
@@ -1056,7 +1056,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             int p = this.getNameX(x);
             int q = this.getNameY(y);
             RealmsUtil.drawPlayerHead(context, x, y, 32, this.server.ownerUUID);
@@ -1096,7 +1096,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             context.drawGuiTexture(RenderLayer::getGuiTextured, NEW_REALM_ICON_TEXTURE, x - 5, y + entryHeight / 2 - 10, 40, 20);
             int p = y + entryHeight / 2 - ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight / 2;
             context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, START_TEXT, x + 40 - 2, p - 5, 0x7FFF7F);
@@ -1154,9 +1154,9 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             this.button.setPosition(RealmsMainScreen.this.width / 2 - 75, y + 4);
-            this.button.render(context, mouseX, mouseY, tickDelta);
+            this.button.render(context, mouseX, mouseY, tickProgress);
         }
 
         @Override
@@ -1178,7 +1178,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
         }
 
         @Override
@@ -1239,16 +1239,16 @@ extends RealmsScreen {
         }
 
         @Override
-        public void drawBorder(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
-            super.drawBorder(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, tickDelta);
+        public void drawBorder(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
+            super.drawBorder(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, tickProgress);
             context.drawBorder(x - 2, y - 2, entryWidth, 36 * this.lines - 2, -12303292);
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             this.grid.setPosition(x, y);
             this.setWidth(entryWidth - 4);
-            this.gridChildren.forEach(child -> child.render(context, mouseX, mouseY, tickDelta));
+            this.gridChildren.forEach(child -> child.render(context, mouseX, mouseY, tickProgress));
         }
 
         @Override

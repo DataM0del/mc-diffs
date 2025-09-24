@@ -43,13 +43,13 @@ extends AgeableMobEntityRenderer<RabbitEntity, RabbitEntityRenderState, RabbitEn
         }
         return switch (arg.type) {
             default -> throw new MatchException(null, null);
-            case RabbitEntity.RabbitType.BROWN -> BROWN_TEXTURE;
-            case RabbitEntity.RabbitType.WHITE -> WHITE_TEXTURE;
-            case RabbitEntity.RabbitType.BLACK -> BLACK_TEXTURE;
-            case RabbitEntity.RabbitType.GOLD -> GOLD_TEXTURE;
-            case RabbitEntity.RabbitType.SALT -> SALT_TEXTURE;
-            case RabbitEntity.RabbitType.WHITE_SPLOTCHED -> WHITE_SPLOTCHED_TEXTURE;
-            case RabbitEntity.RabbitType.EVIL -> CAERBANNOG_TEXTURE;
+            case RabbitEntity.Variant.BROWN -> BROWN_TEXTURE;
+            case RabbitEntity.Variant.WHITE -> WHITE_TEXTURE;
+            case RabbitEntity.Variant.BLACK -> BLACK_TEXTURE;
+            case RabbitEntity.Variant.GOLD -> GOLD_TEXTURE;
+            case RabbitEntity.Variant.SALT -> SALT_TEXTURE;
+            case RabbitEntity.Variant.WHITE_SPLOTCHED -> WHITE_SPLOTCHED_TEXTURE;
+            case RabbitEntity.Variant.EVIL -> CAERBANNOG_TEXTURE;
         };
     }
 

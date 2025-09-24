@@ -4,10 +4,8 @@
 package net.minecraft.entity.mob;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.Iterables;
 import com.google.common.collect.Maps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +24,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentDropChances;
 import net.minecraft.entity.EquipmentHolder;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.EquipmentTable;
@@ -59,6 +58,8 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import net.minecraft.fluid.Fluid;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.SingleStackInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -70,10 +71,9 @@ import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtFloat;
-import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.DebugInfoSender;
@@ -83,7 +83,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -117,11 +116,12 @@ Targeter {
     public static final float DEFAULT_CAN_PICKUP_LOOT_CHANCE = 0.55f;
     public static final float BASE_ENCHANTED_ARMOR_CHANCE = 0.5f;
     public static final float BASE_ENCHANTED_MAIN_HAND_EQUIPMENT_CHANCE = 0.25f;
-    public static final float DEFAULT_DROP_CHANCE = 0.085f;
-    public static final float field_52220 = 1.0f;
-    public static final int field_38932 = 2;
     public static final int field_35039 = 2;
     private static final double ATTACK_RANGE = Math.sqrt(2.04f) - (double)0.6f;
+    private static final boolean DEFAULT_CAN_PICK_UP_LOOT = false;
+    private static final boolean DEFAULT_PERSISTENCE_REQUIRED = false;
+    private static final boolean DEFAULT_LEFT_HANDED = false;
+    private static final boolean DEFAULT_NO_AI = false;
     protected static final Identifier RANDOM_SPAWN_BONUS_MODIFIER_ID = Identifier.ofVanilla("random_spawn_bonus");
     public int ambientSoundChance;
     protected int experiencePoints;
@@ -135,14 +135,9 @@ Targeter {
     @Nullable
     private LivingEntity target;
     private final MobVisibilityCache visibilityCache;
-    private final DefaultedList<ItemStack> handItems = DefaultedList.ofSize(2, ItemStack.EMPTY);
-    protected final float[] handDropChances = new float[2];
-    private final DefaultedList<ItemStack> armorItems = DefaultedList.ofSize(4, ItemStack.EMPTY);
-    protected final float[] armorDropChances = new float[4];
-    private ItemStack bodyArmor = ItemStack.EMPTY;
-    protected float bodyArmorDropChance;
-    private boolean canPickUpLoot;
-    private boolean persistent;
+    private EquipmentDropChances equipmentDropChances = EquipmentDropChances.DEFAULT;
+    private boolean canPickUpLoot = false;
+    private boolean persistent = false;
     private final Map<PathNodeType, Float> pathfindingPenalties = Maps.newEnumMap(PathNodeType.class);
     private Optional<RegistryKey<LootTable>> lootTable = Optional.empty();
     private long lootTableSeed;
@@ -161,9 +156,6 @@ Targeter {
         this.bodyControl = this.createBodyControl();
         this.navigation = this.createNavigation(arg2);
         this.visibilityCache = new MobVisibilityCache(this);
-        Arrays.fill(this.armorDropChances, 0.085f);
-        Arrays.fill(this.handDropChances, 0.085f);
-        this.bodyArmorDropChance = 0.085f;
         if (arg2 instanceof ServerWorld) {
             this.initGoals();
         }
@@ -319,17 +311,10 @@ Targeter {
     @Override
     protected int getExperienceToDrop(ServerWorld world) {
         if (this.experiencePoints > 0) {
-            int j;
             int i = this.experiencePoints;
-            for (j = 0; j < this.armorItems.size(); ++j) {
-                if (this.armorItems.get(j).isEmpty() || !(this.armorDropChances[j] <= 1.0f)) continue;
-                i += 1 + this.random.nextInt(3);
-            }
-            for (j = 0; j < this.handItems.size(); ++j) {
-                if (this.handItems.get(j).isEmpty() || !(this.handDropChances[j] <= 1.0f)) continue;
-                i += 1 + this.random.nextInt(3);
-            }
-            if (!this.bodyArmor.isEmpty() && this.bodyArmorDropChance <= 1.0f) {
+            for (EquipmentSlot lv : EquipmentSlot.VALUES) {
+                ItemStack lv2;
+                if (!lv.increasesDroppedExperience() || (lv2 = this.getEquippedStack(lv)).isEmpty() || !(this.equipmentDropChances.get(lv) <= 1.0f)) continue;
                 i += 1 + this.random.nextInt(3);
             }
             return i;
@@ -371,9 +356,8 @@ Targeter {
     }
 
     @Override
-    protected float turnHead(float bodyRotation, float headRotation) {
+    protected void turnHead(float bodyRotation) {
         this.bodyControl.tick();
-        return headRotation;
     }
 
     @Nullable
@@ -386,43 +370,13 @@ Targeter {
         super.writeCustomDataToNbt(nbt);
         nbt.putBoolean("CanPickUpLoot", this.canPickUpLoot());
         nbt.putBoolean("PersistenceRequired", this.persistent);
-        NbtList lv = new NbtList();
-        for (ItemStack itemStack : this.armorItems) {
-            if (!itemStack.isEmpty()) {
-                lv.add(itemStack.toNbt(this.getRegistryManager()));
-                continue;
-            }
-            lv.add(new NbtCompound());
-        }
-        nbt.put("ArmorItems", lv);
-        NbtList lv3 = new NbtList();
-        for (float f : this.armorDropChances) {
-            lv3.add(NbtFloat.of(f));
-        }
-        nbt.put("ArmorDropChances", lv3);
-        NbtList nbtList = new NbtList();
-        for (ItemStack lv5 : this.handItems) {
-            if (!lv5.isEmpty()) {
-                nbtList.add(lv5.toNbt(this.getRegistryManager()));
-                continue;
-            }
-            nbtList.add(new NbtCompound());
-        }
-        nbt.put("HandItems", nbtList);
-        NbtList lv6 = new NbtList();
-        for (float g : this.handDropChances) {
-            lv6.add(NbtFloat.of(g));
-        }
-        nbt.put("HandDropChances", lv6);
-        if (!this.bodyArmor.isEmpty()) {
-            nbt.put("body_armor_item", this.bodyArmor.toNbt(this.getRegistryManager()));
-            nbt.putFloat("body_armor_drop_chance", this.bodyArmorDropChance);
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        if (!this.equipmentDropChances.equals(EquipmentDropChances.DEFAULT)) {
+            nbt.put("drop_chances", EquipmentDropChances.CODEC, lv, this.equipmentDropChances);
         }
         this.writeLeashDataToNbt(nbt, this.leashData);
         nbt.putBoolean("LeftHanded", this.isLeftHanded());
-        if (this.lootTable.isPresent()) {
-            nbt.putString("DeathLootTable", this.lootTable.get().getValue().toString());
-        }
+        this.lootTable.ifPresent(arg2 -> nbt.put("DeathLootTable", LootTable.TABLE_KEY, arg2));
         if (this.lootTableSeed != 0L) {
             nbt.putLong("DeathLootTableSeed", this.lootTableSeed);
         }
@@ -433,57 +387,16 @@ Targeter {
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        NbtCompound lv2;
-        int i;
-        NbtList lv;
         super.readCustomDataFromNbt(nbt);
-        this.setCanPickUpLoot(nbt.getBoolean("CanPickUpLoot"));
-        this.persistent = nbt.getBoolean("PersistenceRequired");
-        if (nbt.contains("ArmorItems", NbtElement.LIST_TYPE)) {
-            lv = nbt.getList("ArmorItems", NbtElement.COMPOUND_TYPE);
-            for (i = 0; i < this.armorItems.size(); ++i) {
-                lv2 = lv.getCompound(i);
-                this.armorItems.set(i, ItemStack.fromNbtOrEmpty(this.getRegistryManager(), lv2));
-            }
-        } else {
-            this.armorItems.replaceAll(stack -> ItemStack.EMPTY);
-        }
-        if (nbt.contains("ArmorDropChances", NbtElement.LIST_TYPE)) {
-            lv = nbt.getList("ArmorDropChances", NbtElement.FLOAT_TYPE);
-            for (i = 0; i < lv.size(); ++i) {
-                this.armorDropChances[i] = lv.getFloat(i);
-            }
-        } else {
-            Arrays.fill(this.armorDropChances, 0.0f);
-        }
-        if (nbt.contains("HandItems", NbtElement.LIST_TYPE)) {
-            lv = nbt.getList("HandItems", NbtElement.COMPOUND_TYPE);
-            for (i = 0; i < this.handItems.size(); ++i) {
-                lv2 = lv.getCompound(i);
-                this.handItems.set(i, ItemStack.fromNbtOrEmpty(this.getRegistryManager(), lv2));
-            }
-        } else {
-            this.handItems.replaceAll(stack -> ItemStack.EMPTY);
-        }
-        if (nbt.contains("HandDropChances", NbtElement.LIST_TYPE)) {
-            lv = nbt.getList("HandDropChances", NbtElement.FLOAT_TYPE);
-            for (i = 0; i < lv.size(); ++i) {
-                this.handDropChances[i] = lv.getFloat(i);
-            }
-        } else {
-            Arrays.fill(this.handDropChances, 0.0f);
-        }
-        if (nbt.contains("body_armor_item", NbtElement.COMPOUND_TYPE)) {
-            this.bodyArmor = ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("body_armor_item")).orElse(ItemStack.EMPTY);
-            this.bodyArmorDropChance = nbt.getFloat("body_armor_drop_chance");
-        } else {
-            this.bodyArmor = ItemStack.EMPTY;
-        }
+        this.setCanPickUpLoot(nbt.getBoolean("CanPickUpLoot", false));
+        this.persistent = nbt.getBoolean("PersistenceRequired", false);
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.equipmentDropChances = nbt.get("drop_chances", EquipmentDropChances.CODEC, lv).orElse(EquipmentDropChances.DEFAULT);
         this.readLeashDataFromNbt(nbt);
-        this.setLeftHanded(nbt.getBoolean("LeftHanded"));
-        this.lootTable = nbt.contains("DeathLootTable", NbtElement.STRING_TYPE) ? Optional.of(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of(nbt.getString("DeathLootTable")))) : Optional.empty();
-        this.lootTableSeed = nbt.getLong("DeathLootTableSeed");
-        this.setAiDisabled(nbt.getBoolean("NoAI"));
+        this.setLeftHanded(nbt.getBoolean("LeftHanded", false));
+        this.lootTable = nbt.get("DeathLootTable", LootTable.TABLE_KEY);
+        this.lootTableSeed = nbt.getLong("DeathLootTableSeed", 0L);
+        this.setAiDisabled(nbt.getBoolean("NoAI", false));
     }
 
     @Override
@@ -569,6 +482,9 @@ Targeter {
 
     public ItemStack tryEquip(ServerWorld world, ItemStack stack) {
         EquipmentSlot lv = this.getPreferredEquipmentSlot(stack);
+        if (!this.canEquip(stack, lv)) {
+            return ItemStack.EMPTY;
+        }
         ItemStack lv2 = this.getEquippedStack(lv);
         boolean bl = this.prefersNewEquipment(stack, lv2, lv);
         if (lv.isArmorSlot() && !bl) {
@@ -577,7 +493,7 @@ Targeter {
             bl = lv2.isEmpty();
         }
         if (bl && this.canPickupItem(stack)) {
-            double d = this.getDropChance(lv);
+            double d = this.equipmentDropChances.get(lv);
             if (!lv2.isEmpty() && (double)Math.max(this.random.nextFloat() - 0.1f, 0.0f) < d) {
                 this.dropStack(world, lv2);
             }
@@ -590,24 +506,12 @@ Targeter {
 
     protected void equipLootStack(EquipmentSlot slot, ItemStack stack) {
         this.equipStack(slot, stack);
-        this.updateDropChances(slot);
+        this.setDropGuaranteed(slot);
         this.persistent = true;
     }
 
-    public void updateDropChances(EquipmentSlot slot) {
-        switch (slot.getType()) {
-            case HAND: {
-                this.handDropChances[slot.getEntitySlotId()] = 2.0f;
-                break;
-            }
-            case HUMANOID_ARMOR: {
-                this.armorDropChances[slot.getEntitySlotId()] = 2.0f;
-                break;
-            }
-            case ANIMAL_ARMOR: {
-                this.bodyArmorDropChance = 2.0f;
-            }
-        }
+    public void setDropGuaranteed(EquipmentSlot slot) {
+        this.equipmentDropChances = this.equipmentDropChances.withGuaranteed(slot);
     }
 
     protected boolean prefersNewEquipment(ItemStack newStack, ItemStack currentStack, EquipmentSlot slot) {
@@ -861,69 +765,48 @@ Targeter {
         return this.getSafeFallDistance(i);
     }
 
-    @Override
-    public Iterable<ItemStack> getHandItems() {
-        return this.handItems;
-    }
-
-    @Override
-    public Iterable<ItemStack> getArmorItems() {
-        return this.armorItems;
-    }
-
     public ItemStack getBodyArmor() {
-        return this.bodyArmor;
+        return this.getEquippedStack(EquipmentSlot.BODY);
     }
 
-    @Override
-    public boolean canUseSlot(EquipmentSlot slot) {
-        return slot != EquipmentSlot.BODY;
+    public boolean hasSaddleEquipped() {
+        return this.hasStackEquipped(EquipmentSlot.SADDLE);
     }
 
     public boolean isWearingBodyArmor() {
-        return !this.getEquippedStack(EquipmentSlot.BODY).isEmpty();
+        return this.hasStackEquipped(EquipmentSlot.BODY);
     }
 
     public void equipBodyArmor(ItemStack stack) {
         this.equipLootStack(EquipmentSlot.BODY, stack);
     }
 
-    @Override
-    public Iterable<ItemStack> getAllArmorItems() {
-        if (this.bodyArmor.isEmpty()) {
-            return this.armorItems;
-        }
-        return Iterables.concat(this.armorItems, List.of(this.bodyArmor));
-    }
+    public Inventory createEquipmentInventory(final EquipmentSlot slot) {
+        return new SingleStackInventory(){
 
-    @Override
-    public ItemStack getEquippedStack(EquipmentSlot slot) {
-        return switch (slot.getType()) {
-            default -> throw new MatchException(null, null);
-            case EquipmentSlot.Type.HAND -> this.handItems.get(slot.getEntitySlotId());
-            case EquipmentSlot.Type.HUMANOID_ARMOR -> this.armorItems.get(slot.getEntitySlotId());
-            case EquipmentSlot.Type.ANIMAL_ARMOR -> this.bodyArmor;
+            @Override
+            public ItemStack getStack() {
+                return MobEntity.this.getEquippedStack(slot);
+            }
+
+            @Override
+            public void setStack(ItemStack stack) {
+                MobEntity.this.equipStack(slot, stack);
+                if (!stack.isEmpty()) {
+                    MobEntity.this.setDropGuaranteed(slot);
+                    MobEntity.this.setPersistent();
+                }
+            }
+
+            @Override
+            public void markDirty() {
+            }
+
+            @Override
+            public boolean canPlayerUse(PlayerEntity player) {
+                return player.getVehicle() == MobEntity.this || player.canInteractWithEntity(MobEntity.this, 4.0);
+            }
         };
-    }
-
-    @Override
-    public void equipStack(EquipmentSlot slot, ItemStack stack) {
-        this.processEquippedStack(stack);
-        switch (slot.getType()) {
-            case HAND: {
-                this.onEquipStack(slot, this.handItems.set(slot.getEntitySlotId(), stack), stack);
-                break;
-            }
-            case HUMANOID_ARMOR: {
-                this.onEquipStack(slot, this.armorItems.set(slot.getEntitySlotId(), stack), stack);
-                break;
-            }
-            case ANIMAL_ARMOR: {
-                ItemStack lv = this.bodyArmor;
-                this.bodyArmor = stack;
-                this.onEquipStack(slot, lv, stack);
-            }
-        }
     }
 
     @Override
@@ -931,9 +814,9 @@ Targeter {
         super.dropEquipment(world, source, causedByPlayer);
         for (EquipmentSlot lv : EquipmentSlot.VALUES) {
             ItemStack lv2 = this.getEquippedStack(lv);
-            float f = this.getDropChance(lv);
+            float f = this.equipmentDropChances.get(lv);
             if (f == 0.0f) continue;
-            boolean bl2 = f > 1.0f;
+            boolean bl2 = this.equipmentDropChances.dropsExactly(lv);
             Object object = source.getAttacker();
             if (object instanceof LivingEntity) {
                 LivingEntity lv3 = (LivingEntity)object;
@@ -952,20 +835,15 @@ Targeter {
         }
     }
 
-    protected float getDropChance(EquipmentSlot slot) {
-        return switch (slot.getType()) {
-            default -> throw new MatchException(null, null);
-            case EquipmentSlot.Type.HAND -> this.handDropChances[slot.getEntitySlotId()];
-            case EquipmentSlot.Type.HUMANOID_ARMOR -> this.armorDropChances[slot.getEntitySlotId()];
-            case EquipmentSlot.Type.ANIMAL_ARMOR -> this.bodyArmorDropChance;
-        };
+    public EquipmentDropChances getEquipmentDropChances() {
+        return this.equipmentDropChances;
     }
 
-    public void dropAllEquipment(ServerWorld world) {
-        this.dropEquipment(world, stack -> true);
+    public void dropAllForeignEquipment(ServerWorld world) {
+        this.dropForeignEquipment(world, stack -> true);
     }
 
-    public Set<EquipmentSlot> dropEquipment(ServerWorld world, Predicate<ItemStack> dropPredicate) {
+    public Set<EquipmentSlot> dropForeignEquipment(ServerWorld world, Predicate<ItemStack> dropPredicate) {
         HashSet<EquipmentSlot> set = new HashSet<EquipmentSlot>();
         for (EquipmentSlot lv : EquipmentSlot.VALUES) {
             ItemStack lv2 = this.getEquippedStack(lv);
@@ -974,8 +852,7 @@ Targeter {
                 set.add(lv);
                 continue;
             }
-            double d = this.getDropChance(lv);
-            if (!(d > 1.0)) continue;
+            if (!this.equipmentDropChances.dropsExactly(lv)) continue;
             this.equipStack(lv, ItemStack.EMPTY);
             this.dropStack(world, lv2);
         }
@@ -1139,19 +1016,7 @@ Targeter {
 
     @Override
     public void setEquipmentDropChance(EquipmentSlot slot, float dropChance) {
-        switch (slot.getType()) {
-            case HAND: {
-                this.handDropChances[slot.getEntitySlotId()] = dropChance;
-                break;
-            }
-            case HUMANOID_ARMOR: {
-                this.armorDropChances[slot.getEntitySlotId()] = dropChance;
-                break;
-            }
-            case ANIMAL_ARMOR: {
-                this.bodyArmorDropChance = dropChance;
-            }
-        }
+        this.equipmentDropChances = this.equipmentDropChances.withChance(slot, dropChance);
     }
 
     @Override
@@ -1323,6 +1188,11 @@ Targeter {
         return super.canMoveVoluntarily() && !this.isAiDisabled();
     }
 
+    @Override
+    public boolean canActVoluntarily() {
+        return super.canActVoluntarily() && !this.isAiDisabled();
+    }
+
     public void setAiDisabled(boolean aiDisabled) {
         byte b = this.dataTracker.get(MOB_FLAGS);
         this.dataTracker.set(MOB_FLAGS, aiDisabled ? (byte)(b | 1) : (byte)(b & 0xFFFFFFFE));
@@ -1384,7 +1254,7 @@ Targeter {
         f = EnchantmentHelper.getDamage(world, lv, target, lv2, f);
         if (bl = target.damage(world, lv2, f += lv.getItem().getBonusAttackDamage(target, f, lv2))) {
             LivingEntity lv3;
-            float g = this.getKnockbackAgainst(target, lv2);
+            float g = this.getAttackKnockbackAgainst(target, lv2);
             if (g > 0.0f && target instanceof LivingEntity) {
                 lv3 = (LivingEntity)target;
                 lv3.takeKnockback(g * 0.5f, MathHelper.sin(this.getYaw() * ((float)Math.PI / 180)), -MathHelper.cos(this.getYaw() * ((float)Math.PI / 180)));
@@ -1409,7 +1279,7 @@ Targeter {
             boolean bl;
             float f = this.getBrightnessAtEyes();
             BlockPos lv = BlockPos.ofFloored(this.getX(), this.getEyeY(), this.getZ());
-            boolean bl2 = bl = this.isWet() || this.inPowderSnow || this.wasInPowderSnow;
+            boolean bl2 = bl = this.isTouchingWaterOrRain() || this.inPowderSnow || this.wasInPowderSnow;
             if (f > 0.5f && this.random.nextFloat() * 30.0f < (f - 0.4f) * 2.0f && !bl && this.getWorld().isSkyVisible(lv)) {
                 return true;
             }
@@ -1439,11 +1309,11 @@ Targeter {
     @Override
     protected void removeFromDimension() {
         super.removeFromDimension();
-        this.getEquippedItems().forEach(stack -> {
-            if (!stack.isEmpty()) {
-                stack.setCount(0);
-            }
-        });
+        for (EquipmentSlot lv : EquipmentSlot.VALUES) {
+            ItemStack lv2 = this.getEquippedStack(lv);
+            if (lv2.isEmpty()) continue;
+            lv2.setCount(0);
+        }
     }
 
     @Override
@@ -1462,16 +1332,6 @@ Targeter {
         if (attribute.matches(EntityAttributes.FOLLOW_RANGE) || attribute.matches(EntityAttributes.TEMPT_RANGE)) {
             this.getNavigation().updateRange();
         }
-    }
-
-    @VisibleForTesting
-    public float[] getHandDropChances() {
-        return this.handDropChances;
-    }
-
-    @VisibleForTesting
-    public float[] getArmorDropChances() {
-        return this.armorDropChances;
     }
 }
 

@@ -3,6 +3,7 @@
  */
 package net.minecraft.block.entity;
 
+import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -10,13 +11,13 @@ import net.minecraft.block.CampfireBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.particle.ParticleTypes;
@@ -101,7 +102,7 @@ implements Clearable {
             double e = (double)pos.getY() + 0.5;
             double g = (double)pos.getZ() + 0.5 - (double)((float)lv2.getOffsetZ() * 0.3125f) + (double)((float)lv2.rotateYClockwise().getOffsetZ() * 0.3125f);
             for (int k = 0; k < 4; ++k) {
-                world.addParticle(ParticleTypes.SMOKE, d, e, g, 0.0, 5.0E-4, 0.0);
+                world.addParticleClient(ParticleTypes.SMOKE, d, e, g, 0.0, 5.0E-4, 0.0);
             }
         }
     }
@@ -112,18 +113,11 @@ implements Clearable {
 
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        int[] is;
         super.readNbt(nbt, registries);
         this.itemsBeingCooked.clear();
         Inventories.readNbt(nbt, this.itemsBeingCooked, registries);
-        if (nbt.contains("CookingTimes", NbtElement.INT_ARRAY_TYPE)) {
-            is = nbt.getIntArray("CookingTimes");
-            System.arraycopy(is, 0, this.cookingTimes, 0, Math.min(this.cookingTotalTimes.length, is.length));
-        }
-        if (nbt.contains("CookingTotalTimes", NbtElement.INT_ARRAY_TYPE)) {
-            is = nbt.getIntArray("CookingTotalTimes");
-            System.arraycopy(is, 0, this.cookingTotalTimes, 0, Math.min(this.cookingTotalTimes.length, is.length));
-        }
+        nbt.getIntArray("CookingTimes").ifPresentOrElse(is -> System.arraycopy(is, 0, this.cookingTimes, 0, Math.min(this.cookingTotalTimes.length, ((int[])is).length)), () -> Arrays.fill(this.cookingTimes, 0));
+        nbt.getIntArray("CookingTotalTimes").ifPresentOrElse(is -> System.arraycopy(is, 0, this.cookingTotalTimes, 0, Math.min(this.cookingTotalTimes.length, ((int[])is).length)), () -> Arrays.fill(this.cookingTotalTimes, 0));
     }
 
     @Override
@@ -173,14 +167,15 @@ implements Clearable {
         this.itemsBeingCooked.clear();
     }
 
-    public void spawnItemsBeingCooked() {
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
         if (this.world != null) {
-            this.updateListeners();
+            ItemScatterer.spawn(this.world, pos, this.getItemsBeingCooked());
         }
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         components.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).copyTo(this.getItemsBeingCooked());
     }

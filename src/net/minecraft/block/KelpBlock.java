@@ -10,7 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.FluidFillable;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
@@ -28,8 +28,8 @@ public class KelpBlock
 extends AbstractPlantStemBlock
 implements FluidFillable {
     public static final MapCodec<KelpBlock> CODEC = KelpBlock.createCodec(KelpBlock::new);
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 9.0, 16.0);
     private static final double GROWTH_CHANCE = 0.14;
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 9.0);
 
     public MapCodec<KelpBlock> getCodec() {
         return CODEC;
@@ -55,7 +55,7 @@ implements FluidFillable {
     }
 
     @Override
-    public boolean canFillWithFluid(@Nullable PlayerEntity player, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canFillWithFluid(@Nullable LivingEntity filler, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
         return false;
     }
 

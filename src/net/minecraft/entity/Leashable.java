@@ -4,16 +4,18 @@
 package net.minecraft.entity;
 
 import com.mojang.datafixers.util.Either;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.LeashKnotEntity;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.network.packet.s2c.play.EntityAttachS2CPacket;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
@@ -51,45 +53,15 @@ public interface Leashable {
     }
 
     default public void readLeashDataFromNbt(NbtCompound nbt) {
-        LeashData lv = Leashable.readLeashData(nbt);
+        LeashData lv = nbt.get(LEASH_NBT_KEY, LeashData.CODEC).orElse(null);
         if (this.getLeashData() != null && lv == null) {
             this.detachLeashWithoutDrop();
         }
         this.setLeashData(lv);
     }
 
-    @Nullable
-    private static LeashData readLeashData(NbtCompound nbt) {
-        Either either;
-        if (nbt.contains(LEASH_NBT_KEY, NbtElement.COMPOUND_TYPE)) {
-            return new LeashData(Either.left(nbt.getCompound(LEASH_NBT_KEY).getUuid("UUID")));
-        }
-        if (nbt.contains(LEASH_NBT_KEY, NbtElement.INT_ARRAY_TYPE) && (either = (Either)NbtHelper.toBlockPos(nbt, LEASH_NBT_KEY).map(Either::right).orElse(null)) != null) {
-            return new LeashData(either);
-        }
-        return null;
-    }
-
     default public void writeLeashDataToNbt(NbtCompound nbt, @Nullable LeashData leashData) {
-        if (leashData == null) {
-            return;
-        }
-        Either<UUID, BlockPos> either = leashData.unresolvedLeashData;
-        Entity entity = leashData.leashHolder;
-        if (entity instanceof LeashKnotEntity) {
-            LeashKnotEntity lv = (LeashKnotEntity)entity;
-            either = Either.right(lv.getAttachedBlockPos());
-        } else if (leashData.leashHolder != null) {
-            either = Either.left(leashData.leashHolder.getUuid());
-        }
-        if (either == null) {
-            return;
-        }
-        nbt.put(LEASH_NBT_KEY, either.map(uuid -> {
-            NbtCompound lv = new NbtCompound();
-            lv.putUuid("UUID", (UUID)uuid);
-            return lv;
-        }, NbtHelper::fromBlockPos));
+        nbt.putNullable(LEASH_NBT_KEY, LeashData.CODEC, leashData);
     }
 
     private static <E extends Entity> void resolveLeashData(E entity, LeashData leashData) {
@@ -240,13 +212,24 @@ public interface Leashable {
     }
 
     public static final class LeashData {
+        public static final Codec<LeashData> CODEC = Codec.xor(((MapCodec)Uuids.INT_STREAM_CODEC.fieldOf("UUID")).codec(), BlockPos.CODEC).xmap(LeashData::new, data -> {
+            Entity lv = data.leashHolder;
+            if (lv instanceof LeashKnotEntity) {
+                LeashKnotEntity lv2 = (LeashKnotEntity)lv;
+                return Either.right(lv2.getAttachedBlockPos());
+            }
+            if (data.leashHolder != null) {
+                return Either.left(data.leashHolder.getUuid());
+            }
+            return Objects.requireNonNull(data.unresolvedLeashData, "Invalid LeashData had no attachment");
+        });
         int unresolvedLeashHolderId;
         @Nullable
         public Entity leashHolder;
         @Nullable
         public Either<UUID, BlockPos> unresolvedLeashData;
 
-        LeashData(Either<UUID, BlockPos> unresolvedLeashData) {
+        private LeashData(Either<UUID, BlockPos> unresolvedLeashData) {
             this.unresolvedLeashData = unresolvedLeashData;
         }
 

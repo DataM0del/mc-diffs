@@ -55,7 +55,7 @@ extends Feature<HugeFungusFeatureConfig> {
             }
         }
         boolean bl = !lv5.planted && lv3.nextFloat() < 0.06f;
-        lv.setBlockState(lv2, Blocks.AIR.getDefaultState(), Block.NO_REDRAW);
+        lv.setBlockState(lv2, Blocks.AIR.getDefaultState(), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         this.generateStem(lv, lv3, lv5, lv7, i, bl);
         this.generateHat(lv, lv3, lv5, lv7, i, bl);
         return true;

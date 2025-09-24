@@ -37,6 +37,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.pattern.CachedBlockPosition;
+import net.minecraft.command.ArgumentGetter;
 import net.minecraft.command.CommandFunctionAction;
 import net.minecraft.command.CommandRegistryAccess;
 import net.minecraft.command.CommandSource;
@@ -498,7 +499,7 @@ public class ExecuteCommand {
     /*
      * Exception decompiling
      */
-    public static <T extends AbstractServerCommandSource<T>> void enqueueExecutions(T baseSource, List<T> sources, Function<T, T> functionSourceGetter, IntPredicate predicate, ContextChain<T> contextChain, @Nullable NbtCompound args, ExecutionControl<T> control, FunctionNamesGetter<T, Collection<CommandFunction<T>>> functionNamesGetter, ExecutionFlags flags) {
+    public static <T extends AbstractServerCommandSource<T>> void enqueueExecutions(T baseSource, List<T> sources, Function<T, T> functionSourceGetter, IntPredicate predicate, ContextChain<T> contextChain, @Nullable NbtCompound args, ExecutionControl<T> control, ArgumentGetter<CommandContext<T>, Collection<CommandFunction<T>>> functionNamesGetter, ExecutionFlags flags) {
         /*
          * This method has failed to decompile.  When submitting a bug report, please provide this stack trace, and (if you hold appropriate legal rights) the relevant class file.
          * 
@@ -561,11 +562,6 @@ public class ExecuteCommand {
     @FunctionalInterface
     static interface ScoreComparisonPredicate {
         public boolean test(int var1, int var2);
-    }
-
-    @FunctionalInterface
-    public static interface FunctionNamesGetter<T, R> {
-        public R get(CommandContext<T> var1) throws CommandSyntaxException;
     }
 }
 

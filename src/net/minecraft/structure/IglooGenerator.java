@@ -60,7 +60,7 @@ public class IglooGenerator {
         }
 
         public Piece(StructureTemplateManager manager, NbtCompound nbt) {
-            super(StructurePieceType.IGLOO, nbt, manager, identifier -> Piece.createPlacementData(BlockRotation.valueOf(nbt.getString("Rot")), identifier));
+            super(StructurePieceType.IGLOO, nbt, manager, identifier -> Piece.createPlacementData(nbt.get("Rot", BlockRotation.ENUM_NAME_CODEC).orElseThrow(), identifier));
         }
 
         private static StructurePlacementData createPlacementData(BlockRotation rotation, Identifier identifier) {
@@ -74,7 +74,7 @@ public class IglooGenerator {
         @Override
         protected void writeNbt(StructureContext context, NbtCompound nbt) {
             super.writeNbt(context, nbt);
-            nbt.putString("Rot", this.placementData.getRotation().name());
+            nbt.put("Rot", BlockRotation.ENUM_NAME_CODEC, this.placementData.getRotation());
         }
 
         @Override

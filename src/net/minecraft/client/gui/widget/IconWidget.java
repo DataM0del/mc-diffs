@@ -69,7 +69,7 @@ extends ClickableWidget {
         }
 
         @Override
-        protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+        protected void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
             context.drawTexture(RenderLayer::getGuiTextured, this.texture, this.getX(), this.getY(), 0.0f, 0.0f, this.getWidth(), this.getHeight(), this.textureWidth, this.textureHeight);
         }
     }
@@ -85,7 +85,7 @@ extends ClickableWidget {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
             context.drawGuiTexture(RenderLayer::getGuiTextured, this.texture, this.getX(), this.getY(), this.getWidth(), this.getHeight());
         }
     }

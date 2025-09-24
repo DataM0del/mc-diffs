@@ -25,7 +25,7 @@ public enum CubeFace {
     private final Corner[] corners;
 
     public static CubeFace getFace(Direction direction) {
-        return DIRECTION_LOOKUP[direction.getId()];
+        return DIRECTION_LOOKUP[direction.getIndex()];
     }
 
     private CubeFace(Corner ... corners) {
@@ -62,12 +62,12 @@ public enum CubeFace {
 
     @Environment(value=EnvType.CLIENT)
     public static final class DirectionIds {
-        public static final int SOUTH = Direction.SOUTH.getId();
-        public static final int UP = Direction.UP.getId();
-        public static final int EAST = Direction.EAST.getId();
-        public static final int NORTH = Direction.NORTH.getId();
-        public static final int DOWN = Direction.DOWN.getId();
-        public static final int WEST = Direction.WEST.getId();
+        public static final int SOUTH = Direction.SOUTH.getIndex();
+        public static final int UP = Direction.UP.getIndex();
+        public static final int EAST = Direction.EAST.getIndex();
+        public static final int NORTH = Direction.NORTH.getIndex();
+        public static final int DOWN = Direction.DOWN.getIndex();
+        public static final int WEST = Direction.WEST.getIndex();
     }
 }
 

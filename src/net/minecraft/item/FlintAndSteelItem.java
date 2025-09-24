@@ -38,7 +38,7 @@ extends Item {
         World lv2 = context.getWorld();
         BlockState lv4 = lv2.getBlockState(lv3 = context.getBlockPos());
         if (CampfireBlock.canBeLit(lv4) || CandleBlock.canBeLit(lv4) || CandleCakeBlock.canBeLit(lv4)) {
-            lv2.playSound(lv, lv3, SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1.0f, lv2.getRandom().nextFloat() * 0.4f + 0.8f);
+            lv2.playSound((Entity)lv, lv3, SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1.0f, lv2.getRandom().nextFloat() * 0.4f + 0.8f);
             lv2.setBlockState(lv3, (BlockState)lv4.with(Properties.LIT, true), Block.NOTIFY_ALL_AND_REDRAW);
             lv2.emitGameEvent((Entity)lv, GameEvent.BLOCK_CHANGE, lv3);
             if (lv != null) {
@@ -48,7 +48,7 @@ extends Item {
         }
         BlockPos lv5 = lv3.offset(context.getSide());
         if (AbstractFireBlock.canPlaceAt(lv2, lv5, context.getHorizontalPlayerFacing())) {
-            lv2.playSound(lv, lv5, SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1.0f, lv2.getRandom().nextFloat() * 0.4f + 0.8f);
+            lv2.playSound((Entity)lv, lv5, SoundEvents.ITEM_FLINTANDSTEEL_USE, SoundCategory.BLOCKS, 1.0f, lv2.getRandom().nextFloat() * 0.4f + 0.8f);
             BlockState lv6 = AbstractFireBlock.getState(lv2, lv5);
             lv2.setBlockState(lv5, lv6, Block.NOTIFY_ALL_AND_REDRAW);
             lv2.emitGameEvent((Entity)lv, GameEvent.BLOCK_PLACE, lv3);

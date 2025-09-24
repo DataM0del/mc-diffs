@@ -56,7 +56,7 @@ public class RealmsWorldCreating {
                 client.setScreen(new RealmsGenericErrorScreen(Text.translatable("mco.create.world.failed"), realmsScreen));
                 return true;
             }
-            RealmsWorldOptions lv = RealmsWorldOptions.create(levelProperties.getLevelInfo(), SharedConstants.getGameVersion().getName());
+            RealmsWorldOptions lv = RealmsWorldOptions.create(levelProperties.getLevelInfo(), levelProperties.getLevelInfo().areCommandsAllowed(), SharedConstants.getGameVersion().getName());
             RealmsUploader lv2 = new RealmsUploader(path2, lv, client.getSession(), arg3.id, slotId, UploadProgressTracker.create());
             client.setScreenAndRender(new NoticeScreen(lv2::cancel, Text.translatable("mco.create.world.reset.title"), Text.empty(), ScreenTexts.CANCEL, false));
             if (creationTask != null) {

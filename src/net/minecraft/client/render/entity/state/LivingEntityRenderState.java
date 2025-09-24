@@ -22,11 +22,11 @@ import org.jetbrains.annotations.Nullable;
 public class LivingEntityRenderState
 extends EntityRenderState {
     public float bodyYaw;
-    public float yawDegrees;
+    public float relativeHeadYaw;
     public float pitch;
     public float deathTime;
-    public float limbFrequency;
-    public float limbAmplitudeMultiplier;
+    public float limbSwingAnimationProgress;
+    public float limbSwingAmplitude;
     public float baseScale = 1.0f;
     public float ageScale = 1.0f;
     public boolean flipUpsideDown;

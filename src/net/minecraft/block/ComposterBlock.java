@@ -55,13 +55,11 @@ implements InventoryProvider {
     public static final int MAX_LEVEL = 7;
     public static final IntProperty LEVEL = Properties.LEVEL_8;
     public static final Object2FloatMap<ItemConvertible> ITEM_TO_LEVEL_INCREASE_CHANCE = new Object2FloatOpenHashMap<ItemConvertible>();
-    private static final int field_31074 = 2;
-    private static final VoxelShape RAYCAST_SHAPE = VoxelShapes.fullCube();
-    private static final VoxelShape[] LEVEL_TO_COLLISION_SHAPE = Util.make(new VoxelShape[9], shapes -> {
-        for (int i = 0; i < 8; ++i) {
-            shapes[i] = VoxelShapes.combineAndSimplify(RAYCAST_SHAPE, Block.createCuboidShape(2.0, Math.max(2, 1 + i * 2), 2.0, 14.0, 16.0, 14.0), BooleanBiFunction.ONLY_FIRST);
-        }
-        shapes[8] = shapes[7];
+    private static final int field_55750 = 12;
+    private static final VoxelShape[] COLLISION_SHAPES_BY_LEVEL = Util.make(() -> {
+        VoxelShape[] lvs = Block.createShapeArray(8, level -> VoxelShapes.combineAndSimplify(VoxelShapes.fullCube(), Block.createColumnShape(12.0, Math.clamp((long)(1 + level * 2), 2, 16), 16.0), BooleanBiFunction.ONLY_FIRST));
+        lvs[8] = lvs[7];
+        return lvs;
     });
 
     public MapCodec<ComposterBlock> getCodec() {
@@ -108,11 +106,18 @@ implements InventoryProvider {
         ComposterBlock.registerCompostableItem(0.3f, Items.PALE_MOSS_CARPET);
         ComposterBlock.registerCompostableItem(0.3f, Items.PALE_HANGING_MOSS);
         ComposterBlock.registerCompostableItem(0.3f, Items.PINK_PETALS);
+        ComposterBlock.registerCompostableItem(0.3f, Items.WILDFLOWERS);
+        ComposterBlock.registerCompostableItem(0.3f, Items.LEAF_LITTER);
         ComposterBlock.registerCompostableItem(0.3f, Items.SMALL_DRIPLEAF);
         ComposterBlock.registerCompostableItem(0.3f, Items.HANGING_ROOTS);
         ComposterBlock.registerCompostableItem(0.3f, Items.MANGROVE_ROOTS);
         ComposterBlock.registerCompostableItem(0.3f, Items.TORCHFLOWER_SEEDS);
         ComposterBlock.registerCompostableItem(0.3f, Items.PITCHER_POD);
+        ComposterBlock.registerCompostableItem(0.3f, Items.FIREFLY_BUSH);
+        ComposterBlock.registerCompostableItem(0.3f, Items.BUSH);
+        ComposterBlock.registerCompostableItem(0.3f, Items.CACTUS_FLOWER);
+        ComposterBlock.registerCompostableItem(0.3f, Items.SHORT_DRY_GRASS);
+        ComposterBlock.registerCompostableItem(0.3f, Items.TALL_DRY_GRASS);
         ComposterBlock.registerCompostableItem(0.5f, Items.DRIED_KELP_BLOCK);
         ComposterBlock.registerCompostableItem(0.5f, Items.TALL_GRASS);
         ComposterBlock.registerCompostableItem(0.5f, Items.FLOWERING_AZALEA_LEAVES);
@@ -196,32 +201,33 @@ implements InventoryProvider {
 
     public static void playEffects(World world, BlockPos pos, boolean fill) {
         BlockState lv = world.getBlockState(pos);
-        world.playSoundAtBlockCenter(pos, fill ? SoundEvents.BLOCK_COMPOSTER_FILL_SUCCESS : SoundEvents.BLOCK_COMPOSTER_FILL, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
+        world.playSoundAtBlockCenterClient(pos, fill ? SoundEvents.BLOCK_COMPOSTER_FILL_SUCCESS : SoundEvents.BLOCK_COMPOSTER_FILL, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
         double d = lv.getOutlineShape(world, pos).getEndingCoord(Direction.Axis.Y, 0.5, 0.5) + 0.03125;
-        double e = 0.13125f;
-        double f = 0.7375f;
+        double e = 2.0;
+        double f = 0.1875;
+        double g = 0.625;
         Random lv2 = world.getRandom();
         for (int i = 0; i < 10; ++i) {
-            double g = lv2.nextGaussian() * 0.02;
             double h = lv2.nextGaussian() * 0.02;
             double j = lv2.nextGaussian() * 0.02;
-            world.addParticle(ParticleTypes.COMPOSTER, (double)pos.getX() + (double)0.13125f + (double)0.7375f * (double)lv2.nextFloat(), (double)pos.getY() + d + (double)lv2.nextFloat() * (1.0 - d), (double)pos.getZ() + (double)0.13125f + (double)0.7375f * (double)lv2.nextFloat(), g, h, j);
+            double k = lv2.nextGaussian() * 0.02;
+            world.addParticleClient(ParticleTypes.COMPOSTER, (double)pos.getX() + 0.1875 + 0.625 * (double)lv2.nextFloat(), (double)pos.getY() + d + (double)lv2.nextFloat() * (1.0 - d), (double)pos.getZ() + 0.1875 + 0.625 * (double)lv2.nextFloat(), h, j, k);
         }
     }
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return LEVEL_TO_COLLISION_SHAPE[state.get(LEVEL)];
+        return COLLISION_SHAPES_BY_LEVEL[state.get(LEVEL)];
     }
 
     @Override
     protected VoxelShape getRaycastShape(BlockState state, BlockView world, BlockPos pos) {
-        return RAYCAST_SHAPE;
+        return VoxelShapes.fullCube();
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return LEVEL_TO_COLLISION_SHAPE[0];
+        return COLLISION_SHAPES_BY_LEVEL[0];
     }
 
     @Override

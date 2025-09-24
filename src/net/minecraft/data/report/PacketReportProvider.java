@@ -12,10 +12,10 @@ import java.util.stream.Stream;
 import net.minecraft.data.DataOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.DataWriter;
-import net.minecraft.network.NetworkState;
 import net.minecraft.network.state.ConfigurationStates;
 import net.minecraft.network.state.HandshakeStates;
 import net.minecraft.network.state.LoginStates;
+import net.minecraft.network.state.NetworkState;
 import net.minecraft.network.state.PlayStateFactories;
 import net.minecraft.network.state.QueryStates;
 
@@ -35,7 +35,7 @@ implements DataProvider {
 
     private JsonElement toJson() {
         JsonObject jsonObject = new JsonObject();
-        Stream.of(HandshakeStates.C2S_FACTORY, QueryStates.S2C_FACTORY, QueryStates.C2S_FACTORY, LoginStates.S2C_FACTORY, LoginStates.C2S_FACTORY, ConfigurationStates.S2C_FACTORY, ConfigurationStates.C2S_FACTORY, PlayStateFactories.S2C, PlayStateFactories.C2S).collect(Collectors.groupingBy(NetworkState.Factory::phase)).forEach((phase, states) -> {
+        Stream.of(HandshakeStates.C2S_FACTORY, QueryStates.S2C_FACTORY, QueryStates.C2S_FACTORY, LoginStates.S2C_FACTORY, LoginStates.C2S_FACTORY, ConfigurationStates.S2C_FACTORY, ConfigurationStates.C2S_FACTORY, PlayStateFactories.S2C, PlayStateFactories.C2S).map(NetworkState.Factory::buildUnbound).collect(Collectors.groupingBy(NetworkState.Unbound::phase)).forEach((phase, states) -> {
             JsonObject jsonObject2 = new JsonObject();
             jsonObject.add(phase.getId(), jsonObject2);
             states.forEach(state -> {

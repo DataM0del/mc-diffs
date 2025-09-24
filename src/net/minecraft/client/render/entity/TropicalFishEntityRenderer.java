@@ -57,9 +57,9 @@ extends MobEntityRenderer<TropicalFishEntity, TropicalFishEntityRenderState, Ent
     @Override
     public void updateRenderState(TropicalFishEntity arg, TropicalFishEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.variety = arg.getVariant();
-        arg2.baseColor = arg.getBaseColorComponents().getEntityColor();
-        arg2.patternColor = arg.getPatternColorComponents().getEntityColor();
+        arg2.variety = arg.getVariety();
+        arg2.baseColor = arg.getBaseColor().getEntityColor();
+        arg2.patternColor = arg.getPatternColor().getEntityColor();
     }
 
     @Override

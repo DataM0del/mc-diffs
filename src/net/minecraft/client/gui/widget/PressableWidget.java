@@ -34,7 +34,7 @@ extends ClickableWidget {
     public abstract void onPress();
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         MinecraftClient lv = MinecraftClient.getInstance();
         context.drawGuiTexture(RenderLayer::getGuiTextured, TEXTURES.get(this.active, this.isSelected()), this.getX(), this.getY(), this.getWidth(), this.getHeight(), ColorHelper.getWhite(this.alpha));
         int k = this.active ? 0xFFFFFF : 0xA0A0A0;

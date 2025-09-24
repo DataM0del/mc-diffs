@@ -36,8 +36,8 @@ extends SimpleInventory {
             this.setStack(i, ItemStack.EMPTY);
         }
         for (i = 0; i < list.size(); ++i) {
-            NbtCompound lv = list.getCompound(i);
-            int j = lv.getByte("Slot") & 0xFF;
+            NbtCompound lv = list.getCompoundOrEmpty(i);
+            int j = lv.getByte("Slot", (byte)0) & 0xFF;
             if (j < 0 || j >= this.size()) continue;
             this.setStack(j, ItemStack.fromNbt(registries, lv).orElse(ItemStack.EMPTY));
         }

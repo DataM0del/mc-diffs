@@ -53,7 +53,7 @@ public class GoatBrain {
     public static final float field_49093 = 3.5714288f;
     private static final UniformIntProvider RAM_COOLDOWN_RANGE = UniformIntProvider.create(600, 6000);
     private static final UniformIntProvider SCREAMING_RAM_COOLDOWN_RANGE = UniformIntProvider.create(100, 300);
-    private static final TargetPredicate RAM_TARGET_PREDICATE = TargetPredicate.createAttackable().setPredicate((target, world) -> !target.getType().equals(EntityType.GOAT) && (!world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING) || !target.getType().equals(EntityType.ARMOR_STAND)) && world.getWorldBorder().contains(target.getBoundingBox()));
+    private static final TargetPredicate RAM_TARGET_PREDICATE = TargetPredicate.createAttackable().setPredicate((target, world) -> !target.getType().equals(EntityType.GOAT) && (world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING) || !target.getType().equals(EntityType.ARMOR_STAND)) && world.getWorldBorder().contains(target.getBoundingBox()));
     private static final float RAM_SPEED = 3.0f;
     public static final int MIN_RAM_TARGET_DISTANCE = 4;
     public static final float ADULT_RAM_STRENGTH_MULTIPLIER = 2.5f;

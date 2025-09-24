@@ -31,29 +31,29 @@ implements SpecialSpawner {
     private int startZ;
 
     @Override
-    public int spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
+    public void spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
         if (world.isDay() || !spawnMonsters) {
             this.state = State.SIEGE_DONE;
             this.spawned = false;
-            return 0;
+            return;
         }
         float f = world.getSkyAngle(0.0f);
         if ((double)f == 0.5) {
             State state = this.state = world.random.nextInt(10) == 0 ? State.SIEGE_TONIGHT : State.SIEGE_DONE;
         }
         if (this.state == State.SIEGE_DONE) {
-            return 0;
+            return;
         }
         if (!this.spawned) {
             if (this.spawn(world)) {
                 this.spawned = true;
             } else {
-                return 0;
+                return;
             }
         }
         if (this.countdown > 0) {
             --this.countdown;
-            return 0;
+            return;
         }
         this.countdown = 2;
         if (this.remaining > 0) {
@@ -62,7 +62,6 @@ implements SpecialSpawner {
         } else {
             this.state = State.SIEGE_DONE;
         }
-        return 1;
     }
 
     private boolean spawn(ServerWorld world) {

@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 public class GlowSquidEntity
 extends SquidEntity {
     private static final TrackedData<Integer> DARK_TICKS_REMAINING = DataTracker.registerData(GlowSquidEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final int DEFAULT_DARK_TICKS_REMAINING = 0;
 
     public GlowSquidEntity(EntityType<? extends GlowSquidEntity> arg, World arg2) {
         super((EntityType<? extends SquidEntity>)arg, arg2);
@@ -79,7 +80,7 @@ extends SquidEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setDarkTicksRemaining(nbt.getInt("DarkTicksRemaining"));
+        this.setDarkTicksRemaining(nbt.getInt("DarkTicksRemaining", 0));
     }
 
     @Override
@@ -89,7 +90,7 @@ extends SquidEntity {
         if (i > 0) {
             this.setDarkTicksRemaining(i - 1);
         }
-        this.getWorld().addParticle(ParticleTypes.GLOW, this.getParticleX(0.6), this.getRandomBodyY(), this.getParticleZ(0.6), 0.0, 0.0, 0.0);
+        this.getWorld().addParticleClient(ParticleTypes.GLOW, this.getParticleX(0.6), this.getRandomBodyY(), this.getParticleZ(0.6), 0.0, 0.0, 0.0);
     }
 
     @Override

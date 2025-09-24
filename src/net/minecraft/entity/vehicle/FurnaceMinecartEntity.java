@@ -30,8 +30,10 @@ extends AbstractMinecartEntity {
     private static final TrackedData<Boolean> LIT = DataTracker.registerData(FurnaceMinecartEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final int FUEL_PER_ITEM = 3600;
     private static final int MAX_FUEL = 32000;
-    private int fuel;
-    public Vec3d pushVec = Vec3d.ZERO;
+    private static final short DEFAULT_FUEL = 0;
+    private static final Vec3d DEFAULT_PUSH_VEC = Vec3d.ZERO;
+    private int fuel = 0;
+    public Vec3d pushVec = DEFAULT_PUSH_VEC;
 
     public FurnaceMinecartEntity(EntityType<? extends FurnaceMinecartEntity> arg, World arg2) {
         super(arg, arg2);
@@ -61,7 +63,7 @@ extends AbstractMinecartEntity {
             this.setLit(this.fuel > 0);
         }
         if (this.isLit() && this.random.nextInt(4) == 0) {
-            this.getWorld().addParticle(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.8, this.getZ(), 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.8, this.getZ(), 0.0, 0.0, 0.0);
         }
     }
 
@@ -128,10 +130,10 @@ extends AbstractMinecartEntity {
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        double d = nbt.getDouble("PushX");
-        double e = nbt.getDouble("PushZ");
+        double d = nbt.getDouble("PushX", FurnaceMinecartEntity.DEFAULT_PUSH_VEC.x);
+        double e = nbt.getDouble("PushZ", FurnaceMinecartEntity.DEFAULT_PUSH_VEC.z);
         this.pushVec = new Vec3d(d, 0.0, e);
-        this.fuel = nbt.getShort("Fuel");
+        this.fuel = nbt.getShort("Fuel", (short)0);
     }
 
     protected boolean isLit() {

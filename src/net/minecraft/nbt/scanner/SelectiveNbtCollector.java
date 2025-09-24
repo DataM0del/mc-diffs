@@ -48,7 +48,7 @@ extends NbtCollector {
             return super.visitSubNbtType(type);
         }
         if (this.queriesLeft <= 0) {
-            return NbtScanner.NestedResult.HALT;
+            return NbtScanner.NestedResult.BREAK;
         }
         if (!this.allPossibleTypes.contains(type)) {
             return NbtScanner.NestedResult.SKIP;

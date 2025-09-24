@@ -47,16 +47,16 @@ extends ArmorStandArmorEntityModel {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = BipedEntityModel.getModelData(Dilation.NONE, 0.0f);
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-1.0f, -7.0f, -1.0f, 2.0f, 7.0f, 2.0f), ModelTransform.pivot(0.0f, 1.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-1.0f, -7.0f, -1.0f, 2.0f, 7.0f, 2.0f), ModelTransform.origin(0.0f, 1.0f, 0.0f));
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 26).cuboid(-6.0f, 0.0f, -1.5f, 12.0f, 3.0f, 3.0f), ModelTransform.NONE);
-        lv2.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(24, 0).cuboid(-2.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.pivot(-5.0f, 2.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(32, 16).mirrored().cuboid(0.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.pivot(5.0f, 2.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(8, 0).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 11.0f, 2.0f), ModelTransform.pivot(-1.9f, 12.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 11.0f, 2.0f), ModelTransform.pivot(1.9f, 12.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(24, 0).cuboid(-2.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.origin(-5.0f, 2.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(32, 16).mirrored().cuboid(0.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.origin(5.0f, 2.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(8, 0).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 11.0f, 2.0f), ModelTransform.origin(-1.9f, 12.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 11.0f, 2.0f), ModelTransform.origin(1.9f, 12.0f, 0.0f));
         lv2.addChild(RIGHT_BODY_STICK, ModelPartBuilder.create().uv(16, 0).cuboid(-3.0f, 3.0f, -1.0f, 2.0f, 7.0f, 2.0f), ModelTransform.NONE);
         lv2.addChild(LEFT_BODY_STICK, ModelPartBuilder.create().uv(48, 16).cuboid(1.0f, 3.0f, -1.0f, 2.0f, 7.0f, 2.0f), ModelTransform.NONE);
         lv2.addChild(SHOULDER_STICK, ModelPartBuilder.create().uv(0, 48).cuboid(-4.0f, 10.0f, -1.0f, 8.0f, 2.0f, 2.0f), ModelTransform.NONE);
-        lv2.addChild(BASE_PLATE, ModelPartBuilder.create().uv(0, 32).cuboid(-6.0f, 11.0f, -6.0f, 12.0f, 1.0f, 12.0f), ModelTransform.pivot(0.0f, 12.0f, 0.0f));
+        lv2.addChild(BASE_PLATE, ModelPartBuilder.create().uv(0, 32).cuboid(-6.0f, 11.0f, -6.0f, 12.0f, 1.0f, 12.0f), ModelTransform.origin(0.0f, 12.0f, 0.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -67,15 +67,15 @@ extends ArmorStandArmorEntityModel {
         this.leftArm.visible = arg.showArms;
         this.rightArm.visible = arg.showArms;
         this.basePlate.visible = arg.showBasePlate;
-        this.rightBodyStick.pitch = (float)Math.PI / 180 * arg.bodyRotation.getPitch();
-        this.rightBodyStick.yaw = (float)Math.PI / 180 * arg.bodyRotation.getYaw();
-        this.rightBodyStick.roll = (float)Math.PI / 180 * arg.bodyRotation.getRoll();
-        this.leftBodyStick.pitch = (float)Math.PI / 180 * arg.bodyRotation.getPitch();
-        this.leftBodyStick.yaw = (float)Math.PI / 180 * arg.bodyRotation.getYaw();
-        this.leftBodyStick.roll = (float)Math.PI / 180 * arg.bodyRotation.getRoll();
-        this.shoulderStick.pitch = (float)Math.PI / 180 * arg.bodyRotation.getPitch();
-        this.shoulderStick.yaw = (float)Math.PI / 180 * arg.bodyRotation.getYaw();
-        this.shoulderStick.roll = (float)Math.PI / 180 * arg.bodyRotation.getRoll();
+        this.rightBodyStick.pitch = (float)Math.PI / 180 * arg.bodyRotation.pitch();
+        this.rightBodyStick.yaw = (float)Math.PI / 180 * arg.bodyRotation.yaw();
+        this.rightBodyStick.roll = (float)Math.PI / 180 * arg.bodyRotation.roll();
+        this.leftBodyStick.pitch = (float)Math.PI / 180 * arg.bodyRotation.pitch();
+        this.leftBodyStick.yaw = (float)Math.PI / 180 * arg.bodyRotation.yaw();
+        this.leftBodyStick.roll = (float)Math.PI / 180 * arg.bodyRotation.roll();
+        this.shoulderStick.pitch = (float)Math.PI / 180 * arg.bodyRotation.pitch();
+        this.shoulderStick.yaw = (float)Math.PI / 180 * arg.bodyRotation.yaw();
+        this.shoulderStick.roll = (float)Math.PI / 180 * arg.bodyRotation.roll();
     }
 
     @Override

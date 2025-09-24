@@ -3,6 +3,8 @@
  */
 package net.minecraft.world.biome;
 
+import net.minecraft.world.biome.BiomeColors;
+
 public class FoliageColors {
     public static final int SPRUCE = -10380959;
     public static final int BIRCH = -8345771;
@@ -14,14 +16,8 @@ public class FoliageColors {
         colorMap = pixels;
     }
 
-    public static int getColor(double temperature, double humidity) {
-        int j = (int)((1.0 - (humidity *= temperature)) * 255.0);
-        int i = (int)((1.0 - temperature) * 255.0);
-        int k = j << 8 | i;
-        if (k >= colorMap.length) {
-            return -12012264;
-        }
-        return colorMap[k];
+    public static int getColor(double temperature, double downfall) {
+        return BiomeColors.getColor(temperature, downfall, colorMap, -12012264);
     }
 }
 

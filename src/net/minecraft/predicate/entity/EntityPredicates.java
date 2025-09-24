@@ -17,7 +17,13 @@ public final class EntityPredicates {
     public static final Predicate<Entity> VALID_LIVING_ENTITY = entity -> entity.isAlive() && entity instanceof LivingEntity;
     public static final Predicate<Entity> NOT_MOUNTED = entity -> entity.isAlive() && !entity.hasPassengers() && !entity.hasVehicle();
     public static final Predicate<Entity> VALID_INVENTORIES = entity -> entity instanceof Inventory && entity.isAlive();
-    public static final Predicate<Entity> EXCEPT_CREATIVE_OR_SPECTATOR = entity -> !(entity instanceof PlayerEntity) || !entity.isSpectator() && !((PlayerEntity)entity).isCreative();
+    public static final Predicate<Entity> EXCEPT_CREATIVE_OR_SPECTATOR = entity -> {
+        if (!(entity instanceof PlayerEntity)) return true;
+        PlayerEntity lv = (PlayerEntity)entity;
+        if (entity.isSpectator()) return false;
+        if (lv.isCreative()) return false;
+        return true;
+    };
     public static final Predicate<Entity> EXCEPT_SPECTATOR = entity -> !entity.isSpectator();
     public static final Predicate<Entity> CAN_COLLIDE = EXCEPT_SPECTATOR.and(Entity::isCollidable);
     public static final Predicate<Entity> CAN_HIT = EXCEPT_SPECTATOR.and(Entity::canHit);
@@ -39,23 +45,24 @@ public final class EntityPredicates {
         }
         return EXCEPT_SPECTATOR.and(entityx -> {
             boolean bl;
-            AbstractTeam.CollisionRule lv2;
+            AbstractTeam.CollisionRule lv3;
+            PlayerEntity lv;
             if (!entityx.isPushable()) {
                 return false;
             }
-            if (!(!arg.getWorld().isClient || entityx instanceof PlayerEntity && ((PlayerEntity)entityx).isMainPlayer())) {
+            if (!(!arg.getWorld().isClient || entityx instanceof PlayerEntity && (lv = (PlayerEntity)entityx).isMainPlayer())) {
                 return false;
             }
-            Team lv = entityx.getScoreboardTeam();
-            AbstractTeam.CollisionRule collisionRule = lv2 = lv == null ? AbstractTeam.CollisionRule.ALWAYS : ((AbstractTeam)lv).getCollisionRule();
-            if (lv2 == AbstractTeam.CollisionRule.NEVER) {
+            Team lv2 = entityx.getScoreboardTeam();
+            AbstractTeam.CollisionRule collisionRule = lv3 = lv2 == null ? AbstractTeam.CollisionRule.ALWAYS : ((AbstractTeam)lv2).getCollisionRule();
+            if (lv3 == AbstractTeam.CollisionRule.NEVER) {
                 return false;
             }
-            boolean bl2 = bl = lv != null && lv.isEqual(lv);
-            if ((lv2 == AbstractTeam.CollisionRule.PUSH_OWN_TEAM || lv2 == AbstractTeam.CollisionRule.PUSH_OWN_TEAM) && bl) {
+            boolean bl2 = bl = lv != null && lv.isEqual(lv2);
+            if ((lv2 == AbstractTeam.CollisionRule.PUSH_OWN_TEAM || lv3 == AbstractTeam.CollisionRule.PUSH_OWN_TEAM) && bl) {
                 return false;
             }
-            return lv2 != AbstractTeam.CollisionRule.PUSH_OTHER_TEAMS && lv2 != AbstractTeam.CollisionRule.PUSH_OTHER_TEAMS || bl;
+            return lv2 != AbstractTeam.CollisionRule.PUSH_OTHER_TEAMS && lv3 != AbstractTeam.CollisionRule.PUSH_OTHER_TEAMS || bl;
         });
     }
 

@@ -26,12 +26,12 @@ public class UpdateJobSiteTask {
             potentialJobSite.forget();
             jobSite.remember(lv);
             world.sendEntityStatus(entity, EntityStatuses.ADD_VILLAGER_HAPPY_PARTICLES);
-            if (entity.getVillagerData().getProfession() != VillagerProfession.NONE) {
+            if (!entity.getVillagerData().profession().matchesKey(VillagerProfession.NONE)) {
                 return true;
             }
             MinecraftServer minecraftServer = world.getServer();
-            Optional.ofNullable(minecraftServer.getWorld(lv.dimension())).flatMap(jobSiteWorld -> jobSiteWorld.getPointOfInterestStorage().getType(lv.pos())).flatMap(poiType -> Registries.VILLAGER_PROFESSION.stream().filter(profession -> profession.heldWorkstation().test((RegistryEntry<PointOfInterestType>)poiType)).findFirst()).ifPresent(profession -> {
-                entity.setVillagerData(entity.getVillagerData().withProfession((VillagerProfession)profession));
+            Optional.ofNullable(minecraftServer.getWorld(lv.dimension())).flatMap(jobSiteWorld -> jobSiteWorld.getPointOfInterestStorage().getType(lv.pos())).flatMap(poiType -> Registries.VILLAGER_PROFESSION.streamEntries().filter(profession -> ((VillagerProfession)profession.value()).heldWorkstation().test((RegistryEntry<PointOfInterestType>)poiType)).findFirst()).ifPresent(profession -> {
+                entity.setVillagerData(entity.getVillagerData().withProfession((RegistryEntry<VillagerProfession>)profession));
                 entity.reinitializeBrain(world);
             });
             return true;

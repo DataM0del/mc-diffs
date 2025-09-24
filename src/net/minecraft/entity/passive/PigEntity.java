@@ -4,17 +4,22 @@
 package net.minecraft.entity.passive;
 
 import net.minecraft.block.BlockState;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.Dismounting;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemSteerable;
 import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.Saddleable;
 import net.minecraft.entity.SaddledComponent;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.Variants;
 import net.minecraft.entity.ai.goal.AnimalMateGoal;
 import net.minecraft.entity.ai.goal.EscapeDangerGoal;
 import net.minecraft.entity.ai.goal.FollowParentGoal;
@@ -33,13 +38,17 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.ZombifiedPiglinEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
+import net.minecraft.entity.passive.PigVariant;
+import net.minecraft.entity.passive.PigVariants;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.spawn.SpawnContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
@@ -49,20 +58,21 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.LocalDifficulty;
+import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public class PigEntity
 extends AnimalEntity
-implements ItemSteerable,
-Saddleable {
-    private static final TrackedData<Boolean> SADDLED = DataTracker.registerData(PigEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+implements ItemSteerable {
     private static final TrackedData<Integer> BOOST_TIME = DataTracker.registerData(PigEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<RegistryEntry<PigVariant>> VARIANT = DataTracker.registerData(PigEntity.class, TrackedDataHandlerRegistry.PIG_VARIANT);
     private final SaddledComponent saddledComponent;
 
     public PigEntity(EntityType<? extends PigEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
-        this.saddledComponent = new SaddledComponent(this.dataTracker, BOOST_TIME, SADDLED);
+        this.saddledComponent = new SaddledComponent(this.dataTracker, BOOST_TIME);
     }
 
     @Override
@@ -87,7 +97,7 @@ Saddleable {
     public LivingEntity getControllingPassenger() {
         PlayerEntity lv;
         Entity entity;
-        if (this.isSaddled() && (entity = this.getFirstPassenger()) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isHolding(Items.CARROT_ON_A_STICK)) {
+        if (this.hasSaddleEquipped() && (entity = this.getFirstPassenger()) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isHolding(Items.CARROT_ON_A_STICK)) {
             return lv;
         }
         return super.getControllingPassenger();
@@ -104,20 +114,20 @@ Saddleable {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(SADDLED, false);
         builder.add(BOOST_TIME, 0);
+        builder.add(VARIANT, Variants.getOrDefaultOrThrow(this.getRegistryManager(), PigVariants.DEFAULT));
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        this.saddledComponent.writeNbt(nbt);
+        Variants.writeVariantToNbt(nbt, this.getVariant());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.saddledComponent.readNbt(nbt);
+        Variants.readVariantFromNbt(nbt, this.getRegistryManager(), RegistryKeys.PIG_VARIANT).ifPresent(this::setVariant);
     }
 
     @Override
@@ -143,7 +153,7 @@ Saddleable {
     @Override
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         boolean bl = this.isBreedingItem(player.getStackInHand(hand));
-        if (!bl && this.isSaddled() && !this.hasPassengers() && !player.shouldCancelInteraction()) {
+        if (!bl && this.hasSaddleEquipped() && !this.hasPassengers() && !player.shouldCancelInteraction()) {
             if (!this.getWorld().isClient) {
                 player.startRiding(this);
             }
@@ -152,7 +162,7 @@ Saddleable {
         ActionResult lv = super.interactMob(player, hand);
         if (!lv.isAccepted()) {
             ItemStack lv2 = player.getStackInHand(hand);
-            if (lv2.isOf(Items.SADDLE)) {
+            if (this.canEquip(lv2, EquipmentSlot.SADDLE)) {
                 return lv2.useOnEntity(player, this, hand);
             }
             return ActionResult.PASS;
@@ -161,29 +171,24 @@ Saddleable {
     }
 
     @Override
-    public boolean canBeSaddled() {
-        return this.isAlive() && !this.isBaby();
-    }
-
-    @Override
-    protected void dropInventory(ServerWorld world) {
-        super.dropInventory(world);
-        if (this.isSaddled()) {
-            this.dropItem(world, Items.SADDLE);
+    public boolean canUseSlot(EquipmentSlot slot) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return this.isAlive() && !this.isBaby();
         }
+        return super.canUseSlot(slot);
     }
 
     @Override
-    public boolean isSaddled() {
-        return this.saddledComponent.isSaddled();
+    protected boolean canDispenserEquipSlot(EquipmentSlot slot) {
+        return slot == EquipmentSlot.SADDLE || super.canDispenserEquipSlot(slot);
     }
 
     @Override
-    public void saddle(ItemStack stack, @Nullable SoundCategory soundCategory) {
-        this.saddledComponent.setSaddled(true);
-        if (soundCategory != null) {
-            this.getWorld().playSoundFromEntity(null, this, SoundEvents.ENTITY_PIG_SADDLE, soundCategory, 0.5f, 1.0f);
+    protected RegistryEntry<SoundEvent> getEquipSound(EquipmentSlot slot, ItemStack stack, EquippableComponent equippableComponent) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return SoundEvents.ENTITY_PIG_SADDLE;
         }
+        return super.getEquipSound(slot, stack, equippableComponent);
     }
 
     @Override
@@ -232,7 +237,7 @@ Saddleable {
         super.tickControlled(controllingPlayer, movementInput);
         this.setRotation(controllingPlayer.getYaw(), controllingPlayer.getPitch() * 0.5f);
         this.bodyYaw = this.headYaw = this.getYaw();
-        this.prevYaw = this.headYaw;
+        this.lastYaw = this.headYaw;
         this.saddledComponent.tickBoost();
     }
 
@@ -254,7 +259,12 @@ Saddleable {
     @Override
     @Nullable
     public PigEntity createChild(ServerWorld arg, PassiveEntity arg2) {
-        return EntityType.PIG.create(arg, SpawnReason.BREEDING);
+        PigEntity lv = EntityType.PIG.create(arg, SpawnReason.BREEDING);
+        if (lv != null && arg2 instanceof PigEntity) {
+            PigEntity lv2 = (PigEntity)arg2;
+            lv.setVariant(this.random.nextBoolean() ? this.getVariant() : lv2.getVariant());
+        }
+        return lv;
     }
 
     @Override
@@ -265,6 +275,44 @@ Saddleable {
     @Override
     public Vec3d getLeashOffset() {
         return new Vec3d(0.0, 0.6f * this.getStandingEyeHeight(), this.getWidth() * 0.4f);
+    }
+
+    private void setVariant(RegistryEntry<PigVariant> variant) {
+        this.dataTracker.set(VARIANT, variant);
+    }
+
+    public RegistryEntry<PigVariant> getVariant() {
+        return this.dataTracker.get(VARIANT);
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.PIG_VARIANT) {
+            return PigEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.PIG_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.PIG_VARIANT) {
+            this.setVariant(PigEntity.castComponentValue(DataComponentTypes.PIG_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
+    }
+
+    @Override
+    public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
+        PigVariants.select(this.random, this.getRegistryManager(), SpawnContext.of(world, this.getBlockPos())).ifPresent(this::setVariant);
+        return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
     @Override

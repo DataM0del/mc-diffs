@@ -80,8 +80,8 @@ public final class RecipeBookOptions {
     public static RecipeBookOptions fromNbt(NbtCompound nbt) {
         EnumMap<RecipeBookType, CategoryOption> map = new EnumMap<RecipeBookType, CategoryOption>(RecipeBookType.class);
         CATEGORY_OPTION_NAMES.forEach((category, pair) -> {
-            boolean bl = nbt.getBoolean((String)pair.getFirst());
-            boolean bl2 = nbt.getBoolean((String)pair.getSecond());
+            boolean bl = nbt.getBoolean((String)pair.getFirst(), CategoryOption.DEFAULT.guiOpen());
+            boolean bl2 = nbt.getBoolean((String)pair.getSecond(), CategoryOption.DEFAULT.filteringCraftable());
             if (bl || bl2) {
                 map.put((RecipeBookType)((Object)category), new CategoryOption(bl, bl2));
             }

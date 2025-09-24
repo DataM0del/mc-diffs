@@ -31,6 +31,7 @@ public abstract class VanillaResourcePackProvider
 implements ResourcePackProvider {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final String VANILLA_KEY = "vanilla";
+    public static final String TESTS_KEY = "tests";
     public static final VersionedIdentifier VANILLA_ID = VersionedIdentifier.createVanilla("core");
     private final ResourceType type;
     private final DefaultResourcePack resourcePack;

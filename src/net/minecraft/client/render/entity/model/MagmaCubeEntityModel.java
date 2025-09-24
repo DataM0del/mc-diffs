@@ -57,7 +57,7 @@ extends EntityModel<SlimeEntityRenderState> {
         super.setAngles(arg);
         float f = Math.max(0.0f, arg.stretch);
         for (int i = 0; i < this.slices.length; ++i) {
-            this.slices[i].pivotY = (float)(-(4 - i)) * f * 1.7f;
+            this.slices[i].originY = (float)(-(4 - i)) * f * 1.7f;
         }
     }
 }

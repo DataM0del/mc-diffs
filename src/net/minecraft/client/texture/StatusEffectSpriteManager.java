@@ -13,6 +13,7 @@ import net.minecraft.client.texture.MissingSprite;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasHolder;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -22,7 +23,7 @@ import net.minecraft.util.Identifier;
 public class StatusEffectSpriteManager
 extends SpriteAtlasHolder {
     public StatusEffectSpriteManager(TextureManager textureManager) {
-        super(textureManager, Identifier.ofVanilla("textures/atlas/mob_effects.png"), Identifier.ofVanilla("mob_effects"));
+        super(textureManager, Identifier.ofVanilla("textures/atlas/mob_effects.png"), Atlases.MOB_EFFECTS);
     }
 
     public Sprite getSprite(RegistryEntry<StatusEffect> effect) {

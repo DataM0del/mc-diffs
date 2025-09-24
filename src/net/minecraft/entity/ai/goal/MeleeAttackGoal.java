@@ -57,6 +57,7 @@ extends Goal {
 
     @Override
     public boolean shouldContinue() {
+        PlayerEntity lv2;
         LivingEntity lv = this.mob.getTarget();
         if (lv == null) {
             return false;
@@ -70,7 +71,7 @@ extends Goal {
         if (!this.mob.isInWalkTargetRange(lv.getBlockPos())) {
             return false;
         }
-        return !(lv instanceof PlayerEntity) || !lv.isSpectator() && !((PlayerEntity)lv).isCreative();
+        return !(lv instanceof PlayerEntity) || !(lv2 = (PlayerEntity)lv).isSpectator() && !lv2.isCreative();
     }
 
     @Override

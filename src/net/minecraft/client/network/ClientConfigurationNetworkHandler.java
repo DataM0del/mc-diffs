@@ -130,7 +130,13 @@ TickablePacketListener {
         DynamicRegistryManager.Immutable lv = this.openClientDataPack(factory -> this.clientRegistries.createRegistryManager((ResourceFactory)factory, this.registryManager, this.connection.isLocal()));
         this.connection.transitionInbound(PlayStateFactories.S2C.bind(RegistryByteBuf.makeFactory(lv)), new ClientPlayNetworkHandler(this.client, this.connection, new ClientConnectionState(this.profile, this.worldSession, lv, this.enabledFeatures, this.brand, this.serverInfo, this.postDisconnectScreen, this.serverCookies, this.chatState, this.customReportDetails, this.serverLinks)));
         this.connection.send(ReadyC2SPacket.INSTANCE);
-        this.connection.transitionOutbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(lv)));
+        this.connection.transitionOutbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(lv), new PlayStateFactories.PacketCodecModifierContext(this){
+
+            @Override
+            public boolean isInCreativeMode() {
+                return true;
+            }
+        }));
     }
 
     @Override

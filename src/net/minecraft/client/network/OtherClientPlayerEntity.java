@@ -51,9 +51,8 @@ extends AbstractClientPlayerEntity {
 
     @Override
     public void tickMovement() {
-        if (this.bodyTrackingIncrements > 0) {
-            this.lerpPosAndRotation(this.bodyTrackingIncrements, this.serverX, this.serverY, this.serverZ, this.serverYaw, this.serverPitch);
-            --this.bodyTrackingIncrements;
+        if (this.isInterpolating()) {
+            this.getInterpolator().tick();
         }
         if (this.headTrackingIncrements > 0) {
             this.lerpHeadYaw(this.headTrackingIncrements, this.serverHeadYaw);
@@ -63,7 +62,7 @@ extends AbstractClientPlayerEntity {
             this.addVelocityInternal(new Vec3d((this.clientVelocity.x - this.getVelocity().x) / (double)this.velocityLerpDivisor, (this.clientVelocity.y - this.getVelocity().y) / (double)this.velocityLerpDivisor, (this.clientVelocity.z - this.getVelocity().z) / (double)this.velocityLerpDivisor));
             --this.velocityLerpDivisor;
         }
-        this.prevStrideDistance = this.strideDistance;
+        this.lastStrideDistance = this.strideDistance;
         this.tickHandSwing();
         float f = !this.isOnGround() || this.isDead() ? 0.0f : (float)Math.min(0.1, this.getVelocity().horizontalLength());
         this.strideDistance += (f - this.strideDistance) * 0.4f;

@@ -50,8 +50,7 @@ public abstract class AbstractSignBlock
 extends BlockWithEntity
 implements Waterloggable {
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    protected static final float field_31243 = 4.0f;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(4.0, 0.0, 4.0, 12.0, 16.0, 12.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(8.0, 0.0, 16.0);
     private final WoodType type;
 
     protected AbstractSignBlock(WoodType type, AbstractBlock.Settings settings) {

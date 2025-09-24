@@ -31,9 +31,9 @@ public abstract class Particle {
     private static final Box EMPTY_BOUNDING_BOX = new Box(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     private static final double MAX_SQUARED_COLLISION_CHECK_DISTANCE = MathHelper.square(100.0);
     protected final ClientWorld world;
-    protected double prevPosX;
-    protected double prevPosY;
-    protected double prevPosZ;
+    protected double lastX;
+    protected double lastY;
+    protected double lastZ;
     protected double x;
     protected double y;
     protected double z;
@@ -56,7 +56,7 @@ public abstract class Particle {
     protected float blue = 1.0f;
     protected float alpha = 1.0f;
     protected float angle;
-    protected float prevAngle;
+    protected float lastAngle;
     protected float velocityMultiplier = 0.98f;
     protected boolean ascending = false;
 
@@ -64,9 +64,9 @@ public abstract class Particle {
         this.world = world;
         this.setBoundingBoxSpacing(0.2f, 0.2f);
         this.setPos(x, y, z);
-        this.prevPosX = x;
-        this.prevPosY = y;
-        this.prevPosZ = z;
+        this.lastX = x;
+        this.lastY = y;
+        this.lastZ = z;
         this.maxAge = (int)(4.0f / (this.random.nextFloat() * 0.9f + 0.1f));
     }
 
@@ -119,16 +119,16 @@ public abstract class Particle {
     }
 
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;
         }
         this.velocityY -= 0.04 * (double)this.gravityStrength;
         this.move(this.velocityX, this.velocityY, this.velocityZ);
-        if (this.ascending && this.y == this.prevPosY) {
+        if (this.ascending && this.y == this.lastY) {
             this.velocityX *= 1.1;
             this.velocityZ *= 1.1;
         }
@@ -143,7 +143,7 @@ public abstract class Particle {
 
     public abstract void render(VertexConsumer var1, Camera var2, float var3);
 
-    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickDelta) {
+    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickProgress) {
     }
 
     public abstract ParticleTextureSheet getType();
@@ -244,11 +244,11 @@ public abstract class Particle {
             return this.startAlpha >= 1.0f && this.endAlpha >= 1.0f;
         }
 
-        public float getAlpha(int age, int maxAge, float tickDelta) {
+        public float getAlpha(int age, int maxAge, float tickProgress) {
             if (MathHelper.approximatelyEquals(this.startAlpha, this.endAlpha)) {
                 return this.startAlpha;
             }
-            float g = MathHelper.getLerpProgress(((float)age + tickDelta) / (float)maxAge, this.startAtNormalizedAge, this.endAtNormalizedAge);
+            float g = MathHelper.getLerpProgress(((float)age + tickProgress) / (float)maxAge, this.startAtNormalizedAge, this.endAtNormalizedAge);
             return MathHelper.clampedLerp(this.startAlpha, this.endAlpha, g);
         }
     }

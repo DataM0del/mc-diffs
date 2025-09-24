@@ -26,9 +26,9 @@ import net.minecraft.util.Util;
 @Environment(value=EnvType.CLIENT)
 public class MooshroomEntityRenderer
 extends AgeableMobEntityRenderer<MooshroomEntity, MooshroomEntityRenderState, CowEntityModel> {
-    private static final Map<MooshroomEntity.Type, Identifier> TEXTURES = Util.make(Maps.newHashMap(), map -> {
-        map.put(MooshroomEntity.Type.BROWN, Identifier.ofVanilla("textures/entity/cow/brown_mooshroom.png"));
-        map.put(MooshroomEntity.Type.RED, Identifier.ofVanilla("textures/entity/cow/red_mooshroom.png"));
+    private static final Map<MooshroomEntity.Variant, Identifier> TEXTURES = Util.make(Maps.newHashMap(), map -> {
+        map.put(MooshroomEntity.Variant.BROWN, Identifier.ofVanilla("textures/entity/cow/brown_mooshroom.png"));
+        map.put(MooshroomEntity.Variant.RED, Identifier.ofVanilla("textures/entity/cow/red_mooshroom.png"));
     });
 
     public MooshroomEntityRenderer(EntityRendererFactory.Context arg) {

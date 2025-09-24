@@ -28,7 +28,7 @@ extends MobEntityRenderer<SilverfishEntity, LivingEntityRenderState, SilverfishE
     }
 
     @Override
-    protected float method_3919() {
+    protected float getLyingPositionRotationDegrees() {
         return 180.0f;
     }
 

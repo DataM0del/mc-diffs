@@ -96,17 +96,17 @@ public final class SaplingGenerator {
                     if (!SaplingGenerator.canGenerateLargeTree(state, world, pos, i, j)) continue;
                     ConfiguredFeature lv3 = (ConfiguredFeature)lv2.value();
                     BlockState lv4 = Blocks.AIR.getDefaultState();
-                    world.setBlockState(pos.add(i, 0, j), lv4, Block.NO_REDRAW);
-                    world.setBlockState(pos.add(i + 1, 0, j), lv4, Block.NO_REDRAW);
-                    world.setBlockState(pos.add(i, 0, j + 1), lv4, Block.NO_REDRAW);
-                    world.setBlockState(pos.add(i + 1, 0, j + 1), lv4, Block.NO_REDRAW);
+                    world.setBlockState(pos.add(i, 0, j), lv4, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
+                    world.setBlockState(pos.add(i + 1, 0, j), lv4, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
+                    world.setBlockState(pos.add(i, 0, j + 1), lv4, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
+                    world.setBlockState(pos.add(i + 1, 0, j + 1), lv4, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
                     if (lv3.generate(world, chunkGenerator, random, pos.add(i, 0, j))) {
                         return true;
                     }
-                    world.setBlockState(pos.add(i, 0, j), state, Block.NO_REDRAW);
-                    world.setBlockState(pos.add(i + 1, 0, j), state, Block.NO_REDRAW);
-                    world.setBlockState(pos.add(i, 0, j + 1), state, Block.NO_REDRAW);
-                    world.setBlockState(pos.add(i + 1, 0, j + 1), state, Block.NO_REDRAW);
+                    world.setBlockState(pos.add(i, 0, j), state, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
+                    world.setBlockState(pos.add(i + 1, 0, j), state, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
+                    world.setBlockState(pos.add(i, 0, j + 1), state, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
+                    world.setBlockState(pos.add(i + 1, 0, j + 1), state, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
                     return false;
                 }
             }
@@ -120,14 +120,14 @@ public final class SaplingGenerator {
         }
         ConfiguredFeature lv7 = (ConfiguredFeature)lv6.value();
         BlockState lv8 = world.getFluidState(pos).getBlockState();
-        world.setBlockState(pos, lv8, Block.NO_REDRAW);
+        world.setBlockState(pos, lv8, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         if (lv7.generate(world, chunkGenerator, random, pos)) {
             if (world.getBlockState(pos) == lv8) {
                 world.updateListeners(pos, state, lv8, Block.NOTIFY_LISTENERS);
             }
             return true;
         }
-        world.setBlockState(pos, state, Block.NO_REDRAW);
+        world.setBlockState(pos, state, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         return false;
     }
 

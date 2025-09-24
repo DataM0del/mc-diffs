@@ -3,6 +3,7 @@
  */
 package net.minecraft.world.gen.feature;
 
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.WallTorchBlock;
@@ -44,10 +45,18 @@ extends Feature<DefaultFeatureConfig> {
                     continue;
                 }
                 if (lv3.getY() >= lv.getY()) continue;
+                if (this.open) {
+                    this.place(lv2, lv3, Blocks.END_STONE);
+                    continue;
+                }
                 this.setBlockState(lv2, lv3, Blocks.END_STONE.getDefaultState());
                 continue;
             }
             if (lv3.getY() > lv.getY()) {
+                if (this.open) {
+                    this.place(lv2, lv3, Blocks.AIR);
+                    continue;
+                }
                 this.setBlockState(lv2, lv3, Blocks.AIR.getDefaultState());
                 continue;
             }
@@ -56,7 +65,7 @@ extends Feature<DefaultFeatureConfig> {
                 continue;
             }
             if (this.open) {
-                this.setBlockState(lv2, new BlockPos(lv3), Blocks.END_PORTAL.getDefaultState());
+                this.place(lv2, new BlockPos(lv3), Blocks.END_PORTAL);
                 continue;
             }
             this.setBlockState(lv2, new BlockPos(lv3), Blocks.AIR.getDefaultState());
@@ -69,6 +78,13 @@ extends Feature<DefaultFeatureConfig> {
             this.setBlockState(lv2, lv4.offset(lv5), (BlockState)Blocks.WALL_TORCH.getDefaultState().with(WallTorchBlock.FACING, lv5));
         }
         return true;
+    }
+
+    private void place(StructureWorldAccess world, BlockPos pos, Block block) {
+        if (!world.getBlockState(pos).isOf(block)) {
+            world.breakBlock(pos, true, null);
+            this.setBlockState(world, pos, block.getDefaultState());
+        }
     }
 }
 

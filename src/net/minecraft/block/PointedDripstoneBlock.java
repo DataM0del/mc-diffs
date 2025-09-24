@@ -13,7 +13,7 @@ import net.minecraft.block.AbstractCauldronBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.LandingBlock;
+import net.minecraft.block.Falling;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.Waterloggable;
 import net.minecraft.block.enums.Thickness;
@@ -54,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class PointedDripstoneBlock
 extends Block
-implements LandingBlock,
+implements Falling,
 Waterloggable {
     public static final MapCodec<PointedDripstoneBlock> CODEC = PointedDripstoneBlock.createCodec(PointedDripstoneBlock::new);
     public static final EnumProperty<Direction> VERTICAL_DIRECTION = Properties.VERTICAL_DIRECTION;
@@ -71,21 +71,21 @@ Waterloggable {
     private static final float field_31214 = 1.0f;
     private static final int field_31215 = 40;
     private static final int field_31200 = 6;
-    private static final float field_31201 = 2.0f;
+    private static final float field_31201 = 2.5f;
     private static final int field_31202 = 2;
     private static final float field_33566 = 5.0f;
     private static final float field_33567 = 0.011377778f;
     private static final int MAX_STALACTITE_GROWTH = 7;
     private static final int STALACTITE_FLOOR_SEARCH_RANGE = 10;
-    private static final float field_31203 = 0.6875f;
-    private static final VoxelShape TIP_MERGE_SHAPE = Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 16.0, 11.0);
-    private static final VoxelShape UP_TIP_SHAPE = Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 11.0, 11.0);
-    private static final VoxelShape DOWN_TIP_SHAPE = Block.createCuboidShape(5.0, 5.0, 5.0, 11.0, 16.0, 11.0);
-    private static final VoxelShape BASE_SHAPE = Block.createCuboidShape(4.0, 0.0, 4.0, 12.0, 16.0, 12.0);
-    private static final VoxelShape FRUSTUM_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 16.0, 13.0);
-    private static final VoxelShape MIDDLE_SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 16.0, 14.0);
-    private static final float field_31204 = 0.125f;
-    private static final VoxelShape DRIP_COLLISION_SHAPE = Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 16.0, 10.0);
+    private static final VoxelShape TIP_MERGE_SHAPE = Block.createColumnShape(6.0, 0.0, 16.0);
+    private static final VoxelShape UP_TIP_SHAPE = Block.createColumnShape(6.0, 0.0, 11.0);
+    private static final VoxelShape DOWN_TIP_SHAPE = Block.createColumnShape(6.0, 5.0, 16.0);
+    private static final VoxelShape BASE_SHAPE = Block.createColumnShape(8.0, 0.0, 16.0);
+    private static final VoxelShape FRUSTUM_SHAPE = Block.createColumnShape(10.0, 0.0, 16.0);
+    private static final VoxelShape MIDDLE_SHAPE = Block.createColumnShape(12.0, 0.0, 16.0);
+    private static final double DOWN_TIP_Y = DOWN_TIP_SHAPE.getMin(Direction.Axis.Y);
+    private static final float MAX_HORIZONTAL_MODEL_OFFSET = (float)MIDDLE_SHAPE.getMin(Direction.Axis.X);
+    private static final VoxelShape DRIP_COLLISION_SHAPE = Block.createColumnShape(4.0, 0.0, 16.0);
 
     public MapCodec<PointedDripstoneBlock> getCodec() {
         return CODEC;
@@ -144,9 +144,9 @@ Waterloggable {
     }
 
     @Override
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         if (state.get(VERTICAL_DIRECTION) == Direction.UP && state.get(THICKNESS) == Thickness.TIP) {
-            entity.handleFallDamage(fallDistance + 2.0f, 2.0f, world.getDamageSources().stalagmite());
+            entity.handleFallDamage(fallDistance + 2.5, 2.0f, world.getDamageSources().stalagmite());
         } else {
             super.onLandedUpon(world, state, pos, entity, fallDistance);
         }
@@ -261,10 +261,20 @@ Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Thickness lv = state.get(THICKNESS);
-        VoxelShape lv2 = lv == Thickness.TIP_MERGE ? TIP_MERGE_SHAPE : (lv == Thickness.TIP ? (state.get(VERTICAL_DIRECTION) == Direction.DOWN ? DOWN_TIP_SHAPE : UP_TIP_SHAPE) : (lv == Thickness.FRUSTUM ? BASE_SHAPE : (lv == Thickness.MIDDLE ? FRUSTUM_SHAPE : MIDDLE_SHAPE)));
-        Vec3d lv3 = state.getModelOffset(pos);
-        return lv2.offset(lv3.x, 0.0, lv3.z);
+        VoxelShape lv = switch (state.get(THICKNESS)) {
+            default -> throw new MatchException(null, null);
+            case Thickness.TIP_MERGE -> TIP_MERGE_SHAPE;
+            case Thickness.TIP -> {
+                if (state.get(VERTICAL_DIRECTION) == Direction.DOWN) {
+                    yield DOWN_TIP_SHAPE;
+                }
+                yield UP_TIP_SHAPE;
+            }
+            case Thickness.FRUSTUM -> BASE_SHAPE;
+            case Thickness.MIDDLE -> FRUSTUM_SHAPE;
+            case Thickness.BASE -> MIDDLE_SHAPE;
+        };
+        return lv.offset(state.getModelOffset(pos));
     }
 
     @Override
@@ -274,7 +284,7 @@ Waterloggable {
 
     @Override
     protected float getMaxHorizontalModelOffset() {
-        return 0.125f;
+        return MAX_HORIZONTAL_MODEL_OFFSET;
     }
 
     @Override
@@ -385,11 +395,11 @@ Waterloggable {
         Vec3d lv = state.getModelOffset(pos);
         double d = 0.0625;
         double e = (double)pos.getX() + 0.5 + lv.x;
-        double f = (double)((float)(pos.getY() + 1) - 0.6875f) - 0.0625;
+        double f = (double)pos.getY() + DOWN_TIP_Y - 0.0625;
         double g = (double)pos.getZ() + 0.5 + lv.z;
         Fluid lv2 = PointedDripstoneBlock.getDripFluid(world, fluid);
         SimpleParticleType lv3 = lv2.isIn(FluidTags.LAVA) ? ParticleTypes.DRIPPING_DRIPSTONE_LAVA : ParticleTypes.DRIPPING_DRIPSTONE_WATER;
-        world.addParticle(lv3, e, f, g, 0.0, 0.0, 0.0);
+        world.addParticleClient(lv3, e, f, g, 0.0, 0.0, 0.0);
     }
 
     @Nullable

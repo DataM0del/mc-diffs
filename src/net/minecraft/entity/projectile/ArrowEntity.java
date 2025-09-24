@@ -45,6 +45,10 @@ extends PersistentProjectileEntity {
         return this.getItemStack().getOrDefault(DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT);
     }
 
+    private float getPotionDurationScale() {
+        return this.getItemStack().getOrDefault(DataComponentTypes.POTION_DURATION_SCALE, Float.valueOf(1.0f)).floatValue();
+    }
+
     private void setPotionContents(PotionContentsComponent potionContentsComponent) {
         this.getItemStack().set(DataComponentTypes.POTION_CONTENTS, potionContentsComponent);
         this.initColor();
@@ -94,7 +98,7 @@ extends PersistentProjectileEntity {
             return;
         }
         for (int k = 0; k < amount; ++k) {
-            this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, j), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, j), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
         }
     }
 
@@ -107,14 +111,8 @@ extends PersistentProjectileEntity {
         super.onHit(target);
         Entity lv = this.getEffectCause();
         PotionContentsComponent lv2 = this.getPotionContents();
-        if (lv2.potion().isPresent()) {
-            for (StatusEffectInstance lv3 : lv2.potion().get().value().getEffects()) {
-                target.addStatusEffect(new StatusEffectInstance(lv3.getEffectType(), Math.max(lv3.mapDuration(i -> i / 8), 1), lv3.getAmplifier(), lv3.isAmbient(), lv3.shouldShowParticles()), lv);
-            }
-        }
-        for (StatusEffectInstance lv3 : lv2.customEffects()) {
-            target.addStatusEffect(lv3, lv);
-        }
+        float f = this.getPotionDurationScale();
+        lv2.forEachEffect(effect -> target.addStatusEffect((StatusEffectInstance)effect, lv), f);
     }
 
     @Override
@@ -131,7 +129,7 @@ extends PersistentProjectileEntity {
                 float g = (float)(i >> 8 & 0xFF) / 255.0f;
                 float h = (float)(i >> 0 & 0xFF) / 255.0f;
                 for (int j = 0; j < 20; ++j) {
-                    this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
+                    this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
                 }
             }
         } else {

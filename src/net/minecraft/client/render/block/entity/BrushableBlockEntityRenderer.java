@@ -17,11 +17,12 @@ import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class BrushableBlockEntityRenderer
@@ -33,7 +34,7 @@ implements BlockEntityRenderer<BrushableBlockEntity> {
     }
 
     @Override
-    public void render(BrushableBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(BrushableBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         if (arg.getWorld() == null) {
             return;
         }
@@ -57,8 +58,8 @@ implements BlockEntityRenderer<BrushableBlockEntity> {
         boolean bl = lv == Direction.EAST || lv == Direction.WEST;
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((bl ? 90 : 0) + 11));
         arg2.scale(0.5f, 0.5f, 0.5f);
-        int l = WorldRenderer.getLightmapCoordinates(arg.getWorld(), arg.getCachedState(), arg.getPos().offset(lv));
-        this.itemRenderer.renderItem(lv2, ModelTransformationMode.FIXED, l, OverlayTexture.DEFAULT_UV, arg2, arg3, arg.getWorld(), 0);
+        int l = WorldRenderer.getLightmapCoordinates(WorldRenderer.BrightnessGetter.DEFAULT, arg.getWorld(), arg.getCachedState(), arg.getPos().offset(lv));
+        this.itemRenderer.renderItem(lv2, ItemDisplayContext.FIXED, l, OverlayTexture.DEFAULT_UV, arg2, arg3, arg.getWorld(), 0);
         arg2.pop();
     }
 

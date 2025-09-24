@@ -40,10 +40,10 @@ Waterloggable {
     public static final int MAX_PICKLES = 4;
     public static final IntProperty PICKLES = Properties.PICKLES;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    protected static final VoxelShape ONE_PICKLE_SHAPE = Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 6.0, 10.0);
-    protected static final VoxelShape TWO_PICKLES_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 6.0, 13.0);
-    protected static final VoxelShape THREE_PICKLES_SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 6.0, 14.0);
-    protected static final VoxelShape FOUR_PICKLES_SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 7.0, 14.0);
+    private static final VoxelShape ONE_PICKLE_SHAPE = Block.createColumnShape(4.0, 0.0, 6.0);
+    private static final VoxelShape TWO_PICKLES_SHAPE = Block.createColumnShape(10.0, 0.0, 6.0);
+    private static final VoxelShape THREE_PICKLES_SHAPE = Block.createColumnShape(12.0, 0.0, 6.0);
+    private static final VoxelShape FOUR_PICKLES_SHAPE = Block.createColumnShape(12.0, 0.0, 7.0);
 
     public MapCodec<SeaPickleBlock> getCodec() {
         return CODEC;
@@ -102,19 +102,12 @@ Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        switch (state.get(PICKLES)) {
-            default: {
-                return ONE_PICKLE_SHAPE;
-            }
-            case 2: {
-                return TWO_PICKLES_SHAPE;
-            }
-            case 3: {
-                return THREE_PICKLES_SHAPE;
-            }
-            case 4: 
-        }
-        return FOUR_PICKLES_SHAPE;
+        return switch (state.get(PICKLES)) {
+            default -> ONE_PICKLE_SHAPE;
+            case 2 -> TWO_PICKLES_SHAPE;
+            case 3 -> THREE_PICKLES_SHAPE;
+            case 4 -> FOUR_PICKLES_SHAPE;
+        };
     }
 
     @Override

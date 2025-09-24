@@ -27,6 +27,7 @@ import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.loot.function.LootFunctionConsumingBuilder;
 import net.minecraft.loot.function.LootFunctionTypes;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryElementCodec;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -40,11 +41,12 @@ import org.slf4j.Logger;
 
 public class LootTable {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final LootTable EMPTY = new LootTable(LootContextTypes.EMPTY, Optional.empty(), List.of(), List.of());
+    public static final Codec<RegistryKey<LootTable>> TABLE_KEY = RegistryKey.createCodec(RegistryKeys.LOOT_TABLE);
     public static final ContextType GENERIC = LootContextTypes.GENERIC;
     public static final long DEFAULT_SEED = 0L;
-    public static final Codec<LootTable> CODEC = RecordCodecBuilder.create(instance -> instance.group(LootContextTypes.CODEC.lenientOptionalFieldOf("type", GENERIC).forGetter(table -> table.type), Identifier.CODEC.optionalFieldOf("random_sequence").forGetter(table -> table.randomSequenceId), LootPool.CODEC.listOf().optionalFieldOf("pools", List.of()).forGetter(table -> table.pools), LootFunctionTypes.CODEC.listOf().optionalFieldOf("functions", List.of()).forGetter(table -> table.functions)).apply((Applicative<LootTable, ?>)instance, LootTable::new));
+    public static final Codec<LootTable> CODEC = Codec.lazyInitialized(() -> RecordCodecBuilder.create(instance -> instance.group(LootContextTypes.CODEC.lenientOptionalFieldOf("type", GENERIC).forGetter(table -> table.type), Identifier.CODEC.optionalFieldOf("random_sequence").forGetter(table -> table.randomSequenceId), LootPool.CODEC.listOf().optionalFieldOf("pools", List.of()).forGetter(table -> table.pools), LootFunctionTypes.CODEC.listOf().optionalFieldOf("functions", List.of()).forGetter(table -> table.functions)).apply((Applicative<LootTable, ?>)instance, LootTable::new)));
     public static final Codec<RegistryEntry<LootTable>> ENTRY_CODEC = RegistryElementCodec.of(RegistryKeys.LOOT_TABLE, CODEC);
+    public static final LootTable EMPTY = new LootTable(LootContextTypes.EMPTY, Optional.empty(), List.of(), List.of());
     private final ContextType type;
     private final Optional<Identifier> randomSequenceId;
     private final List<LootPool> pools;

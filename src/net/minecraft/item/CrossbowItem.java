@@ -3,11 +3,9 @@
  */
 package net.minecraft.item;
 
-import com.google.common.collect.Lists;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -26,18 +24,14 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.RangedWeaponItem;
 import net.minecraft.item.consume.UseAction;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.math.MathHelper;
@@ -102,13 +96,7 @@ extends RangedWeaponItem {
     @Override
     public boolean onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
         int j = this.getMaxUseTime(stack, user) - remainingUseTicks;
-        float f = CrossbowItem.getPullProgress(j, stack, user);
-        if (f >= 1.0f && !CrossbowItem.isCharged(stack) && CrossbowItem.loadProjectiles(user, stack)) {
-            LoadingSounds lv = this.getLoadingSounds(stack);
-            lv.end().ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), (SoundEvent)sound.value(), user.getSoundCategory(), 1.0f, 1.0f / (world.getRandom().nextFloat() * 0.5f + 1.0f) + 0.2f));
-            return true;
-        }
-        return false;
+        return CrossbowItem.getPullProgress(j, stack, user) >= 1.0f && CrossbowItem.isCharged(stack);
     }
 
     private static boolean loadProjectiles(LivingEntity shooter, ItemStack crossbow) {
@@ -220,12 +208,15 @@ extends RangedWeaponItem {
                 this.loaded = true;
                 lv.mid().ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), (SoundEvent)sound.value(), SoundCategory.PLAYERS, 0.5f, 1.0f));
             }
+            if (f >= 1.0f && !CrossbowItem.isCharged(stack) && CrossbowItem.loadProjectiles(user, stack)) {
+                lv.end().ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), (SoundEvent)sound.value(), user.getSoundCategory(), 1.0f, 1.0f / (world.getRandom().nextFloat() * 0.5f + 1.0f) + 0.2f));
+            }
         }
     }
 
     @Override
     public int getMaxUseTime(ItemStack stack, LivingEntity user) {
-        return CrossbowItem.getPullTime(stack, user) + 3;
+        return 72000;
     }
 
     public static int getPullTime(ItemStack stack, LivingEntity user) {
@@ -248,26 +239,6 @@ extends RangedWeaponItem {
             f = 1.0f;
         }
         return f;
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        ChargedProjectilesComponent lv = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
-        if (lv == null || lv.isEmpty()) {
-            return;
-        }
-        ItemStack lv2 = lv.getProjectiles().get(0);
-        tooltip.add(Text.translatable("item.minecraft.crossbow.projectile").append(ScreenTexts.SPACE).append(lv2.toHoverableText()));
-        if (type.isAdvanced() && lv2.isOf(Items.FIREWORK_ROCKET)) {
-            ArrayList<Text> list2 = Lists.newArrayList();
-            Items.FIREWORK_ROCKET.appendTooltip(lv2, context, list2, type);
-            if (!list2.isEmpty()) {
-                for (int i = 0; i < list2.size(); ++i) {
-                    list2.set(i, Text.literal("  ").append((Text)list2.get(i)).formatted(Formatting.GRAY));
-                }
-                tooltip.addAll(list2);
-            }
-        }
     }
 
     @Override

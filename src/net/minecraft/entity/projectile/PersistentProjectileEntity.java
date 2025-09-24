@@ -4,6 +4,7 @@
 package net.minecraft.entity.projectile;
 
 import com.google.common.collect.Lists;
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.lang.runtime.SwitchBootstraps;
 import java.util.List;
@@ -32,17 +33,16 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.s2c.play.GameStateChangeS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
@@ -62,6 +62,11 @@ extends ProjectileEntity {
     private static final int field_54968 = 7;
     private static final float field_55017 = 0.6f;
     private static final float DEFAULT_DRAG = 0.99f;
+    private static final short DEFAULT_LIFE = 0;
+    private static final byte DEFAULT_SHAKE = 0;
+    private static final boolean DEFAULT_IN_GROUND = false;
+    private static final boolean DEFAULT_CRITICAL = false;
+    private static final byte DEFAULT_PIERCE_LEVEL = 0;
     private static final TrackedData<Byte> PROJECTILE_FLAGS = DataTracker.registerData(PersistentProjectileEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final TrackedData<Byte> PIERCE_LEVEL = DataTracker.registerData(PersistentProjectileEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final TrackedData<Boolean> IN_GROUND = DataTracker.registerData(PersistentProjectileEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
@@ -71,8 +76,8 @@ extends ProjectileEntity {
     private BlockState inBlockState;
     protected int inGroundTime;
     public PickupPermission pickupType = PickupPermission.DISALLOWED;
-    public int shake;
-    private int life;
+    public int shake = 0;
+    private int life = 0;
     private double damage = 2.0;
     private SoundEvent sound = this.getHitSound();
     @Nullable
@@ -90,7 +95,7 @@ extends ProjectileEntity {
     protected PersistentProjectileEntity(EntityType<? extends PersistentProjectileEntity> type, double x, double y, double z, World world, ItemStack stack, @Nullable ItemStack weapon) {
         this(type, world);
         this.stack = stack.copy();
-        this.setCustomName(stack.get(DataComponentTypes.CUSTOM_NAME));
+        this.copyComponentsFrom(stack);
         Unit lv = stack.remove(DataComponentTypes.INTANGIBLE_PROJECTILE);
         if (lv != null) {
             this.pickupType = PickupPermission.CREATIVE_ONLY;
@@ -141,12 +146,6 @@ extends ProjectileEntity {
     }
 
     @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        this.setPosition(x, y, z);
-        this.setRotation(yaw, pitch);
-    }
-
-    @Override
     public void setVelocityClient(double x, double y, double z) {
         super.setVelocityClient(x, y, z);
         this.life = 0;
@@ -174,6 +173,7 @@ extends ProjectileEntity {
             Vec3d lv5 = this.getPos();
             for (Box lv6 : lv4.getBoundingBoxes()) {
                 if (!lv6.offset(lv2).contains(lv5)) continue;
+                this.setVelocity(Vec3d.ZERO);
                 this.setInGround(true);
                 break;
             }
@@ -196,6 +196,9 @@ extends ProjectileEntity {
             if (this.isAlive()) {
                 this.tickBlockCollision();
             }
+            if (!this.getWorld().isClient) {
+                this.setOnFire(this.getFireTicks() > 0);
+            }
             return;
         }
         this.inGroundTime = 0;
@@ -206,7 +209,7 @@ extends ProjectileEntity {
         }
         if (this.isCritical()) {
             for (int i = 0; i < 4; ++i) {
-                this.getWorld().addParticle(ParticleTypes.CRIT, lv7.x + lv.x * (double)i / 4.0, lv7.y + lv.y * (double)i / 4.0, lv7.z + lv.z * (double)i / 4.0, -lv.x, -lv.y + 0.2, -lv.z);
+                this.getWorld().addParticleClient(ParticleTypes.CRIT, lv7.x + lv.x * (double)i / 4.0, lv7.y + lv.y * (double)i / 4.0, lv7.z + lv.z * (double)i / 4.0, -lv.x, -lv.y + 0.2, -lv.z);
             }
         }
         float f = !bl ? (float)(MathHelper.atan2(-lv.x, -lv.z) * 57.2957763671875) : (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875);
@@ -262,7 +265,7 @@ extends ProjectileEntity {
         Vec3d lv = this.getVelocity();
         for (int i = 0; i < 4; ++i) {
             float f = 0.25f;
-            this.getWorld().addParticle(ParticleTypes.BUBBLE, pos.x - lv.x * 0.25, pos.y - lv.y * 0.25, pos.z - lv.z * 0.25, lv.x, lv.y, lv.z);
+            this.getWorld().addParticleClient(ParticleTypes.BUBBLE, pos.x - lv.x * 0.25, pos.y - lv.y * 0.25, pos.z - lv.z * 0.25, lv.x, lv.y, lv.z);
         }
     }
 
@@ -288,6 +291,11 @@ extends ProjectileEntity {
 
     protected void setInGround(boolean inGround) {
         this.dataTracker.set(IN_GROUND, inGround);
+    }
+
+    @Override
+    public boolean isPushedByFluids() {
+        return !this.isInGround();
     }
 
     @Override
@@ -317,6 +325,14 @@ extends ProjectileEntity {
     @Override
     protected void onBroken(Item item) {
         this.weapon = null;
+    }
+
+    @Override
+    public void onBubbleColumnSurfaceCollision(boolean drag, BlockPos pos) {
+        if (this.isInGround()) {
+            return;
+        }
+        super.onBubbleColumnSurfaceCollision(drag, pos);
     }
 
     @Override
@@ -381,6 +397,7 @@ extends ProjectileEntity {
                 return;
             }
             if (lv instanceof LivingEntity) {
+                ServerPlayerEntity lv8;
                 LivingEntity lv6 = (LivingEntity)lv;
                 if (!this.getWorld().isClient && this.getPierceLevel() <= 0) {
                     lv6.setStuckArrowCount(lv6.getStuckArrowCount() + 1);
@@ -392,14 +409,17 @@ extends ProjectileEntity {
                     EnchantmentHelper.onTargetDamaged(lv7, lv6, lv3, this.getWeaponStack());
                 }
                 this.onHit(lv6);
-                if (lv6 != lv2 && lv6 instanceof PlayerEntity && lv2 instanceof ServerPlayerEntity && !this.isSilent()) {
-                    ((ServerPlayerEntity)lv2).networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.PROJECTILE_HIT_PLAYER, GameStateChangeS2CPacket.field_33328));
+                if (lv6 instanceof PlayerEntity && lv2 instanceof ServerPlayerEntity) {
+                    lv8 = (ServerPlayerEntity)lv2;
+                    if (!this.isSilent() && lv6 != lv8) {
+                        lv8.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.PROJECTILE_HIT_PLAYER, GameStateChangeS2CPacket.field_33328));
+                    }
                 }
                 if (!lv.isAlive() && this.piercingKilledEntities != null) {
                     this.piercingKilledEntities.add(lv6);
                 }
                 if (!this.getWorld().isClient && lv2 instanceof ServerPlayerEntity) {
-                    ServerPlayerEntity lv8 = (ServerPlayerEntity)lv2;
+                    lv8 = (ServerPlayerEntity)lv2;
                     if (this.piercingKilledEntities != null) {
                         Criteria.KILLED_BY_ARROW.trigger(lv8, this.piercingKilledEntities, this.weapon);
                     } else if (!lv.isAlive()) {
@@ -516,47 +536,35 @@ extends ProjectileEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
         nbt.putShort("life", (short)this.life);
-        if (this.inBlockState != null) {
-            nbt.put("inBlockState", NbtHelper.fromBlockState(this.inBlockState));
-        }
+        nbt.putNullable("inBlockState", BlockState.CODEC, lv, this.inBlockState);
         nbt.putByte("shake", (byte)this.shake);
         nbt.putBoolean("inGround", this.isInGround());
-        nbt.putByte("pickup", (byte)this.pickupType.ordinal());
+        nbt.put("pickup", PickupPermission.CODEC, this.pickupType);
         nbt.putDouble("damage", this.damage);
         nbt.putBoolean("crit", this.isCritical());
         nbt.putByte("PierceLevel", this.getPierceLevel());
-        nbt.putString("SoundEvent", Registries.SOUND_EVENT.getId(this.sound).toString());
-        nbt.put("item", this.stack.toNbt(this.getRegistryManager()));
-        if (this.weapon != null) {
-            nbt.put("weapon", this.weapon.toNbt(this.getRegistryManager(), new NbtCompound()));
-        }
+        nbt.put("SoundEvent", Registries.SOUND_EVENT.getCodec(), this.sound);
+        nbt.put("item", ItemStack.CODEC, lv, this.stack);
+        nbt.putNullable("weapon", ItemStack.CODEC, lv, this.weapon);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.life = nbt.getShort("life");
-        if (nbt.contains("inBlockState", NbtElement.COMPOUND_TYPE)) {
-            this.inBlockState = NbtHelper.toBlockState(this.getWorld().createCommandRegistryWrapper(RegistryKeys.BLOCK), nbt.getCompound("inBlockState"));
-        }
-        this.shake = nbt.getByte("shake") & 0xFF;
-        this.setInGround(nbt.getBoolean("inGround"));
-        if (nbt.contains("damage", NbtElement.NUMBER_TYPE)) {
-            this.damage = nbt.getDouble("damage");
-        }
-        this.pickupType = PickupPermission.fromOrdinal(nbt.getByte("pickup"));
-        this.setCritical(nbt.getBoolean("crit"));
-        this.setPierceLevel(nbt.getByte("PierceLevel"));
-        if (nbt.contains("SoundEvent", NbtElement.STRING_TYPE)) {
-            this.sound = Registries.SOUND_EVENT.getOptionalValue(Identifier.of(nbt.getString("SoundEvent"))).orElse(this.getHitSound());
-        }
-        if (nbt.contains("item", NbtElement.COMPOUND_TYPE)) {
-            this.setStack(ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("item")).orElse(this.getDefaultItemStack()));
-        } else {
-            this.setStack(this.getDefaultItemStack());
-        }
-        this.weapon = nbt.contains("weapon", NbtElement.COMPOUND_TYPE) ? (ItemStack)ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("weapon")).orElse(null) : null;
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.life = nbt.getShort("life", (short)0);
+        this.inBlockState = nbt.get("inBlockState", BlockState.CODEC, lv).orElse(null);
+        this.shake = nbt.getByte("shake", (byte)0) & 0xFF;
+        this.setInGround(nbt.getBoolean("inGround", false));
+        this.damage = nbt.getDouble("damage", 2.0);
+        this.pickupType = nbt.get("pickup", PickupPermission.CODEC).orElse(PickupPermission.DISALLOWED);
+        this.setCritical(nbt.getBoolean("crit", false));
+        this.setPierceLevel(nbt.getByte("PierceLevel", (byte)0));
+        this.sound = nbt.get("SoundEvent", Registries.SOUND_EVENT.getCodec()).orElse(this.getHitSound());
+        this.setStack(nbt.get("item", ItemStack.CODEC, lv).orElse(this.getDefaultItemStack()));
+        this.weapon = nbt.get("weapon", ItemStack.CODEC, lv).orElse(null);
     }
 
     @Override
@@ -628,10 +636,6 @@ extends ProjectileEntity {
 
     public void setDamage(double damage) {
         this.damage = damage;
-    }
-
-    public double getDamage() {
-        return this.damage;
     }
 
     @Override
@@ -712,12 +716,17 @@ extends ProjectileEntity {
         ALLOWED,
         CREATIVE_ONLY;
 
+        public static final Codec<PickupPermission> CODEC;
 
         public static PickupPermission fromOrdinal(int ordinal) {
             if (ordinal < 0 || ordinal > PickupPermission.values().length) {
                 ordinal = 0;
             }
             return PickupPermission.values()[ordinal];
+        }
+
+        static {
+            CODEC = Codec.BYTE.xmap(PickupPermission::fromOrdinal, arg -> (byte)arg.ordinal());
         }
     }
 }

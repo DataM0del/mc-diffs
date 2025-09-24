@@ -37,7 +37,7 @@ extends Block {
     private static final int HATCHING_TIME = 24000;
     private static final int BOOSTED_HATCHING_TIME = 12000;
     private static final int MAX_RANDOM_CRACK_TIME_OFFSET = 300;
-    private static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 2.0, 15.0, 16.0, 14.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 12.0, 0.0, 16.0);
 
     public MapCodec<SnifferEggBlock> getCodec() {
         return CODEC;

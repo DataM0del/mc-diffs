@@ -15,6 +15,7 @@ import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.EndGatewayBlockEntity;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.item.ItemStack;
@@ -75,7 +76,7 @@ implements Portal {
                 d = (double)pos.getX() + 0.5 + 0.25 * (double)l;
                 g = random.nextFloat() * 2.0f * (float)l;
             }
-            world.addParticle(ParticleTypes.PORTAL, d, e, f, g, h, k);
+            world.addParticleClient(ParticleTypes.PORTAL, d, e, f, g, h, k);
         }
     }
 
@@ -90,7 +91,7 @@ implements Portal {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (entity.canUsePortals(false)) {
             EndGatewayBlockEntity lv2;
             BlockEntity lv = world.getBlockEntity(pos);

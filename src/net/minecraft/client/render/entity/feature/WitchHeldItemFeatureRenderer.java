@@ -26,9 +26,9 @@ extends VillagerHeldItemFeatureRenderer<WitchEntityRenderState, WitchEntityModel
     @Override
     protected void applyTransforms(WitchEntityRenderState arg, MatrixStack arg2) {
         if (arg.holdingPotion) {
-            ((WitchEntityModel)this.getContextModel()).getRootPart().rotate(arg2);
-            ((WitchEntityModel)this.getContextModel()).getHead().rotate(arg2);
-            ((WitchEntityModel)this.getContextModel()).getNose().rotate(arg2);
+            ((WitchEntityModel)this.getContextModel()).getRootPart().applyTransform(arg2);
+            ((WitchEntityModel)this.getContextModel()).getHead().applyTransform(arg2);
+            ((WitchEntityModel)this.getContextModel()).getNose().applyTransform(arg2);
             arg2.translate(0.0625f, 0.25f, 0.0f);
             arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f));
             arg2.multiply(RotationAxis.POSITIVE_X.rotationDegrees(140.0f));

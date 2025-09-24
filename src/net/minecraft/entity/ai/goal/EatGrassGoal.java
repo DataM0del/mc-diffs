@@ -11,7 +11,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.predicate.block.BlockStatePredicate;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
@@ -20,7 +20,7 @@ import net.minecraft.world.WorldEvents;
 public class EatGrassGoal
 extends Goal {
     private static final int MAX_TIMER = 40;
-    private static final Predicate<BlockState> SHORT_GRASS_PREDICATE = BlockStatePredicate.forBlock(Blocks.SHORT_GRASS);
+    private static final Predicate<BlockState> EDIBLE_PREDICATE = state -> state.isIn(BlockTags.EDIBLE_FOR_SHEEP);
     private final MobEntity mob;
     private final World world;
     private int timer;
@@ -37,7 +37,7 @@ extends Goal {
             return false;
         }
         BlockPos lv = this.mob.getBlockPos();
-        if (SHORT_GRASS_PREDICATE.test(this.world.getBlockState(lv))) {
+        if (EDIBLE_PREDICATE.test(this.world.getBlockState(lv))) {
             return true;
         }
         return this.world.getBlockState(lv.down()).isOf(Blocks.GRASS_BLOCK);
@@ -71,7 +71,7 @@ extends Goal {
             return;
         }
         BlockPos lv = this.mob.getBlockPos();
-        if (SHORT_GRASS_PREDICATE.test(this.world.getBlockState(lv))) {
+        if (EDIBLE_PREDICATE.test(this.world.getBlockState(lv))) {
             if (EatGrassGoal.castToServerWorld(this.world).getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 this.world.breakBlock(lv, false);
             }

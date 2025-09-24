@@ -9,7 +9,6 @@ import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.templates.Hook;
 import com.mojang.datafixers.types.templates.TypeTemplate;
-import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.DynamicOps;
 import java.util.HashMap;
@@ -17,7 +16,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.datafixer.schema.Schema100;
 import net.minecraft.datafixer.schema.Schema704;
 import net.minecraft.datafixer.schema.Schema99;
 
@@ -37,7 +35,7 @@ extends IdentifierNormalizingSchema {
     }
 
     protected static void targetEntityItems(Schema schema, Map<String, Supplier<TypeTemplate>> map, String entityId) {
-        schema.register(map, entityId, () -> Schema100.targetItems(schema));
+        schema.registerSimple(map, entityId);
     }
 
     protected static void targetInTile(Schema schema, Map<String, Supplier<TypeTemplate>> map, String entityId) {
@@ -56,16 +54,16 @@ extends IdentifierNormalizingSchema {
         Schema705.targetEntityItems(schema, map, "minecraft:cave_spider");
         schema.register(map, "minecraft:chest_minecart", (String name) -> DSL.optionalFields("DisplayTile", TypeReferences.BLOCK_NAME.in(schema), "Items", DSL.list(TypeReferences.ITEM_STACK.in(schema))));
         Schema705.targetEntityItems(schema, map, "minecraft:chicken");
-        schema.register(map, "minecraft:commandblock_minecart", (String name) -> DSL.optionalFields("DisplayTile", TypeReferences.BLOCK_NAME.in(schema)));
+        schema.register(map, "minecraft:commandblock_minecart", (String name) -> DSL.optionalFields("DisplayTile", TypeReferences.BLOCK_NAME.in(schema), "LastOutput", TypeReferences.TEXT_COMPONENT.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:cow");
         Schema705.targetEntityItems(schema, map, "minecraft:creeper");
-        schema.register(map, "minecraft:donkey", (String name) -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "SaddleItem", TypeReferences.ITEM_STACK.in(schema), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:donkey", (String name) -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "SaddleItem", TypeReferences.ITEM_STACK.in(schema)));
         schema.registerSimple(map, "minecraft:dragon_fireball");
         Schema705.targetInTile(schema, map, "minecraft:egg");
         Schema705.targetEntityItems(schema, map, "minecraft:elder_guardian");
         schema.registerSimple(map, "minecraft:ender_crystal");
         Schema705.targetEntityItems(schema, map, "minecraft:ender_dragon");
-        schema.register(map, "minecraft:enderman", (String name) -> DSL.optionalFields("carried", TypeReferences.BLOCK_NAME.in(schema), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:enderman", (String name) -> DSL.optionalFields("carried", TypeReferences.BLOCK_NAME.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:endermite");
         Schema705.targetInTile(schema, map, "minecraft:ender_pearl");
         schema.registerSimple(map, "minecraft:eye_of_ender_signal");
@@ -77,7 +75,7 @@ extends IdentifierNormalizingSchema {
         Schema705.targetEntityItems(schema, map, "minecraft:giant");
         Schema705.targetEntityItems(schema, map, "minecraft:guardian");
         schema.register(map, "minecraft:hopper_minecart", (String name) -> DSL.optionalFields("DisplayTile", TypeReferences.BLOCK_NAME.in(schema), "Items", DSL.list(TypeReferences.ITEM_STACK.in(schema))));
-        schema.register(map, "minecraft:horse", (String name) -> DSL.optionalFields("ArmorItem", TypeReferences.ITEM_STACK.in(schema), "SaddleItem", TypeReferences.ITEM_STACK.in(schema), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:horse", (String string) -> DSL.optionalFields("ArmorItem", TypeReferences.ITEM_STACK.in(schema), "SaddleItem", TypeReferences.ITEM_STACK.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:husk");
         schema.register(map, "minecraft:item", (String name) -> DSL.optionalFields("Item", TypeReferences.ITEM_STACK.in(schema)));
         schema.register(map, "minecraft:item_frame", (String name) -> DSL.optionalFields("Item", TypeReferences.ITEM_STACK.in(schema)));
@@ -85,10 +83,10 @@ extends IdentifierNormalizingSchema {
         Schema705.targetEntityItems(schema, map, "minecraft:magma_cube");
         schema.register(map, "minecraft:minecart", (String name) -> DSL.optionalFields("DisplayTile", TypeReferences.BLOCK_NAME.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:mooshroom");
-        schema.register(map, "minecraft:mule", (String name) -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "SaddleItem", TypeReferences.ITEM_STACK.in(schema), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:mule", (String name) -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "SaddleItem", TypeReferences.ITEM_STACK.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:ocelot");
         schema.registerSimple(map, "minecraft:painting");
-        schema.registerSimple(map, "minecraft:parrot");
+        Schema705.targetEntityItems(schema, map, "minecraft:parrot");
         Schema705.targetEntityItems(schema, map, "minecraft:pig");
         Schema705.targetEntityItems(schema, map, "minecraft:polar_bear");
         schema.register(map, "minecraft:potion", (String name) -> DSL.optionalFields("Potion", TypeReferences.ITEM_STACK.in(schema), "inTile", TypeReferences.BLOCK_NAME.in(schema)));
@@ -98,7 +96,7 @@ extends IdentifierNormalizingSchema {
         schema.registerSimple(map, "minecraft:shulker_bullet");
         Schema705.targetEntityItems(schema, map, "minecraft:silverfish");
         Schema705.targetEntityItems(schema, map, "minecraft:skeleton");
-        schema.register(map, "minecraft:skeleton_horse", (String name) -> DSL.optionalFields("SaddleItem", TypeReferences.ITEM_STACK.in(schema), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:skeleton_horse", (String string) -> DSL.optionalFields("SaddleItem", TypeReferences.ITEM_STACK.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:slime");
         Schema705.targetInTile(schema, map, "minecraft:small_fireball");
         Schema705.targetInTile(schema, map, "minecraft:snowball");
@@ -110,7 +108,7 @@ extends IdentifierNormalizingSchema {
         Schema705.targetEntityItems(schema, map, "minecraft:stray");
         schema.registerSimple(map, "minecraft:tnt");
         schema.register(map, "minecraft:tnt_minecart", (String name) -> DSL.optionalFields("DisplayTile", TypeReferences.BLOCK_NAME.in(schema)));
-        schema.register(map, "minecraft:villager", (String name) -> DSL.optionalFields("Inventory", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "Offers", DSL.optionalFields("Recipes", DSL.list(TypeReferences.VILLAGER_TRADE.in(schema))), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:villager", (String name) -> DSL.optionalFields("Inventory", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "Offers", DSL.optionalFields("Recipes", DSL.list(TypeReferences.VILLAGER_TRADE.in(schema)))));
         Schema705.targetEntityItems(schema, map, "minecraft:villager_golem");
         Schema705.targetEntityItems(schema, map, "minecraft:witch");
         Schema705.targetEntityItems(schema, map, "minecraft:wither");
@@ -120,13 +118,13 @@ extends IdentifierNormalizingSchema {
         Schema705.targetInTile(schema, map, "minecraft:xp_bottle");
         schema.registerSimple(map, "minecraft:xp_orb");
         Schema705.targetEntityItems(schema, map, "minecraft:zombie");
-        schema.register(map, "minecraft:zombie_horse", (String name) -> DSL.optionalFields("SaddleItem", TypeReferences.ITEM_STACK.in(schema), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:zombie_horse", (String string) -> DSL.optionalFields("SaddleItem", TypeReferences.ITEM_STACK.in(schema)));
         Schema705.targetEntityItems(schema, map, "minecraft:zombie_pigman");
-        schema.register(map, "minecraft:zombie_villager", (String string) -> DSL.optionalFields("Offers", DSL.optionalFields("Recipes", DSL.list(TypeReferences.VILLAGER_TRADE.in(schema))), Schema100.targetItems(schema)));
+        schema.register(map, "minecraft:zombie_villager", (String string) -> DSL.optionalFields("Offers", DSL.optionalFields("Recipes", DSL.list(TypeReferences.VILLAGER_TRADE.in(schema)))));
         schema.registerSimple(map, "minecraft:evocation_fangs");
         Schema705.targetEntityItems(schema, map, "minecraft:evocation_illager");
-        schema.registerSimple(map, "minecraft:illusion_illager");
-        schema.register(map, "minecraft:llama", (String name) -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "SaddleItem", TypeReferences.ITEM_STACK.in(schema), "DecorItem", TypeReferences.ITEM_STACK.in(schema), Schema100.targetItems(schema)));
+        Schema705.targetEntityItems(schema, map, "minecraft:illusion_illager");
+        schema.register(map, "minecraft:llama", (String name) -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema)), "SaddleItem", TypeReferences.ITEM_STACK.in(schema), "DecorItem", TypeReferences.ITEM_STACK.in(schema)));
         schema.registerSimple(map, "minecraft:llama_spit");
         Schema705.targetEntityItems(schema, map, "minecraft:vex");
         Schema705.targetEntityItems(schema, map, "minecraft:vindication_illager");
@@ -136,8 +134,8 @@ extends IdentifierNormalizingSchema {
     @Override
     public void registerTypes(Schema schema, Map<String, Supplier<TypeTemplate>> entityTypes, Map<String, Supplier<TypeTemplate>> blockEntityTypes) {
         super.registerTypes(schema, entityTypes, blockEntityTypes);
-        schema.registerType(true, TypeReferences.ENTITY, () -> DSL.taggedChoiceLazy("id", Schema705.getIdentifierType(), entityTypes));
-        schema.registerType(true, TypeReferences.ITEM_STACK, () -> DSL.hook(DSL.optionalFields("id", TypeReferences.ITEM_NAME.in(schema), "tag", DSL.optionalFields(Pair.of("EntityTag", TypeReferences.ENTITY_TREE.in(schema)), Pair.of("BlockEntityTag", TypeReferences.BLOCK_ENTITY.in(schema)), Pair.of("CanDestroy", DSL.list(TypeReferences.BLOCK_NAME.in(schema))), Pair.of("CanPlaceOn", DSL.list(TypeReferences.BLOCK_NAME.in(schema))), Pair.of("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema))), Pair.of("ChargedProjectiles", DSL.list(TypeReferences.ITEM_STACK.in(schema))))), field_5746, Hook.HookFunction.IDENTITY));
+        schema.registerType(true, TypeReferences.ENTITY, () -> DSL.and(TypeReferences.ENTITY_EQUIPMENT.in(schema), DSL.optionalFields("CustomName", DSL.constType(DSL.string()), DSL.taggedChoiceLazy("id", Schema705.getIdentifierType(), entityTypes))));
+        schema.registerType(true, TypeReferences.ITEM_STACK, () -> DSL.hook(DSL.optionalFields("id", TypeReferences.ITEM_NAME.in(schema), "tag", Schema99.method_66195(schema)), field_5746, Hook.HookFunction.IDENTITY));
     }
 }
 

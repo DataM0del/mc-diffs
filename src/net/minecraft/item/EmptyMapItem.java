@@ -7,6 +7,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.FilledMapItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
 import net.minecraft.util.ActionResult;
@@ -22,18 +23,19 @@ extends Item {
     @Override
     public ActionResult use(World world, PlayerEntity user, Hand hand) {
         ItemStack lv = user.getStackInHand(hand);
-        if (world.isClient) {
+        if (!(world instanceof ServerWorld)) {
             return ActionResult.SUCCESS;
         }
+        ServerWorld lv2 = (ServerWorld)world;
         lv.decrementUnlessCreative(1, user);
         user.incrementStat(Stats.USED.getOrCreateStat(this));
-        user.getWorld().playSoundFromEntity(null, user, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, user.getSoundCategory(), 1.0f, 1.0f);
-        ItemStack lv2 = FilledMapItem.createMap(world, user.getBlockX(), user.getBlockZ(), (byte)0, true, false);
+        lv2.playSoundFromEntity(null, user, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, user.getSoundCategory(), 1.0f, 1.0f);
+        ItemStack lv3 = FilledMapItem.createMap(lv2, user.getBlockX(), user.getBlockZ(), (byte)0, true, false);
         if (lv.isEmpty()) {
-            return ActionResult.SUCCESS.withNewHandStack(lv2);
+            return ActionResult.SUCCESS.withNewHandStack(lv3);
         }
-        if (!user.getInventory().insertStack(lv2.copy())) {
-            user.dropItem(lv2, false);
+        if (!user.getInventory().insertStack(lv3.copy())) {
+            user.dropItem(lv3, false);
         }
         return ActionResult.SUCCESS;
     }

@@ -43,7 +43,7 @@ extends ClickableWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         context.drawGuiTexture(RenderLayer::getGuiTextured, TAB_BUTTON_TEXTURES.get(this.isCurrentTab(), this.isSelected()), this.getX(), this.getY(), this.width, this.height);
         TextRenderer lv = MinecraftClient.getInstance().textRenderer;
         int k = this.active ? -1 : -6250336;

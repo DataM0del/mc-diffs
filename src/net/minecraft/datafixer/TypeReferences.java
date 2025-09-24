@@ -14,7 +14,7 @@ public class TypeReferences {
     public static final DSL.TypeReference STRUCTURE = TypeReferences.create("structure");
     public static final DSL.TypeReference STATS = TypeReferences.create("stats");
     public static final DSL.TypeReference SAVED_DATA_COMMAND_STORAGE = TypeReferences.create("saved_data/command_storage");
-    public static final DSL.TypeReference SAVED_DATA_CHUNKS = TypeReferences.create("saved_data/chunks");
+    public static final DSL.TypeReference TICKETS_SAVED_DATA = TypeReferences.create("saved_data/tickets");
     public static final DSL.TypeReference SAVED_DATA_MAP_DATA = TypeReferences.create("saved_data/map_data");
     public static final DSL.TypeReference SAVED_DATA_IDCOUNTS = TypeReferences.create("saved_data/idcounts");
     public static final DSL.TypeReference SAVED_DATA_RAIDS = TypeReferences.create("saved_data/raids");
@@ -31,6 +31,8 @@ public class TypeReferences {
     public static final DSL.TypeReference DATA_COMPONENTS = TypeReferences.create("data_components");
     public static final DSL.TypeReference VILLAGER_TRADE = TypeReferences.create("villager_trade");
     public static final DSL.TypeReference PARTICLE = TypeReferences.create("particle");
+    public static final DSL.TypeReference TEXT_COMPONENT = TypeReferences.create("text_component");
+    public static final DSL.TypeReference ENTITY_EQUIPMENT = TypeReferences.create("entity_equipment");
     public static final DSL.TypeReference ENTITY_NAME = TypeReferences.create("entity_name");
     public static final DSL.TypeReference ENTITY_TREE = TypeReferences.create("entity_tree");
     public static final DSL.TypeReference ENTITY = TypeReferences.create("entity");

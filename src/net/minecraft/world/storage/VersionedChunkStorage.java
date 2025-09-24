@@ -51,7 +51,7 @@ implements AutoCloseable {
             return nbt;
         }
         try {
-            if (i < 1493 && (nbt = DataFixTypes.CHUNK.update(this.dataFixer, nbt, i, 1493)).getCompound("Level").getBoolean("hasLegacyStructureData")) {
+            if (i < 1493 && (nbt = DataFixTypes.CHUNK.update(this.dataFixer, nbt, i, 1493)).getCompound("Level").flatMap(level -> level.getBoolean("hasLegacyStructureData")).orElse(false).booleanValue()) {
                 FeatureUpdater lv = this.getFeatureUpdater(worldKey, persistentStateManagerFactory);
                 nbt = lv.getUpdatedReferences(nbt);
             }

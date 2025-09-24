@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
@@ -94,8 +95,8 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         if (this.trialButton != null) {
             BuyRealmsScreen.drawTrialAvailableTexture(context, this.trialButton);
         }
@@ -110,10 +111,11 @@ extends RealmsScreen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.parent.render(context, -1, -1, delta);
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        this.parent.render(context, -1, -1, deltaTicks);
         context.draw();
-        RenderSystem.clear(256);
+        Framebuffer lv = this.client.getFramebuffer();
+        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(lv.getDepthAttachment(), 1.0);
         this.clearTooltip();
         this.renderInGameBackground(context);
         context.drawGuiTexture(RenderLayer::getGuiTextured, POPUP_BACKGROUND_TEXTURE, this.getLeft(), this.getTop(), 320, 172);

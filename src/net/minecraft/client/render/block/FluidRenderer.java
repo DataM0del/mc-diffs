@@ -40,9 +40,9 @@ public class FluidRenderer {
     private Sprite waterOverlaySprite;
 
     protected void onResourceReload() {
-        this.lavaSprites[0] = MinecraftClient.getInstance().getBakedModelManager().getBlockModels().getModel(Blocks.LAVA.getDefaultState()).getParticleSprite();
+        this.lavaSprites[0] = MinecraftClient.getInstance().getBakedModelManager().getBlockModels().getModel(Blocks.LAVA.getDefaultState()).particleSprite();
         this.lavaSprites[1] = ModelBaker.LAVA_FLOW.getSprite();
-        this.waterSprites[0] = MinecraftClient.getInstance().getBakedModelManager().getBlockModels().getModel(Blocks.WATER.getDefaultState()).getParticleSprite();
+        this.waterSprites[0] = MinecraftClient.getInstance().getBakedModelManager().getBlockModels().getModel(Blocks.WATER.getDefaultState()).particleSprite();
         this.waterSprites[1] = ModelBaker.WATER_FLOW.getSprite();
         this.waterOverlaySprite = ModelBaker.WATER_OVERLAY.getSprite();
     }
@@ -51,29 +51,29 @@ public class FluidRenderer {
         return b.getFluid().matchesType(a.getFluid());
     }
 
-    private static boolean isSideCovered(Direction arg, float f, BlockState arg2) {
-        VoxelShape lv = arg2.getCullingFace(arg.getOpposite());
+    private static boolean isSideCovered(Direction side, float height, BlockState state) {
+        VoxelShape lv = state.getCullingFace(side.getOpposite());
         if (lv == VoxelShapes.empty()) {
             return false;
         }
         if (lv == VoxelShapes.fullCube()) {
-            boolean bl = f == 1.0f;
-            return arg != Direction.UP || bl;
+            boolean bl = height == 1.0f;
+            return side != Direction.UP || bl;
         }
-        VoxelShape lv2 = VoxelShapes.cuboid(0.0, 0.0, 0.0, 1.0, f, 1.0);
-        return VoxelShapes.isSideCovered(lv2, lv, arg);
+        VoxelShape lv2 = VoxelShapes.cuboid(0.0, 0.0, 0.0, 1.0, height, 1.0);
+        return VoxelShapes.isSideCovered(lv2, lv, side);
     }
 
-    private static boolean method_3344(Direction arg, float f, BlockState arg2) {
-        return FluidRenderer.isSideCovered(arg, f, arg2);
+    private static boolean shouldSkipRendering(Direction side, float height, BlockState state) {
+        return FluidRenderer.isSideCovered(side, height, state);
     }
 
-    private static boolean isOppositeSideCovered(BlockState arg, Direction arg2) {
-        return FluidRenderer.isSideCovered(arg2.getOpposite(), 1.0f, arg);
+    private static boolean isOppositeSideCovered(BlockState state, Direction side) {
+        return FluidRenderer.isSideCovered(side.getOpposite(), 1.0f, state);
     }
 
-    public static boolean shouldRenderSide(FluidState arg, BlockState arg2, Direction arg3, FluidState arg4) {
-        return !FluidRenderer.isOppositeSideCovered(arg2, arg3) && !FluidRenderer.isSameFluid(arg, arg4);
+    public static boolean shouldRenderSide(FluidState fluid, BlockState state, Direction side, FluidState fluidFromSide) {
+        return !FluidRenderer.isOppositeSideCovered(state, side) && !FluidRenderer.isSameFluid(fluid, fluidFromSide);
     }
 
     public void render(BlockRenderView world, BlockPos pos, VertexConsumer vertexConsumer, BlockState blockState, FluidState fluidState) {
@@ -115,7 +115,7 @@ public class FluidRenderer {
         BlockState lv11 = world.getBlockState(pos.offset(Direction.EAST));
         FluidState lv12 = lv11.getFluidState();
         boolean bl2 = !FluidRenderer.isSameFluid(fluidState, lv4);
-        boolean bl3 = FluidRenderer.shouldRenderSide(fluidState, blockState, Direction.DOWN, lv2) && !FluidRenderer.method_3344(Direction.DOWN, 0.8888889f, lv);
+        boolean bl3 = FluidRenderer.shouldRenderSide(fluidState, blockState, Direction.DOWN, lv2) && !FluidRenderer.shouldSkipRendering(Direction.DOWN, 0.8888889f, lv);
         boolean bl4 = FluidRenderer.shouldRenderSide(fluidState, blockState, Direction.NORTH, lv6);
         boolean bl5 = FluidRenderer.shouldRenderSide(fluidState, blockState, Direction.SOUTH, lv8);
         boolean bl6 = FluidRenderer.shouldRenderSide(fluidState, blockState, Direction.WEST, lv10);
@@ -149,7 +149,7 @@ public class FluidRenderer {
         u = pos.getZ() & 0xF;
         v = 0.001f;
         float f2 = w = bl3 ? 0.001f : 0.0f;
-        if (bl2 && !FluidRenderer.method_3344(Direction.UP, Math.min(Math.min(p, r), Math.min(q, o)), lv3)) {
+        if (bl2 && !FluidRenderer.shouldSkipRendering(Direction.UP, Math.min(Math.min(p, r), Math.min(q, o)), lv3)) {
             float ag;
             float af;
             float y;
@@ -185,7 +185,7 @@ public class FluidRenderer {
             }
             float aj = (x + z + ab + ad) / 4.0f;
             af = (y + aa + ac + ae) / 4.0f;
-            ag = lvs[0].getAnimationFrameDelta();
+            ag = lvs[0].getUvScaleDelta();
             x = MathHelper.lerp(ag, x, aj);
             z = MathHelper.lerp(ag, z, aj);
             ab = MathHelper.lerp(ag, ab, aj);
@@ -265,7 +265,7 @@ public class FluidRenderer {
                     ap = u + 1.0f;
                     yield bl7;
                 }
-            }) || FluidRenderer.method_3344(lv16, Math.max(ad, y), world.getBlockState(pos.offset(lv16)))) continue;
+            }) || FluidRenderer.shouldSkipRendering(lv16, Math.max(ad, y), world.getBlockState(pos.offset(lv16)))) continue;
             BlockPos lv17 = pos.offset(lv16);
             Sprite lv18 = lvs[1];
             if (!bl && ((lv19 = world.getBlockState(lv17).getBlock()) instanceof TranslucentBlock || lv19 instanceof LeavesBlock)) {
@@ -339,8 +339,8 @@ public class FluidRenderer {
         return -1.0f;
     }
 
-    private void vertex(VertexConsumer vertexConsumer, float f, float g, float h, float i, float j, float k, float l, float m, int n) {
-        vertexConsumer.vertex(f, g, h).color(i, j, k, 1.0f).texture(l, m).light(n).normal(0.0f, 1.0f, 0.0f);
+    private void vertex(VertexConsumer vertexConsumer, float x, float y, float z, float red, float green, float blue, float u, float v, int light) {
+        vertexConsumer.vertex(x, y, z).color(red, green, blue, 1.0f).texture(u, v).light(light).normal(0.0f, 1.0f, 0.0f);
     }
 
     private int getLight(BlockRenderView world, BlockPos pos) {

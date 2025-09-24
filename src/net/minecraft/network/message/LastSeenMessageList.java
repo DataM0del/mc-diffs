@@ -31,6 +31,15 @@ public record LastSeenMessageList(List<MessageSignatureData> entries) {
         return new Indexed(this.entries.stream().map(signature -> signature.pack(storage)).toList());
     }
 
+    public byte calculateChecksum() {
+        int i = 1;
+        for (MessageSignatureData lv : this.entries) {
+            i = 31 * i + lv.calculateChecksum();
+        }
+        byte b = (byte)i;
+        return b == 0 ? (byte)1 : b;
+    }
+
     public record Indexed(List<MessageSignatureData.Indexed> buf) {
         public static final Indexed EMPTY = new Indexed(List.of());
 
@@ -55,14 +64,21 @@ public record LastSeenMessageList(List<MessageSignatureData> entries) {
         }
     }
 
-    public record Acknowledgment(int offset, BitSet acknowledged) {
+    public record Acknowledgment(int offset, BitSet acknowledged, byte checksum) {
+        public static final byte NO_CHECKSUM = 0;
+
         public Acknowledgment(PacketByteBuf buf) {
-            this(buf.readVarInt(), buf.readBitSet(20));
+            this(buf.readVarInt(), buf.readBitSet(20), buf.readByte());
         }
 
         public void write(PacketByteBuf buf) {
             buf.writeVarInt(this.offset);
             buf.writeBitSet(this.acknowledged, 20);
+            buf.writeByte(this.checksum);
+        }
+
+        public boolean checksumEquals(LastSeenMessageList lastSeenMessages) {
+            return this.checksum == 0 || this.checksum == lastSeenMessages.calculateChecksum();
         }
     }
 }

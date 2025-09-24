@@ -17,10 +17,10 @@ import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.registry.DefaultedRegistry;
-import net.minecraft.registry.Registries;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.property.Properties;
@@ -41,13 +41,17 @@ extends BlockEntity {
     private static final int field_31382 = 2;
     private static final double field_31383 = 0.01;
     public static final double field_31381 = 0.51;
-    private BlockState pushedBlock = Blocks.AIR.getDefaultState();
+    private static final BlockState DEFAULT_PUSHED_BLOCK_STATE = Blocks.AIR.getDefaultState();
+    private static final float DEFAULT_PROGRESS = 0.0f;
+    private static final boolean DEFAULT_EXTENDING = false;
+    private static final boolean DEFAULT_SOURCE = false;
+    private BlockState pushedBlockState = DEFAULT_PUSHED_BLOCK_STATE;
     private Direction facing;
-    private boolean extending;
-    private boolean source;
-    private static final ThreadLocal<Direction> entityMovementDirection = ThreadLocal.withInitial(() -> null);
-    private float progress;
-    private float lastProgress;
+    private boolean extending = false;
+    private boolean source = false;
+    private static final ThreadLocal<Direction> ENTITY_MOVEMENT_DIRECTION = ThreadLocal.withInitial(() -> null);
+    private float progress = 0.0f;
+    private float lastProgress = 0.0f;
     private long savedWorldTime;
     private int field_26705;
 
@@ -57,7 +61,7 @@ extends BlockEntity {
 
     public PistonBlockEntity(BlockPos pos, BlockState state, BlockState pushedBlock, Direction facing, boolean extending, boolean source) {
         this(pos, state);
-        this.pushedBlock = pushedBlock;
+        this.pushedBlockState = pushedBlock;
         this.facing = facing;
         this.extending = extending;
         this.source = source;
@@ -80,23 +84,23 @@ extends BlockEntity {
         return this.source;
     }
 
-    public float getProgress(float tickDelta) {
-        if (tickDelta > 1.0f) {
-            tickDelta = 1.0f;
+    public float getProgress(float tickProgress) {
+        if (tickProgress > 1.0f) {
+            tickProgress = 1.0f;
         }
-        return MathHelper.lerp(tickDelta, this.lastProgress, this.progress);
+        return MathHelper.lerp(tickProgress, this.lastProgress, this.progress);
     }
 
-    public float getRenderOffsetX(float tickDelta) {
-        return (float)this.facing.getOffsetX() * this.getAmountExtended(this.getProgress(tickDelta));
+    public float getRenderOffsetX(float tickProgress) {
+        return (float)this.facing.getOffsetX() * this.getAmountExtended(this.getProgress(tickProgress));
     }
 
-    public float getRenderOffsetY(float tickDelta) {
-        return (float)this.facing.getOffsetY() * this.getAmountExtended(this.getProgress(tickDelta));
+    public float getRenderOffsetY(float tickProgress) {
+        return (float)this.facing.getOffsetY() * this.getAmountExtended(this.getProgress(tickProgress));
     }
 
-    public float getRenderOffsetZ(float tickDelta) {
-        return (float)this.facing.getOffsetZ() * this.getAmountExtended(this.getProgress(tickDelta));
+    public float getRenderOffsetZ(float tickProgress) {
+        return (float)this.facing.getOffsetZ() * this.getAmountExtended(this.getProgress(tickProgress));
     }
 
     private float getAmountExtended(float progress) {
@@ -104,10 +108,10 @@ extends BlockEntity {
     }
 
     private BlockState getHeadBlockState() {
-        if (!this.isExtending() && this.isSource() && this.pushedBlock.getBlock() instanceof PistonBlock) {
-            return (BlockState)((BlockState)((BlockState)Blocks.PISTON_HEAD.getDefaultState().with(PistonHeadBlock.SHORT, this.progress > 0.25f)).with(PistonHeadBlock.TYPE, this.pushedBlock.isOf(Blocks.STICKY_PISTON) ? PistonType.STICKY : PistonType.DEFAULT)).with(PistonHeadBlock.FACING, (Direction)this.pushedBlock.get(PistonBlock.FACING));
+        if (!this.isExtending() && this.isSource() && this.pushedBlockState.getBlock() instanceof PistonBlock) {
+            return (BlockState)((BlockState)((BlockState)Blocks.PISTON_HEAD.getDefaultState().with(PistonHeadBlock.SHORT, this.progress > 0.25f)).with(PistonHeadBlock.TYPE, this.pushedBlockState.isOf(Blocks.STICKY_PISTON) ? PistonType.STICKY : PistonType.DEFAULT)).with(PistonHeadBlock.FACING, (Direction)this.pushedBlockState.get(PistonBlock.FACING));
         }
-        return this.pushedBlock;
+        return this.pushedBlockState;
     }
 
     private static void pushEntities(World world, BlockPos pos, float f, PistonBlockEntity blockEntity) {
@@ -123,7 +127,7 @@ extends BlockEntity {
             return;
         }
         List<Box> list2 = lv2.getBoundingBoxes();
-        boolean bl = blockEntity.pushedBlock.isOf(Blocks.SLIME_BLOCK);
+        boolean bl = blockEntity.pushedBlockState.isOf(Blocks.SLIME_BLOCK);
         for (Entity lv4 : list) {
             Box lv8;
             Box lv6;
@@ -163,10 +167,12 @@ extends BlockEntity {
     }
 
     private static void moveEntity(Direction direction, Entity entity, double distance, Direction movementDirection) {
-        entityMovementDirection.set(direction);
+        ENTITY_MOVEMENT_DIRECTION.set(direction);
+        Vec3d lv = entity.getPos();
         entity.move(MovementType.PISTON, new Vec3d(distance * (double)movementDirection.getOffsetX(), distance * (double)movementDirection.getOffsetY(), distance * (double)movementDirection.getOffsetZ()));
-        entity.tickBlockCollision();
-        entityMovementDirection.set(null);
+        entity.tickBlockCollision(lv, entity.getPos());
+        entity.popQueuedCollisionCheck();
+        ENTITY_MOVEMENT_DIRECTION.set(null);
     }
 
     private static void moveEntitiesInHoneyBlock(World world, BlockPos pos, float f, PistonBlockEntity blockEntity) {
@@ -177,7 +183,7 @@ extends BlockEntity {
         if (!lv.getAxis().isHorizontal()) {
             return;
         }
-        double d = blockEntity.pushedBlock.getCollisionShape(world, pos).getMax(Direction.Axis.Y);
+        double d = blockEntity.pushedBlockState.getCollisionShape(world, pos).getMax(Direction.Axis.Y);
         Box lv2 = PistonBlockEntity.offsetHeadBox(pos, new Box(0.0, d, 0.0, 1.0, 1.5000010000000001, 1.0), blockEntity);
         double e = f - blockEntity.progress;
         List<Entity> list = world.getOtherEntities(null, lv2, entity -> PistonBlockEntity.canMoveEntity(lv2, entity, pos));
@@ -191,7 +197,7 @@ extends BlockEntity {
     }
 
     private boolean isPushingHoneyBlock() {
-        return this.pushedBlock.isOf(Blocks.HONEY_BLOCK);
+        return this.pushedBlockState.isOf(Blocks.HONEY_BLOCK);
     }
 
     public Direction getMovementDirection() {
@@ -238,7 +244,7 @@ extends BlockEntity {
     }
 
     public BlockState getPushedBlock() {
-        return this.pushedBlock;
+        return this.pushedBlockState;
     }
 
     public void finish() {
@@ -247,11 +253,16 @@ extends BlockEntity {
             this.world.removeBlockEntity(this.pos);
             this.markRemoved();
             if (this.world.getBlockState(this.pos).isOf(Blocks.MOVING_PISTON)) {
-                BlockState lv = this.source ? Blocks.AIR.getDefaultState() : Block.postProcessState(this.pushedBlock, this.world, this.pos);
+                BlockState lv = this.source ? Blocks.AIR.getDefaultState() : Block.postProcessState(this.pushedBlockState, this.world, this.pos);
                 this.world.setBlockState(this.pos, lv, Block.NOTIFY_ALL);
                 this.world.updateNeighbor(this.pos, lv.getBlock(), OrientationHelper.getEmissionOrientation(this.world, this.getDirection(), null));
             }
         }
+    }
+
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        this.finish();
     }
 
     public Direction getDirection() {
@@ -269,10 +280,10 @@ extends BlockEntity {
             world.removeBlockEntity(pos);
             blockEntity.markRemoved();
             if (world.getBlockState(pos).isOf(Blocks.MOVING_PISTON)) {
-                BlockState lv = Block.postProcessState(blockEntity.pushedBlock, world, pos);
+                BlockState lv = Block.postProcessState(blockEntity.pushedBlockState, world, pos);
                 if (lv.isAir()) {
-                    world.setBlockState(pos, blockEntity.pushedBlock, Block.NO_REDRAW | Block.FORCE_STATE | Block.MOVED);
-                    Block.replace(blockEntity.pushedBlock, lv, world, pos, Block.NOTIFY_ALL);
+                    world.setBlockState(pos, blockEntity.pushedBlockState, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.FORCE_STATE | Block.MOVED);
+                    Block.replace(blockEntity.pushedBlockState, lv, world, pos, Block.NOTIFY_ALL);
                 } else {
                     if (lv.contains(Properties.WATERLOGGED) && lv.get(Properties.WATERLOGGED).booleanValue()) {
                         lv = (BlockState)lv.with(Properties.WATERLOGGED, false);
@@ -295,31 +306,32 @@ extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        DefaultedRegistry<Block> lv = this.world != null ? this.world.createCommandRegistryWrapper(RegistryKeys.BLOCK) : Registries.BLOCK;
-        this.pushedBlock = NbtHelper.toBlockState(lv, nbt.getCompound("blockState"));
-        this.facing = Direction.byId(nbt.getInt("facing"));
-        this.lastProgress = this.progress = nbt.getFloat("progress");
-        this.extending = nbt.getBoolean("extending");
-        this.source = nbt.getBoolean("source");
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        this.pushedBlockState = nbt.get("blockState", BlockState.CODEC, lv).orElse(DEFAULT_PUSHED_BLOCK_STATE);
+        this.facing = nbt.get("facing", Direction.INDEX_CODEC).orElse(Direction.DOWN);
+        this.lastProgress = this.progress = nbt.getFloat("progress", 0.0f);
+        this.extending = nbt.getBoolean("extending", false);
+        this.source = nbt.getBoolean("source", false);
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
-        nbt.put("blockState", NbtHelper.fromBlockState(this.pushedBlock));
-        nbt.putInt("facing", this.facing.getId());
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        nbt.put("blockState", BlockState.CODEC, lv, this.pushedBlockState);
+        nbt.put("facing", Direction.INDEX_CODEC, this.facing);
         nbt.putFloat("progress", this.lastProgress);
         nbt.putBoolean("extending", this.extending);
         nbt.putBoolean("source", this.source);
     }
 
     public VoxelShape getCollisionShape(BlockView world, BlockPos pos) {
-        VoxelShape lv = !this.extending && this.source && this.pushedBlock.getBlock() instanceof PistonBlock ? ((BlockState)this.pushedBlock.with(PistonBlock.EXTENDED, true)).getCollisionShape(world, pos) : VoxelShapes.empty();
-        Direction lv2 = entityMovementDirection.get();
+        VoxelShape lv = !this.extending && this.source && this.pushedBlockState.getBlock() instanceof PistonBlock ? ((BlockState)this.pushedBlockState.with(PistonBlock.EXTENDED, true)).getCollisionShape(world, pos) : VoxelShapes.empty();
+        Direction lv2 = ENTITY_MOVEMENT_DIRECTION.get();
         if ((double)this.progress < 1.0 && lv2 == this.getMovementDirection()) {
             return lv;
         }
-        BlockState lv3 = this.isSource() ? (BlockState)((BlockState)Blocks.PISTON_HEAD.getDefaultState().with(PistonHeadBlock.FACING, this.facing)).with(PistonHeadBlock.SHORT, this.extending != 1.0f - this.progress < 0.25f) : this.pushedBlock;
+        BlockState lv3 = this.isSource() ? (BlockState)((BlockState)Blocks.PISTON_HEAD.getDefaultState().with(PistonHeadBlock.FACING, this.facing)).with(PistonHeadBlock.SHORT, this.extending != 1.0f - this.progress < 0.25f) : this.pushedBlockState;
         float f = this.getAmountExtended(this.progress);
         double d = (float)this.facing.getOffsetX() * f;
         double e = (float)this.facing.getOffsetY() * f;
@@ -334,8 +346,8 @@ extends BlockEntity {
     @Override
     public void setWorld(World world) {
         super.setWorld(world);
-        if (world.createCommandRegistryWrapper(RegistryKeys.BLOCK).getOptional(this.pushedBlock.getBlock().getRegistryEntry().registryKey()).isEmpty()) {
-            this.pushedBlock = Blocks.AIR.getDefaultState();
+        if (world.createCommandRegistryWrapper(RegistryKeys.BLOCK).getOptional(this.pushedBlockState.getBlock().getRegistryEntry().registryKey()).isEmpty()) {
+            this.pushedBlockState = Blocks.AIR.getDefaultState();
         }
     }
 }

@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.BatchListener;
@@ -18,6 +19,7 @@ import net.minecraft.test.Batches;
 import net.minecraft.test.GameTestBatch;
 import net.minecraft.test.GameTestState;
 import net.minecraft.test.StructureTestListener;
+import net.minecraft.test.TestEnvironmentDefinition;
 import net.minecraft.test.TestListener;
 import net.minecraft.test.TestManager;
 import net.minecraft.test.TestSet;
@@ -39,7 +41,7 @@ public class TestRunContext {
     private final Batcher batcher;
     private boolean stopped = true;
     @Nullable
-    GameTestBatch currentBatch;
+    private RegistryEntry<TestEnvironmentDefinition> environment;
     private final TestStructureSpawner reuseSpawner;
     private final TestStructureSpawner initialSpawner;
     final boolean stopAfterFailure;
@@ -68,8 +70,8 @@ public class TestRunContext {
 
     public void clear() {
         this.stopped = true;
-        if (this.currentBatch != null) {
-            this.currentBatch.afterBatchFunction().accept(this.world);
+        if (this.environment != null) {
+            this.clearEnvironment();
         }
     }
 
@@ -85,25 +87,28 @@ public class TestRunContext {
 
     void runBatch(final int batchIndex) {
         if (batchIndex >= this.batches.size()) {
+            this.clearEnvironment();
             this.onFinish();
             return;
         }
-        this.currentBatch = (GameTestBatch)this.batches.get(batchIndex);
+        final GameTestBatch lv = (GameTestBatch)this.batches.get(batchIndex);
         this.reuseSpawner.onBatch(this.world);
         this.initialSpawner.onBatch(this.world);
-        Collection<GameTestState> collection = this.prepareStructures(this.currentBatch.states());
-        String string = this.currentBatch.id();
-        LOGGER.info("Running test batch '{}' ({} tests)...", (Object)string, (Object)collection.size());
-        this.currentBatch.beforeBatchFunction().accept(this.world);
-        this.batchListeners.forEach(listener -> listener.onStarted(this.currentBatch));
-        final TestSet lv = new TestSet();
-        collection.forEach(lv::add);
-        lv.addListener(new TestListener(){
+        Collection<GameTestState> collection = this.prepareStructures(lv.states());
+        LOGGER.info("Running test environment '{}' batch {} ({} tests)...", lv.environment().getIdAsString(), lv.index(), collection.size());
+        if (this.environment != lv.environment()) {
+            this.clearEnvironment();
+            this.environment = lv.environment();
+            this.environment.value().setup(this.world);
+        }
+        this.batchListeners.forEach(listener -> listener.onStarted(lv));
+        final TestSet lv2 = new TestSet();
+        collection.forEach(lv2::add);
+        lv2.addListener(new TestListener(){
 
             private void onFinished() {
-                if (lv.isDone()) {
-                    TestRunContext.this.currentBatch.afterBatchFunction().accept(TestRunContext.this.world);
-                    TestRunContext.this.batchListeners.forEach(listener -> listener.onFinished(TestRunContext.this.currentBatch));
+                if (lv2.isDone()) {
+                    TestRunContext.this.batchListeners.forEach(listener -> listener.onFinished(lv));
                     LongArraySet longSet = new LongArraySet(TestRunContext.this.world.getForcedChunks());
                     longSet.forEach(chunkPos -> TestRunContext.this.world.setChunkForced(ChunkPos.getPackedX(chunkPos), ChunkPos.getPackedZ(chunkPos), false));
                     TestRunContext.this.runBatch(batchIndex + 1);
@@ -122,7 +127,7 @@ public class TestRunContext {
             @Override
             public void onFailed(GameTestState test, TestRunContext context) {
                 if (TestRunContext.this.stopAfterFailure) {
-                    TestRunContext.this.currentBatch.afterBatchFunction().accept(TestRunContext.this.world);
+                    TestRunContext.this.clearEnvironment();
                     LongArraySet longSet = new LongArraySet(TestRunContext.this.world.getForcedChunks());
                     longSet.forEach(chunkPos -> TestRunContext.this.world.setChunkForced(ChunkPos.getPackedX(chunkPos), ChunkPos.getPackedZ(chunkPos), false));
                     TestManager.INSTANCE.clear();
@@ -132,15 +137,22 @@ public class TestRunContext {
             }
 
             @Override
-            public void onRetry(GameTestState prevState, GameTestState nextState, TestRunContext context) {
+            public void onRetry(GameTestState lastState, GameTestState nextState, TestRunContext context) {
             }
         });
         collection.forEach(this.manager::start);
     }
 
+    void clearEnvironment() {
+        if (this.environment != null) {
+            this.environment.value().teardown(this.world);
+            this.environment = null;
+        }
+    }
+
     private void onFinish() {
         if (!this.toBeRetried.isEmpty()) {
-            LOGGER.info("Starting re-run of tests: {}", (Object)this.toBeRetried.stream().map(state -> state.getTestFunction().templatePath()).collect(Collectors.joining(", ")));
+            LOGGER.info("Starting re-run of tests: {}", (Object)this.toBeRetried.stream().map(state -> state.getId().toString()).collect(Collectors.joining(", ")));
             this.batches = ImmutableList.copyOf(this.batcher.batch(this.toBeRetried));
             this.toBeRetried.clear();
             this.stopped = false;
@@ -175,7 +187,7 @@ public class TestRunContext {
     }
 
     public static interface TestStructureSpawner {
-        public static final TestStructureSpawner REUSE = oldState -> Optional.of(oldState.init().initializeImmediately().startCountdown(1));
+        public static final TestStructureSpawner REUSE = oldState -> Optional.of(oldState.init().startCountdown(1));
         public static final TestStructureSpawner NOOP = oldState -> Optional.empty();
 
         public Optional<GameTestState> spawnStructure(GameTestState var1);

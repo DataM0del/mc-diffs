@@ -3,6 +3,7 @@
  */
 package net.minecraft.util;
 
+import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Arrays;
@@ -43,32 +44,34 @@ public enum DyeColor implements StringIdentifiable
     RED(14, "red", 11546150, MapColor.RED, 11743532, 0xFF0000),
     BLACK(15, "black", 0x1D1D21, MapColor.BLACK, 0x1E1B1B, 0);
 
-    private static final IntFunction<DyeColor> BY_ID;
+    private static final IntFunction<DyeColor> INDEX_MAPPER;
     private static final Int2ObjectOpenHashMap<DyeColor> BY_FIREWORK_COLOR;
     public static final StringIdentifiable.EnumCodec<DyeColor> CODEC;
     public static final PacketCodec<ByteBuf, DyeColor> PACKET_CODEC;
-    private final int id;
-    private final String name;
+    @Deprecated
+    public static final Codec<DyeColor> INDEX_CODEC;
+    private final int index;
+    private final String id;
     private final MapColor mapColor;
     private final int entityColor;
     private final int fireworkColor;
     private final int signColor;
 
-    private DyeColor(int id, String name, int entityColor, MapColor mapColor, int fireworkColor, int signColor) {
+    private DyeColor(int index, String id, int entityColor, MapColor mapColor, int fireworkColor, int signColor) {
+        this.index = index;
         this.id = id;
-        this.name = name;
         this.mapColor = mapColor;
         this.signColor = signColor;
         this.entityColor = ColorHelper.fullAlpha(entityColor);
         this.fireworkColor = fireworkColor;
     }
 
-    public int getId() {
-        return this.id;
+    public int getIndex() {
+        return this.index;
     }
 
-    public String getName() {
-        return this.name;
+    public String getId() {
+        return this.id;
     }
 
     public int getEntityColor() {
@@ -87,15 +90,15 @@ public enum DyeColor implements StringIdentifiable
         return this.signColor;
     }
 
-    public static DyeColor byId(int id) {
-        return BY_ID.apply(id);
+    public static DyeColor byIndex(int index) {
+        return INDEX_MAPPER.apply(index);
     }
 
     @Nullable
     @Contract(value="_,!null->!null;_,null->_")
-    public static DyeColor byName(String name, @Nullable DyeColor defaultColor) {
-        DyeColor lv = CODEC.byId(name);
-        return lv != null ? lv : defaultColor;
+    public static DyeColor byId(String id, @Nullable DyeColor fallback) {
+        DyeColor lv = CODEC.byId(id);
+        return lv != null ? lv : fallback;
     }
 
     @Nullable
@@ -104,12 +107,12 @@ public enum DyeColor implements StringIdentifiable
     }
 
     public String toString() {
-        return this.name;
+        return this.id;
     }
 
     @Override
     public String asString() {
-        return this.name;
+        return this.id;
     }
 
     public static DyeColor mixColors(ServerWorld world, DyeColor first, DyeColor second) {
@@ -122,10 +125,11 @@ public enum DyeColor implements StringIdentifiable
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(DyeColor::getId, DyeColor.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        INDEX_MAPPER = ValueLists.createIndexToValueFunction(DyeColor::getIndex, DyeColor.values(), ValueLists.OutOfBoundsHandling.ZERO);
         BY_FIREWORK_COLOR = new Int2ObjectOpenHashMap<DyeColor>(Arrays.stream(DyeColor.values()).collect(Collectors.toMap(color -> color.fireworkColor, color -> color)));
         CODEC = StringIdentifiable.createCodec(DyeColor::values);
-        PACKET_CODEC = PacketCodecs.indexed(BY_ID, DyeColor::getId);
+        PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, DyeColor::getIndex);
+        INDEX_CODEC = Codec.BYTE.xmap(DyeColor::byIndex, color -> (byte)color.index);
     }
 }
 

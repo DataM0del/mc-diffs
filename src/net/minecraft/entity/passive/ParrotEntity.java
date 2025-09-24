@@ -6,6 +6,7 @@ package net.minecraft.entity.passive;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,13 +15,15 @@ import java.util.function.Predicate;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LeavesBlock;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.Flutterer;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
 import net.minecraft.entity.ai.FuzzyTargeting;
 import net.minecraft.entity.ai.control.FlightMoveControl;
 import net.minecraft.entity.ai.goal.FlyGoal;
@@ -50,6 +53,8 @@ import net.minecraft.entity.passive.TameableShoulderEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
@@ -76,8 +81,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class ParrotEntity
 extends TameableShoulderEntity
-implements VariantHolder<Variant>,
-Flutterer {
+implements Flutterer {
     private static final TrackedData<Integer> VARIANT = DataTracker.registerData(ParrotEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final Predicate<MobEntity> CAN_IMITATE = new Predicate<MobEntity>(){
 
@@ -132,8 +136,8 @@ Flutterer {
     });
     public float flapProgress;
     public float maxWingDeviation;
-    public float prevMaxWingDeviation;
-    public float prevFlapProgress;
+    public float lastMaxWingDeviation;
+    public float lastFlapProgress;
     private float flapSpeed = 1.0f;
     private float field_28640 = 1.0f;
     private boolean songPlaying;
@@ -189,12 +193,12 @@ Flutterer {
 
     @Override
     public void tickMovement() {
-        if (this.songSource == null || !this.songSource.isWithinDistance(this.getPos(), 3.46) || !((World)this.getWorld()).getBlockState(this.songSource).isOf(Blocks.JUKEBOX)) {
+        if (this.songSource == null || !this.songSource.isWithinDistance(this.getPos(), 3.46) || !this.getWorld().getBlockState(this.songSource).isOf(Blocks.JUKEBOX)) {
             this.songPlaying = false;
             this.songSource = null;
         }
-        if (((World)this.getWorld()).random.nextInt(400) == 0) {
-            ParrotEntity.imitateNearbyMob((World)this.getWorld(), this);
+        if (this.getWorld().random.nextInt(400) == 0) {
+            ParrotEntity.imitateNearbyMob(this.getWorld(), this);
         }
         super.tickMovement();
         this.flapWings();
@@ -211,8 +215,8 @@ Flutterer {
     }
 
     private void flapWings() {
-        this.prevFlapProgress = this.flapProgress;
-        this.prevMaxWingDeviation = this.maxWingDeviation;
+        this.lastFlapProgress = this.flapProgress;
+        this.lastMaxWingDeviation = this.maxWingDeviation;
         this.maxWingDeviation += (float)(this.isOnGround() || this.hasVehicle() ? -1 : 4) * 0.3f;
         this.maxWingDeviation = MathHelper.clamp(this.maxWingDeviation, 0.0f, 1.0f);
         if (!this.isOnGround() && this.flapSpeed < 1.0f) {
@@ -246,14 +250,14 @@ Flutterer {
         if (!this.isTamed() && lv.isIn(ItemTags.PARROT_FOOD)) {
             this.eat(player, hand, lv);
             if (!this.isSilent()) {
-                ((World)this.getWorld()).playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_PARROT_EAT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+                this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_PARROT_EAT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
             }
-            if (!((World)this.getWorld()).isClient) {
+            if (!this.getWorld().isClient) {
                 if (this.random.nextInt(10) == 0) {
-                    this.setOwner(player);
-                    ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+                    this.setTamedBy(player);
+                    this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
                 } else {
-                    ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+                    this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
                 }
             }
             return ActionResult.SUCCESS;
@@ -267,7 +271,7 @@ Flutterer {
             return ActionResult.SUCCESS;
         }
         if (!this.isInAir() && this.isTamed() && this.isOwner(player)) {
-            if (!((World)this.getWorld()).isClient) {
+            if (!this.getWorld().isClient) {
                 this.setSitting(!this.isSitting());
             }
             return ActionResult.SUCCESS;
@@ -302,7 +306,7 @@ Flutterer {
     @Override
     @Nullable
     public SoundEvent getAmbientSound() {
-        return ParrotEntity.getRandomSound((World)this.getWorld(), ((World)this.getWorld()).random);
+        return ParrotEntity.getRandomSound(this.getWorld(), this.getWorld().random);
     }
 
     public static SoundEvent getRandomSound(World world, Random random) {
@@ -379,32 +383,54 @@ Flutterer {
         return super.damage(world, source, amount);
     }
 
-    @Override
     public Variant getVariant() {
         return Variant.byIndex(this.dataTracker.get(VARIANT));
     }
 
+    private void setVariant(Variant variant) {
+        this.dataTracker.set(VARIANT, variant.index);
+    }
+
     @Override
-    public void setVariant(Variant arg) {
-        this.dataTracker.set(VARIANT, arg.id);
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.PARROT_VARIANT) {
+            return ParrotEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.PARROT_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.PARROT_VARIANT) {
+            this.setVariant(ParrotEntity.castComponentValue(DataComponentTypes.PARROT_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(VARIANT, 0);
+        builder.add(VARIANT, Variant.DEFAULT.index);
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Variant", this.getVariant().id);
+        nbt.put("Variant", Variant.INDEX_CODEC, this.getVariant());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setVariant(Variant.byIndex(nbt.getInt("Variant")));
+        this.setVariant(nbt.get("Variant", Variant.INDEX_CODEC).orElse(Variant.DEFAULT));
     }
 
     @Override
@@ -422,11 +448,6 @@ Flutterer {
         return new Vec3d(0.0, 0.5f * this.getStandingEyeHeight(), this.getWidth() * 0.4f);
     }
 
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
-    }
-
     public static enum Variant implements StringIdentifiable
     {
         RED_BLUE(0, "red_blue"),
@@ -435,32 +456,39 @@ Flutterer {
         YELLOW_BLUE(3, "yellow_blue"),
         GRAY(4, "gray");
 
+        public static final Variant DEFAULT;
+        private static final IntFunction<Variant> INDEX_MAPPER;
         public static final Codec<Variant> CODEC;
-        private static final IntFunction<Variant> BY_ID;
-        final int id;
-        private final String name;
+        @Deprecated
+        public static final Codec<Variant> INDEX_CODEC;
+        public static final PacketCodec<ByteBuf, Variant> PACKET_CODEC;
+        final int index;
+        private final String id;
 
-        private Variant(int id, String name) {
+        private Variant(int index, String id) {
+            this.index = index;
             this.id = id;
-            this.name = name;
         }
 
-        public int getId() {
-            return this.id;
+        public int getIndex() {
+            return this.index;
         }
 
         public static Variant byIndex(int index) {
-            return BY_ID.apply(index);
+            return INDEX_MAPPER.apply(index);
         }
 
         @Override
         public String asString() {
-            return this.name;
+            return this.id;
         }
 
         static {
+            DEFAULT = RED_BLUE;
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(Variant::getIndex, Variant.values(), ValueLists.OutOfBoundsHandling.CLAMP);
             CODEC = StringIdentifiable.createCodec(Variant::values);
-            BY_ID = ValueLists.createIdToValueFunction(Variant::getId, Variant.values(), ValueLists.OutOfBoundsHandling.CLAMP);
+            INDEX_CODEC = Codec.INT.xmap(INDEX_MAPPER::apply, Variant::getIndex);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, Variant::getIndex);
         }
     }
 

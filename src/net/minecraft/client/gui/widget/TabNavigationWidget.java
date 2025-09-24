@@ -137,12 +137,12 @@ Selectable {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         context.drawTexture(RenderLayer::getGuiTextured, Screen.HEADER_SEPARATOR_TEXTURE, 0, this.grid.getY() + this.grid.getHeight() - 2, 0.0f, 0.0f, ((TabButtonWidget)this.tabButtons.get(0)).getX(), 2, 32, 2);
         int k = ((TabButtonWidget)this.tabButtons.get(this.tabButtons.size() - 1)).getRight();
         context.drawTexture(RenderLayer::getGuiTextured, Screen.HEADER_SEPARATOR_TEXTURE, k, this.grid.getY() + this.grid.getHeight() - 2, 0.0f, 0.0f, this.tabNavWidth, 2, 32, 2);
         for (TabButtonWidget lv : this.tabButtons) {
-            lv.render(context, mouseX, mouseY, delta);
+            lv.render(context, mouseX, mouseY, deltaTicks);
         }
     }
 

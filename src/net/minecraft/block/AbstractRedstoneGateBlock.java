@@ -34,8 +34,8 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class AbstractRedstoneGateBlock
 extends HorizontalFacingBlock {
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0);
     public static final BooleanProperty POWERED = Properties.POWERED;
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 2.0);
 
     protected AbstractRedstoneGateBlock(AbstractBlock.Settings arg) {
         super(arg);
@@ -101,7 +101,7 @@ extends HorizontalFacingBlock {
         AbstractRedstoneGateBlock.dropStacks(state, world, pos, lv);
         world.removeBlock(pos, false);
         for (Direction lv2 : Direction.values()) {
-            world.updateNeighborsAlways(pos.offset(lv2), this);
+            world.updateNeighbors(pos.offset(lv2), this);
         }
     }
 
@@ -172,12 +172,10 @@ extends HorizontalFacingBlock {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (moved || state.isOf(newState.getBlock())) {
-            return;
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        if (!moved) {
+            this.updateTarget(world, pos, state);
         }
-        super.onStateReplaced(state, world, pos, newState, moved);
-        this.updateTarget(world, pos, state);
     }
 
     protected void updateTarget(World world, BlockPos pos, BlockState state) {

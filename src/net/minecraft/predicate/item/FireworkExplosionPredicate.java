@@ -10,8 +10,7 @@ import java.util.Optional;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FireworkExplosionComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 
 public record FireworkExplosionPredicate(Predicate predicate) implements ComponentSubPredicate<FireworkExplosionComponent>
 {
@@ -23,8 +22,8 @@ public record FireworkExplosionPredicate(Predicate predicate) implements Compone
     }
 
     @Override
-    public boolean test(ItemStack arg, FireworkExplosionComponent arg2) {
-        return this.predicate.test(arg2);
+    public boolean test(FireworkExplosionComponent arg) {
+        return this.predicate.test(arg);
     }
 
     public record Predicate(Optional<FireworkExplosionComponent.Type> shape, Optional<Boolean> twinkle, Optional<Boolean> trail) implements java.util.function.Predicate<FireworkExplosionComponent>

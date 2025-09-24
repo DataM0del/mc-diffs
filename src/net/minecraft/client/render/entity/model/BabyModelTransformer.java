@@ -31,8 +31,8 @@ public record BabyModelTransformer(boolean scaleHead, float babyYHeadOffset, flo
     public ModelData apply(ModelData arg2) {
         float f = this.scaleHead ? 1.5f / this.babyHeadScale : 1.0f;
         float g = 1.0f / this.babyBodyScale;
-        UnaryOperator unaryOperator = arg -> arg.addPivot(0.0f, this.babyYHeadOffset, this.babyZHeadOffset).scaled(f);
-        UnaryOperator unaryOperator2 = arg -> arg.addPivot(0.0f, this.bodyYOffset, 0.0f).scaled(g);
+        UnaryOperator unaryOperator = arg -> arg.moveOrigin(0.0f, this.babyYHeadOffset, this.babyZHeadOffset).scaled(f);
+        UnaryOperator unaryOperator2 = arg -> arg.moveOrigin(0.0f, this.bodyYOffset, 0.0f).scaled(g);
         ModelData lv = new ModelData();
         for (Map.Entry<String, ModelPartData> entry : arg2.getRoot().getChildren()) {
             String string = entry.getKey();

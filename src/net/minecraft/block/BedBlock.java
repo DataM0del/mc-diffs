@@ -7,6 +7,7 @@ import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
@@ -35,10 +36,13 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.DyeColor;
+import net.minecraft.util.Util;
 import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.AxisRotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.DirectionTransformation;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
@@ -59,17 +63,11 @@ implements BlockEntityProvider {
     public static final MapCodec<BedBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)DyeColor.CODEC.fieldOf("color")).forGetter(BedBlock::getColor), BedBlock.createSettingsCodec()).apply((Applicative<BedBlock, ?>)instance, BedBlock::new));
     public static final EnumProperty<BedPart> PART = Properties.BED_PART;
     public static final BooleanProperty OCCUPIED = Properties.OCCUPIED;
-    protected static final int field_31009 = 9;
-    protected static final VoxelShape TOP_SHAPE = Block.createCuboidShape(0.0, 3.0, 0.0, 16.0, 9.0, 16.0);
-    private static final int field_31010 = 3;
-    protected static final VoxelShape LEG_1_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 3.0, 3.0, 3.0);
-    protected static final VoxelShape LEG_2_SHAPE = Block.createCuboidShape(0.0, 0.0, 13.0, 3.0, 3.0, 16.0);
-    protected static final VoxelShape LEG_3_SHAPE = Block.createCuboidShape(13.0, 0.0, 0.0, 16.0, 3.0, 3.0);
-    protected static final VoxelShape LEG_4_SHAPE = Block.createCuboidShape(13.0, 0.0, 13.0, 16.0, 3.0, 16.0);
-    protected static final VoxelShape NORTH_SHAPE = VoxelShapes.union(TOP_SHAPE, LEG_1_SHAPE, LEG_3_SHAPE);
-    protected static final VoxelShape SOUTH_SHAPE = VoxelShapes.union(TOP_SHAPE, LEG_2_SHAPE, LEG_4_SHAPE);
-    protected static final VoxelShape WEST_SHAPE = VoxelShapes.union(TOP_SHAPE, LEG_1_SHAPE, LEG_2_SHAPE);
-    protected static final VoxelShape EAST_SHAPE = VoxelShapes.union(TOP_SHAPE, LEG_3_SHAPE, LEG_4_SHAPE);
+    private static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = Util.make(() -> {
+        VoxelShape lv = Block.createCuboidShape(0.0, 0.0, 0.0, 3.0, 3.0, 3.0);
+        VoxelShape lv2 = VoxelShapes.transform(lv, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R90));
+        return VoxelShapes.createHorizontalFacingShapeMap(VoxelShapes.union(Block.createColumnShape(16.0, 3.0, 9.0), lv, lv2));
+    });
     private final DyeColor color;
 
     public MapCodec<BedBlock> getCodec() {
@@ -134,8 +132,8 @@ implements BlockEntityProvider {
     }
 
     @Override
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
-        super.onLandedUpon(world, state, pos, entity, fallDistance * 0.5f);
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
+        super.onLandedUpon(world, state, pos, entity, fallDistance * 0.5);
     }
 
     @Override
@@ -175,7 +173,7 @@ implements BlockEntityProvider {
         BlockPos lv2;
         BlockState lv3;
         BedPart lv;
-        if (!world.isClient && player.isCreative() && (lv = state.get(PART)) == BedPart.FOOT && (lv3 = world.getBlockState(lv2 = pos.offset(BedBlock.getDirectionTowardsOtherPart(lv, (Direction)state.get(FACING))))).isOf(this) && lv3.get(PART) == BedPart.HEAD) {
+        if (!world.isClient && player.shouldSkipBlockDrops() && (lv = state.get(PART)) == BedPart.FOOT && (lv3 = world.getBlockState(lv2 = pos.offset(BedBlock.getDirectionTowardsOtherPart(lv, (Direction)state.get(FACING))))).isOf(this) && lv3.get(PART) == BedPart.HEAD) {
             world.setBlockState(lv2, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL | Block.SKIP_DROPS);
             world.syncWorldEvent(player, WorldEvents.BLOCK_BROKEN, lv2, Block.getRawIdFromState(lv3));
         }
@@ -197,19 +195,7 @@ implements BlockEntityProvider {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Direction lv = BedBlock.getOppositePartDirection(state).getOpposite();
-        switch (lv) {
-            case NORTH: {
-                return NORTH_SHAPE;
-            }
-            case SOUTH: {
-                return SOUTH_SHAPE;
-            }
-            case WEST: {
-                return WEST_SHAPE;
-            }
-        }
-        return EAST_SHAPE;
+        return SHAPES_BY_DIRECTION.get(BedBlock.getOppositePartDirection(state).getOpposite());
     }
 
     public static Direction getOppositePartDirection(BlockState state) {

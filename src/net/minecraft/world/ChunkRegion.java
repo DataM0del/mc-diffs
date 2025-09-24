@@ -214,7 +214,7 @@ implements StructureWorldAccess {
         NbtCompound lv3 = lv.getBlockEntityNbt(pos);
         BlockState lv4 = lv.getBlockState(pos);
         if (lv3 != null) {
-            if ("DUMMY".equals(lv3.getString("id"))) {
+            if ("DUMMY".equals(lv3.getString("id", ""))) {
                 if (!lv4.hasBlockEntity()) {
                     return null;
                 }
@@ -254,9 +254,9 @@ implements StructureWorldAccess {
             return false;
         }
         Chunk lv = this.getChunk(pos);
-        BlockState lv2 = lv.setBlockState(pos, state, false);
+        BlockState lv2 = lv.setBlockState(pos, state, flags);
         if (lv2 != null) {
-            this.world.onBlockChanged(pos, lv2, state);
+            this.world.onBlockStateChanged(pos, lv2, state);
         }
         if (state.hasBlockEntity()) {
             if (lv.getStatus().getChunkType() == ChunkType.LEVELCHUNK) {
@@ -277,7 +277,7 @@ implements StructureWorldAccess {
         } else if (lv2 != null && lv2.hasBlockEntity()) {
             lv.removeBlockEntity(pos);
         }
-        if (state.shouldPostProcess(this, pos)) {
+        if (state.shouldPostProcess(this, pos) && (flags & Block.FORCE_STATE) == 0) {
             this.markBlockForPostProcessing(pos);
         }
         return true;
@@ -381,15 +381,15 @@ implements StructureWorldAccess {
     }
 
     @Override
-    public void playSound(@Nullable PlayerEntity source, BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch) {
+    public void playSound(@Nullable Entity source, BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch) {
     }
 
     @Override
-    public void addParticle(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
     }
 
     @Override
-    public void syncWorldEvent(@Nullable PlayerEntity player, int eventId, BlockPos pos, int data) {
+    public void syncWorldEvent(@Nullable Entity source, int eventId, BlockPos pos, int data) {
     }
 
     @Override

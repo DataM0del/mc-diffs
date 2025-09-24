@@ -43,6 +43,8 @@ implements SidedInventory {
     public static final int BREW_TIME_PROPERTY_INDEX = 0;
     public static final int FUEL_PROPERTY_INDEX = 1;
     public static final int PROPERTY_COUNT = 2;
+    private static final short DEFAULT_BREW_TIME = 0;
+    private static final byte DEFAULT_FUEL = 0;
     private DefaultedList<ItemStack> inventory = DefaultedList.ofSize(5, ItemStack.EMPTY);
     int brewTime;
     private boolean[] slotsEmptyLastTick;
@@ -191,11 +193,11 @@ implements SidedInventory {
         super.readNbt(nbt, registries);
         this.inventory = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
         Inventories.readNbt(nbt, this.inventory, registries);
-        this.brewTime = nbt.getShort("BrewTime");
+        this.brewTime = nbt.getShort("BrewTime", (short)0);
         if (this.brewTime > 0) {
             this.itemBrewing = this.inventory.get(3).getItem();
         }
-        this.fuel = nbt.getByte("Fuel");
+        this.fuel = nbt.getByte("Fuel", (byte)0);
     }
 
     @Override

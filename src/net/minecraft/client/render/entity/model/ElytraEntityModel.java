@@ -46,12 +46,12 @@ extends EntityModel<BipedEntityRenderState> {
     @Override
     public void setAngles(BipedEntityRenderState arg) {
         super.setAngles(arg);
-        this.leftWing.pivotY = arg.isInSneakingPose ? 3.0f : 0.0f;
+        this.leftWing.originY = arg.isInSneakingPose ? 3.0f : 0.0f;
         this.leftWing.pitch = arg.leftWingPitch;
         this.leftWing.roll = arg.leftWingRoll;
         this.leftWing.yaw = arg.leftWingYaw;
         this.rightWing.yaw = -this.leftWing.yaw;
-        this.rightWing.pivotY = this.leftWing.pivotY;
+        this.rightWing.originY = this.leftWing.originY;
         this.rightWing.pitch = this.leftWing.pitch;
         this.rightWing.roll = -this.leftWing.roll;
     }

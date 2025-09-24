@@ -33,6 +33,7 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.enums.NoteBlockInstrument;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ai.pathing.NavigationType;
 import net.minecraft.entity.player.PlayerEntity;
@@ -168,10 +169,7 @@ implements ToggleableFeature {
     protected void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
     }
 
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.hasBlockEntity() && !state.isOf(newState.getBlock())) {
-            world.removeBlockEntity(pos);
-        }
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
     }
 
     protected void onExploded(BlockState state, ServerWorld world, BlockPos pos, Explosion explosion, BiConsumer<ItemStack, BlockPos> stackMerger) {
@@ -312,6 +310,10 @@ implements ToggleableFeature {
         return this.collidable ? state.getOutlineShape(world, pos) : VoxelShapes.empty();
     }
 
+    protected VoxelShape getInsideCollisionShape(BlockState state, BlockView world, BlockPos pos, Entity entity) {
+        return VoxelShapes.fullCube();
+    }
+
     protected boolean isShapeFullCube(BlockState state, BlockView world, BlockPos pos) {
         return Block.isShapeFullCube(state.getCollisionShape(world, pos));
     }
@@ -345,11 +347,7 @@ implements ToggleableFeature {
         return 0;
     }
 
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
-    }
-
-    protected VoxelShape getInsideCollisionShape(BlockState state, World world, BlockPos pos) {
-        return VoxelShapes.fullCube();
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
     }
 
     protected int getStrongRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
@@ -987,6 +985,10 @@ implements ToggleableFeature {
             return this.getBlock().getCollisionShape(this.asBlockState(), world, pos, context);
         }
 
+        public VoxelShape getInsideCollisionShape(BlockView arg, BlockPos pos, Entity arg3) {
+            return this.getBlock().getInsideCollisionShape(this.asBlockState(), arg, pos, arg3);
+        }
+
         public VoxelShape getSidesShape(BlockView world, BlockPos pos) {
             return this.getBlock().getSidesShape(this.asBlockState(), world, pos);
         }
@@ -1052,8 +1054,8 @@ implements ToggleableFeature {
             this.getBlock().onBlockAdded(this.asBlockState(), world, pos, state, notify);
         }
 
-        public void onStateReplaced(World world, BlockPos pos, BlockState state, boolean moved) {
-            this.getBlock().onStateReplaced(this.asBlockState(), world, pos, state, moved);
+        public void onStateReplaced(ServerWorld world, BlockPos pos, boolean moved) {
+            this.getBlock().onStateReplaced(this.asBlockState(), world, pos, moved);
         }
 
         public void onExploded(ServerWorld world, BlockPos pos, Explosion explosion, BiConsumer<ItemStack, BlockPos> stackMerger) {
@@ -1068,12 +1070,8 @@ implements ToggleableFeature {
             this.getBlock().randomTick(this.asBlockState(), world, pos, random);
         }
 
-        public void onEntityCollision(World world, BlockPos pos, Entity entity) {
-            this.getBlock().onEntityCollision(this.asBlockState(), world, pos, entity);
-        }
-
-        public VoxelShape getInsideCollisionShape(World world, BlockPos pos) {
-            return this.getBlock().getInsideCollisionShape(this.asBlockState(), world, pos);
+        public void onEntityCollision(World world, BlockPos pos, Entity entity, EntityCollisionHandler arg4) {
+            this.getBlock().onEntityCollision(this.asBlockState(), world, pos, entity, arg4);
         }
 
         public void onStacksDropped(ServerWorld world, BlockPos pos, ItemStack tool, boolean dropExperience) {

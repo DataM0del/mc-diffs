@@ -52,9 +52,9 @@ extends SpriteBillboardParticle {
 
     @Override
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;
@@ -68,7 +68,7 @@ extends SpriteBillboardParticle {
             this.velocityY += 0.002;
         }
         this.move(this.velocityX, this.velocityY, this.velocityZ);
-        if (this.y == this.prevPosY) {
+        if (this.y == this.lastY) {
             this.velocityX *= 1.1;
             this.velocityZ *= 1.1;
         }
@@ -85,8 +85,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        return this.scale * MathHelper.clamp(((float)this.age + tickDelta) / (float)this.maxAge * 32.0f, 0.0f, 1.0f);
+    public float getSize(float tickProgress) {
+        return this.scale * MathHelper.clamp(((float)this.age + tickProgress) / (float)this.maxAge * 32.0f, 0.0f, 1.0f);
     }
 
     @Environment(value=EnvType.CLIENT)

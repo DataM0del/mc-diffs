@@ -72,37 +72,37 @@ implements NbtElementVisitor {
 
     @Override
     public void visitString(NbtString element) {
-        this.result = NbtString.escape(element.asString());
+        this.result = NbtString.escape(element.value());
     }
 
     @Override
     public void visitByte(NbtByte element) {
-        this.result = String.valueOf(element.numberValue()) + "b";
+        this.result = element.value() + "b";
     }
 
     @Override
     public void visitShort(NbtShort element) {
-        this.result = String.valueOf(element.numberValue()) + "s";
+        this.result = element.value() + "s";
     }
 
     @Override
     public void visitInt(NbtInt element) {
-        this.result = String.valueOf(element.numberValue());
+        this.result = String.valueOf(element.value());
     }
 
     @Override
     public void visitLong(NbtLong element) {
-        this.result = String.valueOf(element.numberValue()) + "L";
+        this.result = element.value() + "L";
     }
 
     @Override
     public void visitFloat(NbtFloat element) {
-        this.result = element.floatValue() + "f";
+        this.result = element.value() + "f";
     }
 
     @Override
     public void visitDouble(NbtDouble element) {
-        this.result = element.doubleValue() + "d";
+        this.result = element.value() + "d";
     }
 
     @Override

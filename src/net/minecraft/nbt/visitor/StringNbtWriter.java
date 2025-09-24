@@ -3,9 +3,8 @@
  */
 package net.minecraft.nbt.visitor;
 
-import com.google.common.collect.Lists;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Map;
 import java.util.regex.Pattern;
 import net.minecraft.nbt.NbtByte;
 import net.minecraft.nbt.NbtByteArray;
@@ -25,47 +24,46 @@ import net.minecraft.nbt.visitor.NbtElementVisitor;
 
 public class StringNbtWriter
 implements NbtElementVisitor {
-    private static final Pattern SIMPLE_NAME = Pattern.compile("[A-Za-z0-9._+-]+");
+    private static final Pattern QUOTATION_UNNECESSARY_PATTERN = Pattern.compile("[A-Za-z._]+[A-Za-z0-9._+-]*");
     private final StringBuilder result = new StringBuilder();
 
-    public String apply(NbtElement element) {
-        element.accept(this);
+    public String getString() {
         return this.result.toString();
     }
 
     @Override
     public void visitString(NbtString element) {
-        this.result.append(NbtString.escape(element.asString()));
+        this.result.append(NbtString.escape(element.value()));
     }
 
     @Override
     public void visitByte(NbtByte element) {
-        this.result.append(element.numberValue()).append('b');
+        this.result.append(element.value()).append('b');
     }
 
     @Override
     public void visitShort(NbtShort element) {
-        this.result.append(element.numberValue()).append('s');
+        this.result.append(element.value()).append('s');
     }
 
     @Override
     public void visitInt(NbtInt element) {
-        this.result.append(element.numberValue());
+        this.result.append(element.value());
     }
 
     @Override
     public void visitLong(NbtLong element) {
-        this.result.append(element.numberValue()).append('L');
+        this.result.append(element.value()).append('L');
     }
 
     @Override
     public void visitFloat(NbtFloat element) {
-        this.result.append(element.floatValue()).append('f');
+        this.result.append(element.value()).append('f');
     }
 
     @Override
     public void visitDouble(NbtDouble element) {
-        this.result.append(element.doubleValue()).append('d');
+        this.result.append(element.value()).append('d');
     }
 
     @Override
@@ -114,7 +112,7 @@ implements NbtElementVisitor {
             if (i != 0) {
                 this.result.append(',');
             }
-            this.result.append(new StringNbtWriter().apply(element.get(i)));
+            element.get(i).accept(this);
         }
         this.result.append(']');
     }
@@ -122,22 +120,26 @@ implements NbtElementVisitor {
     @Override
     public void visitCompound(NbtCompound compound) {
         this.result.append('{');
-        ArrayList<String> list = Lists.newArrayList(compound.getKeys());
-        Collections.sort(list);
-        for (String string : list) {
-            if (this.result.length() != 1) {
+        ArrayList<Map.Entry<String, NbtElement>> list = new ArrayList<Map.Entry<String, NbtElement>>(compound.entrySet());
+        list.sort(Map.Entry.comparingByKey());
+        for (int i = 0; i < list.size(); ++i) {
+            Map.Entry entry = (Map.Entry)list.get(i);
+            if (i != 0) {
                 this.result.append(',');
             }
-            this.result.append(StringNbtWriter.escapeName(string)).append(':').append(new StringNbtWriter().apply(compound.get(string)));
+            this.append((String)entry.getKey());
+            this.result.append(':');
+            ((NbtElement)entry.getValue()).accept(this);
         }
         this.result.append('}');
     }
 
-    protected static String escapeName(String name) {
-        if (SIMPLE_NAME.matcher(name).matches()) {
-            return name;
+    private void append(String string) {
+        if (!string.equalsIgnoreCase("true") && !string.equalsIgnoreCase("false") && QUOTATION_UNNECESSARY_PATTERN.matcher(string).matches()) {
+            this.result.append(string);
+        } else {
+            NbtString.appendEscaped(string, this.result);
         }
-        return NbtString.escape(name);
     }
 
     @Override

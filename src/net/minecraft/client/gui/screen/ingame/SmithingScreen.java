@@ -76,7 +76,7 @@ extends ForgingScreen<SmithingScreenHandler> {
         this.armorStand.bodyYaw = 210.0f;
         this.armorStand.setPitch(25.0f);
         this.armorStand.headYaw = this.armorStand.getYaw();
-        this.armorStand.prevHeadYaw = this.armorStand.getYaw();
+        this.armorStand.lastHeadYaw = this.armorStand.getYaw();
         this.equipArmorStand(((SmithingScreenHandler)this.handler).getSlot(3).getStack());
     }
 
@@ -100,17 +100,17 @@ extends ForgingScreen<SmithingScreenHandler> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         this.renderSlotTooltip(context, mouseX, mouseY);
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
-        super.drawBackground(context, delta, mouseX, mouseY);
-        this.templateSlotIcon.render(this.handler, context, delta, this.x, this.y);
-        this.baseSlotIcon.render(this.handler, context, delta, this.x, this.y);
-        this.additionsSlotIcon.render(this.handler, context, delta, this.x, this.y);
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
+        super.drawBackground(context, deltaTicks, mouseX, mouseY);
+        this.templateSlotIcon.render(this.handler, context, deltaTicks, this.x, this.y);
+        this.baseSlotIcon.render(this.handler, context, deltaTicks, this.x, this.y);
+        this.additionsSlotIcon.render(this.handler, context, deltaTicks, this.x, this.y);
         InventoryScreen.drawEntity(context, this.x + 141, this.y + 75, 25.0f, field_45497, ARMOR_STAND_ROTATION, null, this.armorStand);
     }
 

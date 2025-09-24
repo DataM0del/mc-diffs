@@ -14,7 +14,6 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.world.ServerWorld;
@@ -29,7 +28,6 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -61,21 +59,8 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        BlockEntity lv = world.getBlockEntity(pos);
-        if (lv instanceof AbstractFurnaceBlockEntity) {
-            if (world instanceof ServerWorld) {
-                ItemScatterer.spawn(world, pos, (Inventory)((AbstractFurnaceBlockEntity)lv));
-                ((AbstractFurnaceBlockEntity)lv).getRecipesUsedAndDropExperience((ServerWorld)world, Vec3d.ofCenter(pos));
-            }
-            super.onStateReplaced(state, world, pos, newState, moved);
-            world.updateComparators(pos, this);
-        } else {
-            super.onStateReplaced(state, world, pos, newState, moved);
-        }
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override

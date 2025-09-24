@@ -223,8 +223,8 @@ implements Angerable {
         this.dataTracker.set(WARNING, warning);
     }
 
-    public float getWarningAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastWarningAnimationProgress, this.warningAnimationProgress) / 6.0f;
+    public float getWarningAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastWarningAnimationProgress, this.warningAnimationProgress) / 6.0f;
     }
 
     @Override

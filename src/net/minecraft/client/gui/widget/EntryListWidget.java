@@ -168,7 +168,7 @@ extends ContainerWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.hoveredEntry = this.isMouseOver(mouseX, mouseY) ? this.getEntryAtPosition(mouseX, mouseY) : null;
         this.drawMenuListBackground(context);
         this.enableScissor(context);
@@ -177,7 +177,7 @@ extends ContainerWidget {
             int l = this.getY() + 4 - (int)this.getScrollY();
             this.renderHeader(context, k, l);
         }
-        this.renderList(context, mouseX, mouseY, delta);
+        this.renderList(context, mouseX, mouseY, deltaTicks);
         context.disableScissor();
         this.drawHeaderAndFooterSeparators(context);
         this.drawScrollbar(context);
@@ -294,7 +294,7 @@ extends ContainerWidget {
         return null;
     }
 
-    protected void renderList(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderList(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int k = this.getRowLeft();
         int l = this.getRowWidth();
         int m = this.itemHeight - 4;
@@ -303,7 +303,7 @@ extends ContainerWidget {
             int p = this.getRowTop(o);
             int q = this.getRowBottom(o);
             if (q < this.getY() || p > this.getBottom()) continue;
-            this.renderEntry(context, mouseX, mouseY, delta, o, k, p, l, m);
+            this.renderEntry(context, mouseX, mouseY, deltaTicks, o, k, p, l, m);
         }
     }
 
@@ -472,7 +472,7 @@ extends ContainerWidget {
 
         public abstract void render(DrawContext var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8, boolean var9, float var10);
 
-        public void drawBorder(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void drawBorder(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
         }
 
         @Override

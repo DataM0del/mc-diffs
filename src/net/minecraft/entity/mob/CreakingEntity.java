@@ -11,6 +11,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.CreakingHeartBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.CreakingHeartBlockEntity;
+import net.minecraft.block.enums.CreakingHeartState;
 import net.minecraft.entity.AnimationState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityStatuses;
@@ -39,7 +40,6 @@ import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -120,7 +120,7 @@ extends HostileEntity {
 
     @Override
     protected Brain<?> deserializeBrain(Dynamic<?> dynamic) {
-        return CreakingBrain.create(this.createBrainProfile().deserialize(dynamic));
+        return CreakingBrain.create(this, this.createBrainProfile().deserialize(dynamic));
     }
 
     @Override
@@ -167,6 +167,7 @@ extends HostileEntity {
         }
         this.invulnerableAnimationTimer = 8;
         this.getWorld().sendEntityStatus(this, EntityStatuses.INVULNERABLE_CREAKING_HIT);
+        this.emitGameEvent(GameEvent.ENTITY_ACTION);
         BlockEntity blockEntity = this.getWorld().getBlockEntity(lv);
         if (blockEntity instanceof CreakingHeartBlockEntity && (lv4 = (CreakingHeartBlockEntity)blockEntity).isPuppet(this)) {
             if (lv2 != null) {
@@ -286,7 +287,7 @@ extends HostileEntity {
             double e = lv2.getLengthY() * 0.3;
             double f = lv2.getLengthZ() * 0.3;
             lv.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK_CRUMBLE, Blocks.PALE_OAK_WOOD.getDefaultState()), lv3.x, lv3.y, lv3.z, 100, d, e, f, 0.0);
-            lv.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK_CRUMBLE, (BlockState)Blocks.CREAKING_HEART.getDefaultState().with(CreakingHeartBlock.ACTIVE, true)), lv3.x, lv3.y, lv3.z, 10, d, e, f, 0.0);
+            lv.spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK_CRUMBLE, (BlockState)Blocks.CREAKING_HEART.getDefaultState().with(CreakingHeartBlock.ACTIVE, CreakingHeartState.AWAKE)), lv3.x, lv3.y, lv3.z, 10, d, e, f, 0.0);
         }
         this.playSound(this.getDeathSound());
         this.remove(Entity.RemovalReason.DISCARDED);
@@ -314,11 +315,6 @@ extends HostileEntity {
     @Override
     public boolean isFireImmune() {
         return this.isTransient() || super.isFireImmune();
-    }
-
-    @Override
-    public boolean canBeNameTagged() {
-        return !this.isTransient() && super.canBeNameTagged();
     }
 
     @Override
@@ -367,18 +363,13 @@ extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("home_pos")) {
-            this.initHomePos(NbtHelper.toBlockPos(nbt, "home_pos").orElseThrow());
-        }
+        nbt.get("home_pos", BlockPos.CODEC).ifPresent(this::initHomePos);
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        BlockPos lv = this.getHomePos();
-        if (lv != null) {
-            nbt.put("home_pos", NbtHelper.fromBlockPos(lv));
-        }
+        nbt.putNullable("home_pos", BlockPos.CODEC, this.getHomePos());
     }
 
     public void setHomePos(BlockPos pos) {

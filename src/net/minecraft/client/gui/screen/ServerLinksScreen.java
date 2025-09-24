@@ -98,9 +98,9 @@ extends Screen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             this.button.setY(y);
-            this.button.render(context, mouseX, mouseY, tickDelta);
+            this.button.render(context, mouseX, mouseY, tickProgress);
         }
 
         @Override

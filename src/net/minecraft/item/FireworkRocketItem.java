@@ -3,9 +3,6 @@
  */
 package net.minecraft.item;
 
-import java.util.List;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FireworksComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
@@ -13,10 +10,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.ProjectileItem;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.stat.Stats;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPointer;
@@ -62,14 +57,6 @@ implements ProjectileItem {
             return ActionResult.SUCCESS;
         }
         return ActionResult.PASS;
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        FireworksComponent lv = stack.get(DataComponentTypes.FIREWORKS);
-        if (lv != null) {
-            lv.appendTooltip(context, tooltip::add, type);
-        }
     }
 
     @Override

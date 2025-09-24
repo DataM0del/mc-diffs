@@ -5,7 +5,6 @@ package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.BiConsumer;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.AbstractBlock;
@@ -36,7 +35,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.particle.ParticleTypes;
@@ -51,12 +49,11 @@ import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
+import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.Util;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
@@ -107,7 +104,7 @@ extends BlockWithEntity {
             BeehiveBlockEntity lv = (BeehiveBlockEntity)blockEntity;
             if (!EnchantmentHelper.hasAnyEnchantmentsIn(tool, EnchantmentTags.PREVENTS_BEE_SPAWNS_WHEN_MINING)) {
                 lv.angerBees(player, state, BeehiveBlockEntity.BeeState.EMERGENCY);
-                world.updateComparators(pos, this);
+                ItemScatterer.onStateReplaced(state, world, pos);
                 this.angerNearbyBees(world, pos);
             }
             Criteria.BEE_NEST_DESTROYED.trigger((ServerPlayerEntity)player, state, tool, lv.getBeeCount());
@@ -147,14 +144,14 @@ extends BlockWithEntity {
         if (i >= 5) {
             Item lv = stack.getItem();
             if (stack.isOf(Items.SHEARS)) {
-                world.playSound(player, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_BEEHIVE_SHEAR, SoundCategory.BLOCKS, 1.0f, 1.0f);
+                world.playSound((Entity)player, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_BEEHIVE_SHEAR, SoundCategory.BLOCKS, 1.0f, 1.0f);
                 BeehiveBlock.dropHoneycomb(world, pos);
                 stack.damage(1, player, LivingEntity.getSlotForHand(hand));
                 bl = true;
                 world.emitGameEvent((Entity)player, GameEvent.SHEAR, pos);
             } else if (stack.isOf(Items.GLASS_BOTTLE)) {
                 stack.decrement(1);
-                world.playSound(player, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_BOTTLE_FILL, SoundCategory.BLOCKS, 1.0f, 1.0f);
+                world.playSound((Entity)player, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_BOTTLE_FILL, SoundCategory.BLOCKS, 1.0f, 1.0f);
                 if (stack.isEmpty()) {
                     player.setStackInHand(hand, new ItemStack(Items.HONEY_BOTTLE));
                 } else if (!player.getInventory().insertStack(new ItemStack(Items.HONEY_BOTTLE))) {
@@ -239,7 +236,7 @@ extends BlockWithEntity {
     }
 
     private void addHoneyParticle(World world, double minX, double maxX, double minZ, double maxZ, double height) {
-        world.addParticle(ParticleTypes.DRIPPING_HONEY, MathHelper.lerp(world.random.nextDouble(), minX, maxX), height, MathHelper.lerp(world.random.nextDouble(), minZ, maxZ), 0.0, 0.0, 0.0);
+        world.addParticleClient(ParticleTypes.DRIPPING_HONEY, MathHelper.lerp(world.random.nextDouble(), minX, maxX), height, MathHelper.lerp(world.random.nextDouble(), minZ, maxZ), 0.0, 0.0, 0.0);
     }
 
     @Override
@@ -269,7 +266,7 @@ extends BlockWithEntity {
         if (world instanceof ServerWorld) {
             BlockEntity lv2;
             ServerWorld lv = (ServerWorld)world;
-            if (player.isCreative() && lv.getGameRules().getBoolean(GameRules.DO_TILE_DROPS) && (lv2 = world.getBlockEntity(pos)) instanceof BeehiveBlockEntity) {
+            if (player.shouldSkipBlockDrops() && lv.getGameRules().getBoolean(GameRules.DO_TILE_DROPS) && (lv2 = world.getBlockEntity(pos)) instanceof BeehiveBlockEntity) {
                 boolean bl;
                 BeehiveBlockEntity lv3 = (BeehiveBlockEntity)lv2;
                 int i = state.get(HONEY_LEVEL);
@@ -325,16 +322,6 @@ extends BlockWithEntity {
     @Override
     public BlockState mirror(BlockState state, BlockMirror mirror) {
         return state.rotate(mirror.getRotation(state.get(FACING)));
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType options) {
-        super.appendTooltip(stack, context, tooltip, options);
-        BlockStateComponent lv = stack.getOrDefault(DataComponentTypes.BLOCK_STATE, BlockStateComponent.DEFAULT);
-        int i = Objects.requireNonNullElse(lv.getValue(HONEY_LEVEL), 0);
-        int j = stack.getOrDefault(DataComponentTypes.BEES, List.of()).size();
-        tooltip.add(Text.translatable("container.beehive.bees", j, 3).formatted(Formatting.GRAY));
-        tooltip.add(Text.translatable("container.beehive.honey", i, 5).formatted(Formatting.GRAY));
     }
 }
 

@@ -68,14 +68,14 @@ implements ProfileKeys {
     @Override
     public boolean isExpired() {
         if (this.keyFuture.isDone() && Instant.now().isAfter(this.expiryCheckTime)) {
-            return this.keyFuture.join().map(PlayerKeyPair::isExpired).orElse(true);
+            return this.keyFuture.join().map(PlayerKeyPair::needsRefreshing).orElse(true);
         }
         return false;
     }
 
     private CompletableFuture<Optional<PlayerKeyPair>> getKeyPair(Optional<PlayerKeyPair> currentKey) {
         return CompletableFuture.supplyAsync(() -> {
-            if (currentKey.isPresent() && !((PlayerKeyPair)currentKey.get()).isExpired()) {
+            if (currentKey.isPresent() && !((PlayerKeyPair)currentKey.get()).needsRefreshing()) {
                 if (!SharedConstants.isDevelopment) {
                     this.saveKeyPairToFile(null);
                 }

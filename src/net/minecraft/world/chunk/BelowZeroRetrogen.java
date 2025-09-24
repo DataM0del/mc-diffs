@@ -15,7 +15,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.LongStream;
 import net.minecraft.block.Blocks;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -27,7 +26,6 @@ import net.minecraft.world.biome.source.BiomeSupplier;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.chunk.ProtoChunk;
-import org.jetbrains.annotations.Nullable;
 
 public final class BelowZeroRetrogen {
     private static final BitSet EMPTY_MISSING_BEDROCK_BIT_SET = new BitSet(0);
@@ -55,20 +53,11 @@ public final class BelowZeroRetrogen {
         this.missingBedrock = missingBedrock.orElse(EMPTY_MISSING_BEDROCK_BIT_SET);
     }
 
-    @Nullable
-    public static BelowZeroRetrogen fromNbt(NbtCompound nbt) {
-        ChunkStatus lv = ChunkStatus.byId(nbt.getString("target_status"));
-        if (lv == ChunkStatus.EMPTY) {
-            return null;
-        }
-        return new BelowZeroRetrogen(lv, Optional.of(BitSet.valueOf(nbt.getLongArray("missing_bedrock"))));
-    }
-
     public static void replaceOldBedrock(ProtoChunk chunk) {
         int i = 4;
         BlockPos.iterate(0, 0, 0, 15, 4, 15).forEach(pos -> {
             if (chunk.getBlockState((BlockPos)pos).isOf(Blocks.BEDROCK)) {
-                chunk.setBlockState((BlockPos)pos, Blocks.DEEPSLATE.getDefaultState(), false);
+                chunk.setBlockState((BlockPos)pos, Blocks.DEEPSLATE.getDefaultState());
             }
         });
     }
@@ -80,7 +69,7 @@ public final class BelowZeroRetrogen {
         for (int k = 0; k < 16; ++k) {
             for (int l = 0; l < 16; ++l) {
                 if (!this.isColumnMissingBedrock(k, l)) continue;
-                BlockPos.iterate(k, i, l, k, j, l).forEach(pos -> chunk.setBlockState((BlockPos)pos, Blocks.AIR.getDefaultState(), false));
+                BlockPos.iterate(k, i, l, k, j, l).forEach(pos -> chunk.setBlockState((BlockPos)pos, Blocks.AIR.getDefaultState()));
             }
         }
     }

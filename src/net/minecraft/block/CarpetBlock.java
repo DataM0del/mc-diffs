@@ -20,7 +20,7 @@ import net.minecraft.world.tick.ScheduledTickView;
 public class CarpetBlock
 extends Block {
     public static final MapCodec<CarpetBlock> CODEC = CarpetBlock.createCodec(CarpetBlock::new);
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 1.0, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 1.0);
 
     public MapCodec<? extends CarpetBlock> getCodec() {
         return CODEC;

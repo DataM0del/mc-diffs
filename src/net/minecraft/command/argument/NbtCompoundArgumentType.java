@@ -29,7 +29,7 @@ implements ArgumentType<NbtCompound> {
 
     @Override
     public NbtCompound parse(StringReader stringReader) throws CommandSyntaxException {
-        return new StringNbtReader(stringReader).parseCompound();
+        return StringNbtReader.readCompoundAsArgument(stringReader);
     }
 
     @Override

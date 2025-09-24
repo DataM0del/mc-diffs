@@ -40,9 +40,9 @@ public class OceanMonumentGenerator {
 
         @Override
         public boolean canGenerate(PieceSetting setting) {
-            if (setting.neighborPresences[Direction.NORTH.getId()] && !setting.neighbors[Direction.NORTH.getId()].used && setting.neighborPresences[Direction.UP.getId()] && !setting.neighbors[Direction.UP.getId()].used) {
-                PieceSetting lv = setting.neighbors[Direction.NORTH.getId()];
-                return lv.neighborPresences[Direction.UP.getId()] && !lv.neighbors[Direction.UP.getId()].used;
+            if (setting.neighborPresences[Direction.NORTH.getIndex()] && !setting.neighbors[Direction.NORTH.getIndex()].used && setting.neighborPresences[Direction.UP.getIndex()] && !setting.neighbors[Direction.UP.getIndex()].used) {
+                PieceSetting lv = setting.neighbors[Direction.NORTH.getIndex()];
+                return lv.neighborPresences[Direction.UP.getIndex()] && !lv.neighbors[Direction.UP.getIndex()].used;
             }
             return false;
         }
@@ -50,9 +50,9 @@ public class OceanMonumentGenerator {
         @Override
         public Piece generate(Direction direction, PieceSetting setting, Random random) {
             setting.used = true;
-            setting.neighbors[Direction.NORTH.getId()].used = true;
-            setting.neighbors[Direction.UP.getId()].used = true;
-            setting.neighbors[Direction.NORTH.getId()].neighbors[Direction.UP.getId()].used = true;
+            setting.neighbors[Direction.NORTH.getIndex()].used = true;
+            setting.neighbors[Direction.UP.getIndex()].used = true;
+            setting.neighbors[Direction.NORTH.getIndex()].neighbors[Direction.UP.getIndex()].used = true;
             return new DoubleYZRoom(direction, setting);
         }
     }
@@ -64,9 +64,9 @@ public class OceanMonumentGenerator {
 
         @Override
         public boolean canGenerate(PieceSetting setting) {
-            if (setting.neighborPresences[Direction.EAST.getId()] && !setting.neighbors[Direction.EAST.getId()].used && setting.neighborPresences[Direction.UP.getId()] && !setting.neighbors[Direction.UP.getId()].used) {
-                PieceSetting lv = setting.neighbors[Direction.EAST.getId()];
-                return lv.neighborPresences[Direction.UP.getId()] && !lv.neighbors[Direction.UP.getId()].used;
+            if (setting.neighborPresences[Direction.EAST.getIndex()] && !setting.neighbors[Direction.EAST.getIndex()].used && setting.neighborPresences[Direction.UP.getIndex()] && !setting.neighbors[Direction.UP.getIndex()].used) {
+                PieceSetting lv = setting.neighbors[Direction.EAST.getIndex()];
+                return lv.neighborPresences[Direction.UP.getIndex()] && !lv.neighbors[Direction.UP.getIndex()].used;
             }
             return false;
         }
@@ -74,9 +74,9 @@ public class OceanMonumentGenerator {
         @Override
         public Piece generate(Direction direction, PieceSetting setting, Random random) {
             setting.used = true;
-            setting.neighbors[Direction.EAST.getId()].used = true;
-            setting.neighbors[Direction.UP.getId()].used = true;
-            setting.neighbors[Direction.EAST.getId()].neighbors[Direction.UP.getId()].used = true;
+            setting.neighbors[Direction.EAST.getIndex()].used = true;
+            setting.neighbors[Direction.UP.getIndex()].used = true;
+            setting.neighbors[Direction.EAST.getIndex()].neighbors[Direction.UP.getIndex()].used = true;
             return new DoubleXYRoom(direction, setting);
         }
     }
@@ -88,17 +88,17 @@ public class OceanMonumentGenerator {
 
         @Override
         public boolean canGenerate(PieceSetting setting) {
-            return setting.neighborPresences[Direction.NORTH.getId()] && !setting.neighbors[Direction.NORTH.getId()].used;
+            return setting.neighborPresences[Direction.NORTH.getIndex()] && !setting.neighbors[Direction.NORTH.getIndex()].used;
         }
 
         @Override
         public Piece generate(Direction direction, PieceSetting setting, Random random) {
             PieceSetting lv = setting;
-            if (!setting.neighborPresences[Direction.NORTH.getId()] || setting.neighbors[Direction.NORTH.getId()].used) {
-                lv = setting.neighbors[Direction.SOUTH.getId()];
+            if (!setting.neighborPresences[Direction.NORTH.getIndex()] || setting.neighbors[Direction.NORTH.getIndex()].used) {
+                lv = setting.neighbors[Direction.SOUTH.getIndex()];
             }
             lv.used = true;
-            lv.neighbors[Direction.NORTH.getId()].used = true;
+            lv.neighbors[Direction.NORTH.getIndex()].used = true;
             return new DoubleZRoom(direction, lv);
         }
     }
@@ -110,13 +110,13 @@ public class OceanMonumentGenerator {
 
         @Override
         public boolean canGenerate(PieceSetting setting) {
-            return setting.neighborPresences[Direction.EAST.getId()] && !setting.neighbors[Direction.EAST.getId()].used;
+            return setting.neighborPresences[Direction.EAST.getIndex()] && !setting.neighbors[Direction.EAST.getIndex()].used;
         }
 
         @Override
         public Piece generate(Direction direction, PieceSetting setting, Random random) {
             setting.used = true;
-            setting.neighbors[Direction.EAST.getId()].used = true;
+            setting.neighbors[Direction.EAST.getIndex()].used = true;
             return new DoubleXRoom(direction, setting);
         }
     }
@@ -128,13 +128,13 @@ public class OceanMonumentGenerator {
 
         @Override
         public boolean canGenerate(PieceSetting setting) {
-            return setting.neighborPresences[Direction.UP.getId()] && !setting.neighbors[Direction.UP.getId()].used;
+            return setting.neighborPresences[Direction.UP.getIndex()] && !setting.neighbors[Direction.UP.getIndex()].used;
         }
 
         @Override
         public Piece generate(Direction direction, PieceSetting setting, Random random) {
             setting.used = true;
-            setting.neighbors[Direction.UP.getId()].used = true;
+            setting.neighbors[Direction.UP.getIndex()].used = true;
             return new DoubleYRoom(direction, setting);
         }
     }
@@ -146,7 +146,7 @@ public class OceanMonumentGenerator {
 
         @Override
         public boolean canGenerate(PieceSetting setting) {
-            return !setting.neighborPresences[Direction.WEST.getId()] && !setting.neighborPresences[Direction.EAST.getId()] && !setting.neighborPresences[Direction.NORTH.getId()] && !setting.neighborPresences[Direction.SOUTH.getId()] && !setting.neighborPresences[Direction.UP.getId()];
+            return !setting.neighborPresences[Direction.WEST.getIndex()] && !setting.neighborPresences[Direction.EAST.getIndex()] && !setting.neighborPresences[Direction.NORTH.getIndex()] && !setting.neighborPresences[Direction.SOUTH.getIndex()] && !setting.neighborPresences[Direction.UP.getIndex()];
         }
 
         @Override
@@ -192,8 +192,8 @@ public class OceanMonumentGenerator {
         }
 
         public void setNeighbor(Direction orientation, PieceSetting setting) {
-            this.neighbors[orientation.getId()] = setting;
-            setting.neighbors[orientation.getOpposite().getId()] = this;
+            this.neighbors[orientation.getIndex()] = setting;
+            setting.neighbors[orientation.getOpposite().getIndex()] = this;
         }
 
         public void checkNeighborStates() {
@@ -465,18 +465,18 @@ public class OceanMonumentGenerator {
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
             BlockState lv5;
             int i;
-            PieceSetting lv = this.setting.neighbors[Direction.NORTH.getId()];
+            PieceSetting lv = this.setting.neighbors[Direction.NORTH.getIndex()];
             PieceSetting lv2 = this.setting;
-            PieceSetting lv3 = lv.neighbors[Direction.UP.getId()];
-            PieceSetting lv4 = lv2.neighbors[Direction.UP.getId()];
+            PieceSetting lv3 = lv.neighbors[Direction.UP.getIndex()];
+            PieceSetting lv4 = lv2.neighbors[Direction.UP.getIndex()];
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 0, 8, lv.neighborPresences[Direction.DOWN.getId()]);
-                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 8, lv.neighborPresences[Direction.DOWN.getIndex()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            if (lv4.neighbors[Direction.UP.getId()] == null) {
+            if (lv4.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 8, 1, 6, 8, 7, PRISMARINE);
             }
-            if (lv3.neighbors[Direction.UP.getId()] == null) {
+            if (lv3.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 8, 8, 6, 8, 14, PRISMARINE);
             }
             for (i = 1; i <= 7; ++i) {
@@ -496,49 +496,49 @@ public class OceanMonumentGenerator {
                 }
                 this.fillWithOutline(world, chunkBox, 3, i, 7, 4, i, 8, lv5, lv5, false);
             }
-            if (lv2.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv2.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 0, 4, 2, 0);
             }
-            if (lv2.neighborPresences[Direction.EAST.getId()]) {
+            if (lv2.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 7, 1, 3, 7, 2, 4);
             }
-            if (lv2.neighborPresences[Direction.WEST.getId()]) {
+            if (lv2.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 3, 0, 2, 4);
             }
-            if (lv.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 15, 4, 2, 15);
             }
-            if (lv.neighborPresences[Direction.WEST.getId()]) {
+            if (lv.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 11, 0, 2, 12);
             }
-            if (lv.neighborPresences[Direction.EAST.getId()]) {
+            if (lv.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 7, 1, 11, 7, 2, 12);
             }
-            if (lv4.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv4.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 5, 0, 4, 6, 0);
             }
-            if (lv4.neighborPresences[Direction.EAST.getId()]) {
+            if (lv4.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 7, 5, 3, 7, 6, 4);
                 this.fillWithOutline(world, chunkBox, 5, 4, 2, 6, 4, 5, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 6, 1, 2, 6, 3, 2, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 6, 1, 5, 6, 3, 5, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
             }
-            if (lv4.neighborPresences[Direction.WEST.getId()]) {
+            if (lv4.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 5, 3, 0, 6, 4);
                 this.fillWithOutline(world, chunkBox, 1, 4, 2, 2, 4, 5, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 1, 1, 2, 1, 3, 2, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 1, 1, 5, 1, 3, 5, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
             }
-            if (lv3.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv3.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 5, 15, 4, 6, 15);
             }
-            if (lv3.neighborPresences[Direction.WEST.getId()]) {
+            if (lv3.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 5, 11, 0, 6, 12);
                 this.fillWithOutline(world, chunkBox, 1, 4, 10, 2, 4, 13, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 1, 1, 10, 1, 3, 10, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 1, 1, 13, 1, 3, 13, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
             }
-            if (lv3.neighborPresences[Direction.EAST.getId()]) {
+            if (lv3.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 7, 5, 11, 7, 6, 12);
                 this.fillWithOutline(world, chunkBox, 5, 4, 10, 6, 4, 13, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 6, 1, 10, 6, 3, 10, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -559,18 +559,18 @@ public class OceanMonumentGenerator {
 
         @Override
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
-            PieceSetting lv = this.setting.neighbors[Direction.EAST.getId()];
+            PieceSetting lv = this.setting.neighbors[Direction.EAST.getIndex()];
             PieceSetting lv2 = this.setting;
-            PieceSetting lv3 = lv2.neighbors[Direction.UP.getId()];
-            PieceSetting lv4 = lv.neighbors[Direction.UP.getId()];
+            PieceSetting lv3 = lv2.neighbors[Direction.UP.getIndex()];
+            PieceSetting lv4 = lv.neighbors[Direction.UP.getIndex()];
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 8, 0, lv.neighborPresences[Direction.DOWN.getId()]);
-                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 8, 0, lv.neighborPresences[Direction.DOWN.getIndex()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            if (lv3.neighbors[Direction.UP.getId()] == null) {
+            if (lv3.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 8, 1, 7, 8, 6, PRISMARINE);
             }
-            if (lv4.neighbors[Direction.UP.getId()] == null) {
+            if (lv4.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 8, 8, 1, 14, 8, 6, PRISMARINE);
             }
             for (int i = 1; i <= 7; ++i) {
@@ -606,40 +606,40 @@ public class OceanMonumentGenerator {
             this.addBlock(world, SEA_LANTERN, 5, 4, 5, chunkBox);
             this.addBlock(world, SEA_LANTERN, 10, 4, 2, chunkBox);
             this.addBlock(world, SEA_LANTERN, 10, 4, 5, chunkBox);
-            if (lv2.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv2.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 0, 4, 2, 0);
             }
-            if (lv2.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv2.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 7, 4, 2, 7);
             }
-            if (lv2.neighborPresences[Direction.WEST.getId()]) {
+            if (lv2.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 3, 0, 2, 4);
             }
-            if (lv.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 11, 1, 0, 12, 2, 0);
             }
-            if (lv.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 11, 1, 7, 12, 2, 7);
             }
-            if (lv.neighborPresences[Direction.EAST.getId()]) {
+            if (lv.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 15, 1, 3, 15, 2, 4);
             }
-            if (lv3.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv3.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 5, 0, 4, 6, 0);
             }
-            if (lv3.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv3.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 5, 7, 4, 6, 7);
             }
-            if (lv3.neighborPresences[Direction.WEST.getId()]) {
+            if (lv3.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 5, 3, 0, 6, 4);
             }
-            if (lv4.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv4.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 11, 5, 0, 12, 6, 0);
             }
-            if (lv4.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv4.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 11, 5, 7, 12, 6, 7);
             }
-            if (lv4.neighborPresences[Direction.EAST.getId()]) {
+            if (lv4.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 15, 5, 3, 15, 6, 4);
             }
         }
@@ -657,16 +657,16 @@ public class OceanMonumentGenerator {
 
         @Override
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
-            PieceSetting lv = this.setting.neighbors[Direction.NORTH.getId()];
+            PieceSetting lv = this.setting.neighbors[Direction.NORTH.getIndex()];
             PieceSetting lv2 = this.setting;
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 0, 8, lv.neighborPresences[Direction.DOWN.getId()]);
-                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 8, lv.neighborPresences[Direction.DOWN.getIndex()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            if (lv2.neighbors[Direction.UP.getId()] == null) {
+            if (lv2.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 4, 1, 6, 4, 7, PRISMARINE);
             }
-            if (lv.neighbors[Direction.UP.getId()] == null) {
+            if (lv.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 4, 8, 6, 4, 14, PRISMARINE);
             }
             this.fillWithOutline(world, chunkBox, 0, 3, 0, 0, 3, 15, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -705,22 +705,22 @@ public class OceanMonumentGenerator {
             this.addBlock(world, PRISMARINE_BRICKS, 5, 3, 5, chunkBox);
             this.addBlock(world, PRISMARINE_BRICKS, 2, 3, 10, chunkBox);
             this.addBlock(world, PRISMARINE_BRICKS, 5, 3, 10, chunkBox);
-            if (lv2.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv2.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 0, 4, 2, 0);
             }
-            if (lv2.neighborPresences[Direction.EAST.getId()]) {
+            if (lv2.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 7, 1, 3, 7, 2, 4);
             }
-            if (lv2.neighborPresences[Direction.WEST.getId()]) {
+            if (lv2.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 3, 0, 2, 4);
             }
-            if (lv.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 15, 4, 2, 15);
             }
-            if (lv.neighborPresences[Direction.WEST.getId()]) {
+            if (lv.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 11, 0, 2, 12);
             }
-            if (lv.neighborPresences[Direction.EAST.getId()]) {
+            if (lv.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 7, 1, 11, 7, 2, 12);
             }
         }
@@ -738,16 +738,16 @@ public class OceanMonumentGenerator {
 
         @Override
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
-            PieceSetting lv = this.setting.neighbors[Direction.EAST.getId()];
+            PieceSetting lv = this.setting.neighbors[Direction.EAST.getIndex()];
             PieceSetting lv2 = this.setting;
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 8, 0, lv.neighborPresences[Direction.DOWN.getId()]);
-                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 8, 0, lv.neighborPresences[Direction.DOWN.getIndex()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, lv2.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            if (lv2.neighbors[Direction.UP.getId()] == null) {
+            if (lv2.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 4, 1, 7, 4, 6, PRISMARINE);
             }
-            if (lv.neighbors[Direction.UP.getId()] == null) {
+            if (lv.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 8, 4, 1, 14, 4, 6, PRISMARINE);
             }
             this.fillWithOutline(world, chunkBox, 0, 3, 0, 0, 3, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -767,22 +767,22 @@ public class OceanMonumentGenerator {
             this.fillWithOutline(world, chunkBox, 5, 3, 0, 10, 3, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
             this.addBlock(world, SEA_LANTERN, 6, 2, 3, chunkBox);
             this.addBlock(world, SEA_LANTERN, 9, 2, 3, chunkBox);
-            if (lv2.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv2.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 0, 4, 2, 0);
             }
-            if (lv2.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv2.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 7, 4, 2, 7);
             }
-            if (lv2.neighborPresences[Direction.WEST.getId()]) {
+            if (lv2.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 3, 0, 2, 4);
             }
-            if (lv.neighborPresences[Direction.SOUTH.getId()]) {
+            if (lv.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 11, 1, 0, 12, 2, 0);
             }
-            if (lv.neighborPresences[Direction.NORTH.getId()]) {
+            if (lv.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 11, 1, 7, 12, 2, 7);
             }
-            if (lv.neighborPresences[Direction.EAST.getId()]) {
+            if (lv.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 15, 1, 3, 15, 2, 4);
             }
         }
@@ -801,10 +801,10 @@ public class OceanMonumentGenerator {
         @Override
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 0, 0, this.setting.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, this.setting.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            PieceSetting lv = this.setting.neighbors[Direction.UP.getId()];
-            if (lv.neighbors[Direction.UP.getId()] == null) {
+            PieceSetting lv = this.setting.neighbors[Direction.UP.getIndex()];
+            if (lv.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 8, 1, 6, 8, 6, PRISMARINE);
             }
             this.fillWithOutline(world, chunkBox, 0, 4, 0, 0, 4, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -822,7 +822,7 @@ public class OceanMonumentGenerator {
             PieceSetting lv2 = this.setting;
             for (int i = 1; i <= 5; i += 4) {
                 int j = 0;
-                if (lv2.neighborPresences[Direction.SOUTH.getId()]) {
+                if (lv2.neighborPresences[Direction.SOUTH.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 2, i, j, 2, i + 2, j, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 5, i, j, 5, i + 2, j, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 3, i + 2, j, 4, i + 2, j, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -831,7 +831,7 @@ public class OceanMonumentGenerator {
                     this.fillWithOutline(world, chunkBox, 0, i + 1, j, 7, i + 1, j, PRISMARINE, PRISMARINE, false);
                 }
                 j = 7;
-                if (lv2.neighborPresences[Direction.NORTH.getId()]) {
+                if (lv2.neighborPresences[Direction.NORTH.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 2, i, j, 2, i + 2, j, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 5, i, j, 5, i + 2, j, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 3, i + 2, j, 4, i + 2, j, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -840,7 +840,7 @@ public class OceanMonumentGenerator {
                     this.fillWithOutline(world, chunkBox, 0, i + 1, j, 7, i + 1, j, PRISMARINE, PRISMARINE, false);
                 }
                 int k = 0;
-                if (lv2.neighborPresences[Direction.WEST.getId()]) {
+                if (lv2.neighborPresences[Direction.WEST.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, k, i, 2, k, i + 2, 2, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, k, i, 5, k, i + 2, 5, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, k, i + 2, 3, k, i + 2, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -849,7 +849,7 @@ public class OceanMonumentGenerator {
                     this.fillWithOutline(world, chunkBox, k, i + 1, 0, k, i + 1, 7, PRISMARINE, PRISMARINE, false);
                 }
                 k = 7;
-                if (lv2.neighborPresences[Direction.EAST.getId()]) {
+                if (lv2.neighborPresences[Direction.EAST.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, k, i, 2, k, i + 2, 2, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, k, i, 5, k, i + 2, 5, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, k, i + 2, 3, k, i + 2, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -875,9 +875,9 @@ public class OceanMonumentGenerator {
         @Override
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 0, 0, this.setting.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, this.setting.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            if (this.setting.neighbors[Direction.UP.getId()] == null) {
+            if (this.setting.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 4, 1, 6, 4, 6, PRISMARINE);
             }
             for (int i = 1; i <= 6; ++i) {
@@ -904,7 +904,7 @@ public class OceanMonumentGenerator {
             this.fillWithOutline(world, chunkBox, 7, 1, 3, 7, 2, 4, DARK_PRISMARINE, DARK_PRISMARINE, false);
             this.fillWithOutline(world, chunkBox, 3, 1, 0, 4, 2, 0, DARK_PRISMARINE, DARK_PRISMARINE, false);
             this.fillWithOutline(world, chunkBox, 3, 1, 7, 4, 2, 7, DARK_PRISMARINE, DARK_PRISMARINE, false);
-            if (this.setting.neighborPresences[Direction.SOUTH.getId()]) {
+            if (this.setting.neighborPresences[Direction.SOUTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 0, 4, 2, 0);
             }
         }
@@ -927,12 +927,12 @@ public class OceanMonumentGenerator {
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
             boolean bl;
             if (this.setting.roomIndex / 25 > 0) {
-                this.generateVerticalConnection(world, chunkBox, 0, 0, this.setting.neighborPresences[Direction.DOWN.getId()]);
+                this.generateVerticalConnection(world, chunkBox, 0, 0, this.setting.neighborPresences[Direction.DOWN.getIndex()]);
             }
-            if (this.setting.neighbors[Direction.UP.getId()] == null) {
+            if (this.setting.neighbors[Direction.UP.getIndex()] == null) {
                 this.fillArea(world, chunkBox, 1, 4, 1, 6, 4, 6, PRISMARINE);
             }
-            boolean bl2 = bl = this.roomType != 0 && random.nextBoolean() && !this.setting.neighborPresences[Direction.DOWN.getId()] && !this.setting.neighborPresences[Direction.UP.getId()] && this.setting.countNeighbors() > 1;
+            boolean bl2 = bl = this.roomType != 0 && random.nextBoolean() && !this.setting.neighborPresences[Direction.DOWN.getIndex()] && !this.setting.neighborPresences[Direction.UP.getIndex()] && this.setting.countNeighbors() > 1;
             if (this.roomType == 0) {
                 this.fillWithOutline(world, chunkBox, 0, 1, 0, 2, 1, 2, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 this.fillWithOutline(world, chunkBox, 0, 3, 0, 2, 3, 2, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -954,28 +954,28 @@ public class OceanMonumentGenerator {
                 this.fillWithOutline(world, chunkBox, 7, 2, 5, 7, 2, 7, PRISMARINE, PRISMARINE, false);
                 this.fillWithOutline(world, chunkBox, 5, 2, 7, 6, 2, 7, PRISMARINE, PRISMARINE, false);
                 this.addBlock(world, SEA_LANTERN, 6, 2, 6, chunkBox);
-                if (this.setting.neighborPresences[Direction.SOUTH.getId()]) {
+                if (this.setting.neighborPresences[Direction.SOUTH.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 3, 3, 0, 4, 3, 0, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 } else {
                     this.fillWithOutline(world, chunkBox, 3, 3, 0, 4, 3, 1, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 3, 2, 0, 4, 2, 0, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 3, 1, 0, 4, 1, 1, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 }
-                if (this.setting.neighborPresences[Direction.NORTH.getId()]) {
+                if (this.setting.neighborPresences[Direction.NORTH.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 3, 3, 7, 4, 3, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 } else {
                     this.fillWithOutline(world, chunkBox, 3, 3, 6, 4, 3, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 3, 2, 7, 4, 2, 7, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 3, 1, 6, 4, 1, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 }
-                if (this.setting.neighborPresences[Direction.WEST.getId()]) {
+                if (this.setting.neighborPresences[Direction.WEST.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 0, 3, 3, 0, 3, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 } else {
                     this.fillWithOutline(world, chunkBox, 0, 3, 3, 1, 3, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 0, 2, 3, 0, 2, 4, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 0, 1, 3, 1, 1, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 }
-                if (this.setting.neighborPresences[Direction.EAST.getId()]) {
+                if (this.setting.neighborPresences[Direction.EAST.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 7, 3, 3, 7, 3, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 } else {
                     this.fillWithOutline(world, chunkBox, 6, 3, 3, 7, 3, 4, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -1007,22 +1007,22 @@ public class OceanMonumentGenerator {
                 this.addBlock(world, PRISMARINE, 7, 2, 6, chunkBox);
                 this.addBlock(world, PRISMARINE, 6, 2, 0, chunkBox);
                 this.addBlock(world, PRISMARINE, 7, 2, 1, chunkBox);
-                if (!this.setting.neighborPresences[Direction.SOUTH.getId()]) {
+                if (!this.setting.neighborPresences[Direction.SOUTH.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 1, 3, 0, 6, 3, 0, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 1, 2, 0, 6, 2, 0, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 1, 1, 0, 6, 1, 0, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 }
-                if (!this.setting.neighborPresences[Direction.NORTH.getId()]) {
+                if (!this.setting.neighborPresences[Direction.NORTH.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 1, 3, 7, 6, 3, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 1, 2, 7, 6, 2, 7, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 1, 1, 7, 6, 1, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 }
-                if (!this.setting.neighborPresences[Direction.WEST.getId()]) {
+                if (!this.setting.neighborPresences[Direction.WEST.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 0, 3, 1, 0, 3, 6, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 0, 2, 1, 0, 2, 6, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 0, 1, 1, 0, 1, 6, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                 }
-                if (!this.setting.neighborPresences[Direction.EAST.getId()]) {
+                if (!this.setting.neighborPresences[Direction.EAST.getIndex()]) {
                     this.fillWithOutline(world, chunkBox, 7, 3, 1, 7, 3, 6, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
                     this.fillWithOutline(world, chunkBox, 7, 2, 1, 7, 2, 6, PRISMARINE, PRISMARINE, false);
                     this.fillWithOutline(world, chunkBox, 7, 1, 1, 7, 1, 6, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
@@ -1044,16 +1044,16 @@ public class OceanMonumentGenerator {
                 this.fillWithOutline(world, chunkBox, 7, 1, 3, 7, 2, 4, DARK_PRISMARINE, DARK_PRISMARINE, false);
                 this.fillWithOutline(world, chunkBox, 3, 1, 0, 4, 2, 0, DARK_PRISMARINE, DARK_PRISMARINE, false);
                 this.fillWithOutline(world, chunkBox, 3, 1, 7, 4, 2, 7, DARK_PRISMARINE, DARK_PRISMARINE, false);
-                if (this.setting.neighborPresences[Direction.SOUTH.getId()]) {
+                if (this.setting.neighborPresences[Direction.SOUTH.getIndex()]) {
                     this.setAirAndWater(world, chunkBox, 3, 1, 0, 4, 2, 0);
                 }
-                if (this.setting.neighborPresences[Direction.NORTH.getId()]) {
+                if (this.setting.neighborPresences[Direction.NORTH.getIndex()]) {
                     this.setAirAndWater(world, chunkBox, 3, 1, 7, 4, 2, 7);
                 }
-                if (this.setting.neighborPresences[Direction.WEST.getId()]) {
+                if (this.setting.neighborPresences[Direction.WEST.getIndex()]) {
                     this.setAirAndWater(world, chunkBox, 0, 1, 3, 0, 2, 4);
                 }
-                if (this.setting.neighborPresences[Direction.EAST.getId()]) {
+                if (this.setting.neighborPresences[Direction.EAST.getIndex()]) {
                     this.setAirAndWater(world, chunkBox, 7, 1, 3, 7, 2, 4);
                 }
             }
@@ -1086,13 +1086,13 @@ public class OceanMonumentGenerator {
             this.fillWithOutline(world, chunkBox, 0, 1, 7, 7, 3, 7, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
             this.fillWithOutline(world, chunkBox, 1, 1, 0, 2, 3, 0, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
             this.fillWithOutline(world, chunkBox, 5, 1, 0, 6, 3, 0, PRISMARINE_BRICKS, PRISMARINE_BRICKS, false);
-            if (this.setting.neighborPresences[Direction.NORTH.getId()]) {
+            if (this.setting.neighborPresences[Direction.NORTH.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 3, 1, 7, 4, 2, 7);
             }
-            if (this.setting.neighborPresences[Direction.WEST.getId()]) {
+            if (this.setting.neighborPresences[Direction.WEST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 0, 1, 3, 1, 2, 4);
             }
-            if (this.setting.neighborPresences[Direction.EAST.getId()]) {
+            if (this.setting.neighborPresences[Direction.EAST.getIndex()]) {
                 this.setAirAndWater(world, chunkBox, 6, 1, 3, 7, 2, 4);
             }
         }
@@ -1212,13 +1212,13 @@ public class OceanMonumentGenerator {
             this.entryPieceSetting.entrance = true;
             this.coreRoomPieceSetting = lvs[Base.getIndex(random.nextInt(4), 0, 2)];
             this.coreRoomPieceSetting.used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.EAST.getId()].used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.NORTH.getId()].used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.EAST.getId()].neighbors[Direction.NORTH.getId()].used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.UP.getId()].used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.EAST.getId()].neighbors[Direction.UP.getId()].used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.NORTH.getId()].neighbors[Direction.UP.getId()].used = true;
-            this.coreRoomPieceSetting.neighbors[Direction.EAST.getId()].neighbors[Direction.NORTH.getId()].neighbors[Direction.UP.getId()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.EAST.getIndex()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.NORTH.getIndex()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.EAST.getIndex()].neighbors[Direction.NORTH.getIndex()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.UP.getIndex()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.EAST.getIndex()].neighbors[Direction.UP.getIndex()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.NORTH.getIndex()].neighbors[Direction.UP.getIndex()].used = true;
+            this.coreRoomPieceSetting.neighbors[Direction.EAST.getIndex()].neighbors[Direction.NORTH.getIndex()].neighbors[Direction.UP.getIndex()].used = true;
             ObjectArrayList<PieceSetting> objectArrayList = new ObjectArrayList<PieceSetting>();
             for (PieceSetting lv5 : lvs) {
                 if (lv5 == null) continue;
@@ -1233,7 +1233,7 @@ public class OceanMonumentGenerator {
                 for (m = 0; r < 2 && m < 5; ++m) {
                     n = random.nextInt(6);
                     if (!lv6.neighborPresences[n]) continue;
-                    o = Direction.byId(n).getOpposite().getId();
+                    o = Direction.byIndex(n).getOpposite().getIndex();
                     lv6.neighborPresences[n] = false;
                     lv6.neighbors[n].neighborPresences[o] = false;
                     if (lv6.hasEntranceConnection(q++) && lv6.neighbors[n].hasEntranceConnection(q++)) {

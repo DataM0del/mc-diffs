@@ -151,8 +151,8 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         int k = (this.width - 192) / 2;
         int l = 2;
         if (this.cachedPageIndex != this.pageIndex) {
@@ -175,7 +175,7 @@ extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.renderInGameBackground(context);
         context.drawTexture(RenderLayer::getGuiTextured, BOOK_TEXTURE, (this.width - 192) / 2, 2, 0.0f, 0.0f, 192, 192, 256, 256);
     }
@@ -189,19 +189,25 @@ extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    /*
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     @Override
     public boolean handleTextClick(Style style) {
         ClickEvent lv = style.getClickEvent();
         if (lv == null) {
             return false;
         }
-        if (lv.getAction() == ClickEvent.Action.CHANGE_PAGE) {
-            String string = lv.getValue();
+        if (lv instanceof ClickEvent.ChangePage) {
+            ClickEvent.ChangePage changePage = (ClickEvent.ChangePage)lv;
             try {
-                int i = Integer.parseInt(string) - 1;
-                return this.jumpToPage(i);
-            } catch (Exception exception) {
-                return false;
+                int n;
+                int i = n = changePage.page();
+                return this.jumpToPage(i - 1);
+            } catch (Throwable throwable) {
+                throw new MatchException(throwable.toString(), throwable);
             }
         }
         boolean bl = super.handleTextClick(style);

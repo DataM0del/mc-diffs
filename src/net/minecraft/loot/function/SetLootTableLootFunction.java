@@ -21,12 +21,11 @@ import net.minecraft.loot.function.LootFunctionType;
 import net.minecraft.loot.function.LootFunctionTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 
 public class SetLootTableLootFunction
 extends ConditionalLootFunction {
-    public static final MapCodec<SetLootTableLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> SetLootTableLootFunction.addConditionsField(instance).and(instance.group(((MapCodec)RegistryKey.createCodec(RegistryKeys.LOOT_TABLE).fieldOf("name")).forGetter(function -> function.lootTable), Codec.LONG.optionalFieldOf("seed", 0L).forGetter(function -> function.seed), ((MapCodec)Registries.BLOCK_ENTITY_TYPE.getEntryCodec().fieldOf("type")).forGetter(function -> function.type))).apply((Applicative<SetLootTableLootFunction, ?>)instance, SetLootTableLootFunction::new));
+    public static final MapCodec<SetLootTableLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> SetLootTableLootFunction.addConditionsField(instance).and(instance.group(((MapCodec)LootTable.TABLE_KEY.fieldOf("name")).forGetter(function -> function.lootTable), Codec.LONG.optionalFieldOf("seed", 0L).forGetter(function -> function.seed), ((MapCodec)Registries.BLOCK_ENTITY_TYPE.getEntryCodec().fieldOf("type")).forGetter(function -> function.type))).apply((Applicative<SetLootTableLootFunction, ?>)instance, SetLootTableLootFunction::new));
     private final RegistryKey<LootTable> lootTable;
     private final long seed;
     private final RegistryEntry<BlockEntityType<?>> type;

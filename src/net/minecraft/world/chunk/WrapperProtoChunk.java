@@ -77,9 +77,9 @@ extends ProtoChunk {
 
     @Override
     @Nullable
-    public BlockState setBlockState(BlockPos pos, BlockState state, boolean moved) {
+    public BlockState setBlockState(BlockPos pos, BlockState state, int flags) {
         if (this.propagateToWrapped) {
-            return this.wrapped.setBlockState(pos, state, moved);
+            return this.wrapped.setBlockState(pos, state, flags);
         }
         return null;
     }

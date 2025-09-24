@@ -26,7 +26,7 @@ extends WanderAroundGoal {
     @Override
     @Nullable
     protected Vec3d getWanderTarget() {
-        if (this.mob.isInsideWaterOrBubbleColumn()) {
+        if (this.mob.isTouchingWater()) {
             Vec3d lv = FuzzyTargeting.find(this.mob, 15, 7);
             return lv == null ? super.getWanderTarget() : lv;
         }

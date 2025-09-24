@@ -3,39 +3,45 @@
  */
 package net.minecraft.util.math.random;
 
-import com.mojang.logging.LogUtils;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import net.minecraft.datafixer.DataFixTypes;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.math.random.RandomSequence;
 import net.minecraft.util.math.random.RandomSplitter;
 import net.minecraft.world.PersistentState;
-import org.slf4j.Logger;
+import net.minecraft.world.PersistentStateType;
 
 public class RandomSequencesState
 extends PersistentState {
-    private static final Logger LOGGER = LogUtils.getLogger();
+    public static final PersistentStateType<RandomSequencesState> STATE_TYPE = new PersistentStateType<RandomSequencesState>("random_sequences", state -> new RandomSequencesState(state.worldSeed()), state -> RandomSequencesState.createCodec(state.worldSeed()), DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
     private final long seed;
     private int salt;
     private boolean includeWorldSeed = true;
     private boolean includeSequenceId = true;
     private final Map<Identifier, RandomSequence> sequences = new Object2ObjectOpenHashMap<Identifier, RandomSequence>();
 
-    public static PersistentState.Type<RandomSequencesState> getPersistentStateType(long seed) {
-        return new PersistentState.Type<RandomSequencesState>(() -> new RandomSequencesState(seed), (nbt, registries) -> RandomSequencesState.fromNbt(seed, nbt), DataFixTypes.SAVED_DATA_RANDOM_SEQUENCES);
-    }
-
     public RandomSequencesState(long seed) {
         this.seed = seed;
+    }
+
+    private RandomSequencesState(long seed, int salt, boolean includeWorldSeed, boolean includeSequenceId, Map<Identifier, RandomSequence> sequences) {
+        this.seed = seed;
+        this.salt = salt;
+        this.includeWorldSeed = includeWorldSeed;
+        this.includeSequenceId = includeSequenceId;
+        this.sequences.putAll(sequences);
+    }
+
+    public static Codec<RandomSequencesState> createCodec(long seed) {
+        return RecordCodecBuilder.create(instance -> instance.group(RecordCodecBuilder.point(seed), ((MapCodec)Codec.INT.fieldOf("salt")).forGetter(state -> state.salt), Codec.BOOL.optionalFieldOf("include_world_seed", true).forGetter(state -> state.includeWorldSeed), Codec.BOOL.optionalFieldOf("include_sequence_id", true).forGetter(state -> state.includeSequenceId), ((MapCodec)Codec.unboundedMap(Identifier.CODEC, RandomSequence.CODEC).fieldOf("sequences")).forGetter(state -> state.sequences)).apply((Applicative<RandomSequencesState, ?>)instance, RandomSequencesState::new));
     }
 
     public Random getOrCreate(Identifier id) {
@@ -60,40 +66,6 @@ extends PersistentState {
         this.salt = salt;
         this.includeWorldSeed = includeWorldSeed;
         this.includeSequenceId = includeSequenceId;
-    }
-
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        nbt.putInt("salt", this.salt);
-        nbt.putBoolean("include_world_seed", this.includeWorldSeed);
-        nbt.putBoolean("include_sequence_id", this.includeSequenceId);
-        NbtCompound lv = new NbtCompound();
-        this.sequences.forEach((id, sequence) -> lv.put(id.toString(), RandomSequence.CODEC.encodeStart(NbtOps.INSTANCE, (RandomSequence)sequence).result().orElseThrow()));
-        nbt.put("sequences", lv);
-        return nbt;
-    }
-
-    private static boolean getBooleanFromNbtOrFallback(NbtCompound nbt, String key, boolean fallback) {
-        if (nbt.contains(key, NbtElement.BYTE_TYPE)) {
-            return nbt.getBoolean(key);
-        }
-        return fallback;
-    }
-
-    public static RandomSequencesState fromNbt(long seed, NbtCompound nbt) {
-        RandomSequencesState lv = new RandomSequencesState(seed);
-        lv.setDefaultParameters(nbt.getInt("salt"), RandomSequencesState.getBooleanFromNbtOrFallback(nbt, "include_world_seed", true), RandomSequencesState.getBooleanFromNbtOrFallback(nbt, "include_sequence_id", true));
-        NbtCompound lv2 = nbt.getCompound("sequences");
-        Set<String> set = lv2.getKeys();
-        for (String string : set) {
-            try {
-                RandomSequence lv3 = (RandomSequence)RandomSequence.CODEC.decode(NbtOps.INSTANCE, lv2.get(string)).result().get().getFirst();
-                lv.sequences.put(Identifier.of(string), lv3);
-            } catch (Exception exception) {
-                LOGGER.error("Failed to load random sequence {}", (Object)string, (Object)exception);
-            }
-        }
-        return lv;
     }
 
     public int resetAll() {

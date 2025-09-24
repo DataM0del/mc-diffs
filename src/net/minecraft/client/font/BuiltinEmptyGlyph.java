@@ -7,6 +7,8 @@
  */
 package net.minecraft.client.font;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
@@ -71,8 +73,8 @@ public enum BuiltinEmptyGlyph implements Glyph
             }
 
             @Override
-            public void upload(int x, int y) {
-                BuiltinEmptyGlyph.this.image.upload(0, x, y, false);
+            public void upload(int x, int y, GpuTexture texture) {
+                RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, BuiltinEmptyGlyph.this.image, 0, x, y, BuiltinEmptyGlyph.this.image.getWidth(), BuiltinEmptyGlyph.this.image.getHeight(), 0, 0);
             }
 
             @Override

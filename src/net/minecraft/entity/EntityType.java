@@ -5,15 +5,14 @@ package net.minecraft.entity;
 
 import com.google.common.collect.ImmutableSet;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.Spliterator;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -30,6 +29,7 @@ import net.minecraft.entity.EyeOfEnderEntity;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LightningEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MarkerEntity;
 import net.minecraft.entity.OminousItemSpawnerEntity;
 import net.minecraft.entity.SpawnGroup;
@@ -146,8 +146,9 @@ import net.minecraft.entity.projectile.WitherSkullEntity;
 import net.minecraft.entity.projectile.thrown.EggEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.entity.projectile.thrown.ExperienceBottleEntity;
-import net.minecraft.entity.projectile.thrown.PotionEntity;
+import net.minecraft.entity.projectile.thrown.LingeringPotionEntity;
 import net.minecraft.entity.projectile.thrown.SnowballEntity;
+import net.minecraft.entity.projectile.thrown.SplashPotionEntity;
 import net.minecraft.entity.vehicle.BoatEntity;
 import net.minecraft.entity.vehicle.ChestBoatEntity;
 import net.minecraft.entity.vehicle.ChestMinecartEntity;
@@ -201,6 +202,7 @@ implements ToggleableFeature,
 TypeFilter<Entity, T> {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final RegistryEntry.Reference<EntityType<?>> registryEntry = Registries.ENTITY_TYPE.createEntry(this);
+    public static final Codec<EntityType<?>> CODEC = Registries.ENTITY_TYPE.getCodec();
     private static final float field_30054 = 1.3964844f;
     private static final int field_42459 = 10;
     public static final EntityType<BoatEntity> ACACIA_BOAT = EntityType.register("acacia_boat", Builder.create(EntityType.getBoatFactory(() -> Items.ACACIA_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
@@ -302,7 +304,8 @@ TypeFilter<Entity, T> {
     public static final EntityType<PiglinBruteEntity> PIGLIN_BRUTE = EntityType.register("piglin_brute", Builder.create(PiglinBruteEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.79f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8));
     public static final EntityType<PillagerEntity> PILLAGER = EntityType.register("pillager", Builder.create(PillagerEntity::new, SpawnGroup.MONSTER).spawnableFarFromPlayer().dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8));
     public static final EntityType<PolarBearEntity> POLAR_BEAR = EntityType.register("polar_bear", Builder.create(PolarBearEntity::new, SpawnGroup.CREATURE).allowSpawningInside(Blocks.POWDER_SNOW).dimensions(1.4f, 1.4f).maxTrackingRange(10));
-    public static final EntityType<PotionEntity> POTION = EntityType.register("potion", Builder.create(PotionEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
+    public static final EntityType<SplashPotionEntity> SPLASH_POTION = EntityType.register("splash_potion", Builder.create(SplashPotionEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
+    public static final EntityType<LingeringPotionEntity> LINGERING_POTION = EntityType.register("lingering_potion", Builder.create(LingeringPotionEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<PufferfishEntity> PUFFERFISH = EntityType.register("pufferfish", Builder.create(PufferfishEntity::new, SpawnGroup.WATER_AMBIENT).dimensions(0.7f, 0.7f).eyeHeight(0.455f).maxTrackingRange(4));
     public static final EntityType<RabbitEntity> RABBIT = EntityType.register("rabbit", Builder.create(RabbitEntity::new, SpawnGroup.CREATURE).dimensions(0.4f, 0.5f).maxTrackingRange(8));
     public static final EntityType<RavagerEntity> RAVAGER = EntityType.register("ravager", Builder.create(RavagerEntity::new, SpawnGroup.MONSTER).dimensions(1.95f, 2.2f).passengerAttachments(new Vec3d(0.0, 2.2625, -0.0625)).maxTrackingRange(10));
@@ -408,31 +411,27 @@ TypeFilter<Entity, T> {
     }
 
     @Nullable
-    public T spawnFromItemStack(ServerWorld world, @Nullable ItemStack stack, @Nullable PlayerEntity player, BlockPos pos, SpawnReason spawnReason, boolean alignPosition, boolean invertY) {
-        Consumer<Entity> consumer = stack != null ? EntityType.copier(world, stack, player) : entity -> {};
+    public T spawnFromItemStack(ServerWorld world, @Nullable ItemStack stack, @Nullable LivingEntity spawner, BlockPos pos, SpawnReason spawnReason, boolean alignPosition, boolean invertY) {
+        Consumer<Entity> consumer = stack != null ? EntityType.copier(world, stack, spawner) : entity -> {};
         return (T)this.spawn(world, consumer, pos, spawnReason, alignPosition, invertY);
     }
 
-    public static <T extends Entity> Consumer<T> copier(World world, ItemStack stack, @Nullable PlayerEntity player) {
-        return EntityType.copier(entity -> {}, world, stack, player);
+    public static <T extends Entity> Consumer<T> copier(World world, ItemStack stack, @Nullable LivingEntity spawner) {
+        return EntityType.copier(entity -> {}, world, stack, spawner);
     }
 
-    public static <T extends Entity> Consumer<T> copier(Consumer<T> chained, World world, ItemStack stack, @Nullable PlayerEntity player) {
-        return EntityType.nbtCopier(EntityType.customNameCopier(chained, stack), world, stack, player);
+    public static <T extends Entity> Consumer<T> copier(Consumer<T> chained, World world, ItemStack stack, @Nullable LivingEntity spawner) {
+        return EntityType.nbtCopier(EntityType.componentsCopier(chained, stack), world, stack, spawner);
     }
 
-    public static <T extends Entity> Consumer<T> customNameCopier(Consumer<T> chained, ItemStack stack) {
-        Text lv = stack.get(DataComponentTypes.CUSTOM_NAME);
-        if (lv != null) {
-            return chained.andThen(entity -> entity.setCustomName(lv));
-        }
-        return chained;
+    public static <T extends Entity> Consumer<T> componentsCopier(Consumer<T> chained, ItemStack stack) {
+        return chained.andThen(entity -> entity.copyComponentsFrom(stack));
     }
 
-    public static <T extends Entity> Consumer<T> nbtCopier(Consumer<T> chained, World world, ItemStack stack, @Nullable PlayerEntity player) {
+    public static <T extends Entity> Consumer<T> nbtCopier(Consumer<T> chained, World world, ItemStack stack, @Nullable LivingEntity spawner) {
         NbtComponent lv = stack.getOrDefault(DataComponentTypes.ENTITY_DATA, NbtComponent.DEFAULT);
         if (!lv.isEmpty()) {
-            return chained.andThen(entity -> EntityType.loadFromEntityNbt(world, player, entity, lv));
+            return chained.andThen(entity -> EntityType.loadFromEntityNbt(world, spawner, entity, lv));
         }
         return chained;
     }
@@ -490,16 +489,22 @@ TypeFilter<Entity, T> {
         return 1.0 + VoxelShapes.calculateMaxOffset(Direction.Axis.Y, boundingBox, iterable, invertY ? -2.0 : -1.0);
     }
 
-    public static void loadFromEntityNbt(World world, @Nullable PlayerEntity player, @Nullable Entity entity, NbtComponent nbt) {
-        MinecraftServer minecraftServer = world.getServer();
-        if (minecraftServer == null || entity == null) {
-            return;
-        }
-        EntityType<?> lv = nbt.getRegistryValueOfId(minecraftServer.getRegistryManager(), RegistryKeys.ENTITY_TYPE);
-        if (entity.getType() != lv) {
-            return;
-        }
-        if (!(world.isClient || !entity.getType().canPotentiallyExecuteCommands() || player != null && minecraftServer.getPlayerManager().isOperator(player.getGameProfile()))) {
+    public static void loadFromEntityNbt(World world, @Nullable LivingEntity spawner, @Nullable Entity entity, NbtComponent nbt) {
+        block5: {
+            block6: {
+                MinecraftServer minecraftServer = world.getServer();
+                if (minecraftServer == null || entity == null) {
+                    return;
+                }
+                EntityType<?> lv = nbt.getRegistryValueOfId(minecraftServer.getRegistryManager(), RegistryKeys.ENTITY_TYPE);
+                if (entity.getType() != lv) {
+                    return;
+                }
+                if (world.isClient || !entity.getType().canPotentiallyExecuteCommands()) break block5;
+                if (!(spawner instanceof PlayerEntity)) break block6;
+                PlayerEntity lv2 = (PlayerEntity)spawner;
+                if (minecraftServer.getPlayerManager().isOperator(lv2.getGameProfile())) break block5;
+            }
             return;
         }
         nbt.applyToEntity(entity);
@@ -571,7 +576,7 @@ TypeFilter<Entity, T> {
     }
 
     public static Optional<Entity> getEntityFromNbt(NbtCompound nbt, World world, SpawnReason reason) {
-        return Util.ifPresentOrElse(EntityType.fromNbt(nbt).map(type -> type.create(world, reason)), entity -> entity.readNbt(nbt), () -> LOGGER.warn("Skipping Entity with id {}", (Object)nbt.getString("id")));
+        return Util.ifPresentOrElse(EntityType.fromNbt(nbt).map(type -> type.create(world, reason)), entity -> entity.readNbt(nbt), () -> LOGGER.warn("Skipping Entity with id {}", (Object)nbt.getString("id", "[invalid]")));
     }
 
     public Box getSpawnBox(double x, double y, double z) {
@@ -595,51 +600,27 @@ TypeFilter<Entity, T> {
     }
 
     public static Optional<EntityType<?>> fromNbt(NbtCompound nbt) {
-        return Registries.ENTITY_TYPE.getOptionalValue(Identifier.of(nbt.getString("id")));
+        return nbt.get("id", CODEC);
     }
 
     @Nullable
     public static Entity loadEntityWithPassengers(NbtCompound nbt, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
         return EntityType.loadEntityFromNbt(nbt, world, reason).map(entityProcessor).map(entity -> {
-            if (nbt.contains("Passengers", NbtElement.LIST_TYPE)) {
-                NbtList lv = nbt.getList("Passengers", NbtElement.COMPOUND_TYPE);
-                for (int i = 0; i < lv.size(); ++i) {
-                    Entity lv2 = EntityType.loadEntityWithPassengers(lv.getCompound(i), world, reason, entityProcessor);
-                    if (lv2 == null) continue;
-                    lv2.startRiding((Entity)entity, true);
-                }
+            NbtList lv = nbt.getListOrEmpty("Passengers");
+            for (int i = 0; i < lv.size(); ++i) {
+                Entity lv2 = EntityType.loadEntityWithPassengers(lv.getCompoundOrEmpty(i), world, reason, entityProcessor);
+                if (lv2 == null) continue;
+                lv2.startRiding((Entity)entity, true);
             }
             return entity;
         }).orElse(null);
     }
 
-    public static Stream<Entity> streamFromNbt(final List<? extends NbtElement> entityNbtList, final World world, final SpawnReason reason) {
-        final Spliterator<? extends NbtElement> spliterator = entityNbtList.spliterator();
-        return StreamSupport.stream(new Spliterator<Entity>(){
-
-            @Override
-            public boolean tryAdvance(Consumer<? super Entity> action) {
-                return spliterator.tryAdvance((? super T nbt) -> EntityType.loadEntityWithPassengers((NbtCompound)nbt, world, reason, entity -> {
-                    action.accept((Entity)entity);
-                    return entity;
-                }));
-            }
-
-            @Override
-            public Spliterator<Entity> trySplit() {
-                return null;
-            }
-
-            @Override
-            public long estimateSize() {
-                return entityNbtList.size();
-            }
-
-            @Override
-            public int characteristics() {
-                return Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.NONNULL | Spliterator.IMMUTABLE;
-            }
-        }, false);
+    public static Stream<Entity> streamFromNbt(List<? extends NbtElement> entityNbtList, World world, SpawnReason reason) {
+        return entityNbtList.stream().flatMap(nbt -> nbt.asCompound().stream()).mapMulti((nbt, callback) -> EntityType.loadEntityWithPassengers(nbt, world, reason, entity -> {
+            callback.accept(entity);
+            return entity;
+        }));
     }
 
     private static Optional<Entity> loadEntityFromNbt(NbtCompound nbt, World world, SpawnReason reason) {
@@ -722,7 +703,7 @@ TypeFilter<Entity, T> {
         private EntityAttachments.Builder attachments = EntityAttachments.builder();
         private FeatureSet requiredFeatures = FeatureFlags.VANILLA_FEATURES;
         private RegistryKeyedValue<EntityType<?>, Optional<RegistryKey<LootTable>>> lootTable = registryKey -> Optional.of(RegistryKey.of(RegistryKeys.LOOT_TABLE, registryKey.getValue().withPrefixedPath("entities/")));
-        private RegistryKeyedValue<EntityType<?>, String> translationKey = registryKey -> Util.createTranslationKey("entity", registryKey.getValue());
+        private final RegistryKeyedValue<EntityType<?>, String> translationKey = registryKey -> Util.createTranslationKey("entity", registryKey.getValue());
 
         private Builder(EntityFactory<T> factory, SpawnGroup spawnGroup) {
             this.factory = factory;
@@ -844,6 +825,7 @@ TypeFilter<Entity, T> {
 
     @FunctionalInterface
     public static interface EntityFactory<T extends Entity> {
+        @Nullable
         public T create(EntityType<T> var1, World var2);
     }
 }

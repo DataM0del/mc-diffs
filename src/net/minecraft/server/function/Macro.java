@@ -9,11 +9,13 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import it.unimi.dsi.fastutil.ints.IntList;
 import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
+import java.lang.runtime.SwitchBootstraps;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import net.minecraft.command.MacroInvocation;
 import net.minecraft.command.SourcedCommandAction;
 import net.minecraft.nbt.NbtByte;
@@ -23,6 +25,7 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtFloat;
 import net.minecraft.nbt.NbtLong;
 import net.minecraft.nbt.NbtShort;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.server.command.AbstractServerCommandSource;
 import net.minecraft.server.function.CommandFunction;
 import net.minecraft.server.function.ExpandedMacro;
@@ -81,28 +84,83 @@ implements CommandFunction<T> {
         return lv3;
     }
 
+    /*
+     * WARNING - Removed back jump from a try to a catch block - possible behaviour change.
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     private static String toString(NbtElement nbt) {
-        if (nbt instanceof NbtFloat) {
-            NbtFloat lv = (NbtFloat)nbt;
-            return DECIMAL_FORMAT.format(lv.floatValue());
+        String string;
+        NbtElement nbtElement = nbt;
+        Objects.requireNonNull(nbtElement);
+        NbtElement nbtElement2 = nbtElement;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{NbtFloat.class, NbtDouble.class, NbtByte.class, NbtShort.class, NbtLong.class, NbtString.class}, (Object)nbtElement2, n)) {
+            case 0: {
+                float f2;
+                NbtFloat nbtFloat = (NbtFloat)nbtElement2;
+                try {
+                    float f;
+                    f2 = f = nbtFloat.value();
+                } catch (Throwable throwable) {
+                    throw new MatchException(throwable.toString(), throwable);
+                }
+                string = DECIMAL_FORMAT.format(f2);
+                return string;
+            }
+            case 1: {
+                double d2;
+                NbtDouble nbtDouble = (NbtDouble)nbtElement2;
+                {
+                    double d;
+                    d2 = d = nbtDouble.value();
+                }
+                string = DECIMAL_FORMAT.format(d2);
+                return string;
+            }
+            case 2: {
+                byte b;
+                NbtByte nbtByte = (NbtByte)nbtElement2;
+                {
+                    byte by;
+                    b = by = nbtByte.value();
+                }
+                string = String.valueOf(b);
+                return string;
+            }
+            case 3: {
+                short s2;
+                NbtShort nbtShort = (NbtShort)nbtElement2;
+                {
+                    short s;
+                    s2 = s = nbtShort.value();
+                }
+                string = String.valueOf(s2);
+                return string;
+            }
+            case 4: {
+                long l2;
+                NbtLong nbtLong = (NbtLong)nbtElement2;
+                {
+                    long l;
+                    l2 = l = nbtLong.value();
+                }
+                string = String.valueOf(l2);
+                return string;
+            }
+            case 5: {
+                NbtString nbtString = (NbtString)nbtElement2;
+                {
+                    String string2;
+                    String string3;
+                    string = string3 = (string2 = nbtString.value());
+                    return string;
+                }
+            }
         }
-        if (nbt instanceof NbtDouble) {
-            NbtDouble lv2 = (NbtDouble)nbt;
-            return DECIMAL_FORMAT.format(lv2.doubleValue());
-        }
-        if (nbt instanceof NbtByte) {
-            NbtByte lv3 = (NbtByte)nbt;
-            return String.valueOf(lv3.byteValue());
-        }
-        if (nbt instanceof NbtShort) {
-            NbtShort lv4 = (NbtShort)nbt;
-            return String.valueOf(lv4.shortValue());
-        }
-        if (nbt instanceof NbtLong) {
-            NbtLong lv5 = (NbtLong)nbt;
-            return String.valueOf(lv5.longValue());
-        }
-        return nbt.asString();
+        string = nbt.toString();
+        return string;
     }
 
     private static void addArgumentsByIndices(List<String> arguments, IntList indices, List<String> out) {

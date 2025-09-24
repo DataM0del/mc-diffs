@@ -37,6 +37,7 @@ import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 @Environment(value=EnvType.CLIENT)
@@ -73,7 +74,7 @@ implements BlockEntityRenderer<BedBlockEntity> {
     }
 
     @Override
-    public void render(BedBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(BedBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         World lv = arg.getWorld();
         if (lv != null) {
             SpriteIdentifier lv2 = TexturedRenderLayers.getBedTextureId(arg.getColor());

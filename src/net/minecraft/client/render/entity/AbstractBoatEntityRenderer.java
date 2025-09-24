@@ -41,7 +41,7 @@ extends EntityRenderer<AbstractBoatEntity, BoatEntityRenderState> {
         if (f > 0.0f) {
             arg2.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.sin(f) * f * arg.damageWobbleStrength / 10.0f * (float)arg.damageWobbleSide));
         }
-        if (!MathHelper.approximatelyEquals(arg.bubbleWobble, 0.0f)) {
+        if (!arg.submergedInWater && !MathHelper.approximatelyEquals(arg.bubbleWobble, 0.0f)) {
             arg2.multiply(new Quaternionf().setAngleAxis(arg.bubbleWobble * ((float)Math.PI / 180), 1.0f, 0.0f, 1.0f));
         }
         arg2.scale(-1.0f, -1.0f, 1.0f);

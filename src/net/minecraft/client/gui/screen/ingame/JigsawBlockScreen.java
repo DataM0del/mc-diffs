@@ -160,7 +160,7 @@ extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.renderInGameBackground(context);
     }
 
@@ -209,20 +209,20 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawTextWithShadow(this.textRenderer, POOL_TEXT, this.width / 2 - 153, 10, 0xA0A0A0);
-        this.poolField.render(context, mouseX, mouseY, delta);
+        this.poolField.render(context, mouseX, mouseY, deltaTicks);
         context.drawTextWithShadow(this.textRenderer, NAME_TEXT, this.width / 2 - 153, 45, 0xA0A0A0);
-        this.nameField.render(context, mouseX, mouseY, delta);
+        this.nameField.render(context, mouseX, mouseY, deltaTicks);
         context.drawTextWithShadow(this.textRenderer, TARGET_TEXT, this.width / 2 - 153, 80, 0xA0A0A0);
-        this.targetField.render(context, mouseX, mouseY, delta);
+        this.targetField.render(context, mouseX, mouseY, deltaTicks);
         context.drawTextWithShadow(this.textRenderer, FINAL_STATE_TEXT, this.width / 2 - 153, 115, 0xA0A0A0);
-        this.finalStateField.render(context, mouseX, mouseY, delta);
+        this.finalStateField.render(context, mouseX, mouseY, deltaTicks);
         context.drawTextWithShadow(this.textRenderer, SELECTION_PRIORITY_TEXT, this.width / 2 - 153, 150, 0xA0A0A0);
-        this.placementPriorityField.render(context, mouseX, mouseY, delta);
+        this.placementPriorityField.render(context, mouseX, mouseY, deltaTicks);
         context.drawTextWithShadow(this.textRenderer, PLACEMENT_PRIORITY_TEXT, this.width / 2 - 50, 150, 0xA0A0A0);
-        this.selectionPriorityField.render(context, mouseX, mouseY, delta);
+        this.selectionPriorityField.render(context, mouseX, mouseY, deltaTicks);
         if (JigsawBlock.getFacing(this.jigsaw.getCachedState()).getAxis().isVertical()) {
             context.drawTextWithShadow(this.textRenderer, JOINT_LABEL_TEXT, this.width / 2 + 53, 150, 0xA0A0A0);
         }

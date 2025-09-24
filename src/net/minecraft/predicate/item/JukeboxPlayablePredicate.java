@@ -11,8 +11,7 @@ import net.minecraft.block.jukebox.JukeboxSong;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.JukeboxPlayableComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.registry.RegistryCodecs;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -28,12 +27,12 @@ public record JukeboxPlayablePredicate(Optional<RegistryEntryList<JukeboxSong>> 
     }
 
     @Override
-    public boolean test(ItemStack arg, JukeboxPlayableComponent arg2) {
+    public boolean test(JukeboxPlayableComponent arg) {
         if (this.song.isPresent()) {
             boolean bl = false;
             for (RegistryEntry registryEntry : this.song.get()) {
                 Optional optional = registryEntry.getKey();
-                if (optional.isEmpty() || optional.get() != arg2.song().key()) continue;
+                if (optional.isEmpty() || !optional.equals(arg.song().getKey())) continue;
                 bl = true;
                 break;
             }

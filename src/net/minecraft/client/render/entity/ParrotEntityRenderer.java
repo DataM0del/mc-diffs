@@ -47,8 +47,8 @@ extends MobEntityRenderer<ParrotEntity, ParrotEntityRenderState, ParrotEntityMod
     public void updateRenderState(ParrotEntity arg, ParrotEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
         arg2.variant = arg.getVariant();
-        float g = MathHelper.lerp(f, arg.prevFlapProgress, arg.flapProgress);
-        float h = MathHelper.lerp(f, arg.prevMaxWingDeviation, arg.maxWingDeviation);
+        float g = MathHelper.lerp(f, arg.lastFlapProgress, arg.flapProgress);
+        float h = MathHelper.lerp(f, arg.lastMaxWingDeviation, arg.maxWingDeviation);
         arg2.flapAngle = (MathHelper.sin(g) + 1.0f) * h;
         arg2.parrotPose = ParrotEntityModel.getPose(arg);
     }

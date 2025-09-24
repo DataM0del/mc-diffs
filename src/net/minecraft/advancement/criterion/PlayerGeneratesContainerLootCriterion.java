@@ -15,7 +15,6 @@ import net.minecraft.loot.LootTable;
 import net.minecraft.predicate.entity.EntityPredicate;
 import net.minecraft.predicate.entity.LootContextPredicate;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 public class PlayerGeneratesContainerLootCriterion
@@ -32,7 +31,7 @@ extends AbstractCriterion<Conditions> {
 
     public record Conditions(Optional<LootContextPredicate> player, RegistryKey<LootTable> lootTable) implements AbstractCriterion.Conditions
     {
-        public static final Codec<Conditions> CODEC = RecordCodecBuilder.create((RecordCodecBuilder.Instance<O> instance) -> instance.group(EntityPredicate.LOOT_CONTEXT_PREDICATE_CODEC.optionalFieldOf("player").forGetter(Conditions::player), ((MapCodec)RegistryKey.createCodec(RegistryKeys.LOOT_TABLE).fieldOf("loot_table")).forGetter(Conditions::lootTable)).apply((Applicative<Conditions, ?>)instance, Conditions::new));
+        public static final Codec<Conditions> CODEC = RecordCodecBuilder.create((RecordCodecBuilder.Instance<O> instance) -> instance.group(EntityPredicate.LOOT_CONTEXT_PREDICATE_CODEC.optionalFieldOf("player").forGetter(Conditions::player), ((MapCodec)LootTable.TABLE_KEY.fieldOf("loot_table")).forGetter(Conditions::lootTable)).apply((Applicative<Conditions, ?>)instance, Conditions::new));
 
         public static AdvancementCriterion<Conditions> create(RegistryKey<LootTable> arg) {
             return Criteria.PLAYER_GENERATES_CONTAINER_LOOT.create(new Conditions(Optional.empty(), arg));

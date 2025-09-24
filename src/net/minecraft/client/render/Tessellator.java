@@ -7,16 +7,16 @@
  */
 package net.minecraft.client.render;
 
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.util.BufferAllocator;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class Tessellator {
-    private static final int field_46841 = 786432;
+    private static final int MAX_BUFFER_SIZE = 786432;
     private final BufferAllocator allocator;
     @Nullable
     private static Tessellator INSTANCE;

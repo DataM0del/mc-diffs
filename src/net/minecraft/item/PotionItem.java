@@ -3,7 +3,6 @@
  */
 package net.minecraft.item;
 
-import java.util.List;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
@@ -14,7 +13,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.Items;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.potion.Potions;
 import net.minecraft.registry.tag.BlockTags;
@@ -72,15 +70,6 @@ extends Item {
     public Text getName(ItemStack stack) {
         PotionContentsComponent lv = stack.get(DataComponentTypes.POTION_CONTENTS);
         return lv != null ? lv.getName(this.translationKey + ".effect.") : super.getName(stack);
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        PotionContentsComponent lv = stack.get(DataComponentTypes.POTION_CONTENTS);
-        if (lv == null) {
-            return;
-        }
-        lv.buildTooltip(tooltip::add, 1.0f, context.getUpdateTickRate());
     }
 }
 

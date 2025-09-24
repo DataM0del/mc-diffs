@@ -49,8 +49,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        return this.scale * MathHelper.clamp(((float)this.age + tickDelta) / (float)this.maxAge * 32.0f, 0.0f, 1.0f);
+    public float getSize(float tickProgress) {
+        return this.scale * MathHelper.clamp(((float)this.age + tickProgress) / (float)this.maxAge * 32.0f, 0.0f, 1.0f);
     }
 
     @Override

@@ -101,11 +101,11 @@ import net.minecraft.stat.Stats;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.UserCache;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.PlayerSaveHandler;
 import net.minecraft.world.TeleportTarget;
@@ -181,7 +181,7 @@ public abstract class PlayerManager {
         WorldProperties lv5 = lv4.getLevelProperties();
         player.readGameModeNbt(optional.orElse(null));
         ServerPlayNetworkHandler lv6 = new ServerPlayNetworkHandler(this.server, connection, player, clientData);
-        connection.transitionInbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(this.server.getRegistryManager())), lv6);
+        connection.transitionInbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(this.server.getRegistryManager()), lv6), lv6);
         GameRules lv7 = lv4.getGameRules();
         boolean bl = lv7.getBoolean(GameRules.DO_IMMEDIATE_RESPAWN);
         boolean bl2 = lv7.getBoolean(GameRules.REDUCED_DEBUG_INFO);
@@ -189,7 +189,7 @@ public abstract class PlayerManager {
         lv6.sendPacket(new GameJoinS2CPacket(player.getId(), lv5.isHardcore(), this.server.getWorldRegistryKeys(), this.getMaxPlayerCount(), this.viewDistance, this.simulationDistance, bl2, !bl, bl3, player.createCommonPlayerSpawnInfo(lv4), this.server.shouldEnforceSecureProfile()));
         lv6.sendPacket(new DifficultyS2CPacket(lv5.getDifficulty(), lv5.isDifficultyLocked()));
         lv6.sendPacket(new PlayerAbilitiesS2CPacket(player.getAbilities()));
-        lv6.sendPacket(new UpdateSelectedSlotS2CPacket(player.getInventory().selectedSlot));
+        lv6.sendPacket(new UpdateSelectedSlotS2CPacket(player.getInventory().getSelectedSlot()));
         ServerRecipeManager lv8 = this.server.getRecipeManager();
         lv6.sendPacket(new SynchronizeRecipesS2CPacket(lv8.getPropertySets(), lv8.getStonecutterRecipeForSync()));
         this.sendCommandTree(player);
@@ -212,8 +212,10 @@ public abstract class PlayerManager {
         lv4.onPlayerConnected(player);
         this.server.getBossBarManager().onPlayerConnect(player);
         this.sendStatusEffects(player);
-        player.readEnderPearls(optional);
-        player.readRootVehicle(optional);
+        optional.ifPresent(arg2 -> {
+            player.readEnderPearls((NbtCompound)arg2);
+            player.readRootVehicle((NbtCompound)arg2);
+        });
         player.onSpawn();
     }
 
@@ -373,7 +375,9 @@ public abstract class PlayerManager {
     }
 
     public ServerPlayerEntity respawnPlayer(ServerPlayerEntity player, boolean alive, Entity.RemovalReason removalReason) {
-        BlockState lv9;
+        BlockPos lv9;
+        BlockState lv10;
+        ServerWorld lv8;
         this.players.remove(player);
         player.getServerWorld().removePlayer(player, removalReason);
         TeleportTarget lv = player.getRespawnTarget(!alive, TeleportTarget.NO_OP);
@@ -410,10 +414,9 @@ public abstract class PlayerManager {
         this.playerMap.put(lv3.getUuid(), lv3);
         lv3.onSpawn();
         lv3.setHealth(lv3.getHealth());
-        BlockPos lv7 = lv3.getSpawnPointPosition();
-        ServerWorld lv8 = this.server.getWorld(lv3.getSpawnPointDimension());
-        if (!alive && lv7 != null && lv8 != null && (lv9 = lv8.getBlockState(lv7)).isOf(Blocks.RESPAWN_ANCHOR)) {
-            lv3.networkHandler.sendPacket(new PlaySoundS2CPacket(SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE, SoundCategory.BLOCKS, lv7.getX(), lv7.getY(), lv7.getZ(), 1.0f, 1.0f, lv2.getRandom().nextLong()));
+        ServerPlayerEntity.Respawn lv7 = lv3.getRespawn();
+        if (!alive && lv7 != null && (lv8 = this.server.getWorld(lv7.dimension())) != null && (lv10 = lv8.getBlockState(lv9 = lv7.pos())).isOf(Blocks.RESPAWN_ANCHOR)) {
+            lv3.networkHandler.sendPacket(new PlaySoundS2CPacket(SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE, SoundCategory.BLOCKS, lv9.getX(), lv9.getY(), lv9.getZ(), 1.0f, 1.0f, lv2.getRandom().nextLong()));
         }
         return lv3;
     }
@@ -592,7 +595,7 @@ public abstract class PlayerManager {
     public void sendPlayerStatus(ServerPlayerEntity player) {
         player.playerScreenHandler.syncState();
         player.markHealthDirty();
-        player.networkHandler.sendPacket(new UpdateSelectedSlotS2CPacket(player.getInventory().selectedSlot));
+        player.networkHandler.sendPacket(new UpdateSelectedSlotS2CPacket(player.getInventory().getSelectedSlot()));
     }
 
     public int getCurrentPlayerCount() {

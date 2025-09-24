@@ -23,7 +23,7 @@ import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -38,7 +38,7 @@ implements SimpleSpecialModelRenderer {
     }
 
     @Override
-    public void render(ModelTransformationMode modelTransformationMode, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
         SignBlockEntityRenderer.renderAsItem(matrices, vertexConsumers, light, overlay, this.model, this.texture);
     }
 
@@ -58,7 +58,7 @@ implements SimpleSpecialModelRenderer {
         @Override
         public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
             Model lv = SignBlockEntityRenderer.createSignModel(entityModels, this.woodType, true);
-            SpriteIdentifier lv2 = this.texture.map(TexturedRenderLayers::createSignTextureId).orElseGet(() -> TexturedRenderLayers.getSignTextureId(this.woodType));
+            SpriteIdentifier lv2 = this.texture.map(TexturedRenderLayers.SIGN_SPRITE_MAPPER::map).orElseGet(() -> TexturedRenderLayers.getSignTextureId(this.woodType));
             return new SignModelRenderer(lv, lv2);
         }
     }

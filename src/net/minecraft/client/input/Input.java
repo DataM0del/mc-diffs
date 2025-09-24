@@ -15,18 +15,17 @@ import net.minecraft.util.math.Vec2f;
 @Environment(value=EnvType.CLIENT)
 public class Input {
     public PlayerInput playerInput = PlayerInput.DEFAULT;
-    public float movementSideways;
-    public float movementForward;
+    protected Vec2f movementVector = Vec2f.ZERO;
 
     public void tick() {
     }
 
     public Vec2f getMovementInput() {
-        return new Vec2f(this.movementSideways, this.movementForward);
+        return this.movementVector;
     }
 
     public boolean hasForwardMovement() {
-        return this.movementForward > 1.0E-5f;
+        return this.movementVector.y > 1.0E-5f;
     }
 
     public void jump() {

@@ -3,10 +3,10 @@
  */
 package net.minecraft.resource;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.Sets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -18,86 +18,110 @@ import net.minecraft.resource.ResourceReload;
 import net.minecraft.resource.ResourceReloader;
 import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
+import org.jetbrains.annotations.Nullable;
 
 public class SimpleResourceReload<S>
 implements ResourceReload {
     private static final int FIRST_PREPARE_APPLY_WEIGHT = 2;
     private static final int SECOND_PREPARE_APPLY_WEIGHT = 2;
     private static final int RELOADER_WEIGHT = 1;
-    protected final CompletableFuture<Unit> prepareStageFuture = new CompletableFuture();
-    protected CompletableFuture<List<S>> applyStageFuture;
+    final CompletableFuture<Unit> prepareStageFuture = new CompletableFuture();
+    @Nullable
+    private CompletableFuture<List<S>> applyStageFuture;
     final Set<ResourceReloader> waitingReloaders;
     private final int reloaderCount;
-    private int toApplyCount;
-    private int appliedCount;
     private final AtomicInteger toPrepareCount = new AtomicInteger();
     private final AtomicInteger preparedCount = new AtomicInteger();
+    private final AtomicInteger toApplyCount = new AtomicInteger();
+    private final AtomicInteger appliedCount = new AtomicInteger();
 
-    public static SimpleResourceReload<Void> create(ResourceManager manager, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage) {
-        return new SimpleResourceReload<Void>(prepareExecutor, applyExecutor, manager, reloaders, (synchronizer, resourceManager, reloader, prepare, apply) -> reloader.reload(synchronizer, resourceManager, prepareExecutor, apply), initialStage);
+    public static ResourceReload create(ResourceManager manager, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage) {
+        SimpleResourceReload<Void> lv = new SimpleResourceReload<Void>(reloaders);
+        lv.start(prepareExecutor, applyExecutor, manager, reloaders, Factory.SIMPLE, initialStage);
+        return lv;
     }
 
-    protected SimpleResourceReload(Executor prepareExecutor, final Executor applyExecutor, ResourceManager manager, List<ResourceReloader> reloaders, Factory<S> factory, CompletableFuture<Unit> initialStage) {
-        this.reloaderCount = reloaders.size();
+    protected SimpleResourceReload(List<ResourceReloader> waitingReloaders) {
+        this.reloaderCount = waitingReloaders.size();
+        this.waitingReloaders = new HashSet<ResourceReloader>(waitingReloaders);
+    }
+
+    protected void start(Executor prepareExecutor, Executor applyExecutor, ResourceManager manager, List<ResourceReloader> reloaders, Factory<S> factory, CompletableFuture<?> initialStage) {
+        this.applyStageFuture = this.startAsync(prepareExecutor, applyExecutor, manager, reloaders, factory, initialStage);
+    }
+
+    protected CompletableFuture<List<S>> startAsync(Executor prepareExecutor, Executor applyExecutor, ResourceManager manager, List<ResourceReloader> reloaders, Factory<S> factory, CompletableFuture<?> initialStage) {
+        Executor executor3 = runnable -> {
+            this.toPrepareCount.incrementAndGet();
+            prepareExecutor.execute(() -> {
+                runnable.run();
+                this.preparedCount.incrementAndGet();
+            });
+        };
+        Executor executor4 = runnable -> {
+            this.toApplyCount.incrementAndGet();
+            applyExecutor.execute(() -> {
+                runnable.run();
+                this.appliedCount.incrementAndGet();
+            });
+        };
         this.toPrepareCount.incrementAndGet();
         initialStage.thenRun(this.preparedCount::incrementAndGet);
-        ArrayList<CompletableFuture<S>> list2 = Lists.newArrayList();
-        CompletableFuture<Unit> completableFuture2 = initialStage;
-        this.waitingReloaders = Sets.newHashSet(reloaders);
-        for (final ResourceReloader lv : reloaders) {
-            final CompletableFuture<Unit> completableFuture3 = completableFuture2;
-            CompletableFuture<S> completableFuture4 = factory.create(new ResourceReloader.Synchronizer(){
-
-                @Override
-                public <T> CompletableFuture<T> whenPrepared(T preparedObject) {
-                    applyExecutor.execute(() -> {
-                        SimpleResourceReload.this.waitingReloaders.remove(lv);
-                        if (SimpleResourceReload.this.waitingReloaders.isEmpty()) {
-                            SimpleResourceReload.this.prepareStageFuture.complete(Unit.INSTANCE);
-                        }
-                    });
-                    return SimpleResourceReload.this.prepareStageFuture.thenCombine((CompletionStage)completableFuture3, (arg, object2) -> preparedObject);
-                }
-            }, manager, lv, preparation -> {
-                this.toPrepareCount.incrementAndGet();
-                prepareExecutor.execute(() -> {
-                    preparation.run();
-                    this.preparedCount.incrementAndGet();
-                });
-            }, application -> {
-                ++this.toApplyCount;
-                applyExecutor.execute(() -> {
-                    application.run();
-                    ++this.appliedCount;
-                });
-            });
-            list2.add(completableFuture4);
-            completableFuture2 = completableFuture4;
+        CompletableFuture<Object> completableFuture2 = initialStage;
+        ArrayList<CompletableFuture<S>> list2 = new ArrayList<CompletableFuture<S>>();
+        for (ResourceReloader lv : reloaders) {
+            ResourceReloader.Synchronizer lv2 = this.createSynchronizer(lv, completableFuture2, applyExecutor);
+            CompletableFuture<S> completableFuture3 = factory.create(lv2, manager, lv, executor3, executor4);
+            list2.add(completableFuture3);
+            completableFuture2 = completableFuture3;
         }
-        this.applyStageFuture = Util.combine(list2);
+        return Util.combine(list2);
+    }
+
+    private ResourceReloader.Synchronizer createSynchronizer(final ResourceReloader reloader, final CompletableFuture<?> future, final Executor applyExecutor) {
+        return new ResourceReloader.Synchronizer(){
+
+            @Override
+            public <T> CompletableFuture<T> whenPrepared(T preparedObject) {
+                applyExecutor.execute(() -> {
+                    SimpleResourceReload.this.waitingReloaders.remove(reloader);
+                    if (SimpleResourceReload.this.waitingReloaders.isEmpty()) {
+                        SimpleResourceReload.this.prepareStageFuture.complete(Unit.INSTANCE);
+                    }
+                });
+                return SimpleResourceReload.this.prepareStageFuture.thenCombine((CompletionStage)future, (arg, object2) -> preparedObject);
+            }
+        };
     }
 
     @Override
     public CompletableFuture<?> whenComplete() {
-        return this.applyStageFuture;
+        return Objects.requireNonNull(this.applyStageFuture, "not started");
     }
 
     @Override
     public float getProgress() {
         int i = this.reloaderCount - this.waitingReloaders.size();
-        float f = this.preparedCount.get() * 2 + this.appliedCount * 2 + i * 1;
-        float g = this.toPrepareCount.get() * 2 + this.toApplyCount * 2 + this.reloaderCount * 1;
+        float f = SimpleResourceReload.toWeighted(this.preparedCount.get(), this.appliedCount.get(), i);
+        float g = SimpleResourceReload.toWeighted(this.toPrepareCount.get(), this.toApplyCount.get(), this.reloaderCount);
         return f / g;
+    }
+
+    private static int toWeighted(int prepare, int apply, int total) {
+        return prepare * 2 + apply * 2 + total * 1;
     }
 
     public static ResourceReload start(ResourceManager manager, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage, boolean profiled) {
         if (profiled) {
-            return new ProfiledResourceReload(manager, reloaders, prepareExecutor, applyExecutor, initialStage);
+            return ProfiledResourceReload.start(manager, reloaders, prepareExecutor, applyExecutor, initialStage);
         }
         return SimpleResourceReload.create(manager, reloaders, prepareExecutor, applyExecutor, initialStage);
     }
 
+    @FunctionalInterface
     protected static interface Factory<S> {
+        public static final Factory<Void> SIMPLE = (synchronizer, manager, reloader, prepareExecutor, applyExecutor) -> reloader.reload(synchronizer, manager, prepareExecutor, applyExecutor);
+
         public CompletableFuture<S> create(ResourceReloader.Synchronizer var1, ResourceManager var2, ResourceReloader var3, Executor var4, Executor var5);
     }
 }

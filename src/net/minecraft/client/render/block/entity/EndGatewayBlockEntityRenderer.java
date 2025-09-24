@@ -19,6 +19,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class EndGatewayBlockEntityRenderer
@@ -30,7 +31,7 @@ extends EndPortalBlockEntityRenderer<EndGatewayBlockEntity> {
     }
 
     @Override
-    public void render(EndGatewayBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(EndGatewayBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         if (arg.isRecentlyGenerated() || arg.needsCooldownBeforeTeleporting()) {
             float g = arg.isRecentlyGenerated() ? arg.getRecentlyGeneratedBeamHeight(f) : arg.getCooldownBeamHeight(f);
             double d = arg.isRecentlyGenerated() ? (double)arg.getWorld().getTopYInclusive() : 50.0;
@@ -40,7 +41,7 @@ extends EndPortalBlockEntityRenderer<EndGatewayBlockEntity> {
             long m = arg.getWorld().getTime();
             BeaconBlockEntityRenderer.renderBeam(arg2, arg3, BEAM_TEXTURE, f, g, m, -k, k * 2, l, 0.15f, 0.175f);
         }
-        super.render(arg, f, arg2, arg3, i, j);
+        super.render(arg, f, arg2, arg3, i, j, arg4);
     }
 
     @Override

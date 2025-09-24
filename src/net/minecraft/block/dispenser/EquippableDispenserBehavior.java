@@ -35,7 +35,7 @@ extends ItemDispenserBehavior {
         lv2.equipStack(lv3, lv4);
         if (lv2 instanceof MobEntity) {
             MobEntity lv5 = (MobEntity)lv2;
-            lv5.setEquipmentDropChance(lv3, 2.0f);
+            lv5.setDropGuaranteed(lv3);
             lv5.setPersistent();
         }
         return true;

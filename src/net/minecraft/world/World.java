@@ -10,8 +10,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import net.minecraft.block.AbstractFireBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -33,6 +35,7 @@ import net.minecraft.item.map.MapState;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.minecraft.recipe.RecipeManager;
 import net.minecraft.registry.DynamicRegistryManager;
@@ -83,6 +86,8 @@ import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.LightingProvider;
 import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.entity.EntityLookup;
+import net.minecraft.world.entity.EntityQueriable;
+import net.minecraft.world.entity.UniquelyIdentifiable;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.explosion.ExplosionBehavior;
@@ -91,6 +96,7 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class World
 implements WorldAccess,
+EntityQueriable<Entity>,
 AutoCloseable {
     public static final Codec<RegistryKey<World>> CODEC = RegistryKey.createCodec(RegistryKeys.WORLD);
     public static final RegistryKey<World> OVERWORLD = RegistryKey.of(RegistryKeys.WORLD, Identifier.ofVanilla("overworld"));
@@ -112,9 +118,9 @@ AutoCloseable {
     private int ambientDarkness;
     protected int lcgBlockSeed = Random.create().nextInt();
     protected final int lcgBlockSeedIncrement = 1013904223;
-    protected float rainGradientPrev;
+    protected float lastRainGradient;
     protected float rainGradient;
-    protected float thunderGradientPrev;
+    protected float lastThunderGradient;
     protected float thunderGradient;
     public final Random random = Random.create();
     @Deprecated
@@ -216,7 +222,7 @@ AutoCloseable {
         }
         WorldChunk lv = this.getWorldChunk(pos);
         Block lv2 = state.getBlock();
-        BlockState lv3 = lv.setBlockState(pos, state, (flags & Block.MOVED) != 0);
+        BlockState lv3 = lv.setBlockState(pos, state, flags);
         if (lv3 != null) {
             BlockState lv4 = this.getBlockState(pos);
             if (lv4 == state) {
@@ -238,14 +244,14 @@ AutoCloseable {
                     state.updateNeighbors(this, pos, k, maxUpdateDepth - 1);
                     state.prepare(this, pos, k, maxUpdateDepth - 1);
                 }
-                this.onBlockChanged(pos, lv3, lv4);
+                this.onBlockStateChanged(pos, lv3, lv4);
             }
             return true;
         }
         return false;
     }
 
-    public void onBlockChanged(BlockPos pos, BlockState oldBlock, BlockState newBlock) {
+    public void onBlockStateChanged(BlockPos pos, BlockState oldState, BlockState newState) {
     }
 
     @Override
@@ -285,9 +291,6 @@ AutoCloseable {
     public abstract void updateListeners(BlockPos var1, BlockState var2, BlockState var3, int var4);
 
     public void scheduleBlockRerenderIfNeeded(BlockPos pos, BlockState old, BlockState updated) {
-    }
-
-    public void updateNeighborsAlways(BlockPos pos, Block block) {
     }
 
     public void updateNeighborsAlways(BlockPos pos, Block sourceBlock, @Nullable WireOrientation orientation) {
@@ -344,65 +347,71 @@ AutoCloseable {
         return !this.getDimension().hasFixedTime() && !this.isDay();
     }
 
-    public void playSound(@Nullable Entity source, BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch) {
-        PlayerEntity lv;
-        this.playSound(source instanceof PlayerEntity ? (lv = (PlayerEntity)source) : null, pos, sound, category, volume, pitch);
+    public boolean isNightAndNatural() {
+        if (!this.getDimension().natural()) {
+            return false;
+        }
+        int i = (int)(this.getTimeOfDay() % 24000L);
+        return i >= 12600 && i <= 23400;
     }
 
     @Override
-    public void playSound(@Nullable PlayerEntity source, BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch) {
+    public void playSound(@Nullable Entity source, BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch) {
         this.playSound(source, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, sound, category, volume, pitch);
     }
 
-    public abstract void playSound(@Nullable PlayerEntity var1, double var2, double var4, double var6, RegistryEntry<SoundEvent> var8, SoundCategory var9, float var10, float var11, long var12);
+    public abstract void playSound(@Nullable Entity var1, double var2, double var4, double var6, RegistryEntry<SoundEvent> var8, SoundCategory var9, float var10, float var11, long var12);
 
-    public void playSound(@Nullable PlayerEntity source, double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch, long seed) {
+    public void playSound(@Nullable Entity source, double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch, long seed) {
         this.playSound(source, x, y, z, Registries.SOUND_EVENT.getEntry(sound), category, volume, pitch, seed);
     }
 
-    public abstract void playSoundFromEntity(@Nullable PlayerEntity var1, Entity var2, RegistryEntry<SoundEvent> var3, SoundCategory var4, float var5, float var6, long var7);
+    public abstract void playSoundFromEntity(@Nullable Entity var1, Entity var2, RegistryEntry<SoundEvent> var3, SoundCategory var4, float var5, float var6, long var7);
 
-    public void playSound(@Nullable PlayerEntity source, double x, double y, double z, SoundEvent sound, SoundCategory category) {
+    public void playSound(@Nullable Entity source, double x, double y, double z, SoundEvent sound, SoundCategory category) {
         this.playSound(source, x, y, z, sound, category, 1.0f, 1.0f);
     }
 
-    public void playSound(@Nullable PlayerEntity source, double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch) {
+    public void playSound(@Nullable Entity source, double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch) {
         this.playSound(source, x, y, z, sound, category, volume, pitch, this.threadSafeRandom.nextLong());
     }
 
-    public void playSound(@Nullable PlayerEntity source, double x, double y, double z, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch) {
+    public void playSound(@Nullable Entity source, double x, double y, double z, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch) {
         this.playSound(source, x, y, z, sound, category, volume, pitch, this.threadSafeRandom.nextLong());
     }
 
-    public void playSoundFromEntity(@Nullable PlayerEntity source, Entity entity, SoundEvent sound, SoundCategory category, float volume, float pitch) {
+    public void playSoundFromEntity(@Nullable Entity source, Entity entity, SoundEvent sound, SoundCategory category, float volume, float pitch) {
         this.playSoundFromEntity(source, entity, Registries.SOUND_EVENT.getEntry(sound), category, volume, pitch, this.threadSafeRandom.nextLong());
     }
 
-    public void playSoundAtBlockCenter(BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
-        this.playSound((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, sound, category, volume, pitch, useDistance);
+    public void playSoundAtBlockCenterClient(BlockPos pos, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
+        this.playSoundClient((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, sound, category, volume, pitch, useDistance);
     }
 
-    public void playSoundFromEntity(Entity entity, SoundEvent sound, SoundCategory category, float volume, float pitch) {
+    public void playSoundFromEntityClient(Entity entity, SoundEvent sound, SoundCategory category, float volume, float pitch) {
     }
 
-    public void playSound(double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
+    public void playSoundClient(double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
+    }
+
+    public void playSoundClient(SoundEvent sound, SoundCategory category, float volume, float pitch) {
     }
 
     @Override
-    public void addParticle(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
     }
 
-    public void addParticle(ParticleEffect parameters, boolean force, boolean canSpawnOnMinimal, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addParticleClient(ParticleEffect parameters, boolean force, boolean canSpawnOnMinimal, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
     }
 
-    public void addImportantParticle(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addImportantParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
     }
 
-    public void addImportantParticle(ParticleEffect parameters, boolean force, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addImportantParticleClient(ParticleEffect parameters, boolean force, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
     }
 
-    public float getSkyAngleRadians(float tickDelta) {
-        float g = this.getSkyAngle(tickDelta);
+    public float getSkyAngleRadians(float tickProgress) {
+        float g = this.getSkyAngle(tickProgress);
         return g * ((float)Math.PI * 2);
     }
 
@@ -618,8 +627,18 @@ AutoCloseable {
         });
     }
 
+    public List<Entity> getCrammedEntities(Entity entity, Box box) {
+        return this.getOtherEntities(entity, box, EntityPredicates.canBePushedBy(entity));
+    }
+
     @Nullable
     public abstract Entity getEntityById(int var1);
+
+    @Override
+    @Nullable
+    public Entity getEntity(UUID uUID) {
+        return this.getEntityLookup().get(uUID);
+    }
 
     public abstract Collection<EnderDragonPart> getEnderDragonParts();
 
@@ -640,7 +659,7 @@ AutoCloseable {
         return this.properties.getTimeOfDay();
     }
 
-    public boolean canPlayerModifyAt(PlayerEntity player, BlockPos pos) {
+    public boolean canEntityModifyAt(Entity entity, BlockPos pos) {
         return true;
     }
 
@@ -661,23 +680,23 @@ AutoCloseable {
 
     public abstract TickManager getTickManager();
 
-    public float getThunderGradient(float delta) {
-        return MathHelper.lerp(delta, this.thunderGradientPrev, this.thunderGradient) * this.getRainGradient(delta);
+    public float getThunderGradient(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastThunderGradient, this.thunderGradient) * this.getRainGradient(tickProgress);
     }
 
     public void setThunderGradient(float thunderGradient) {
         float g;
-        this.thunderGradientPrev = g = MathHelper.clamp(thunderGradient, 0.0f, 1.0f);
+        this.lastThunderGradient = g = MathHelper.clamp(thunderGradient, 0.0f, 1.0f);
         this.thunderGradient = g;
     }
 
-    public float getRainGradient(float delta) {
-        return MathHelper.lerp(delta, this.rainGradientPrev, this.rainGradient);
+    public float getRainGradient(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastRainGradient, this.rainGradient);
     }
 
     public void setRainGradient(float rainGradient) {
         float g;
-        this.rainGradientPrev = g = MathHelper.clamp(rainGradient, 0.0f, 1.0f);
+        this.lastRainGradient = g = MathHelper.clamp(rainGradient, 0.0f, 1.0f);
         this.rainGradient = g;
     }
 
@@ -710,16 +729,15 @@ AutoCloseable {
     @Nullable
     public abstract MapState getMapState(MapIdComponent var1);
 
-    public abstract void putMapState(MapIdComponent var1, MapState var2);
-
-    public abstract MapIdComponent increaseAndGetMapId();
-
     public void syncGlobalEvent(int eventId, BlockPos pos, int data) {
     }
 
     public CrashReportSection addDetailsToCrashReport(CrashReport report) {
         CrashReportSection lv = report.addElement("Affected level", 1);
-        lv.add("All players", () -> this.getPlayers().size() + " total; " + String.valueOf(this.getPlayers()));
+        lv.add("All players", () -> {
+            List<? extends PlayerEntity> list = this.getPlayers();
+            return list.size() + " total; " + list.stream().map(PlayerEntity::asString).collect(Collectors.joining(", "));
+        });
         lv.add("Chunk stats", this.getChunkManager()::getDebugString);
         lv.add("Level dimension", () -> this.getRegistryKey().getValue().toString());
         try {
@@ -848,9 +866,19 @@ AutoCloseable {
 
     public abstract FuelRegistry getFuelRegistry();
 
+    public int getBlockColor(BlockPos pos) {
+        return 0;
+    }
+
     @Override
     public /* synthetic */ Chunk getChunk(int chunkX, int chunkZ) {
         return this.getChunk(chunkX, chunkZ);
+    }
+
+    @Override
+    @Nullable
+    public /* synthetic */ UniquelyIdentifiable getEntity(UUID uuid) {
+        return this.getEntity(uuid);
     }
 
     public static enum ExplosionSourceType implements StringIdentifiable

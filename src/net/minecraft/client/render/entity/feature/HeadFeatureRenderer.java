@@ -53,8 +53,8 @@ extends FeatureRenderer<S, M> {
         arg.push();
         arg.scale(this.headTransformation.horizontalScale(), 1.0f, this.headTransformation.horizontalScale());
         Object lv = this.getContextModel();
-        ((Model)lv).getRootPart().rotate(arg);
-        ((ModelWithHead)lv).getHead().rotate(arg);
+        ((Model)lv).getRootPart().applyTransform(arg);
+        ((ModelWithHead)lv).getHead().applyTransform(arg);
         if (((LivingEntityRenderState)arg3).wearingSkullType != null) {
             arg.translate(0.0f, this.headTransformation.skullYOffset(), 0.0f);
             arg.scale(1.1875f, -1.1875f, -1.1875f);

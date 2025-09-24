@@ -13,7 +13,7 @@ import net.minecraft.entity.EquipmentTable;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.collection.DataPool;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.dynamic.Range;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.LightType;
@@ -21,20 +21,18 @@ import net.minecraft.world.LightType;
 public record MobSpawnerEntry(NbtCompound entity, Optional<CustomSpawnRules> customSpawnRules, Optional<EquipmentTable> equipment) {
     public static final String ENTITY_KEY = "entity";
     public static final Codec<MobSpawnerEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)NbtCompound.CODEC.fieldOf(ENTITY_KEY)).forGetter(entry -> entry.entity), CustomSpawnRules.CODEC.optionalFieldOf("custom_spawn_rules").forGetter(entry -> entry.customSpawnRules), EquipmentTable.CODEC.optionalFieldOf("equipment").forGetter(entry -> entry.equipment)).apply((Applicative<MobSpawnerEntry, ?>)instance, MobSpawnerEntry::new));
-    public static final Codec<DataPool<MobSpawnerEntry>> DATA_POOL_CODEC = DataPool.createEmptyAllowedCodec(CODEC);
+    public static final Codec<Pool<MobSpawnerEntry>> DATA_POOL_CODEC = Pool.createCodec(CODEC);
 
     public MobSpawnerEntry() {
         this(new NbtCompound(), Optional.empty(), Optional.empty());
     }
 
     public MobSpawnerEntry {
-        if (arg.contains("id")) {
-            Identifier lv = Identifier.tryParse(arg.getString("id"));
-            if (lv != null) {
-                arg.putString("id", lv.toString());
-            } else {
-                arg.remove("id");
-            }
+        Optional<Identifier> optional3 = arg.get("id", Identifier.CODEC);
+        if (optional3.isPresent()) {
+            arg.put("id", Identifier.CODEC, optional3.get());
+        } else {
+            arg.remove("id");
         }
     }
 

@@ -111,9 +111,9 @@ implements RangedAttackMob {
                     this.mirrorCopyOffsets[1][j] = new Vec3d((double)(-6.0f + (float)this.random.nextInt(13)) * 0.5, Math.max(0, this.random.nextInt(6) - 4), (double)(-6.0f + (float)this.random.nextInt(13)) * 0.5);
                 }
                 for (j = 0; j < 16; ++j) {
-                    this.getWorld().addParticle(ParticleTypes.CLOUD, this.getParticleX(0.5), this.getRandomBodyY(), this.getBodyZ(0.5), 0.0, 0.0, 0.0);
+                    this.getWorld().addParticleClient(ParticleTypes.CLOUD, this.getParticleX(0.5), this.getRandomBodyY(), this.getBodyZ(0.5), 0.0, 0.0, 0.0);
                 }
-                this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ILLUSIONER_MIRROR_MOVE, this.getSoundCategory(), 1.0f, 1.0f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ILLUSIONER_MIRROR_MOVE, this.getSoundCategory(), 1.0f, 1.0f, false);
             } else if (this.hurtTime == this.maxHurtTime - 1) {
                 this.mirrorSpellTimer = 3;
                 for (int k = 0; k < 4; ++k) {
@@ -129,11 +129,11 @@ implements RangedAttackMob {
         return SoundEvents.ENTITY_ILLUSIONER_AMBIENT;
     }
 
-    public Vec3d[] getMirrorCopyOffsets(float tickDelta) {
+    public Vec3d[] getMirrorCopyOffsets(float tickProgress) {
         if (this.mirrorSpellTimer <= 0) {
             return this.mirrorCopyOffsets[1];
         }
-        double d = ((float)this.mirrorSpellTimer - tickDelta) / 3.0f;
+        double d = ((float)this.mirrorSpellTimer - tickProgress) / 3.0f;
         d = Math.pow(d, 0.25);
         Vec3d[] lvs = new Vec3d[4];
         for (int i = 0; i < 4; ++i) {

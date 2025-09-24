@@ -9,6 +9,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidDrainable;
 import net.minecraft.block.FluidFillable;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FlowableFluid;
 import net.minecraft.fluid.Fluid;
@@ -59,7 +60,7 @@ implements FluidModificationItem {
             BlockPos lv3 = lv2.getBlockPos();
             Direction lv4 = lv2.getSide();
             BlockPos lv5 = lv3.offset(lv4);
-            if (!world.canPlayerModifyAt(user, lv3) || !user.canPlaceOn(lv5, lv4, lv)) {
+            if (!world.canEntityModifyAt(user, lv3) || !user.canPlaceOn(lv5, lv4, lv)) {
                 return ActionResult.FAIL;
             }
             if (this.fluid == Fluids.EMPTY) {
@@ -103,11 +104,11 @@ implements FluidModificationItem {
     }
 
     @Override
-    public void onEmptied(@Nullable PlayerEntity player, World world, ItemStack stack, BlockPos pos) {
+    public void onEmptied(@Nullable LivingEntity user, World world, ItemStack stack, BlockPos pos) {
     }
 
     @Override
-    public boolean placeFluid(@Nullable PlayerEntity player, World world, BlockPos pos, @Nullable BlockHitResult hitResult) {
+    public boolean placeFluid(@Nullable LivingEntity user, World world, BlockPos pos, @Nullable BlockHitResult hitResult) {
         FluidFillable lv4;
         boolean bl2;
         Fluid fluid = this.fluid;
@@ -118,17 +119,17 @@ implements FluidModificationItem {
         BlockState lv2 = world.getBlockState(pos);
         Block lv3 = lv2.getBlock();
         boolean bl = lv2.canBucketPlace(this.fluid);
-        boolean bl3 = bl2 = lv2.isAir() || bl || lv3 instanceof FluidFillable && (lv4 = (FluidFillable)((Object)lv3)).canFillWithFluid(player, world, pos, lv2, this.fluid);
+        boolean bl3 = bl2 = lv2.isAir() || bl || lv3 instanceof FluidFillable && (lv4 = (FluidFillable)((Object)lv3)).canFillWithFluid(user, world, pos, lv2, this.fluid);
         if (!bl2) {
-            return hitResult != null && this.placeFluid(player, world, hitResult.getBlockPos().offset(hitResult.getSide()), null);
+            return hitResult != null && this.placeFluid(user, world, hitResult.getBlockPos().offset(hitResult.getSide()), null);
         }
         if (world.getDimension().ultrawarm() && this.fluid.isIn(FluidTags.WATER)) {
             int i = pos.getX();
             int j = pos.getY();
             int k = pos.getZ();
-            world.playSound(player, pos, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 0.5f, 2.6f + (world.random.nextFloat() - world.random.nextFloat()) * 0.8f);
+            world.playSound((Entity)user, pos, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 0.5f, 2.6f + (world.random.nextFloat() - world.random.nextFloat()) * 0.8f);
             for (int l = 0; l < 8; ++l) {
-                world.addParticle(ParticleTypes.LARGE_SMOKE, (double)i + Math.random(), (double)j + Math.random(), (double)k + Math.random(), 0.0, 0.0, 0.0);
+                world.addParticleClient(ParticleTypes.LARGE_SMOKE, (double)i + Math.random(), (double)j + Math.random(), (double)k + Math.random(), 0.0, 0.0, 0.0);
             }
             return true;
         }
@@ -136,7 +137,7 @@ implements FluidModificationItem {
             lv4 = (FluidFillable)((Object)lv3);
             if (this.fluid == Fluids.WATER) {
                 lv4.tryFillWithFluid(world, pos, lv2, lv.getStill(false));
-                this.playEmptyingSound(player, world, pos);
+                this.playEmptyingSound(user, world, pos);
                 return true;
             }
         }
@@ -144,16 +145,16 @@ implements FluidModificationItem {
             world.breakBlock(pos, true);
         }
         if (world.setBlockState(pos, this.fluid.getDefaultState().getBlockState(), Block.NOTIFY_ALL_AND_REDRAW) || lv2.getFluidState().isStill()) {
-            this.playEmptyingSound(player, world, pos);
+            this.playEmptyingSound(user, world, pos);
             return true;
         }
         return false;
     }
 
-    protected void playEmptyingSound(@Nullable PlayerEntity player, WorldAccess world, BlockPos pos) {
+    protected void playEmptyingSound(@Nullable LivingEntity user, WorldAccess world, BlockPos pos) {
         SoundEvent lv = this.fluid.isIn(FluidTags.LAVA) ? SoundEvents.ITEM_BUCKET_EMPTY_LAVA : SoundEvents.ITEM_BUCKET_EMPTY;
-        world.playSound(player, pos, lv, SoundCategory.BLOCKS, 1.0f, 1.0f);
-        world.emitGameEvent((Entity)player, GameEvent.FLUID_PLACE, pos);
+        world.playSound(user, pos, lv, SoundCategory.BLOCKS, 1.0f, 1.0f);
+        world.emitGameEvent((Entity)user, GameEvent.FLUID_PLACE, pos);
     }
 }
 

@@ -3,8 +3,6 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Maps;
 import com.mojang.serialization.MapCodec;
 import java.util.Arrays;
 import java.util.Collection;
@@ -28,7 +26,6 @@ import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
@@ -45,24 +42,9 @@ extends Block
 implements Waterloggable {
     public static final MapCodec<MultifaceBlock> CODEC = MultifaceBlock.createCodec(MultifaceBlock::new);
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    private static final float field_31194 = 1.0f;
-    private static final VoxelShape UP_SHAPE = Block.createCuboidShape(0.0, 15.0, 0.0, 16.0, 16.0, 16.0);
-    private static final VoxelShape DOWN_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 1.0, 16.0);
-    private static final VoxelShape EAST_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 1.0, 16.0, 16.0);
-    private static final VoxelShape WEST_SHAPE = Block.createCuboidShape(15.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-    private static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 1.0);
-    private static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 15.0, 16.0, 16.0, 16.0);
     private static final Map<Direction, BooleanProperty> FACING_PROPERTIES = ConnectingBlock.FACING_PROPERTIES;
-    private static final Map<Direction, VoxelShape> SHAPES_FOR_DIRECTIONS = Util.make(Maps.newEnumMap(Direction.class), shapes -> {
-        shapes.put(Direction.NORTH, SOUTH_SHAPE);
-        shapes.put(Direction.EAST, WEST_SHAPE);
-        shapes.put(Direction.SOUTH, NORTH_SHAPE);
-        shapes.put(Direction.WEST, EAST_SHAPE);
-        shapes.put(Direction.UP, UP_SHAPE);
-        shapes.put(Direction.DOWN, DOWN_SHAPE);
-    });
     protected static final Direction[] DIRECTIONS = Direction.values();
-    private final ImmutableMap<BlockState, VoxelShape> SHAPES;
+    private final Function<BlockState, VoxelShape> shapeFunction;
     private final boolean hasAllHorizontalDirections;
     private final boolean canMirrorX;
     private final boolean canMirrorZ;
@@ -74,10 +56,22 @@ implements Waterloggable {
     public MultifaceBlock(AbstractBlock.Settings arg) {
         super(arg);
         this.setDefaultState(MultifaceBlock.withAllDirections(this.stateManager));
-        this.SHAPES = this.getShapesForStates(MultifaceBlock::getShapeForState);
+        this.shapeFunction = this.createShapeFunction();
         this.hasAllHorizontalDirections = Direction.Type.HORIZONTAL.stream().allMatch(this::canHaveDirection);
         this.canMirrorX = Direction.Type.HORIZONTAL.stream().filter(Direction.Axis.X).filter(this::canHaveDirection).count() % 2L == 0L;
         this.canMirrorZ = Direction.Type.HORIZONTAL.stream().filter(Direction.Axis.Z).filter(this::canHaveDirection).count() % 2L == 0L;
+    }
+
+    private Function<BlockState, VoxelShape> createShapeFunction() {
+        Map<Direction, VoxelShape> map = VoxelShapes.createFacingShapeMap(Block.createCuboidZShape(16.0, 0.0, 1.0));
+        return this.createShapeFunction(state -> {
+            VoxelShape lv = VoxelShapes.empty();
+            for (Direction lv2 : DIRECTIONS) {
+                if (!MultifaceBlock.hasDirection(state, lv2)) continue;
+                lv = VoxelShapes.union(lv, (VoxelShape)map.get(lv2));
+            }
+            return lv.isEmpty() ? VoxelShapes.fullCube() : lv;
+        }, WATERLOGGED);
     }
 
     public static Set<Direction> collectDirections(BlockState state) {
@@ -128,7 +122,7 @@ implements Waterloggable {
             tickView.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
         }
         if (!MultifaceBlock.hasAnyDirection(state)) {
-            return this.getFluidState(state).getBlockState();
+            return Blocks.AIR.getDefaultState();
         }
         if (!MultifaceBlock.hasDirection(state, direction) || MultifaceBlock.canGrowOn(world, direction, neighborPos, neighborState)) {
             return state;
@@ -146,7 +140,7 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return this.SHAPES.get(state);
+        return this.shapeFunction.apply(state);
     }
 
     @Override
@@ -254,15 +248,6 @@ implements Waterloggable {
             lv = (BlockState)lv.withIfExists(lv2, false);
         }
         return lv;
-    }
-
-    private static VoxelShape getShapeForState(BlockState state) {
-        VoxelShape lv = VoxelShapes.empty();
-        for (Direction lv2 : DIRECTIONS) {
-            if (!MultifaceBlock.hasDirection(state, lv2)) continue;
-            lv = VoxelShapes.union(lv, SHAPES_FOR_DIRECTIONS.get(lv2));
-        }
-        return lv.isEmpty() ? VoxelShapes.fullCube() : lv;
     }
 
     protected static boolean hasAnyDirection(BlockState state) {

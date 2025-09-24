@@ -7,43 +7,15 @@ import java.util.List;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
-import net.minecraft.util.collection.DefaultedList;
 
-public class InventoryS2CPacket
-implements Packet<ClientPlayPacketListener> {
-    public static final PacketCodec<RegistryByteBuf, InventoryS2CPacket> CODEC = Packet.createCodec(InventoryS2CPacket::write, InventoryS2CPacket::new);
-    private final int syncId;
-    private final int revision;
-    private final List<ItemStack> contents;
-    private final ItemStack cursorStack;
-
-    public InventoryS2CPacket(int syncId, int revision, DefaultedList<ItemStack> contents, ItemStack cursorStack) {
-        this.syncId = syncId;
-        this.revision = revision;
-        this.contents = DefaultedList.ofSize(contents.size(), ItemStack.EMPTY);
-        for (int k = 0; k < contents.size(); ++k) {
-            this.contents.set(k, contents.get(k).copy());
-        }
-        this.cursorStack = cursorStack.copy();
-    }
-
-    private InventoryS2CPacket(RegistryByteBuf buf) {
-        this.syncId = buf.readSyncId();
-        this.revision = buf.readVarInt();
-        this.contents = (List)ItemStack.OPTIONAL_LIST_PACKET_CODEC.decode(buf);
-        this.cursorStack = (ItemStack)ItemStack.OPTIONAL_PACKET_CODEC.decode(buf);
-    }
-
-    private void write(RegistryByteBuf buf) {
-        buf.writeSyncId(this.syncId);
-        buf.writeVarInt(this.revision);
-        ItemStack.OPTIONAL_LIST_PACKET_CODEC.encode(buf, this.contents);
-        ItemStack.OPTIONAL_PACKET_CODEC.encode(buf, this.cursorStack);
-    }
+public record InventoryS2CPacket(int syncId, int revision, List<ItemStack> contents, ItemStack cursorStack) implements Packet<ClientPlayPacketListener>
+{
+    public static final PacketCodec<RegistryByteBuf, InventoryS2CPacket> CODEC = PacketCodec.tuple(PacketCodecs.SYNC_ID, InventoryS2CPacket::syncId, PacketCodecs.VAR_INT, InventoryS2CPacket::revision, ItemStack.OPTIONAL_LIST_PACKET_CODEC, InventoryS2CPacket::contents, ItemStack.OPTIONAL_PACKET_CODEC, InventoryS2CPacket::cursorStack, InventoryS2CPacket::new);
 
     @Override
     public PacketType<InventoryS2CPacket> getPacketType() {
@@ -53,22 +25,6 @@ implements Packet<ClientPlayPacketListener> {
     @Override
     public void apply(ClientPlayPacketListener arg) {
         arg.onInventory(this);
-    }
-
-    public int getSyncId() {
-        return this.syncId;
-    }
-
-    public List<ItemStack> getContents() {
-        return this.contents;
-    }
-
-    public ItemStack getCursorStack() {
-        return this.cursorStack;
-    }
-
-    public int getRevision() {
-        return this.revision;
     }
 }
 

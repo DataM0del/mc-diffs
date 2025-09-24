@@ -7,39 +7,41 @@
  */
 package net.minecraft.client.gl;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.opengl.GlConst;
+import com.mojang.blaze3d.opengl.GlStateManager;
+import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.ShaderLoader;
-import net.minecraft.resource.ResourceFinder;
 import net.minecraft.util.Identifier;
 import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class CompiledShader
 implements AutoCloseable {
     private static final int CLOSED = -1;
+    public static final CompiledShader INVALID_SHADER = new CompiledShader(-1, Identifier.ofVanilla("invalid"), ShaderType.VERTEX);
     private final Identifier id;
     private int handle;
+    private final ShaderType shaderType;
 
-    private CompiledShader(int handle, Identifier path) {
-        this.id = path;
+    public CompiledShader(int handle, Identifier id, ShaderType shaderType) {
+        this.id = id;
         this.handle = handle;
+        this.shaderType = shaderType;
     }
 
-    public static CompiledShader compile(Identifier id, Type type, String source) throws ShaderLoader.LoadException {
+    public static CompiledShader compile(Identifier id, ShaderType type, String source) throws ShaderLoader.LoadException {
         RenderSystem.assertOnRenderThread();
-        int i = GlStateManager.glCreateShader(type.getGlType());
+        int i = GlStateManager.glCreateShader(GlConst.toGl(type));
         GlStateManager.glShaderSource(i, source);
         GlStateManager.glCompileShader(i);
         if (GlStateManager.glGetShaderi(i, GlConst.GL_COMPILE_STATUS) == 0) {
             String string2 = StringUtils.trim(GlStateManager.glGetShaderInfoLog(i, 32768));
             throw new ShaderLoader.LoadException("Couldn't compile " + type.getName() + " shader (" + String.valueOf(id) + ") : " + string2);
         }
-        return new CompiledShader(i, id);
+        return new CompiledShader(i, id, type);
     }
 
     @Override
@@ -60,46 +62,8 @@ implements AutoCloseable {
         return this.handle;
     }
 
-    @Environment(value=EnvType.CLIENT)
-    public static enum Type {
-        VERTEX("vertex", ".vsh", 35633),
-        FRAGMENT("fragment", ".fsh", 35632);
-
-        private static final Type[] VALUES;
-        private final String name;
-        private final String fileExtension;
-        private final int glType;
-
-        private Type(String name, String extension, int glType) {
-            this.name = name;
-            this.fileExtension = extension;
-            this.glType = glType;
-        }
-
-        @Nullable
-        public static Type fromId(Identifier id) {
-            for (Type lv : VALUES) {
-                if (!id.getPath().endsWith(lv.fileExtension)) continue;
-                return lv;
-            }
-            return null;
-        }
-
-        public String getName() {
-            return this.name;
-        }
-
-        public int getGlType() {
-            return this.glType;
-        }
-
-        public ResourceFinder createFinder() {
-            return new ResourceFinder("shaders", this.fileExtension);
-        }
-
-        static {
-            VALUES = Type.values();
-        }
+    public String getDebugLabel() {
+        return this.shaderType.idConverter().toResourcePath(this.id).toString();
     }
 }
 

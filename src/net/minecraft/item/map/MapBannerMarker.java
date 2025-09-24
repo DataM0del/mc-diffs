@@ -7,7 +7,6 @@ import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.List;
 import java.util.Optional;
 import net.minecraft.block.entity.BannerBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
@@ -22,8 +21,7 @@ import net.minecraft.world.BlockView;
 import org.jetbrains.annotations.Nullable;
 
 public record MapBannerMarker(BlockPos pos, DyeColor color, Optional<Text> name) {
-    public static final Codec<MapBannerMarker> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(MapBannerMarker::pos), DyeColor.CODEC.lenientOptionalFieldOf("color", DyeColor.WHITE).forGetter(MapBannerMarker::color), TextCodecs.STRINGIFIED_CODEC.lenientOptionalFieldOf("name").forGetter(MapBannerMarker::name)).apply((Applicative<MapBannerMarker, ?>)instance, MapBannerMarker::new));
-    public static final Codec<List<MapBannerMarker>> LIST_CODEC = CODEC.listOf();
+    public static final Codec<MapBannerMarker> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(MapBannerMarker::pos), DyeColor.CODEC.lenientOptionalFieldOf("color", DyeColor.WHITE).forGetter(MapBannerMarker::color), TextCodecs.CODEC.lenientOptionalFieldOf("name").forGetter(MapBannerMarker::name)).apply((Applicative<MapBannerMarker, ?>)instance, MapBannerMarker::new));
 
     @Nullable
     public static MapBannerMarker fromWorldBlock(BlockView blockView, BlockPos blockPos) {

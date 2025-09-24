@@ -45,11 +45,12 @@ extends BlockEntity {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_TEXT_WIDTH = 90;
     private static final int TEXT_LINE_HEIGHT = 10;
+    private static final boolean DEFAULT_WAXED = false;
     @Nullable
     private UUID editor;
     private SignText frontText = this.createText();
     private SignText backText = this.createText();
-    private boolean waxed;
+    private boolean waxed = false;
 
     public SignBlockEntity(BlockPos pos, BlockState state) {
         this((BlockEntityType)BlockEntityType.SIGN, pos, state);
@@ -101,8 +102,8 @@ extends BlockEntity {
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         RegistryOps<NbtElement> dynamicOps = registries.getOps(NbtOps.INSTANCE);
-        SignText.CODEC.encodeStart(dynamicOps, this.frontText).resultOrPartial(LOGGER::error).ifPresent(frontText -> nbt.put("front_text", (NbtElement)frontText));
-        SignText.CODEC.encodeStart(dynamicOps, this.backText).resultOrPartial(LOGGER::error).ifPresent(backText -> nbt.put("back_text", (NbtElement)backText));
+        nbt.put("front_text", SignText.CODEC, dynamicOps, this.frontText);
+        nbt.put("back_text", SignText.CODEC, dynamicOps, this.backText);
         nbt.putBoolean("is_waxed", this.waxed);
     }
 
@@ -110,17 +111,9 @@ extends BlockEntity {
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
         RegistryOps<NbtElement> dynamicOps = registries.getOps(NbtOps.INSTANCE);
-        if (nbt.contains("front_text")) {
-            SignText.CODEC.parse(dynamicOps, nbt.getCompound("front_text")).resultOrPartial(LOGGER::error).ifPresent(signText -> {
-                this.frontText = this.parseLines((SignText)signText);
-            });
-        }
-        if (nbt.contains("back_text")) {
-            SignText.CODEC.parse(dynamicOps, nbt.getCompound("back_text")).resultOrPartial(LOGGER::error).ifPresent(signText -> {
-                this.backText = this.parseLines((SignText)signText);
-            });
-        }
-        this.waxed = nbt.getBoolean("is_waxed");
+        this.frontText = nbt.get("front_text", SignText.CODEC, dynamicOps).map(this::parseLines).orElseGet(SignText::new);
+        this.backText = nbt.get("back_text", SignText.CODEC, dynamicOps).map(this::parseLines).orElseGet(SignText::new);
+        this.waxed = nbt.getBoolean("is_waxed", false);
     }
 
     private SignText parseLines(SignText signText) {
@@ -195,14 +188,32 @@ extends BlockEntity {
         return this.isWaxed() && this.getText(front).hasRunCommandClickEvent(player);
     }
 
+    /*
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     public boolean runCommandClickEvent(PlayerEntity player, World world, BlockPos pos, boolean front) {
         boolean bl2 = false;
-        for (Text lv : this.getText(front).getMessages(player.shouldFilterText())) {
+        Text[] textArray = this.getText(front).getMessages(player.shouldFilterText());
+        int n = textArray.length;
+        int n2 = 0;
+        while (n2 < n) {
+            Text lv = textArray[n2];
             Style lv2 = lv.getStyle();
             ClickEvent lv3 = lv2.getClickEvent();
-            if (lv3 == null || lv3.getAction() != ClickEvent.Action.RUN_COMMAND) continue;
-            player.getServer().getCommandManager().executeWithPrefix(SignBlockEntity.createCommandSource(player, world, pos), lv3.getValue());
-            bl2 = true;
+            if (lv3 instanceof ClickEvent.RunCommand) {
+                ClickEvent.RunCommand runCommand = (ClickEvent.RunCommand)lv3;
+                try {
+                    String string;
+                    String string2 = string = runCommand.command();
+                    player.getServer().getCommandManager().executeWithPrefix(SignBlockEntity.createCommandSource(player, world, pos), string2);
+                    bl2 = true;
+                } catch (Throwable throwable) {
+                    throw new MatchException(throwable.toString(), throwable);
+                }
+            }
+            ++n2;
         }
         return bl2;
     }

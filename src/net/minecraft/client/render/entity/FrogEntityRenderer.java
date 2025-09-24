@@ -17,7 +17,6 @@ import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.FrogEntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.entity.passive.FrogEntity;
-import net.minecraft.entity.passive.FrogVariant;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -40,12 +39,12 @@ extends MobEntityRenderer<FrogEntity, FrogEntityRenderState, FrogEntityModel> {
     @Override
     public void updateRenderState(FrogEntity arg, FrogEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.insideWaterOrBubbleColumn = arg.isInsideWaterOrBubbleColumn();
+        arg2.insideWaterOrBubbleColumn = arg.isTouchingWater();
         arg2.longJumpingAnimationState.copyFrom(arg.longJumpingAnimationState);
         arg2.croakingAnimationState.copyFrom(arg.croakingAnimationState);
         arg2.usingTongueAnimationState.copyFrom(arg.usingTongueAnimationState);
         arg2.idlingInWaterAnimationState.copyFrom(arg.idlingInWaterAnimationState);
-        arg2.texture = ((FrogVariant)arg.getVariant().value()).texture();
+        arg2.texture = arg.getVariant().value().assetInfo().texturePath();
     }
 
     @Override

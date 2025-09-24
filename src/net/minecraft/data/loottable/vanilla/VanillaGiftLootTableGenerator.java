@@ -4,11 +4,17 @@
 package net.minecraft.data.loottable.vanilla;
 
 import java.util.function.BiConsumer;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.data.loottable.LootTableGenerator;
+import net.minecraft.entity.passive.ChickenVariant;
+import net.minecraft.entity.passive.ChickenVariants;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootPool;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.LootTables;
+import net.minecraft.loot.condition.EntityPropertiesLootCondition;
+import net.minecraft.loot.context.LootContext;
+import net.minecraft.loot.entry.AlternativeEntry;
 import net.minecraft.loot.entry.EmptyEntry;
 import net.minecraft.loot.entry.ItemEntry;
 import net.minecraft.loot.entry.LeafEntry;
@@ -18,13 +24,20 @@ import net.minecraft.loot.function.SetPotionLootFunction;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.loot.provider.number.UniformLootNumberProvider;
 import net.minecraft.potion.Potions;
+import net.minecraft.predicate.component.ComponentMapPredicate;
+import net.minecraft.predicate.component.ComponentsPredicate;
+import net.minecraft.predicate.entity.EntityPredicate;
+import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.LazyRegistryEntryReference;
 
 public record VanillaGiftLootTableGenerator(RegistryWrapper.WrapperLookup registries) implements LootTableGenerator
 {
     @Override
     public void accept(BiConsumer<RegistryKey<LootTable>, LootTable.Builder> lootTableBiConsumer) {
+        RegistryEntryLookup lv = this.registries.getOrThrow(RegistryKeys.CHICKEN_VARIANT);
         lootTableBiConsumer.accept(LootTables.CAT_MORNING_GIFT_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.RABBIT_HIDE).weight(10)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.RABBIT_FOOT).weight(10)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.CHICKEN).weight(10)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.FEATHER).weight(10)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.ROTTEN_FLESH).weight(10)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.STRING).weight(10)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.PHANTOM_MEMBRANE).weight(2))));
         lootTableBiConsumer.accept(LootTables.HERO_OF_THE_VILLAGE_ARMORER_GIFT_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(ItemEntry.builder(Items.CHAINMAIL_HELMET)).with(ItemEntry.builder(Items.CHAINMAIL_CHESTPLATE)).with(ItemEntry.builder(Items.CHAINMAIL_LEGGINGS)).with(ItemEntry.builder(Items.CHAINMAIL_BOOTS))));
         lootTableBiConsumer.accept(LootTables.HERO_OF_THE_VILLAGE_BUTCHER_GIFT_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(ItemEntry.builder(Items.COOKED_RABBIT)).with(ItemEntry.builder(Items.COOKED_CHICKEN)).with(ItemEntry.builder(Items.COOKED_PORKCHOP)).with(ItemEntry.builder(Items.COOKED_BEEF)).with(ItemEntry.builder(Items.COOKED_MUTTON))));
@@ -43,7 +56,7 @@ public record VanillaGiftLootTableGenerator(RegistryWrapper.WrapperLookup regist
         lootTableBiConsumer.accept(LootTables.HERO_OF_THE_VILLAGE_BABY_GIFT_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(ItemEntry.builder(Items.POPPY))));
         lootTableBiConsumer.accept(LootTables.SNIFFER_DIGGING_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(ItemEntry.builder(Items.TORCHFLOWER_SEEDS)).with(ItemEntry.builder(Items.PITCHER_POD))));
         lootTableBiConsumer.accept(LootTables.PANDA_SNEEZE_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.SLIME_BALL).weight(1)).with((LootPoolEntry.Builder<?>)EmptyEntry.builder().weight(699))));
-        lootTableBiConsumer.accept(LootTables.CHICKEN_LAY_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(ItemEntry.builder(Items.EGG))));
+        lootTableBiConsumer.accept(LootTables.CHICKEN_LAY_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(AlternativeEntry.builder(new LootPoolEntry.Builder[]{ItemEntry.builder(Items.EGG).conditionally(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().components(ComponentsPredicate.Builder.create().exact(ComponentMapPredicate.of(DataComponentTypes.CHICKEN_VARIANT, new LazyRegistryEntryReference<ChickenVariant>(lv.getOrThrow(ChickenVariants.TEMPERATE)))).build()))), ItemEntry.builder(Items.BROWN_EGG).conditionally(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().components(ComponentsPredicate.Builder.create().exact(ComponentMapPredicate.of(DataComponentTypes.CHICKEN_VARIANT, new LazyRegistryEntryReference<ChickenVariant>(lv.getOrThrow(ChickenVariants.WARM)))).build()))), ItemEntry.builder(Items.BLUE_EGG).conditionally(EntityPropertiesLootCondition.builder(LootContext.EntityTarget.THIS, EntityPredicate.Builder.create().components(ComponentsPredicate.Builder.create().exact(ComponentMapPredicate.of(DataComponentTypes.CHICKEN_VARIANT, new LazyRegistryEntryReference<ChickenVariant>(lv.getOrThrow(ChickenVariants.COLD)))).build())))}))));
         lootTableBiConsumer.accept(LootTables.ARMADILLO_SHED_GAMEPLAY, LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(ItemEntry.builder(Items.ARMADILLO_SCUTE))));
     }
 }

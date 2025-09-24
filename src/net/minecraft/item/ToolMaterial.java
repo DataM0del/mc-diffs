@@ -10,6 +10,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.ToolComponent;
+import net.minecraft.component.type.WeaponComponent;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.item.Item;
@@ -32,9 +33,9 @@ public record ToolMaterial(TagKey<Block> incorrectBlocksForDrops, int durability
         return settings.maxDamage(this.durability).repairable(this.repairItems).enchantable(this.enchantmentValue);
     }
 
-    public Item.Settings applyToolSettings(Item.Settings settings, TagKey<Block> effectiveBlocks, float attackDamage, float attackSpeed) {
+    public Item.Settings applyToolSettings(Item.Settings settings, TagKey<Block> effectiveBlocks, float attackDamage, float attackSpeed, float disableBlockingForSeconds) {
         RegistryEntryLookup<Block> lv = Registries.createEntryLookup(Registries.BLOCK);
-        return this.applyBaseSettings(settings).component(DataComponentTypes.TOOL, new ToolComponent(List.of(ToolComponent.Rule.ofNeverDropping(lv.getOrThrow(this.incorrectBlocksForDrops)), ToolComponent.Rule.ofAlwaysDropping(lv.getOrThrow(effectiveBlocks), this.speed)), 1.0f, 1)).attributeModifiers(this.createToolAttributeModifiers(attackDamage, attackSpeed));
+        return this.applyBaseSettings(settings).component(DataComponentTypes.TOOL, new ToolComponent(List.of(ToolComponent.Rule.ofNeverDropping(lv.getOrThrow(this.incorrectBlocksForDrops)), ToolComponent.Rule.ofAlwaysDropping(lv.getOrThrow(effectiveBlocks), this.speed)), 1.0f, 1, true)).attributeModifiers(this.createToolAttributeModifiers(attackDamage, attackSpeed)).component(DataComponentTypes.WEAPON, new WeaponComponent(2, disableBlockingForSeconds));
     }
 
     private AttributeModifiersComponent createToolAttributeModifiers(float attackDamage, float attackSpeed) {
@@ -43,7 +44,7 @@ public record ToolMaterial(TagKey<Block> incorrectBlocksForDrops, int durability
 
     public Item.Settings applySwordSettings(Item.Settings settings, float attackDamage, float attackSpeed) {
         RegistryEntryLookup<Block> lv = Registries.createEntryLookup(Registries.BLOCK);
-        return this.applyBaseSettings(settings).component(DataComponentTypes.TOOL, new ToolComponent(List.of(ToolComponent.Rule.ofAlwaysDropping(RegistryEntryList.of(Blocks.COBWEB.getRegistryEntry()), 15.0f), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.SWORD_EFFICIENT), 1.5f)), 1.0f, 2)).attributeModifiers(this.createSwordAttributeModifiers(attackDamage, attackSpeed));
+        return this.applyBaseSettings(settings).component(DataComponentTypes.TOOL, new ToolComponent(List.of(ToolComponent.Rule.ofAlwaysDropping(RegistryEntryList.of(Blocks.COBWEB.getRegistryEntry()), 15.0f), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.SWORD_INSTANTLY_MINES), Float.MAX_VALUE), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.SWORD_EFFICIENT), 1.5f)), 1.0f, 2, false)).attributeModifiers(this.createSwordAttributeModifiers(attackDamage, attackSpeed)).component(DataComponentTypes.WEAPON, new WeaponComponent(1));
     }
 
     private AttributeModifiersComponent createSwordAttributeModifiers(float attackDamage, float attackSpeed) {

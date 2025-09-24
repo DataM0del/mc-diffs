@@ -15,9 +15,9 @@ import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Dynamic;
 import java.util.Objects;
 import java.util.Optional;
+import net.minecraft.datafixer.FixUtil;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.util.Util;
 
 public class ItemSpawnEggFix
 extends DataFix {
@@ -89,8 +89,8 @@ extends DataFix {
         ids[200] = "EnderCrystal";
     });
 
-    public ItemSpawnEggFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType);
+    public ItemSpawnEggFix(Schema schema, boolean bl) {
+        super(schema, bl);
     }
 
     @Override
@@ -102,33 +102,30 @@ extends DataFix {
         OpticFinder<?> opticFinder3 = type.findField("tag");
         OpticFinder<?> opticFinder4 = opticFinder3.type().findField("EntityTag");
         OpticFinder<?> opticFinder5 = DSL.typeFinder(schema.getTypeRaw(TypeReferences.ENTITY));
-        Type<?> type2 = this.getOutputSchema().getTypeRaw(TypeReferences.ENTITY);
-        return this.fixTypeEverywhereTyped("ItemSpawnEggFix", type, itemStack -> {
-            Optional optional = itemStack.getOptional(opticFinder);
+        return this.fixTypeEverywhereTyped("ItemSpawnEggFix", type, typed2 -> {
+            Optional optional = typed2.getOptional(opticFinder);
             if (optional.isPresent() && Objects.equals(((Pair)optional.get()).getSecond(), "minecraft:spawn_egg")) {
-                Dynamic dynamic = itemStack.get(DSL.remainderFinder());
+                Dynamic dynamic = typed2.get(DSL.remainderFinder());
                 short s = dynamic.get("Damage").asShort((short)0);
-                Optional optional2 = itemStack.getOptionalTyped(opticFinder3);
+                Optional optional2 = typed2.getOptionalTyped(opticFinder3);
                 Optional optional3 = optional2.flatMap(tagTyped -> tagTyped.getOptionalTyped(opticFinder4));
                 Optional optional4 = optional3.flatMap(entityTagTyped -> entityTagTyped.getOptionalTyped(opticFinder5));
                 Optional optional5 = optional4.flatMap(entityTyped -> entityTyped.getOptional(opticFinder2));
-                Typed<?> typed2 = itemStack;
+                Typed<?> typed22 = typed2;
                 String string = DAMAGE_TO_ENTITY_IDS[s & 0xFF];
                 if (string != null && (optional5.isEmpty() || !Objects.equals(optional5.get(), string))) {
-                    Typed typed3 = itemStack.getOrCreateTyped(opticFinder3);
-                    Typed typed4 = typed3.getOrCreateTyped(opticFinder4);
-                    Typed typed5 = typed4.getOrCreateTyped(opticFinder5);
-                    Dynamic dynamic22 = dynamic;
-                    Typed typed6 = Util.apply(typed5, type2, dynamic2 -> dynamic2.set("id", dynamic22.createString(string)));
-                    typed2 = typed2.set(opticFinder3, typed3.set(opticFinder4, typed4.set(opticFinder5, typed6)));
+                    Typed typed3 = typed2.getOrCreateTyped(opticFinder3);
+                    Dynamic dynamic2 = DataFixUtils.orElse(typed3.getOptionalTyped(opticFinder4).map(typed -> typed.write().getOrThrow()), dynamic.emptyMap());
+                    dynamic2 = dynamic2.set("id", dynamic2.createString(string));
+                    typed22 = typed22.set(opticFinder3, FixUtil.method_67590(typed3, opticFinder4, dynamic2));
                 }
                 if (s != 0) {
                     dynamic = dynamic.set("Damage", dynamic.createShort((short)0));
-                    typed2 = typed2.set(DSL.remainderFinder(), dynamic);
+                    typed22 = typed22.set(DSL.remainderFinder(), dynamic);
                 }
-                return typed2;
+                return typed22;
             }
-            return itemStack;
+            return typed2;
         });
     }
 }

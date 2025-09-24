@@ -40,21 +40,21 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        return this.scale * MathHelper.clamp(((float)this.age + tickDelta) / (float)this.maxAge * 0.75f, 0.0f, 1.0f);
+    public float getSize(float tickProgress) {
+        return this.scale * MathHelper.clamp(((float)this.age + tickProgress) / (float)this.maxAge * 0.75f, 0.0f, 1.0f);
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
         if (this.delay > 0) {
             return;
         }
-        this.alpha = 1.0f - MathHelper.clamp(((float)this.age + tickDelta) / (float)this.maxAge, 0.0f, 1.0f);
+        this.alpha = 1.0f - MathHelper.clamp(((float)this.age + tickProgress) / (float)this.maxAge, 0.0f, 1.0f);
         Quaternionf quaternionf = new Quaternionf();
         quaternionf.rotationX(-1.0472f);
-        this.method_60373(vertexConsumer, camera, quaternionf, tickDelta);
+        this.render(vertexConsumer, camera, quaternionf, tickProgress);
         quaternionf.rotationYXZ((float)(-Math.PI), 1.0472f, 0.0f);
-        this.method_60373(vertexConsumer, camera, quaternionf, tickDelta);
+        this.render(vertexConsumer, camera, quaternionf, tickProgress);
     }
 
     @Override

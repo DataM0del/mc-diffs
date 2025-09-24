@@ -11,11 +11,15 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.AgeableMobEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.equipment.EquipmentModel;
+import net.minecraft.client.render.entity.feature.SaddleFeatureRenderer;
 import net.minecraft.client.render.entity.model.CamelEntityModel;
+import net.minecraft.client.render.entity.model.CamelSaddleEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.CamelEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.passive.CamelEntity;
 import net.minecraft.util.Identifier;
 
@@ -26,6 +30,7 @@ extends AgeableMobEntityRenderer<CamelEntity, CamelEntityRenderState, CamelEntit
 
     public CamelEntityRenderer(EntityRendererFactory.Context ctx) {
         super(ctx, new CamelEntityModel(ctx.getPart(EntityModelLayers.CAMEL)), new CamelEntityModel(ctx.getPart(EntityModelLayers.CAMEL_BABY)), 0.7f);
+        this.addFeature(new SaddleFeatureRenderer<CamelEntityRenderState, CamelEntityModel, CamelSaddleEntityModel>(this, ctx.getEquipmentRenderer(), EquipmentModel.LayerType.CAMEL_SADDLE, state -> state.saddleStack, new CamelSaddleEntityModel(ctx.getPart(EntityModelLayers.CAMEL_SADDLE)), new CamelSaddleEntityModel(ctx.getPart(EntityModelLayers.CAMEL_BABY_SADDLE))));
     }
 
     @Override
@@ -41,7 +46,7 @@ extends AgeableMobEntityRenderer<CamelEntity, CamelEntityRenderState, CamelEntit
     @Override
     public void updateRenderState(CamelEntity arg, CamelEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.saddled = arg.isSaddled();
+        arg2.saddleStack = arg.getEquippedStack(EquipmentSlot.SADDLE).copy();
         arg2.hasPassengers = arg.hasPassengers();
         arg2.jumpCooldown = Math.max((float)arg.getJumpCooldown() - f, 0.0f);
         arg2.sittingTransitionAnimationState.copyFrom(arg.sittingTransitionAnimationState);

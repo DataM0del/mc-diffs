@@ -45,7 +45,7 @@ extends ThrownItemEntity {
         if (this.getWorld() instanceof ServerWorld) {
             this.getWorld().syncWorldEvent(WorldEvents.SPLASH_POTION_SPLASHED, this.getBlockPos(), -13083194);
             int i = 3 + this.getWorld().random.nextInt(5) + this.getWorld().random.nextInt(5);
-            ExperienceOrbEntity.spawn((ServerWorld)this.getWorld(), this.getPos(), i);
+            ExperienceOrbEntity.spawn((ServerWorld)this.getWorld(), hitResult.getPos(), i);
             this.discard();
         }
     }

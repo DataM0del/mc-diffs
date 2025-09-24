@@ -56,10 +56,10 @@ extends HostileEntity {
     private static final TrackedData<Boolean> SPIKES_RETRACTED = DataTracker.registerData(GuardianEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> BEAM_TARGET_ID = DataTracker.registerData(GuardianEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private float tailAngle;
-    private float prevTailAngle;
+    private float lastTailAngle;
     private float spikesExtensionRate;
     private float spikesExtension;
-    private float prevSpikesExtension;
+    private float lastSpikesExtension;
     @Nullable
     private LivingEntity cachedBeamTarget;
     private int beamTicks;
@@ -72,7 +72,7 @@ extends HostileEntity {
         this.experiencePoints = 10;
         this.setPathfindingPenalty(PathNodeType.WATER, 0.0f);
         this.moveControl = new GuardianMoveControl(this);
-        this.prevTailAngle = this.tailAngle = this.random.nextFloat();
+        this.lastTailAngle = this.tailAngle = this.random.nextFloat();
     }
 
     @Override
@@ -161,17 +161,17 @@ extends HostileEntity {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        return this.isInsideWaterOrBubbleColumn() ? SoundEvents.ENTITY_GUARDIAN_AMBIENT : SoundEvents.ENTITY_GUARDIAN_AMBIENT_LAND;
+        return this.isTouchingWater() ? SoundEvents.ENTITY_GUARDIAN_AMBIENT : SoundEvents.ENTITY_GUARDIAN_AMBIENT_LAND;
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
-        return this.isInsideWaterOrBubbleColumn() ? SoundEvents.ENTITY_GUARDIAN_HURT : SoundEvents.ENTITY_GUARDIAN_HURT_LAND;
+        return this.isTouchingWater() ? SoundEvents.ENTITY_GUARDIAN_HURT : SoundEvents.ENTITY_GUARDIAN_HURT_LAND;
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return this.isInsideWaterOrBubbleColumn() ? SoundEvents.ENTITY_GUARDIAN_DEATH : SoundEvents.ENTITY_GUARDIAN_DEATH_LAND;
+        return this.isTouchingWater() ? SoundEvents.ENTITY_GUARDIAN_DEATH : SoundEvents.ENTITY_GUARDIAN_DEATH_LAND;
     }
 
     @Override
@@ -192,24 +192,24 @@ extends HostileEntity {
         if (this.isAlive()) {
             if (this.getWorld().isClient) {
                 Vec3d lv;
-                this.prevTailAngle = this.tailAngle;
+                this.lastTailAngle = this.tailAngle;
                 if (!this.isTouchingWater()) {
                     this.spikesExtensionRate = 2.0f;
                     lv = this.getVelocity();
                     if (lv.y > 0.0 && this.flopping && !this.isSilent()) {
-                        this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), this.getFlopSound(), this.getSoundCategory(), 1.0f, 1.0f, false);
+                        this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), this.getFlopSound(), this.getSoundCategory(), 1.0f, 1.0f, false);
                     }
                     this.flopping = lv.y < 0.0 && this.getWorld().isTopSolid(this.getBlockPos().down(), this);
                 } else {
                     this.spikesExtensionRate = this.areSpikesRetracted() ? (this.spikesExtensionRate < 0.5f ? 4.0f : (this.spikesExtensionRate += (0.5f - this.spikesExtensionRate) * 0.1f)) : (this.spikesExtensionRate += (0.125f - this.spikesExtensionRate) * 0.2f);
                 }
                 this.tailAngle += this.spikesExtensionRate;
-                this.prevSpikesExtension = this.spikesExtension;
-                this.spikesExtension = !this.isInsideWaterOrBubbleColumn() ? this.random.nextFloat() : (this.areSpikesRetracted() ? (this.spikesExtension += (0.0f - this.spikesExtension) * 0.25f) : (this.spikesExtension += (1.0f - this.spikesExtension) * 0.06f));
+                this.lastSpikesExtension = this.spikesExtension;
+                this.spikesExtension = !this.isTouchingWater() ? this.random.nextFloat() : (this.areSpikesRetracted() ? (this.spikesExtension += (0.0f - this.spikesExtension) * 0.25f) : (this.spikesExtension += (1.0f - this.spikesExtension) * 0.06f));
                 if (this.areSpikesRetracted() && this.isTouchingWater()) {
                     lv = this.getRotationVec(0.0f);
                     for (int i = 0; i < 2; ++i) {
-                        this.getWorld().addParticle(ParticleTypes.BUBBLE, this.getParticleX(0.5) - lv.x * 1.5, this.getRandomBodyY() - lv.y * 1.5, this.getParticleZ(0.5) - lv.z * 1.5, 0.0, 0.0, 0.0);
+                        this.getWorld().addParticleClient(ParticleTypes.BUBBLE, this.getParticleX(0.5) - lv.x * 1.5, this.getRandomBodyY() - lv.y * 1.5, this.getParticleZ(0.5) - lv.z * 1.5, 0.0, 0.0, 0.0);
                     }
                 }
                 if (this.hasBeamTarget()) {
@@ -230,12 +230,12 @@ extends HostileEntity {
                         g /= h;
                         double j = this.random.nextDouble();
                         while (j < h) {
-                            this.getWorld().addParticle(ParticleTypes.BUBBLE, this.getX() + e * (j += 1.8 - d + this.random.nextDouble() * (1.7 - d)), this.getEyeY() + f * j, this.getZ() + g * j, 0.0, 0.0, 0.0);
+                            this.getWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + e * (j += 1.8 - d + this.random.nextDouble() * (1.7 - d)), this.getEyeY() + f * j, this.getZ() + g * j, 0.0, 0.0, 0.0);
                         }
                     }
                 }
             }
-            if (this.isInsideWaterOrBubbleColumn()) {
+            if (this.isTouchingWater()) {
                 this.setAir(300);
             } else if (this.isOnGround()) {
                 this.setVelocity(this.getVelocity().add((this.random.nextFloat() * 2.0f - 1.0f) * 0.4f, 0.5, (this.random.nextFloat() * 2.0f - 1.0f) * 0.4f));
@@ -254,16 +254,16 @@ extends HostileEntity {
         return SoundEvents.ENTITY_GUARDIAN_FLOP;
     }
 
-    public float getTailAngle(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevTailAngle, this.tailAngle);
+    public float getTailAngle(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastTailAngle, this.tailAngle);
     }
 
-    public float getSpikesExtension(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevSpikesExtension, this.spikesExtension);
+    public float getSpikesExtension(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastSpikesExtension, this.spikesExtension);
     }
 
-    public float getBeamProgress(float tickDelta) {
-        return ((float)this.beamTicks + tickDelta) / (float)this.getWarmupTime();
+    public float getBeamProgress(float tickProgress) {
+        return ((float)this.beamTicks + tickProgress) / (float)this.getWarmupTime();
     }
 
     public float getBeamTicks() {
@@ -299,7 +299,7 @@ extends HostileEntity {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement() && this.isTouchingWater()) {
+        if (this.isTouchingWater()) {
             this.updateVelocity(0.1f, movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));

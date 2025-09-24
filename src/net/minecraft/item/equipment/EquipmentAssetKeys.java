@@ -22,6 +22,7 @@ public interface EquipmentAssetKeys {
     public static final RegistryKey<EquipmentAsset> NETHERITE = EquipmentAssetKeys.register("netherite");
     public static final RegistryKey<EquipmentAsset> ARMADILLO_SCUTE = EquipmentAssetKeys.register("armadillo_scute");
     public static final RegistryKey<EquipmentAsset> ELYTRA = EquipmentAssetKeys.register("elytra");
+    public static final RegistryKey<EquipmentAsset> SADDLE = EquipmentAssetKeys.register("saddle");
     public static final Map<DyeColor, RegistryKey<EquipmentAsset>> CARPET_FROM_COLOR = Util.mapEnum(DyeColor.class, color -> EquipmentAssetKeys.register(color.asString() + "_carpet"));
     public static final RegistryKey<EquipmentAsset> TRADER_LLAMA = EquipmentAssetKeys.register("trader_llama");
 

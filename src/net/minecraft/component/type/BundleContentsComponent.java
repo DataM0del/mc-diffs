@@ -9,7 +9,9 @@ import com.mojang.serialization.DataResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import net.minecraft.block.entity.BeehiveBlockEntity;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BeesComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipData;
@@ -64,7 +66,7 @@ implements TooltipData {
         if (lv != null) {
             return NESTED_BUNDLE_OCCUPANCY.add(lv.getOccupancy());
         }
-        List list = stack.getOrDefault(DataComponentTypes.BEES, List.of());
+        List<BeehiveBlockEntity.BeeData> list = stack.getOrDefault(DataComponentTypes.BEES, BeesComponent.DEFAULT).bees();
         if (!list.isEmpty()) {
             return Fraction.ONE;
         }
@@ -200,7 +202,11 @@ implements TooltipData {
         }
 
         public void setSelectedStackIndex(int selectedStackIndex) {
-            this.selectedStackIndex = this.selectedStackIndex == selectedStackIndex || selectedStackIndex >= this.stacks.size() ? -1 : selectedStackIndex;
+            this.selectedStackIndex = this.selectedStackIndex == selectedStackIndex || this.isOutOfBounds(selectedStackIndex) ? -1 : selectedStackIndex;
+        }
+
+        private boolean isOutOfBounds(int index) {
+            return index < 0 || index >= this.stacks.size();
         }
 
         @Nullable
@@ -208,7 +214,7 @@ implements TooltipData {
             if (this.stacks.isEmpty()) {
                 return null;
             }
-            int i = this.selectedStackIndex == -1 || this.selectedStackIndex >= this.stacks.size() ? 0 : this.selectedStackIndex;
+            int i = this.isOutOfBounds(this.selectedStackIndex) ? 0 : this.selectedStackIndex;
             ItemStack lv = this.stacks.remove(i).copy();
             this.occupancy = this.occupancy.subtract(BundleContentsComponent.getOccupancy(lv).multiplyBy(Fraction.getFraction(lv.getCount(), 1)));
             this.setSelectedStackIndex(-1);

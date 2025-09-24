@@ -7,8 +7,9 @@
  */
 package net.minecraft.client.texture;
 
-import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.TextureFormat;
 import java.io.IOException;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -35,19 +36,17 @@ extends AbstractTexture {
         boolean bl2;
         boolean bl = contents.clamp();
         this.bilinear = bl2 = contents.blur();
-        NativeImage lv = contents.image();
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(() -> this.load(lv, bl2, bl));
-        } else {
+        try (NativeImage lv = contents.image();){
             this.load(lv, bl2, bl);
         }
     }
 
     private void load(NativeImage image, boolean blur, boolean clamp) {
-        TextureUtil.prepareImage(this.getGlId(), 0, image.getWidth(), image.getHeight());
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.glTexture = gpuDevice.createTexture(this.textureId::toString, TextureFormat.RGBA8, image.getWidth(), image.getHeight(), 1);
         this.setFilter(blur, false);
         this.setClamp(clamp);
-        image.upload(0, 0, 0, 0, 0, image.getWidth(), image.getHeight(), true);
+        gpuDevice.createCommandEncoder().writeToTexture(this.glTexture, image);
     }
 
     public abstract TextureContents loadContents(ResourceManager var1) throws IOException;

@@ -20,6 +20,7 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -178,28 +179,8 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        boolean bl2;
-        ChiseledBookshelfBlockEntity lv2;
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        BlockEntity lv = world.getBlockEntity(pos);
-        if (lv instanceof ChiseledBookshelfBlockEntity && !(lv2 = (ChiseledBookshelfBlockEntity)lv).isEmpty()) {
-            for (int i = 0; i < 6; ++i) {
-                ItemStack lv3 = lv2.getStack(i);
-                if (lv3.isEmpty()) continue;
-                ItemScatterer.spawn(world, (double)pos.getX(), (double)pos.getY(), (double)pos.getZ(), lv3);
-            }
-            lv2.clear();
-            bl2 = true;
-        } else {
-            bl2 = false;
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
-        if (bl2) {
-            world.updateComparators(pos, this);
-        }
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override

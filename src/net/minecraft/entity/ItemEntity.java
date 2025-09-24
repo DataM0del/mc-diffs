@@ -21,12 +21,15 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -46,8 +49,11 @@ implements Ownable {
     private static final int DESPAWN_AGE = 6000;
     private static final int CANNOT_PICK_UP_DELAY = Short.MAX_VALUE;
     private static final int NEVER_DESPAWN_AGE = Short.MIN_VALUE;
-    private int itemAge;
-    private int pickupDelay;
+    private static final int DEFAULT_HEALTH = 5;
+    private static final short DEFAULT_AGE = 0;
+    private static final short DEFAULT_PICKUP_DELAY = 0;
+    private int itemAge = 0;
+    private int pickupDelay = 0;
     private int health = 5;
     @Nullable
     private UUID throwerUuid;
@@ -138,9 +144,9 @@ implements Ownable {
         if (this.pickupDelay > 0 && this.pickupDelay != Short.MAX_VALUE) {
             --this.pickupDelay;
         }
-        this.prevX = this.getX();
-        this.prevY = this.getY();
-        this.prevZ = this.getZ();
+        this.lastX = this.getX();
+        this.lastY = this.getY();
+        this.lastZ = this.getZ();
         Vec3d lv = this.getVelocity();
         if (this.isTouchingWater() && this.getFluidHeight(FluidTags.WATER) > (double)0.1f) {
             this.applyWaterBuoyancy();
@@ -172,7 +178,7 @@ implements Ownable {
                 }
             }
         }
-        boolean bl = MathHelper.floor(this.prevX) != MathHelper.floor(this.getX()) || MathHelper.floor(this.prevY) != MathHelper.floor(this.getY()) || MathHelper.floor(this.prevZ) != MathHelper.floor(this.getZ());
+        boolean bl = MathHelper.floor(this.lastX) != MathHelper.floor(this.getX()) || MathHelper.floor(this.lastY) != MathHelper.floor(this.getY()) || MathHelper.floor(this.lastZ) != MathHelper.floor(this.getZ());
         int n = i = bl ? 2 : 40;
         if (this.age % i == 0 && !this.getWorld().isClient && this.canMerge()) {
             this.tryMerge();
@@ -321,37 +327,24 @@ implements Ownable {
         nbt.putShort("Health", (short)this.health);
         nbt.putShort("Age", (short)this.itemAge);
         nbt.putShort("PickupDelay", (short)this.pickupDelay);
-        if (this.throwerUuid != null) {
-            nbt.putUuid("Thrower", this.throwerUuid);
-        }
-        if (this.owner != null) {
-            nbt.putUuid("Owner", this.owner);
-        }
+        nbt.putNullable("Thrower", Uuids.INT_STREAM_CODEC, this.throwerUuid);
+        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.owner);
         if (!this.getStack().isEmpty()) {
-            nbt.put("Item", this.getStack().toNbt(this.getRegistryManager()));
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put("Item", ItemStack.CODEC, lv, this.getStack());
         }
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.health = nbt.getShort("Health");
-        this.itemAge = nbt.getShort("Age");
-        if (nbt.contains("PickupDelay")) {
-            this.pickupDelay = nbt.getShort("PickupDelay");
-        }
-        if (nbt.containsUuid("Owner")) {
-            this.owner = nbt.getUuid("Owner");
-        }
-        if (nbt.containsUuid("Thrower")) {
-            this.throwerUuid = nbt.getUuid("Thrower");
-            this.thrower = null;
-        }
-        if (nbt.contains("Item", NbtElement.COMPOUND_TYPE)) {
-            NbtCompound lv = nbt.getCompound("Item");
-            this.setStack(ItemStack.fromNbt(this.getRegistryManager(), lv).orElse(ItemStack.EMPTY));
-        } else {
-            this.setStack(ItemStack.EMPTY);
-        }
+        this.health = nbt.getShort("Health", (short)5);
+        this.itemAge = nbt.getShort("Age", (short)0);
+        this.pickupDelay = nbt.getShort("PickupDelay", (short)0);
+        this.owner = nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null);
+        this.throwerUuid = nbt.get("Thrower", Uuids.INT_STREAM_CODEC).orElse(null);
+        this.thrower = null;
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setStack(nbt.get("Item", ItemStack.CODEC, lv).orElse(ItemStack.EMPTY));
         if (this.getStack().isEmpty()) {
             this.discard();
         }

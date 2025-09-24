@@ -105,7 +105,7 @@ implements RangedAttackMob {
         entityData = super.initialize(world, difficulty, spawnReason, entityData);
         if (this.getEquippedStack(EquipmentSlot.OFFHAND).isEmpty() && world.getRandom().nextFloat() < 0.03f) {
             this.equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.NAUTILUS_SHELL));
-            this.updateDropChances(EquipmentSlot.OFFHAND);
+            this.setDropGuaranteed(EquipmentSlot.OFFHAND);
         }
         return entityData;
     }
@@ -226,7 +226,7 @@ implements RangedAttackMob {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement() && this.isSubmergedInWater() && this.isTargetingUnderwater()) {
+        if (this.isSubmergedInWater() && this.isTargetingUnderwater()) {
             this.updateVelocity(0.01f, movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));
@@ -238,7 +238,7 @@ implements RangedAttackMob {
     @Override
     public void updateSwimming() {
         if (!this.getWorld().isClient) {
-            if (this.canMoveVoluntarily() && this.isSubmergedInWater() && this.isTargetingUnderwater()) {
+            if (this.canActVoluntarily() && this.isSubmergedInWater() && this.isTargetingUnderwater()) {
                 this.navigation = this.waterNavigation;
                 this.setSwimming(true);
             } else {

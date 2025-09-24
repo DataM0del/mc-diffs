@@ -14,14 +14,13 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.BannerItem;
-import net.minecraft.item.BannerPatternItem;
 import net.minecraft.item.DyeItem;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BannerPatternTags;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.screen.Property;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
@@ -92,7 +91,7 @@ extends ScreenHandler {
 
             @Override
             public boolean canInsert(ItemStack stack) {
-                return stack.getItem() instanceof BannerPatternItem;
+                return stack.contains(DataComponentTypes.PROVIDES_BANNER_PATTERNS);
             }
         });
         this.outputSlot = this.addSlot(new Slot(this.output, 0, 143, 57){
@@ -143,10 +142,9 @@ extends ScreenHandler {
         if (stack.isEmpty()) {
             return this.bannerPatternLookup.getOptional(BannerPatternTags.NO_ITEM_REQUIRED).map(ImmutableList::copyOf).orElse(ImmutableList.of());
         }
-        Item item = stack.getItem();
-        if (item instanceof BannerPatternItem) {
-            BannerPatternItem lv = (BannerPatternItem)item;
-            return this.bannerPatternLookup.getOptional(lv.getPattern()).map(ImmutableList::copyOf).orElse(ImmutableList.of());
+        TagKey<BannerPattern> lv = stack.get(DataComponentTypes.PROVIDES_BANNER_PATTERNS);
+        if (lv != null) {
+            return this.bannerPatternLookup.getOptional(lv).map(ImmutableList::copyOf).orElse(ImmutableList.of());
         }
         return List.of();
     }
@@ -228,7 +226,7 @@ extends ScreenHandler {
                     return ItemStack.EMPTY;
                 }
                 lv2.onQuickTransfer(lv3, lv);
-            } else if (slot == this.dyeSlot.id || slot == this.bannerSlot.id || slot == this.patternSlot.id ? !this.insertItem(lv3, 4, 40, false) : (lv3.getItem() instanceof BannerItem ? !this.insertItem(lv3, this.bannerSlot.id, this.bannerSlot.id + 1, false) : (lv3.getItem() instanceof DyeItem ? !this.insertItem(lv3, this.dyeSlot.id, this.dyeSlot.id + 1, false) : (lv3.getItem() instanceof BannerPatternItem ? !this.insertItem(lv3, this.patternSlot.id, this.patternSlot.id + 1, false) : (slot >= 4 && slot < 31 ? !this.insertItem(lv3, 31, 40, false) : slot >= 31 && slot < 40 && !this.insertItem(lv3, 4, 31, false)))))) {
+            } else if (slot == this.dyeSlot.id || slot == this.bannerSlot.id || slot == this.patternSlot.id ? !this.insertItem(lv3, 4, 40, false) : (lv3.getItem() instanceof BannerItem ? !this.insertItem(lv3, this.bannerSlot.id, this.bannerSlot.id + 1, false) : (lv3.getItem() instanceof DyeItem ? !this.insertItem(lv3, this.dyeSlot.id, this.dyeSlot.id + 1, false) : (lv3.contains(DataComponentTypes.PROVIDES_BANNER_PATTERNS) ? !this.insertItem(lv3, this.patternSlot.id, this.patternSlot.id + 1, false) : (slot >= 4 && slot < 31 ? !this.insertItem(lv3, 31, 40, false) : slot >= 31 && slot < 40 && !this.insertItem(lv3, 4, 31, false)))))) {
                 return ItemStack.EMPTY;
             }
             if (lv3.isEmpty()) {

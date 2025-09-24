@@ -33,7 +33,7 @@ public class OpCommand {
             if (lv.isOperator(gameProfile)) continue;
             lv.addToOperators(gameProfile);
             ++i;
-            source.sendFeedback(() -> Text.translatable("commands.op.success", ((GameProfile)targets.iterator().next()).getName()), true);
+            source.sendFeedback(() -> Text.translatable("commands.op.success", gameProfile.getName()), true);
         }
         if (i == 0) {
             throw ALREADY_OPPED_EXCEPTION.create();

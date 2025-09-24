@@ -16,7 +16,7 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.render.entity.model.CrossbowPosing;
+import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
 import net.minecraft.client.render.entity.model.ModelWithArms;
@@ -56,16 +56,16 @@ ModelWithHead {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -10.0f, -4.0f, 8.0f, 10.0f, 8.0f), ModelTransform.pivot(0.0f, 0.0f, 0.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -10.0f, -4.0f, 8.0f, 10.0f, 8.0f), ModelTransform.origin(0.0f, 0.0f, 0.0f));
         lv3.addChild(EntityModelPartNames.HAT, ModelPartBuilder.create().uv(32, 0).cuboid(-4.0f, -10.0f, -4.0f, 8.0f, 12.0f, 8.0f, new Dilation(0.45f)), ModelTransform.NONE);
-        lv3.addChild(EntityModelPartNames.NOSE, ModelPartBuilder.create().uv(24, 0).cuboid(-1.0f, -1.0f, -6.0f, 2.0f, 4.0f, 2.0f), ModelTransform.pivot(0.0f, -2.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(16, 20).cuboid(-4.0f, 0.0f, -3.0f, 8.0f, 12.0f, 6.0f).uv(0, 38).cuboid(-4.0f, 0.0f, -3.0f, 8.0f, 20.0f, 6.0f, new Dilation(0.5f)), ModelTransform.pivot(0.0f, 0.0f, 0.0f));
+        lv3.addChild(EntityModelPartNames.NOSE, ModelPartBuilder.create().uv(24, 0).cuboid(-1.0f, -1.0f, -6.0f, 2.0f, 4.0f, 2.0f), ModelTransform.origin(0.0f, -2.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(16, 20).cuboid(-4.0f, 0.0f, -3.0f, 8.0f, 12.0f, 6.0f).uv(0, 38).cuboid(-4.0f, 0.0f, -3.0f, 8.0f, 20.0f, 6.0f, new Dilation(0.5f)), ModelTransform.origin(0.0f, 0.0f, 0.0f));
         ModelPartData lv4 = lv2.addChild(EntityModelPartNames.ARMS, ModelPartBuilder.create().uv(44, 22).cuboid(-8.0f, -2.0f, -2.0f, 4.0f, 8.0f, 4.0f).uv(40, 38).cuboid(-4.0f, 2.0f, -2.0f, 8.0f, 4.0f, 4.0f), ModelTransform.of(0.0f, 3.0f, -1.0f, -0.75f, 0.0f, 0.0f));
         lv4.addChild("left_shoulder", ModelPartBuilder.create().uv(44, 22).mirrored().cuboid(4.0f, -2.0f, -2.0f, 4.0f, 8.0f, 4.0f), ModelTransform.NONE);
-        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 22).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.pivot(-2.0f, 12.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 22).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.pivot(2.0f, 12.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(40, 46).cuboid(-3.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.pivot(-5.0f, 2.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 46).mirrored().cuboid(-1.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.pivot(5.0f, 2.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 22).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.origin(-2.0f, 12.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 22).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.origin(2.0f, 12.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(40, 46).cuboid(-3.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.origin(-5.0f, 2.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 46).mirrored().cuboid(-1.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.origin(5.0f, 2.0f, 0.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -73,7 +73,7 @@ ModelWithHead {
     public void setAngles(S arg) {
         boolean bl;
         super.setAngles(arg);
-        this.head.yaw = ((IllagerEntityRenderState)arg).yawDegrees * ((float)Math.PI / 180);
+        this.head.yaw = ((IllagerEntityRenderState)arg).relativeHeadYaw * ((float)Math.PI / 180);
         this.head.pitch = ((IllagerEntityRenderState)arg).pitch * ((float)Math.PI / 180);
         if (((IllagerEntityRenderState)arg).hasVehicle) {
             this.rightArm.pitch = -0.62831855f;
@@ -89,8 +89,8 @@ ModelWithHead {
             this.leftLeg.yaw = -0.31415927f;
             this.leftLeg.roll = -0.07853982f;
         } else {
-            float f = ((IllagerEntityRenderState)arg).limbAmplitudeMultiplier;
-            float g = ((IllagerEntityRenderState)arg).limbFrequency;
+            float f = ((IllagerEntityRenderState)arg).limbSwingAmplitude;
+            float g = ((IllagerEntityRenderState)arg).limbSwingAnimationProgress;
             this.rightArm.pitch = MathHelper.cos(g * 0.6662f + (float)Math.PI) * 2.0f * f * 0.5f;
             this.rightArm.yaw = 0.0f;
             this.rightArm.roll = 0.0f;
@@ -107,15 +107,15 @@ ModelWithHead {
         IllagerEntity.State lv = ((IllagerEntityRenderState)arg).illagerState;
         if (lv == IllagerEntity.State.ATTACKING) {
             if (((ArmedEntityRenderState)arg).getMainHandItemState().isEmpty()) {
-                CrossbowPosing.meleeAttack(this.leftArm, this.rightArm, true, ((IllagerEntityRenderState)arg).handSwingProgress, ((IllagerEntityRenderState)arg).age);
+                ArmPosing.zombieArms(this.leftArm, this.rightArm, true, ((IllagerEntityRenderState)arg).handSwingProgress, ((IllagerEntityRenderState)arg).age);
             } else {
-                CrossbowPosing.meleeAttack(this.rightArm, this.leftArm, ((IllagerEntityRenderState)arg).illagerMainArm, ((IllagerEntityRenderState)arg).handSwingProgress, ((IllagerEntityRenderState)arg).age);
+                ArmPosing.meleeAttack(this.rightArm, this.leftArm, ((IllagerEntityRenderState)arg).illagerMainArm, ((IllagerEntityRenderState)arg).handSwingProgress, ((IllagerEntityRenderState)arg).age);
             }
         } else if (lv == IllagerEntity.State.SPELLCASTING) {
-            this.rightArm.pivotZ = 0.0f;
-            this.rightArm.pivotX = -5.0f;
-            this.leftArm.pivotZ = 0.0f;
-            this.leftArm.pivotX = 5.0f;
+            this.rightArm.originZ = 0.0f;
+            this.rightArm.originX = -5.0f;
+            this.leftArm.originZ = 0.0f;
+            this.leftArm.originX = 5.0f;
             this.rightArm.pitch = MathHelper.cos(((IllagerEntityRenderState)arg).age * 0.6662f) * 0.25f;
             this.leftArm.pitch = MathHelper.cos(((IllagerEntityRenderState)arg).age * 0.6662f) * 0.25f;
             this.rightArm.roll = 2.3561945f;
@@ -129,17 +129,17 @@ ModelWithHead {
             this.leftArm.yaw = this.head.yaw - 0.4f;
             this.leftArm.roll = 1.5707964f;
         } else if (lv == IllagerEntity.State.CROSSBOW_HOLD) {
-            CrossbowPosing.hold(this.rightArm, this.leftArm, this.head, true);
+            ArmPosing.hold(this.rightArm, this.leftArm, this.head, true);
         } else if (lv == IllagerEntity.State.CROSSBOW_CHARGE) {
-            CrossbowPosing.charge(this.rightArm, this.leftArm, ((IllagerEntityRenderState)arg).crossbowPullTime, ((IllagerEntityRenderState)arg).itemUseTime, true);
+            ArmPosing.charge(this.rightArm, this.leftArm, ((IllagerEntityRenderState)arg).crossbowPullTime, ((IllagerEntityRenderState)arg).itemUseTime, true);
         } else if (lv == IllagerEntity.State.CELEBRATING) {
-            this.rightArm.pivotZ = 0.0f;
-            this.rightArm.pivotX = -5.0f;
+            this.rightArm.originZ = 0.0f;
+            this.rightArm.originX = -5.0f;
             this.rightArm.pitch = MathHelper.cos(((IllagerEntityRenderState)arg).age * 0.6662f) * 0.05f;
             this.rightArm.roll = 2.670354f;
             this.rightArm.yaw = 0.0f;
-            this.leftArm.pivotZ = 0.0f;
-            this.leftArm.pivotX = 5.0f;
+            this.leftArm.originZ = 0.0f;
+            this.leftArm.originX = 5.0f;
             this.leftArm.pitch = MathHelper.cos(((IllagerEntityRenderState)arg).age * 0.6662f) * 0.05f;
             this.leftArm.roll = -2.3561945f;
             this.leftArm.yaw = 0.0f;
@@ -167,8 +167,8 @@ ModelWithHead {
 
     @Override
     public void setArmAngle(Arm arm, MatrixStack matrices) {
-        this.root.rotate(matrices);
-        this.getAttackingArm(arm).rotate(matrices);
+        this.root.applyTransform(matrices);
+        this.getAttackingArm(arm).applyTransform(matrices);
     }
 }
 

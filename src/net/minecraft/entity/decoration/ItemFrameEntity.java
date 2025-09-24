@@ -24,9 +24,11 @@ import net.minecraft.item.Items;
 import net.minecraft.item.map.MapState;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
@@ -53,11 +55,16 @@ extends AbstractDecorationEntity {
     private static final float field_51592 = 0.0625f;
     private static final float field_51593 = 0.75f;
     private static final float field_51594 = 0.75f;
+    private static final byte DEFAULT_ITEM_ROTATION = 0;
+    private static final float DEFAULT_ITEM_DROP_CHANCE = 1.0f;
+    private static final boolean DEFAULT_INVISIBLE = false;
+    private static final boolean DEFAULT_FIXED = false;
     private float itemDropChance = 1.0f;
-    private boolean fixed;
+    private boolean fixed = false;
 
     public ItemFrameEntity(EntityType<? extends ItemFrameEntity> arg, World arg2) {
         super((EntityType<? extends AbstractDecorationEntity>)arg, arg2);
+        this.setInvisible(false);
     }
 
     public ItemFrameEntity(World world, BlockPos pos, Direction facing) {
@@ -67,6 +74,7 @@ extends AbstractDecorationEntity {
     public ItemFrameEntity(EntityType<? extends ItemFrameEntity> type, World world, BlockPos pos, Direction facing) {
         super((EntityType<? extends AbstractDecorationEntity>)type, world, pos);
         this.setFacing(facing);
+        this.setInvisible(false);
     }
 
     @Override
@@ -86,8 +94,8 @@ extends AbstractDecorationEntity {
             this.setPitch(-90 * facing.getDirection().offset());
             this.setYaw(0.0f);
         }
-        this.prevPitch = this.getPitch();
-        this.prevYaw = this.getYaw();
+        this.lastPitch = this.getPitch();
+        this.lastYaw = this.getYaw();
         this.updateAttachmentPosition();
     }
 
@@ -313,40 +321,33 @@ extends AbstractDecorationEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (!this.getHeldItemStack().isEmpty()) {
-            nbt.put("Item", this.getHeldItemStack().toNbt(this.getRegistryManager()));
-            nbt.putByte("ItemRotation", (byte)this.getRotation());
-            nbt.putFloat("ItemDropChance", this.itemDropChance);
+        ItemStack lv = this.getHeldItemStack();
+        if (!lv.isEmpty()) {
+            RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put("Item", ItemStack.CODEC, lv2, lv);
         }
-        nbt.putByte("Facing", (byte)this.facing.getId());
+        nbt.putByte("ItemRotation", (byte)this.getRotation());
+        nbt.putFloat("ItemDropChance", this.itemDropChance);
+        nbt.put("Facing", Direction.INDEX_CODEC, this.facing);
         nbt.putBoolean("Invisible", this.isInvisible());
         nbt.putBoolean("Fixed", this.fixed);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        ItemStack lv2;
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("Item", NbtElement.COMPOUND_TYPE)) {
-            NbtCompound lv = nbt.getCompound("Item");
-            lv2 = ItemStack.fromNbt(this.getRegistryManager(), lv).orElse(ItemStack.EMPTY);
-        } else {
-            lv2 = ItemStack.EMPTY;
-        }
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        ItemStack lv2 = nbt.get("Item", ItemStack.CODEC, lv).orElse(ItemStack.EMPTY);
         ItemStack lv3 = this.getHeldItemStack();
         if (!lv3.isEmpty() && !ItemStack.areEqual(lv2, lv3)) {
             this.removeFromFrame(lv3);
         }
         this.setHeldItemStack(lv2, false);
-        if (!lv2.isEmpty()) {
-            this.setRotation(nbt.getByte("ItemRotation"), false);
-            if (nbt.contains("ItemDropChance", NbtElement.NUMBER_TYPE)) {
-                this.itemDropChance = nbt.getFloat("ItemDropChance");
-            }
-        }
-        this.setFacing(Direction.byId(nbt.getByte("Facing")));
-        this.setInvisible(nbt.getBoolean("Invisible"));
-        this.fixed = nbt.getBoolean("Fixed");
+        this.setRotation(nbt.getByte("ItemRotation", (byte)0), false);
+        this.itemDropChance = nbt.getFloat("ItemDropChance", 1.0f);
+        this.setFacing(nbt.get("Facing", Direction.INDEX_CODEC).orElse(Direction.DOWN));
+        this.setInvisible(nbt.getBoolean("Invisible", false));
+        this.fixed = nbt.getBoolean("Fixed", false);
     }
 
     @Override
@@ -393,13 +394,13 @@ extends AbstractDecorationEntity {
 
     @Override
     public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
-        return new EntitySpawnS2CPacket((Entity)this, this.facing.getId(), this.getAttachedBlockPos());
+        return new EntitySpawnS2CPacket((Entity)this, this.facing.getIndex(), this.getAttachedBlockPos());
     }
 
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        this.setFacing(Direction.byId(packet.getEntityData()));
+        this.setFacing(Direction.byIndex(packet.getEntityData()));
     }
 
     @Override

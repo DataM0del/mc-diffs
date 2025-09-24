@@ -3,8 +3,10 @@
  */
 package net.minecraft.block.enums;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.dynamic.Codecs;
 
 public enum StructureBlockMode implements StringIdentifiable
 {
@@ -13,6 +15,8 @@ public enum StructureBlockMode implements StringIdentifiable
     CORNER("corner"),
     DATA("data");
 
+    @Deprecated
+    public static final Codec<StructureBlockMode> CODEC;
     private final String name;
     private final Text text;
 
@@ -28,6 +32,10 @@ public enum StructureBlockMode implements StringIdentifiable
 
     public Text asText() {
         return this.text;
+    }
+
+    static {
+        CODEC = Codecs.enumByName(StructureBlockMode::valueOf);
     }
 }
 

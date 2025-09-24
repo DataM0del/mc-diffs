@@ -3,7 +3,6 @@
  */
 package net.minecraft.block.spawner;
 
-import com.mojang.logging.LogUtils;
 import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.block.spawner.MobSpawnerEntry;
@@ -13,32 +12,34 @@ import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.SpawnRestriction;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.TypeFilter;
-import net.minecraft.util.collection.DataPool;
-import net.minecraft.util.collection.Weighted;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public abstract class MobSpawnerLogic {
     public static final String SPAWN_DATA_KEY = "SpawnData";
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int field_30951 = 1;
+    private static final int field_57757 = 20;
+    private static final int DEFAULT_MIN_SPAWN_DELAY = 200;
+    private static final int DEFAULT_MAX_SPAWN_DELAY = 800;
+    private static final int DEFAULT_SPAWN_COUNT = 4;
+    private static final int DEFAULT_MAX_NEARBY_ENTITIES = 6;
+    private static final int DEFAULT_REQUIRED_PLAYER_RANGE = 16;
+    private static final int DEFAULT_SPAWN_RANGE = 4;
     private int spawnDelay = 20;
-    private DataPool<MobSpawnerEntry> spawnPotentials = DataPool.empty();
+    private Pool<MobSpawnerEntry> spawnPotentials = Pool.empty();
     @Nullable
     private MobSpawnerEntry spawnEntry;
     private double rotation;
@@ -68,8 +69,8 @@ public abstract class MobSpawnerLogic {
             double d = (double)pos.getX() + lv.nextDouble();
             double e = (double)pos.getY() + lv.nextDouble();
             double f = (double)pos.getZ() + lv.nextDouble();
-            world.addParticle(ParticleTypes.SMOKE, d, e, f, 0.0, 0.0, 0.0);
-            world.addParticle(ParticleTypes.FLAME, d, e, f, 0.0, 0.0, 0.0);
+            world.addParticleClient(ParticleTypes.SMOKE, d, e, f, 0.0, 0.0, 0.0);
+            world.addParticleClient(ParticleTypes.FLAME, d, e, f, 0.0, 0.0, 0.0);
             if (this.spawnDelay > 0) {
                 --this.spawnDelay;
             }
@@ -94,31 +95,26 @@ public abstract class MobSpawnerLogic {
         MobSpawnerEntry lv2 = this.getSpawnEntry(world, lv, pos);
         for (int i = 0; i < this.spawnCount; ++i) {
             MobSpawnerEntry.CustomSpawnRules lv6;
-            double f;
             NbtCompound lv3 = lv2.getNbt();
             Optional<EntityType<?>> optional = EntityType.fromNbt(lv3);
             if (optional.isEmpty()) {
                 this.updateSpawns(world, pos);
                 return;
             }
-            NbtList lv4 = lv3.getList("Pos", NbtElement.DOUBLE_TYPE);
-            int j = lv4.size();
-            double d = j >= 1 ? lv4.getDouble(0) : (double)pos.getX() + (lv.nextDouble() - lv.nextDouble()) * (double)this.spawnRange + 0.5;
-            double e = j >= 2 ? lv4.getDouble(1) : (double)(pos.getY() + lv.nextInt(3) - 1);
-            double d2 = f = j >= 3 ? lv4.getDouble(2) : (double)pos.getZ() + (lv.nextDouble() - lv.nextDouble()) * (double)this.spawnRange + 0.5;
-            if (!world.isSpaceEmpty(optional.get().getSpawnBox(d, e, f))) continue;
-            BlockPos lv5 = BlockPos.ofFloored(d, e, f);
+            Vec3d lv4 = lv3.get("Pos", Vec3d.CODEC).orElseGet(() -> new Vec3d((double)pos.getX() + (lv.nextDouble() - lv.nextDouble()) * (double)this.spawnRange + 0.5, pos.getY() + lv.nextInt(3) - 1, (double)pos.getZ() + (lv.nextDouble() - lv.nextDouble()) * (double)this.spawnRange + 0.5));
+            if (!world.isSpaceEmpty(optional.get().getSpawnBox(lv4.x, lv4.y, lv4.z))) continue;
+            BlockPos lv5 = BlockPos.ofFloored(lv4);
             if (!lv2.getCustomSpawnRules().isPresent() ? !SpawnRestriction.canSpawn(optional.get(), world, SpawnReason.SPAWNER, lv5, world.getRandom()) : !optional.get().getSpawnGroup().isPeaceful() && world.getDifficulty() == Difficulty.PEACEFUL || !(lv6 = lv2.getCustomSpawnRules().get()).canSpawn(lv5, world)) continue;
-            Entity lv7 = EntityType.loadEntityWithPassengers(lv3, world, SpawnReason.SPAWNER, entity -> {
-                entity.refreshPositionAndAngles(d, e, f, entity.getYaw(), entity.getPitch());
-                return entity;
+            Entity lv7 = EntityType.loadEntityWithPassengers(lv3, world, SpawnReason.SPAWNER, arg2 -> {
+                arg2.refreshPositionAndAngles(arg.x, arg.y, arg.z, arg2.getYaw(), arg2.getPitch());
+                return arg2;
             });
             if (lv7 == null) {
                 this.updateSpawns(world, pos);
                 return;
             }
-            int k = world.getEntitiesByType(TypeFilter.equals(lv7.getClass()), new Box(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1).expand(this.spawnRange), EntityPredicates.EXCEPT_SPECTATOR).size();
-            if (k >= this.maxNearbyEntities) {
+            int j = world.getEntitiesByType(TypeFilter.equals(lv7.getClass()), new Box(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1).expand(this.spawnRange), EntityPredicates.EXCEPT_SPECTATOR).size();
+            if (j >= this.maxNearbyEntities) {
                 this.updateSpawns(world, pos);
                 return;
             }
@@ -127,7 +123,7 @@ public abstract class MobSpawnerLogic {
                 boolean bl2;
                 MobEntity lv8 = (MobEntity)lv7;
                 if (lv2.getCustomSpawnRules().isEmpty() && !lv8.canSpawn(world, SpawnReason.SPAWNER) || !lv8.canSpawn(world)) continue;
-                boolean bl3 = bl2 = lv2.getNbt().getSize() == 1 && lv2.getNbt().contains("id", NbtElement.STRING_TYPE);
+                boolean bl3 = bl2 = lv2.getNbt().getSize() == 1 && lv2.getNbt().getString("id").isPresent();
                 if (bl2) {
                     ((MobEntity)lv7).initialize(world, world.getLocalDifficulty(lv7.getBlockPos()), SpawnReason.SPAWNER, null);
                 }
@@ -152,36 +148,20 @@ public abstract class MobSpawnerLogic {
     private void updateSpawns(World world, BlockPos pos) {
         Random lv = world.random;
         this.spawnDelay = this.maxSpawnDelay <= this.minSpawnDelay ? this.minSpawnDelay : this.minSpawnDelay + lv.nextInt(this.maxSpawnDelay - this.minSpawnDelay);
-        this.spawnPotentials.getOrEmpty(lv).ifPresent(spawnPotential -> this.setSpawnEntry(world, pos, (MobSpawnerEntry)spawnPotential.data()));
+        this.spawnPotentials.getOrEmpty(lv).ifPresent(spawnPotential -> this.setSpawnEntry(world, pos, (MobSpawnerEntry)spawnPotential));
         this.sendStatus(world, pos, 1);
     }
 
     public void readNbt(@Nullable World world, BlockPos pos, NbtCompound nbt) {
-        boolean bl2;
-        this.spawnDelay = nbt.getShort("Delay");
-        boolean bl = nbt.contains(SPAWN_DATA_KEY, NbtElement.COMPOUND_TYPE);
-        if (bl) {
-            MobSpawnerEntry lv = MobSpawnerEntry.CODEC.parse(NbtOps.INSTANCE, nbt.getCompound(SPAWN_DATA_KEY)).resultOrPartial(string -> LOGGER.warn("Invalid SpawnData: {}", string)).orElseGet(MobSpawnerEntry::new);
-            this.setSpawnEntry(world, pos, lv);
-        }
-        if (bl2 = nbt.contains("SpawnPotentials", NbtElement.LIST_TYPE)) {
-            NbtList lv2 = nbt.getList("SpawnPotentials", NbtElement.COMPOUND_TYPE);
-            this.spawnPotentials = MobSpawnerEntry.DATA_POOL_CODEC.parse(NbtOps.INSTANCE, lv2).resultOrPartial(error -> LOGGER.warn("Invalid SpawnPotentials list: {}", error)).orElseGet(DataPool::empty);
-        } else {
-            this.spawnPotentials = DataPool.of(this.spawnEntry != null ? this.spawnEntry : new MobSpawnerEntry());
-        }
-        if (nbt.contains("MinSpawnDelay", NbtElement.NUMBER_TYPE)) {
-            this.minSpawnDelay = nbt.getShort("MinSpawnDelay");
-            this.maxSpawnDelay = nbt.getShort("MaxSpawnDelay");
-            this.spawnCount = nbt.getShort("SpawnCount");
-        }
-        if (nbt.contains("MaxNearbyEntities", NbtElement.NUMBER_TYPE)) {
-            this.maxNearbyEntities = nbt.getShort("MaxNearbyEntities");
-            this.requiredPlayerRange = nbt.getShort("RequiredPlayerRange");
-        }
-        if (nbt.contains("SpawnRange", NbtElement.NUMBER_TYPE)) {
-            this.spawnRange = nbt.getShort("SpawnRange");
-        }
+        this.spawnDelay = nbt.getShort("Delay", (short)20);
+        nbt.get(SPAWN_DATA_KEY, MobSpawnerEntry.CODEC).ifPresent(arg3 -> this.setSpawnEntry(world, pos, (MobSpawnerEntry)arg3));
+        this.spawnPotentials = nbt.get("SpawnPotentials", MobSpawnerEntry.DATA_POOL_CODEC).orElseGet(() -> Pool.of(this.spawnEntry != null ? this.spawnEntry : new MobSpawnerEntry()));
+        this.minSpawnDelay = nbt.getInt("MinSpawnDelay", 200);
+        this.maxSpawnDelay = nbt.getInt("MaxSpawnDelay", 800);
+        this.spawnCount = nbt.getInt("SpawnCount", 4);
+        this.maxNearbyEntities = nbt.getInt("MaxNearbyEntities", 6);
+        this.requiredPlayerRange = nbt.getInt("RequiredPlayerRange", 16);
+        this.spawnRange = nbt.getInt("SpawnRange", 4);
         this.renderedEntity = null;
     }
 
@@ -193,10 +173,8 @@ public abstract class MobSpawnerLogic {
         nbt.putShort("MaxNearbyEntities", (short)this.maxNearbyEntities);
         nbt.putShort("RequiredPlayerRange", (short)this.requiredPlayerRange);
         nbt.putShort("SpawnRange", (short)this.spawnRange);
-        if (this.spawnEntry != null) {
-            nbt.put(SPAWN_DATA_KEY, MobSpawnerEntry.CODEC.encodeStart(NbtOps.INSTANCE, this.spawnEntry).getOrThrow(string -> new IllegalStateException("Invalid SpawnData: " + string)));
-        }
-        nbt.put("SpawnPotentials", MobSpawnerEntry.DATA_POOL_CODEC.encodeStart(NbtOps.INSTANCE, this.spawnPotentials).getOrThrow());
+        nbt.putNullable(SPAWN_DATA_KEY, MobSpawnerEntry.CODEC, this.spawnEntry);
+        nbt.put("SpawnPotentials", MobSpawnerEntry.DATA_POOL_CODEC, this.spawnPotentials);
         return nbt;
     }
 
@@ -204,7 +182,7 @@ public abstract class MobSpawnerLogic {
     public Entity getRenderedEntity(World world, BlockPos pos) {
         if (this.renderedEntity == null) {
             NbtCompound lv = this.getSpawnEntry(world, world.getRandom(), pos).getNbt();
-            if (!lv.contains("id", NbtElement.STRING_TYPE)) {
+            if (lv.getString("id").isEmpty()) {
                 return null;
             }
             this.renderedEntity = EntityType.loadEntityWithPassengers(lv, world, SpawnReason.SPAWNER, Function.identity());
@@ -233,7 +211,7 @@ public abstract class MobSpawnerLogic {
         if (this.spawnEntry != null) {
             return this.spawnEntry;
         }
-        this.setSpawnEntry(world, pos, this.spawnPotentials.getOrEmpty(random).map(Weighted.Present::data).orElseGet(MobSpawnerEntry::new));
+        this.setSpawnEntry(world, pos, this.spawnPotentials.getOrEmpty(random).orElseGet(MobSpawnerEntry::new));
         return this.spawnEntry;
     }
 

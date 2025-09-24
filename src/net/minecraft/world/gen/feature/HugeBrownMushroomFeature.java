@@ -32,7 +32,6 @@ extends HugeMushroomFeature {
                 boolean bl7 = bl6 = bl3 || bl4;
                 if (bl5 && bl6) continue;
                 mutable.set(start, k, y, l);
-                if (world.getBlockState(mutable).isOpaqueFullCube()) continue;
                 boolean bl72 = bl || bl6 && k == 1 - j;
                 boolean bl8 = bl2 || bl6 && k == j - 1;
                 boolean bl9 = bl3 || bl5 && l == 1 - j;
@@ -41,7 +40,7 @@ extends HugeMushroomFeature {
                 if (lv.contains(MushroomBlock.WEST) && lv.contains(MushroomBlock.EAST) && lv.contains(MushroomBlock.NORTH) && lv.contains(MushroomBlock.SOUTH)) {
                     lv = (BlockState)((BlockState)((BlockState)((BlockState)lv.with(MushroomBlock.WEST, bl72)).with(MushroomBlock.EAST, bl8)).with(MushroomBlock.NORTH, bl9)).with(MushroomBlock.SOUTH, bl10);
                 }
-                this.setBlockState(world, mutable, lv);
+                this.generateStem(world, mutable, lv);
             }
         }
     }

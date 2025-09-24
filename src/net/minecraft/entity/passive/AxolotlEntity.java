@@ -6,10 +6,13 @@ package net.minecraft.entity.passive;
 import com.google.common.collect.ImmutableList;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
+import io.netty.buffer.ByteBuf;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.IntFunction;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Bucketable;
@@ -19,7 +22,6 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
 import net.minecraft.entity.ai.brain.Brain;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.brain.sensor.Sensor;
@@ -45,6 +47,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.network.DebugInfoSender;
@@ -71,8 +75,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class AxolotlEntity
 extends AnimalEntity
-implements VariantHolder<Variant>,
-Bucketable {
+implements Bucketable {
     public static final int PLAY_DEAD_TICKS = 200;
     private static final int field_52482 = 10;
     protected static final ImmutableList<? extends SensorType<? extends Sensor<? super AxolotlEntity>>> SENSORS = ImmutableList.of(SensorType.NEAREST_LIVING_ENTITIES, SensorType.NEAREST_ADULT, SensorType.HURT_BY, SensorType.AXOLOTL_ATTACKABLES, SensorType.AXOLOTL_TEMPTATIONS);
@@ -86,6 +89,7 @@ Bucketable {
     public static final String VARIANT_KEY = "Variant";
     private static final int HYDRATION_BY_POTION = 1800;
     private static final int MAX_REGENERATION_BUFF_DURATION = 2400;
+    private static final boolean DEFAULT_FROM_BUCKET = false;
     public final InterpolatedFlipFlop playingDeadFf = new InterpolatedFlipFlop(10, MathHelper::easeInOutSine);
     public final InterpolatedFlipFlop inWaterFf = new InterpolatedFlipFlop(10, MathHelper::easeInOutSine);
     public final InterpolatedFlipFlop onGroundFf = new InterpolatedFlipFlop(10, MathHelper::easeInOutSine);
@@ -115,15 +119,15 @@ Bucketable {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt(VARIANT_KEY, this.getVariant().getId());
+        nbt.put(VARIANT_KEY, Variant.INDEX_CODEC, this.getVariant());
         nbt.putBoolean("FromBucket", this.isFromBucket());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setVariant(Variant.byId(nbt.getInt(VARIANT_KEY)));
-        this.setFromBucket(nbt.getBoolean("FromBucket"));
+        this.setVariant(nbt.get(VARIANT_KEY, Variant.INDEX_CODEC).orElse(Variant.DEFAULT));
+        this.setFromBucket(nbt.getBoolean("FromBucket", false));
     }
 
     @Override
@@ -157,10 +161,12 @@ Bucketable {
 
     @Override
     public void baseTick() {
+        World world;
         int i = this.getAir();
         super.baseTick();
-        if (!this.isAiDisabled()) {
-            this.tickAir(i);
+        if (!this.isAiDisabled() && (world = this.getWorld()) instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            this.tickAir(lv, i);
         }
         if (this.getWorld().isClient()) {
             this.tickClient();
@@ -168,20 +174,20 @@ Bucketable {
     }
 
     private void tickClient() {
-        State lv = this.isPlayingDead() ? State.PLAYING_DEAD : (this.isInsideWaterOrBubbleColumn() ? State.IN_WATER : (this.isOnGround() ? State.ON_GROUND : State.IN_AIR));
+        State lv = this.isPlayingDead() ? State.PLAYING_DEAD : (this.isTouchingWater() ? State.IN_WATER : (this.isOnGround() ? State.ON_GROUND : State.IN_AIR));
         this.playingDeadFf.tick(lv == State.PLAYING_DEAD);
         this.inWaterFf.tick(lv == State.IN_WATER);
         this.onGroundFf.tick(lv == State.ON_GROUND);
-        boolean bl = this.limbAnimator.isLimbMoving() || this.getPitch() != this.prevPitch || this.getYaw() != this.prevYaw;
+        boolean bl = this.limbAnimator.isLimbMoving() || this.getPitch() != this.lastPitch || this.getYaw() != this.lastYaw;
         this.isMovingFf.tick(bl);
     }
 
-    protected void tickAir(int air) {
-        if (this.isAlive() && !this.isWet()) {
+    protected void tickAir(ServerWorld world, int air) {
+        if (this.isAlive() && !this.isTouchingWaterOrRain()) {
             this.setAir(air - 1);
             if (this.getAir() == -20) {
                 this.setAir(0);
-                this.serverDamage(this.getDamageSources().dryOut(), 2.0f);
+                this.damage(world, this.getDamageSources().dryOut(), 2.0f);
             }
         } else {
             this.setAir(this.getMaxAir());
@@ -198,14 +204,36 @@ Bucketable {
         return 6000;
     }
 
-    @Override
     public Variant getVariant() {
-        return Variant.byId(this.dataTracker.get(VARIANT));
+        return Variant.byIndex(this.dataTracker.get(VARIANT));
+    }
+
+    private void setVariant(Variant variant) {
+        this.dataTracker.set(VARIANT, variant.getIndex());
     }
 
     @Override
-    public void setVariant(Variant variant) {
-        this.dataTracker.set(VARIANT, variant.getId());
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.AXOLOTL_VARIANT) {
+            return AxolotlEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.AXOLOTL_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.AXOLOTL_VARIANT) {
+            this.setVariant(AxolotlEntity.castComponentValue(DataComponentTypes.AXOLOTL_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     private static boolean shouldBabyBeDifferent(Random random) {
@@ -318,8 +346,8 @@ Bucketable {
     @Override
     public void copyDataToStack(ItemStack stack) {
         Bucketable.copyDataToStack(this, stack);
+        stack.copy(DataComponentTypes.AXOLOTL_VARIANT, this);
         NbtComponent.set(DataComponentTypes.BUCKET_ENTITY_DATA, stack, nbt -> {
-            nbt.putInt(VARIANT_KEY, this.getVariant().getId());
             nbt.putInt("Age", this.getBreedingAge());
             Brain<AxolotlEntity> lv = this.getBrain();
             if (lv.hasMemoryModule(MemoryModuleType.HAS_HUNTING_COOLDOWN)) {
@@ -331,13 +359,8 @@ Bucketable {
     @Override
     public void copyDataFromNbt(NbtCompound nbt) {
         Bucketable.copyDataFromNbt(this, nbt);
-        this.setVariant(Variant.byId(nbt.getInt(VARIANT_KEY)));
-        if (nbt.contains("Age")) {
-            this.setBreedingAge(nbt.getInt("Age"));
-        }
-        if (nbt.contains("HuntingCooldown")) {
-            this.getBrain().remember(MemoryModuleType.HAS_HUNTING_COOLDOWN, true, nbt.getLong("HuntingCooldown"));
-        }
+        this.setBreedingAge(nbt.getInt("Age", 0));
+        nbt.getLong("HuntingCooldown").ifPresentOrElse(huntingCooldown -> this.getBrain().remember(MemoryModuleType.HAS_HUNTING_COOLDOWN, true, nbt.getLong("HuntingCooldown", 0L)), () -> this.getBrain().remember(MemoryModuleType.HAS_HUNTING_COOLDOWN, Optional.empty()));
     }
 
     @Override
@@ -430,7 +453,7 @@ Bucketable {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement() && this.isTouchingWater()) {
+        if (this.isTouchingWater()) {
             this.updateVelocity(this.getMovementSpeed(), movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));
@@ -461,11 +484,6 @@ Bucketable {
 
     public static boolean canSpawn(EntityType<? extends LivingEntity> type, ServerWorldAccess world, SpawnReason reason, BlockPos pos, Random random) {
         return world.getBlockState(pos.down()).isIn(BlockTags.AXOLOTLS_SPAWNABLE_ON);
-    }
-
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
     }
 
     static class AxolotlMoveControl
@@ -507,33 +525,37 @@ Bucketable {
         CYAN(3, "cyan", true),
         BLUE(4, "blue", false);
 
-        private static final IntFunction<Variant> BY_ID;
+        public static final Variant DEFAULT;
+        private static final IntFunction<Variant> INDEX_MAPPER;
+        public static final PacketCodec<ByteBuf, Variant> PACKET_CODEC;
         public static final Codec<Variant> CODEC;
-        private final int id;
-        private final String name;
+        @Deprecated
+        public static final Codec<Variant> INDEX_CODEC;
+        private final int index;
+        private final String id;
         private final boolean natural;
 
-        private Variant(int id, String name, boolean natural) {
+        private Variant(int index, String id, boolean natural) {
+            this.index = index;
             this.id = id;
-            this.name = name;
             this.natural = natural;
         }
 
-        public int getId() {
-            return this.id;
+        public int getIndex() {
+            return this.index;
         }
 
-        public String getName() {
-            return this.name;
+        public String getId() {
+            return this.id;
         }
 
         @Override
         public String asString() {
-            return this.name;
+            return this.id;
         }
 
-        public static Variant byId(int id) {
-            return BY_ID.apply(id);
+        public static Variant byIndex(int index) {
+            return INDEX_MAPPER.apply(index);
         }
 
         public static Variant getRandomNatural(Random random) {
@@ -550,8 +572,11 @@ Bucketable {
         }
 
         static {
-            BY_ID = ValueLists.createIdToValueFunction(Variant::getId, Variant.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            DEFAULT = LUCY;
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(Variant::getIndex, Variant.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, Variant::getIndex);
             CODEC = StringIdentifiable.createCodec(Variant::values);
+            INDEX_CODEC = Codec.INT.xmap(INDEX_MAPPER::apply, Variant::getIndex);
         }
     }
 

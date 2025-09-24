@@ -72,7 +72,7 @@ extends AbstractTextWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         MultilineText lv = this.cacheKeyToText.map(this.getCacheKey());
         int k = this.getX();
         int l = this.getY();

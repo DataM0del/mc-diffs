@@ -11,6 +11,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.passive.TadpoleEntity;
@@ -36,7 +37,7 @@ extends Block {
     private static final int MAX_TADPOLES = 5;
     private static final int MIN_HATCH_TIME = 3600;
     private static final int MAX_HATCH_TIME = 12000;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 1.5, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 1.5);
     private static int minHatchTime = 3600;
     private static int maxHatchTime = 12000;
 
@@ -85,7 +86,7 @@ extends Block {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (entity.getType().equals(EntityType.FALLING_BLOCK)) {
             this.breakWithoutDrop(world, pos);
         }

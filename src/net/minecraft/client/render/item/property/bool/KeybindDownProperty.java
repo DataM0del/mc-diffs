@@ -18,8 +18,8 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -32,7 +32,7 @@ public record KeybindDownProperty(KeyBinding keybind) implements BooleanProperty
     public static final MapCodec<KeybindDownProperty> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)KEY_BINDING_CODEC.fieldOf("keybind")).forGetter(KeybindDownProperty::keybind)).apply((Applicative<KeybindDownProperty, ?>)instance, KeybindDownProperty::new));
 
     @Override
-    public boolean getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ModelTransformationMode modelTransformationMode) {
+    public boolean test(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity entity, int seed, ItemDisplayContext displayContext) {
         return this.keybind.isPressed();
     }
 

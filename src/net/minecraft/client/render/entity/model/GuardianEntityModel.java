@@ -72,10 +72,10 @@ extends EntityModel<GuardianEntityRenderState> {
             float l = (float)Math.PI * SPIKE_ROLLS[i];
             lv3.addChild(GuardianEntityModel.getSpikeName(i), lv4, ModelTransform.of(f, g, h, j, k, l));
         }
-        lv3.addChild(EYE, ModelPartBuilder.create().uv(8, 0).cuboid(-1.0f, 15.0f, 0.0f, 2.0f, 2.0f, 1.0f), ModelTransform.pivot(0.0f, 0.0f, -8.25f));
+        lv3.addChild(EYE, ModelPartBuilder.create().uv(8, 0).cuboid(-1.0f, 15.0f, 0.0f, 2.0f, 2.0f, 1.0f), ModelTransform.origin(0.0f, 0.0f, -8.25f));
         ModelPartData lv5 = lv3.addChild(TAIL0, ModelPartBuilder.create().uv(40, 0).cuboid(-2.0f, 14.0f, 7.0f, 4.0f, 4.0f, 8.0f), ModelTransform.NONE);
-        ModelPartData lv6 = lv5.addChild(TAIL1, ModelPartBuilder.create().uv(0, 54).cuboid(0.0f, 14.0f, 0.0f, 3.0f, 3.0f, 7.0f), ModelTransform.pivot(-1.5f, 0.5f, 14.0f));
-        lv6.addChild(TAIL2, ModelPartBuilder.create().uv(41, 32).cuboid(0.0f, 14.0f, 0.0f, 2.0f, 2.0f, 6.0f).uv(25, 19).cuboid(1.0f, 10.5f, 3.0f, 1.0f, 9.0f, 9.0f), ModelTransform.pivot(0.5f, 0.5f, 6.0f));
+        ModelPartData lv6 = lv5.addChild(TAIL1, ModelPartBuilder.create().uv(0, 54).cuboid(0.0f, 14.0f, 0.0f, 3.0f, 3.0f, 7.0f), ModelTransform.origin(-1.5f, 0.5f, 14.0f));
+        lv6.addChild(TAIL2, ModelPartBuilder.create().uv(41, 32).cuboid(0.0f, 14.0f, 0.0f, 2.0f, 2.0f, 6.0f).uv(25, 19).cuboid(1.0f, 10.5f, 3.0f, 1.0f, 9.0f, 9.0f), ModelTransform.origin(0.5f, 0.5f, 6.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -86,18 +86,18 @@ extends EntityModel<GuardianEntityRenderState> {
     @Override
     public void setAngles(GuardianEntityRenderState arg) {
         super.setAngles(arg);
-        this.head.yaw = arg.yawDegrees * ((float)Math.PI / 180);
+        this.head.yaw = arg.relativeHeadYaw * ((float)Math.PI / 180);
         this.head.pitch = arg.pitch * ((float)Math.PI / 180);
         float f = (1.0f - arg.spikesExtension) * 0.55f;
         this.updateSpikeExtensions(arg.age, f);
         if (arg.lookAtPos != null && arg.rotationVec != null) {
             double d = arg.lookAtPos.y - arg.cameraPosVec.y;
-            this.eye.pivotY = d > 0.0 ? 0.0f : 1.0f;
+            this.eye.originY = d > 0.0 ? 0.0f : 1.0f;
             Vec3d lv = arg.rotationVec;
             lv = new Vec3d(lv.x, 0.0, lv.z);
             Vec3d lv2 = new Vec3d(arg.cameraPosVec.x - arg.lookAtPos.x, 0.0, arg.cameraPosVec.z - arg.lookAtPos.z).normalize().rotateY(1.5707964f);
             double e = lv.dotProduct(lv2);
-            this.eye.pivotX = MathHelper.sqrt((float)Math.abs(e)) * 2.0f * (float)Math.signum(e);
+            this.eye.originX = MathHelper.sqrt((float)Math.abs(e)) * 2.0f * (float)Math.signum(e);
         }
         this.eye.visible = true;
         float g = arg.tailAngle;
@@ -108,9 +108,9 @@ extends EntityModel<GuardianEntityRenderState> {
 
     private void updateSpikeExtensions(float animationProgress, float extension) {
         for (int i = 0; i < 12; ++i) {
-            this.spikes[i].pivotX = GuardianEntityModel.getSpikePivotX(i, animationProgress, extension);
-            this.spikes[i].pivotY = GuardianEntityModel.getSpikePivotY(i, animationProgress, extension);
-            this.spikes[i].pivotZ = GuardianEntityModel.getSpikePivotZ(i, animationProgress, extension);
+            this.spikes[i].originX = GuardianEntityModel.getSpikePivotX(i, animationProgress, extension);
+            this.spikes[i].originY = GuardianEntityModel.getSpikePivotY(i, animationProgress, extension);
+            this.spikes[i].originZ = GuardianEntityModel.getSpikePivotZ(i, animationProgress, extension);
         }
     }
 

@@ -38,8 +38,8 @@ extends BipedEntityModel<PlayerEntityRenderState> {
         lv2.addChild("left_leg");
         lv2.addChild("right_leg");
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(24, 0).cuboid(-3.0f, -6.0f, -1.0f, 6.0f, 6.0f, 1.0f, new Dilation(1.0f));
-        lv3.addChild(EntityModelPartNames.LEFT_EAR, lv4, ModelTransform.pivot(-6.0f, -6.0f, 0.0f));
-        lv3.addChild(EntityModelPartNames.RIGHT_EAR, lv4, ModelTransform.pivot(6.0f, -6.0f, 0.0f));
+        lv3.addChild(EntityModelPartNames.LEFT_EAR, lv4, ModelTransform.origin(-6.0f, -6.0f, 0.0f));
+        lv3.addChild(EntityModelPartNames.RIGHT_EAR, lv4, ModelTransform.origin(6.0f, -6.0f, 0.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 }

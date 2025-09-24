@@ -3,40 +3,63 @@
  */
 package net.minecraft.nbt;
 
-import java.util.AbstractList;
+import java.util.Iterator;
+import java.util.NoSuchElementException;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import net.minecraft.nbt.NbtByteArray;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtIntArray;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtLongArray;
 
-public abstract class AbstractNbtList<T extends NbtElement>
-extends AbstractList<T>
-implements NbtElement {
-    @Override
-    public abstract T set(int var1, T var2);
+public sealed interface AbstractNbtList
+extends Iterable<NbtElement>,
+NbtElement
+permits NbtList, NbtByteArray, NbtIntArray, NbtLongArray {
+    public void clear();
 
-    @Override
-    public abstract void add(int var1, T var2);
+    public boolean setElement(int var1, NbtElement var2);
 
-    @Override
-    public abstract T remove(int var1);
+    public boolean addElement(int var1, NbtElement var2);
 
-    public abstract boolean setElement(int var1, NbtElement var2);
+    public NbtElement remove(int var1);
 
-    public abstract boolean addElement(int var1, NbtElement var2);
+    public NbtElement get(int var1);
 
-    public abstract byte getHeldType();
+    public int size();
 
-    @Override
-    public /* synthetic */ Object remove(int index) {
-        return this.remove(index);
+    default public boolean isEmpty() {
+        return this.size() == 0;
     }
 
     @Override
-    public /* synthetic */ void add(int index, Object value) {
-        this.add(index, (T)((NbtElement)value));
+    default public Iterator<NbtElement> iterator() {
+        return new Iterator<NbtElement>(){
+            private int current;
+
+            @Override
+            public boolean hasNext() {
+                return this.current < AbstractNbtList.this.size();
+            }
+
+            @Override
+            public NbtElement next() {
+                if (!this.hasNext()) {
+                    throw new NoSuchElementException();
+                }
+                return AbstractNbtList.this.get(this.current++);
+            }
+
+            @Override
+            public /* synthetic */ Object next() {
+                return this.next();
+            }
+        };
     }
 
-    @Override
-    public /* synthetic */ Object set(int index, Object value) {
-        return this.set(index, (T)((NbtElement)value));
+    default public Stream<NbtElement> stream() {
+        return StreamSupport.stream(this.spliterator(), false);
     }
 }
 

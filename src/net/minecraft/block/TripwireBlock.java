@@ -16,6 +16,7 @@ import net.minecraft.block.HorizontalConnectingBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.TripwireHookBlock;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.Items;
@@ -47,8 +48,8 @@ extends Block {
     public static final BooleanProperty SOUTH = ConnectingBlock.SOUTH;
     public static final BooleanProperty WEST = ConnectingBlock.WEST;
     private static final Map<Direction, BooleanProperty> FACING_PROPERTIES = HorizontalConnectingBlock.FACING_PROPERTIES;
-    protected static final VoxelShape ATTACHED_SHAPE = Block.createCuboidShape(0.0, 1.0, 0.0, 16.0, 2.5, 16.0);
-    protected static final VoxelShape DETACHED_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
+    private static final VoxelShape ATTACHED_SHAPE = Block.createColumnShape(16.0, 1.0, 2.5);
+    private static final VoxelShape UNATTACHED_SHAPE = Block.createColumnShape(16.0, 0.0, 8.0);
     private static final int SCHEDULED_TICK_DELAY = 10;
     private final Block hookBlock;
 
@@ -64,7 +65,7 @@ extends Block {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return state.get(ATTACHED) != false ? ATTACHED_SHAPE : DETACHED_SHAPE;
+        return state.get(ATTACHED) != false ? ATTACHED_SHAPE : UNATTACHED_SHAPE;
     }
 
     @Override
@@ -91,17 +92,16 @@ extends Block {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (moved || state.isOf(newState.getBlock())) {
-            return;
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        if (!moved) {
+            this.update(world, pos, (BlockState)state.with(POWERED, true));
         }
-        this.update(world, pos, (BlockState)state.with(POWERED, true));
     }
 
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
         if (!world.isClient && !player.getMainHandStack().isEmpty() && player.getMainHandStack().isOf(Items.SHEARS)) {
-            world.setBlockState(pos, (BlockState)state.with(DISARMED, true), Block.NO_REDRAW);
+            world.setBlockState(pos, (BlockState)state.with(DISARMED, true), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
             world.emitGameEvent((Entity)player, GameEvent.SHEAR, pos);
         }
         return super.onBreak(world, pos, state, player);
@@ -123,12 +123,12 @@ extends Block {
     }
 
     @Override
-    protected VoxelShape getInsideCollisionShape(BlockState state, World world, BlockPos pos) {
+    protected VoxelShape getInsideCollisionShape(BlockState state, BlockView world, BlockPos pos, Entity entity) {
         return state.getOutlineShape(world, pos);
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (world.isClient) {
             return;
         }

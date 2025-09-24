@@ -16,10 +16,12 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import java.lang.runtime.SwitchBootstraps;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import net.minecraft.command.BlockDataObject;
@@ -33,6 +35,8 @@ import net.minecraft.nbt.AbstractNbtList;
 import net.minecraft.nbt.AbstractNbtNumber;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtEnd;
+import net.minecraft.nbt.NbtPrimitive;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
@@ -84,9 +88,34 @@ public class DataCommand {
         dispatcher.register(literalArgumentBuilder);
     }
 
+    /*
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     private static String asString(NbtElement nbt) throws CommandSyntaxException {
-        if (nbt.getNbtType().isImmutable()) {
-            return nbt.asString();
+        NbtElement nbtElement = nbt;
+        Objects.requireNonNull(nbtElement);
+        NbtElement nbtElement2 = nbtElement;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{NbtString.class, NbtPrimitive.class}, (Object)nbtElement2, n)) {
+            case 0: {
+                String string;
+                NbtString nbtString = (NbtString)nbtElement2;
+                try {
+                    String string2;
+                    String string22;
+                    string = string22 = (string2 = nbtString.value());
+                    return string;
+                } catch (Throwable throwable) {
+                    throw new MatchException(throwable.toString(), throwable);
+                }
+            }
+            case 1: {
+                NbtPrimitive lv = (NbtPrimitive)nbtElement2;
+                String string = lv.toString();
+                return string;
+            }
         }
         throw MODIFY_EXPECTED_VALUE_EXCEPTION.create(nbt);
     }
@@ -187,22 +216,45 @@ public class DataCommand {
         return lv;
     }
 
+    /*
+     * Loose catch block
+     */
     private static int executeGet(ServerCommandSource source, DataCommandObject object, NbtPathArgumentType.NbtPath path) throws CommandSyntaxException {
-        int i;
-        NbtElement lv = DataCommand.getNbt(path, object);
-        if (lv instanceof AbstractNbtNumber) {
-            i = MathHelper.floor(((AbstractNbtNumber)lv).doubleValue());
-        } else if (lv instanceof AbstractNbtList) {
-            i = ((AbstractNbtList)lv).size();
-        } else if (lv instanceof NbtCompound) {
-            i = ((NbtCompound)lv).getSize();
-        } else if (lv instanceof NbtString) {
-            i = lv.asString().length();
-        } else {
-            throw GET_UNKNOWN_EXCEPTION.create(path.toString());
-        }
+        NbtElement lv;
+        NbtElement nbtElement = lv = DataCommand.getNbt(path, object);
+        Objects.requireNonNull(nbtElement);
+        NbtElement nbtElement2 = nbtElement;
+        int n = 0;
+        int i = switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{AbstractNbtNumber.class, AbstractNbtList.class, NbtCompound.class, NbtString.class, NbtEnd.class}, (Object)nbtElement2, n)) {
+            default -> throw new MatchException(null, null);
+            case 0 -> {
+                AbstractNbtNumber lv2 = (AbstractNbtNumber)nbtElement2;
+                yield MathHelper.floor(lv2.doubleValue());
+            }
+            case 1 -> {
+                AbstractNbtList lv3 = (AbstractNbtList)nbtElement2;
+                yield lv3.size();
+            }
+            case 2 -> {
+                NbtCompound lv4 = (NbtCompound)nbtElement2;
+                yield lv4.getSize();
+            }
+            case 3 -> {
+                String var12_11;
+                NbtString var10_10 = (NbtString)nbtElement2;
+                String string = var12_11 = var10_10.value();
+                yield string.length();
+            }
+            case 4 -> {
+                NbtEnd lv5 = (NbtEnd)nbtElement2;
+                throw GET_UNKNOWN_EXCEPTION.create(path.toString());
+            }
+        };
         source.sendFeedback(() -> object.feedbackQuery(lv), false);
         return i;
+        catch (Throwable throwable) {
+            throw new MatchException(throwable.toString(), throwable);
+        }
     }
 
     private static int executeGet(ServerCommandSource source, DataCommandObject object, NbtPathArgumentType.NbtPath path, double scale) throws CommandSyntaxException {

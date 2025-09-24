@@ -14,6 +14,7 @@ import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.render.item.property.bool.BrokenProperty;
 import net.minecraft.client.render.item.property.bool.BundleHasSelectedItemProperty;
 import net.minecraft.client.render.item.property.bool.CarriedProperty;
+import net.minecraft.client.render.item.property.bool.ComponentBooleanProperty;
 import net.minecraft.client.render.item.property.bool.CustomModelDataFlagProperty;
 import net.minecraft.client.render.item.property.bool.DamagedProperty;
 import net.minecraft.client.render.item.property.bool.ExtendedViewProperty;
@@ -44,6 +45,7 @@ public class BooleanProperties {
         ID_MAPPER.put(Identifier.ofVanilla("extended_view"), ExtendedViewProperty.CODEC);
         ID_MAPPER.put(Identifier.ofVanilla("keybind_down"), KeybindDownProperty.CODEC);
         ID_MAPPER.put(Identifier.ofVanilla("view_entity"), ViewEntityProperty.CODEC);
+        ID_MAPPER.put(Identifier.ofVanilla("component"), ComponentBooleanProperty.CODEC);
     }
 }
 

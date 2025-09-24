@@ -12,19 +12,13 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 
 @Environment(value=EnvType.CLIENT)
-public class WindowSettings {
-    public final int width;
-    public final int height;
-    public final OptionalInt fullscreenWidth;
-    public final OptionalInt fullscreenHeight;
-    public final boolean fullscreen;
+public record WindowSettings(int width, int height, OptionalInt fullscreenWidth, OptionalInt fullscreenHeight, boolean fullscreen) {
+    public WindowSettings withDimensions(int width, int height) {
+        return new WindowSettings(width, height, this.fullscreenWidth, this.fullscreenHeight, this.fullscreen);
+    }
 
-    public WindowSettings(int width, int height, OptionalInt fullscreenWidth, OptionalInt fullscreenHeight, boolean fullscreen) {
-        this.width = width;
-        this.height = height;
-        this.fullscreenWidth = fullscreenWidth;
-        this.fullscreenHeight = fullscreenHeight;
-        this.fullscreen = fullscreen;
+    public WindowSettings withFullscreen(boolean fullscreen) {
+        return new WindowSettings(this.width, this.height, this.fullscreenWidth, this.fullscreenHeight, fullscreen);
     }
 }
 

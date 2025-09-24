@@ -10,6 +10,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.ai.pathing.NavigationType;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
@@ -31,9 +32,12 @@ extends Block {
     public static final MapCodec<CactusBlock> CODEC = CactusBlock.createCodec(CactusBlock::new);
     public static final IntProperty AGE = Properties.AGE_15;
     public static final int MAX_AGE = 15;
-    protected static final int field_31045 = 1;
-    protected static final VoxelShape COLLISION_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 15.0, 15.0);
-    protected static final VoxelShape OUTLINE_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    private static final VoxelShape OUTLINE_SHAPE = Block.createColumnShape(14.0, 0.0, 16.0);
+    private static final VoxelShape COLLISION_SHAPE = Block.createColumnShape(14.0, 0.0, 15.0);
+    private static final int TALL_THRESHOLD = 3;
+    private static final int FLOWER_GROWTH_AGE = 8;
+    private static final double FLOWER_CHANCE_WHEN_SHORT = 0.1;
+    private static final double FLOWER_CHANCE_WHEN_TALL = 0.25;
 
     public MapCodec<CactusBlock> getCodec() {
         return CODEC;
@@ -58,20 +62,25 @@ extends Block {
             return;
         }
         int i = 1;
+        int j = state.get(AGE);
         while (world.getBlockState(pos.down(i)).isOf(this)) {
-            ++i;
-        }
-        if (i >= 3) {
+            if (++i != 3 || j != 15) continue;
             return;
         }
-        int j = state.get(AGE);
-        if (j == 15) {
+        if (j == 8 && this.canPlaceAt(this.getDefaultState(), world, pos.up())) {
+            double d;
+            double d2 = d = i >= 3 ? 0.25 : 0.1;
+            if (random.nextDouble() <= d) {
+                world.setBlockState(lv, Blocks.CACTUS_FLOWER.getDefaultState());
+            }
+        } else if (j == 15 && i < 3) {
             world.setBlockState(lv, this.getDefaultState());
             BlockState lv2 = (BlockState)state.with(AGE, 0);
-            world.setBlockState(pos, lv2, Block.NO_REDRAW);
+            world.setBlockState(pos, lv2, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
             world.updateNeighbor(lv2, lv, this, null, false);
-        } else {
-            world.setBlockState(pos, (BlockState)state.with(AGE, j + 1), Block.NO_REDRAW);
+        }
+        if (j < 15) {
+            world.setBlockState(pos, (BlockState)state.with(AGE, j + 1), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         }
     }
 
@@ -105,7 +114,7 @@ extends Block {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         entity.serverDamage(world.getDamageSources().cactus(), 1.0f);
     }
 

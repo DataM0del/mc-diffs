@@ -29,6 +29,7 @@ public class OverworldBiomeCreator {
     protected static final int DEFAULT_WATER_COLOR = 4159204;
     protected static final int DEFAULT_WATER_FOG_COLOR = 329011;
     private static final int DEFAULT_FOG_COLOR = 12638463;
+    private static final int DEFAULT_DRY_FOLIAGE_COLOR = 8082228;
     @Nullable
     private static final MusicSound DEFAULT_MUSIC = null;
     public static final int SWAMP_SKELETON_WEIGHT = 70;
@@ -41,16 +42,19 @@ public class OverworldBiomeCreator {
     }
 
     private static Biome createBiome(boolean precipitation, float temperature, float downfall, SpawnSettings.Builder spawnSettings, GenerationSettings.LookupBackedBuilder generationSettings, @Nullable MusicSound music) {
-        return OverworldBiomeCreator.createBiome(precipitation, temperature, downfall, 4159204, 329011, null, null, spawnSettings, generationSettings, music);
+        return OverworldBiomeCreator.createBiome(precipitation, temperature, downfall, 4159204, 329011, null, null, null, spawnSettings, generationSettings, music);
     }
 
-    private static Biome createBiome(boolean precipitation, float temperature, float downfall, int waterColor, int waterFogColor, @Nullable Integer grassColor, @Nullable Integer foliageColor, SpawnSettings.Builder spawnSettings, GenerationSettings.LookupBackedBuilder generationSettings, @Nullable MusicSound music) {
+    private static Biome createBiome(boolean precipitation, float temperature, float downfall, int waterColor, int waterFogColor, @Nullable Integer grassColor, @Nullable Integer foliageColor, @Nullable Integer dryFoliageColor, SpawnSettings.Builder spawnSettings, GenerationSettings.LookupBackedBuilder generationSettings, @Nullable MusicSound music) {
         BiomeEffects.Builder lv = new BiomeEffects.Builder().waterColor(waterColor).waterFogColor(waterFogColor).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(temperature)).moodSound(BiomeMoodSound.CAVE).music(music);
         if (grassColor != null) {
             lv.grassColor(grassColor);
         }
         if (foliageColor != null) {
             lv.foliageColor(foliageColor);
+        }
+        if (dryFoliageColor != null) {
+            lv.dryFoliageColor(dryFoliageColor);
         }
         return new Biome.Builder().precipitation(precipitation).temperature(temperature).downfall(downfall).effects(lv.build()).spawnSettings(spawnSettings.build()).generationSettings(generationSettings.build()).build();
     }
@@ -67,9 +71,9 @@ public class OverworldBiomeCreator {
     public static Biome createOldGrowthTaiga(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean spruce) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addFarmAnimals(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 8, 4, 4));
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 4, 2, 3));
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.FOX, 8, 2, 4));
+        lv.spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.WOLF, 4, 4));
+        lv.spawn(SpawnGroup.CREATURE, 4, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 3));
+        lv.spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.FOX, 2, 4));
         if (spruce) {
             DefaultBiomeFeatures.addBatsAndMonsters(lv);
         } else {
@@ -86,7 +90,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addGiantTaigaGrass(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         DefaultBiomeFeatures.addSweetBerryBushes(lv2);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_OLD_GROWTH_TAIGA);
         return OverworldBiomeCreator.createBiome(true, spruce ? 0.25f : 0.3f, 0.8f, lv, lv2, lv3);
@@ -95,21 +99,21 @@ public class OverworldBiomeCreator {
     public static Biome createSparseJungle(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addJungleMobs(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 8, 2, 4));
+        lv.spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.WOLF, 2, 4));
         return OverworldBiomeCreator.createJungleFeatures(featureLookup, carverLookup, 0.8f, false, true, false, lv, MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_SPARSE_JUNGLE));
     }
 
     public static Biome createJungle(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addJungleMobs(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.PARROT, 40, 1, 2)).spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.OCELOT, 2, 1, 3)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.PANDA, 1, 1, 2));
+        lv.spawn(SpawnGroup.CREATURE, 40, new SpawnSettings.SpawnEntry(EntityType.PARROT, 1, 2)).spawn(SpawnGroup.MONSTER, 2, new SpawnSettings.SpawnEntry(EntityType.OCELOT, 1, 3)).spawn(SpawnGroup.CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.PANDA, 1, 2));
         return OverworldBiomeCreator.createJungleFeatures(featureLookup, carverLookup, 0.9f, false, false, true, lv, MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_JUNGLE));
     }
 
     public static Biome createNormalBambooJungle(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addJungleMobs(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.PARROT, 40, 1, 2)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.PANDA, 80, 1, 2)).spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.OCELOT, 2, 1, 1));
+        lv.spawn(SpawnGroup.CREATURE, 40, new SpawnSettings.SpawnEntry(EntityType.PARROT, 1, 2)).spawn(SpawnGroup.CREATURE, 80, new SpawnSettings.SpawnEntry(EntityType.PANDA, 1, 2)).spawn(SpawnGroup.MONSTER, 2, new SpawnSettings.SpawnEntry(EntityType.OCELOT, 1, 1));
         return OverworldBiomeCreator.createJungleFeatures(featureLookup, carverLookup, 0.9f, true, false, true, lv, MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_BAMBOO_JUNGLE));
     }
 
@@ -133,7 +137,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addExtraDefaultFlowers(lv);
         DefaultBiomeFeatures.addJungleGrass(lv);
         DefaultBiomeFeatures.addDefaultMushrooms(lv);
-        DefaultBiomeFeatures.addDefaultVegetation(lv);
+        DefaultBiomeFeatures.addDefaultVegetation(lv, true);
         DefaultBiomeFeatures.addVines(lv);
         if (sparse) {
             DefaultBiomeFeatures.addSparseMelons(lv);
@@ -146,7 +150,7 @@ public class OverworldBiomeCreator {
     public static Biome createWindsweptHills(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean forest) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addFarmAnimals(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.LLAMA, 5, 4, 6));
+        lv.spawn(SpawnGroup.CREATURE, 5, new SpawnSettings.SpawnEntry(EntityType.LLAMA, 4, 6));
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         OverworldBiomeCreator.addBasicFeatures(lv2);
@@ -157,10 +161,11 @@ public class OverworldBiomeCreator {
         } else {
             DefaultBiomeFeatures.addWindsweptHillsTrees(lv2);
         }
+        DefaultBiomeFeatures.addBushes(lv2);
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addDefaultGrass(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         DefaultBiomeFeatures.addEmeraldOre(lv2);
         DefaultBiomeFeatures.addInfestedStone(lv2);
         return OverworldBiomeCreator.createBiome(true, 0.2f, 0.3f, lv, lv2, DEFAULT_MUSIC);
@@ -176,7 +181,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultDisks(lv2);
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addDefaultGrass(lv2);
-        DefaultBiomeFeatures.addDesertDeadBushes(lv2);
+        DefaultBiomeFeatures.addDesertDryVegetation(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
         DefaultBiomeFeatures.addDesertVegetation(lv2);
         DefaultBiomeFeatures.addDesertFeatures(lv2);
@@ -199,6 +204,8 @@ public class OverworldBiomeCreator {
             DefaultBiomeFeatures.addPlainsTallGrass(lv2);
             if (sunflower) {
                 lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_SUNFLOWER);
+            } else {
+                DefaultBiomeFeatures.addBushes(lv2);
             }
         }
         DefaultBiomeFeatures.addDefaultOres(lv2);
@@ -211,12 +218,7 @@ public class OverworldBiomeCreator {
             DefaultBiomeFeatures.addPlainsFeatures(lv2);
         }
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        if (sunflower) {
-            lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_SUGAR_CANE);
-            lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_PUMPKIN);
-        } else {
-            DefaultBiomeFeatures.addDefaultVegetation(lv2);
-        }
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         float f = snowy ? 0.0f : 0.8f;
         return OverworldBiomeCreator.createBiome(true, f, snowy ? 0.5f : 0.4f, lv, lv2, DEFAULT_MUSIC);
     }
@@ -229,7 +231,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultOres(lv2);
         DefaultBiomeFeatures.addDefaultDisks(lv2);
         DefaultBiomeFeatures.addMushroomFieldsFeatures(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         return OverworldBiomeCreator.createBiome(true, 0.9f, 1.0f, lv, lv2, DEFAULT_MUSIC);
     }
 
@@ -251,25 +253,26 @@ public class OverworldBiomeCreator {
             DefaultBiomeFeatures.addSavannaGrass(lv);
         }
         DefaultBiomeFeatures.addDefaultMushrooms(lv);
-        DefaultBiomeFeatures.addDefaultVegetation(lv);
+        DefaultBiomeFeatures.addDefaultVegetation(lv, true);
         SpawnSettings.Builder lv2 = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addFarmAnimals(lv2);
-        lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.HORSE, 1, 2, 6)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.DONKEY, 1, 1, 1)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.ARMADILLO, 10, 2, 3));
+        lv2.spawn(SpawnGroup.CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.HORSE, 2, 6)).spawn(SpawnGroup.CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.DONKEY, 1, 1)).spawn(SpawnGroup.CREATURE, 10, new SpawnSettings.SpawnEntry(EntityType.ARMADILLO, 2, 3));
         DefaultBiomeFeatures.addBatsAndMonsters(lv2);
         if (plateau) {
-            lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.LLAMA, 8, 4, 4));
-            lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 8, 4, 8));
+            lv2.spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.LLAMA, 4, 4));
+            lv2.spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.WOLF, 4, 8));
         }
         return OverworldBiomeCreator.createBiome(false, 2.0f, 0.0f, lv2, lv, DEFAULT_MUSIC);
     }
 
     public static Biome createBadlands(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean plateau) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
+        DefaultBiomeFeatures.addFarmAnimals(lv);
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.ARMADILLO, 6, 1, 2));
+        lv.spawn(SpawnGroup.CREATURE, 6, new SpawnSettings.SpawnEntry(EntityType.ARMADILLO, 1, 2));
         lv.creatureSpawnProbability(0.03f);
         if (plateau) {
-            lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 2, 4, 8));
+            lv.spawn(SpawnGroup.CREATURE, 2, new SpawnSettings.SpawnEntry(EntityType.WOLF, 4, 8));
             lv.creatureSpawnProbability(0.04f);
         }
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
@@ -287,7 +290,7 @@ public class OverworldBiomeCreator {
     }
 
     private static Biome createOcean(SpawnSettings.Builder spawnSettings, int waterColor, int waterFogColor, GenerationSettings.LookupBackedBuilder generationSettings) {
-        return OverworldBiomeCreator.createBiome(true, 0.5f, 0.5f, waterColor, waterFogColor, null, null, spawnSettings, generationSettings, DEFAULT_MUSIC);
+        return OverworldBiomeCreator.createBiome(true, 0.5f, 0.5f, waterColor, waterFogColor, null, null, null, spawnSettings, generationSettings, DEFAULT_MUSIC);
     }
 
     private static GenerationSettings.LookupBackedBuilder createOceanGenerationSettings(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
@@ -299,14 +302,14 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultFlowers(lv);
         DefaultBiomeFeatures.addDefaultGrass(lv);
         DefaultBiomeFeatures.addDefaultMushrooms(lv);
-        DefaultBiomeFeatures.addDefaultVegetation(lv);
+        DefaultBiomeFeatures.addDefaultVegetation(lv, true);
         return lv;
     }
 
     public static Biome createColdOcean(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean deep) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addOceanMobs(lv, 3, 4, 15);
-        lv.spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.SALMON, 15, 1, 5));
+        lv.spawn(SpawnGroup.WATER_AMBIENT, 15, new SpawnSettings.SpawnEntry(EntityType.SALMON, 1, 5));
         GenerationSettings.LookupBackedBuilder lv2 = OverworldBiomeCreator.createOceanGenerationSettings(featureLookup, carverLookup);
         lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, deep ? OceanPlacedFeatures.SEAGRASS_DEEP_COLD : OceanPlacedFeatures.SEAGRASS_COLD);
         DefaultBiomeFeatures.addKelp(lv2);
@@ -316,7 +319,7 @@ public class OverworldBiomeCreator {
     public static Biome createNormalOcean(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean deep) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addOceanMobs(lv, 1, 4, 10);
-        lv.spawn(SpawnGroup.WATER_CREATURE, new SpawnSettings.SpawnEntry(EntityType.DOLPHIN, 1, 1, 2));
+        lv.spawn(SpawnGroup.WATER_CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.DOLPHIN, 1, 2));
         GenerationSettings.LookupBackedBuilder lv2 = OverworldBiomeCreator.createOceanGenerationSettings(featureLookup, carverLookup);
         lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, deep ? OceanPlacedFeatures.SEAGRASS_DEEP : OceanPlacedFeatures.SEAGRASS_NORMAL);
         DefaultBiomeFeatures.addKelp(lv2);
@@ -330,7 +333,7 @@ public class OverworldBiomeCreator {
         } else {
             DefaultBiomeFeatures.addOceanMobs(lv, 10, 2, 15);
         }
-        lv.spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.PUFFERFISH, 5, 1, 3)).spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.TROPICAL_FISH, 25, 8, 8)).spawn(SpawnGroup.WATER_CREATURE, new SpawnSettings.SpawnEntry(EntityType.DOLPHIN, 2, 1, 2));
+        lv.spawn(SpawnGroup.WATER_AMBIENT, 5, new SpawnSettings.SpawnEntry(EntityType.PUFFERFISH, 1, 3)).spawn(SpawnGroup.WATER_AMBIENT, 25, new SpawnSettings.SpawnEntry(EntityType.TROPICAL_FISH, 8, 8)).spawn(SpawnGroup.WATER_CREATURE, 2, new SpawnSettings.SpawnEntry(EntityType.DOLPHIN, 1, 2));
         GenerationSettings.LookupBackedBuilder lv2 = OverworldBiomeCreator.createOceanGenerationSettings(featureLookup, carverLookup);
         lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, deep ? OceanPlacedFeatures.SEAGRASS_DEEP_WARM : OceanPlacedFeatures.SEAGRASS_WARM);
         DefaultBiomeFeatures.addLessKelp(lv2);
@@ -338,16 +341,16 @@ public class OverworldBiomeCreator {
     }
 
     public static Biome createWarmOcean(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
-        SpawnSettings.Builder lv = new SpawnSettings.Builder().spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.PUFFERFISH, 15, 1, 3));
+        SpawnSettings.Builder lv = new SpawnSettings.Builder().spawn(SpawnGroup.WATER_AMBIENT, 15, new SpawnSettings.SpawnEntry(EntityType.PUFFERFISH, 1, 3));
         DefaultBiomeFeatures.addWarmOceanMobs(lv, 10, 4);
         GenerationSettings.LookupBackedBuilder lv2 = OverworldBiomeCreator.createOceanGenerationSettings(featureLookup, carverLookup).feature(GenerationStep.Feature.VEGETAL_DECORATION, OceanPlacedFeatures.WARM_OCEAN_VEGETATION).feature(GenerationStep.Feature.VEGETAL_DECORATION, OceanPlacedFeatures.SEAGRASS_WARM).feature(GenerationStep.Feature.VEGETAL_DECORATION, OceanPlacedFeatures.SEA_PICKLE);
         return OverworldBiomeCreator.createOcean(lv, 4445678, 270131, lv2);
     }
 
     public static Biome createFrozenOcean(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean deep) {
-        SpawnSettings.Builder lv = new SpawnSettings.Builder().spawn(SpawnGroup.WATER_CREATURE, new SpawnSettings.SpawnEntry(EntityType.SQUID, 1, 1, 4)).spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.SALMON, 15, 1, 5)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.POLAR_BEAR, 1, 1, 2));
+        SpawnSettings.Builder lv = new SpawnSettings.Builder().spawn(SpawnGroup.WATER_CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.SQUID, 1, 4)).spawn(SpawnGroup.WATER_AMBIENT, 15, new SpawnSettings.SpawnEntry(EntityType.SALMON, 1, 5)).spawn(SpawnGroup.CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.POLAR_BEAR, 1, 2));
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
-        lv.spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.DROWNED, 5, 1, 1));
+        lv.spawn(SpawnGroup.MONSTER, 5, new SpawnSettings.SpawnEntry(EntityType.DROWNED, 1, 1));
         float f = deep ? 0.5f : 0.0f;
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         DefaultBiomeFeatures.addIcebergs(lv2);
@@ -359,7 +362,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addDefaultGrass(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         return new Biome.Builder().precipitation(true).temperature(f).temperatureModifier(Biome.TemperatureModifier.FROZEN).downfall(0.5f).effects(new BiomeEffects.Builder().waterColor(3750089).waterFogColor(329011).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(f)).moodSound(BiomeMoodSound.CAVE).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
     }
 
@@ -382,6 +385,7 @@ public class OverworldBiomeCreator {
             DefaultBiomeFeatures.addDefaultGrass(lv);
         } else {
             if (birch) {
+                DefaultBiomeFeatures.addBirchForestWildflowers(lv);
                 if (oldGrowth) {
                     DefaultBiomeFeatures.addTallBirchTrees(lv);
                 } else {
@@ -390,18 +394,19 @@ public class OverworldBiomeCreator {
             } else {
                 DefaultBiomeFeatures.addForestTrees(lv);
             }
+            DefaultBiomeFeatures.addBushes(lv);
             DefaultBiomeFeatures.addDefaultFlowers(lv);
             DefaultBiomeFeatures.addForestGrass(lv);
         }
         DefaultBiomeFeatures.addDefaultMushrooms(lv);
-        DefaultBiomeFeatures.addDefaultVegetation(lv);
+        DefaultBiomeFeatures.addDefaultVegetation(lv, true);
         SpawnSettings.Builder lv3 = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addFarmAnimals(lv3);
         DefaultBiomeFeatures.addBatsAndMonsters(lv3);
         if (flower) {
-            lv3.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 4, 2, 3));
+            lv3.spawn(SpawnGroup.CREATURE, 4, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 3));
         } else if (!birch) {
-            lv3.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 5, 4, 4));
+            lv3.spawn(SpawnGroup.CREATURE, 5, new SpawnSettings.SpawnEntry(EntityType.WOLF, 4, 4));
         }
         float f = birch ? 0.6f : 0.7f;
         return OverworldBiomeCreator.createBiome(true, f, birch ? 0.6f : 0.8f, lv3, lv, lv2);
@@ -410,7 +415,7 @@ public class OverworldBiomeCreator {
     public static Biome createTaiga(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean snowy) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addFarmAnimals(lv);
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 8, 4, 4)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 4, 2, 3)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.FOX, 8, 2, 4));
+        lv.spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.WOLF, 4, 4)).spawn(SpawnGroup.CREATURE, 4, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 3)).spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.FOX, 2, 4));
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
         float f = snowy ? -0.5f : 0.25f;
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
@@ -421,13 +426,13 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addTaigaTrees(lv2);
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addTaigaGrass(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         if (snowy) {
             DefaultBiomeFeatures.addSweetBerryBushesSnowy(lv2);
         } else {
             DefaultBiomeFeatures.addSweetBerryBushes(lv2);
         }
-        return OverworldBiomeCreator.createBiome(true, f, snowy ? 0.4f : 0.8f, snowy ? 4020182 : 4159204, 329011, null, null, lv, lv2, DEFAULT_MUSIC);
+        return OverworldBiomeCreator.createBiome(true, f, snowy ? 0.4f : 0.8f, snowy ? 4020182 : 4159204, 329011, null, null, null, lv, lv2, DEFAULT_MUSIC);
     }
 
     public static Biome createDenseForest(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean paleGarden) {
@@ -455,18 +460,19 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addForestGrass(lv2);
         if (!paleGarden) {
             DefaultBiomeFeatures.addDefaultMushrooms(lv2);
+            DefaultBiomeFeatures.addLeafLitter(lv2);
         }
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
-        return new Biome.Builder().precipitation(true).temperature(0.7f).downfall(0.8f).effects(paleGarden ? new BiomeEffects.Builder().waterColor(7768221).waterFogColor(5597568).fogColor(8484720).skyColor(0xB9B9B9).grassColor(0x778272).foliageColor(8883574).moodSound(BiomeMoodSound.CAVE).noMusic().build() : new BiomeEffects.Builder().waterColor(4159204).waterFogColor(329011).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(0.7f)).grassColorModifier(BiomeEffects.GrassColorModifier.DARK_FOREST).moodSound(BiomeMoodSound.CAVE).music(MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_FOREST)).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
+        return new Biome.Builder().precipitation(true).temperature(0.7f).downfall(0.8f).effects(paleGarden ? new BiomeEffects.Builder().waterColor(7768221).waterFogColor(5597568).fogColor(8484720).skyColor(0xB9B9B9).grassColor(0x778272).foliageColor(8883574).dryFoliageColor(10528412).moodSound(BiomeMoodSound.CAVE).noMusic().build() : new BiomeEffects.Builder().waterColor(4159204).waterFogColor(329011).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(0.7f)).dryFoliageColor(8082228).grassColorModifier(BiomeEffects.GrassColorModifier.DARK_FOREST).moodSound(BiomeMoodSound.CAVE).music(MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_FOREST)).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
     }
 
     public static Biome createSwamp(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addFarmAnimals(lv);
         DefaultBiomeFeatures.addBatsAndMonsters(lv, 70);
-        lv.spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.SLIME, 1, 1, 1));
-        lv.spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.BOGGED, 30, 4, 4));
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.FROG, 10, 2, 5));
+        lv.spawn(SpawnGroup.MONSTER, 1, new SpawnSettings.SpawnEntry(EntityType.SLIME, 1, 1));
+        lv.spawn(SpawnGroup.MONSTER, 30, new SpawnSettings.SpawnEntry(EntityType.BOGGED, 4, 4));
+        lv.spawn(SpawnGroup.CREATURE, 10, new SpawnSettings.SpawnEntry(EntityType.FROG, 2, 5));
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         DefaultBiomeFeatures.addFossils(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv2);
@@ -477,45 +483,46 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addSwampVegetation(lv2);
         lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, OceanPlacedFeatures.SEAGRASS_SWAMP);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_SWAMP);
-        return new Biome.Builder().precipitation(true).temperature(0.8f).downfall(0.9f).effects(new BiomeEffects.Builder().waterColor(6388580).waterFogColor(2302743).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(0.8f)).foliageColor(6975545).grassColorModifier(BiomeEffects.GrassColorModifier.SWAMP).moodSound(BiomeMoodSound.CAVE).music(lv3).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
+        return new Biome.Builder().precipitation(true).temperature(0.8f).downfall(0.9f).effects(new BiomeEffects.Builder().waterColor(6388580).waterFogColor(2302743).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(0.8f)).foliageColor(6975545).dryFoliageColor(8082228).grassColorModifier(BiomeEffects.GrassColorModifier.SWAMP).moodSound(BiomeMoodSound.CAVE).music(lv3).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
     }
 
     public static Biome createMangroveSwamp(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         DefaultBiomeFeatures.addBatsAndMonsters(lv, 70);
-        lv.spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.SLIME, 1, 1, 1));
-        lv.spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.BOGGED, 30, 4, 4));
-        lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.FROG, 10, 2, 5));
-        lv.spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.TROPICAL_FISH, 25, 8, 8));
+        lv.spawn(SpawnGroup.MONSTER, 1, new SpawnSettings.SpawnEntry(EntityType.SLIME, 1, 1));
+        lv.spawn(SpawnGroup.MONSTER, 30, new SpawnSettings.SpawnEntry(EntityType.BOGGED, 4, 4));
+        lv.spawn(SpawnGroup.CREATURE, 10, new SpawnSettings.SpawnEntry(EntityType.FROG, 2, 5));
+        lv.spawn(SpawnGroup.WATER_AMBIENT, 25, new SpawnSettings.SpawnEntry(EntityType.TROPICAL_FISH, 8, 8));
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         DefaultBiomeFeatures.addFossils(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv2);
         DefaultBiomeFeatures.addDefaultOres(lv2);
         DefaultBiomeFeatures.addGrassAndClayDisks(lv2);
         DefaultBiomeFeatures.addMangroveSwampFeatures(lv2);
-        lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, OceanPlacedFeatures.SEAGRASS_SWAMP);
+        DefaultBiomeFeatures.addMangroveSwampAquaticFeatures(lv2);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_SWAMP);
-        return new Biome.Builder().precipitation(true).temperature(0.8f).downfall(0.9f).effects(new BiomeEffects.Builder().waterColor(3832426).waterFogColor(5077600).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(0.8f)).foliageColor(9285927).grassColorModifier(BiomeEffects.GrassColorModifier.SWAMP).moodSound(BiomeMoodSound.CAVE).music(lv3).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
+        return new Biome.Builder().precipitation(true).temperature(0.8f).downfall(0.9f).effects(new BiomeEffects.Builder().waterColor(3832426).waterFogColor(5077600).fogColor(12638463).skyColor(OverworldBiomeCreator.getSkyColor(0.8f)).foliageColor(9285927).dryFoliageColor(8082228).grassColorModifier(BiomeEffects.GrassColorModifier.SWAMP).moodSound(BiomeMoodSound.CAVE).music(lv3).build()).spawnSettings(lv.build()).generationSettings(lv2.build()).build();
     }
 
     public static Biome createRiver(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean frozen) {
-        SpawnSettings.Builder lv = new SpawnSettings.Builder().spawn(SpawnGroup.WATER_CREATURE, new SpawnSettings.SpawnEntry(EntityType.SQUID, 2, 1, 4)).spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.SALMON, 5, 1, 5));
+        SpawnSettings.Builder lv = new SpawnSettings.Builder().spawn(SpawnGroup.WATER_CREATURE, 2, new SpawnSettings.SpawnEntry(EntityType.SQUID, 1, 4)).spawn(SpawnGroup.WATER_AMBIENT, 5, new SpawnSettings.SpawnEntry(EntityType.SALMON, 1, 5));
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
-        lv.spawn(SpawnGroup.MONSTER, new SpawnSettings.SpawnEntry(EntityType.DROWNED, frozen ? 1 : 100, 1, 1));
+        lv.spawn(SpawnGroup.MONSTER, frozen ? 1 : 100, new SpawnSettings.SpawnEntry(EntityType.DROWNED, 1, 1));
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         OverworldBiomeCreator.addBasicFeatures(lv2);
         DefaultBiomeFeatures.addDefaultOres(lv2);
         DefaultBiomeFeatures.addDefaultDisks(lv2);
         DefaultBiomeFeatures.addWaterBiomeOakTrees(lv2);
+        DefaultBiomeFeatures.addBushes(lv2);
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addDefaultGrass(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         if (!frozen) {
             lv2.feature(GenerationStep.Feature.VEGETAL_DECORATION, OceanPlacedFeatures.SEAGRASS_RIVER);
         }
         float f = frozen ? 0.0f : 0.5f;
-        return OverworldBiomeCreator.createBiome(true, f, 0.5f, frozen ? 3750089 : 4159204, 329011, null, null, lv, lv2, DEFAULT_MUSIC);
+        return OverworldBiomeCreator.createBiome(true, f, 0.5f, frozen ? 3750089 : 4159204, 329011, null, null, null, lv, lv2, DEFAULT_MUSIC);
     }
 
     public static Biome createBeach(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean snowy, boolean stony) {
@@ -523,7 +530,7 @@ public class OverworldBiomeCreator {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
         boolean bl = bl3 = !stony && !snowy;
         if (bl3) {
-            lv.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.TURTLE, 5, 2, 5));
+            lv.spawn(SpawnGroup.CREATURE, 5, new SpawnSettings.SpawnEntry(EntityType.TURTLE, 2, 5));
         }
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
@@ -533,9 +540,9 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultFlowers(lv2);
         DefaultBiomeFeatures.addDefaultGrass(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
         float f = snowy ? 0.05f : (stony ? 0.2f : 0.8f);
-        return OverworldBiomeCreator.createBiome(true, f, bl3 ? 0.4f : 0.3f, snowy ? 4020182 : 4159204, 329011, null, null, lv, lv2, DEFAULT_MUSIC);
+        return OverworldBiomeCreator.createBiome(true, f, bl3 ? 0.4f : 0.3f, snowy ? 4020182 : 4159204, 329011, null, null, null, lv, lv2, DEFAULT_MUSIC);
     }
 
     public static Biome createTheVoid(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
@@ -547,7 +554,7 @@ public class OverworldBiomeCreator {
     public static Biome createMeadow(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup, boolean cherryGrove) {
         GenerationSettings.LookupBackedBuilder lv = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         SpawnSettings.Builder lv2 = new SpawnSettings.Builder();
-        lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(cherryGrove ? EntityType.PIG : EntityType.DONKEY, 1, 1, 2)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 2, 6)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.SHEEP, 2, 2, 4));
+        lv2.spawn(SpawnGroup.CREATURE, 1, new SpawnSettings.SpawnEntry(cherryGrove ? EntityType.PIG : EntityType.DONKEY, 1, 2)).spawn(SpawnGroup.CREATURE, 2, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 6)).spawn(SpawnGroup.CREATURE, 2, new SpawnSettings.SpawnEntry(EntityType.SHEEP, 2, 4));
         DefaultBiomeFeatures.addBatsAndMonsters(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv);
         DefaultBiomeFeatures.addPlainsTallGrass(lv);
@@ -562,15 +569,15 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addInfestedStone(lv);
         MusicSound lv3 = MusicType.createIngameMusic(cherryGrove ? SoundEvents.MUSIC_OVERWORLD_CHERRY_GROVE : SoundEvents.MUSIC_OVERWORLD_MEADOW);
         if (cherryGrove) {
-            return OverworldBiomeCreator.createBiome(true, 0.5f, 0.8f, 6141935, 6141935, 11983713, 11983713, lv2, lv, lv3);
+            return OverworldBiomeCreator.createBiome(true, 0.5f, 0.8f, 6141935, 6141935, 11983713, 11983713, null, lv2, lv, lv3);
         }
-        return OverworldBiomeCreator.createBiome(true, 0.5f, 0.8f, 937679, 329011, null, null, lv2, lv, lv3);
+        return OverworldBiomeCreator.createBiome(true, 0.5f, 0.8f, 937679, 329011, null, null, null, lv2, lv, lv3);
     }
 
     public static Biome createFrozenPeaks(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         GenerationSettings.LookupBackedBuilder lv = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         SpawnSettings.Builder lv2 = new SpawnSettings.Builder();
-        lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.GOAT, 5, 1, 3));
+        lv2.spawn(SpawnGroup.CREATURE, 5, new SpawnSettings.SpawnEntry(EntityType.GOAT, 1, 3));
         DefaultBiomeFeatures.addBatsAndMonsters(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv);
         DefaultBiomeFeatures.addFrozenLavaSpring(lv);
@@ -585,7 +592,7 @@ public class OverworldBiomeCreator {
     public static Biome createJaggedPeaks(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         GenerationSettings.LookupBackedBuilder lv = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         SpawnSettings.Builder lv2 = new SpawnSettings.Builder();
-        lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.GOAT, 5, 1, 3));
+        lv2.spawn(SpawnGroup.CREATURE, 5, new SpawnSettings.SpawnEntry(EntityType.GOAT, 1, 3));
         DefaultBiomeFeatures.addBatsAndMonsters(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv);
         DefaultBiomeFeatures.addFrozenLavaSpring(lv);
@@ -613,13 +620,13 @@ public class OverworldBiomeCreator {
     public static Biome createSnowySlopes(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         GenerationSettings.LookupBackedBuilder lv = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         SpawnSettings.Builder lv2 = new SpawnSettings.Builder();
-        lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 4, 2, 3)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.GOAT, 5, 1, 3));
+        lv2.spawn(SpawnGroup.CREATURE, 4, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 3)).spawn(SpawnGroup.CREATURE, 5, new SpawnSettings.SpawnEntry(EntityType.GOAT, 1, 3));
         DefaultBiomeFeatures.addBatsAndMonsters(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv);
         DefaultBiomeFeatures.addFrozenLavaSpring(lv);
         DefaultBiomeFeatures.addDefaultOres(lv);
         DefaultBiomeFeatures.addDefaultDisks(lv);
-        DefaultBiomeFeatures.addDefaultVegetation(lv);
+        DefaultBiomeFeatures.addDefaultVegetation(lv, false);
         DefaultBiomeFeatures.addEmeraldOre(lv);
         DefaultBiomeFeatures.addInfestedStone(lv);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_SNOWY_SLOPES);
@@ -629,14 +636,14 @@ public class OverworldBiomeCreator {
     public static Biome createGrove(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         GenerationSettings.LookupBackedBuilder lv = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         SpawnSettings.Builder lv2 = new SpawnSettings.Builder();
-        lv2.spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.WOLF, 1, 1, 1)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 8, 2, 3)).spawn(SpawnGroup.CREATURE, new SpawnSettings.SpawnEntry(EntityType.FOX, 4, 2, 4));
+        lv2.spawn(SpawnGroup.CREATURE, 1, new SpawnSettings.SpawnEntry(EntityType.WOLF, 1, 1)).spawn(SpawnGroup.CREATURE, 8, new SpawnSettings.SpawnEntry(EntityType.RABBIT, 2, 3)).spawn(SpawnGroup.CREATURE, 4, new SpawnSettings.SpawnEntry(EntityType.FOX, 2, 4));
         DefaultBiomeFeatures.addBatsAndMonsters(lv2);
         OverworldBiomeCreator.addBasicFeatures(lv);
         DefaultBiomeFeatures.addFrozenLavaSpring(lv);
         DefaultBiomeFeatures.addDefaultOres(lv);
         DefaultBiomeFeatures.addDefaultDisks(lv);
         DefaultBiomeFeatures.addGroveTrees(lv);
-        DefaultBiomeFeatures.addDefaultVegetation(lv);
+        DefaultBiomeFeatures.addDefaultVegetation(lv, false);
         DefaultBiomeFeatures.addEmeraldOre(lv);
         DefaultBiomeFeatures.addInfestedStone(lv);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_GROVE);
@@ -645,8 +652,8 @@ public class OverworldBiomeCreator {
 
     public static Biome createLushCaves(RegistryEntryLookup<PlacedFeature> featureLookup, RegistryEntryLookup<ConfiguredCarver<?>> carverLookup) {
         SpawnSettings.Builder lv = new SpawnSettings.Builder();
-        lv.spawn(SpawnGroup.AXOLOTLS, new SpawnSettings.SpawnEntry(EntityType.AXOLOTL, 10, 4, 6));
-        lv.spawn(SpawnGroup.WATER_AMBIENT, new SpawnSettings.SpawnEntry(EntityType.TROPICAL_FISH, 25, 8, 8));
+        lv.spawn(SpawnGroup.AXOLOTLS, 10, new SpawnSettings.SpawnEntry(EntityType.AXOLOTL, 4, 6));
+        lv.spawn(SpawnGroup.WATER_AMBIENT, 25, new SpawnSettings.SpawnEntry(EntityType.TROPICAL_FISH, 8, 8));
         DefaultBiomeFeatures.addBatsAndMonsters(lv);
         GenerationSettings.LookupBackedBuilder lv2 = new GenerationSettings.LookupBackedBuilder(featureLookup, carverLookup);
         OverworldBiomeCreator.addBasicFeatures(lv2);
@@ -669,7 +676,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultDisks(lv2);
         DefaultBiomeFeatures.addPlainsFeatures(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, false);
         DefaultBiomeFeatures.addDripstone(lv2);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_DRIPSTONE_CAVES);
         return OverworldBiomeCreator.createBiome(true, 0.8f, 0.4f, lv, lv2, lv3);
@@ -690,7 +697,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultDisks(lv2);
         DefaultBiomeFeatures.addPlainsFeatures(lv2);
         DefaultBiomeFeatures.addDefaultMushrooms(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2);
+        DefaultBiomeFeatures.addDefaultVegetation(lv2, false);
         DefaultBiomeFeatures.addSculk(lv2);
         MusicSound lv3 = MusicType.createIngameMusic(SoundEvents.MUSIC_OVERWORLD_DEEP_DARK);
         return OverworldBiomeCreator.createBiome(true, 0.8f, 0.4f, lv, lv2, lv3);

@@ -114,7 +114,7 @@ public class InGameOverlayRenderer {
         float i = lv.getMinV();
         float j = lv.getMaxV();
         float k = (i + j) / 2.0f;
-        float l = lv.getAnimationFrameDelta();
+        float l = lv.getUvScaleDelta();
         float m = MathHelper.lerp(l, f, h);
         float n = MathHelper.lerp(l, g, h);
         float o = MathHelper.lerp(l, i, k);

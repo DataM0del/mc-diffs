@@ -4,26 +4,28 @@
 package net.minecraft.entity.boss;
 
 import com.google.common.collect.Sets;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.text.Texts;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.MathHelper;
 
 public class CommandBossBar
 extends ServerBossBar {
+    private static final int DEFAULT_MAX_VALUE = 100;
     private final Identifier id;
     private final Set<UUID> playerUuids = Sets.newHashSet();
     private int value;
@@ -80,7 +82,7 @@ extends ServerBossBar {
     }
 
     public final Text toHoverableText() {
-        return Texts.bracketed(this.getName()).styled(style -> style.withColor(this.getColor().getTextFormat()).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal(this.getId().toString()))).withInsertion(this.getId().toString()));
+        return Texts.bracketed(this.getName()).styled(style -> style.withColor(this.getColor().getTextFormat()).withHoverEvent(new HoverEvent.ShowText(Text.literal(this.getId().toString()))).withInsertion(this.getId().toString()));
     }
 
     public boolean addPlayers(Collection<ServerPlayerEntity> players) {
@@ -121,40 +123,22 @@ extends ServerBossBar {
         return !set.isEmpty() || !set2.isEmpty();
     }
 
-    public NbtCompound toNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        lv.putString("Name", Text.Serialization.toJsonString(this.name, registries));
-        lv.putBoolean("Visible", this.isVisible());
-        lv.putInt("Value", this.value);
-        lv.putInt("Max", this.maxValue);
-        lv.putString("Color", this.getColor().getName());
-        lv.putString("Overlay", this.getStyle().getName());
-        lv.putBoolean("DarkenScreen", this.shouldDarkenSky());
-        lv.putBoolean("PlayBossMusic", this.hasDragonMusic());
-        lv.putBoolean("CreateWorldFog", this.shouldThickenFog());
-        NbtList lv2 = new NbtList();
-        for (UUID uUID : this.playerUuids) {
-            lv2.add(NbtHelper.fromUuid(uUID));
-        }
-        lv.put("Players", lv2);
+    public static CommandBossBar fromSerialized(Identifier id, Serialized serialized) {
+        CommandBossBar lv = new CommandBossBar(id, serialized.name);
+        lv.setVisible(serialized.visible);
+        lv.setValue(serialized.value);
+        lv.setMaxValue(serialized.max);
+        lv.setColor(serialized.color);
+        lv.setStyle(serialized.overlay);
+        lv.setDarkenSky(serialized.darkenScreen);
+        lv.setDragonMusic(serialized.playBossMusic);
+        lv.setThickenFog(serialized.createWorldFog);
+        serialized.players.forEach(lv::addPlayer);
         return lv;
     }
 
-    public static CommandBossBar fromNbt(NbtCompound nbt, Identifier id, RegistryWrapper.WrapperLookup registries) {
-        CommandBossBar lv = new CommandBossBar(id, Text.Serialization.fromJson(nbt.getString("Name"), registries));
-        lv.setVisible(nbt.getBoolean("Visible"));
-        lv.setValue(nbt.getInt("Value"));
-        lv.setMaxValue(nbt.getInt("Max"));
-        lv.setColor(BossBar.Color.byName(nbt.getString("Color")));
-        lv.setStyle(BossBar.Style.byName(nbt.getString("Overlay")));
-        lv.setDarkenSky(nbt.getBoolean("DarkenScreen"));
-        lv.setDragonMusic(nbt.getBoolean("PlayBossMusic"));
-        lv.setThickenFog(nbt.getBoolean("CreateWorldFog"));
-        NbtList lv2 = nbt.getList("Players", NbtElement.INT_ARRAY_TYPE);
-        for (NbtElement lv3 : lv2) {
-            lv.addPlayer(NbtHelper.toUuid(lv3));
-        }
-        return lv;
+    public Serialized toSerialized() {
+        return new Serialized(this.getName(), this.isVisible(), this.getValue(), this.getMaxValue(), this.getColor(), this.getStyle(), this.shouldDarkenSky(), this.hasDragonMusic(), this.shouldThickenFog(), Set.copyOf(this.playerUuids));
     }
 
     public void onPlayerConnect(ServerPlayerEntity player) {
@@ -165,6 +149,10 @@ extends ServerBossBar {
 
     public void onPlayerDisconnect(ServerPlayerEntity player) {
         super.removePlayer(player);
+    }
+
+    public record Serialized(Text name, boolean visible, int value, int max, BossBar.Color color, BossBar.Style overlay, boolean darkenScreen, boolean playBossMusic, boolean createWorldFog, Set<UUID> players) {
+        public static final Codec<Serialized> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)TextCodecs.CODEC.fieldOf("Name")).forGetter(Serialized::name), Codec.BOOL.optionalFieldOf("Visible", false).forGetter(Serialized::visible), Codec.INT.optionalFieldOf("Value", 0).forGetter(Serialized::value), Codec.INT.optionalFieldOf("Max", 100).forGetter(Serialized::max), BossBar.Color.CODEC.optionalFieldOf("Color", BossBar.Color.WHITE).forGetter(Serialized::color), BossBar.Style.CODEC.optionalFieldOf("Overlay", BossBar.Style.PROGRESS).forGetter(Serialized::overlay), Codec.BOOL.optionalFieldOf("DarkenScreen", false).forGetter(Serialized::darkenScreen), Codec.BOOL.optionalFieldOf("PlayBossMusic", false).forGetter(Serialized::playBossMusic), Codec.BOOL.optionalFieldOf("CreateWorldFog", false).forGetter(Serialized::createWorldFog), Uuids.SET_CODEC.optionalFieldOf("Players", Set.of()).forGetter(Serialized::players)).apply((Applicative<Serialized, ?>)instance, Serialized::new));
     }
 }
 

@@ -20,7 +20,6 @@ import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
@@ -32,6 +31,7 @@ import net.minecraft.world.World;
 public abstract class AbstractDonkeyEntity
 extends AbstractHorseEntity {
     private static final TrackedData<Boolean> CHEST = DataTracker.registerData(AbstractDonkeyEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final boolean DEFAULT_HAS_CHEST = false;
     private final EntityDimensions babyBaseDimensions;
 
     protected AbstractDonkeyEntity(EntityType<? extends AbstractDonkeyEntity> arg, World arg2) {
@@ -83,11 +83,11 @@ extends AbstractHorseEntity {
         nbt.putBoolean("ChestedHorse", this.hasChest());
         if (this.hasChest()) {
             NbtList lv = new NbtList();
-            for (int i = 1; i < this.items.size(); ++i) {
+            for (int i = 0; i < this.items.size(); ++i) {
                 ItemStack lv2 = this.items.getStack(i);
                 if (lv2.isEmpty()) continue;
                 NbtCompound lv3 = new NbtCompound();
-                lv3.putByte("Slot", (byte)(i - 1));
+                lv3.putByte("Slot", (byte)i);
                 lv.add(lv2.toNbt(this.getRegistryManager(), lv3));
             }
             nbt.put("Items", lv);
@@ -97,18 +97,17 @@ extends AbstractHorseEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setHasChest(nbt.getBoolean("ChestedHorse"));
+        this.setHasChest(nbt.getBoolean("ChestedHorse", false));
         this.onChestedStatusChanged();
         if (this.hasChest()) {
-            NbtList lv = nbt.getList("Items", NbtElement.COMPOUND_TYPE);
+            NbtList lv = nbt.getListOrEmpty("Items");
             for (int i = 0; i < lv.size(); ++i) {
-                NbtCompound lv2 = lv.getCompound(i);
-                int j = lv2.getByte("Slot") & 0xFF;
-                if (j >= this.items.size() - 1) continue;
-                this.items.setStack(j + 1, ItemStack.fromNbt(this.getRegistryManager(), lv2).orElse(ItemStack.EMPTY));
+                NbtCompound lv2 = lv.getCompoundOrEmpty(i);
+                int j = lv2.getByte("Slot", (byte)0) & 0xFF;
+                if (j >= this.items.size()) continue;
+                this.items.setStack(j, ItemStack.fromNbt(this.getRegistryManager(), lv2).orElse(ItemStack.EMPTY));
             }
         }
-        this.updateSaddledFlag();
     }
 
     @Override

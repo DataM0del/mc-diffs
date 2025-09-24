@@ -22,7 +22,7 @@ extends EntityShapeContext {
     private BlockPos ascendingPos;
 
     protected ExperimentalMinecartShapeContext(AbstractMinecartEntity minecart, boolean collidesWithFluid) {
-        super(minecart, collidesWithFluid);
+        super(minecart, collidesWithFluid, false);
         this.setIgnoredPositions(minecart);
     }
 

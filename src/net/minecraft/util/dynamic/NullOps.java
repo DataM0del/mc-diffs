@@ -6,6 +6,7 @@ package net.minecraft.util.dynamic;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.ListBuilder;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import java.nio.ByteBuffer;
@@ -17,6 +18,7 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import net.minecraft.util.Unit;
+import net.minecraft.util.dynamic.AbstractListBuilder;
 
 public class NullOps
 implements DynamicOps<Unit> {
@@ -210,58 +212,63 @@ implements DynamicOps<Unit> {
         return new NullMapBuilder(this);
     }
 
+    @Override
+    public ListBuilder<Unit> listBuilder() {
+        return new NullListBuilder(this);
+    }
+
     public String toString() {
         return "Null";
     }
 
     @Override
-    public /* synthetic */ Object remove(Object object, String string) {
-        return this.remove((Unit)((Object)object), string);
+    public /* synthetic */ Object remove(Object input, String key) {
+        return this.remove((Unit)((Object)input), key);
     }
 
     @Override
-    public /* synthetic */ Object createLongList(LongStream longStream) {
-        return this.createLongList(longStream);
+    public /* synthetic */ Object createLongList(LongStream stream) {
+        return this.createLongList(stream);
     }
 
     @Override
-    public /* synthetic */ DataResult getLongStream(Object object) {
-        return this.getLongStream((Unit)((Object)object));
+    public /* synthetic */ DataResult getLongStream(Object input) {
+        return this.getLongStream((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ Object createIntList(IntStream intStream) {
-        return this.createIntList(intStream);
+    public /* synthetic */ Object createIntList(IntStream stream) {
+        return this.createIntList(stream);
     }
 
     @Override
-    public /* synthetic */ DataResult getIntStream(Object object) {
-        return this.getIntStream((Unit)((Object)object));
+    public /* synthetic */ DataResult getIntStream(Object input) {
+        return this.getIntStream((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ Object createByteList(ByteBuffer byteBuffer) {
-        return this.createByteList(byteBuffer);
+    public /* synthetic */ Object createByteList(ByteBuffer buf) {
+        return this.createByteList(buf);
     }
 
     @Override
-    public /* synthetic */ DataResult getByteBuffer(Object object) {
-        return this.getByteBuffer((Unit)((Object)object));
+    public /* synthetic */ DataResult getByteBuffer(Object input) {
+        return this.getByteBuffer((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ Object createList(Stream stream) {
-        return this.createList((Stream<Unit>)stream);
+    public /* synthetic */ Object createList(Stream list) {
+        return this.createList((Stream<Unit>)list);
     }
 
     @Override
-    public /* synthetic */ DataResult getList(Object object) {
-        return this.getList((Unit)((Object)object));
+    public /* synthetic */ DataResult getList(Object input) {
+        return this.getList((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ DataResult getStream(Object object) {
-        return this.getStream((Unit)((Object)object));
+    public /* synthetic */ DataResult getStream(Object input) {
+        return this.getStream((Unit)((Object)input));
     }
 
     @Override
@@ -270,48 +277,48 @@ implements DynamicOps<Unit> {
     }
 
     @Override
-    public /* synthetic */ DataResult getMap(Object object) {
-        return this.getMap((Unit)((Object)object));
+    public /* synthetic */ DataResult getMap(Object input) {
+        return this.getMap((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ Object createMap(Stream stream) {
-        return this.createMap((Stream<Pair<Unit, Unit>>)stream);
+    public /* synthetic */ Object createMap(Stream map) {
+        return this.createMap((Stream<Pair<Unit, Unit>>)map);
     }
 
     @Override
-    public /* synthetic */ DataResult getMapEntries(Object object) {
-        return this.getMapEntries((Unit)((Object)object));
+    public /* synthetic */ DataResult getMapEntries(Object input) {
+        return this.getMapEntries((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ DataResult getMapValues(Object object) {
-        return this.getMapValues((Unit)((Object)object));
+    public /* synthetic */ DataResult getMapValues(Object input) {
+        return this.getMapValues((Unit)((Object)input));
     }
 
     @Override
-    public /* synthetic */ DataResult mergeToMap(Object object, MapLike mapLike) {
-        return this.mergeToMap((Unit)((Object)object), (MapLike<Unit>)mapLike);
+    public /* synthetic */ DataResult mergeToMap(Object map, MapLike values) {
+        return this.mergeToMap((Unit)((Object)map), (MapLike<Unit>)values);
     }
 
     @Override
-    public /* synthetic */ DataResult mergeToMap(Object object, Map map) {
-        return this.mergeToMap((Unit)((Object)object), (Map<Unit, Unit>)map);
+    public /* synthetic */ DataResult mergeToMap(Object map, Map values) {
+        return this.mergeToMap((Unit)((Object)map), (Map<Unit, Unit>)values);
     }
 
     @Override
-    public /* synthetic */ DataResult mergeToMap(Object object, Object object2, Object object3) {
-        return this.mergeToMap((Unit)((Object)object), (Unit)((Object)object2), (Unit)((Object)object3));
+    public /* synthetic */ DataResult mergeToMap(Object map, Object key, Object value) {
+        return this.mergeToMap((Unit)((Object)map), (Unit)((Object)key), (Unit)((Object)value));
     }
 
     @Override
-    public /* synthetic */ DataResult mergeToList(Object object, List list) {
-        return this.mergeToList((Unit)((Object)object), (List<Unit>)list);
+    public /* synthetic */ DataResult mergeToList(Object list, List values) {
+        return this.mergeToList((Unit)((Object)list), (List<Unit>)values);
     }
 
     @Override
-    public /* synthetic */ DataResult mergeToList(Object object, Object object2) {
-        return this.mergeToList((Unit)((Object)object), (Unit)((Object)object2));
+    public /* synthetic */ DataResult mergeToList(Object list, Object value) {
+        return this.mergeToList((Unit)((Object)list), (Unit)((Object)value));
     }
 
     @Override
@@ -320,8 +327,8 @@ implements DynamicOps<Unit> {
     }
 
     @Override
-    public /* synthetic */ DataResult getStringValue(Object object) {
-        return this.getStringValue((Unit)((Object)object));
+    public /* synthetic */ DataResult getStringValue(Object input) {
+        return this.getStringValue((Unit)((Object)input));
     }
 
     @Override
@@ -330,8 +337,8 @@ implements DynamicOps<Unit> {
     }
 
     @Override
-    public /* synthetic */ DataResult getBooleanValue(Object object) {
-        return this.getBooleanValue((Unit)((Object)object));
+    public /* synthetic */ DataResult getBooleanValue(Object input) {
+        return this.getBooleanValue((Unit)((Object)input));
     }
 
     @Override
@@ -370,8 +377,8 @@ implements DynamicOps<Unit> {
     }
 
     @Override
-    public /* synthetic */ DataResult getNumberValue(Object object) {
-        return this.getNumberValue((Unit)((Object)object));
+    public /* synthetic */ DataResult getNumberValue(Object input) {
+        return this.getNumberValue((Unit)((Object)input));
     }
 
     @Override
@@ -396,8 +403,8 @@ implements DynamicOps<Unit> {
 
     static final class NullMapBuilder
     extends RecordBuilder.AbstractUniversalBuilder<Unit, Unit> {
-        public NullMapBuilder(DynamicOps<Unit> dynamicOps) {
-            super(dynamicOps);
+        public NullMapBuilder(DynamicOps<Unit> ops) {
+            super(ops);
         }
 
         @Override
@@ -416,13 +423,40 @@ implements DynamicOps<Unit> {
         }
 
         @Override
-        protected /* synthetic */ Object append(Object object, Object object2, Object object3) {
-            return this.append((Unit)((Object)object), (Unit)((Object)object2), (Unit)((Object)object3));
+        protected /* synthetic */ Object append(Object key, Object value, Object builder) {
+            return this.append((Unit)((Object)key), (Unit)((Object)value), (Unit)((Object)builder));
         }
 
         @Override
-        protected /* synthetic */ DataResult build(Object object, Object object2) {
-            return this.build((Unit)((Object)object), (Unit)((Object)object2));
+        protected /* synthetic */ DataResult build(Object builder, Object prefix) {
+            return this.build((Unit)((Object)builder), (Unit)((Object)prefix));
+        }
+
+        @Override
+        protected /* synthetic */ Object initBuilder() {
+            return this.initBuilder();
+        }
+    }
+
+    static final class NullListBuilder
+    extends AbstractListBuilder<Unit, Unit> {
+        public NullListBuilder(DynamicOps<Unit> dynamicOps) {
+            super(dynamicOps);
+        }
+
+        @Override
+        protected Unit initBuilder() {
+            return Unit.INSTANCE;
+        }
+
+        @Override
+        protected Unit add(Unit arg, Unit arg2) {
+            return arg;
+        }
+
+        @Override
+        protected DataResult<Unit> build(Unit arg, Unit arg2) {
+            return DataResult.success(arg);
         }
 
         @Override

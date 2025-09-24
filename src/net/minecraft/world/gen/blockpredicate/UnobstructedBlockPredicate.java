@@ -24,7 +24,7 @@ record UnobstructedBlockPredicate(Vec3i offset) implements BlockPredicate
 
     @Override
     public boolean test(StructureWorldAccess arg, BlockPos arg2) {
-        return arg.doesNotIntersectEntities(null, VoxelShapes.fullCube().offset(arg2.getX(), arg2.getY(), arg2.getZ()));
+        return arg.doesNotIntersectEntities(null, VoxelShapes.fullCube().offset(arg2));
     }
 
     @Override

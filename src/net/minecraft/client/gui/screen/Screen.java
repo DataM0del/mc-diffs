@@ -10,12 +10,12 @@ package net.minecraft.client.gui.screen;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
-import java.io.File;
+import java.lang.runtime.SwitchBootstraps;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.api.EnvType;
@@ -54,7 +54,6 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -118,8 +117,8 @@ implements Drawable {
         return this.getTitle();
     }
 
-    public final void renderWithTooltip(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.render(context, mouseX, mouseY, delta);
+    public final void renderWithTooltip(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        this.render(context, mouseX, mouseY, deltaTicks);
         if (this.tooltip != null) {
             context.drawTooltip(this.textRenderer, this.tooltip.tooltip(), this.tooltip.positioner(), mouseX, mouseY);
             this.tooltip = null;
@@ -127,10 +126,10 @@ implements Drawable {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        this.renderBackground(context, mouseX, mouseY, deltaTicks);
         for (Drawable lv : this.drawables) {
-            lv.render(context, mouseX, mouseY, delta);
+            lv.render(context, mouseX, mouseY, deltaTicks);
         }
     }
 
@@ -266,58 +265,90 @@ implements Drawable {
     protected void insertText(String text, boolean override) {
     }
 
+    /*
+     * WARNING - Removed back jump from a try to a catch block - possible behaviour change.
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     public boolean handleTextClick(@Nullable Style style) {
         if (style == null) {
             return false;
         }
         ClickEvent lv = style.getClickEvent();
         if (Screen.hasShiftDown()) {
-            if (style.getInsertion() != null) {
-                this.insertText(style.getInsertion(), false);
-            }
-        } else if (lv != null) {
-            block22: {
-                if (lv.getAction() == ClickEvent.Action.OPEN_URL) {
+            if (style.getInsertion() == null) return false;
+            this.insertText(style.getInsertion(), false);
+            return false;
+        }
+        if (lv == null) return false;
+        ClickEvent clickEvent = lv;
+        Objects.requireNonNull(clickEvent);
+        ClickEvent clickEvent2 = clickEvent;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.OpenUrl.class, ClickEvent.OpenFile.class, ClickEvent.SuggestCommand.class, ClickEvent.RunCommand.class, ClickEvent.CopyToClipboard.class}, (Object)clickEvent2, n)) {
+            case 0: {
+                ClickEvent.OpenUrl openUrl = (ClickEvent.OpenUrl)clickEvent2;
+                try {
+                    URI uRI;
+                    URI uRI2 = uRI = openUrl.uri();
                     if (!this.client.options.getChatLinks().getValue().booleanValue()) {
                         return false;
                     }
-                    try {
-                        URI uRI = Util.validateUri(lv.getValue());
-                        if (this.client.options.getChatLinksPrompt().getValue().booleanValue()) {
-                            this.client.setScreen(new ConfirmLinkScreen(confirmed -> {
-                                if (confirmed) {
-                                    Util.getOperatingSystem().open(uRI);
-                                }
-                                this.client.setScreen(this);
-                            }, lv.getValue(), false));
-                            break block22;
-                        }
-                        Util.getOperatingSystem().open(uRI);
-                    } catch (URISyntaxException uRISyntaxException) {
-                        LOGGER.error("Can't open url for {}", (Object)lv, (Object)uRISyntaxException);
+                    if (this.client.options.getChatLinksPrompt().getValue().booleanValue()) {
+                        this.client.setScreen(new ConfirmLinkScreen(confirmed -> {
+                            if (confirmed) {
+                                Util.getOperatingSystem().open(uRI2);
+                            }
+                            this.client.setScreen(this);
+                        }, uRI2.toString(), false));
+                        return true;
                     }
-                } else if (lv.getAction() == ClickEvent.Action.OPEN_FILE) {
-                    Util.getOperatingSystem().open(new File(lv.getValue()));
-                } else if (lv.getAction() == ClickEvent.Action.SUGGEST_COMMAND) {
-                    this.insertText(StringHelper.stripInvalidChars(lv.getValue()), true);
-                } else if (lv.getAction() == ClickEvent.Action.RUN_COMMAND) {
-                    String string = StringHelper.stripInvalidChars(lv.getValue());
-                    if (string.startsWith("/")) {
-                        if (!this.client.player.networkHandler.sendCommand(string.substring(1))) {
-                            LOGGER.error("Not allowed to run command with signed argument from click event: '{}'", (Object)string);
-                        }
-                    } else {
-                        LOGGER.error("Failed to run command without '/' prefix from click event: '{}'", (Object)string);
-                    }
-                } else if (lv.getAction() == ClickEvent.Action.COPY_TO_CLIPBOARD) {
-                    this.client.keyboard.setClipboard(lv.getValue());
-                } else {
-                    LOGGER.error("Don't know how to handle {}", (Object)lv);
+                    Util.getOperatingSystem().open(uRI2);
+                    return true;
+                } catch (Throwable throwable) {
+                    throw new MatchException(throwable.toString(), throwable);
                 }
             }
-            return true;
+            case 1: {
+                ClickEvent.OpenFile lv2 = (ClickEvent.OpenFile)clickEvent2;
+                Util.getOperatingSystem().open(lv2.file());
+                return true;
+            }
+            case 2: {
+                ClickEvent.SuggestCommand suggestCommand = (ClickEvent.SuggestCommand)clickEvent2;
+                {
+                    String string;
+                    String string2 = string = suggestCommand.command();
+                    this.insertText(string2, true);
+                    return true;
+                }
+            }
+            case 3: {
+                ClickEvent.RunCommand runCommand = (ClickEvent.RunCommand)clickEvent2;
+                {
+                    String string;
+                    String string2 = string = runCommand.command();
+                    if (string2.startsWith("/")) {
+                        string2 = string2.substring(1);
+                    }
+                    if (this.client.player.networkHandler.sendCommand(string2)) return true;
+                    LOGGER.error("Not allowed to run command with signed argument from click event: '{}'", (Object)string2);
+                    return true;
+                }
+            }
+            case 4: {
+                ClickEvent.CopyToClipboard copyToClipboard = (ClickEvent.CopyToClipboard)clickEvent2;
+                {
+                    String string;
+                    String string3 = string = copyToClipboard.value();
+                    this.client.keyboard.setClipboard(string3);
+                    return true;
+                }
+            }
         }
-        return false;
+        LOGGER.error("Don't know how to handle {}", (Object)lv);
+        return true;
     }
 
     public final void init(MinecraftClient client, int width, int height) {
@@ -360,9 +391,9 @@ implements Drawable {
     public void onDisplayed() {
     }
 
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.client.world == null) {
-            this.renderPanoramaBackground(context, delta);
+            this.renderPanoramaBackground(context, deltaTicks);
         }
         this.applyBlur();
         this.renderDarkening(context);
@@ -370,11 +401,10 @@ implements Drawable {
 
     protected void applyBlur() {
         this.client.gameRenderer.renderBlur();
-        this.client.getFramebuffer().beginWrite(false);
     }
 
-    protected void renderPanoramaBackground(DrawContext context, float delta) {
-        ROTATING_PANORAMA_RENDERER.render(context, this.width, this.height, 1.0f, delta);
+    protected void renderPanoramaBackground(DrawContext context, float deltaTicks) {
+        ROTATING_PANORAMA_RENDERER.render(context, this.width, this.height, 1.0f, deltaTicks);
     }
 
     protected void renderDarkening(DrawContext context) {

@@ -38,6 +38,7 @@ public abstract class FishEntity
 extends WaterCreatureEntity
 implements Bucketable {
     private static final TrackedData<Boolean> FROM_BUCKET = DataTracker.registerData(FishEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final boolean DEFAULT_FROM_BUCKET = false;
 
     public FishEntity(EntityType<? extends FishEntity> arg, World arg2) {
         super((EntityType<? extends WaterCreatureEntity>)arg, arg2);
@@ -88,7 +89,7 @@ implements Bucketable {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setFromBucket(nbt.getBoolean("FromBucket"));
+        this.setFromBucket(nbt.getBoolean("FromBucket", false));
     }
 
     @Override
@@ -106,7 +107,7 @@ implements Bucketable {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement() && this.isTouchingWater()) {
+        if (this.isTouchingWater()) {
             this.updateVelocity(0.01f, movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));

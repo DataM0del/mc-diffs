@@ -17,7 +17,7 @@ import net.minecraft.world.BlockView;
 public class MudBlock
 extends Block {
     public static final MapCodec<MudBlock> CODEC = MudBlock.createCodec(MudBlock::new);
-    protected static final VoxelShape COLLISION_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 14.0, 16.0);
+    private static final VoxelShape COLLISION_SHAPE = Block.createColumnShape(16.0, 0.0, 14.0);
 
     public MapCodec<MudBlock> getCodec() {
         return CODEC;

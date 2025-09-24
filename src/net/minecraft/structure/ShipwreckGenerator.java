@@ -55,15 +55,15 @@ public class ShipwreckGenerator {
         }
 
         public Piece(StructureTemplateManager manager, NbtCompound nbt) {
-            super(StructurePieceType.SHIPWRECK, nbt, manager, id -> Piece.createPlacementData(BlockRotation.valueOf(nbt.getString("Rot"))));
-            this.grounded = nbt.getBoolean("isBeached");
+            super(StructurePieceType.SHIPWRECK, nbt, manager, id -> Piece.createPlacementData(nbt.get("Rot", BlockRotation.ENUM_NAME_CODEC).orElseThrow()));
+            this.grounded = nbt.getBoolean("isBeached", false);
         }
 
         @Override
         protected void writeNbt(StructureContext context, NbtCompound nbt) {
             super.writeNbt(context, nbt);
             nbt.putBoolean("isBeached", this.grounded);
-            nbt.putString("Rot", this.placementData.getRotation().name());
+            nbt.put("Rot", BlockRotation.ENUM_NAME_CODEC, this.placementData.getRotation());
         }
 
         private static StructurePlacementData createPlacementData(BlockRotation rotation) {

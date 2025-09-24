@@ -43,7 +43,6 @@ import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWErrorCallback;
 import org.lwjgl.glfw.GLFWImage;
 import org.lwjgl.glfw.GLFWWindowCloseCallback;
-import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
@@ -87,13 +86,11 @@ implements AutoCloseable {
         this.setPhase("Pre startup");
         this.eventHandler = eventHandler;
         Optional<VideoMode> optional = VideoMode.fromString(fullscreenVideoMode);
-        this.fullscreenVideoMode = optional.isPresent() ? optional : (settings.fullscreenWidth.isPresent() && settings.fullscreenHeight.isPresent() ? Optional.of(new VideoMode(settings.fullscreenWidth.getAsInt(), settings.fullscreenHeight.getAsInt(), 8, 8, 8, 60)) : Optional.empty());
-        this.currentFullscreen = this.fullscreen = settings.fullscreen;
+        this.fullscreenVideoMode = optional.isPresent() ? optional : (settings.fullscreenWidth().isPresent() && settings.fullscreenHeight().isPresent() ? Optional.of(new VideoMode(settings.fullscreenWidth().getAsInt(), settings.fullscreenHeight().getAsInt(), 8, 8, 8, 60)) : Optional.empty());
+        this.currentFullscreen = this.fullscreen = settings.fullscreen();
         Monitor lv = monitorTracker.getMonitor(GLFW.glfwGetPrimaryMonitor());
-        this.width = settings.width > 0 ? settings.width : 1;
-        this.windowedWidth = this.width;
-        this.height = settings.height > 0 ? settings.height : 1;
-        this.windowedHeight = this.height;
+        this.windowedWidth = this.width = Math.max(settings.width(), 1);
+        this.windowedHeight = this.height = Math.max(settings.height(), 1);
         GLFW.glfwDefaultWindowHints();
         GLFW.glfwWindowHint(GLFW.GLFW_CLIENT_API, GLFW.GLFW_OPENGL_API);
         GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_CREATION_API, GLFW.GLFW_NATIVE_CONTEXT_API);
@@ -113,10 +110,6 @@ implements AutoCloseable {
             this.windowedX = this.x = is[0];
             this.windowedY = this.y = js[0];
         }
-        GLFW.glfwMakeContextCurrent(this.handle);
-        GL.createCapabilities();
-        int i = RenderSystem.maxSupportedTextureSize();
-        GLFW.glfwSetWindowSizeLimits(this.handle, -1, -1, i, i);
         this.updateWindowRegion();
         this.updateFramebufferSize();
         GLFW.glfwSetFramebufferSizeCallback(this.handle, this::onFramebufferSizeChanged);
@@ -235,7 +228,7 @@ implements AutoCloseable {
     }
 
     public void setVsync(boolean vsync) {
-        RenderSystem.assertOnRenderThreadOrInit();
+        RenderSystem.assertOnRenderThread();
         this.vsync = vsync;
         GLFW.glfwSwapInterval(vsync ? 1 : 0);
     }
@@ -346,7 +339,7 @@ implements AutoCloseable {
                 LOGGER.warn("Failed to find suitable monitor for fullscreen mode");
                 this.fullscreen = false;
             } else {
-                if (MacWindowUtil.field_52734) {
+                if (MacWindowUtil.IS_MAC) {
                     MacWindowUtil.toggleFullscreen(this.handle);
                 }
                 VideoMode lv2 = lv.findClosestVideoMode(this.fullscreenVideoMode);
@@ -361,7 +354,7 @@ implements AutoCloseable {
                 this.width = lv2.getWidth();
                 this.height = lv2.getHeight();
                 GLFW.glfwSetWindowMonitor(this.handle, lv.getHandle(), this.x, this.y, this.width, this.height, lv2.getRefreshRate());
-                if (MacWindowUtil.field_52734) {
+                if (MacWindowUtil.IS_MAC) {
                     MacWindowUtil.fixStyleMask(this.handle);
                 }
             }

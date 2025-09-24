@@ -9,11 +9,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
 import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.equipment.trim.ArmorTrimPattern;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.registry.RegistryCodecs;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntryList;
@@ -28,11 +27,11 @@ public record TrimPredicate(Optional<RegistryEntryList<ArmorTrimMaterial>> mater
     }
 
     @Override
-    public boolean test(ItemStack arg, ArmorTrim arg2) {
-        if (this.material.isPresent() && !this.material.get().contains(arg2.material())) {
+    public boolean test(ArmorTrim arg) {
+        if (this.material.isPresent() && !this.material.get().contains(arg.material())) {
             return false;
         }
-        return !this.pattern.isPresent() || this.pattern.get().contains(arg2.pattern());
+        return !this.pattern.isPresent() || this.pattern.get().contains(arg.pattern());
     }
 }
 

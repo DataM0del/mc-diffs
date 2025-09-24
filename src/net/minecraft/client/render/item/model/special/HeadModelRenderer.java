@@ -24,8 +24,8 @@ import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ProfileComponent;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,7 +52,7 @@ implements SpecialModelRenderer<ProfileComponent> {
     }
 
     @Override
-    public void render(@Nullable ProfileComponent arg, ModelTransformationMode arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
+    public void render(@Nullable ProfileComponent arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
         RenderLayer lv = SkullBlockEntityRenderer.getRenderLayer(this.kind, arg, this.texture);
         SkullBlockEntityRenderer.renderSkull(null, 180.0f, this.animation, arg3, arg4, i, this.model, lv);
     }

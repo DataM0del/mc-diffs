@@ -4,7 +4,6 @@
 package net.minecraft.entity.decoration;
 
 import com.mojang.datafixers.kinds.Applicative;
-import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -24,25 +23,20 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class InteractionEntity
 extends Entity
 implements Attackable,
 Targeter {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final TrackedData<Float> WIDTH = DataTracker.registerData(InteractionEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Float> HEIGHT = DataTracker.registerData(InteractionEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Boolean> RESPONSE = DataTracker.registerData(InteractionEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
@@ -51,6 +45,9 @@ Targeter {
     private static final String ATTACK_KEY = "attack";
     private static final String INTERACTION_KEY = "interaction";
     private static final String RESPONSE_KEY = "response";
+    private static final float DEFAULT_WIDTH = 1.0f;
+    private static final float DEFAULT_HEIGHT = 1.0f;
+    private static final boolean DEFAULT_RESPONSE = false;
     @Nullable
     private Interaction attack;
     @Nullable
@@ -70,27 +67,11 @@ Targeter {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        if (nbt.contains(WIDTH_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setInteractionWidth(nbt.getFloat(WIDTH_KEY));
-        }
-        if (nbt.contains(HEIGHT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setInteractionHeight(nbt.getFloat(HEIGHT_KEY));
-        }
-        if (nbt.contains(ATTACK_KEY)) {
-            Interaction.CODEC.decode(NbtOps.INSTANCE, nbt.get(ATTACK_KEY)).resultOrPartial(Util.addPrefix("Interaction entity", LOGGER::error)).ifPresent(pair -> {
-                this.attack = (Interaction)pair.getFirst();
-            });
-        } else {
-            this.attack = null;
-        }
-        if (nbt.contains(INTERACTION_KEY)) {
-            Interaction.CODEC.decode(NbtOps.INSTANCE, nbt.get(INTERACTION_KEY)).resultOrPartial(Util.addPrefix("Interaction entity", LOGGER::error)).ifPresent(pair -> {
-                this.interaction = (Interaction)pair.getFirst();
-            });
-        } else {
-            this.interaction = null;
-        }
-        this.setResponse(nbt.getBoolean(RESPONSE_KEY));
+        this.setInteractionWidth(nbt.getFloat(WIDTH_KEY, 1.0f));
+        this.setInteractionHeight(nbt.getFloat(HEIGHT_KEY, 1.0f));
+        this.attack = nbt.get(ATTACK_KEY, Interaction.CODEC).orElse(null);
+        this.interaction = nbt.get(INTERACTION_KEY, Interaction.CODEC).orElse(null);
+        this.setResponse(nbt.getBoolean(RESPONSE_KEY, false));
         this.setBoundingBox(this.calculateBoundingBox());
     }
 
@@ -98,12 +79,8 @@ Targeter {
     protected void writeCustomDataToNbt(NbtCompound nbt) {
         nbt.putFloat(WIDTH_KEY, this.getInteractionWidth());
         nbt.putFloat(HEIGHT_KEY, this.getInteractionHeight());
-        if (this.attack != null) {
-            Interaction.CODEC.encodeStart(NbtOps.INSTANCE, this.attack).ifSuccess(arg2 -> nbt.put(ATTACK_KEY, (NbtElement)arg2));
-        }
-        if (this.interaction != null) {
-            Interaction.CODEC.encodeStart(NbtOps.INSTANCE, this.interaction).ifSuccess(arg2 -> nbt.put(INTERACTION_KEY, (NbtElement)arg2));
-        }
+        nbt.putNullable(ATTACK_KEY, Interaction.CODEC, this.attack);
+        nbt.putNullable(INTERACTION_KEY, Interaction.CODEC, this.interaction);
         nbt.putBoolean(RESPONSE_KEY, this.shouldRespond());
     }
 

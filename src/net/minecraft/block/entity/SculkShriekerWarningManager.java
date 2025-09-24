@@ -37,6 +37,10 @@ public class SculkShriekerWarningManager {
         this.cooldownTicks = cooldownTicks;
     }
 
+    public SculkShriekerWarningManager() {
+        this(0, 0, 0);
+    }
+
     public void tick() {
         if (this.ticksSinceLastWarning >= 12000) {
             this.decreaseWarningLevel();

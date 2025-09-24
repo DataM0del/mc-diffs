@@ -13,23 +13,23 @@ public enum HorseMarking {
     WHITE_DOTS(3),
     BLACK_DOTS(4);
 
-    private static final IntFunction<HorseMarking> BY_ID;
-    private final int id;
+    private static final IntFunction<HorseMarking> INDEX_MAPPER;
+    private final int index;
 
-    private HorseMarking(int id) {
-        this.id = id;
+    private HorseMarking(int index) {
+        this.index = index;
     }
 
-    public int getId() {
-        return this.id;
+    public int getIndex() {
+        return this.index;
     }
 
     public static HorseMarking byIndex(int index) {
-        return BY_ID.apply(index);
+        return INDEX_MAPPER.apply(index);
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(HorseMarking::getId, HorseMarking.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        INDEX_MAPPER = ValueLists.createIndexToValueFunction(HorseMarking::getIndex, HorseMarking.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

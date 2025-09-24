@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.ModelNameSupplier;
+import net.minecraft.client.render.model.SimpleModel;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -115,7 +115,7 @@ public class ModelTextures {
             return this;
         }
 
-        public ModelTextures build(ModelNameSupplier modelNameSupplier) {
+        public ModelTextures build(SimpleModel modelNameSupplier) {
             if (this.textures.isEmpty()) {
                 return EMPTY;
             }
@@ -162,7 +162,7 @@ public class ModelTextures {
                 }
             }
             if (!object2ObjectMap2.isEmpty()) {
-                LOGGER.warn("Unresolved texture references in {}:\n{}", modelNameSupplier.get(), (Object)object2ObjectMap2.entrySet().stream().map(entry -> "\t#" + (String)entry.getKey() + "-> #" + ((TextureReferenceEntry)entry.getValue()).target + "\n").collect(Collectors.joining()));
+                LOGGER.warn("Unresolved texture references in {}:\n{}", (Object)modelNameSupplier.name(), (Object)object2ObjectMap2.entrySet().stream().map(entry -> "\t#" + (String)entry.getKey() + "-> #" + ((TextureReferenceEntry)entry.getValue()).target + "\n").collect(Collectors.joining()));
             }
             return new ModelTextures(object2ObjectMap);
         }

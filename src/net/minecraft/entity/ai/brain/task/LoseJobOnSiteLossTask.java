@@ -13,9 +13,11 @@ import net.minecraft.village.VillagerProfession;
 public class LoseJobOnSiteLossTask {
     public static Task<VillagerEntity> create() {
         return TaskTriggerer.task(context -> context.group(context.queryMemoryAbsent(MemoryModuleType.JOB_SITE)).apply(context, jobSite -> (world, entity, time) -> {
+            boolean bl;
             VillagerData lv = entity.getVillagerData();
-            if (lv.getProfession() != VillagerProfession.NONE && lv.getProfession() != VillagerProfession.NITWIT && entity.getExperience() == 0 && lv.getLevel() <= 1) {
-                entity.setVillagerData(entity.getVillagerData().withProfession(VillagerProfession.NONE));
+            boolean bl2 = bl = !lv.profession().matchesKey(VillagerProfession.NONE) && !lv.profession().matchesKey(VillagerProfession.NITWIT);
+            if (bl && entity.getExperience() == 0 && lv.level() <= 1) {
+                entity.setVillagerData(entity.getVillagerData().withProfession(world.getRegistryManager(), VillagerProfession.NONE));
                 entity.reinitializeBrain(world);
                 return true;
             }

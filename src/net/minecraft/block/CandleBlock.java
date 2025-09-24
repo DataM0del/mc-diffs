@@ -3,10 +3,8 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableList;
 import com.mojang.serialization.MapCodec;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.List;
 import java.util.function.ToIntFunction;
@@ -51,19 +49,14 @@ implements Waterloggable {
     public static final BooleanProperty LIT = AbstractCandleBlock.LIT;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final ToIntFunction<BlockState> STATE_TO_LUMINANCE = state -> state.get(LIT) != false ? 3 * state.get(CANDLES) : 0;
-    private static final Int2ObjectMap<List<Vec3d>> CANDLES_TO_PARTICLE_OFFSETS = Util.make(() -> {
-        Int2ObjectOpenHashMap int2ObjectMap = new Int2ObjectOpenHashMap();
-        int2ObjectMap.defaultReturnValue(ImmutableList.of());
-        int2ObjectMap.put(1, ImmutableList.of(new Vec3d(0.5, 0.5, 0.5)));
-        int2ObjectMap.put(2, ImmutableList.of(new Vec3d(0.375, 0.44, 0.5), new Vec3d(0.625, 0.5, 0.44)));
-        int2ObjectMap.put(3, ImmutableList.of(new Vec3d(0.5, 0.313, 0.625), new Vec3d(0.375, 0.44, 0.5), new Vec3d(0.56, 0.5, 0.44)));
-        int2ObjectMap.put(4, ImmutableList.of(new Vec3d(0.44, 0.313, 0.56), new Vec3d(0.625, 0.44, 0.56), new Vec3d(0.375, 0.44, 0.375), new Vec3d(0.56, 0.5, 0.375)));
-        return Int2ObjectMaps.unmodifiable(int2ObjectMap);
+    private static final Int2ObjectMap<List<Vec3d>> CANDLES_TO_PARTICLE_OFFSETS = Util.make(new Int2ObjectOpenHashMap(4), int2ObjectOpenHashMap -> {
+        float f = 0.0625f;
+        int2ObjectOpenHashMap.put(1, List.of(new Vec3d(8.0, 8.0, 8.0).multiply(0.0625)));
+        int2ObjectOpenHashMap.put(2, List.of(new Vec3d(6.0, 7.0, 8.0).multiply(0.0625), new Vec3d(10.0, 8.0, 7.0).multiply(0.0625)));
+        int2ObjectOpenHashMap.put(3, List.of(new Vec3d(8.0, 5.0, 10.0).multiply(0.0625), new Vec3d(6.0, 7.0, 8.0).multiply(0.0625), new Vec3d(9.0, 8.0, 7.0).multiply(0.0625)));
+        int2ObjectOpenHashMap.put(4, List.of(new Vec3d(7.0, 5.0, 9.0).multiply(0.0625), new Vec3d(10.0, 7.0, 9.0).multiply(0.0625), new Vec3d(6.0, 7.0, 6.0).multiply(0.0625), new Vec3d(9.0, 8.0, 6.0).multiply(0.0625)));
     });
-    private static final VoxelShape ONE_CANDLE_SHAPE = Block.createCuboidShape(7.0, 0.0, 7.0, 9.0, 6.0, 9.0);
-    private static final VoxelShape TWO_CANDLES_SHAPE = Block.createCuboidShape(5.0, 0.0, 6.0, 11.0, 6.0, 9.0);
-    private static final VoxelShape THREE_CANDLES_SHAPE = Block.createCuboidShape(5.0, 0.0, 6.0, 10.0, 6.0, 11.0);
-    private static final VoxelShape FOUR_CANDLES_SHAPE = Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 6.0, 10.0);
+    private static final VoxelShape[] SHAPES_BY_CANDLES = new VoxelShape[]{Block.createColumnShape(2.0, 0.0, 6.0), Block.createCuboidShape(5.0, 0.0, 6.0, 11.0, 6.0, 9.0), Block.createCuboidShape(5.0, 0.0, 6.0, 10.0, 6.0, 11.0), Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 6.0, 10.0)};
 
     public MapCodec<CandleBlock> getCodec() {
         return CODEC;
@@ -120,19 +113,7 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        switch (state.get(CANDLES)) {
-            default: {
-                return ONE_CANDLE_SHAPE;
-            }
-            case 2: {
-                return TWO_CANDLES_SHAPE;
-            }
-            case 3: {
-                return THREE_CANDLES_SHAPE;
-            }
-            case 4: 
-        }
-        return FOUR_CANDLES_SHAPE;
+        return SHAPES_BY_CANDLES[state.get(CANDLES) - 1];
     }
 
     @Override

@@ -19,8 +19,8 @@ import net.minecraft.datafixer.TypeReferences;
 
 public class PointOfInterestReorganizationFix
 extends DataFix {
-    public PointOfInterestReorganizationFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType);
+    public PointOfInterestReorganizationFix(Schema schema, boolean bl) {
+        super(schema, bl);
     }
 
     @Override
@@ -40,7 +40,7 @@ extends DataFix {
             if (!optional.isPresent()) continue;
             Dynamic<T> dynamic2 = optional.get();
             Dynamic dynamic3 = dynamic.createMap(ImmutableMap.of(dynamic.createString("Records"), dynamic2));
-            map.put(dynamic.createInt(i), dynamic3);
+            map.put(dynamic.createString(Integer.toString(i)), dynamic3);
             dynamic = dynamic.remove(string);
         }
         return dynamic.set("Sections", dynamic.createMap(map));

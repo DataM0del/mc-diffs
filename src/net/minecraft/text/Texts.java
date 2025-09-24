@@ -59,14 +59,22 @@ public class Texts {
         return lv.fillStyle(Texts.parseStyle(source, text.getStyle(), sender, depth));
     }
 
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
     private static Style parseStyle(@Nullable ServerCommandSource source, Style style, @Nullable Entity sender, int depth) throws CommandSyntaxException {
-        Text lv2;
         HoverEvent lv = style.getHoverEvent();
-        if (lv != null && (lv2 = lv.getValue(HoverEvent.Action.SHOW_TEXT)) != null) {
-            HoverEvent lv3 = new HoverEvent(HoverEvent.Action.SHOW_TEXT, Texts.parse(source, lv2, sender, depth + 1));
+        if (!(lv instanceof HoverEvent.ShowText)) return style;
+        HoverEvent.ShowText showText = (HoverEvent.ShowText)lv;
+        try {
+            Text text;
+            Text lv2 = text = showText.value();
+            HoverEvent.ShowText lv3 = new HoverEvent.ShowText(Texts.parse(source, lv2, sender, depth + 1));
             return style.withHoverEvent(lv3);
+        } catch (Throwable throwable) {
+            throw new MatchException(throwable.toString(), throwable);
         }
-        return style;
     }
 
     public static Text joinOrdered(Collection<String> strings) {
@@ -140,7 +148,7 @@ public class Texts {
     }
 
     public static MutableText bracketedCopyable(String string) {
-        return Texts.bracketed(Text.literal(string).styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, string)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.translatable("chat.copy.click"))).withInsertion(string)));
+        return Texts.bracketed(Text.literal(string).styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new ClickEvent.CopyToClipboard(string)).withHoverEvent(new HoverEvent.ShowText(Text.translatable("chat.copy.click"))).withInsertion(string)));
     }
 }
 

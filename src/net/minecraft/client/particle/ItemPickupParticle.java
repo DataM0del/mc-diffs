@@ -63,21 +63,21 @@ extends Particle {
     }
 
     @Override
-    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickDelta) {
-        float g = ((float)this.ticksExisted + tickDelta) / 3.0f;
+    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickProgress) {
+        float g = ((float)this.ticksExisted + tickProgress) / 3.0f;
         g *= g;
-        double d = MathHelper.lerp((double)tickDelta, this.lastTargetX, this.targetX);
-        double e = MathHelper.lerp((double)tickDelta, this.lastTargetY, this.targetY);
-        double h = MathHelper.lerp((double)tickDelta, this.lastTargetZ, this.targetZ);
+        double d = MathHelper.lerp((double)tickProgress, this.lastTargetX, this.targetX);
+        double e = MathHelper.lerp((double)tickProgress, this.lastTargetY, this.targetY);
+        double h = MathHelper.lerp((double)tickProgress, this.lastTargetZ, this.targetZ);
         double i = MathHelper.lerp((double)g, this.itemEntity.getX(), d);
         double j = MathHelper.lerp((double)g, this.itemEntity.getY(), e);
         double k = MathHelper.lerp((double)g, this.itemEntity.getZ(), h);
         Vec3d lv = camera.getPos();
-        this.dispatcher.render(this.itemEntity, i - lv.getX(), j - lv.getY(), k - lv.getZ(), tickDelta, new MatrixStack(), vertexConsumers, this.dispatcher.getLight(this.itemEntity, tickDelta));
+        this.dispatcher.render(this.itemEntity, i - lv.getX(), j - lv.getY(), k - lv.getZ(), tickProgress, new MatrixStack(), vertexConsumers, this.dispatcher.getLight(this.itemEntity, tickProgress));
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
     }
 
     @Override

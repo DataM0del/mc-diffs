@@ -6,13 +6,14 @@ package net.minecraft.network.packet.s2c.play;
 import com.google.common.collect.Lists;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtLongArray;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
@@ -26,30 +27,24 @@ import net.minecraft.world.chunk.WorldChunk;
 import org.jetbrains.annotations.Nullable;
 
 public class ChunkData {
+    private static final PacketCodec<ByteBuf, Map<Heightmap.Type, long[]>> HEIGHTMAPS_PACKET_CODEC = PacketCodecs.map(size -> new EnumMap(Heightmap.Type.class), Heightmap.Type.PACKET_CODEC, PacketCodecs.LONG_ARRAY);
     private static final int MAX_SECTIONS_DATA_SIZE = 0x200000;
-    private final NbtCompound heightmap;
+    private final Map<Heightmap.Type, long[]> heightmap;
     private final byte[] sectionsData;
     private final List<BlockEntityData> blockEntities;
 
     public ChunkData(WorldChunk chunk) {
-        this.heightmap = new NbtCompound();
-        for (Map.Entry<Heightmap.Type, Heightmap> entry : chunk.getHeightmaps()) {
-            if (!entry.getKey().shouldSendToClient()) continue;
-            this.heightmap.put(entry.getKey().getName(), new NbtLongArray(entry.getValue().asLongArray()));
-        }
+        this.heightmap = chunk.getHeightmaps().stream().filter(entry -> ((Heightmap.Type)entry.getKey()).shouldSendToClient()).collect(Collectors.toMap(Map.Entry::getKey, entry -> (long[])((Heightmap)entry.getValue()).asLongArray().clone()));
         this.sectionsData = new byte[ChunkData.getSectionsPacketSize(chunk)];
         ChunkData.writeSections(new PacketByteBuf(this.getWritableSectionsDataBuf()), chunk);
         this.blockEntities = Lists.newArrayList();
-        for (Map.Entry<Object, Object> entry : chunk.getBlockEntities().entrySet()) {
-            this.blockEntities.add(BlockEntityData.of((BlockEntity)entry.getValue()));
+        for (Map.Entry<BlockPos, BlockEntity> entry2 : chunk.getBlockEntities().entrySet()) {
+            this.blockEntities.add(BlockEntityData.of(entry2.getValue()));
         }
     }
 
     public ChunkData(RegistryByteBuf buf, int x, int z) {
-        this.heightmap = buf.readNbt();
-        if (this.heightmap == null) {
-            throw new RuntimeException("Can't read heightmap in packet for [" + x + ", " + z + "]");
-        }
+        this.heightmap = (Map)HEIGHTMAPS_PACKET_CODEC.decode(buf);
         int k = buf.readVarInt();
         if (k > 0x200000) {
             throw new RuntimeException("Chunk Packet trying to allocate too much memory on read.");
@@ -60,7 +55,7 @@ public class ChunkData {
     }
 
     public void write(RegistryByteBuf buf) {
-        buf.writeNbt(this.heightmap);
+        HEIGHTMAPS_PACKET_CODEC.encode(buf, this.heightmap);
         buf.writeVarInt(this.sectionsData.length);
         buf.writeBytes(this.sectionsData);
         BlockEntityData.LIST_PACKET_CODEC.encode(buf, this.blockEntities);
@@ -106,7 +101,7 @@ public class ChunkData {
         return new PacketByteBuf(Unpooled.wrappedBuffer(this.sectionsData));
     }
 
-    public NbtCompound getHeightmap() {
+    public Map<Heightmap.Type, long[]> getHeightmap() {
         return this.heightmap;
     }
 

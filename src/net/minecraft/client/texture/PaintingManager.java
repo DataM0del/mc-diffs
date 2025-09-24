@@ -12,6 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasHolder;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.entity.decoration.painting.PaintingVariant;
 import net.minecraft.util.Identifier;
 
@@ -21,7 +22,7 @@ extends SpriteAtlasHolder {
     private static final Identifier PAINTING_BACK_ID = Identifier.ofVanilla("back");
 
     public PaintingManager(TextureManager manager) {
-        super(manager, Identifier.ofVanilla("textures/atlas/paintings.png"), Identifier.ofVanilla("paintings"));
+        super(manager, Identifier.ofVanilla("textures/atlas/paintings.png"), Atlases.PAINTINGS);
     }
 
     public Sprite getPaintingSprite(PaintingVariant variant) {

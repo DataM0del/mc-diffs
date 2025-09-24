@@ -252,7 +252,7 @@ implements ChunkLightingView {
             return class_8531.withLightLevel(l, lightLevel);
         }
 
-        public static long method_51574(int lightLevel, boolean trivial, Direction direction) {
+        public static long packWithOneDirectionCleared(int lightLevel, boolean trivial, Direction direction) {
             long l = class_8531.clearDirectionBit(1008L, direction);
             if (trivial) {
                 l |= 0x400L;

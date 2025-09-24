@@ -27,7 +27,7 @@ public class GameModeCommand {
     }
 
     private static void sendFeedback(ServerCommandSource source, ServerPlayerEntity player, GameMode gameMode) {
-        MutableText lv = Text.translatable("gameMode." + gameMode.getName());
+        MutableText lv = Text.translatable("gameMode." + gameMode.getId());
         if (source.getEntity() == player) {
             source.sendFeedback(() -> Text.translatable("commands.gamemode.success.self", lv), true);
         } else {

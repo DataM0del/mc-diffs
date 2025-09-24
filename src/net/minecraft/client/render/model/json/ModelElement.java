@@ -27,102 +27,21 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 @Environment(value=EnvType.CLIENT)
-public class ModelElement {
+public record ModelElement(Vector3fc from, Vector3fc to, Map<Direction, ModelElementFace> faces, @Nullable ModelRotation rotation, boolean shade, int lightEmission) {
     private static final boolean field_32785 = false;
     private static final float field_32786 = -16.0f;
     private static final float field_32787 = 32.0f;
-    public final Vector3f from;
-    public final Vector3f to;
-    public final Map<Direction, ModelElementFace> faces;
+
+    public ModelElement(Vector3fc vector3fc, Vector3fc vector3fc2, Map<Direction, ModelElementFace> faces) {
+        this(vector3fc, vector3fc2, faces, null, true, 0);
+    }
+
     @Nullable
-    public final ModelRotation rotation;
-    public final boolean shade;
-    public final int lightEmission;
-
-    public ModelElement(Vector3f from, Vector3f to, Map<Direction, ModelElementFace> faces) {
-        this(from, to, faces, null, true, 0);
-    }
-
-    public ModelElement(Vector3f from, Vector3f to, Map<Direction, ModelElementFace> faces, @Nullable ModelRotation rotation, boolean shade, int lightEmission) {
-        this.from = from;
-        this.to = to;
-        this.faces = faces;
-        this.rotation = rotation;
-        this.shade = shade;
-        this.lightEmission = lightEmission;
-        this.initTextures();
-    }
-
-    private void initTextures() {
-        for (Map.Entry<Direction, ModelElementFace> entry : this.faces.entrySet()) {
-            float[] fs = this.getRotatedMatrix(entry.getKey());
-            entry.getValue().textureData().setUvs(fs);
-        }
-    }
-
-    private float[] getRotatedMatrix(Direction direction) {
-        float[] fArray;
-        switch (direction) {
-            default: {
-                throw new MatchException(null, null);
-            }
-            case DOWN: {
-                float[] fArray2 = new float[4];
-                fArray2[0] = this.from.x();
-                fArray2[1] = 16.0f - this.to.z();
-                fArray2[2] = this.to.x();
-                fArray = fArray2;
-                fArray2[3] = 16.0f - this.from.z();
-                break;
-            }
-            case UP: {
-                float[] fArray3 = new float[4];
-                fArray3[0] = this.from.x();
-                fArray3[1] = this.from.z();
-                fArray3[2] = this.to.x();
-                fArray = fArray3;
-                fArray3[3] = this.to.z();
-                break;
-            }
-            case NORTH: {
-                float[] fArray4 = new float[4];
-                fArray4[0] = 16.0f - this.to.x();
-                fArray4[1] = 16.0f - this.to.y();
-                fArray4[2] = 16.0f - this.from.x();
-                fArray = fArray4;
-                fArray4[3] = 16.0f - this.from.y();
-                break;
-            }
-            case SOUTH: {
-                float[] fArray5 = new float[4];
-                fArray5[0] = this.from.x();
-                fArray5[1] = 16.0f - this.to.y();
-                fArray5[2] = this.to.x();
-                fArray = fArray5;
-                fArray5[3] = 16.0f - this.from.y();
-                break;
-            }
-            case WEST: {
-                float[] fArray6 = new float[4];
-                fArray6[0] = this.from.z();
-                fArray6[1] = 16.0f - this.to.y();
-                fArray6[2] = this.to.z();
-                fArray = fArray6;
-                fArray6[3] = 16.0f - this.from.y();
-                break;
-            }
-            case EAST: {
-                float[] fArray7 = new float[4];
-                fArray7[0] = 16.0f - this.to.z();
-                fArray7[1] = 16.0f - this.to.y();
-                fArray7[2] = 16.0f - this.from.z();
-                fArray = fArray7;
-                fArray7[3] = 16.0f - this.from.y();
-            }
-        }
-        return fArray;
+    public ModelRotation rotation() {
+        return this.rotation;
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -183,7 +102,7 @@ public class ModelElement {
 
         private Direction.Axis deserializeAxis(JsonObject object) {
             String string = JsonHelper.getString(object, "axis");
-            Direction.Axis lv = Direction.Axis.fromName(string.toLowerCase(Locale.ROOT));
+            Direction.Axis lv = Direction.Axis.fromId(string.toLowerCase(Locale.ROOT));
             if (lv == null) {
                 throw new JsonParseException("Invalid rotation axis: " + string);
             }
@@ -209,7 +128,7 @@ public class ModelElement {
         }
 
         private Direction getDirection(String name) {
-            Direction lv = Direction.byName(name);
+            Direction lv = Direction.byId(name);
             if (lv == null) {
                 throw new JsonParseException("Unknown facing: " + name);
             }

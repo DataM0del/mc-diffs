@@ -87,11 +87,11 @@ extends HandledScreen<EnchantmentScreenHandler> {
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int k = (this.width - this.backgroundWidth) / 2;
         int l = (this.height - this.backgroundHeight) / 2;
         context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
-        this.drawBook(context, k, l, delta);
+        this.drawBook(context, k, l, deltaTicks);
         EnchantingPhrases.getInstance().setSeed(((EnchantmentScreenHandler)this.handler).getSeed());
         int m = ((EnchantmentScreenHandler)this.handler).getLapisCount();
         for (int n = 0; n < 3; ++n) {
@@ -106,7 +106,7 @@ extends HandledScreen<EnchantmentScreenHandler> {
             int r = 86 - this.textRenderer.getWidth(string);
             StringVisitable lv = EnchantingPhrases.getInstance().generatePhrase(this.textRenderer, r);
             int s = 6839882;
-            if (!(m >= n + 1 && this.client.player.experienceLevel >= q || this.client.player.getAbilities().creativeMode)) {
+            if (!(m >= n + 1 && this.client.player.experienceLevel >= q || this.client.player.isInCreativeMode())) {
                 context.drawGuiTexture(RenderLayer::getGuiTextured, ENCHANTMENT_SLOT_DISABLED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
                 context.drawGuiTexture(RenderLayer::getGuiTextured, LEVEL_DISABLED_TEXTURES[n], o + 1, l + 15 + 19 * n, 16, 16);
                 context.drawWrappedText(this.textRenderer, lv, p, l + 16 + 19 * n, r, (s & 0xFEFEFE) >> 1, false);
@@ -128,11 +128,11 @@ extends HandledScreen<EnchantmentScreenHandler> {
         }
     }
 
-    private void drawBook(DrawContext context, int x, int y, float delta) {
-        float g = MathHelper.lerp(delta, this.pageTurningSpeed, this.nextPageTurningSpeed);
-        float h = MathHelper.lerp(delta, this.pageAngle, this.nextPageAngle);
+    private void drawBook(DrawContext context, int x, int y, float deltaTicks) {
+        float g = MathHelper.lerp(deltaTicks, this.pageTurningSpeed, this.nextPageTurningSpeed);
+        float h = MathHelper.lerp(deltaTicks, this.pageAngle, this.nextPageAngle);
         context.draw();
-        DiffuseLighting.method_34742();
+        DiffuseLighting.enableGuiShaderLighting();
         context.getMatrices().push();
         context.getMatrices().translate((float)x + 33.0f, (float)y + 31.0f, 100.0f);
         float k = 40.0f;
@@ -155,11 +155,11 @@ extends HandledScreen<EnchantmentScreenHandler> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        float g = this.client.getRenderTickCounter().getTickDelta(false);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        float g = this.client.getRenderTickCounter().getTickProgress(false);
         super.render(context, mouseX, mouseY, g);
         this.drawMouseoverTooltip(context, mouseX, mouseY);
-        boolean bl = this.client.player.getAbilities().creativeMode;
+        boolean bl = this.client.player.isInCreativeMode();
         int k = ((EnchantmentScreenHandler)this.handler).getLapisCount();
         for (int l = 0; l < 3; ++l) {
             int m = ((EnchantmentScreenHandler)this.handler).enchantmentPower[l];

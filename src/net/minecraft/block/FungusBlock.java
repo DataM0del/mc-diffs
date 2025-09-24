@@ -32,8 +32,8 @@ public class FungusBlock
 extends PlantBlock
 implements Fertilizable {
     public static final MapCodec<FungusBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)RegistryKey.createCodec(RegistryKeys.CONFIGURED_FEATURE).fieldOf("feature")).forGetter(block -> block.featureKey), ((MapCodec)Registries.BLOCK.getCodec().fieldOf("grows_on")).forGetter(block -> block.nylium), FungusBlock.createSettingsCodec()).apply((Applicative<FungusBlock, ?>)instance, FungusBlock::new));
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(4.0, 0.0, 4.0, 12.0, 9.0, 12.0);
     private static final double GROW_CHANCE = 0.4;
+    private static final VoxelShape SHAPE = Block.createColumnShape(8.0, 0.0, 9.0);
     private final Block nylium;
     private final RegistryKey<ConfiguredFeature<?, ?>> featureKey;
 

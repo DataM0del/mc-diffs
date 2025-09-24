@@ -37,8 +37,6 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.Saddleable;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -66,6 +64,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationPropertyHelper;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.event.GameEvent;
 import org.slf4j.Logger;
@@ -81,6 +80,8 @@ public interface DispenserBehavior {
         DispenserBlock.registerProjectileBehavior(Items.TIPPED_ARROW);
         DispenserBlock.registerProjectileBehavior(Items.SPECTRAL_ARROW);
         DispenserBlock.registerProjectileBehavior(Items.EGG);
+        DispenserBlock.registerProjectileBehavior(Items.BLUE_EGG);
+        DispenserBlock.registerProjectileBehavior(Items.BROWN_EGG);
         DispenserBlock.registerProjectileBehavior(Items.SNOWBALL);
         DispenserBlock.registerProjectileBehavior(Items.EXPERIENCE_BOTTLE);
         DispenserBlock.registerProjectileBehavior(Items.SPLASH_POTION);
@@ -123,32 +124,12 @@ public interface DispenserBehavior {
                 return stack;
             }
         });
-        DispenserBlock.registerBehavior(Items.SADDLE, new FallibleItemDispenserBehavior(){
-
-            @Override
-            public ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
-                BlockPos lv = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
-                List<LivingEntity> list = pointer.world().getEntitiesByClass(LivingEntity.class, new Box(lv), entity -> {
-                    if (entity instanceof Saddleable) {
-                        Saddleable lv = (Saddleable)((Object)entity);
-                        return !lv.isSaddled() && lv.canBeSaddled();
-                    }
-                    return false;
-                });
-                if (!list.isEmpty()) {
-                    ((Saddleable)((Object)list.get(0))).saddle(stack.split(1), SoundCategory.BLOCKS);
-                    this.setSuccess(true);
-                    return stack;
-                }
-                return super.dispenseSilently(pointer, stack);
-            }
-        });
         DispenserBlock.registerBehavior(Items.CHEST, new FallibleItemDispenserBehavior(){
 
             @Override
             public ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
                 BlockPos lv = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
-                List<AbstractDonkeyEntity> list = pointer.world().getEntitiesByClass(AbstractDonkeyEntity.class, new Box(lv), entity -> entity.isAlive() && !entity.hasChest());
+                List<AbstractDonkeyEntity> list = pointer.world().getEntitiesByClass(AbstractDonkeyEntity.class, new Box(lv), donkey -> donkey.isAlive() && !donkey.hasChest());
                 for (AbstractDonkeyEntity lv2 : list) {
                     if (!lv2.isTame() || !lv2.getStackReference(499).set(stack)) continue;
                     stack.decrement(1);
@@ -179,7 +160,7 @@ public interface DispenserBehavior {
         DispenserBlock.registerBehavior(Items.PALE_OAK_CHEST_BOAT, new BoatDispenserBehavior(EntityType.PALE_OAK_CHEST_BOAT));
         DispenserBlock.registerBehavior(Items.BAMBOO_CHEST_RAFT, new BoatDispenserBehavior(EntityType.BAMBOO_CHEST_RAFT));
         ItemDispenserBehavior lv3 = new ItemDispenserBehavior(){
-            private final ItemDispenserBehavior fallbackBehavior = new ItemDispenserBehavior();
+            private final ItemDispenserBehavior fallback = new ItemDispenserBehavior();
 
             @Override
             public ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
@@ -190,7 +171,7 @@ public interface DispenserBehavior {
                     lv.onEmptied(null, lv3, stack, lv2);
                     return this.decrementStackWithRemainder(pointer, stack, new ItemStack(Items.BUCKET));
                 }
-                return this.fallbackBehavior.dispense(pointer, stack);
+                return this.fallback.dispense(pointer, stack);
             }
         };
         DispenserBlock.registerBehavior(Items.LAVA_BUCKET, lv3);
@@ -241,8 +222,11 @@ public interface DispenserBehavior {
                     lv.setBlockState(lv3, (BlockState)lv4.with(Properties.LIT, true));
                     lv.emitGameEvent(null, GameEvent.BLOCK_CHANGE, lv3);
                 } else if (lv4.getBlock() instanceof TntBlock) {
-                    TntBlock.primeTnt(lv, lv3);
-                    lv.removeBlock(lv3, false);
+                    if (TntBlock.primeTnt(lv, lv3)) {
+                        lv.removeBlock(lv3, false);
+                    } else {
+                        this.setSuccess(false);
+                    }
                 } else {
                     this.setSuccess(false);
                 }
@@ -269,17 +253,22 @@ public interface DispenserBehavior {
                 return stack;
             }
         });
-        DispenserBlock.registerBehavior(Blocks.TNT, new ItemDispenserBehavior(){
+        DispenserBlock.registerBehavior(Blocks.TNT, new FallibleItemDispenserBehavior(){
 
             @Override
             protected ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
                 ServerWorld lv = pointer.world();
+                if (!lv.getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
+                    this.setSuccess(false);
+                    return stack;
+                }
                 BlockPos lv2 = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
                 TntEntity lv3 = new TntEntity(lv, (double)lv2.getX() + 0.5, lv2.getY(), (double)lv2.getZ() + 0.5, null);
                 lv.spawnEntity(lv3);
                 lv.playSound(null, lv3.getX(), lv3.getY(), lv3.getZ(), SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.BLOCKS, 1.0f, 1.0f);
                 lv.emitGameEvent(null, GameEvent.ENTITY_PLACE, lv2);
                 stack.decrement(1);
+                this.setSuccess(true);
                 return stack;
             }
         });
@@ -331,9 +320,9 @@ public interface DispenserBehavior {
         }
         DispenserBlock.registerBehavior(Items.GLASS_BOTTLE.asItem(), new FallibleItemDispenserBehavior(){
 
-            private ItemStack replace(BlockPointer pointer, ItemStack oldStack, ItemStack newStack) {
+            private ItemStack pickUpFluid(BlockPointer pointer, ItemStack inputStack, ItemStack outputStack) {
                 pointer.world().emitGameEvent(null, GameEvent.FLUID_PICKUP, pointer.pos());
-                return this.decrementStackWithRemainder(pointer, oldStack, newStack);
+                return this.decrementStackWithRemainder(pointer, inputStack, outputStack);
             }
 
             @Override
@@ -345,11 +334,11 @@ public interface DispenserBehavior {
                 if (lv3.isIn(BlockTags.BEEHIVES, state -> state.contains(BeehiveBlock.HONEY_LEVEL) && state.getBlock() instanceof BeehiveBlock) && lv3.get(BeehiveBlock.HONEY_LEVEL) >= 5) {
                     ((BeehiveBlock)lv3.getBlock()).takeHoney(lv, lv3, lv2, null, BeehiveBlockEntity.BeeState.BEE_RELEASED);
                     this.setSuccess(true);
-                    return this.replace(pointer, stack, new ItemStack(Items.HONEY_BOTTLE));
+                    return this.pickUpFluid(pointer, stack, new ItemStack(Items.HONEY_BOTTLE));
                 }
                 if (lv.getFluidState(lv2).isIn(FluidTags.WATER)) {
                     this.setSuccess(true);
-                    return this.replace(pointer, stack, PotionContentsComponent.createStack(Items.POTION, Potions.WATER));
+                    return this.pickUpFluid(pointer, stack, PotionContentsComponent.createStack(Items.POTION, Potions.WATER));
                 }
                 return super.dispenseSilently(pointer, stack);
             }

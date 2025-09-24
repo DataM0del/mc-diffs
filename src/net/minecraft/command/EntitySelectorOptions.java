@@ -26,7 +26,6 @@ import net.minecraft.command.EntitySelector;
 import net.minecraft.command.EntitySelectorReader;
 import net.minecraft.command.FloatRangeArgument;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.condition.LootCondition;
 import net.minecraft.loot.context.LootContext;
@@ -176,12 +175,12 @@ public class EntitySelectorOptions {
                     }
                 }
                 for (GameMode lv : GameMode.values()) {
-                    if (!lv.getName().toLowerCase(Locale.ROOT).startsWith(string)) continue;
+                    if (!lv.getId().toLowerCase(Locale.ROOT).startsWith(string)) continue;
                     if (bl2) {
-                        builder.suggest("!" + lv.getName());
+                        builder.suggest("!" + lv.getId());
                     }
                     if (!bl) continue;
-                    builder.suggest(lv.getName());
+                    builder.suggest(lv.getId());
                 }
                 return builder.buildFuture();
             });
@@ -192,18 +191,19 @@ public class EntitySelectorOptions {
                 throw INAPPLICABLE_OPTION_EXCEPTION.createWithContext(reader.getReader(), "gamemode");
             }
             String string = reader.getReader().readUnquotedString();
-            GameMode lv = GameMode.byName(string, null);
+            GameMode lv = GameMode.byId(string, null);
             if (lv == null) {
                 reader.getReader().setCursor(i);
                 throw INVALID_MODE_EXCEPTION.createWithContext(reader.getReader(), string);
             }
             reader.setIncludesNonPlayers(false);
             reader.addPredicate(entity -> {
-                if (!(entity instanceof ServerPlayerEntity)) {
-                    return false;
+                if (entity instanceof ServerPlayerEntity) {
+                    ServerPlayerEntity lv = (ServerPlayerEntity)entity;
+                    GameMode lv2 = lv.getGameMode();
+                    return lv2 == lv ^ bl;
                 }
-                GameMode lv = ((ServerPlayerEntity)entity).interactionManager.getGameMode();
-                return bl ? lv != lv : lv == lv;
+                return false;
             });
             if (bl) {
                 reader.setExcludesGameMode(true);
@@ -215,9 +215,6 @@ public class EntitySelectorOptions {
             boolean bl = reader.readNegationCharacter();
             String string = reader.getReader().readUnquotedString();
             reader.addPredicate(entity -> {
-                if (!(entity instanceof LivingEntity)) {
-                    return false;
-                }
                 Team lv = entity.getScoreboardTeam();
                 String string2 = lv == null ? "" : ((AbstractTeam)lv).getName();
                 return string2.equals(string) != bl;
@@ -277,12 +274,12 @@ public class EntitySelectorOptions {
         }, reader -> true, Text.translatable("argument.entity.options.tag.description"));
         EntitySelectorOptions.putOption("nbt", reader -> {
             boolean bl = reader.readNegationCharacter();
-            NbtCompound lv = new StringNbtReader(reader.getReader()).parseCompound();
+            NbtCompound lv = StringNbtReader.readCompoundAsArgument(reader.getReader());
             reader.addPredicate(entity -> {
                 ServerPlayerEntity lv2;
                 ItemStack lv3;
                 NbtCompound lv = entity.writeNbt(new NbtCompound());
-                if (entity instanceof ServerPlayerEntity && !(lv3 = (lv2 = (ServerPlayerEntity)entity).getInventory().getMainHandStack()).isEmpty()) {
+                if (entity instanceof ServerPlayerEntity && !(lv3 = (lv2 = (ServerPlayerEntity)entity).getInventory().getSelectedStack()).isEmpty()) {
                     lv.put("SelectedItem", lv3.toNbt(lv2.getRegistryManager()));
                 }
                 return NbtHelper.matches(lv, lv, true) != bl;

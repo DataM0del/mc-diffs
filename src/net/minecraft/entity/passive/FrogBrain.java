@@ -58,14 +58,14 @@ public class FrogBrain {
     private static final float field_37471 = 1.0f;
     private static final float field_37472 = 1.0f;
     private static final float field_37473 = 0.75f;
-    private static final UniformIntProvider longJumpCooldownRange = UniformIntProvider.create(100, 140);
+    private static final UniformIntProvider LONG_JUMP_COOLDOWN_RANGE = UniformIntProvider.create(100, 140);
     private static final int field_37475 = 2;
     private static final int field_37476 = 4;
     private static final float field_49092 = 3.5714288f;
     private static final float TEMPT_SPEED = 1.25f;
 
     protected static void coolDownLongJump(FrogEntity frog, Random random) {
-        frog.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, longJumpCooldownRange.get(random));
+        frog.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, LONG_JUMP_COOLDOWN_RANGE.get(random));
     }
 
     protected static Brain<?> create(Brain<FrogEntity> brain) {
@@ -90,7 +90,7 @@ public class FrogBrain {
     }
 
     private static void addSwimActivities(Brain<FrogEntity> brain) {
-        brain.setTaskList(Activity.SWIM, ImmutableList.of(Pair.of(0, LookAtMobWithIntervalTask.follow(EntityType.PLAYER, 6.0f, UniformIntProvider.create(30, 60))), Pair.of(1, new TemptTask(frog -> Float.valueOf(1.25f))), Pair.of(2, UpdateAttackTargetTask.create((world, frog) -> FrogBrain.isNotBreeding(frog), (world, frog) -> frog.getBrain().getOptionalRegisteredMemory(MemoryModuleType.NEAREST_ATTACKABLE))), Pair.of(3, WalkTowardsLandTask.create(8, 1.5f)), Pair.of(5, new CompositeTask(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryModuleState.VALUE_ABSENT), ImmutableSet.of(), CompositeTask.Order.ORDERED, CompositeTask.RunMode.TRY_ALL, ImmutableList.of(Pair.of(StrollTask.createDynamicRadius(0.75f), 1), Pair.of(StrollTask.create(1.0f, true), 1), Pair.of(GoToLookTargetTask.create(1.0f, 3), 1), Pair.of(TaskTriggerer.predicate(Entity::isInsideWaterOrBubbleColumn), 5))))), ImmutableSet.of(Pair.of(MemoryModuleType.LONG_JUMP_MID_JUMP, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.IS_IN_WATER, MemoryModuleState.VALUE_PRESENT)));
+        brain.setTaskList(Activity.SWIM, ImmutableList.of(Pair.of(0, LookAtMobWithIntervalTask.follow(EntityType.PLAYER, 6.0f, UniformIntProvider.create(30, 60))), Pair.of(1, new TemptTask(frog -> Float.valueOf(1.25f))), Pair.of(2, UpdateAttackTargetTask.create((world, frog) -> FrogBrain.isNotBreeding(frog), (world, frog) -> frog.getBrain().getOptionalRegisteredMemory(MemoryModuleType.NEAREST_ATTACKABLE))), Pair.of(3, WalkTowardsLandTask.create(8, 1.5f)), Pair.of(5, new CompositeTask(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryModuleState.VALUE_ABSENT), ImmutableSet.of(), CompositeTask.Order.ORDERED, CompositeTask.RunMode.TRY_ALL, ImmutableList.of(Pair.of(StrollTask.createDynamicRadius(0.75f), 1), Pair.of(StrollTask.create(1.0f, true), 1), Pair.of(GoToLookTargetTask.create(1.0f, 3), 1), Pair.of(TaskTriggerer.predicate(Entity::isTouchingWater), 5))))), ImmutableSet.of(Pair.of(MemoryModuleType.LONG_JUMP_MID_JUMP, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.IS_IN_WATER, MemoryModuleState.VALUE_PRESENT)));
     }
 
     private static void addLaySpawnActivities(Brain<FrogEntity> brain) {
@@ -98,7 +98,7 @@ public class FrogBrain {
     }
 
     private static void addLongJumpActivities(Brain<FrogEntity> brain) {
-        brain.setTaskList(Activity.LONG_JUMP, ImmutableList.of(Pair.of(0, new LeapingChargeTask(longJumpCooldownRange, SoundEvents.ENTITY_FROG_STEP)), Pair.of(1, new BiasedLongJumpTask<FrogEntity>(longJumpCooldownRange, 2, 4, 3.5714288f, frog -> SoundEvents.ENTITY_FROG_LONG_JUMP, BlockTags.FROG_PREFER_JUMP_TO, 0.5f, FrogBrain::shouldJumpTo))), ImmutableSet.of(Pair.of(MemoryModuleType.TEMPTING_PLAYER, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.BREED_TARGET, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.LONG_JUMP_COOLING_DOWN, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.IS_IN_WATER, MemoryModuleState.VALUE_ABSENT)));
+        brain.setTaskList(Activity.LONG_JUMP, ImmutableList.of(Pair.of(0, new LeapingChargeTask(LONG_JUMP_COOLDOWN_RANGE, SoundEvents.ENTITY_FROG_STEP)), Pair.of(1, new BiasedLongJumpTask<FrogEntity>(LONG_JUMP_COOLDOWN_RANGE, 2, 4, 3.5714288f, frog -> SoundEvents.ENTITY_FROG_LONG_JUMP, BlockTags.FROG_PREFER_JUMP_TO, 0.5f, FrogBrain::shouldJumpTo))), ImmutableSet.of(Pair.of(MemoryModuleType.TEMPTING_PLAYER, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.BREED_TARGET, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.LONG_JUMP_COOLING_DOWN, MemoryModuleState.VALUE_ABSENT), Pair.of(MemoryModuleType.IS_IN_WATER, MemoryModuleState.VALUE_ABSENT)));
     }
 
     private static void addTongueActivities(Brain<FrogEntity> brain) {

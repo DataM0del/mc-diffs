@@ -7,6 +7,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.text.Text;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.DirectionTransformation;
 
@@ -17,6 +18,8 @@ public enum BlockMirror implements StringIdentifiable
     FRONT_BACK("front_back", DirectionTransformation.INVERT_X);
 
     public static final Codec<BlockMirror> CODEC;
+    @Deprecated
+    public static final Codec<BlockMirror> ENUM_NAME_CODEC;
     private final String id;
     private final Text name;
     private final DirectionTransformation directionTransformation;
@@ -71,6 +74,7 @@ public enum BlockMirror implements StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createCodec(BlockMirror::values);
+        ENUM_NAME_CODEC = Codecs.enumByName(BlockMirror::valueOf);
     }
 }
 

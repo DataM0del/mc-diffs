@@ -5,30 +5,38 @@ package net.minecraft.block.entity;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.HashSet;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.MergedComponentMap;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.text.TextCodecs;
+import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public abstract class BlockEntity {
+    private static final Codec<BlockEntityType<?>> TYPE_CODEC = Registries.BLOCK_ENTITY_TYPE.getCodec();
     private static final Logger LOGGER = LogUtils.getLogger();
     private final BlockEntityType<?> type;
     @Nullable
@@ -55,8 +63,18 @@ public abstract class BlockEntity {
         return this.type.supports(state);
     }
 
-    public static BlockPos posFromNbt(NbtCompound nbt) {
-        return new BlockPos(nbt.getInt("x"), nbt.getInt("y"), nbt.getInt("z"));
+    public static BlockPos posFromNbt(ChunkPos chunkPos, NbtCompound nbt) {
+        int i = nbt.getInt("x", 0);
+        int j = nbt.getInt("y", 0);
+        int k = nbt.getInt("z", 0);
+        int l = ChunkSectionPos.getSectionCoord(i);
+        int m = ChunkSectionPos.getSectionCoord(k);
+        if (l != chunkPos.x || m != chunkPos.z) {
+            LOGGER.warn("Block entity {} found in a wrong chunk, expected position from chunk {}", (Object)nbt, (Object)chunkPos);
+            i = chunkPos.getOffsetX(ChunkSectionPos.getLocalCoord(i));
+            k = chunkPos.getOffsetZ(ChunkSectionPos.getLocalCoord(k));
+        }
+        return new BlockPos(i, j, k);
     }
 
     @Nullable
@@ -77,9 +95,7 @@ public abstract class BlockEntity {
 
     public final void read(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         this.readNbt(nbt, registries);
-        Components.CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt).resultOrPartial(error -> LOGGER.warn("Failed to load components: {}", error)).ifPresent(components -> {
-            this.components = components;
-        });
+        this.components = nbt.decode(Components.CODEC, registries.getOps(NbtOps.INSTANCE)).orElse(ComponentMap.EMPTY);
     }
 
     public final void readComponentlessNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
@@ -104,7 +120,7 @@ public abstract class BlockEntity {
     public final NbtCompound createNbt(RegistryWrapper.WrapperLookup registries) {
         NbtCompound lv = new NbtCompound();
         this.writeNbt(lv, registries);
-        Components.CODEC.encodeStart(registries.getOps(NbtOps.INSTANCE), this.components).resultOrPartial(snbt -> LOGGER.warn("Failed to save components: {}", snbt)).ifPresent(nbt -> lv.copyFrom((NbtCompound)nbt));
+        lv.copyFromCodec(Components.CODEC, registries.getOps(NbtOps.INSTANCE), this.components);
         return lv;
     }
 
@@ -121,15 +137,11 @@ public abstract class BlockEntity {
     }
 
     private void writeIdToNbt(NbtCompound nbt) {
-        Identifier lv = BlockEntityType.getId(this.getType());
-        if (lv == null) {
-            throw new RuntimeException(String.valueOf(this.getClass()) + " is missing a mapping! This is a bug!");
-        }
-        nbt.putString("id", lv.toString());
+        BlockEntity.writeIdToNbt(nbt, this.getType());
     }
 
     public static void writeIdToNbt(NbtCompound nbt, BlockEntityType<?> type) {
-        nbt.putString("id", BlockEntityType.getId(type).toString());
+        nbt.put("id", TYPE_CODEC, type);
     }
 
     private void writeIdentifyingData(NbtCompound nbt) {
@@ -141,31 +153,25 @@ public abstract class BlockEntity {
 
     @Nullable
     public static BlockEntity createFromNbt(BlockPos pos, BlockState state, NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        String string = nbt.getString("id");
-        Identifier lv = Identifier.tryParse(string);
+        Object lv2;
+        BlockEntityType lv = nbt.get("id", TYPE_CODEC).orElse(null);
         if (lv == null) {
-            LOGGER.error("Block entity has invalid type: {}", (Object)string);
+            LOGGER.error("Skipping block entity with invalid type: {}", (Object)nbt.get("id"));
             return null;
         }
-        return Registries.BLOCK_ENTITY_TYPE.getOptionalValue(lv).map(type -> {
-            try {
-                return type.instantiate(pos, state);
-            } catch (Throwable throwable) {
-                LOGGER.error("Failed to create block entity {}", (Object)string, (Object)throwable);
-                return null;
-            }
-        }).map(blockEntity -> {
-            try {
-                blockEntity.read(nbt, registries);
-                return blockEntity;
-            } catch (Throwable throwable) {
-                LOGGER.error("Failed to load data for block entity {}", (Object)string, (Object)throwable);
-                return null;
-            }
-        }).orElseGet(() -> {
-            LOGGER.warn("Skipping BlockEntity with id {}", (Object)string);
+        try {
+            lv2 = lv.instantiate(pos, state);
+        } catch (Throwable throwable) {
+            LOGGER.error("Failed to create block entity {} for block {} at position {} ", lv, pos, state, throwable);
             return null;
-        });
+        }
+        try {
+            ((BlockEntity)lv2).read(nbt, registries);
+            return lv2;
+        } catch (Throwable throwable) {
+            LOGGER.error("Failed to load data for block entity {} for block {} at position {}", lv, pos, state, throwable);
+            return null;
+        }
     }
 
     public void markDirty() {
@@ -210,17 +216,29 @@ public abstract class BlockEntity {
         this.removed = false;
     }
 
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        BlockEntity blockEntity = this;
+        if (blockEntity instanceof Inventory) {
+            Inventory lv = (Inventory)((Object)blockEntity);
+            if (this.world != null) {
+                ItemScatterer.spawn(this.world, pos, lv);
+            }
+        }
+    }
+
     public boolean onSyncedBlockEvent(int type, int data) {
         return false;
     }
 
     public void populateCrashReport(CrashReportSection crashReportSection) {
         crashReportSection.add("Name", this::getNameForReport);
+        crashReportSection.add("Cached block", this.getCachedState()::toString);
         if (this.world == null) {
-            return;
+            crashReportSection.add("Block location", () -> String.valueOf(this.pos) + " (world missing)");
+        } else {
+            crashReportSection.add("Actual block", this.world.getBlockState(this.pos)::toString);
+            CrashReportSection.addBlockLocation(crashReportSection, this.world, this.pos);
         }
-        CrashReportSection.addBlockInfo(crashReportSection, this.world, this.pos, this.getCachedState());
-        CrashReportSection.addBlockInfo(crashReportSection, this.world, this.pos, this.world.getBlockState(this.pos));
     }
 
     private String getNameForReport() {
@@ -253,7 +271,7 @@ public abstract class BlockEntity {
 
             @Override
             @Nullable
-            public <T> T get(ComponentType<T> type) {
+            public <T> T get(ComponentType<? extends T> type) {
                 set.add(type);
                 return lv.get(type);
             }
@@ -291,27 +309,18 @@ public abstract class BlockEntity {
     }
 
     @Nullable
-    public static Text tryParseCustomName(String json, RegistryWrapper.WrapperLookup registries) {
-        try {
-            return Text.Serialization.fromJson(json, registries);
-        } catch (Exception exception) {
-            LOGGER.warn("Failed to parse custom name from string '{}', discarding", (Object)json, (Object)exception);
+    public static Text tryParseCustomName(@Nullable NbtElement nbt, RegistryWrapper.WrapperLookup registries) {
+        if (nbt == null) {
             return null;
         }
+        return TextCodecs.CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt).resultOrPartial(error -> LOGGER.warn("Failed to parse custom name, discarding: {}", error)).orElse(null);
     }
 
     static class Components {
-        public static final Codec<ComponentMap> CODEC = ComponentMap.CODEC.optionalFieldOf("components", ComponentMap.EMPTY).codec();
+        public static final MapCodec<ComponentMap> CODEC = ComponentMap.CODEC.optionalFieldOf("components", ComponentMap.EMPTY);
 
         private Components() {
         }
-    }
-
-    protected static interface ComponentsAccess {
-        @Nullable
-        public <T> T get(ComponentType<T> var1);
-
-        public <T> T getOrDefault(ComponentType<? extends T> var1, T var2);
     }
 }
 

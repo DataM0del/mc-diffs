@@ -3,26 +3,17 @@
  */
 package net.minecraft.util;
 
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonDeserializer;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonSerializationContext;
-import com.google.gson.JsonSerializer;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import io.netty.buffer.ByteBuf;
-import java.lang.reflect.Type;
 import java.util.function.UnaryOperator;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.text.Text;
 import net.minecraft.util.InvalidIdentifierException;
-import net.minecraft.util.JsonHelper;
 import org.jetbrains.annotations.Nullable;
 
 public final class Identifier
@@ -260,30 +251,6 @@ implements Comparable<Identifier> {
     @Override
     public /* synthetic */ int compareTo(Object other) {
         return this.compareTo((Identifier)other);
-    }
-
-    public static class Serializer
-    implements JsonDeserializer<Identifier>,
-    JsonSerializer<Identifier> {
-        @Override
-        public Identifier deserialize(JsonElement jsonElement, Type type, JsonDeserializationContext jsonDeserializationContext) throws JsonParseException {
-            return Identifier.of(JsonHelper.asString(jsonElement, "location"));
-        }
-
-        @Override
-        public JsonElement serialize(Identifier arg, Type type, JsonSerializationContext jsonSerializationContext) {
-            return new JsonPrimitive(arg.toString());
-        }
-
-        @Override
-        public /* synthetic */ JsonElement serialize(Object id, Type type, JsonSerializationContext context) {
-            return this.serialize((Identifier)id, type, context);
-        }
-
-        @Override
-        public /* synthetic */ Object deserialize(JsonElement json, Type type, JsonDeserializationContext context) throws JsonParseException {
-            return this.deserialize(json, type, context);
-        }
     }
 }
 

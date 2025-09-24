@@ -18,6 +18,7 @@ import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
@@ -53,79 +54,95 @@ public final class ComponentChanges {
         }
         return reference2ObjectMap;
     });
-    public static final PacketCodec<RegistryByteBuf, ComponentChanges> PACKET_CODEC = new PacketCodec<RegistryByteBuf, ComponentChanges>(){
+    public static final PacketCodec<RegistryByteBuf, ComponentChanges> PACKET_CODEC = ComponentChanges.createPacketCodec(new PacketCodecFunction(){
 
-        @Override
-        public ComponentChanges decode(RegistryByteBuf arg) {
-            ComponentType lv;
-            int l;
-            int i = arg.readVarInt();
-            int j = arg.readVarInt();
-            if (i == 0 && j == 0) {
-                return EMPTY;
-            }
-            int k = i + j;
-            Reference2ObjectArrayMap reference2ObjectMap = new Reference2ObjectArrayMap(Math.min(k, 65536));
-            for (l = 0; l < i; ++l) {
-                lv = (ComponentType)ComponentType.PACKET_CODEC.decode(arg);
-                Object object = lv.getPacketCodec().decode(arg);
-                reference2ObjectMap.put(lv, Optional.of(object));
-            }
-            for (l = 0; l < j; ++l) {
-                lv = (ComponentType)ComponentType.PACKET_CODEC.decode(arg);
-                reference2ObjectMap.put(lv, Optional.empty());
-            }
-            return new ComponentChanges(reference2ObjectMap);
+        public <T> PacketCodec<RegistryByteBuf, T> apply(ComponentType<T> arg) {
+            return arg.getPacketCodec().cast();
         }
+    });
+    public static final PacketCodec<RegistryByteBuf, ComponentChanges> LENGTH_PREPENDED_PACKET_CODEC = ComponentChanges.createPacketCodec(new PacketCodecFunction(){
 
-        @Override
-        public void encode(RegistryByteBuf arg, ComponentChanges arg2) {
-            if (arg2.isEmpty()) {
-                arg.writeVarInt(0);
-                arg.writeVarInt(0);
-                return;
-            }
-            int i = 0;
-            int j = 0;
-            for (Reference2ObjectMap.Entry entry : Reference2ObjectMaps.fastIterable(arg2.changedComponents)) {
-                if (((Optional)entry.getValue()).isPresent()) {
-                    ++i;
-                    continue;
-                }
-                ++j;
-            }
-            arg.writeVarInt(i);
-            arg.writeVarInt(j);
-            for (Reference2ObjectMap.Entry entry : Reference2ObjectMaps.fastIterable(arg2.changedComponents)) {
-                Optional optional = (Optional)entry.getValue();
-                if (!optional.isPresent()) continue;
-                ComponentType lv = (ComponentType)entry.getKey();
-                ComponentType.PACKET_CODEC.encode(arg, lv);
-                1.encode(arg, lv, optional.get());
-            }
-            for (Reference2ObjectMap.Entry entry : Reference2ObjectMaps.fastIterable(arg2.changedComponents)) {
-                if (!((Optional)entry.getValue()).isEmpty()) continue;
-                ComponentType lv2 = (ComponentType)entry.getKey();
-                ComponentType.PACKET_CODEC.encode(arg, lv2);
-            }
+        public <T> PacketCodec<RegistryByteBuf, T> apply(ComponentType<T> arg) {
+            PacketCodec lv = arg.getPacketCodec().cast();
+            return lv.collect(PacketCodecs.lengthPrepended(Integer.MAX_VALUE));
         }
-
-        private static <T> void encode(RegistryByteBuf buf, ComponentType<T> type, Object value) {
-            type.getPacketCodec().encode(buf, value);
-        }
-
-        @Override
-        public /* synthetic */ void encode(Object object, Object object2) {
-            this.encode((RegistryByteBuf)object, (ComponentChanges)object2);
-        }
-
-        @Override
-        public /* synthetic */ Object decode(Object object) {
-            return this.decode((RegistryByteBuf)object);
-        }
-    };
+    });
     private static final String REMOVE_PREFIX = "!";
     final Reference2ObjectMap<ComponentType<?>, Optional<?>> changedComponents;
+
+    private static PacketCodec<RegistryByteBuf, ComponentChanges> createPacketCodec(final PacketCodecFunction packetCodecFunction) {
+        return new PacketCodec<RegistryByteBuf, ComponentChanges>(){
+
+            @Override
+            public ComponentChanges decode(RegistryByteBuf arg) {
+                ComponentType lv;
+                int l;
+                int i = arg.readVarInt();
+                int j = arg.readVarInt();
+                if (i == 0 && j == 0) {
+                    return EMPTY;
+                }
+                int k = i + j;
+                Reference2ObjectArrayMap reference2ObjectMap = new Reference2ObjectArrayMap(Math.min(k, 65536));
+                for (l = 0; l < i; ++l) {
+                    lv = (ComponentType)ComponentType.PACKET_CODEC.decode(arg);
+                    Object object = packetCodecFunction.apply(lv).decode(arg);
+                    reference2ObjectMap.put(lv, Optional.of(object));
+                }
+                for (l = 0; l < j; ++l) {
+                    lv = (ComponentType)ComponentType.PACKET_CODEC.decode(arg);
+                    reference2ObjectMap.put(lv, Optional.empty());
+                }
+                return new ComponentChanges(reference2ObjectMap);
+            }
+
+            @Override
+            public void encode(RegistryByteBuf arg, ComponentChanges arg2) {
+                if (arg2.isEmpty()) {
+                    arg.writeVarInt(0);
+                    arg.writeVarInt(0);
+                    return;
+                }
+                int i = 0;
+                int j = 0;
+                for (Reference2ObjectMap.Entry entry : Reference2ObjectMaps.fastIterable(arg2.changedComponents)) {
+                    if (((Optional)entry.getValue()).isPresent()) {
+                        ++i;
+                        continue;
+                    }
+                    ++j;
+                }
+                arg.writeVarInt(i);
+                arg.writeVarInt(j);
+                for (Reference2ObjectMap.Entry entry : Reference2ObjectMaps.fastIterable(arg2.changedComponents)) {
+                    Optional optional = (Optional)entry.getValue();
+                    if (!optional.isPresent()) continue;
+                    ComponentType lv = (ComponentType)entry.getKey();
+                    ComponentType.PACKET_CODEC.encode(arg, lv);
+                    this.encode(arg, lv, optional.get());
+                }
+                for (Reference2ObjectMap.Entry entry : Reference2ObjectMaps.fastIterable(arg2.changedComponents)) {
+                    if (!((Optional)entry.getValue()).isEmpty()) continue;
+                    ComponentType lv2 = (ComponentType)entry.getKey();
+                    ComponentType.PACKET_CODEC.encode(arg, lv2);
+                }
+            }
+
+            private <T> void encode(RegistryByteBuf buf, ComponentType<T> type, Object value) {
+                packetCodecFunction.apply(type).encode(buf, value);
+            }
+
+            @Override
+            public /* synthetic */ void encode(Object object, Object object2) {
+                this.encode((RegistryByteBuf)object, (ComponentChanges)object2);
+            }
+
+            @Override
+            public /* synthetic */ Object decode(Object object) {
+                return this.decode((RegistryByteBuf)object);
+            }
+        };
+    }
 
     ComponentChanges(Reference2ObjectMap<ComponentType<?>, Optional<?>> changedComponents) {
         this.changedComponents = changedComponents;
@@ -224,6 +241,11 @@ public final class ComponentChanges {
         }
         stringBuilder.append('}');
         return stringBuilder.toString();
+    }
+
+    @FunctionalInterface
+    static interface PacketCodecFunction {
+        public <T> PacketCodec<? super RegistryByteBuf, T> apply(ComponentType<T> var1);
     }
 
     public static class Builder {

@@ -15,7 +15,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class BlockFilterPlacementModifier
 extends AbstractConditionalPlacementModifier {
-    public static final MapCodec<BlockFilterPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)BlockPredicate.BASE_CODEC.fieldOf("predicate")).forGetter(arg -> arg.predicate)).apply((Applicative<BlockFilterPlacementModifier, ?>)instance, BlockFilterPlacementModifier::new));
+    public static final MapCodec<BlockFilterPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)BlockPredicate.BASE_CODEC.fieldOf("predicate")).forGetter(placementModifier -> placementModifier.predicate)).apply((Applicative<BlockFilterPlacementModifier, ?>)instance, BlockFilterPlacementModifier::new));
     private final BlockPredicate predicate;
 
     private BlockFilterPlacementModifier(BlockPredicate predicate) {

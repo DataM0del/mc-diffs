@@ -16,9 +16,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -27,7 +24,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -92,8 +88,8 @@ implements Comparable<StatusEffectInstance> {
         return new Parameters(this.getAmplifier(), this.getDuration(), this.isAmbient(), this.shouldShowParticles(), this.shouldShowIcon(), Optional.ofNullable(this.hiddenEffect).map(StatusEffectInstance::asParameters));
     }
 
-    public float getFadeFactor(LivingEntity entity, float tickDelta) {
-        return this.fading.calculate(entity, tickDelta);
+    public float getFadeFactor(LivingEntity entity, float tickProgress) {
+        return this.fading.calculate(entity, tickProgress);
     }
 
     public ParticleEffect createParticle() {
@@ -159,6 +155,12 @@ implements Comparable<StatusEffectInstance> {
         return !this.isInfinite() && this.duration <= duration;
     }
 
+    public StatusEffectInstance withScaledDuration(float durationMultiplier) {
+        StatusEffectInstance lv = new StatusEffectInstance(this);
+        lv.duration = lv.mapDuration(duration -> Math.max(MathHelper.floor((float)duration * durationMultiplier), 1));
+        return lv;
+    }
+
     public int mapDuration(Int2IntFunction mapper) {
         if (this.isInfinite() || this.duration == 0) {
             return this.duration;
@@ -190,37 +192,48 @@ implements Comparable<StatusEffectInstance> {
         return this.showIcon;
     }
 
-    public boolean update(LivingEntity entity, Runnable overwriteCallback) {
+    public boolean update(ServerWorld world, LivingEntity entity, Runnable hiddenEffectCallback) {
+        int i;
+        if (!this.isActive()) {
+            return false;
+        }
+        int n = i = this.isInfinite() ? entity.age : this.duration;
+        if (this.type.value().canApplyUpdateEffect(i, this.amplifier) && !this.type.value().applyUpdateEffect(world, entity, this.amplifier)) {
+            return false;
+        }
+        this.updateDuration();
+        if (this.tickHiddenEffect()) {
+            hiddenEffectCallback.run();
+        }
+        return this.isActive();
+    }
+
+    public void tickClient() {
         if (this.isActive()) {
-            int i = this.isInfinite() ? entity.age : this.duration;
-            World world = entity.getWorld();
-            if (world instanceof ServerWorld) {
-                ServerWorld lv = (ServerWorld)world;
-                if (this.type.value().canApplyUpdateEffect(i, this.amplifier) && !this.type.value().applyUpdateEffect(lv, entity, this.amplifier)) {
-                    entity.removeStatusEffect(this.type);
-                }
-            }
             this.updateDuration();
-            if (this.duration == 0 && this.hiddenEffect != null) {
-                this.copyFrom(this.hiddenEffect);
-                this.hiddenEffect = this.hiddenEffect.hiddenEffect;
-                overwriteCallback.run();
-            }
+            this.tickHiddenEffect();
         }
         this.fading.update(this);
-        return this.isActive();
     }
 
     private boolean isActive() {
         return this.isInfinite() || this.duration > 0;
     }
 
-    private int updateDuration() {
+    private void updateDuration() {
         if (this.hiddenEffect != null) {
             this.hiddenEffect.updateDuration();
         }
         this.duration = this.mapDuration(duration -> duration - 1);
-        return this.duration;
+    }
+
+    private boolean tickHiddenEffect() {
+        if (this.duration == 0 && this.hiddenEffect != null) {
+            this.copyFrom(this.hiddenEffect);
+            this.hiddenEffect = this.hiddenEffect.hiddenEffect;
+            return true;
+        }
+        return false;
     }
 
     public void onApplied(LivingEntity entity) {
@@ -278,15 +291,6 @@ implements Comparable<StatusEffectInstance> {
         return i;
     }
 
-    public NbtElement writeNbt() {
-        return CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
-    }
-
-    @Nullable
-    public static StatusEffectInstance fromNbt(NbtCompound nbt) {
-        return CODEC.parse(NbtOps.INSTANCE, nbt).resultOrPartial(LOGGER::error).orElse(null);
-    }
-
     @Override
     public int compareTo(StatusEffectInstance arg) {
         int i = 32147;
@@ -319,48 +323,48 @@ implements Comparable<StatusEffectInstance> {
 
     static class Fading {
         private float factor;
-        private float prevFactor;
+        private float lastFactor;
 
         Fading() {
         }
 
         public void skipFading(StatusEffectInstance effect) {
-            this.prevFactor = this.factor = Fading.getTarget(effect);
+            this.lastFactor = this.factor = Fading.shouldFadeIn(effect) ? 1.0f : 0.0f;
         }
 
         public void copyFrom(Fading fading) {
             this.factor = fading.factor;
-            this.prevFactor = fading.prevFactor;
+            this.lastFactor = fading.lastFactor;
         }
 
         public void update(StatusEffectInstance effect) {
-            this.prevFactor = this.factor;
-            int i = Fading.getFadeTicks(effect);
-            if (i == 0) {
-                this.factor = 1.0f;
+            int i;
+            float f;
+            this.lastFactor = this.factor;
+            boolean bl = Fading.shouldFadeIn(effect);
+            float f2 = f = bl ? 1.0f : 0.0f;
+            if (this.factor == f) {
                 return;
             }
-            float f = Fading.getTarget(effect);
-            if (this.factor != f) {
+            StatusEffect lv = effect.getEffectType().value();
+            int n = i = bl ? lv.getFadeInTicks() : lv.getFadeOutTicks();
+            if (i == 0) {
+                this.factor = f;
+            } else {
                 float g = 1.0f / (float)i;
                 this.factor += MathHelper.clamp(f - this.factor, -g, g);
             }
         }
 
-        private static float getTarget(StatusEffectInstance effect) {
-            boolean bl = !effect.isDurationBelow(Fading.getFadeTicks(effect));
-            return bl ? 1.0f : 0.0f;
+        private static boolean shouldFadeIn(StatusEffectInstance effect) {
+            return !effect.isDurationBelow(effect.getEffectType().value().getFadeOutThresholdTicks());
         }
 
-        private static int getFadeTicks(StatusEffectInstance effect) {
-            return effect.getEffectType().value().getFadeTicks();
-        }
-
-        public float calculate(LivingEntity entity, float tickDelta) {
+        public float calculate(LivingEntity entity, float tickProgress) {
             if (entity.isRemoved()) {
-                this.prevFactor = this.factor;
+                this.lastFactor = this.factor;
             }
-            return MathHelper.lerp(tickDelta, this.prevFactor, this.factor);
+            return MathHelper.lerp(tickProgress, this.lastFactor, this.factor);
         }
     }
 

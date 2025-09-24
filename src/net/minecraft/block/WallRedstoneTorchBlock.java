@@ -81,7 +81,7 @@ extends RedstoneTorchBlock {
         double e = (double)pos.getX() + 0.5 + (random.nextDouble() - 0.5) * 0.2 + 0.27 * (double)lv.getOffsetX();
         double f = (double)pos.getY() + 0.7 + (random.nextDouble() - 0.5) * 0.2 + 0.22;
         double g = (double)pos.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.2 + 0.27 * (double)lv.getOffsetZ();
-        world.addParticle(DustParticleEffect.DEFAULT, e, f, g, 0.0, 0.0, 0.0);
+        world.addParticleClient(DustParticleEffect.DEFAULT, e, f, g, 0.0, 0.0, 0.0);
     }
 
     @Override

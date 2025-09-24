@@ -4,8 +4,6 @@
 package net.minecraft.block.entity;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.List;
 import java.util.Set;
@@ -50,11 +48,9 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class VaultBlockEntity
 extends BlockEntity {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private final VaultServerData serverData = new VaultServerData();
     private final VaultSharedData sharedData = new VaultSharedData();
     private final VaultClientData clientData = new VaultClientData();
@@ -72,36 +68,25 @@ extends BlockEntity {
 
     @Override
     public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        return Util.make(new NbtCompound(), nbt -> nbt.put("shared_data", VaultBlockEntity.encodeValue(VaultSharedData.codec, this.sharedData, registries)));
+        return Util.make(new NbtCompound(), nbt -> nbt.put("shared_data", VaultSharedData.codec, registries.getOps(NbtOps.INSTANCE), this.sharedData));
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
-        nbt.put("config", VaultBlockEntity.encodeValue(VaultConfig.codec, this.config, registries));
-        nbt.put("shared_data", VaultBlockEntity.encodeValue(VaultSharedData.codec, this.sharedData, registries));
-        nbt.put("server_data", VaultBlockEntity.encodeValue(VaultServerData.codec, this.serverData, registries));
-    }
-
-    private static <T> NbtElement encodeValue(Codec<T> codec, T value, RegistryWrapper.WrapperLookup registries) {
-        return codec.encodeStart(registries.getOps(NbtOps.INSTANCE), (NbtElement)value).getOrThrow();
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        nbt.put("config", VaultConfig.codec, lv, this.config);
+        nbt.put("shared_data", VaultSharedData.codec, lv, this.sharedData);
+        nbt.put("server_data", VaultServerData.codec, lv, this.serverData);
     }
 
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
         RegistryOps<NbtElement> dynamicOps = registries.getOps(NbtOps.INSTANCE);
-        if (nbt.contains("server_data")) {
-            VaultServerData.codec.parse(dynamicOps, nbt.get("server_data")).resultOrPartial(LOGGER::error).ifPresent(this.serverData::copyFrom);
-        }
-        if (nbt.contains("config")) {
-            VaultConfig.codec.parse(dynamicOps, nbt.get("config")).resultOrPartial(LOGGER::error).ifPresent(config -> {
-                this.config = config;
-            });
-        }
-        if (nbt.contains("shared_data")) {
-            VaultSharedData.codec.parse(dynamicOps, nbt.get("shared_data")).resultOrPartial(LOGGER::error).ifPresent(this.sharedData::copyFrom);
-        }
+        nbt.get("server_data", VaultServerData.codec, dynamicOps).ifPresent(this.serverData::copyFrom);
+        this.config = nbt.get("config", VaultConfig.codec, dynamicOps).orElse(VaultConfig.DEFAULT);
+        nbt.get("shared_data", VaultSharedData.codec, dynamicOps).ifPresent(this.sharedData::copyFrom);
     }
 
     @Nullable
@@ -147,8 +132,8 @@ extends BlockEntity {
             Random lv = world.random;
             for (int i = 0; i < 20; ++i) {
                 Vec3d lv2 = Client.getRegularParticlesPos(pos, lv);
-                world.addParticle(ParticleTypes.SMOKE, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
-                world.addParticle(particle, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
+                world.addParticleClient(ParticleTypes.SMOKE, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
+                world.addParticleClient(particle, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
             }
         }
 
@@ -157,7 +142,7 @@ extends BlockEntity {
             for (int i = 0; i < 20; ++i) {
                 Vec3d lv2 = Client.getDeactivateParticlesPos(pos, lv);
                 Vec3d lv3 = new Vec3d(lv.nextGaussian() * 0.02, lv.nextGaussian() * 0.02, lv.nextGaussian() * 0.02);
-                world.addParticle(particle, lv2.getX(), lv2.getY(), lv2.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
+                world.addParticleClient(particle, lv2.getX(), lv2.getY(), lv2.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
             }
         }
 
@@ -165,9 +150,9 @@ extends BlockEntity {
             Random lv = world.getRandom();
             if (lv.nextFloat() <= 0.5f) {
                 Vec3d lv2 = Client.getRegularParticlesPos(pos, lv);
-                world.addParticle(ParticleTypes.SMOKE, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
+                world.addParticleClient(ParticleTypes.SMOKE, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
                 if (Client.hasDisplayItem(sharedData)) {
-                    world.addParticle(particle, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
+                    world.addParticleClient(particle, lv2.getX(), lv2.getY(), lv2.getZ(), 0.0, 0.0, 0.0);
                 }
             }
         }
@@ -178,7 +163,7 @@ extends BlockEntity {
             int i = MathHelper.nextInt(lv, 2, 5);
             for (int j = 0; j < i; ++j) {
                 Vec3d lv3 = lv2.addRandom(lv, 1.0f);
-                world.addParticle(ParticleTypes.VAULT_CONNECTION, pos.getX(), pos.getY(), pos.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
+                world.addParticleClient(ParticleTypes.VAULT_CONNECTION, pos.getX(), pos.getY(), pos.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
             }
         }
 
@@ -205,7 +190,7 @@ extends BlockEntity {
             }
             Random lv = world.getRandom();
             if (lv.nextFloat() <= 0.02f) {
-                world.playSoundAtBlockCenter(pos, SoundEvents.BLOCK_VAULT_AMBIENT, SoundCategory.BLOCKS, lv.nextFloat() * 0.25f + 0.75f, lv.nextFloat() + 0.5f, false);
+                world.playSoundAtBlockCenterClient(pos, SoundEvents.BLOCK_VAULT_AMBIENT, SoundCategory.BLOCKS, lv.nextFloat() * 0.25f + 0.75f, lv.nextFloat() + 0.5f, false);
             }
         }
 
@@ -237,7 +222,7 @@ extends BlockEntity {
                 Server.updateDisplayItem(world, lv, config, sharedData, pos);
             }
             BlockState lv2 = state;
-            if (world.getTime() >= serverData.getStateUpdatingResumeTime() && !state.equals(lv2 = (BlockState)lv2.with(VaultBlock.VAULT_STATE, lv.update(world, pos, config, serverData, sharedData)))) {
+            if (world.getTime() >= serverData.getStateUpdatingResumeTime() && state != (lv2 = (BlockState)lv2.with(VaultBlock.VAULT_STATE, lv.update(world, pos, config, serverData, sharedData)))) {
                 Server.changeVaultState(world, pos, state, lv2, config, sharedData);
             }
             if (serverData.dirty || sharedData.dirty) {

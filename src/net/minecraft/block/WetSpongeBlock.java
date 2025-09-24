@@ -66,7 +66,7 @@ extends Block {
                 f = lv == Direction.SOUTH ? (f += 1.1) : (f += 0.05);
             }
         }
-        world.addParticle(ParticleTypes.DRIPPING_WATER, d, e, f, 0.0, 0.0, 0.0);
+        world.addParticleClient(ParticleTypes.DRIPPING_WATER, d, e, f, 0.0, 0.0, 0.0);
     }
 }
 

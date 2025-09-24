@@ -44,6 +44,8 @@ public interface EntityTypeTags {
     public static final TagKey<EntityType<?>> IMMUNE_TO_INFESTED = EntityTypeTags.of("immune_to_infested");
     public static final TagKey<EntityType<?>> REDIRECTABLE_PROJECTILE = EntityTypeTags.of("redirectable_projectile");
     public static final TagKey<EntityType<?>> BOAT = EntityTypeTags.of("boat");
+    public static final TagKey<EntityType<?>> CAN_EQUIP_SADDLE = EntityTypeTags.of("can_equip_saddle");
+    public static final TagKey<EntityType<?>> CAN_WEAR_HORSE_ARMOR = EntityTypeTags.of("can_wear_horse_armor");
 
     private static TagKey<EntityType<?>> of(String id) {
         return TagKey.of(RegistryKeys.ENTITY_TYPE, Identifier.ofVanilla(id));

@@ -17,9 +17,9 @@ import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Colors;
 import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.Vec3i;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 import org.lwjgl.system.MemoryStack;
 
 @Environment(value=EnvType.CLIENT)
@@ -70,16 +70,16 @@ public interface VertexConsumer {
     }
 
     default public void quad(MatrixStack.Entry matrixEntry, BakedQuad quad, float[] brightnesses, float red, float green, float blue, float i, int[] is, int j, boolean bl) {
-        int[] js = quad.getVertexData();
-        Vec3i lv = quad.getFace().getVector();
+        int[] js = quad.vertexData();
+        Vector3fc vector3fc = quad.face().getFloatVector();
         Matrix4f matrix4f = matrixEntry.getPositionMatrix();
-        Vector3f vector3f = matrixEntry.transformNormal(lv.getX(), lv.getY(), lv.getZ(), new Vector3f());
+        Vector3f vector3f = matrixEntry.transformNormal(vector3fc, new Vector3f());
         int k = 8;
         int l = js.length / 8;
         int m = (int)(i * 255.0f);
-        int n = quad.getLightEmission();
+        int n = quad.lightEmission();
         try (MemoryStack memoryStack = MemoryStack.stackPush();){
-            ByteBuffer byteBuffer = memoryStack.malloc(VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL.getVertexSizeByte());
+            ByteBuffer byteBuffer = memoryStack.malloc(VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL.getVertexSize());
             IntBuffer intBuffer = byteBuffer.asIntBuffer();
             for (int o = 0; o < l; ++o) {
                 float x;

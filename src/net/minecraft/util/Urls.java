@@ -30,6 +30,8 @@ public class Urls {
     public static final URI REALMS_TERMS = URI.create("https://aka.ms/MinecraftRealmsTerms");
     public static final URI REALMS_CONTENT_CREATOR = URI.create("https://aka.ms/MinecraftRealmsContentCreator");
     public static final String EXTEND_JAVA_REALMS = "https://aka.ms/ExtendJavaRealms";
+    public static final String INTENTIONAL_GAME_DESIGN_ISSUE_ID = "MCPE-28723";
+    public static final URI INTENTIONAL_GAME_DESIGN_ISSUE = URI.create("https://bugs.mojang.com/browse/MCPE-28723");
 
     public static String getExtendJavaRealmsUrl(@Nullable String subscriptionId, UUID uuid, boolean trial) {
         if (subscriptionId == null) {

@@ -6,7 +6,6 @@ package net.minecraft.structure;
 import com.mojang.logging.LogUtils;
 import java.util.List;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
@@ -46,7 +45,7 @@ public final class StructureStart {
 
     @Nullable
     public static StructureStart fromNbt(StructureContext context, NbtCompound nbt, long seed) {
-        String string = nbt.getString("id");
+        String string = nbt.getString("id", "");
         if (INVALID.equals(string)) {
             return DEFAULT;
         }
@@ -56,9 +55,9 @@ public final class StructureStart {
             LOGGER.error("Unknown stucture id: {}", (Object)string);
             return null;
         }
-        ChunkPos lv3 = new ChunkPos(nbt.getInt("ChunkX"), nbt.getInt("ChunkZ"));
-        int i = nbt.getInt("references");
-        NbtList lv4 = nbt.getList("Children", NbtElement.COMPOUND_TYPE);
+        ChunkPos lv3 = new ChunkPos(nbt.getInt("ChunkX", 0), nbt.getInt("ChunkZ", 0));
+        int i = nbt.getInt("references", 0);
+        NbtList lv4 = nbt.getListOrEmpty("Children");
         try {
             StructurePiecesList lv5 = StructurePiecesList.fromNbt(lv4, context);
             if (lv2 instanceof OceanMonumentStructure) {

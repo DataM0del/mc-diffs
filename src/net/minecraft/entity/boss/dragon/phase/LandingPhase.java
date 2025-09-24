@@ -36,7 +36,7 @@ extends AbstractPhase {
             double h = e + lv2.nextGaussian() / 2.0;
             double j = f + lv2.nextGaussian() / 2.0;
             Vec3d lv3 = this.dragon.getVelocity();
-            this.dragon.getWorld().addParticle(ParticleTypes.DRAGON_BREATH, g, h, j, -lv.x * (double)0.08f + lv3.x, -lv.y * (double)0.3f + lv3.y, -lv.z * (double)0.08f + lv3.z);
+            this.dragon.getWorld().addParticleClient(ParticleTypes.DRAGON_BREATH, g, h, j, -lv.x * (double)0.08f + lv3.x, -lv.y * (double)0.3f + lv3.y, -lv.z * (double)0.08f + lv3.z);
             lv.rotateY(0.19634955f);
         }
     }

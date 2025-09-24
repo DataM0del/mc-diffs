@@ -43,7 +43,7 @@ extends EntityModel<EntityRenderState> {
         ModelPartData lv2 = lv.getRoot();
         float f = -3.5f;
         for (int i = 0; i < 4; ++i) {
-            lv2.addChild(EndermiteEntityModel.getSegmentName(i), ModelPartBuilder.create().uv(SEGMENT_UVS[i][0], SEGMENT_UVS[i][1]).cuboid((float)SEGMENT_DIMENSIONS[i][0] * -0.5f, 0.0f, (float)SEGMENT_DIMENSIONS[i][2] * -0.5f, SEGMENT_DIMENSIONS[i][0], SEGMENT_DIMENSIONS[i][1], SEGMENT_DIMENSIONS[i][2]), ModelTransform.pivot(0.0f, 24 - SEGMENT_DIMENSIONS[i][1], f));
+            lv2.addChild(EndermiteEntityModel.getSegmentName(i), ModelPartBuilder.create().uv(SEGMENT_UVS[i][0], SEGMENT_UVS[i][1]).cuboid((float)SEGMENT_DIMENSIONS[i][0] * -0.5f, 0.0f, (float)SEGMENT_DIMENSIONS[i][2] * -0.5f, SEGMENT_DIMENSIONS[i][0], SEGMENT_DIMENSIONS[i][1], SEGMENT_DIMENSIONS[i][2]), ModelTransform.origin(0.0f, 24 - SEGMENT_DIMENSIONS[i][1], f));
             if (i >= 3) continue;
             f += (float)(SEGMENT_DIMENSIONS[i][2] + SEGMENT_DIMENSIONS[i + 1][2]) * 0.5f;
         }
@@ -55,7 +55,7 @@ extends EntityModel<EntityRenderState> {
         super.setAngles(state);
         for (int i = 0; i < this.bodySegments.length; ++i) {
             this.bodySegments[i].yaw = MathHelper.cos(state.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.01f * (float)(1 + Math.abs(i - 2));
-            this.bodySegments[i].pivotX = MathHelper.sin(state.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.1f * (float)Math.abs(i - 2);
+            this.bodySegments[i].originX = MathHelper.sin(state.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.1f * (float)Math.abs(i - 2);
         }
     }
 }

@@ -230,8 +230,8 @@ public class PlayerListHud {
         int p;
         Heart lv = this.hearts.computeIfAbsent(uuid, uuid2 -> new Heart(score));
         lv.tick(score, this.inGameHud.getTicks());
-        int m = MathHelper.ceilDiv(Math.max(score, lv.getPrevScore()), 2);
-        int n = Math.max(score, Math.max(lv.getPrevScore(), 20)) / 2;
+        int m = MathHelper.ceilDiv(Math.max(score, lv.getLastScore()), 2);
+        int n = Math.max(score, Math.max(lv.getLastScore(), 20)) / 2;
         boolean bl = lv.useHighlighted(this.inGameHud.getTicks());
         if (m <= 0) {
             return;
@@ -253,10 +253,10 @@ public class PlayerListHud {
         for (p = 0; p < m; ++p) {
             context.drawGuiTexture(RenderLayer::getGuiTextured, lv4, left + p * o, y, 9, 9);
             if (bl) {
-                if (p * 2 + 1 < lv.getPrevScore()) {
+                if (p * 2 + 1 < lv.getLastScore()) {
                     context.drawGuiTexture(RenderLayer::getGuiTextured, FULL_HEART_BLINKING_TEXTURE, left + p * o, y, 9, 9);
                 }
-                if (p * 2 + 1 == lv.getPrevScore()) {
+                if (p * 2 + 1 == lv.getLastScore()) {
                     context.drawGuiTexture(RenderLayer::getGuiTextured, HALF_HEART_BLINKING_TEXTURE, left + p * o, y, 9, 9);
                 }
             }
@@ -295,12 +295,12 @@ public class PlayerListHud {
         private static final long SCORE_DECREASE_HIGHLIGHT_TICKS = 20L;
         private static final long SCORE_INCREASE_HIGHLIGHT_TICKS = 10L;
         private int score;
-        private int prevScore;
+        private int lastScore;
         private long lastScoreChangeTick;
         private long highlightEndTick;
 
         public Heart(int score) {
-            this.prevScore = score;
+            this.lastScore = score;
             this.score = score;
         }
 
@@ -312,12 +312,12 @@ public class PlayerListHud {
                 this.lastScoreChangeTick = currentTick;
             }
             if (currentTick - this.lastScoreChangeTick > 20L) {
-                this.prevScore = score;
+                this.lastScore = score;
             }
         }
 
-        public int getPrevScore() {
-            return this.prevScore;
+        public int getLastScore() {
+            return this.lastScore;
         }
 
         public boolean useHighlighted(long currentTick) {

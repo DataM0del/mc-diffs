@@ -14,8 +14,8 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -28,9 +28,9 @@ public record CarriedProperty() implements BooleanProperty
      * Lifted jumps to return sites
      */
     @Override
-    public boolean getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ModelTransformationMode modelTransformationMode) {
-        if (!(user instanceof ClientPlayerEntity)) return false;
-        ClientPlayerEntity lv = (ClientPlayerEntity)user;
+    public boolean test(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity entity, int seed, ItemDisplayContext displayContext) {
+        if (!(entity instanceof ClientPlayerEntity)) return false;
+        ClientPlayerEntity lv = (ClientPlayerEntity)entity;
         if (lv.currentScreenHandler.getCursorStack() != stack) return false;
         return true;
     }

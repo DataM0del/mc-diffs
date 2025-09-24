@@ -5,12 +5,18 @@ package net.minecraft.nbt;
 
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.Optional;
+import net.minecraft.nbt.AbstractNbtList;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtEnd;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtPrimitive;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
-import net.minecraft.nbt.visitor.StringNbtWriter;
 
-public interface NbtElement {
+public sealed interface NbtElement
+permits NbtCompound, AbstractNbtList, NbtPrimitive, NbtEnd {
     public static final int field_33246 = 8;
     public static final int field_33247 = 12;
     public static final int field_33248 = 4;
@@ -28,7 +34,6 @@ public interface NbtElement {
     public static final byte COMPOUND_TYPE = 10;
     public static final byte INT_ARRAY_TYPE = 11;
     public static final byte LONG_ARRAY_TYPE = 12;
-    public static final byte NUMBER_TYPE = 99;
     public static final int MAX_DEPTH = 512;
 
     public void write(DataOutput var1) throws IOException;
@@ -43,10 +48,6 @@ public interface NbtElement {
 
     public int getSizeInBytes();
 
-    default public String asString() {
-        return new StringNbtWriter().apply(this);
-    }
-
     public void accept(NbtElementVisitor var1);
 
     public NbtScanner.Result doAccept(NbtScanner var1);
@@ -56,6 +57,62 @@ public interface NbtElement {
         if (lv == NbtScanner.Result.CONTINUE) {
             this.doAccept(visitor);
         }
+    }
+
+    default public Optional<String> asString() {
+        return Optional.empty();
+    }
+
+    default public Optional<Number> asNumber() {
+        return Optional.empty();
+    }
+
+    default public Optional<Byte> asByte() {
+        return this.asNumber().map(Number::byteValue);
+    }
+
+    default public Optional<Short> asShort() {
+        return this.asNumber().map(Number::shortValue);
+    }
+
+    default public Optional<Integer> asInt() {
+        return this.asNumber().map(Number::intValue);
+    }
+
+    default public Optional<Long> asLong() {
+        return this.asNumber().map(Number::longValue);
+    }
+
+    default public Optional<Float> asFloat() {
+        return this.asNumber().map(Number::floatValue);
+    }
+
+    default public Optional<Double> asDouble() {
+        return this.asNumber().map(Number::doubleValue);
+    }
+
+    default public Optional<Boolean> asBoolean() {
+        return this.asByte().map(b -> b != 0);
+    }
+
+    default public Optional<byte[]> asByteArray() {
+        return Optional.empty();
+    }
+
+    default public Optional<int[]> asIntArray() {
+        return Optional.empty();
+    }
+
+    default public Optional<long[]> asLongArray() {
+        return Optional.empty();
+    }
+
+    default public Optional<NbtCompound> asCompound() {
+        return Optional.empty();
+    }
+
+    default public Optional<NbtList> asNbtList() {
+        return Optional.empty();
     }
 }
 

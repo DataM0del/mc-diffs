@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
 public class SortedArraySet<T>
@@ -70,7 +71,7 @@ extends AbstractSet<T> {
             return;
         }
         if (this.elements != ObjectArrays.DEFAULT_EMPTY_ARRAY) {
-            minCapacity = (int)Math.max(Math.min((long)this.elements.length + (long)(this.elements.length >> 1), 0x7FFFFFF7L), (long)minCapacity);
+            minCapacity = Util.nextCapacity(this.elements.length, minCapacity);
         } else if (minCapacity < 10) {
             minCapacity = 10;
         }

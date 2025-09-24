@@ -99,6 +99,10 @@ public class Models {
     public static final Model FLOWERBED_2 = Models.block("flowerbed_2", "_2", TextureKey.FLOWERBED, TextureKey.STEM);
     public static final Model FLOWERBED_3 = Models.block("flowerbed_3", "_3", TextureKey.FLOWERBED, TextureKey.STEM);
     public static final Model FLOWERBED_4 = Models.block("flowerbed_4", "_4", TextureKey.FLOWERBED, TextureKey.STEM);
+    public static final Model TEMPLATE_LEAF_LITTER_1 = Models.block("template_leaf_litter_1", "_1", TextureKey.TEXTURE);
+    public static final Model TEMPLATE_LEAF_LITTER_2 = Models.block("template_leaf_litter_2", "_2", TextureKey.TEXTURE);
+    public static final Model TEMPLATE_LEAF_LITTER_3 = Models.block("template_leaf_litter_3", "_3", TextureKey.TEXTURE);
+    public static final Model TEMPLATE_LEAF_LITTER_4 = Models.block("template_leaf_litter_4", "_4", TextureKey.TEXTURE);
     public static final Model CORAL_FAN = Models.block("coral_fan", TextureKey.FAN);
     public static final Model CORAL_WALL_FAN = Models.block("coral_wall_fan", TextureKey.FAN);
     public static final Model TEMPLATE_GLAZED_TERRACOTTA = Models.block("template_glazed_terracotta", TextureKey.PATTERN);

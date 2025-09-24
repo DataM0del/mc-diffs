@@ -51,7 +51,9 @@ implements ToggleableFeature {
     private final Function<StatusEffectInstance, ParticleEffect> particleFactory;
     @Nullable
     private String translationKey;
-    private int fadeTicks;
+    private int fadeInTicks;
+    private int fadeOutTicks;
+    private int fadeOutThresholdTicks;
     private Optional<SoundEvent> applySound = Optional.empty();
     private FeatureSet requiredFeatures = FeatureFlags.VANILLA_FEATURES;
 
@@ -70,8 +72,16 @@ implements ToggleableFeature {
         this.particleFactory = effect -> particleEffect;
     }
 
-    public int getFadeTicks() {
-        return this.fadeTicks;
+    public int getFadeInTicks() {
+        return this.fadeInTicks;
+    }
+
+    public int getFadeOutTicks() {
+        return this.fadeOutTicks;
+    }
+
+    public int getFadeOutThresholdTicks() {
+        return this.fadeOutThresholdTicks;
     }
 
     public boolean applyUpdateEffect(ServerWorld world, LivingEntity entity, int amplifier) {
@@ -132,7 +142,13 @@ implements ToggleableFeature {
     }
 
     public StatusEffect fadeTicks(int fadeTicks) {
-        this.fadeTicks = fadeTicks;
+        return this.fadeTicks(fadeTicks, fadeTicks, fadeTicks);
+    }
+
+    public StatusEffect fadeTicks(int fadeInTicks, int fadeOutTicks, int fadeOutThresholdTicks) {
+        this.fadeInTicks = fadeInTicks;
+        this.fadeOutTicks = fadeOutTicks;
+        this.fadeOutThresholdTicks = fadeOutThresholdTicks;
         return this;
     }
 

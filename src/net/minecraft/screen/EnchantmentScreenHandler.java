@@ -125,8 +125,8 @@ extends ScreenHandler {
                         List<EnchantmentLevelEntry> list;
                         if (this.enchantmentPower[j] <= 0 || (list = this.generateEnchantments(world.getRegistryManager(), lv, j, this.enchantmentPower[j])) == null || list.isEmpty()) continue;
                         EnchantmentLevelEntry lv3 = list.get(this.random.nextInt(list.size()));
-                        this.enchantmentId[j] = lv.getRawId(lv3.enchantment);
-                        this.enchantmentLevel[j] = lv3.level;
+                        this.enchantmentId[j] = lv.getRawId(lv3.enchantment());
+                        this.enchantmentLevel[j] = lv3.level();
                     }
                     this.sendContentUpdates();
                 });
@@ -146,7 +146,7 @@ extends ScreenHandler {
         if ((lv2.isEmpty() || lv2.getCount() < j) && !player.isInCreativeMode()) {
             return false;
         }
-        if (this.enchantmentPower[id] > 0 && !lv.isEmpty() && (player.experienceLevel >= j && player.experienceLevel >= this.enchantmentPower[id] || player.getAbilities().creativeMode)) {
+        if (this.enchantmentPower[id] > 0 && !lv.isEmpty() && (player.experienceLevel >= j && player.experienceLevel >= this.enchantmentPower[id] || player.isInCreativeMode())) {
             this.context.run((world, pos) -> {
                 ItemStack lv = lv;
                 List<EnchantmentLevelEntry> list = this.generateEnchantments(world.getRegistryManager(), lv, id, this.enchantmentPower[id]);
@@ -157,7 +157,7 @@ extends ScreenHandler {
                         this.inventory.setStack(0, lv);
                     }
                     for (EnchantmentLevelEntry lv2 : list) {
-                        lv.addEnchantment(lv2.enchantment, lv2.level);
+                        lv.addEnchantment(lv2.enchantment(), lv2.level());
                     }
                     lv2.decrementUnlessCreative(j, player);
                     if (lv2.isEmpty()) {

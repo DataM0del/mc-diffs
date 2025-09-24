@@ -3,21 +3,20 @@
  */
 package net.minecraft.datafixer.fix;
 
-import com.mojang.datafixers.DSL;
-import com.mojang.datafixers.Typed;
 import com.mojang.datafixers.schemas.Schema;
+import com.mojang.serialization.Dynamic;
 import net.minecraft.datafixer.TypeReferences;
-import net.minecraft.datafixer.fix.ChoiceFix;
+import net.minecraft.datafixer.fix.ChoiceWriteReadFix;
 
 public class RemoveFilteredSignTextFix
-extends ChoiceFix {
+extends ChoiceWriteReadFix {
     public RemoveFilteredSignTextFix(Schema outputSchema) {
         super(outputSchema, false, "Remove filtered text from signs", TypeReferences.BLOCK_ENTITY, "minecraft:sign");
     }
 
     @Override
-    protected Typed<?> transform(Typed<?> inputTyped) {
-        return inputTyped.update(DSL.remainderFinder(), blockEntity -> blockEntity.remove("FilteredText1").remove("FilteredText2").remove("FilteredText3").remove("FilteredText4"));
+    protected <T> Dynamic<T> transform(Dynamic<T> data) {
+        return data.remove("FilteredText1").remove("FilteredText2").remove("FilteredText3").remove("FilteredText4");
     }
 }
 

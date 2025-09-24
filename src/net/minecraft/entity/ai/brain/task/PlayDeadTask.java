@@ -22,12 +22,12 @@ extends MultiTickTask<AxolotlEntity> {
 
     @Override
     protected boolean shouldRun(ServerWorld arg, AxolotlEntity arg2) {
-        return arg2.isInsideWaterOrBubbleColumn();
+        return arg2.isTouchingWater();
     }
 
     @Override
     protected boolean shouldKeepRunning(ServerWorld arg, AxolotlEntity arg2, long l) {
-        return arg2.isInsideWaterOrBubbleColumn() && arg2.getBrain().hasMemoryModule(MemoryModuleType.PLAY_DEAD_TICKS);
+        return arg2.isTouchingWater() && arg2.getBrain().hasMemoryModule(MemoryModuleType.PLAY_DEAD_TICKS);
     }
 
     @Override

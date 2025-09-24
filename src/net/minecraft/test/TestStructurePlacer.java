@@ -8,7 +8,7 @@ import java.util.Collection;
 import java.util.Optional;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTestState;
-import net.minecraft.test.StructureTestUtil;
+import net.minecraft.test.TestInstanceUtil;
 import net.minecraft.test.TestRunContext;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
@@ -39,8 +39,8 @@ implements TestRunContext.TestStructureSpawner {
     public void onBatch(ServerWorld world) {
         if (this.clearBeforeBatch) {
             this.statesToClear.forEach(state -> {
-                BlockBox lv = StructureTestUtil.getStructureBlockBox(state.getStructureBlockBlockEntity());
-                StructureTestUtil.clearArea(lv, world);
+                BlockBox lv = state.getTestInstanceBlockEntity().getBlockBox();
+                TestInstanceUtil.clearArea(lv, world);
             });
             this.statesToClear.clear();
             this.box = new Box(this.origin);
@@ -51,9 +51,9 @@ implements TestRunContext.TestStructureSpawner {
     @Override
     public Optional<GameTestState> spawnStructure(GameTestState arg) {
         BlockPos lv = new BlockPos(this.mutablePos);
-        arg.setBoxMinPos(lv);
-        arg.init();
-        Box lv2 = StructureTestUtil.getStructureBoundingBox(arg.getStructureBlockBlockEntity());
+        arg.setTestBlockPos(lv);
+        arg.init().startCountdown(1);
+        Box lv2 = arg.getTestInstanceBlockEntity().getBox();
         this.box = this.box.union(lv2);
         this.mutablePos.move((int)lv2.getLengthX() + 5, 0, 0);
         if ((float)this.mutablePos.getX() > this.maxX) {

@@ -3,6 +3,7 @@
  */
 package net.minecraft.world.gen.structure;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -101,6 +102,16 @@ extends Structure {
     @Override
     public StructureType<?> getType() {
         return StructureType.JIGSAW;
+    }
+
+    @VisibleForTesting
+    public RegistryEntry<StructurePool> getStartPool() {
+        return this.startPool;
+    }
+
+    @VisibleForTesting
+    public List<StructurePoolAliasBinding> getPoolAliasBindings() {
+        return this.poolAliasBindings;
     }
 }
 

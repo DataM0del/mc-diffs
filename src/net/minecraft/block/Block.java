@@ -10,9 +10,14 @@ import com.google.common.collect.ImmutableMap;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.MapCodec;
 import it.unimi.dsi.fastutil.objects.Object2ByteLinkedOpenHashMap;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.BlockState;
@@ -33,7 +38,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.registry.Registries;
@@ -41,6 +45,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.stat.Stats;
+import net.minecraft.state.State;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.Property;
 import net.minecraft.text.MutableText;
@@ -95,9 +100,12 @@ implements ItemConvertible {
     public static final int SKIP_DROPS = 32;
     public static final int MOVED = 64;
     public static final int SKIP_REDSTONE_WIRE_STATE_REPLACEMENT = 128;
-    public static final int field_31035 = 4;
+    public static final int SKIP_BLOCK_ENTITY_REPLACED_CALLBACK = 256;
+    public static final int SKIP_BLOCK_ADDED_CALLBACK = 512;
+    public static final int SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK = 260;
     public static final int NOTIFY_ALL = 3;
     public static final int NOTIFY_ALL_AND_REDRAW = 11;
+    public static final int FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS = 816;
     public static final float field_31023 = -1.0f;
     public static final float field_31024 = 0.0f;
     public static final int field_31025 = 512;
@@ -143,7 +151,7 @@ implements ItemConvertible {
     }
 
     public static BlockState pushEntitiesUpBeforeBlockChange(BlockState from, BlockState to, WorldAccess world, BlockPos pos) {
-        VoxelShape lv = VoxelShapes.combine(from.getCollisionShape(world, pos), to.getCollisionShape(world, pos), BooleanBiFunction.ONLY_SECOND).offset(pos.getX(), pos.getY(), pos.getZ());
+        VoxelShape lv = VoxelShapes.combine(from.getCollisionShape(world, pos), to.getCollisionShape(world, pos), BooleanBiFunction.ONLY_SECOND).offset(pos);
         if (lv.isEmpty()) {
             return to;
         }
@@ -157,6 +165,43 @@ implements ItemConvertible {
 
     public static VoxelShape createCuboidShape(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         return VoxelShapes.cuboid(minX / 16.0, minY / 16.0, minZ / 16.0, maxX / 16.0, maxY / 16.0, maxZ / 16.0);
+    }
+
+    public static VoxelShape[] createShapeArray(int size, IntFunction<VoxelShape> indexToShape) {
+        return (VoxelShape[])IntStream.rangeClosed(0, size).mapToObj(indexToShape).toArray(VoxelShape[]::new);
+    }
+
+    public static VoxelShape createCubeShape(double size) {
+        return Block.createCuboidShape(size, size, size);
+    }
+
+    public static VoxelShape createCuboidShape(double sizeX, double sizeY, double sizeZ) {
+        double g = sizeY / 2.0;
+        return Block.createColumnShape(sizeX, sizeZ, 8.0 - g, 8.0 + g);
+    }
+
+    public static VoxelShape createColumnShape(double sizeXz, double minY, double maxY) {
+        return Block.createColumnShape(sizeXz, sizeXz, minY, maxY);
+    }
+
+    public static VoxelShape createColumnShape(double sizeX, double sizeZ, double minY, double maxY) {
+        double h = sizeX / 2.0;
+        double i = sizeZ / 2.0;
+        return Block.createCuboidShape(8.0 - h, minY, 8.0 - i, 8.0 + h, maxY, 8.0 + i);
+    }
+
+    public static VoxelShape createCuboidZShape(double sizeXy, double minZ, double maxZ) {
+        return Block.createCuboidZShape(sizeXy, sizeXy, minZ, maxZ);
+    }
+
+    public static VoxelShape createCuboidZShape(double sizeX, double sizeY, double minZ, double maxZ) {
+        double h = sizeY / 2.0;
+        return Block.createCuboidZShape(sizeX, 8.0 - h, 8.0 + h, minZ, maxZ);
+    }
+
+    public static VoxelShape createCuboidZShape(double sizeX, double minY, double maxY, double minZ, double maxZ) {
+        double i = sizeX / 2.0;
+        return Block.createCuboidShape(8.0 - i, minY, minZ, 8.0 + i, maxY, maxZ);
     }
 
     public static BlockState postProcessState(BlockState state, WorldAccess world, BlockPos pos) {
@@ -363,7 +408,7 @@ implements ItemConvertible {
         return Text.translatable(this.getTranslationKey());
     }
 
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         entity.handleFallDamage(fallDistance, 1.0f, entity.getDamageSources().fall());
     }
 
@@ -448,16 +493,28 @@ implements ItemConvertible {
         return "Block{" + Registries.BLOCK.getEntry(this).getIdAsString() + "}";
     }
 
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType options) {
-    }
-
     @Override
     protected Block asBlock() {
         return this;
     }
 
-    protected ImmutableMap<BlockState, VoxelShape> getShapesForStates(Function<BlockState, VoxelShape> stateToShape) {
-        return this.stateManager.getStates().stream().collect(ImmutableMap.toImmutableMap(Function.identity(), stateToShape));
+    protected Function<BlockState, VoxelShape> createShapeFunction(Function<BlockState, VoxelShape> stateToShape) {
+        return this.stateManager.getStates().stream().collect(ImmutableMap.toImmutableMap(Function.identity(), stateToShape))::get;
+    }
+
+    protected Function<BlockState, VoxelShape> createShapeFunction(Function<BlockState, VoxelShape> stateToShape, Property<?> ... properties) {
+        Map<Property, Object> map = Arrays.stream(properties).collect(Collectors.toMap(property -> property, property -> property.getValues().getFirst()));
+        ImmutableMap immutableMap = this.stateManager.getStates().stream().filter(state -> map.entrySet().stream().allMatch(entry -> state.get((Property)entry.getKey()) == entry.getValue())).collect(ImmutableMap.toImmutableMap(Function.identity(), stateToShape));
+        return state -> {
+            for (Map.Entry entry : map.entrySet()) {
+                state = Block.applyValueToState(state, (Property)entry.getKey(), entry.getValue());
+            }
+            return (VoxelShape)immutableMap.get(state);
+        };
+    }
+
+    private static <S extends State<?, S>, T extends Comparable<T>> S applyValueToState(S state, Property<T> property, Object value) {
+        return (S)((State)state.with(property, (Comparable)((Comparable)value)));
     }
 
     @Deprecated

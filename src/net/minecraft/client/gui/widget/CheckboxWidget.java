@@ -90,7 +90,7 @@ extends PressableWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         MinecraftClient lv = MinecraftClient.getInstance();
         TextRenderer lv2 = lv.textRenderer;
         Identifier lv3 = this.checked ? (this.isFocused() ? SELECTED_HIGHLIGHTED_TEXTURE : SELECTED_TEXTURE) : (this.isFocused() ? HIGHLIGHTED_TEXTURE : TEXTURE);
@@ -99,7 +99,7 @@ extends PressableWidget {
         int l = this.getX() + k + 4;
         int m = this.getY() + k / 2 - this.textWidget.getHeight() / 2;
         this.textWidget.setPosition(l, m);
-        this.textWidget.renderWidget(context, mouseX, mouseY, delta);
+        this.textWidget.renderWidget(context, mouseX, mouseY, deltaTicks);
     }
 
     @Environment(value=EnvType.CLIENT)

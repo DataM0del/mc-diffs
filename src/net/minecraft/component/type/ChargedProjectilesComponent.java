@@ -6,16 +6,25 @@ package net.minecraft.component.type;
 import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipAppender;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
-public final class ChargedProjectilesComponent {
+public final class ChargedProjectilesComponent
+implements TooltipAppender {
     public static final ChargedProjectilesComponent DEFAULT = new ChargedProjectilesComponent(List.of());
     public static final Codec<ChargedProjectilesComponent> CODEC = ItemStack.CODEC.listOf().xmap(ChargedProjectilesComponent::new, arg -> arg.projectiles);
-    public static final PacketCodec<RegistryByteBuf, ChargedProjectilesComponent> PACKET_CODEC = ItemStack.PACKET_CODEC.collect(PacketCodecs.toList()).xmap(ChargedProjectilesComponent::new, arg -> arg.projectiles);
+    public static final PacketCodec<RegistryByteBuf, ChargedProjectilesComponent> PACKET_CODEC = ItemStack.PACKET_CODEC.collect(PacketCodecs.toList()).xmap(ChargedProjectilesComponent::new, component -> component.projectiles);
     private final List<ItemStack> projectiles;
 
     private ChargedProjectilesComponent(List<ItemStack> projectiles) {
@@ -66,6 +75,39 @@ public final class ChargedProjectilesComponent {
 
     public String toString() {
         return "ChargedProjectiles[items=" + String.valueOf(this.projectiles) + "]";
+    }
+
+    @Override
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        ItemStack lv = null;
+        int i = 0;
+        for (ItemStack lv2 : this.projectiles) {
+            if (lv == null) {
+                lv = lv2;
+                i = 1;
+                continue;
+            }
+            if (ItemStack.areEqual(lv, lv2)) {
+                ++i;
+                continue;
+            }
+            ChargedProjectilesComponent.appendProjectileTooltip(context, textConsumer, lv, i);
+            lv = lv2;
+            i = 1;
+        }
+        if (lv != null) {
+            ChargedProjectilesComponent.appendProjectileTooltip(context, textConsumer, lv, i);
+        }
+    }
+
+    private static void appendProjectileTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, ItemStack projectile, int count) {
+        if (count == 1) {
+            textConsumer.accept(Text.translatable("item.minecraft.crossbow.projectile.single", projectile.toHoverableText()));
+        } else {
+            textConsumer.accept(Text.translatable("item.minecraft.crossbow.projectile.multiple", count, projectile.toHoverableText()));
+        }
+        TooltipDisplayComponent lv = projectile.getOrDefault(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplayComponent.DEFAULT);
+        projectile.appendTooltip(context, lv, null, TooltipType.BASIC, tooltip -> textConsumer.accept(Text.literal("  ").append((Text)tooltip).formatted(Formatting.GRAY)));
     }
 }
 

@@ -9,6 +9,7 @@ import com.mojang.datafixers.Typed;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.serialization.Dynamic;
 import java.util.Map;
+import net.minecraft.datafixer.FixUtil;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.fix.ChoiceFix;
 
@@ -31,30 +32,9 @@ extends ChoiceFix {
 
     private static Dynamic<?> replacePatternAndColor(Dynamic<?> dynamic2) {
         dynamic2 = dynamic2.renameAndFixField("Pattern", "pattern", dynamic -> DataFixUtils.orElse(dynamic.asString().map(string -> OLD_TO_NEW_PATTERNS.getOrDefault(string, (String)string)).map(dynamic::createString).result(), dynamic));
-        dynamic2 = dynamic2.set("color", dynamic2.createString(BannerPatternFormatFix.getColorFromInt(dynamic2.get("Color").asInt(0))));
+        dynamic2 = dynamic2.set("color", dynamic2.createString(FixUtil.getColorName(dynamic2.get("Color").asInt(0))));
         dynamic2 = dynamic2.remove("Color");
         return dynamic2;
-    }
-
-    public static String getColorFromInt(int color) {
-        return switch (color) {
-            default -> "white";
-            case 1 -> "orange";
-            case 2 -> "magenta";
-            case 3 -> "light_blue";
-            case 4 -> "yellow";
-            case 5 -> "lime";
-            case 6 -> "pink";
-            case 7 -> "gray";
-            case 8 -> "light_gray";
-            case 9 -> "cyan";
-            case 10 -> "purple";
-            case 11 -> "blue";
-            case 12 -> "brown";
-            case 13 -> "green";
-            case 14 -> "red";
-            case 15 -> "black";
-        };
     }
 }
 

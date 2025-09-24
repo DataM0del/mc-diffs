@@ -12,10 +12,8 @@ import net.minecraft.block.Fertilizable;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.enums.BambooLeaves;
 import net.minecraft.entity.ai.pathing.NavigationType;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.ItemPlacementContext;
-import net.minecraft.item.SwordItem;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
@@ -24,7 +22,6 @@ import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
@@ -37,12 +34,9 @@ public class BambooBlock
 extends Block
 implements Fertilizable {
     public static final MapCodec<BambooBlock> CODEC = BambooBlock.createCodec(BambooBlock::new);
-    protected static final float field_30997 = 3.0f;
-    protected static final float field_30998 = 5.0f;
-    protected static final float field_30999 = 1.5f;
-    protected static final VoxelShape SMALL_LEAVES_SHAPE = Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 16.0, 11.0);
-    protected static final VoxelShape LARGE_LEAVES_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 16.0, 13.0);
-    protected static final VoxelShape NO_LEAVES_SHAPE = Block.createCuboidShape(6.5, 0.0, 6.5, 9.5, 16.0, 9.5);
+    private static final VoxelShape SMALL_LEAVES_SHAPE = Block.createColumnShape(6.0, 0.0, 16.0);
+    private static final VoxelShape LARGE_LEAVES_SHAPE = Block.createColumnShape(10.0, 0.0, 16.0);
+    private static final VoxelShape NO_LEAVES_SHAPE = Block.createColumnShape(3.0, 0.0, 16.0);
     public static final IntProperty AGE = Properties.AGE_1;
     public static final EnumProperty<BambooLeaves> LEAVES = Properties.BAMBOO_LEAVES;
     public static final IntProperty STAGE = Properties.STAGE;
@@ -74,8 +68,7 @@ implements Fertilizable {
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         VoxelShape lv = state.get(LEAVES) == BambooLeaves.LARGE ? LARGE_LEAVES_SHAPE : SMALL_LEAVES_SHAPE;
-        Vec3d lv2 = state.getModelOffset(pos);
-        return lv.offset(lv2.x, lv2.y, lv2.z);
+        return lv.offset(state.getModelOffset(pos));
     }
 
     @Override
@@ -85,8 +78,7 @@ implements Fertilizable {
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Vec3d lv = state.getModelOffset(pos);
-        return NO_LEAVES_SHAPE.offset(lv.x, lv.y, lv.z);
+        return NO_LEAVES_SHAPE.offset(state.getModelOffset(pos));
     }
 
     @Override
@@ -186,14 +178,6 @@ implements Fertilizable {
             ++i;
             ++k;
         }
-    }
-
-    @Override
-    protected float calcBlockBreakingDelta(BlockState state, PlayerEntity player, BlockView world, BlockPos pos) {
-        if (player.getMainHandStack().getItem() instanceof SwordItem) {
-            return 1.0f;
-        }
-        return super.calcBlockBreakingDelta(state, player, world, pos);
     }
 
     protected void updateLeaves(BlockState state, World world, BlockPos pos, Random random, int height) {

@@ -3,10 +3,10 @@
  */
 package net.minecraft.item;
 
-import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.decoration.AbstractDecorationEntity;
@@ -19,8 +19,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Formatting;
@@ -64,10 +63,7 @@ extends Item {
         } else {
             return ActionResult.SUCCESS;
         }
-        NbtComponent lv8 = lv5.getOrDefault(DataComponentTypes.ENTITY_DATA, NbtComponent.DEFAULT);
-        if (!lv8.isEmpty()) {
-            EntityType.loadFromEntityNbt(lv6, lv4, lv7, lv8);
-        }
+        EntityType.copier(lv6, lv5, lv4).accept(lv7);
         if (lv7.canStayAttached()) {
             if (!lv6.isClient) {
                 lv7.onPlace();
@@ -85,19 +81,15 @@ extends Item {
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
-        RegistryWrapper.WrapperLookup lv = context.getRegistryLookup();
-        if (lv != null && this.entityType == EntityType.PAINTING) {
-            NbtComponent lv2 = stack.getOrDefault(DataComponentTypes.ENTITY_DATA, NbtComponent.DEFAULT);
-            if (!lv2.isEmpty()) {
-                lv2.get(lv.getOps(NbtOps.INSTANCE), PaintingEntity.VARIANT_MAP_CODEC).result().ifPresentOrElse(variant -> {
-                    ((PaintingVariant)variant.value()).title().ifPresent(tooltip::add);
-                    ((PaintingVariant)variant.value()).author().ifPresent(tooltip::add);
-                    tooltip.add(Text.translatable("painting.dimensions", ((PaintingVariant)variant.value()).width(), ((PaintingVariant)variant.value()).height()));
-                }, () -> tooltip.add(RANDOM_TEXT));
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, TooltipDisplayComponent displayComponent, Consumer<Text> textConsumer, TooltipType type) {
+        if (this.entityType == EntityType.PAINTING && displayComponent.shouldDisplay(DataComponentTypes.PAINTING_VARIANT)) {
+            RegistryEntry<PaintingVariant> lv = stack.get(DataComponentTypes.PAINTING_VARIANT);
+            if (lv != null) {
+                lv.value().title().ifPresent(textConsumer);
+                lv.value().author().ifPresent(textConsumer);
+                textConsumer.accept(Text.translatable("painting.dimensions", lv.value().width(), lv.value().height()));
             } else if (type.isCreative()) {
-                tooltip.add(RANDOM_TEXT);
+                textConsumer.accept(RANDOM_TEXT);
             }
         }
     }

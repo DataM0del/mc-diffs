@@ -5,7 +5,6 @@ package net.minecraft.entity;
 
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 
@@ -14,14 +13,12 @@ public class SaddledComponent {
     private static final int field_30061 = 700;
     private final DataTracker dataTracker;
     private final TrackedData<Integer> boostTime;
-    private final TrackedData<Boolean> saddled;
     private boolean boosted;
     private int boostedTime;
 
-    public SaddledComponent(DataTracker dataTracker, TrackedData<Integer> boostTime, TrackedData<Boolean> saddled) {
+    public SaddledComponent(DataTracker dataTracker, TrackedData<Integer> boostTime) {
         this.dataTracker = dataTracker;
         this.boostTime = boostTime;
-        this.saddled = saddled;
     }
 
     public void boost() {
@@ -54,22 +51,6 @@ public class SaddledComponent {
 
     private int getBoostTime() {
         return this.dataTracker.get(this.boostTime);
-    }
-
-    public void writeNbt(NbtCompound nbt) {
-        nbt.putBoolean("Saddle", this.isSaddled());
-    }
-
-    public void readNbt(NbtCompound nbt) {
-        this.setSaddled(nbt.getBoolean("Saddle"));
-    }
-
-    public void setSaddled(boolean saddled) {
-        this.dataTracker.set(this.saddled, saddled);
-    }
-
-    public boolean isSaddled() {
-        return this.dataTracker.get(this.saddled);
     }
 }
 

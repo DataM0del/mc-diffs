@@ -83,7 +83,7 @@ extends MobEntityRenderer<ShulkerEntity, ShulkerEntityRenderState, ShulkerEntity
         if (shulkerColor == null) {
             return TEXTURE;
         }
-        return COLORED_TEXTURES[shulkerColor.getId()];
+        return COLORED_TEXTURES[shulkerColor.getIndex()];
     }
 
     @Override

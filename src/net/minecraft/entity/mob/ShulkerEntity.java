@@ -8,13 +8,16 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
+import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
 import net.minecraft.entity.ai.control.BodyControl;
 import net.minecraft.entity.ai.control.LookControl;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
@@ -36,7 +39,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.ShulkerBulletEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -63,8 +65,7 @@ import org.joml.Vector3f;
 
 public class ShulkerEntity
 extends GolemEntity
-implements VariantHolder<Optional<DyeColor>>,
-Monster {
+implements Monster {
     private static final Identifier COVERED_ARMOR_MODIFIER_ID = Identifier.ofVanilla("covered");
     private static final EntityAttributeModifier COVERED_ARMOR_BONUS = new EntityAttributeModifier(COVERED_ARMOR_MODIFIER_ID, 20.0, EntityAttributeModifier.Operation.ADD_VALUE);
     protected static final TrackedData<Direction> ATTACHED_FACE = DataTracker.registerData(ShulkerEntity.class, TrackedDataHandlerRegistry.FACING);
@@ -77,15 +78,17 @@ Monster {
     private static final int field_30491 = 8;
     private static final int field_30492 = 5;
     private static final float field_30493 = 0.05f;
+    private static final byte DEFAULT_PEEK = 0;
+    private static final Direction DEFAULT_ATTACHED_FACE = Direction.DOWN;
     static final Vector3f SOUTH_VECTOR = Util.make(() -> {
         Vec3i lv = Direction.SOUTH.getVector();
         return new Vector3f(lv.getX(), lv.getY(), lv.getZ());
     });
     private static final float field_48343 = 3.0f;
-    private float prevOpenProgress;
+    private float lastOpenProgress;
     private float openProgress;
     @Nullable
-    private BlockPos prevAttachedBlock;
+    private BlockPos lastAttachedBlock;
     private int teleportLerpTimer;
     private static final float field_30494 = 1.0f;
 
@@ -144,7 +147,7 @@ Monster {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(ATTACHED_FACE, Direction.DOWN);
+        builder.add(ATTACHED_FACE, DEFAULT_ATTACHED_FACE);
         builder.add(PEEK_AMOUNT, (byte)0);
         builder.add(COLOR, (byte)16);
     }
@@ -161,17 +164,15 @@ Monster {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setAttachedFace(Direction.byId(nbt.getByte("AttachFace")));
-        this.dataTracker.set(PEEK_AMOUNT, nbt.getByte("Peek"));
-        if (nbt.contains("Color", NbtElement.NUMBER_TYPE)) {
-            this.dataTracker.set(COLOR, nbt.getByte("Color"));
-        }
+        this.setAttachedFace(nbt.get("AttachFace", Direction.INDEX_CODEC).orElse(DEFAULT_ATTACHED_FACE));
+        this.dataTracker.set(PEEK_AMOUNT, nbt.getByte("Peek", (byte)0));
+        this.dataTracker.set(COLOR, nbt.getByte("Color", (byte)16));
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putByte("AttachFace", (byte)this.getAttachedFace().getId());
+        nbt.put("AttachFace", Direction.INDEX_CODEC, this.getAttachedFace());
         nbt.putByte("Peek", this.dataTracker.get(PEEK_AMOUNT));
         nbt.putByte("Color", this.dataTracker.get(COLOR));
     }
@@ -189,7 +190,7 @@ Monster {
             if (this.teleportLerpTimer > 0) {
                 --this.teleportLerpTimer;
             } else {
-                this.prevAttachedBlock = null;
+                this.lastAttachedBlock = null;
             }
         }
     }
@@ -215,7 +216,7 @@ Monster {
     }
 
     private boolean tickOpenProgress() {
-        this.prevOpenProgress = this.openProgress;
+        this.lastOpenProgress = this.openProgress;
         float f = (float)this.getPeekAmount() * 0.01f;
         if (this.openProgress == f) {
             return false;
@@ -227,7 +228,7 @@ Monster {
     private void moveEntities() {
         this.refreshPosition();
         float f = ShulkerEntity.getExtraLength(this.openProgress);
-        float g = ShulkerEntity.getExtraLength(this.prevOpenProgress);
+        float g = ShulkerEntity.getExtraLength(this.lastOpenProgress);
         Direction lv = this.getAttachedFace().getOpposite();
         float h = (f - g) * this.getScale();
         if (h <= 0.0f) {
@@ -244,10 +245,10 @@ Monster {
         return ShulkerEntity.calculateBoundingBox(scale, facing, -1.0f, extraLength, pos);
     }
 
-    public static Box calculateBoundingBox(float scale, Direction facing, float prevExtraLength, float extraLength, Vec3d pos) {
+    public static Box calculateBoundingBox(float scale, Direction facing, float lastExtraLength, float extraLength, Vec3d pos) {
         Box lv = new Box((double)(-scale) * 0.5, 0.0, (double)(-scale) * 0.5, (double)scale * 0.5, scale, (double)scale * 0.5);
-        double d = Math.max(prevExtraLength, extraLength);
-        double e = Math.min(prevExtraLength, extraLength);
+        double d = Math.max(lastExtraLength, extraLength);
+        double e = Math.min(lastExtraLength, extraLength);
         Box lv2 = lv.stretch((double)facing.getOffsetX() * d * (double)scale, (double)facing.getOffsetY() * d * (double)scale, (double)facing.getOffsetZ() * d * (double)scale).shrink((double)(-facing.getOffsetX()) * (1.0 + e) * (double)scale, (double)(-facing.getOffsetY()) * (1.0 + e) * (double)scale, (double)(-facing.getOffsetZ()) * (1.0 + e) * (double)scale);
         return lv2.offset(pos.x, pos.y, pos.z);
     }
@@ -255,7 +256,7 @@ Monster {
     @Override
     public boolean startRiding(Entity entity, boolean force) {
         if (this.getWorld().isClient()) {
-            this.prevAttachedBlock = null;
+            this.lastAttachedBlock = null;
             this.teleportLerpTimer = 0;
         }
         this.setAttachedFace(Direction.DOWN);
@@ -266,9 +267,9 @@ Monster {
     public void stopRiding() {
         super.stopRiding();
         if (this.getWorld().isClient) {
-            this.prevAttachedBlock = this.getBlockPos();
+            this.lastAttachedBlock = this.getBlockPos();
         }
-        this.prevBodyYaw = 0.0f;
+        this.lastBodyYaw = 0.0f;
         this.bodyYaw = 0.0f;
     }
 
@@ -314,8 +315,8 @@ Monster {
         if (!lv2.equals(lv)) {
             this.dataTracker.set(PEEK_AMOUNT, (byte)0);
             this.velocityDirty = true;
-            if (this.getWorld().isClient && !this.hasVehicle() && !lv2.equals(this.prevAttachedBlock)) {
-                this.prevAttachedBlock = lv;
+            if (this.getWorld().isClient && !this.hasVehicle() && !lv2.equals(this.lastAttachedBlock)) {
+                this.lastAttachedBlock = lv;
                 this.teleportLerpTimer = 6;
                 this.lastRenderX = this.getX();
                 this.lastRenderY = this.getY();
@@ -376,10 +377,8 @@ Monster {
     }
 
     @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        this.bodyTrackingIncrements = 0;
-        this.setPosition(x, y, z);
-        this.setRotation(yaw, pitch);
+    public PositionInterpolator getInterpolator() {
+        return null;
     }
 
     @Override
@@ -416,7 +415,7 @@ Monster {
         }
         ShulkerEntity lv3 = EntityType.SHULKER.create(this.getWorld(), SpawnReason.BREEDING);
         if (lv3 != null) {
-            lv3.setVariant((Optional<DyeColor>)this.getVariant());
+            lv3.setColor(this.getColorOptional());
             lv3.refreshPositionAfterTeleport(lv);
             this.getWorld().spawnEntity(lv3);
         }
@@ -462,15 +461,15 @@ Monster {
         this.dataTracker.set(PEEK_AMOUNT, (byte)peekAmount);
     }
 
-    public float getOpenProgress(float delta) {
-        return MathHelper.lerp(delta, this.prevOpenProgress, this.openProgress);
+    public float getOpenProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastOpenProgress, this.openProgress);
     }
 
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
         this.bodyYaw = 0.0f;
-        this.prevBodyYaw = 0.0f;
+        this.lastBodyYaw = 0.0f;
     }
 
     @Override
@@ -488,16 +487,16 @@ Monster {
     }
 
     @Nullable
-    public Vec3d getRenderPositionOffset(float tickDelta) {
-        if (this.prevAttachedBlock == null || this.teleportLerpTimer <= 0) {
+    public Vec3d getRenderPositionOffset(float tickProgress) {
+        if (this.lastAttachedBlock == null || this.teleportLerpTimer <= 0) {
             return null;
         }
-        double d = (double)((float)this.teleportLerpTimer - tickDelta) / 6.0;
+        double d = (double)((float)this.teleportLerpTimer - tickProgress) / 6.0;
         d *= d;
         BlockPos lv = this.getBlockPos();
-        double e = (double)(lv.getX() - this.prevAttachedBlock.getX()) * (d *= (double)this.getScale());
-        double g = (double)(lv.getY() - this.prevAttachedBlock.getY()) * d;
-        double h = (double)(lv.getZ() - this.prevAttachedBlock.getZ()) * d;
+        double e = (double)(lv.getX() - this.lastAttachedBlock.getX()) * (d *= (double)this.getScale());
+        double g = (double)(lv.getY() - this.lastAttachedBlock.getY()) * d;
+        double h = (double)(lv.getZ() - this.lastAttachedBlock.getZ()) * d;
         return new Vec3d(-e, -g, -h);
     }
 
@@ -506,13 +505,11 @@ Monster {
         return Math.min(scale, 3.0f);
     }
 
-    @Override
-    public void setVariant(Optional<DyeColor> optional) {
-        this.dataTracker.set(COLOR, optional.map(color -> (byte)color.getId()).orElse((byte)16));
+    private void setColor(Optional<DyeColor> color2) {
+        this.dataTracker.set(COLOR, color2.map(color -> (byte)color.getIndex()).orElse((byte)16));
     }
 
-    @Override
-    public Optional<DyeColor> getVariant() {
+    public Optional<DyeColor> getColorOptional() {
         return Optional.ofNullable(this.getColor());
     }
 
@@ -522,12 +519,31 @@ Monster {
         if (b == 16 || b > 15) {
             return null;
         }
-        return DyeColor.byId(b);
+        return DyeColor.byIndex(b);
     }
 
     @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.SHULKER_COLOR) {
+            return ShulkerEntity.castComponentValue(type, this.getColor());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.SHULKER_COLOR);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.SHULKER_COLOR) {
+            this.setColor(Optional.of(ShulkerEntity.castComponentValue(DataComponentTypes.SHULKER_COLOR, value)));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     class ShulkerLookControl

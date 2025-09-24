@@ -9,64 +9,36 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Lifecycle;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.io.File;
+import java.net.URI;
+import java.nio.file.Path;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.dynamic.Codecs;
 
-public class ClickEvent {
-    public static final Codec<ClickEvent> CODEC = RecordCodecBuilder.create(instance -> instance.group(Action.CODEC.forGetter(event -> event.action), ((MapCodec)Codec.STRING.fieldOf("value")).forGetter(event -> event.value)).apply((Applicative<ClickEvent, ?>)instance, ClickEvent::new));
-    private final Action action;
-    private final String value;
+public interface ClickEvent {
+    public static final Codec<ClickEvent> CODEC = Action.CODEC.dispatch("action", ClickEvent::getAction, action -> action.codec);
 
-    public ClickEvent(Action action, String value) {
-        this.action = action;
-        this.value = value;
-    }
-
-    public Action getAction() {
-        return this.action;
-    }
-
-    public String getValue() {
-        return this.value;
-    }
-
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || this.getClass() != o.getClass()) {
-            return false;
-        }
-        ClickEvent lv = (ClickEvent)o;
-        return this.action == lv.action && this.value.equals(lv.value);
-    }
-
-    public String toString() {
-        return "ClickEvent{action=" + String.valueOf(this.action) + ", value='" + this.value + "'}";
-    }
-
-    public int hashCode() {
-        int i = this.action.hashCode();
-        i = 31 * i + this.value.hashCode();
-        return i;
-    }
+    public Action getAction();
 
     public static enum Action implements StringIdentifiable
     {
-        OPEN_URL("open_url", true),
-        OPEN_FILE("open_file", false),
-        RUN_COMMAND("run_command", true),
-        SUGGEST_COMMAND("suggest_command", true),
-        CHANGE_PAGE("change_page", true),
-        COPY_TO_CLIPBOARD("copy_to_clipboard", true);
+        OPEN_URL("open_url", true, OpenUrl.CODEC),
+        OPEN_FILE("open_file", false, OpenFile.CODEC),
+        RUN_COMMAND("run_command", true, RunCommand.CODEC),
+        SUGGEST_COMMAND("suggest_command", true, SuggestCommand.CODEC),
+        CHANGE_PAGE("change_page", true, ChangePage.CODEC),
+        COPY_TO_CLIPBOARD("copy_to_clipboard", true, CopyToClipboard.CODEC);
 
-        public static final MapCodec<Action> UNVALIDATED_CODEC;
-        public static final MapCodec<Action> CODEC;
+        public static final Codec<Action> UNVALIDATED_CODEC;
+        public static final Codec<Action> CODEC;
         private final boolean userDefinable;
         private final String name;
+        final MapCodec<? extends ClickEvent> codec;
 
-        private Action(String name, boolean userDefinable) {
+        private Action(String name, boolean userDefinable, MapCodec<? extends ClickEvent> codec) {
             this.name = name;
             this.userDefinable = userDefinable;
+            this.codec = codec;
         }
 
         public boolean isUserDefinable() {
@@ -80,14 +52,86 @@ public class ClickEvent {
 
         public static DataResult<Action> validate(Action action) {
             if (!action.isUserDefinable()) {
-                return DataResult.error(() -> "Action not allowed: " + String.valueOf(action));
+                return DataResult.error(() -> "Click event type not allowed: " + String.valueOf(action));
             }
             return DataResult.success(action, Lifecycle.stable());
         }
 
         static {
-            UNVALIDATED_CODEC = StringIdentifiable.createCodec(Action::values).fieldOf("action");
+            UNVALIDATED_CODEC = StringIdentifiable.createCodec(Action::values);
             CODEC = UNVALIDATED_CODEC.validate(Action::validate);
+        }
+    }
+
+    public record CopyToClipboard(String value) implements ClickEvent
+    {
+        public static final MapCodec<CopyToClipboard> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("value")).forGetter(CopyToClipboard::value)).apply((Applicative<CopyToClipboard, ?>)instance, CopyToClipboard::new));
+
+        @Override
+        public Action getAction() {
+            return Action.COPY_TO_CLIPBOARD;
+        }
+    }
+
+    public record ChangePage(int page) implements ClickEvent
+    {
+        public static final MapCodec<ChangePage> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codecs.POSITIVE_INT.fieldOf("page")).forGetter(ChangePage::page)).apply((Applicative<ChangePage, ?>)instance, ChangePage::new));
+
+        @Override
+        public Action getAction() {
+            return Action.CHANGE_PAGE;
+        }
+    }
+
+    public record SuggestCommand(String command) implements ClickEvent
+    {
+        public static final MapCodec<SuggestCommand> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codecs.CHAT_TEXT.fieldOf("command")).forGetter(SuggestCommand::command)).apply((Applicative<SuggestCommand, ?>)instance, SuggestCommand::new));
+
+        @Override
+        public Action getAction() {
+            return Action.SUGGEST_COMMAND;
+        }
+    }
+
+    public record RunCommand(String command) implements ClickEvent
+    {
+        public static final MapCodec<RunCommand> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codecs.CHAT_TEXT.fieldOf("command")).forGetter(RunCommand::command)).apply((Applicative<RunCommand, ?>)instance, RunCommand::new));
+
+        @Override
+        public Action getAction() {
+            return Action.RUN_COMMAND;
+        }
+    }
+
+    public record OpenFile(String path) implements ClickEvent
+    {
+        public static final MapCodec<OpenFile> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("path")).forGetter(OpenFile::path)).apply((Applicative<OpenFile, ?>)instance, OpenFile::new));
+
+        public OpenFile(File file) {
+            this(file.toString());
+        }
+
+        public OpenFile(Path path) {
+            this(path.toFile());
+        }
+
+        public File file() {
+            return new File(this.path);
+        }
+
+        @Override
+        public Action getAction() {
+            return Action.OPEN_FILE;
+        }
+    }
+
+    public record OpenUrl(URI uri) implements ClickEvent
+    {
+        public static final MapCodec<OpenUrl> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codecs.URI.fieldOf("url")).forGetter(OpenUrl::uri)).apply((Applicative<OpenUrl, ?>)instance, OpenUrl::new));
+
+        @Override
+        public Action getAction() {
+            return Action.OPEN_URL;
         }
     }
 }

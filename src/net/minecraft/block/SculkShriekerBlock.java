@@ -43,7 +43,7 @@ implements Waterloggable {
     public static final BooleanProperty SHRIEKING = Properties.SHRIEKING;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final BooleanProperty CAN_SUMMON = Properties.CAN_SUMMON;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 8.0);
     public static final double TOP = SHAPE.getMax(Direction.Axis.Y);
 
     public MapCodec<SculkShriekerBlock> getCodec() {
@@ -72,17 +72,6 @@ implements Waterloggable {
             }
         }
         super.onSteppedOn(world, pos, state, entity);
-    }
-
-    @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (world instanceof ServerWorld) {
-            ServerWorld lv = (ServerWorld)world;
-            if (state.get(SHRIEKING).booleanValue() && !state.isOf(newState.getBlock())) {
-                lv.getBlockEntity(pos, BlockEntityType.SCULK_SHRIEKER).ifPresent(blockEntity -> blockEntity.warn(lv));
-            }
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
     }
 
     @Override

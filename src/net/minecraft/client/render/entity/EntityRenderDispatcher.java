@@ -36,7 +36,11 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.EntityRenderers;
 import net.minecraft.client.render.entity.equipment.EquipmentModelLoader;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.entity.state.EntityDebugInfo;
+import net.minecraft.client.render.entity.state.EntityHitbox;
+import net.minecraft.client.render.entity.state.EntityHitboxAndView;
 import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.render.model.ModelBaker;
@@ -46,14 +50,9 @@ import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.boss.dragon.EnderDragonEntity;
-import net.minecraft.entity.boss.dragon.EnderDragonPart;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SynchronousResourceReloader;
-import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.crash.CrashException;
@@ -97,8 +96,8 @@ implements SynchronousResourceReloader {
     private boolean renderShadows = true;
     private boolean renderHitboxes;
 
-    public <E extends Entity> int getLight(E entity, float tickDelta) {
-        return this.getRenderer(entity).getLight(entity, tickDelta);
+    public <E extends Entity> int getLight(E entity, float tickProgress) {
+        return this.getRenderer((EntityRenderState)((Object)entity)).getLight(entity, tickProgress);
     }
 
     public EntityRenderDispatcher(MinecraftClient client, TextureManager textureManager, ItemModelManager itemModelManager, ItemRenderer itemRenderer, MapRenderer mapRenderer, BlockRenderManager blockRenderManager, TextRenderer textRenderer, GameOptions gameOptions, Supplier<LoadedEntityModels> entityModelsGetter, EquipmentModelLoader equipmentModelLoader) {
@@ -126,6 +125,19 @@ implements SynchronousResourceReloader {
         return this.renderers.get(entity.getType());
     }
 
+    public <S extends EntityRenderState> EntityRenderer<?, ? super S> getRenderer(S state) {
+        if (state instanceof PlayerEntityRenderState) {
+            PlayerEntityRenderState lv = (PlayerEntityRenderState)state;
+            SkinTextures.Model lv2 = lv.skinTextures.model();
+            EntityRenderer<? extends PlayerEntity, ?> lv3 = this.modelRenderers.get((Object)lv2);
+            if (lv3 != null) {
+                return lv3;
+            }
+            return this.modelRenderers.get((Object)SkinTextures.Model.WIDE);
+        }
+        return this.renderers.get(state.entityType);
+    }
+
     public void configure(World world, Camera camera, Entity target) {
         this.world = world;
         this.camera = camera;
@@ -150,108 +162,118 @@ implements SynchronousResourceReloader {
     }
 
     public <E extends Entity> boolean shouldRender(E entity, Frustum frustum, double x, double y, double z) {
-        EntityRenderer<E, ?> lv = this.getRenderer(entity);
+        EntityRenderer<?, E> lv = this.getRenderer((EntityRenderState)((Object)entity));
         return lv.shouldRender(entity, frustum, x, y, z);
     }
 
-    public <E extends Entity> void render(E entity, double x, double y, double z, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
-        EntityRenderer<E, ?> lv = this.getRenderer(entity);
-        this.render(entity, x, y, z, tickDelta, matrices, vertexConsumers, light, lv);
+    public <E extends Entity> void render(E entity, double x, double y, double z, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+        EntityRenderer<?, E> lv = this.getRenderer((EntityRenderState)((Object)entity));
+        this.render(entity, x, y, z, tickProgress, matrices, vertexConsumers, light, lv);
     }
 
-    private <E extends Entity, S extends EntityRenderState> void render(E entity, double x, double y, double z, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, EntityRenderer<? super E, S> renderer) {
+    private <E extends Entity, S extends EntityRenderState> void render(E entity, double x, double y, double z, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, EntityRenderer<? super E, S> renderer) {
+        S lv;
         try {
-            double m;
-            float n;
-            float l;
-            S lv = renderer.getAndUpdateRenderState(entity, tickDelta);
-            Vec3d lv2 = renderer.getPositionOffset(lv);
-            double h = x + lv2.getX();
-            double j = y + lv2.getY();
-            double k = z + lv2.getZ();
+            lv = renderer.getAndUpdateRenderState(entity, tickProgress);
+        } catch (Throwable throwable) {
+            CrashReport lv2 = CrashReport.create(throwable, "Extracting render state for an entity in world");
+            CrashReportSection lv3 = lv2.addElement("Entity being extracted");
+            entity.populateCrashReport(lv3);
+            CrashReportSection lv4 = this.addRendererDetails(x, y, z, renderer, lv2);
+            lv4.add("Delta", Float.valueOf(tickProgress));
+            throw new CrashException(lv2);
+        }
+        try {
+            this.render(lv, x, y, z, matrices, vertexConsumers, light, renderer);
+        } catch (Throwable throwable) {
+            CrashReport lv2 = CrashReport.create(throwable, "Rendering entity in world");
+            CrashReportSection lv3 = lv2.addElement("Entity being rendered");
+            entity.populateCrashReport(lv3);
+            throw new CrashException(lv2);
+        }
+    }
+
+    public <S extends EntityRenderState> void render(S state, double x, double y, double z, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+        EntityRenderer<?, S> lv = this.getRenderer(state);
+        this.render(state, x, y, z, matrices, vertexConsumers, light, lv);
+    }
+
+    private <S extends EntityRenderState> void render(S state, double x, double y, double z, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, EntityRenderer<?, S> renderer) {
+        try {
+            double l;
+            float m;
+            float k;
+            Vec3d lv = renderer.getPositionOffset(state);
+            double g = x + lv.getX();
+            double h = y + lv.getY();
+            double j = z + lv.getZ();
             matrices.push();
-            matrices.translate(h, j, k);
-            renderer.render(lv, matrices, vertexConsumers, light);
-            if (((EntityRenderState)lv).onFire) {
-                this.renderFire(matrices, vertexConsumers, (EntityRenderState)lv, MathHelper.rotateAround(MathHelper.Y_AXIS, this.rotation, new Quaternionf()));
+            matrices.translate(g, h, j);
+            renderer.render(state, matrices, vertexConsumers, light);
+            if (state.onFire) {
+                this.renderFire(matrices, vertexConsumers, state, MathHelper.rotateAround(MathHelper.Y_AXIS, this.rotation, new Quaternionf()));
             }
-            if (entity instanceof PlayerEntity) {
-                matrices.translate(-lv2.getX(), -lv2.getY(), -lv2.getZ());
+            if (state instanceof PlayerEntityRenderState) {
+                matrices.translate(-lv.getX(), -lv.getY(), -lv.getZ());
             }
-            if (this.gameOptions.getEntityShadows().getValue().booleanValue() && this.renderShadows && !((EntityRenderState)lv).invisible && (l = renderer.getShadowRadius(lv)) > 0.0f && (n = (float)((1.0 - (m = ((EntityRenderState)lv).squaredDistanceToCamera) / 256.0) * (double)renderer.getShadowOpacity(lv))) > 0.0f) {
-                EntityRenderDispatcher.renderShadow(matrices, vertexConsumers, lv, n, tickDelta, this.world, Math.min(l, 32.0f));
+            if (this.gameOptions.getEntityShadows().getValue().booleanValue() && this.renderShadows && !state.invisible && (k = renderer.getShadowRadius(state)) > 0.0f && (m = (float)((1.0 - (l = state.squaredDistanceToCamera) / 256.0) * (double)renderer.getShadowOpacity(state))) > 0.0f) {
+                EntityRenderDispatcher.renderShadow(matrices, vertexConsumers, state, m, this.world, Math.min(k, 32.0f));
             }
-            if (!(entity instanceof PlayerEntity)) {
-                matrices.translate(-lv2.getX(), -lv2.getY(), -lv2.getZ());
+            if (!(state instanceof PlayerEntityRenderState)) {
+                matrices.translate(-lv.getX(), -lv.getY(), -lv.getZ());
             }
-            if (this.renderHitboxes && !((EntityRenderState)lv).invisible && !MinecraftClient.getInstance().hasReducedDebugInfo()) {
-                EntityRenderDispatcher.renderHitbox(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), entity, tickDelta, 1.0f, 1.0f, 1.0f);
+            if (state.hitbox != null) {
+                this.renderHitboxes(matrices, state, state.hitbox, vertexConsumers);
             }
             matrices.pop();
         } catch (Throwable throwable) {
-            CrashReport lv3 = CrashReport.create(throwable, "Rendering entity in world");
-            CrashReportSection lv4 = lv3.addElement("Entity being rendered");
-            entity.populateCrashReport(lv4);
-            CrashReportSection lv5 = lv3.addElement("Renderer details");
-            lv5.add("Assigned renderer", renderer);
-            lv5.add("Location", CrashReportSection.createPositionString((HeightLimitView)this.world, x, y, z));
-            lv5.add("Delta", Float.valueOf(tickDelta));
-            throw new CrashException(lv3);
+            CrashReport lv2 = CrashReport.create(throwable, "Rendering entity in world");
+            CrashReportSection lv3 = lv2.addElement("EntityRenderState being rendered");
+            state.addCrashReportDetails(lv3);
+            this.addRendererDetails(x, y, z, renderer, lv2);
+            throw new CrashException(lv2);
         }
     }
 
-    private static void renderServerSideHitbox(MatrixStack matrices, Entity entity, VertexConsumerProvider vertexConsumers) {
-        Entity lv = EntityRenderDispatcher.getIntegratedServerEntity(entity);
-        if (lv == null) {
-            DebugRenderer.drawString(matrices, vertexConsumers, "Missing", entity.getX(), entity.getBoundingBox().maxY + 1.5, entity.getZ(), Colors.RED);
-            return;
-        }
-        matrices.push();
-        matrices.translate(lv.getX() - entity.getX(), lv.getY() - entity.getY(), lv.getZ() - entity.getZ());
-        EntityRenderDispatcher.renderHitbox(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), lv, 1.0f, 0.0f, 1.0f, 0.0f);
-        VertexRendering.drawVector(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), new Vector3f(), lv.getVelocity(), -256);
-        matrices.pop();
+    private <S extends EntityRenderState> CrashReportSection addRendererDetails(double x, double y, double z, EntityRenderer<?, S> renderer, CrashReport crashReport) {
+        CrashReportSection lv = crashReport.addElement("Renderer details");
+        lv.add("Assigned renderer", renderer);
+        lv.add("Location", CrashReportSection.createPositionString((HeightLimitView)this.world, x, y, z));
+        return lv;
     }
 
-    @Nullable
-    private static Entity getIntegratedServerEntity(Entity entity) {
-        ServerWorld lv2;
-        IntegratedServer lv = MinecraftClient.getInstance().getServer();
-        if (lv != null && (lv2 = lv.getWorld(entity.getWorld().getRegistryKey())) != null) {
-            return lv2.getEntityById(entity.getId());
-        }
-        return null;
-    }
-
-    private static void renderHitbox(MatrixStack matrices, VertexConsumer vertices, Entity entity, float tickDelta, float red, float green, float blue) {
-        Entity lv3;
-        Box lv = entity.getBoundingBox().offset(-entity.getX(), -entity.getY(), -entity.getZ());
-        VertexRendering.drawBox(matrices, vertices, lv, red, green, blue, 1.0f);
-        if (entity instanceof EnderDragonEntity) {
-            double d = -MathHelper.lerp((double)tickDelta, entity.lastRenderX, entity.getX());
-            double e = -MathHelper.lerp((double)tickDelta, entity.lastRenderY, entity.getY());
-            double j = -MathHelper.lerp((double)tickDelta, entity.lastRenderZ, entity.getZ());
-            for (EnderDragonPart lv2 : ((EnderDragonEntity)entity).getBodyParts()) {
+    private void renderHitboxes(MatrixStack matrices, EntityRenderState state, EntityHitboxAndView hitbox, VertexConsumerProvider vertexConsumers) {
+        VertexConsumer lv = vertexConsumers.getBuffer(RenderLayer.getLines());
+        EntityRenderDispatcher.renderHitboxes(matrices, hitbox, lv, state.standingEyeHeight);
+        EntityDebugInfo lv2 = state.debugInfo;
+        if (lv2 != null) {
+            if (lv2.missing()) {
+                EntityHitbox lv3 = (EntityHitbox)hitbox.hitboxes().getFirst();
+                DebugRenderer.drawString(matrices, vertexConsumers, "Missing", state.x, lv3.y1() + 1.5, state.z, Colors.RED);
+            } else if (lv2.hitboxes() != null) {
                 matrices.push();
-                double k = d + MathHelper.lerp((double)tickDelta, lv2.lastRenderX, lv2.getX());
-                double l = e + MathHelper.lerp((double)tickDelta, lv2.lastRenderY, lv2.getY());
-                double m = j + MathHelper.lerp((double)tickDelta, lv2.lastRenderZ, lv2.getZ());
-                matrices.translate(k, l, m);
-                VertexRendering.drawBox(matrices, vertices, lv2.getBoundingBox().offset(-lv2.getX(), -lv2.getY(), -lv2.getZ()), 0.25f, 1.0f, 0.0f, 1.0f);
+                matrices.translate(lv2.serverEntityX() - state.x, lv2.serverEntityY() - state.y, lv2.serverEntityZ() - state.z);
+                EntityRenderDispatcher.renderHitboxes(matrices, lv2.hitboxes(), lv, lv2.eyeHeight());
+                Vec3d lv4 = new Vec3d(lv2.deltaMovementX(), lv2.deltaMovementY(), lv2.deltaMovementZ());
+                VertexRendering.drawVector(matrices, lv, new Vector3f(), lv4, -256);
                 matrices.pop();
             }
         }
-        if (entity instanceof LivingEntity) {
-            float n = 0.01f;
-            VertexRendering.drawBox(matrices, vertices, lv.minX, entity.getStandingEyeHeight() - 0.01f, lv.minZ, lv.maxX, entity.getStandingEyeHeight() + 0.01f, lv.maxZ, 1.0f, 0.0f, 0.0f, 1.0f);
+    }
+
+    private static void renderHitboxes(MatrixStack matrices, EntityHitboxAndView hitbox, VertexConsumer vertexConsumer, float standingEyeHeight) {
+        for (EntityHitbox lv : hitbox.hitboxes()) {
+            EntityRenderDispatcher.renderHitbox(matrices, vertexConsumer, lv);
         }
-        if ((lv3 = entity.getVehicle()) != null) {
-            float o = Math.min(lv3.getWidth(), entity.getWidth()) / 2.0f;
-            float p = 0.0625f;
-            Vec3d lv4 = lv3.getPassengerRidingPos(entity).subtract(entity.getPos());
-            VertexRendering.drawBox(matrices, vertices, lv4.x - (double)o, lv4.y, lv4.z - (double)o, lv4.x + (double)o, lv4.y + 0.0625, lv4.z + (double)o, 1.0f, 1.0f, 0.0f, 1.0f);
-        }
-        VertexRendering.drawVector(matrices, vertices, new Vector3f(0.0f, entity.getStandingEyeHeight(), 0.0f), entity.getRotationVec(tickDelta).multiply(2.0), -16776961);
+        Vec3d lv2 = new Vec3d(hitbox.viewX(), hitbox.viewY(), hitbox.viewZ());
+        VertexRendering.drawVector(matrices, vertexConsumer, new Vector3f(0.0f, standingEyeHeight, 0.0f), lv2.multiply(2.0), -16776961);
+    }
+
+    private static void renderHitbox(MatrixStack matrices, VertexConsumer vertexConsumer, EntityHitbox hitbox) {
+        matrices.push();
+        matrices.translate(hitbox.offsetX(), hitbox.offsetY(), hitbox.offsetZ());
+        VertexRendering.drawBox(matrices, vertexConsumer, hitbox.x0(), hitbox.y0(), hitbox.z0(), hitbox.x1(), hitbox.y1(), hitbox.z1(), hitbox.red(), hitbox.green(), hitbox.blue(), 1.0f);
+        matrices.pop();
     }
 
     private void renderFire(MatrixStack matrices, VertexConsumerProvider vertexConsumers, EntityRenderState renderState, Quaternionf rotation) {
@@ -298,25 +320,25 @@ implements SynchronousResourceReloader {
         vertices.vertex(entry, x, y, z).color(Colors.WHITE).texture(u, v).overlay(0, 10).light(LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE).normal(entry, 0.0f, 1.0f, 0.0f);
     }
 
-    private static void renderShadow(MatrixStack matrices, VertexConsumerProvider vertexConsumers, EntityRenderState renderState, float opacity, float tickDelta, WorldView world, float radius) {
-        float i = Math.min(opacity / 0.5f, radius);
-        int j = MathHelper.floor(renderState.x - (double)radius);
-        int k = MathHelper.floor(renderState.x + (double)radius);
-        int l = MathHelper.floor(renderState.y - (double)i);
-        int m = MathHelper.floor(renderState.y);
-        int n = MathHelper.floor(renderState.z - (double)radius);
-        int o = MathHelper.floor(renderState.z + (double)radius);
+    private static void renderShadow(MatrixStack matrices, VertexConsumerProvider vertexConsumers, EntityRenderState renderState, float opacity, WorldView world, float radius) {
+        float h = Math.min(opacity / 0.5f, radius);
+        int i = MathHelper.floor(renderState.x - (double)radius);
+        int j = MathHelper.floor(renderState.x + (double)radius);
+        int k = MathHelper.floor(renderState.y - (double)h);
+        int l = MathHelper.floor(renderState.y);
+        int m = MathHelper.floor(renderState.z - (double)radius);
+        int n = MathHelper.floor(renderState.z + (double)radius);
         MatrixStack.Entry lv = matrices.peek();
         VertexConsumer lv2 = vertexConsumers.getBuffer(SHADOW_LAYER);
         BlockPos.Mutable lv3 = new BlockPos.Mutable();
-        for (int p = n; p <= o; ++p) {
-            for (int q = j; q <= k; ++q) {
-                lv3.set(q, 0, p);
+        for (int o = m; o <= n; ++o) {
+            for (int p = i; p <= j; ++p) {
+                lv3.set(p, 0, o);
                 Chunk lv4 = world.getChunk(lv3);
-                for (int r = l; r <= m; ++r) {
-                    lv3.setY(r);
-                    float s = opacity - (float)(renderState.y - (double)lv3.getY()) * 0.5f;
-                    EntityRenderDispatcher.renderShadowPart(lv, lv2, lv4, world, lv3, renderState.x, renderState.y, renderState.z, radius, s);
+                for (int q = k; q <= l; ++q) {
+                    lv3.setY(q);
+                    float r = opacity - (float)(renderState.y - (double)lv3.getY()) * 0.5f;
+                    EntityRenderDispatcher.renderShadowPart(lv, lv2, lv4, world, lv3, renderState.x, renderState.y, renderState.z, radius, r);
                 }
             }
         }

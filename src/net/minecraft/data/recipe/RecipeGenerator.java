@@ -43,6 +43,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.item.equipment.trim.ArmorTrimPattern;
 import net.minecraft.predicate.NumberRange;
 import net.minecraft.predicate.item.ItemPredicate;
 import net.minecraft.recipe.AbstractCookingRecipe;
@@ -57,6 +58,7 @@ import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.resource.featuretoggle.FeatureSet;
@@ -107,8 +109,9 @@ public abstract class RecipeGenerator {
         SmithingTransformRecipeJsonBuilder.create(Ingredient.ofItem(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), Ingredient.ofItem(input), this.ingredientFromTag(ItemTags.NETHERITE_TOOL_MATERIALS), category, result).criterion("has_netherite_ingot", this.conditionsFromTag(ItemTags.NETHERITE_TOOL_MATERIALS)).offerTo(this.exporter, RecipeGenerator.getItemPath(result) + "_smithing");
     }
 
-    protected void offerSmithingTrimRecipe(Item input, RegistryKey<Recipe<?>> arg2) {
-        SmithingTrimRecipeJsonBuilder.create(Ingredient.ofItem(input), this.ingredientFromTag(ItemTags.TRIMMABLE_ARMOR), this.ingredientFromTag(ItemTags.TRIM_MATERIALS), RecipeCategory.MISC).criterion("has_smithing_trim_template", this.conditionsFromItem(input)).offerTo(this.exporter, arg2);
+    protected void offerSmithingTrimRecipe(Item input, RegistryKey<ArmorTrimPattern> pattern, RegistryKey<Recipe<?>> recipeKey) {
+        RegistryEntry.Reference<ArmorTrimPattern> lv = this.registries.getOrThrow(RegistryKeys.TRIM_PATTERN).getOrThrow(pattern);
+        SmithingTrimRecipeJsonBuilder.create(Ingredient.ofItem(input), this.ingredientFromTag(ItemTags.TRIMMABLE_ARMOR), this.ingredientFromTag(ItemTags.TRIM_MATERIALS), lv, RecipeCategory.MISC).criterion("has_smithing_trim_template", this.conditionsFromItem(input)).offerTo(this.exporter, recipeKey);
     }
 
     protected void offer2x2CompactingRecipe(RecipeCategory category, ItemConvertible output, ItemConvertible input) {

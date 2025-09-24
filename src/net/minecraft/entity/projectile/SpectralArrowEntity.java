@@ -17,6 +17,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class SpectralArrowEntity
 extends PersistentProjectileEntity {
+    private static final int DEFAULT_DURATION = 200;
     private int duration = 200;
 
     public SpectralArrowEntity(EntityType<? extends SpectralArrowEntity> arg, World arg2) {
@@ -35,7 +36,7 @@ extends PersistentProjectileEntity {
     public void tick() {
         super.tick();
         if (this.getWorld().isClient && !this.isInGround()) {
-            this.getWorld().addParticle(ParticleTypes.INSTANT_EFFECT, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.INSTANT_EFFECT, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
         }
     }
 
@@ -49,9 +50,7 @@ extends PersistentProjectileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("Duration")) {
-            this.duration = nbt.getInt("Duration");
-        }
+        this.duration = nbt.getInt("Duration", 200);
     }
 
     @Override

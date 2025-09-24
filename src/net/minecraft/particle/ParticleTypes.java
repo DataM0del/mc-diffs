@@ -61,6 +61,7 @@ public class ParticleTypes {
     public static final SimpleParticleType INFESTED = ParticleTypes.register("infested", false);
     public static final SimpleParticleType CHERRY_LEAVES = ParticleTypes.register("cherry_leaves", false);
     public static final SimpleParticleType PALE_OAK_LEAVES = ParticleTypes.register("pale_oak_leaves", false);
+    public static final ParticleType<EntityEffectParticleEffect> TINTED_LEAVES = ParticleTypes.register("tinted_leaves", false, EntityEffectParticleEffect::createCodec, EntityEffectParticleEffect::createPacketCodec);
     public static final SimpleParticleType SCULK_SOUL = ParticleTypes.register("sculk_soul", false);
     public static final ParticleType<SculkChargeParticleEffect> SCULK_CHARGE = ParticleTypes.register("sculk_charge", true, type -> SculkChargeParticleEffect.CODEC, type -> SculkChargeParticleEffect.PACKET_CODEC);
     public static final SimpleParticleType SCULK_CHARGE_POP = ParticleTypes.register("sculk_charge_pop", true);
@@ -138,6 +139,7 @@ public class ParticleTypes {
     public static final SimpleParticleType RAID_OMEN = ParticleTypes.register("raid_omen", false);
     public static final SimpleParticleType TRIAL_OMEN = ParticleTypes.register("trial_omen", false);
     public static final ParticleType<BlockStateParticleEffect> BLOCK_CRUMBLE = ParticleTypes.register("block_crumble", false, BlockStateParticleEffect::createCodec, BlockStateParticleEffect::createPacketCodec);
+    public static final SimpleParticleType FIREFLY = ParticleTypes.register("firefly", false);
     public static final Codec<ParticleEffect> TYPE_CODEC = Registries.PARTICLE_TYPE.getCodec().dispatch("type", ParticleEffect::getType, ParticleType::getCodec);
     public static final PacketCodec<RegistryByteBuf, ParticleEffect> PACKET_CODEC = PacketCodecs.registryValue(RegistryKeys.PARTICLE_TYPE).dispatch(ParticleEffect::getType, ParticleType::getPacketCodec);
 

@@ -8,26 +8,8 @@ import java.util.Map;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.util.DyeColor;
-import net.minecraft.util.Util;
 
 public interface LootTableData {
-    public static final Map<DyeColor, ItemConvertible> WOOL_FROM_DYE_COLOR = Util.make(Maps.newEnumMap(DyeColor.class), map -> {
-        map.put(DyeColor.WHITE, Blocks.WHITE_WOOL);
-        map.put(DyeColor.ORANGE, Blocks.ORANGE_WOOL);
-        map.put(DyeColor.MAGENTA, Blocks.MAGENTA_WOOL);
-        map.put(DyeColor.LIGHT_BLUE, Blocks.LIGHT_BLUE_WOOL);
-        map.put(DyeColor.YELLOW, Blocks.YELLOW_WOOL);
-        map.put(DyeColor.LIME, Blocks.LIME_WOOL);
-        map.put(DyeColor.PINK, Blocks.PINK_WOOL);
-        map.put(DyeColor.GRAY, Blocks.GRAY_WOOL);
-        map.put(DyeColor.LIGHT_GRAY, Blocks.LIGHT_GRAY_WOOL);
-        map.put(DyeColor.CYAN, Blocks.CYAN_WOOL);
-        map.put(DyeColor.PURPLE, Blocks.PURPLE_WOOL);
-        map.put(DyeColor.BLUE, Blocks.BLUE_WOOL);
-        map.put(DyeColor.BROWN, Blocks.BROWN_WOOL);
-        map.put(DyeColor.GREEN, Blocks.GREEN_WOOL);
-        map.put(DyeColor.RED, Blocks.RED_WOOL);
-        map.put(DyeColor.BLACK, Blocks.BLACK_WOOL);
-    });
+    public static final Map<DyeColor, ItemConvertible> WOOL_FROM_DYE_COLOR = Maps.newEnumMap(Map.ofEntries(Map.entry(DyeColor.WHITE, Blocks.WHITE_WOOL), Map.entry(DyeColor.ORANGE, Blocks.ORANGE_WOOL), Map.entry(DyeColor.MAGENTA, Blocks.MAGENTA_WOOL), Map.entry(DyeColor.LIGHT_BLUE, Blocks.LIGHT_BLUE_WOOL), Map.entry(DyeColor.YELLOW, Blocks.YELLOW_WOOL), Map.entry(DyeColor.LIME, Blocks.LIME_WOOL), Map.entry(DyeColor.PINK, Blocks.PINK_WOOL), Map.entry(DyeColor.GRAY, Blocks.GRAY_WOOL), Map.entry(DyeColor.LIGHT_GRAY, Blocks.LIGHT_GRAY_WOOL), Map.entry(DyeColor.CYAN, Blocks.CYAN_WOOL), Map.entry(DyeColor.PURPLE, Blocks.PURPLE_WOOL), Map.entry(DyeColor.BLUE, Blocks.BLUE_WOOL), Map.entry(DyeColor.BROWN, Blocks.BROWN_WOOL), Map.entry(DyeColor.GREEN, Blocks.GREEN_WOOL), Map.entry(DyeColor.RED, Blocks.RED_WOOL), Map.entry(DyeColor.BLACK, Blocks.BLACK_WOOL)));
 }
 

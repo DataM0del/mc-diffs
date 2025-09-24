@@ -12,9 +12,10 @@ import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 
-public class NbtShort
-extends AbstractNbtNumber {
+public record NbtShort(short value) implements AbstractNbtNumber
+{
     private static final int SIZE = 10;
     public static final NbtType<NbtShort> TYPE = new NbtType.OfFixedSize<NbtShort>(){
 
@@ -49,20 +50,10 @@ extends AbstractNbtNumber {
         }
 
         @Override
-        public boolean isImmutable() {
-            return true;
-        }
-
-        @Override
         public /* synthetic */ NbtElement read(DataInput input, NbtSizeTracker tracker) throws IOException {
             return this.read(input, tracker);
         }
     };
-    private final short value;
-
-    NbtShort(short value) {
-        this.value = value;
-    }
 
     public static NbtShort of(short value) {
         if (value >= -128 && value <= 1024) {
@@ -93,17 +84,6 @@ extends AbstractNbtNumber {
     @Override
     public NbtShort copy() {
         return this;
-    }
-
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        return o instanceof NbtShort && this.value == ((NbtShort)o).value;
-    }
-
-    public int hashCode() {
-        return this.value;
     }
 
     @Override
@@ -149,6 +129,13 @@ extends AbstractNbtNumber {
     @Override
     public NbtScanner.Result doAccept(NbtScanner visitor) {
         return visitor.visitShort(this.value);
+    }
+
+    @Override
+    public String toString() {
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitShort(this);
+        return lv.getString();
     }
 
     @Override

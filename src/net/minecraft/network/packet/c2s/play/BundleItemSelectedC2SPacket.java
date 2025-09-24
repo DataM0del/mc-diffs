@@ -16,6 +16,9 @@ public record BundleItemSelectedC2SPacket(int slotId, int selectedItemIndex) imp
 
     private BundleItemSelectedC2SPacket(PacketByteBuf buf) {
         this(buf.readVarInt(), buf.readVarInt());
+        if (this.selectedItemIndex < 0 && this.selectedItemIndex != -1) {
+            throw new IllegalArgumentException("Invalid selectedItemIndex: " + this.selectedItemIndex);
+        }
     }
 
     private void write(PacketByteBuf buf) {

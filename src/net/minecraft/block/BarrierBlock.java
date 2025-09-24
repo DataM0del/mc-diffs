@@ -9,6 +9,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Waterloggable;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
@@ -85,19 +86,21 @@ implements Waterloggable {
     }
 
     @Override
-    public ItemStack tryDrainFluid(@Nullable PlayerEntity player, WorldAccess world, BlockPos pos, BlockState state) {
-        if (player == null || !player.isCreative()) {
+    public ItemStack tryDrainFluid(@Nullable LivingEntity drainer, WorldAccess world, BlockPos pos, BlockState state) {
+        PlayerEntity lv;
+        if (!(drainer instanceof PlayerEntity) || !(lv = (PlayerEntity)drainer).isCreative()) {
             return ItemStack.EMPTY;
         }
-        return Waterloggable.super.tryDrainFluid(player, world, pos, state);
+        return Waterloggable.super.tryDrainFluid(drainer, world, pos, state);
     }
 
     @Override
-    public boolean canFillWithFluid(@Nullable PlayerEntity player, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
-        if (player == null || !player.isCreative()) {
+    public boolean canFillWithFluid(@Nullable LivingEntity filler, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
+        PlayerEntity lv;
+        if (!(filler instanceof PlayerEntity) || !(lv = (PlayerEntity)filler).isCreative()) {
             return false;
         }
-        return Waterloggable.super.canFillWithFluid(player, world, pos, state, fluid);
+        return Waterloggable.super.canFillWithFluid(filler, world, pos, state, fluid);
     }
 }
 

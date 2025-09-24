@@ -26,7 +26,7 @@ public class TakeJobSiteTask {
             if (entity.isBaby()) {
                 return false;
             }
-            if (entity.getVillagerData().getProfession() != VillagerProfession.NONE) {
+            if (!entity.getVillagerData().profession().matchesKey(VillagerProfession.NONE)) {
                 return false;
             }
             BlockPos lv = ((GlobalPos)context.getValue(potentialJobSite)).pos();
@@ -54,8 +54,8 @@ public class TakeJobSiteTask {
             return false;
         }
         Optional<GlobalPos> optional = villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.JOB_SITE);
-        VillagerProfession lv = villager.getVillagerData().getProfession();
-        if (lv.heldWorkstation().test(poiType)) {
+        RegistryEntry<VillagerProfession> lv = villager.getVillagerData().profession();
+        if (lv.value().heldWorkstation().test(poiType)) {
             if (optional.isEmpty()) {
                 return TakeJobSiteTask.canReachJobSite(villager, pos, poiType.value());
             }

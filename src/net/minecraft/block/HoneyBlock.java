@@ -12,6 +12,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.TranslucentBlock;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.TntEntity;
@@ -34,7 +35,7 @@ extends TranslucentBlock {
     private static final double field_31102 = 0.08;
     private static final double field_31103 = 0.05;
     private static final int TICKS_PER_SECOND = 20;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 15.0, 15.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 15.0);
 
     public MapCodec<HoneyBlock> getCodec() {
         return CODEC;
@@ -54,7 +55,7 @@ extends TranslucentBlock {
     }
 
     @Override
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         entity.playSound(SoundEvents.BLOCK_HONEY_BLOCK_SLIDE, 1.0f, 1.0f);
         if (!world.isClient) {
             world.sendEntityStatus(entity, EntityStatuses.DRIP_RICH_HONEY);
@@ -65,13 +66,13 @@ extends TranslucentBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (this.isSliding(pos, entity)) {
             this.triggerAdvancement(entity, pos);
             this.updateSlidingVelocity(entity);
             this.addCollisionEffects(world, entity);
         }
-        super.onEntityCollision(state, world, pos, entity);
+        super.onEntityCollision(state, world, pos, entity, handler);
     }
 
     private static double method_65067(double d) {
@@ -140,7 +141,7 @@ extends TranslucentBlock {
         }
         BlockState lv = Blocks.HONEY_BLOCK.getDefaultState();
         for (int j = 0; j < count; ++j) {
-            entity.getWorld().addParticle(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), entity.getX(), entity.getY(), entity.getZ(), 0.0, 0.0, 0.0);
+            entity.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), entity.getX(), entity.getY(), entity.getZ(), 0.0, 0.0, 0.0);
         }
     }
 }

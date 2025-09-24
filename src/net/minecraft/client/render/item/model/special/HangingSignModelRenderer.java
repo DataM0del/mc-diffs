@@ -23,7 +23,7 @@ import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -38,7 +38,7 @@ implements SimpleSpecialModelRenderer {
     }
 
     @Override
-    public void render(ModelTransformationMode modelTransformationMode, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
         HangingSignBlockEntityRenderer.renderAsItem(matrices, vertexConsumers, light, overlay, this.model, this.texture);
     }
 
@@ -58,7 +58,7 @@ implements SimpleSpecialModelRenderer {
         @Override
         public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
             Model lv = HangingSignBlockEntityRenderer.createModel(entityModels, this.woodType, HangingSignBlockEntityRenderer.AttachmentType.CEILING_MIDDLE);
-            SpriteIdentifier lv2 = this.texture.map(TexturedRenderLayers::createHangingSignTextureId).orElseGet(() -> TexturedRenderLayers.getHangingSignTextureId(this.woodType));
+            SpriteIdentifier lv2 = this.texture.map(TexturedRenderLayers.HANGING_SIGN_SPRITE_MAPPER::map).orElseGet(() -> TexturedRenderLayers.getHangingSignTextureId(this.woodType));
             return new HangingSignModelRenderer(lv, lv2);
         }
     }

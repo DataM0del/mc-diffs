@@ -38,7 +38,7 @@ implements DebugRenderer.Renderer {
     private static final Vector4f DEFAULT_SHAPE_COLOR = new Vector4f(0.25f, 0.125f, 0.0f, 0.125f);
     private final MinecraftClient client;
     private final LightType lightType;
-    private Instant prevUpdateTime = Instant.now();
+    private Instant lastUpdateTime = Instant.now();
     @Nullable
     private Data data;
 
@@ -50,8 +50,8 @@ implements DebugRenderer.Renderer {
     @Override
     public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
         Instant instant = Instant.now();
-        if (this.data == null || Duration.between(this.prevUpdateTime, instant).compareTo(UPDATE_INTERVAL) > 0) {
-            this.prevUpdateTime = instant;
+        if (this.data == null || Duration.between(this.lastUpdateTime, instant).compareTo(UPDATE_INTERVAL) > 0) {
+            this.lastUpdateTime = instant;
             this.data = new Data(this.client.world.getLightingProvider(), ChunkSectionPos.from(this.client.player.getBlockPos()), 10, this.lightType);
         }
         LightDebugRenderer.drawEdges(matrices, this.data.readyShape, this.data.minSectionPos, vertexConsumers, cameraX, cameraY, cameraZ, READY_SHAPE_COLOR);

@@ -7,6 +7,7 @@ import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Map;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.AmethystBlock;
 import net.minecraft.block.Block;
@@ -27,6 +28,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -36,56 +38,28 @@ import org.jetbrains.annotations.Nullable;
 public class AmethystClusterBlock
 extends AmethystBlock
 implements Waterloggable {
-    public static final MapCodec<AmethystClusterBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.FLOAT.fieldOf("height")).forGetter(block -> Float.valueOf(block.height)), ((MapCodec)Codec.FLOAT.fieldOf("aabb_offset")).forGetter(block -> Float.valueOf(block.xzOffset)), AmethystClusterBlock.createSettingsCodec()).apply((Applicative<AmethystClusterBlock, ?>)instance, AmethystClusterBlock::new));
+    public static final MapCodec<AmethystClusterBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.FLOAT.fieldOf("height")).forGetter(block -> Float.valueOf(block.height)), ((MapCodec)Codec.FLOAT.fieldOf("width")).forGetter(block -> Float.valueOf(block.width)), AmethystClusterBlock.createSettingsCodec()).apply((Applicative<AmethystClusterBlock, ?>)instance, AmethystClusterBlock::new));
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final EnumProperty<Direction> FACING = Properties.FACING;
     private final float height;
-    private final float xzOffset;
-    protected final VoxelShape northShape;
-    protected final VoxelShape southShape;
-    protected final VoxelShape eastShape;
-    protected final VoxelShape westShape;
-    protected final VoxelShape upShape;
-    protected final VoxelShape downShape;
+    private final float width;
+    private final Map<Direction, VoxelShape> shapesByDirection;
 
     public MapCodec<AmethystClusterBlock> getCodec() {
         return CODEC;
     }
 
-    public AmethystClusterBlock(float height, float xzOffset, AbstractBlock.Settings settings) {
+    public AmethystClusterBlock(float height, float width, AbstractBlock.Settings settings) {
         super(settings);
         this.setDefaultState((BlockState)((BlockState)this.getDefaultState().with(WATERLOGGED, false)).with(FACING, Direction.UP));
-        this.upShape = Block.createCuboidShape(xzOffset, 0.0, xzOffset, 16.0f - xzOffset, height, 16.0f - xzOffset);
-        this.downShape = Block.createCuboidShape(xzOffset, 16.0f - height, xzOffset, 16.0f - xzOffset, 16.0, 16.0f - xzOffset);
-        this.northShape = Block.createCuboidShape(xzOffset, xzOffset, 16.0f - height, 16.0f - xzOffset, 16.0f - xzOffset, 16.0);
-        this.southShape = Block.createCuboidShape(xzOffset, xzOffset, 0.0, 16.0f - xzOffset, 16.0f - xzOffset, height);
-        this.eastShape = Block.createCuboidShape(0.0, xzOffset, xzOffset, height, 16.0f - xzOffset, 16.0f - xzOffset);
-        this.westShape = Block.createCuboidShape(16.0f - height, xzOffset, xzOffset, 16.0, 16.0f - xzOffset, 16.0f - xzOffset);
+        this.shapesByDirection = VoxelShapes.createFacingShapeMap(Block.createCuboidZShape(width, 16.0f - height, 16.0));
         this.height = height;
-        this.xzOffset = xzOffset;
+        this.width = width;
     }
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Direction lv = state.get(FACING);
-        switch (lv) {
-            case NORTH: {
-                return this.northShape;
-            }
-            case SOUTH: {
-                return this.southShape;
-            }
-            case EAST: {
-                return this.eastShape;
-            }
-            case WEST: {
-                return this.westShape;
-            }
-            case DOWN: {
-                return this.downShape;
-            }
-        }
-        return this.upShape;
+        return this.shapesByDirection.get(state.get(FACING));
     }
 
     @Override

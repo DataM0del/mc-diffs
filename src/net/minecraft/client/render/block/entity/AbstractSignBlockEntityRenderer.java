@@ -59,7 +59,7 @@ implements BlockEntityRenderer<SignBlockEntity> {
     protected abstract void applyTransforms(MatrixStack var1, float var2, BlockState var3);
 
     @Override
-    public void render(SignBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(SignBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         BlockState lv = arg.getCachedState();
         AbstractSignBlock lv2 = (AbstractSignBlock)lv.getBlock();
         Model lv3 = this.getModel(lv, lv2.getWoodType());

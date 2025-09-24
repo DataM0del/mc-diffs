@@ -3,6 +3,7 @@
  */
 package net.minecraft.command.argument;
 
+import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
@@ -81,14 +82,14 @@ implements ArgumentType<NbtPath> {
                 if (!root) {
                     throw INVALID_PATH_NODE_EXCEPTION.createWithContext(reader);
                 }
-                NbtCompound lv = new StringNbtReader(reader).parseCompound();
+                NbtCompound lv = StringNbtReader.readCompoundAsArgument(reader);
                 yield new FilteredRootNode(lv);
             }
             case '[' -> {
                 reader.skip();
                 char i = reader.peek();
                 if (i == '{') {
-                    NbtCompound lv2 = new StringNbtReader(reader).parseCompound();
+                    NbtCompound lv2 = StringNbtReader.readCompoundAsArgument(reader);
                     reader.expect(']');
                     yield new FilteredListElementNode(lv2);
                 }
@@ -106,8 +107,11 @@ implements ArgumentType<NbtPath> {
     }
 
     private static PathNode readCompoundChildNode(StringReader reader, String name) throws CommandSyntaxException {
+        if (name.isEmpty()) {
+            throw INVALID_PATH_NODE_EXCEPTION.createWithContext(reader);
+        }
         if (reader.canRead() && reader.peek() == '{') {
-            NbtCompound lv = new StringNbtReader(reader).parseCompound();
+            NbtCompound lv = StringNbtReader.readCompoundAsArgument(reader);
             return new FilteredNamedNode(name, lv);
         }
         return new NamedNode(name);
@@ -212,17 +216,16 @@ implements ArgumentType<NbtPath> {
                     }
                     if (!(element instanceof NbtCompound)) break block3;
                     NbtCompound lv = (NbtCompound)element;
-                    for (String string : lv.getKeys()) {
-                        NbtElement lv2 = lv.get(string);
-                        if (lv2 == null || !NbtPath.isTooDeep(lv2, depth + 1)) continue;
+                    for (NbtElement lv2 : lv.values()) {
+                        if (!NbtPath.isTooDeep(lv2, depth + 1)) continue;
                         return true;
                     }
                     break block4;
                 }
                 if (!(element instanceof NbtList)) break block4;
                 NbtList lv3 = (NbtList)element;
-                for (NbtElement lv4 : lv3) {
-                    if (!NbtPath.isTooDeep(lv4, depth + 1)) continue;
+                for (NbtElement lv2 : lv3) {
+                    if (!NbtPath.isTooDeep(lv2, depth + 1)) continue;
                     return true;
                 }
             }
@@ -459,7 +462,8 @@ implements ArgumentType<NbtPath> {
         @Override
         public void get(NbtElement current, List<NbtElement> results) {
             if (current instanceof AbstractNbtList) {
-                results.addAll((AbstractNbtList)current);
+                AbstractNbtList lv = (AbstractNbtList)current;
+                Iterables.addAll(results, lv);
             }
         }
 
@@ -473,7 +477,7 @@ implements ArgumentType<NbtPath> {
                         results.add(lv2);
                     }
                 } else {
-                    results.addAll(lv);
+                    Iterables.addAll(results, lv);
                 }
             }
         }
@@ -537,7 +541,7 @@ implements ArgumentType<NbtPath> {
                 int i = lv.size();
                 int n = j = this.index < 0 ? i + this.index : this.index;
                 if (0 <= j && j < i) {
-                    results.add((NbtElement)lv.get(j));
+                    results.add(lv.get(j));
                 }
             }
         }
@@ -560,7 +564,7 @@ implements ArgumentType<NbtPath> {
                 int i = lv.size();
                 int n = j = this.index < 0 ? i + this.index : this.index;
                 if (0 <= j && j < i) {
-                    NbtElement lv2 = (NbtElement)lv.get(j);
+                    NbtElement lv2 = lv.get(j);
                     NbtElement lv3 = source.get();
                     if (!lv3.equals(lv2) && lv.setElement(j, lv3)) {
                         return 1;

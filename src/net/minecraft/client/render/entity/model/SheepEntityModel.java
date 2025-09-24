@@ -35,7 +35,7 @@ extends QuadrupedEntityModel<SheepEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = QuadrupedEntityModel.getModelData(12, Dilation.NONE);
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-3.0f, -4.0f, -6.0f, 6.0f, 6.0f, 8.0f), ModelTransform.pivot(0.0f, 6.0f, -8.0f));
+        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-3.0f, -4.0f, -6.0f, 6.0f, 6.0f, 8.0f), ModelTransform.origin(0.0f, 6.0f, -8.0f));
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(28, 8).cuboid(-4.0f, -10.0f, -7.0f, 8.0f, 16.0f, 6.0f), ModelTransform.of(0.0f, 5.0f, 2.0f, 1.5707964f, 0.0f, 0.0f));
         return TexturedModelData.of(lv, 64, 32);
     }
@@ -43,7 +43,7 @@ extends QuadrupedEntityModel<SheepEntityRenderState> {
     @Override
     public void setAngles(SheepEntityRenderState arg) {
         super.setAngles(arg);
-        this.head.pivotY += arg.neckAngle * 9.0f * arg.ageScale;
+        this.head.originY += arg.neckAngle * 9.0f * arg.ageScale;
         this.head.pitch = arg.headAngle;
     }
 }

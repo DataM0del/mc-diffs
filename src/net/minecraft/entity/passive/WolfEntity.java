@@ -6,6 +6,8 @@ package net.minecraft.entity.passive;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.block.BlockState;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.component.type.FoodComponent;
@@ -16,7 +18,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
+import net.minecraft.entity.Variants;
 import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.ai.goal.AnimalMateGoal;
@@ -55,18 +57,19 @@ import net.minecraft.entity.passive.LlamaEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.passive.TurtleEntity;
+import net.minecraft.entity.passive.WolfSoundVariant;
+import net.minecraft.entity.passive.WolfSoundVariants;
 import net.minecraft.entity.passive.WolfVariant;
 import net.minecraft.entity.passive.WolfVariants;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.spawn.SpawnContext;
 import net.minecraft.item.DyeItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.particle.ItemStackParticleEffect;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -88,24 +91,22 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.intprovider.UniformIntProvider;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.world.EntityView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
-import net.minecraft.world.biome.Biome;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
 public class WolfEntity
 extends TameableEntity
-implements Angerable,
-VariantHolder<RegistryEntry<WolfVariant>> {
+implements Angerable {
     private static final TrackedData<Boolean> BEGGING = DataTracker.registerData(WolfEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> COLLAR_COLOR = DataTracker.registerData(WolfEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> ANGER_TIME = DataTracker.registerData(WolfEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<RegistryEntry<WolfVariant>> VARIANT = DataTracker.registerData(WolfEntity.class, TrackedDataHandlerRegistry.WOLF_VARIANT);
-    public static final TargetPredicate.EntityPredicate FOLLOW_TAMED_PREDICATE = (entity, arg2) -> {
+    private static final TrackedData<RegistryEntry<WolfSoundVariant>> SOUND_VARIANT = DataTracker.registerData(WolfEntity.class, TrackedDataHandlerRegistry.WOLF_SOUND_VARIANT);
+    public static final TargetPredicate.EntityPredicate FOLLOW_TAMED_PREDICATE = (entity, world) -> {
         EntityType<?> lv = entity.getType();
         return lv == EntityType.SHEEP || lv == EntityType.RABBIT || lv == EntityType.FOX;
     };
@@ -113,6 +114,7 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     private static final float TAMED_MAX_HEALTH = 40.0f;
     private static final float field_49237 = 0.125f;
     public static final float field_52477 = 0.62831855f;
+    private static final DyeColor DEFAULT_COLLAR_COLOR = DyeColor.RED;
     private float begAnimationProgress;
     private float lastBegAnimationProgress;
     private boolean furWet;
@@ -155,24 +157,70 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     }
 
     public Identifier getTextureId() {
-        WolfVariant lv = (WolfVariant)this.getVariant().value();
+        WolfVariant lv = this.getVariant().value();
         if (this.isTamed()) {
-            return lv.getTameTextureId();
+            return lv.assetInfo().tame().texturePath();
         }
         if (this.hasAngerTime()) {
-            return lv.getAngryTextureId();
+            return lv.assetInfo().angry().texturePath();
         }
-        return lv.getWildTextureId();
+        return lv.assetInfo().wild().texturePath();
     }
 
-    @Override
-    public RegistryEntry<WolfVariant> getVariant() {
+    private RegistryEntry<WolfVariant> getVariant() {
         return this.dataTracker.get(VARIANT);
     }
 
+    private void setVariant(RegistryEntry<WolfVariant> variant) {
+        this.dataTracker.set(VARIANT, variant);
+    }
+
+    private RegistryEntry<WolfSoundVariant> getSoundVariant() {
+        return this.dataTracker.get(SOUND_VARIANT);
+    }
+
+    private void setSoundVariant(RegistryEntry<WolfSoundVariant> soundVariant) {
+        this.dataTracker.set(SOUND_VARIANT, soundVariant);
+    }
+
     @Override
-    public void setVariant(RegistryEntry<WolfVariant> arg) {
-        this.dataTracker.set(VARIANT, arg);
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.WOLF_VARIANT) {
+            return WolfEntity.castComponentValue(type, this.getVariant());
+        }
+        if (type == DataComponentTypes.WOLF_SOUND_VARIANT) {
+            return WolfEntity.castComponentValue(type, this.getSoundVariant());
+        }
+        if (type == DataComponentTypes.WOLF_COLLAR) {
+            return WolfEntity.castComponentValue(type, this.getCollarColor());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.WOLF_VARIANT);
+        this.copyComponentFrom(from, DataComponentTypes.WOLF_SOUND_VARIANT);
+        this.copyComponentFrom(from, DataComponentTypes.WOLF_COLLAR);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.WOLF_VARIANT) {
+            this.setVariant(WolfEntity.castComponentValue(DataComponentTypes.WOLF_VARIANT, value));
+            return true;
+        }
+        if (type == DataComponentTypes.WOLF_SOUND_VARIANT) {
+            this.setSoundVariant(WolfEntity.castComponentValue(DataComponentTypes.WOLF_SOUND_VARIANT, value));
+            return true;
+        }
+        if (type == DataComponentTypes.WOLF_COLLAR) {
+            this.setCollarColor(WolfEntity.castComponentValue(DataComponentTypes.WOLF_COLLAR, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     public static DefaultAttributeContainer.Builder createWolfAttributes() {
@@ -182,11 +230,11 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        DynamicRegistryManager lv = this.getRegistryManager();
-        RegistryWrapper.Impl lv2 = lv.getOrThrow(RegistryKeys.WOLF_VARIANT);
-        builder.add(VARIANT, (RegistryEntry)lv2.getOptional(WolfVariants.DEFAULT).or(((Registry)lv2)::getDefaultEntry).orElseThrow());
+        RegistryWrapper.Impl lv = this.getRegistryManager().getOrThrow(RegistryKeys.WOLF_SOUND_VARIANT);
+        builder.add(VARIANT, Variants.getOrDefaultOrThrow(this.getRegistryManager(), WolfVariants.DEFAULT));
+        builder.add(SOUND_VARIANT, (RegistryEntry)lv.getOptional(WolfSoundVariants.CLASSIC).or(((Registry)lv)::getDefaultEntry).orElseThrow());
         builder.add(BEGGING, false);
-        builder.add(COLLAR_COLOR, DyeColor.RED.getId());
+        builder.add(COLLAR_COLOR, DEFAULT_COLLAR_COLOR.getIndex());
         builder.add(ANGER_TIME, 0);
     }
 
@@ -198,49 +246,50 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putByte("CollarColor", (byte)this.getCollarColor().getId());
-        this.getVariant().getKey().ifPresent(arg2 -> nbt.putString("variant", arg2.getValue().toString()));
+        nbt.put("CollarColor", DyeColor.INDEX_CODEC, this.getCollarColor());
+        Variants.writeVariantToNbt(nbt, this.getVariant());
         this.writeAngerToNbt(nbt);
+        this.getSoundVariant().getKey().ifPresent(soundVariant -> nbt.put("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT), soundVariant));
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        Optional.ofNullable(Identifier.tryParse(nbt.getString("variant"))).map(variantId -> RegistryKey.of(RegistryKeys.WOLF_VARIANT, variantId)).flatMap(variantKey -> this.getRegistryManager().getOrThrow(RegistryKeys.WOLF_VARIANT).getOptional(variantKey)).ifPresent(this::setVariant);
-        if (nbt.contains("CollarColor", NbtElement.NUMBER_TYPE)) {
-            this.setCollarColor(DyeColor.byId(nbt.getInt("CollarColor")));
-        }
-        this.readAngerFromNbt((World)this.getWorld(), nbt);
+        Variants.readVariantFromNbt(nbt, this.getRegistryManager(), RegistryKeys.WOLF_VARIANT).ifPresent(this::setVariant);
+        this.setCollarColor(nbt.get("CollarColor", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLLAR_COLOR));
+        this.readAngerFromNbt(this.getWorld(), nbt);
+        nbt.get("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT)).flatMap(soundVariantKey -> this.getRegistryManager().getOrThrow(RegistryKeys.WOLF_SOUND_VARIANT).getOptional(soundVariantKey)).ifPresent(this::setSoundVariant);
     }
 
     @Override
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
-        RegistryEntry<WolfVariant> lv3;
-        RegistryEntry<Biome> lv = world.getBiome(this.getBlockPos());
         if (entityData instanceof WolfData) {
-            WolfData lv2 = (WolfData)entityData;
-            lv3 = lv2.variant;
+            WolfData lv = (WolfData)entityData;
+            this.setVariant(lv.variant);
         } else {
-            lv3 = WolfVariants.fromBiome(this.getRegistryManager(), lv);
-            entityData = new WolfData(lv3);
+            Optional<? extends RegistryEntry<WolfVariant>> optional = WolfVariants.select(this.random, this.getRegistryManager(), SpawnContext.of(world, this.getBlockPos()));
+            if (optional.isPresent()) {
+                this.setVariant(optional.get());
+                entityData = new WolfData(optional.get());
+            }
         }
-        this.setVariant(lv3);
+        this.setSoundVariant(WolfSoundVariants.select(this.getRegistryManager(), this.random));
         return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
     @Override
     protected SoundEvent getAmbientSound() {
         if (this.hasAngerTime()) {
-            return SoundEvents.ENTITY_WOLF_GROWL;
+            return this.getSoundVariant().value().growlSound().value();
         }
         if (this.random.nextInt(3) == 0) {
             if (this.isTamed() && this.getHealth() < 20.0f) {
-                return SoundEvents.ENTITY_WOLF_WHINE;
+                return this.getSoundVariant().value().whineSound().value();
             }
-            return SoundEvents.ENTITY_WOLF_PANT;
+            return this.getSoundVariant().value().pantSound().value();
         }
-        return SoundEvents.ENTITY_WOLF_AMBIENT;
+        return this.getSoundVariant().value().ambientSound().value();
     }
 
     @Override
@@ -248,12 +297,12 @@ VariantHolder<RegistryEntry<WolfVariant>> {
         if (this.shouldArmorAbsorbDamage(source)) {
             return SoundEvents.ITEM_WOLF_ARMOR_DAMAGE;
         }
-        return SoundEvents.ENTITY_WOLF_HURT;
+        return this.getSoundVariant().value().hurtSound().value();
     }
 
     @Override
     protected SoundEvent getDeathSound() {
-        return SoundEvents.ENTITY_WOLF_DEATH;
+        return this.getSoundVariant().value().deathSound().value();
     }
 
     @Override
@@ -264,13 +313,13 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!((World)this.getWorld()).isClient && this.furWet && !this.canShakeWaterOff && !this.isNavigating() && this.isOnGround()) {
+        if (!this.getWorld().isClient && this.furWet && !this.canShakeWaterOff && !this.isNavigating() && this.isOnGround()) {
             this.canShakeWaterOff = true;
             this.shakeProgress = 0.0f;
             this.lastShakeProgress = 0.0f;
-            ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.SHAKE_OFF_WATER);
+            this.getWorld().sendEntityStatus(this, EntityStatuses.SHAKE_OFF_WATER);
         }
-        if (!((World)this.getWorld()).isClient) {
+        if (!this.getWorld().isClient) {
             this.tickAngerLogic((ServerWorld)this.getWorld(), true);
         }
     }
@@ -283,10 +332,10 @@ VariantHolder<RegistryEntry<WolfVariant>> {
         }
         this.lastBegAnimationProgress = this.begAnimationProgress;
         this.begAnimationProgress = this.isBegging() ? (this.begAnimationProgress += (1.0f - this.begAnimationProgress) * 0.4f) : (this.begAnimationProgress += (0.0f - this.begAnimationProgress) * 0.4f);
-        if (this.isWet()) {
+        if (this.isTouchingWaterOrRain()) {
             this.furWet = true;
-            if (this.canShakeWaterOff && !((World)this.getWorld()).isClient) {
-                ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.RESET_WOLF_SHAKE);
+            if (this.canShakeWaterOff && !this.getWorld().isClient) {
+                this.getWorld().sendEntityStatus(this, EntityStatuses.RESET_WOLF_SHAKE);
                 this.resetShake();
             }
         } else if ((this.furWet || this.canShakeWaterOff) && this.canShakeWaterOff) {
@@ -309,7 +358,7 @@ VariantHolder<RegistryEntry<WolfVariant>> {
                 for (int j = 0; j < i; ++j) {
                     float g = (this.random.nextFloat() * 2.0f - 1.0f) * this.getWidth() * 0.5f;
                     float h = (this.random.nextFloat() * 2.0f - 1.0f) * this.getWidth() * 0.5f;
-                    ((World)this.getWorld()).addParticle(ParticleTypes.SPLASH, this.getX() + (double)g, f + 0.8f, this.getZ() + (double)h, lv.x, lv.y, lv.z);
+                    this.getWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + (double)g, f + 0.8f, this.getZ() + (double)h, lv.x, lv.y, lv.z);
                 }
             }
         }
@@ -330,19 +379,19 @@ VariantHolder<RegistryEntry<WolfVariant>> {
         super.onDeath(damageSource);
     }
 
-    public float getFurWetBrightnessMultiplier(float tickDelta) {
+    public float getFurWetBrightnessMultiplier(float tickProgress) {
         if (!this.furWet) {
             return 1.0f;
         }
-        return Math.min(0.75f + MathHelper.lerp(tickDelta, this.lastShakeProgress, this.shakeProgress) / 2.0f * 0.25f, 1.0f);
+        return Math.min(0.75f + MathHelper.lerp(tickProgress, this.lastShakeProgress, this.shakeProgress) / 2.0f * 0.25f, 1.0f);
     }
 
-    public float getShakeProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastShakeProgress, this.shakeProgress);
+    public float getShakeProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastShakeProgress, this.shakeProgress);
     }
 
-    public float getBegAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastBegAnimationProgress, this.begAnimationProgress) * 0.15f * (float)Math.PI;
+    public float getBegAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastBegAnimationProgress, this.begAnimationProgress) * 0.15f * (float)Math.PI;
     }
 
     @Override
@@ -360,11 +409,6 @@ VariantHolder<RegistryEntry<WolfVariant>> {
         }
         this.setSitting(false);
         return super.damage(world, source, amount);
-    }
-
-    @Override
-    public boolean canUseSlot(EquipmentSlot slot) {
-        return true;
     }
 
     @Override
@@ -438,9 +482,9 @@ VariantHolder<RegistryEntry<WolfVariant>> {
                 this.playSoundIfNotSilent(SoundEvents.ITEM_ARMOR_UNEQUIP_WOLF);
                 ItemStack lv6 = this.getBodyArmor();
                 this.equipBodyArmor(ItemStack.EMPTY);
-                EntityView entityView = this.getWorld();
-                if (!(entityView instanceof ServerWorld)) return ActionResult.SUCCESS;
-                ServerWorld lv7 = (ServerWorld)entityView;
+                World world = this.getWorld();
+                if (!(world instanceof ServerWorld)) return ActionResult.SUCCESS;
+                ServerWorld lv7 = (ServerWorld)world;
                 this.dropStack(lv7, lv6);
                 return ActionResult.SUCCESS;
             }
@@ -460,7 +504,7 @@ VariantHolder<RegistryEntry<WolfVariant>> {
             this.setTarget(null);
             return ActionResult.SUCCESS.noIncrementStat();
         }
-        if (((World)this.getWorld()).isClient || !lv.isOf(Items.BONE) || this.hasAngerTime()) return super.interactMob(player, hand);
+        if (this.getWorld().isClient || !lv.isOf(Items.BONE) || this.hasAngerTime()) return super.interactMob(player, hand);
         lv.decrementUnlessCreative(1, player);
         this.tryTame(player);
         return ActionResult.SUCCESS_SERVER;
@@ -468,13 +512,13 @@ VariantHolder<RegistryEntry<WolfVariant>> {
 
     private void tryTame(PlayerEntity player) {
         if (this.random.nextInt(3) == 0) {
-            this.setOwner(player);
+            this.setTamedBy(player);
             this.navigation.stop();
             this.setTarget(null);
             this.setSitting(true);
-            ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
         } else {
-            ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
         }
     }
 
@@ -540,11 +584,11 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     }
 
     public DyeColor getCollarColor() {
-        return DyeColor.byId(this.dataTracker.get(COLLAR_COLOR));
+        return DyeColor.byIndex(this.dataTracker.get(COLLAR_COLOR));
     }
 
     private void setCollarColor(DyeColor color) {
-        this.dataTracker.set(COLLAR_COLOR, color.getId());
+        this.dataTracker.set(COLLAR_COLOR, color.getIndex());
     }
 
     @Override
@@ -554,17 +598,18 @@ VariantHolder<RegistryEntry<WolfVariant>> {
         if (lv != null && arg2 instanceof WolfEntity) {
             WolfEntity lv2 = (WolfEntity)arg2;
             if (this.random.nextBoolean()) {
-                lv.setVariant((RegistryEntry<WolfVariant>)this.getVariant());
+                lv.setVariant(this.getVariant());
             } else {
-                lv.setVariant((RegistryEntry<WolfVariant>)lv2.getVariant());
+                lv.setVariant(lv2.getVariant());
             }
             if (this.isTamed()) {
-                lv.setOwnerUuid(this.getOwnerUuid());
+                lv.setOwner(this.getOwnerReference());
                 lv.setTamed(true, true);
                 DyeColor lv3 = this.getCollarColor();
                 DyeColor lv4 = lv2.getCollarColor();
                 lv.setCollarColor(DyeColor.mixColors(arg, lv3, lv4));
             }
+            lv.setSoundVariant(WolfSoundVariants.select(this.getRegistryManager(), this.random));
         }
         return lv;
     }
@@ -640,16 +685,6 @@ VariantHolder<RegistryEntry<WolfVariant>> {
     @Nullable
     public /* synthetic */ PassiveEntity createChild(ServerWorld world, PassiveEntity entity) {
         return this.createChild(world, entity);
-    }
-
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
-    }
-
-    @Override
-    public /* synthetic */ void setVariant(Object variant) {
-        this.setVariant((RegistryEntry)variant);
     }
 
     class AvoidLlamaGoal<T extends LivingEntity>

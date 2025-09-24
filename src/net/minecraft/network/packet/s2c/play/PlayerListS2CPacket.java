@@ -98,7 +98,7 @@ implements Packet<ClientPlayPacketListener> {
 
     public record Entry(UUID profileId, @Nullable GameProfile profile, boolean listed, int latency, GameMode gameMode, @Nullable Text displayName, boolean showHat, int listOrder, @Nullable PublicPlayerSession.Serialized chatSession) {
         Entry(ServerPlayerEntity player) {
-            this(player.getUuid(), player.getGameProfile(), true, player.networkHandler.getLatency(), player.interactionManager.getGameMode(), player.getPlayerListName(), player.isPartVisible(PlayerModelPart.HAT), player.getPlayerListOrder(), Nullables.map(player.getSession(), PublicPlayerSession::toSerialized));
+            this(player.getUuid(), player.getGameProfile(), true, player.networkHandler.getLatency(), player.getGameMode(), player.getPlayerListName(), player.isPartVisible(PlayerModelPart.HAT), player.getPlayerListOrder(), Nullables.map(player.getSession(), PublicPlayerSession::toSerialized));
         }
 
         @Nullable
@@ -131,8 +131,8 @@ implements Packet<ClientPlayPacketListener> {
             serialized.session = buf.readNullable(PublicPlayerSession.Serialized::fromBuf);
         }, (buf, entry) -> buf.writeNullable(entry.chatSession, PublicPlayerSession.Serialized::write)),
         UPDATE_GAME_MODE((serialized, buf) -> {
-            serialized.gameMode = GameMode.byId(buf.readVarInt());
-        }, (buf, entry) -> buf.writeVarInt(entry.gameMode().getId())),
+            serialized.gameMode = GameMode.byIndex(buf.readVarInt());
+        }, (buf, entry) -> buf.writeVarInt(entry.gameMode().getIndex())),
         UPDATE_LISTED((serialized, buf) -> {
             serialized.listed = buf.readBoolean();
         }, (buf, entry) -> buf.writeBoolean(entry.listed())),

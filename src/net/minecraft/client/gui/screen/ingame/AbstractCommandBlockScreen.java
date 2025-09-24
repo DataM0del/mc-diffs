@@ -154,21 +154,21 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, SET_COMMAND_TEXT, this.width / 2, 20, 0xFFFFFF);
         context.drawTextWithShadow(this.textRenderer, COMMAND_TEXT, this.width / 2 - 150 + 1, 40, 0xA0A0A0);
-        this.consoleCommandTextField.render(context, mouseX, mouseY, delta);
+        this.consoleCommandTextField.render(context, mouseX, mouseY, deltaTicks);
         int k = 75;
         if (!this.previousOutputTextField.getText().isEmpty()) {
             context.drawTextWithShadow(this.textRenderer, PREVIOUS_OUTPUT_TEXT, this.width / 2 - 150 + 1, (k += 5 * this.textRenderer.fontHeight + 1 + this.getTrackOutputButtonHeight() - 135) + 4, 0xA0A0A0);
-            this.previousOutputTextField.render(context, mouseX, mouseY, delta);
+            this.previousOutputTextField.render(context, mouseX, mouseY, deltaTicks);
         }
         this.commandSuggestor.render(context, mouseX, mouseY);
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.renderInGameBackground(context);
     }
 }

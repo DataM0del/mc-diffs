@@ -32,7 +32,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PatrolEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
@@ -51,10 +50,12 @@ public abstract class RaiderEntity
 extends PatrolEntity {
     protected static final TrackedData<Boolean> CELEBRATING = DataTracker.registerData(RaiderEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     static final Predicate<ItemEntity> OBTAINABLE_OMINOUS_BANNER_PREDICATE = itemEntity -> !itemEntity.cannotPickup() && itemEntity.isAlive() && ItemStack.areEqual(itemEntity.getStack(), Raid.createOminousBanner(itemEntity.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN)));
+    private static final int DEFAULT_WAVE = 0;
+    private static final boolean DEFAULT_ABLE_TO_JOIN_RAID = false;
     @Nullable
     protected Raid raid;
-    private int wave;
-    private boolean ableToJoinRaid;
+    private int wave = 0;
+    private boolean ableToJoinRaid = false;
     private int outOfRaidCounter;
 
     protected RaiderEntity(EntityType<? extends RaiderEntity> arg, World arg2) {
@@ -88,18 +89,22 @@ extends PatrolEntity {
 
     @Override
     public void tickMovement() {
-        if (this.getWorld() instanceof ServerWorld && this.isAlive()) {
-            Raid lv = this.getRaid();
-            if (this.canJoinRaid()) {
-                if (lv == null) {
-                    Raid lv2;
-                    if (this.getWorld().getTime() % 20L == 0L && (lv2 = ((ServerWorld)this.getWorld()).getRaidAt(this.getBlockPos())) != null && RaidManager.isValidRaiderFor(this, lv2)) {
-                        lv2.addRaider(lv2.getGroupsSpawned(), this, null, true);
-                    }
-                } else {
-                    LivingEntity lv3 = this.getTarget();
-                    if (lv3 != null && (lv3.getType() == EntityType.PLAYER || lv3.getType() == EntityType.IRON_GOLEM)) {
-                        this.despawnCounter = 0;
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            if (this.isAlive()) {
+                Raid lv2 = this.getRaid();
+                if (this.canJoinRaid()) {
+                    if (lv2 == null) {
+                        Raid lv3;
+                        if (this.getWorld().getTime() % 20L == 0L && (lv3 = lv.getRaidAt(this.getBlockPos())) != null && RaidManager.isValidRaiderFor(this)) {
+                            lv3.addRaider(lv, lv3.getGroupsSpawned(), this, null, true);
+                        }
+                    } else {
+                        LivingEntity lv4 = this.getTarget();
+                        if (lv4 != null && (lv4.getType() == EntityType.PLAYER || lv4.getType() == EntityType.IRON_GOLEM)) {
+                            this.despawnCounter = 0;
+                        }
                     }
                 }
             }
@@ -114,17 +119,19 @@ extends PatrolEntity {
 
     @Override
     public void onDeath(DamageSource damageSource) {
-        if (this.getWorld() instanceof ServerWorld) {
-            Entity lv = damageSource.getAttacker();
-            Raid lv2 = this.getRaid();
-            if (lv2 != null) {
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            Entity lv2 = damageSource.getAttacker();
+            Raid lv3 = this.getRaid();
+            if (lv3 != null) {
                 if (this.isPatrolLeader()) {
-                    lv2.removeLeader(this.getWave());
+                    lv3.removeLeader(this.getWave());
                 }
-                if (lv != null && lv.getType() == EntityType.PLAYER) {
-                    lv2.addHero(lv);
+                if (lv2 != null && lv2.getType() == EntityType.PLAYER) {
+                    lv3.addHero(lv2);
                 }
-                lv2.removeFromWave(this, false);
+                lv3.removeFromWave(lv, this, false);
             }
         }
         super.onDeath(damageSource);
@@ -182,29 +189,33 @@ extends PatrolEntity {
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
+        World world;
         super.writeCustomDataToNbt(nbt);
         nbt.putInt("Wave", this.wave);
         nbt.putBoolean("CanJoinRaid", this.ableToJoinRaid);
-        if (this.raid != null) {
-            nbt.putInt("RaidId", this.raid.getRaidId());
+        if (this.raid != null && (world = this.getWorld()) instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            lv.getRaidManager().getRaidId(this.raid).ifPresent(raidId -> nbt.putInt("RaidId", raidId));
         }
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.wave = nbt.getInt("Wave");
-        this.ableToJoinRaid = nbt.getBoolean("CanJoinRaid");
-        if (nbt.contains("RaidId", NbtElement.INT_TYPE)) {
-            if (this.getWorld() instanceof ServerWorld) {
-                this.raid = ((ServerWorld)this.getWorld()).getRaidManager().getRaid(nbt.getInt("RaidId"));
-            }
-            if (this.raid != null) {
-                this.raid.addToWave(this.wave, this, false);
-                if (this.isPatrolLeader()) {
-                    this.raid.setWaveCaptain(this.wave, this);
+        this.wave = nbt.getInt("Wave", 0);
+        this.ableToJoinRaid = nbt.getBoolean("CanJoinRaid", false);
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            nbt.getInt("RaidId").ifPresent(raidId -> {
+                this.raid = lv.getRaidManager().getRaid((int)raidId);
+                if (this.raid != null) {
+                    this.raid.addToWave(lv, this.wave, this, false);
+                    if (this.isPatrolLeader()) {
+                        this.raid.setWaveCaptain(this.wave, this);
+                    }
                 }
-            }
+            });
         }
     }
 
@@ -216,7 +227,7 @@ extends PatrolEntity {
         if (this.hasActiveRaid() && !bl && ItemStack.areEqual(lv, Raid.createOminousBanner(this.getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN)))) {
             EquipmentSlot lv2 = EquipmentSlot.HEAD;
             ItemStack lv3 = this.getEquippedStack(lv2);
-            double d = this.getDropChance(lv2);
+            double d = this.getEquipmentDropChances().get(lv2);
             if (!lv3.isEmpty() && (double)Math.max(this.random.nextFloat() - 0.1f, 0.0f) < d) {
                 this.dropStack(world, lv3);
             }
@@ -335,7 +346,7 @@ extends PatrolEntity {
             if (!((PatrolEntity)this.actor).canLead()) {
                 return true;
             }
-            if (ItemStack.areEqual(((MobEntity)this.actor).getEquippedStack(EquipmentSlot.HEAD), Raid.createOminousBanner(((Entity)this.actor).getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN)))) {
+            if (ItemStack.areEqual(((LivingEntity)this.actor).getEquippedStack(EquipmentSlot.HEAD), Raid.createOminousBanner(((Entity)this.actor).getRegistryManager().getOrThrow(RegistryKeys.BANNER_PATTERN)))) {
                 return true;
             }
             RaiderEntity lv = this.field_52512.raid.getCaptain(((RaiderEntity)this.actor).getWave());

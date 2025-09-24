@@ -6,12 +6,14 @@ package net.minecraft.entity.passive;
 import com.google.common.annotations.VisibleForTesting;
 import com.mojang.serialization.Dynamic;
 import net.minecraft.block.BlockState;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.AnimationState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.ai.brain.Brain;
@@ -33,6 +35,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.network.DebugInfoSender;
@@ -46,11 +49,13 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldAccess;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,6 +72,7 @@ extends AbstractHorseEntity {
     private static final int field_40133 = 52;
     private static final int field_40134 = 80;
     private static final float field_40135 = 1.43f;
+    private static final long DEFAULT_LAST_POSE_TICK = 0L;
     public static final TrackedData<Boolean> DASHING = DataTracker.registerData(CamelEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     public static final TrackedData<Long> LAST_POSE_TICK = DataTracker.registerData(CamelEntity.class, TrackedDataHandlerRegistry.LONG);
     public final AnimationState sittingTransitionAnimationState = new AnimationState();
@@ -96,7 +102,7 @@ extends AbstractHorseEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        long l = nbt.getLong("LastPoseTick");
+        long l = nbt.getLong("LastPoseTick", 0L);
         if (l < 0L) {
             this.setPose(EntityPose.SITTING);
         }
@@ -119,6 +125,10 @@ extends AbstractHorseEntity {
         CamelBrain.initialize(this, world.getRandom());
         this.initLastPoseTick(world.toServerWorld().getTime());
         return super.initialize(world, difficulty, spawnReason, entityData);
+    }
+
+    public static boolean canSpawn(EntityType<CamelEntity> type, WorldAccess world, SpawnReason reason, BlockPos pos, Random random) {
+        return world.getBlockState(pos.down()).isIn(BlockTags.CAMELS_SPAWNABLE_ON) && CamelEntity.isLightLevelValidForNaturalSpawn(world, pos);
     }
 
     protected Brain.Profile<CamelEntity> createBrainProfile() {
@@ -161,10 +171,10 @@ extends AbstractHorseEntity {
         if (this.dashCooldown > 0) {
             --this.dashCooldown;
             if (this.dashCooldown == 0) {
-                ((World)this.getWorld()).playSound(null, this.getBlockPos(), SoundEvents.ENTITY_CAMEL_DASH_READY, SoundCategory.NEUTRAL, 1.0f, 1.0f);
+                this.getWorld().playSound(null, this.getBlockPos(), SoundEvents.ENTITY_CAMEL_DASH_READY, SoundCategory.NEUTRAL, 1.0f, 1.0f);
             }
         }
-        if (((World)this.getWorld()).isClient()) {
+        if (this.getWorld().isClient()) {
             this.updateAnimations();
         }
         if (this.isStationary()) {
@@ -196,7 +206,7 @@ extends AbstractHorseEntity {
             this.sittingTransitionAnimationState.stop();
             this.sittingAnimationState.stop();
             this.dashingAnimationState.setRunning(this.isDashing(), this.age);
-            this.standingTransitionAnimationState.setRunning(this.isChangingPose() && this.getLastPoseTickDelta() >= 0L, this.age);
+            this.standingTransitionAnimationState.setRunning(this.isChangingPose() && this.getTimeSinceLastPoseTick() >= 0L, this.age);
         }
     }
 
@@ -256,7 +266,7 @@ extends AbstractHorseEntity {
 
     @Override
     public void setJumpStrength(int strength) {
-        if (!this.isSaddled() || this.dashCooldown > 0 || !this.isOnGround()) {
+        if (!this.hasSaddleEquipped() || this.dashCooldown > 0 || !this.isOnGround()) {
             return;
         }
         super.setJumpStrength(strength);
@@ -378,15 +388,15 @@ extends AbstractHorseEntity {
             this.lovePlayer(player);
         }
         if (bl3 = this.isBaby()) {
-            ((World)this.getWorld()).addParticle(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
-            if (!((World)this.getWorld()).isClient) {
+            this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+            if (!this.getWorld().isClient) {
                 this.growUp(10);
             }
         }
         if (bl || bl2 || bl3) {
             SoundEvent lv;
             if (!this.isSilent() && (lv = this.getEatSound()) != null) {
-                ((World)this.getWorld()).playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+                this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
             }
             this.emitGameEvent(GameEvent.EAT);
             return true;
@@ -453,7 +463,7 @@ extends AbstractHorseEntity {
         return this.isBaby() ? 0.45f : 1.0f;
     }
 
-    private double getPassengerAttachmentY(boolean primaryPassenger, float tickDelta, EntityDimensions dimensions, float scaleFactor) {
+    private double getPassengerAttachmentY(boolean primaryPassenger, float tickProgress, EntityDimensions dimensions, float scaleFactor) {
         double d = dimensions.height() - 0.375f * scaleFactor;
         float h = scaleFactor * 1.43f;
         float i = h - scaleFactor * 0.2f;
@@ -472,7 +482,7 @@ extends AbstractHorseEntity {
                 l = primaryPassenger ? 24 : 32;
                 m = primaryPassenger ? 0.6f : 0.35f;
             }
-            float n2 = MathHelper.clamp((float)this.getLastPoseTickDelta() + tickDelta, 0.0f, (float)k);
+            float n2 = MathHelper.clamp((float)this.getTimeSinceLastPoseTick() + tickProgress, 0.0f, (float)k);
             boolean bl4 = n2 < (float)l;
             float o = bl4 ? n2 / (float)l : (n2 - (float)l) / (float)(k - l);
             float p = h - m * i;
@@ -485,10 +495,10 @@ extends AbstractHorseEntity {
     }
 
     @Override
-    public Vec3d getLeashOffset(float tickDelta) {
+    public Vec3d getLeashOffset(float tickProgress) {
         EntityDimensions lv = this.getDimensions(this.getPose());
         float g = this.getScaleFactor();
-        return new Vec3d(0.0, this.getPassengerAttachmentY(true, tickDelta, lv, g) - (double)(0.2f * g), lv.width() * 0.56f);
+        return new Vec3d(0.0, this.getPassengerAttachmentY(true, tickProgress, lv, g) - (double)(0.2f * g), lv.width() * 0.56f);
     }
 
     @Override
@@ -512,16 +522,16 @@ extends AbstractHorseEntity {
     }
 
     public boolean shouldUpdateSittingAnimations() {
-        return this.getLastPoseTickDelta() < 0L != this.isSitting();
+        return this.getTimeSinceLastPoseTick() < 0L != this.isSitting();
     }
 
     public boolean isChangingPose() {
-        long l = this.getLastPoseTickDelta();
+        long l = this.getTimeSinceLastPoseTick();
         return l < (long)(this.isSitting() ? 40 : 52);
     }
 
     private boolean shouldPlaySittingTransitionAnimation() {
-        return this.isSitting() && this.getLastPoseTickDelta() < 40L && this.getLastPoseTickDelta() >= 0L;
+        return this.isSitting() && this.getTimeSinceLastPoseTick() < 40L && this.getTimeSinceLastPoseTick() >= 0L;
     }
 
     public void startSitting() {
@@ -531,7 +541,7 @@ extends AbstractHorseEntity {
         this.playSound(SoundEvents.ENTITY_CAMEL_SIT);
         this.setPose(EntityPose.SITTING);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        this.setLastPoseTick(-((World)this.getWorld()).getTime());
+        this.setLastPoseTick(-this.getWorld().getTime());
     }
 
     public void startStanding() {
@@ -541,13 +551,13 @@ extends AbstractHorseEntity {
         this.playSound(SoundEvents.ENTITY_CAMEL_STAND);
         this.setPose(EntityPose.STANDING);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        this.setLastPoseTick(((World)this.getWorld()).getTime());
+        this.setLastPoseTick(this.getWorld().getTime());
     }
 
     public void setStanding() {
         this.setPose(EntityPose.STANDING);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        this.initLastPoseTick(((World)this.getWorld()).getTime());
+        this.initLastPoseTick(this.getWorld().getTime());
     }
 
     @VisibleForTesting
@@ -559,13 +569,16 @@ extends AbstractHorseEntity {
         this.setLastPoseTick(Math.max(0L, time - 52L - 1L));
     }
 
-    public long getLastPoseTickDelta() {
-        return ((World)this.getWorld()).getTime() - Math.abs(this.dataTracker.get(LAST_POSE_TICK));
+    public long getTimeSinceLastPoseTick() {
+        return this.getWorld().getTime() - Math.abs(this.dataTracker.get(LAST_POSE_TICK));
     }
 
     @Override
-    public SoundEvent getSaddleSound() {
-        return SoundEvents.ENTITY_CAMEL_SADDLE;
+    protected RegistryEntry<SoundEvent> getEquipSound(EquipmentSlot slot, ItemStack stack, EquippableComponent equippableComponent) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return SoundEvents.ENTITY_CAMEL_SADDLE;
+        }
+        return super.getEquipSound(slot, stack, equippableComponent);
     }
 
     @Override
@@ -583,7 +596,7 @@ extends AbstractHorseEntity {
 
     @Override
     public void openInventory(PlayerEntity player) {
-        if (!((World)this.getWorld()).isClient) {
+        if (!this.getWorld().isClient) {
             player.openHorseInventory(this, this.items);
         }
     }

@@ -60,7 +60,7 @@ extends AbstractTextWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Text lv = this.getMessage();
         TextRenderer lv2 = this.getTextRenderer();
         int k = this.getWidth();

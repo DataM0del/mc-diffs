@@ -11,8 +11,9 @@ import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 
-public class NbtEnd
+public final class NbtEnd
 implements NbtElement {
     private static final int SIZE = 8;
     public static final NbtType<NbtEnd> TYPE = new NbtType<NbtEnd>(){
@@ -48,11 +49,6 @@ implements NbtElement {
         }
 
         @Override
-        public boolean isImmutable() {
-            return true;
-        }
-
-        @Override
         public /* synthetic */ NbtElement read(DataInput input, NbtSizeTracker tracker) throws IOException {
             return this.read(input, tracker);
         }
@@ -82,7 +78,9 @@ implements NbtElement {
 
     @Override
     public String toString() {
-        return this.asString();
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitEnd(this);
+        return lv.getString();
     }
 
     @Override

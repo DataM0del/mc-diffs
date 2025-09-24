@@ -22,7 +22,7 @@ import org.lwjgl.glfw.GLFWNativeCocoa;
 
 @Environment(value=EnvType.CLIENT)
 public class MacWindowUtil {
-    public static final boolean field_52734 = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("mac");
+    public static final boolean IS_MAC = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("mac");
     private static final int field_46537 = 8;
     private static final int FULLSCREEN_MASK = 16384;
 

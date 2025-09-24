@@ -3,7 +3,6 @@
  */
 package net.minecraft.block.entity;
 
-import com.mojang.logging.LogUtils;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.SculkSensorBlock;
@@ -24,17 +23,16 @@ import net.minecraft.world.event.PositionSource;
 import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.event.listener.GameEventListener;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class SculkSensorBlockEntity
 extends BlockEntity
 implements GameEventListener.Holder<Vibrations.VibrationListener>,
 Vibrations {
-    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final int DEFAULT_LAST_VIBRATION_FREQUENCY = 0;
     private Vibrations.ListenerData listenerData;
     private final Vibrations.VibrationListener listener;
     private final Vibrations.Callback callback = this.createCallback();
-    private int lastVibrationFrequency;
+    private int lastVibrationFrequency = 0;
 
     protected SculkSensorBlockEntity(BlockEntityType<?> arg, BlockPos arg2, BlockState arg3) {
         super(arg, arg2, arg3);
@@ -53,13 +51,9 @@ Vibrations {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.lastVibrationFrequency = nbt.getInt("last_vibration_frequency");
+        this.lastVibrationFrequency = nbt.getInt("last_vibration_frequency", 0);
         RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        if (nbt.contains("listener", NbtElement.COMPOUND_TYPE)) {
-            Vibrations.ListenerData.CODEC.parse(lv, nbt.getCompound("listener")).resultOrPartial(string -> LOGGER.error("Failed to parse vibration listener for Sculk Sensor: '{}'", string)).ifPresent(listener -> {
-                this.listenerData = listener;
-            });
-        }
+        this.listenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
     }
 
     @Override
@@ -67,7 +61,7 @@ Vibrations {
         super.writeNbt(nbt, registries);
         nbt.putInt("last_vibration_frequency", this.lastVibrationFrequency);
         RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        Vibrations.ListenerData.CODEC.encodeStart(lv, this.listenerData).resultOrPartial(string -> LOGGER.error("Failed to encode vibration listener for Sculk Sensor: '{}'", string)).ifPresent(listenerNbt -> nbt.put("listener", (NbtElement)listenerNbt));
+        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.listenerData);
     }
 
     @Override
@@ -129,6 +123,9 @@ Vibrations {
             if (pos.equals(this.pos) && (event.matches(GameEvent.BLOCK_DESTROY) || event.matches(GameEvent.BLOCK_PLACE))) {
                 return false;
             }
+            if (Vibrations.getFrequency(event) == 0) {
+                return false;
+            }
             return SculkSensorBlock.isInactive(SculkSensorBlockEntity.this.getCachedState());
         }
 
@@ -136,12 +133,13 @@ Vibrations {
         public void accept(ServerWorld world, BlockPos pos, RegistryEntry<GameEvent> event, @Nullable Entity sourceEntity, @Nullable Entity entity, float distance) {
             BlockState lv = SculkSensorBlockEntity.this.getCachedState();
             if (SculkSensorBlock.isInactive(lv)) {
-                SculkSensorBlockEntity.this.setLastVibrationFrequency(Vibrations.getFrequency(event));
-                int i = Vibrations.getSignalStrength(distance, this.getRange());
+                int i = Vibrations.getFrequency(event);
+                SculkSensorBlockEntity.this.setLastVibrationFrequency(i);
+                int j = Vibrations.getSignalStrength(distance, this.getRange());
                 Block block = lv.getBlock();
                 if (block instanceof SculkSensorBlock) {
                     SculkSensorBlock lv2 = (SculkSensorBlock)block;
-                    lv2.setActive(sourceEntity, world, this.pos, lv, i, SculkSensorBlockEntity.this.getLastVibrationFrequency());
+                    lv2.setActive(sourceEntity, world, this.pos, lv, j, i);
                 }
             }
         }

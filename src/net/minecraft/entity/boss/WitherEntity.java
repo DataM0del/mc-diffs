@@ -67,11 +67,12 @@ implements RangedAttackMob {
     private static final TrackedData<Integer> TRACKED_ENTITY_ID_3 = DataTracker.registerData(WitherEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final List<TrackedData<Integer>> TRACKED_ENTITY_IDS = ImmutableList.of(TRACKED_ENTITY_ID_1, TRACKED_ENTITY_ID_2, TRACKED_ENTITY_ID_3);
     private static final TrackedData<Integer> INVUL_TIMER = DataTracker.registerData(WitherEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final int DEFAULT_INVUL_TIMER = 220;
+    private static final int ON_SUMMONED_INVUL_TIMER = 220;
+    private static final int DEFAULT_INVUL_TIMER = 0;
     private final float[] sideHeadPitches = new float[2];
     private final float[] sideHeadYaws = new float[2];
-    private final float[] prevSideHeadPitches = new float[2];
-    private final float[] prevSideHeadYaws = new float[2];
+    private final float[] lastSideHeadPitches = new float[2];
+    private final float[] lastSideHeadYaws = new float[2];
     private final int[] skullCooldowns = new int[2];
     private final int[] chargedSkullCooldowns = new int[2];
     private int blockBreakingCooldown;
@@ -123,7 +124,7 @@ implements RangedAttackMob {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setInvulTimer(nbt.getInt("Invul"));
+        this.setInvulTimer(nbt.getInt("Invul", 0));
         if (this.hasCustomName()) {
             this.bossBar.setName(this.getDisplayName());
         }
@@ -174,8 +175,8 @@ implements RangedAttackMob {
         }
         super.tickMovement();
         for (i = 0; i < 2; ++i) {
-            this.prevSideHeadYaws[i] = this.sideHeadYaws[i];
-            this.prevSideHeadPitches[i] = this.sideHeadPitches[i];
+            this.lastSideHeadYaws[i] = this.sideHeadYaws[i];
+            this.lastSideHeadPitches[i] = this.sideHeadPitches[i];
         }
         for (i = 0; i < 2; ++i) {
             int j = this.getTrackedEntityId(i + 1);
@@ -205,14 +206,14 @@ implements RangedAttackMob {
             double q = this.getHeadY(j);
             double r = this.getHeadZ(j);
             float s = 0.3f * this.getScale();
-            this.getWorld().addParticle(ParticleTypes.SMOKE, p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.SMOKE, p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
             if (!bl || this.getWorld().random.nextInt(4) != 0) continue;
-            this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.5f), p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.5f), p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
         }
         if (this.getInvulnerableTimer() > 0) {
             float t = 3.3f * this.getScale();
             for (int u = 0; u < 3; ++u) {
-                this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.9f), this.getX() + this.random.nextGaussian(), this.getY() + (double)(this.random.nextFloat() * t), this.getZ() + this.random.nextGaussian(), 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.9f), this.getX() + this.random.nextGaussian(), this.getY() + (double)(this.random.nextFloat() * t), this.getZ() + this.random.nextGaussian(), 0.0, 0.0, 0.0);
             }
         }
     }
@@ -345,15 +346,15 @@ implements RangedAttackMob {
         return this.getZ() + (double)g * 1.3 * (double)this.getScale();
     }
 
-    private float getNextAngle(float prevAngle, float desiredAngle, float maxDifference) {
-        float i = MathHelper.wrapDegrees(desiredAngle - prevAngle);
+    private float getNextAngle(float lastAngle, float desiredAngle, float maxDifference) {
+        float i = MathHelper.wrapDegrees(desiredAngle - lastAngle);
         if (i > maxDifference) {
             i = maxDifference;
         }
         if (i < -maxDifference) {
             i = -maxDifference;
         }
-        return prevAngle + i;
+        return lastAngle + i;
     }
 
     private void shootSkullAt(int headIndex, LivingEntity target) {

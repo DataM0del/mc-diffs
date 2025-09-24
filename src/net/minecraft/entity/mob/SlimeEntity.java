@@ -58,10 +58,11 @@ implements Monster {
     public static final int MIN_SIZE = 1;
     public static final int MAX_SIZE = 127;
     public static final int field_50136 = 4;
+    private static final boolean DEFAULT_ON_GROUND_LAST_TICK = false;
     public float targetStretch;
     public float stretch;
     public float lastStretch;
-    private boolean onGroundLastTick;
+    private boolean onGroundLastTick = false;
 
     public SlimeEntity(EntityType<? extends SlimeEntity> arg, World arg2) {
         super((EntityType<? extends MobEntity>)arg, arg2);
@@ -118,9 +119,9 @@ implements Monster {
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setSize(nbt.getInt("Size") + 1, false);
+        this.setSize(nbt.getInt("Size", 0) + 1, false);
         super.readCustomDataFromNbt(nbt);
-        this.onGroundLastTick = nbt.getBoolean("wasOnGround");
+        this.onGroundLastTick = nbt.getBoolean("wasOnGround", false);
     }
 
     public boolean isSmall() {
@@ -150,7 +151,7 @@ implements Monster {
                 float j = this.random.nextFloat() * 0.5f + 0.5f;
                 float k = MathHelper.sin(h) * g * j;
                 float l = MathHelper.cos(h) * g * j;
-                this.getWorld().addParticle(this.getParticles(), this.getX() + (double)k, this.getY(), this.getZ() + (double)l, 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(this.getParticles(), this.getX() + (double)k, this.getY(), this.getZ() + (double)l, 0.0, 0.0, 0.0);
                 ++i;
             }
             this.playSound(this.getSquishSound(), this.getSoundVolume(), ((this.random.nextFloat() - this.random.nextFloat()) * 0.2f + 1.0f) / 0.8f);
@@ -250,7 +251,7 @@ implements Monster {
     }
 
     protected boolean canAttack() {
-        return !this.isSmall() && this.canMoveVoluntarily();
+        return !this.isSmall() && this.canActVoluntarily();
     }
 
     protected float getDamageAmount() {

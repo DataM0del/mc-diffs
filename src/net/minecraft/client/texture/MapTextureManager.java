@@ -46,12 +46,12 @@ implements AutoCloseable {
         this.texturesByMapId.clear();
     }
 
-    private MapTexture getMapTexture(MapIdComponent mapIdComponent, MapState MapState2) {
-        return this.texturesByMapId.compute(mapIdComponent.id(), (id, mapTexture) -> {
+    private MapTexture getMapTexture(MapIdComponent mapId, MapState mapState) {
+        return this.texturesByMapId.compute(mapId.id(), (id, mapTexture) -> {
             if (mapTexture == null) {
-                return new MapTexture(this, (int)id, MapState2);
+                return new MapTexture(this, (int)id, mapState);
             }
-            mapTexture.setState(MapState2);
+            mapTexture.setState(mapState);
             return mapTexture;
         });
     }
@@ -71,7 +71,7 @@ implements AutoCloseable {
 
         MapTexture(MapTextureManager arg, int id, MapState state) {
             this.state = state;
-            this.texture = new NativeImageBackedTexture(128, 128, true);
+            this.texture = new NativeImageBackedTexture(() -> "Map " + id, 128, 128, true);
             this.textureId = Identifier.ofVanilla("map/" + id);
             arg.textureManager.registerTexture(this.textureId, this.texture);
         }

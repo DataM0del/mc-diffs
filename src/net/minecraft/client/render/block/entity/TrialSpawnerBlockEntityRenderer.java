@@ -19,6 +19,7 @@ import net.minecraft.client.render.block.entity.MobSpawnerBlockEntityRenderer;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 @Environment(value=EnvType.CLIENT)
@@ -31,7 +32,7 @@ implements BlockEntityRenderer<TrialSpawnerBlockEntity> {
     }
 
     @Override
-    public void render(TrialSpawnerBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(TrialSpawnerBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         World lv = arg.getWorld();
         if (lv == null) {
             return;

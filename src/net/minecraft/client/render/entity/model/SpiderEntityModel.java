@@ -56,9 +56,9 @@ extends EntityModel<LivingEntityRenderState> {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         int i = 15;
-        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(32, 4).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f), ModelTransform.pivot(0.0f, 15.0f, -3.0f));
-        lv2.addChild(BODY0, ModelPartBuilder.create().uv(0, 0).cuboid(-3.0f, -3.0f, -3.0f, 6.0f, 6.0f, 6.0f), ModelTransform.pivot(0.0f, 15.0f, 0.0f));
-        lv2.addChild(BODY1, ModelPartBuilder.create().uv(0, 12).cuboid(-5.0f, -4.0f, -6.0f, 10.0f, 8.0f, 12.0f), ModelTransform.pivot(0.0f, 15.0f, 9.0f));
+        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(32, 4).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f), ModelTransform.origin(0.0f, 15.0f, -3.0f));
+        lv2.addChild(BODY0, ModelPartBuilder.create().uv(0, 0).cuboid(-3.0f, -3.0f, -3.0f, 6.0f, 6.0f, 6.0f), ModelTransform.origin(0.0f, 15.0f, 0.0f));
+        lv2.addChild(BODY1, ModelPartBuilder.create().uv(0, 12).cuboid(-5.0f, -4.0f, -6.0f, 10.0f, 8.0f, 12.0f), ModelTransform.origin(0.0f, 15.0f, 9.0f));
         ModelPartBuilder lv3 = ModelPartBuilder.create().uv(18, 0).cuboid(-15.0f, -1.0f, -1.0f, 16.0f, 2.0f, 2.0f);
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(18, 0).mirrored().cuboid(-1.0f, -1.0f, -1.0f, 16.0f, 2.0f, 2.0f);
         float f = 0.7853982f;
@@ -77,10 +77,10 @@ extends EntityModel<LivingEntityRenderState> {
     @Override
     public void setAngles(LivingEntityRenderState arg) {
         super.setAngles(arg);
-        this.head.yaw = arg.yawDegrees * ((float)Math.PI / 180);
+        this.head.yaw = arg.relativeHeadYaw * ((float)Math.PI / 180);
         this.head.pitch = arg.pitch * ((float)Math.PI / 180);
-        float f = arg.limbFrequency * 0.6662f;
-        float g = arg.limbAmplitudeMultiplier;
+        float f = arg.limbSwingAnimationProgress * 0.6662f;
+        float g = arg.limbSwingAmplitude;
         float h = -(MathHelper.cos(f * 2.0f + 0.0f) * 0.4f) * g;
         float i = -(MathHelper.cos(f * 2.0f + (float)Math.PI) * 0.4f) * g;
         float j = -(MathHelper.cos(f * 2.0f + 1.5707964f) * 0.4f) * g;

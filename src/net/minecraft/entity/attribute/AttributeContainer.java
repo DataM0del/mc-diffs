@@ -4,7 +4,6 @@
 package net.minecraft.entity.attribute;
 
 import com.google.common.collect.Multimap;
-import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import java.util.Collection;
@@ -17,15 +16,11 @@ import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class AttributeContainer {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private final Map<RegistryEntry<EntityAttribute>, EntityAttributeInstance> custom = new Object2ObjectOpenHashMap<RegistryEntry<EntityAttribute>, EntityAttributeInstance>();
     private final Set<EntityAttributeInstance> tracked = new ObjectOpenHashSet<EntityAttributeInstance>();
     private final Set<EntityAttributeInstance> pendingUpdate = new ObjectOpenHashSet<EntityAttributeInstance>();
@@ -150,19 +145,8 @@ public class AttributeContainer {
 
     public void readNbt(NbtList nbt) {
         for (int i = 0; i < nbt.size(); ++i) {
-            NbtCompound lv = nbt.getCompound(i);
-            String string = lv.getString("id");
-            Identifier lv2 = Identifier.tryParse(string);
-            if (lv2 != null) {
-                Util.ifPresentOrElse(Registries.ATTRIBUTE.getEntry(lv2), attribute -> {
-                    EntityAttributeInstance lv = this.getCustomInstance((RegistryEntry<EntityAttribute>)attribute);
-                    if (lv != null) {
-                        lv.readNbt(lv);
-                    }
-                }, () -> LOGGER.warn("Ignoring unknown attribute '{}'", (Object)lv2));
-                continue;
-            }
-            LOGGER.warn("Ignoring malformed attribute '{}'", (Object)string);
+            NbtCompound lv = nbt.getCompoundOrEmpty(i);
+            lv.get("id", EntityAttributeInstance.ENTRY_CODEC).map(this::getCustomInstance).ifPresent(instance -> instance.readNbt(lv));
         }
     }
 }

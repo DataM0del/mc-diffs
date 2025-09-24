@@ -3,7 +3,6 @@
  */
 package net.minecraft.entity.decoration;
 
-import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.ints.IntSet;
@@ -15,28 +14,27 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.decoration.Brightness;
 import net.minecraft.inventory.StackReference;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.text.Texts;
 import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.Util;
 import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.AffineTransformation;
 import net.minecraft.util.math.Box;
@@ -68,8 +66,14 @@ extends Entity {
     private static final TrackedData<Float> HEIGHT = DataTracker.registerData(DisplayEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Integer> GLOW_COLOR_OVERRIDE = DataTracker.registerData(DisplayEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final IntSet RENDERING_DATA_IDS = IntSet.of(TRANSLATION.id(), SCALE.id(), LEFT_ROTATION.id(), RIGHT_ROTATION.id(), BILLBOARD.id(), BRIGHTNESS.id(), SHADOW_RADIUS.id(), SHADOW_STRENGTH.id());
+    private static final int DEFAULT_INTERPOLATION_DURATION = 0;
+    private static final int DEFAULT_START_INTERPOLATION = 0;
+    private static final int field_56423 = 0;
     private static final float field_42376 = 0.0f;
     private static final float field_42377 = 1.0f;
+    private static final float field_57575 = 1.0f;
+    private static final float field_57576 = 0.0f;
+    private static final float field_57577 = 0.0f;
     private static final int field_42378 = -1;
     public static final String TELEPORT_DURATION_KEY = "teleport_duration";
     public static final String INTERPOLATION_DURATION_KEY = "interpolation_duration";
@@ -93,8 +97,7 @@ extends Entity {
     private boolean interpolationDurationSet;
     @Nullable
     private RenderState renderProperties;
-    @Nullable
-    private InterpolationTarget interpolationTarget;
+    private final PositionInterpolator interpolator = new PositionInterpolator((Entity)this, 0);
 
     public DisplayEntity(EntityType<?> arg, World arg2) {
         super(arg, arg2);
@@ -110,6 +113,9 @@ extends Entity {
         }
         if (START_INTERPOLATION.equals(data)) {
             this.startInterpolationSet = true;
+        }
+        if (TELEPORT_DURATION.equals(data)) {
+            this.interpolator.setLerpDuration(this.getTeleportDuration());
         }
         if (INTERPOLATION_DURATION.equals(data)) {
             this.interpolationDurationSet = true;
@@ -154,20 +160,13 @@ extends Entity {
                 this.renderProperties = bl && this.renderProperties != null ? this.getLerpedRenderState(this.renderProperties, this.lerpProgress) : this.copyRenderState();
                 this.refreshData(bl, this.lerpProgress);
             }
-            if (this.interpolationTarget != null) {
-                if (this.interpolationTarget.step == 0) {
-                    this.interpolationTarget.apply(this);
-                    this.resetPosition();
-                    this.interpolationTarget = null;
-                } else {
-                    this.interpolationTarget.applyInterpolated(this);
-                    --this.interpolationTarget.step;
-                    if (this.interpolationTarget.step == 0) {
-                        this.interpolationTarget = null;
-                    }
-                }
-            }
+            this.interpolator.tick();
         }
+    }
+
+    @Override
+    public PositionInterpolator getInterpolator() {
+        return this.interpolator;
     }
 
     protected abstract void refreshData(boolean var1, float var2);
@@ -193,48 +192,19 @@ extends Entity {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        int i;
-        if (nbt.contains(TRANSFORMATION_NBT_KEY)) {
-            AffineTransformation.ANY_CODEC.decode(NbtOps.INSTANCE, nbt.get(TRANSFORMATION_NBT_KEY)).resultOrPartial(Util.addPrefix("Display entity", LOGGER::error)).ifPresent(pair -> this.setTransformation((AffineTransformation)pair.getFirst()));
-        }
-        if (nbt.contains(INTERPOLATION_DURATION_KEY, NbtElement.NUMBER_TYPE)) {
-            i = nbt.getInt(INTERPOLATION_DURATION_KEY);
-            this.setInterpolationDuration(i);
-        }
-        if (nbt.contains(START_INTERPOLATION_KEY, NbtElement.NUMBER_TYPE)) {
-            i = nbt.getInt(START_INTERPOLATION_KEY);
-            this.setStartInterpolation(i);
-        }
-        if (nbt.contains(TELEPORT_DURATION_KEY, NbtElement.NUMBER_TYPE)) {
-            i = nbt.getInt(TELEPORT_DURATION_KEY);
-            this.setTeleportDuration(MathHelper.clamp(i, 0, 59));
-        }
-        if (nbt.contains(BILLBOARD_NBT_KEY, NbtElement.STRING_TYPE)) {
-            BillboardMode.CODEC.decode(NbtOps.INSTANCE, nbt.get(BILLBOARD_NBT_KEY)).resultOrPartial(Util.addPrefix("Display entity", LOGGER::error)).ifPresent(pair -> this.setBillboardMode((BillboardMode)pair.getFirst()));
-        }
-        if (nbt.contains(VIEW_RANGE_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setViewRange(nbt.getFloat(VIEW_RANGE_NBT_KEY));
-        }
-        if (nbt.contains(SHADOW_RADIUS_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setShadowRadius(nbt.getFloat(SHADOW_RADIUS_NBT_KEY));
-        }
-        if (nbt.contains(SHADOW_STRENGTH_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setShadowStrength(nbt.getFloat(SHADOW_STRENGTH_NBT_KEY));
-        }
-        if (nbt.contains(WIDTH_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setDisplayWidth(nbt.getFloat(WIDTH_NBT_KEY));
-        }
-        if (nbt.contains(HEIGHT_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setDisplayHeight(nbt.getFloat(HEIGHT_NBT_KEY));
-        }
-        if (nbt.contains(GLOW_COLOR_OVERRIDE_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.setGlowColorOverride(nbt.getInt(GLOW_COLOR_OVERRIDE_NBT_KEY));
-        }
-        if (nbt.contains(BRIGHTNESS_NBT_KEY, NbtElement.COMPOUND_TYPE)) {
-            Brightness.CODEC.decode(NbtOps.INSTANCE, nbt.get(BRIGHTNESS_NBT_KEY)).resultOrPartial(Util.addPrefix("Display entity", LOGGER::error)).ifPresent(pair -> this.setBrightness((Brightness)pair.getFirst()));
-        } else {
-            this.setBrightness(null);
-        }
+        this.setTransformation(nbt.get(TRANSFORMATION_NBT_KEY, AffineTransformation.ANY_CODEC).orElse(AffineTransformation.identity()));
+        this.setInterpolationDuration(nbt.getInt(INTERPOLATION_DURATION_KEY, 0));
+        this.setStartInterpolation(nbt.getInt(START_INTERPOLATION_KEY, 0));
+        int i = nbt.getInt(TELEPORT_DURATION_KEY, 0);
+        this.setTeleportDuration(MathHelper.clamp(i, 0, 59));
+        this.setBillboardMode(nbt.get(BILLBOARD_NBT_KEY, BillboardMode.CODEC).orElse(BillboardMode.FIXED));
+        this.setViewRange(nbt.getFloat(VIEW_RANGE_NBT_KEY, 1.0f));
+        this.setShadowRadius(nbt.getFloat(SHADOW_RADIUS_NBT_KEY, 0.0f));
+        this.setShadowStrength(nbt.getFloat(SHADOW_STRENGTH_NBT_KEY, 1.0f));
+        this.setDisplayWidth(nbt.getFloat(WIDTH_NBT_KEY, 0.0f));
+        this.setDisplayHeight(nbt.getFloat(HEIGHT_NBT_KEY, 0.0f));
+        this.setGlowColorOverride(nbt.getInt(GLOW_COLOR_OVERRIDE_NBT_KEY, -1));
+        this.setBrightness(nbt.get(BRIGHTNESS_NBT_KEY, Brightness.CODEC).orElse(null));
     }
 
     private void setTransformation(AffineTransformation transformation) {
@@ -246,8 +216,8 @@ extends Entity {
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
-        AffineTransformation.ANY_CODEC.encodeStart(NbtOps.INSTANCE, DisplayEntity.getTransformation(this.dataTracker)).ifSuccess(transformations -> nbt.put(TRANSFORMATION_NBT_KEY, (NbtElement)transformations));
-        BillboardMode.CODEC.encodeStart(NbtOps.INSTANCE, this.getBillboardMode()).ifSuccess(billboard -> nbt.put(BILLBOARD_NBT_KEY, (NbtElement)billboard));
+        nbt.put(TRANSFORMATION_NBT_KEY, AffineTransformation.ANY_CODEC, DisplayEntity.getTransformation(this.dataTracker));
+        nbt.put(BILLBOARD_NBT_KEY, BillboardMode.CODEC, this.getBillboardMode());
         nbt.putInt(INTERPOLATION_DURATION_KEY, this.getInterpolationDuration());
         nbt.putInt(TELEPORT_DURATION_KEY, this.getTeleportDuration());
         nbt.putFloat(VIEW_RANGE_NBT_KEY, this.getViewRange());
@@ -256,46 +226,7 @@ extends Entity {
         nbt.putFloat(WIDTH_NBT_KEY, this.getDisplayWidth());
         nbt.putFloat(HEIGHT_NBT_KEY, this.getDisplayHeight());
         nbt.putInt(GLOW_COLOR_OVERRIDE_NBT_KEY, this.getGlowColorOverride());
-        Brightness lv = this.getBrightnessUnpacked();
-        if (lv != null) {
-            Brightness.CODEC.encodeStart(NbtOps.INSTANCE, lv).ifSuccess(brightness -> nbt.put(BRIGHTNESS_NBT_KEY, (NbtElement)brightness));
-        }
-    }
-
-    @Override
-    public void resetLerp() {
-        this.interpolationTarget = null;
-    }
-
-    @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        int j = this.getTeleportDuration();
-        this.interpolationTarget = new InterpolationTarget(j, x, y, z, yaw, pitch);
-    }
-
-    @Override
-    public double getLerpTargetX() {
-        return this.interpolationTarget != null ? this.interpolationTarget.x : this.getX();
-    }
-
-    @Override
-    public double getLerpTargetY() {
-        return this.interpolationTarget != null ? this.interpolationTarget.y : this.getY();
-    }
-
-    @Override
-    public double getLerpTargetZ() {
-        return this.interpolationTarget != null ? this.interpolationTarget.z : this.getZ();
-    }
-
-    @Override
-    public float getLerpTargetPitch() {
-        return this.interpolationTarget != null ? (float)this.interpolationTarget.pitch : this.getPitch();
-    }
-
-    @Override
-    public float getLerpTargetYaw() {
-        return this.interpolationTarget != null ? (float)this.interpolationTarget.yaw : this.getYaw();
+        nbt.putNullable(BRIGHTNESS_NBT_KEY, Brightness.CODEC, this.getBrightnessUnpacked());
     }
 
     public Box getVisibilityBoundingBox() {
@@ -411,14 +342,14 @@ extends Entity {
         this.dataTracker.set(GLOW_COLOR_OVERRIDE, glowColorOverride);
     }
 
-    public float getLerpProgress(float delta) {
+    public float getLerpProgress(float tickProgress) {
         float j;
         int i = this.interpolationDuration;
         if (i <= 0) {
             return 1.0f;
         }
         float g = (long)this.age - this.interpolationStart;
-        float h = g + delta;
+        float h = g + tickProgress;
         this.lerpProgress = j = MathHelper.clamp(MathHelper.getLerpProgress(h, 0.0f, i), 0.0f, 1.0f);
         return j;
     }
@@ -469,33 +400,6 @@ extends Entity {
     public record RenderState(AbstractInterpolator<AffineTransformation> transformation, BillboardMode billboardConstraints, int brightnessOverride, FloatLerper shadowRadius, FloatLerper shadowStrength, int glowColorOverride) {
     }
 
-    static class InterpolationTarget {
-        int step;
-        final double x;
-        final double y;
-        final double z;
-        final double yaw;
-        final double pitch;
-
-        InterpolationTarget(int step, double x, double y, double z, double yaw, double pitch) {
-            this.step = step;
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.yaw = yaw;
-            this.pitch = pitch;
-        }
-
-        void apply(Entity entity) {
-            entity.setPosition(this.x, this.y, this.z);
-            entity.setRotation((float)this.yaw, (float)this.pitch);
-        }
-
-        void applyInterpolated(Entity entity) {
-            entity.lerpPosAndRotation(this.step, this.x, this.y, this.z, this.yaw, this.pitch);
-        }
-    }
-
     public static enum BillboardMode implements StringIdentifiable
     {
         FIXED(0, "fixed"),
@@ -524,7 +428,7 @@ extends Entity {
 
         static {
             CODEC = StringIdentifiable.createCodec(BillboardMode::values);
-            FROM_INDEX = ValueLists.createIdToValueFunction(BillboardMode::getIndex, BillboardMode.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            FROM_INDEX = ValueLists.createIndexToValueFunction(BillboardMode::getIndex, BillboardMode.values(), ValueLists.OutOfBoundsHandling.ZERO);
         }
     }
 
@@ -612,6 +516,7 @@ extends Entity {
         public static final byte RIGHT_ALIGNMENT_FLAG = 16;
         private static final byte INITIAL_TEXT_OPACITY = -1;
         public static final int INITIAL_BACKGROUND = 0x40000000;
+        private static final int DEFAULT_LINE_WIDTH = 200;
         private static final TrackedData<Text> TEXT = DataTracker.registerData(TextDisplayEntity.class, TrackedDataHandlerRegistry.TEXT_COMPONENT);
         private static final TrackedData<Integer> LINE_WIDTH = DataTracker.registerData(TextDisplayEntity.class, TrackedDataHandlerRegistry.INTEGER);
         private static final TrackedData<Integer> BACKGROUND = DataTracker.registerData(TextDisplayEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -686,7 +591,7 @@ extends Entity {
         }
 
         private static byte readFlag(byte flags, NbtCompound nbt, String nbtKey, byte flag) {
-            if (nbt.getBoolean(nbtKey)) {
+            if (nbt.getBoolean(nbtKey, false)) {
                 return (byte)(flags | flag);
             }
             return flags;
@@ -695,19 +600,13 @@ extends Entity {
         @Override
         protected void readCustomDataFromNbt(NbtCompound nbt) {
             super.readCustomDataFromNbt(nbt);
-            if (nbt.contains(LINE_WIDTH_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-                this.setLineWidth(nbt.getInt(LINE_WIDTH_NBT_KEY));
-            }
-            if (nbt.contains(TEXT_OPACITY_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-                this.setTextOpacity(nbt.getByte(TEXT_OPACITY_NBT_KEY));
-            }
-            if (nbt.contains(BACKGROUND_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-                this.setBackground(nbt.getInt(BACKGROUND_NBT_KEY));
-            }
+            this.setLineWidth(nbt.getInt(LINE_WIDTH_NBT_KEY, 200));
+            this.setTextOpacity(nbt.getByte(TEXT_OPACITY_NBT_KEY, (byte)-1));
+            this.setBackground(nbt.getInt(BACKGROUND_NBT_KEY, 0x40000000));
             byte b = TextDisplayEntity.readFlag((byte)0, nbt, SHADOW_NBT_KEY, SHADOW_FLAG);
             b = TextDisplayEntity.readFlag(b, nbt, SEE_THROUGH_NBT_KEY, SEE_THROUGH_FLAG);
             b = TextDisplayEntity.readFlag(b, nbt, DEFAULT_BACKGROUND_NBT_KEY, DEFAULT_BACKGROUND_FLAG);
-            Optional<TextAlignment> optional = TextAlignment.CODEC.decode(NbtOps.INSTANCE, nbt.get(ALIGNMENT_NBT_KEY)).resultOrPartial(Util.addPrefix("Display entity", LOGGER::error)).map(Pair::getFirst);
+            Optional<TextAlignment> optional = nbt.get(ALIGNMENT_NBT_KEY, TextAlignment.CODEC);
             if (optional.isPresent()) {
                 b = switch (optional.get().ordinal()) {
                     default -> throw new MatchException(null, null);
@@ -717,21 +616,22 @@ extends Entity {
                 };
             }
             this.setDisplayFlags(b);
-            if (nbt.contains(TEXT_NBT_KEY, NbtElement.STRING_TYPE)) {
-                String string = nbt.getString(TEXT_NBT_KEY);
+            NbtElement lv = nbt.get(TEXT_NBT_KEY);
+            if (lv != null) {
+                RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
                 try {
                     World world;
-                    MutableText lv = Text.Serialization.fromJson(string, (RegistryWrapper.WrapperLookup)this.getRegistryManager());
-                    if (lv != null && (world = this.getWorld()) instanceof ServerWorld) {
-                        ServerWorld lv2 = (ServerWorld)world;
-                        ServerCommandSource lv3 = this.getCommandSource(lv2).withLevel(2);
-                        MutableText lv4 = Texts.parse(lv3, lv, (Entity)this, 0);
-                        this.setText(lv4);
+                    Text lv3 = (Text)TextCodecs.CODEC.parse(lv2, lv).getOrThrow();
+                    if (lv3 != null && (world = this.getWorld()) instanceof ServerWorld) {
+                        ServerWorld lv4 = (ServerWorld)world;
+                        ServerCommandSource lv5 = this.getCommandSource(lv4).withLevel(2);
+                        MutableText lv6 = Texts.parse(lv5, lv3, (Entity)this, 0);
+                        this.setText(lv6);
                     } else {
                         this.setText(Text.empty());
                     }
                 } catch (Exception exception) {
-                    LOGGER.warn("Failed to parse display entity text {}", (Object)string, (Object)exception);
+                    LOGGER.warn("Failed to parse display entity text {}", (Object)lv, (Object)exception);
                 }
             }
         }
@@ -743,7 +643,8 @@ extends Entity {
         @Override
         protected void writeCustomDataToNbt(NbtCompound nbt) {
             super.writeCustomDataToNbt(nbt);
-            nbt.putString(TEXT_NBT_KEY, Text.Serialization.toJsonString(this.getText(), this.getRegistryManager()));
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put(TEXT_NBT_KEY, TextCodecs.CODEC, lv, this.getText());
             nbt.putInt(LINE_WIDTH_NBT_KEY, this.getLineWidth());
             nbt.putInt(BACKGROUND_NBT_KEY, this.getBackground());
             nbt.putByte(TEXT_OPACITY_NBT_KEY, this.getTextOpacity());
@@ -751,7 +652,7 @@ extends Entity {
             TextDisplayEntity.writeFlag(b, nbt, SHADOW_NBT_KEY, SHADOW_FLAG);
             TextDisplayEntity.writeFlag(b, nbt, SEE_THROUGH_NBT_KEY, SEE_THROUGH_FLAG);
             TextDisplayEntity.writeFlag(b, nbt, DEFAULT_BACKGROUND_NBT_KEY, DEFAULT_BACKGROUND_FLAG);
-            TextAlignment.CODEC.encodeStart(NbtOps.INSTANCE, TextDisplayEntity.getAlignment(b)).ifSuccess(arg2 -> nbt.put(ALIGNMENT_NBT_KEY, (NbtElement)arg2));
+            nbt.put(ALIGNMENT_NBT_KEY, TextAlignment.CODEC, TextDisplayEntity.getAlignment(b));
         }
 
         @Override
@@ -866,13 +767,15 @@ extends Entity {
         @Override
         protected void readCustomDataFromNbt(NbtCompound nbt) {
             super.readCustomDataFromNbt(nbt);
-            this.setBlockState(NbtHelper.toBlockState(this.getWorld().createCommandRegistryWrapper(RegistryKeys.BLOCK), nbt.getCompound(BLOCK_STATE_NBT_KEY)));
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            this.setBlockState(nbt.get(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv).orElse(Blocks.AIR.getDefaultState()));
         }
 
         @Override
         protected void writeCustomDataToNbt(NbtCompound nbt) {
             super.writeCustomDataToNbt(nbt);
-            nbt.put(BLOCK_STATE_NBT_KEY, NbtHelper.fromBlockState(this.getBlockState()));
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv, this.getBlockState());
         }
 
         @Nullable
@@ -907,7 +810,7 @@ extends Entity {
         protected void initDataTracker(DataTracker.Builder builder) {
             super.initDataTracker(builder);
             builder.add(ITEM, ItemStack.EMPTY);
-            builder.add(ITEM_DISPLAY, ModelTransformationMode.NONE.getIndex());
+            builder.add(ITEM_DISPLAY, ItemDisplayContext.NONE.getIndex());
         }
 
         @Override
@@ -926,34 +829,29 @@ extends Entity {
             this.dataTracker.set(ITEM, stack);
         }
 
-        private void setTransformationMode(ModelTransformationMode transformationMode) {
-            this.dataTracker.set(ITEM_DISPLAY, transformationMode.getIndex());
+        private void setItemDisplayContext(ItemDisplayContext context) {
+            this.dataTracker.set(ITEM_DISPLAY, context.getIndex());
         }
 
-        private ModelTransformationMode getTransformationMode() {
-            return ModelTransformationMode.FROM_INDEX.apply(this.dataTracker.get(ITEM_DISPLAY).byteValue());
+        private ItemDisplayContext getItemDisplayContext() {
+            return ItemDisplayContext.FROM_INDEX.apply(this.dataTracker.get(ITEM_DISPLAY).byteValue());
         }
 
         @Override
         protected void readCustomDataFromNbt(NbtCompound nbt) {
             super.readCustomDataFromNbt(nbt);
-            if (nbt.contains(ITEM_NBT_KEY)) {
-                this.setItemStack(ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound(ITEM_NBT_KEY)).orElse(ItemStack.EMPTY));
-            } else {
-                this.setItemStack(ItemStack.EMPTY);
-            }
-            if (nbt.contains(ITEM_DISPLAY_NBT_KEY, NbtElement.STRING_TYPE)) {
-                ModelTransformationMode.CODEC.decode(NbtOps.INSTANCE, nbt.get(ITEM_DISPLAY_NBT_KEY)).resultOrPartial(Util.addPrefix("Display entity", LOGGER::error)).ifPresent(mode -> this.setTransformationMode((ModelTransformationMode)mode.getFirst()));
-            }
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            this.setItemStack(nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY));
+            this.setItemDisplayContext(nbt.get(ITEM_DISPLAY_NBT_KEY, ItemDisplayContext.CODEC).orElse(ItemDisplayContext.NONE));
         }
 
         @Override
         protected void writeCustomDataToNbt(NbtCompound nbt) {
             super.writeCustomDataToNbt(nbt);
             if (!this.getItemStack().isEmpty()) {
-                nbt.put(ITEM_NBT_KEY, this.getItemStack().toNbt(this.getRegistryManager()));
+                nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE), this.getItemStack());
             }
-            ModelTransformationMode.CODEC.encodeStart(NbtOps.INSTANCE, this.getTransformationMode()).ifSuccess(nbtx -> nbt.put(ITEM_DISPLAY_NBT_KEY, (NbtElement)nbtx));
+            nbt.put(ITEM_DISPLAY_NBT_KEY, ItemDisplayContext.CODEC, this.getItemDisplayContext());
         }
 
         @Override
@@ -973,10 +871,10 @@ extends Entity {
         protected void refreshData(boolean shouldLerp, float lerpProgress) {
             ItemStack lv = this.getItemStack();
             lv.setHolder(this);
-            this.data = new Data(lv, this.getTransformationMode());
+            this.data = new Data(lv, this.getItemDisplayContext());
         }
 
-        public record Data(ItemStack itemStack, ModelTransformationMode itemTransform) {
+        public record Data(ItemStack itemStack, ItemDisplayContext itemTransform) {
         }
     }
 }

@@ -38,14 +38,14 @@ extends EntityModel<ShulkerEntityRenderState> {
     private static ModelData getModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -16.0f, -8.0f, 16.0f, 12.0f, 16.0f), ModelTransform.pivot(0.0f, 24.0f, 0.0f));
-        lv2.addChild(BASE, ModelPartBuilder.create().uv(0, 28).cuboid(-8.0f, -8.0f, -8.0f, 16.0f, 8.0f, 16.0f), ModelTransform.pivot(0.0f, 24.0f, 0.0f));
+        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -16.0f, -8.0f, 16.0f, 12.0f, 16.0f), ModelTransform.origin(0.0f, 24.0f, 0.0f));
+        lv2.addChild(BASE, ModelPartBuilder.create().uv(0, 28).cuboid(-8.0f, -8.0f, -8.0f, 16.0f, 8.0f, 16.0f), ModelTransform.origin(0.0f, 24.0f, 0.0f));
         return lv;
     }
 
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = ShulkerEntityModel.getModelData();
-        lv.getRoot().addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 52).cuboid(-3.0f, 0.0f, -3.0f, 6.0f, 6.0f, 6.0f), ModelTransform.pivot(0.0f, 12.0f, 0.0f));
+        lv.getRoot().addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 52).cuboid(-3.0f, 0.0f, -3.0f, 6.0f, 6.0f, 6.0f), ModelTransform.origin(0.0f, 12.0f, 0.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -63,7 +63,7 @@ extends EntityModel<ShulkerEntityRenderState> {
         if (f > (float)Math.PI) {
             h = MathHelper.sin(arg.age * 0.1f) * 0.7f;
         }
-        this.lid.setPivot(0.0f, 16.0f + MathHelper.sin(f) * 8.0f + h, 0.0f);
+        this.lid.setOrigin(0.0f, 16.0f + MathHelper.sin(f) * 8.0f + h, 0.0f);
         this.lid.yaw = arg.openProgress > 0.3f ? g * g * g * g * (float)Math.PI * 0.125f : 0.0f;
         this.head.pitch = arg.pitch * ((float)Math.PI / 180);
         this.head.yaw = (arg.headYaw - 180.0f - arg.shellYaw) * ((float)Math.PI / 180);

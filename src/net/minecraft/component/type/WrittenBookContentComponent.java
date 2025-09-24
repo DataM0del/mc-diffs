@@ -5,15 +5,25 @@ package net.minecraft.component.type;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
+import com.google.gson.JsonElement;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BookContent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipAppender;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -24,10 +34,14 @@ import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.text.Texts;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.JsonHelper;
+import net.minecraft.util.StringHelper;
 import net.minecraft.util.dynamic.Codecs;
 import org.jetbrains.annotations.Nullable;
 
-public record WrittenBookContentComponent(RawFilteredPair<String> title, String author, int generation, List<RawFilteredPair<Text>> pages, boolean resolved) implements BookContent<Text, WrittenBookContentComponent>
+public record WrittenBookContentComponent(RawFilteredPair<String> title, String author, int generation, List<RawFilteredPair<Text>> pages, boolean resolved) implements BookContent<Text, WrittenBookContentComponent>,
+TooltipAppender
 {
     public static final WrittenBookContentComponent DEFAULT = new WrittenBookContentComponent(RawFilteredPair.of(""), "", 0, List.of(), true);
     public static final int MAX_SERIALIZED_PAGE_LENGTH = Short.MAX_VALUE;
@@ -35,7 +49,7 @@ public record WrittenBookContentComponent(RawFilteredPair<String> title, String 
     public static final int MAX_TITLE_LENGTH = 32;
     public static final int MAX_GENERATION = 3;
     public static final int UNCOPIABLE_GENERATION = 2;
-    public static final Codec<Text> PAGE_CODEC = TextCodecs.codec(Short.MAX_VALUE);
+    public static final Codec<Text> PAGE_CODEC = TextCodecs.withJsonLengthLimit(Short.MAX_VALUE);
     public static final Codec<List<RawFilteredPair<Text>>> PAGES_CODEC = WrittenBookContentComponent.createPagesCodec(PAGE_CODEC);
     public static final Codec<WrittenBookContentComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)RawFilteredPair.createCodec(Codec.string(0, 32)).fieldOf("title")).forGetter(WrittenBookContentComponent::title), ((MapCodec)Codec.STRING.fieldOf("author")).forGetter(WrittenBookContentComponent::author), Codecs.rangedInt(0, 3).optionalFieldOf("generation", 0).forGetter(WrittenBookContentComponent::generation), PAGES_CODEC.optionalFieldOf("pages", List.of()).forGetter(WrittenBookContentComponent::pages), Codec.BOOL.optionalFieldOf("resolved", false).forGetter(WrittenBookContentComponent::resolved)).apply((Applicative<WrittenBookContentComponent, ?>)instance, WrittenBookContentComponent::new));
     public static final PacketCodec<RegistryByteBuf, WrittenBookContentComponent> PACKET_CODEC = PacketCodec.tuple(RawFilteredPair.createPacketCodec(PacketCodecs.string(32)), WrittenBookContentComponent::title, PacketCodecs.STRING, WrittenBookContentComponent::author, PacketCodecs.VAR_INT, WrittenBookContentComponent::generation, RawFilteredPair.createPacketCodec(TextCodecs.REGISTRY_PACKET_CODEC).collect(PacketCodecs.toList()), WrittenBookContentComponent::pages, PacketCodecs.BOOLEAN, WrittenBookContentComponent::resolved, WrittenBookContentComponent::new);
@@ -60,6 +74,19 @@ public record WrittenBookContentComponent(RawFilteredPair<String> title, String 
             return null;
         }
         return new WrittenBookContentComponent(this.title, this.author, this.generation + 1, this.pages, this.resolved);
+    }
+
+    public static boolean resolveInStack(ItemStack stack, ServerCommandSource commandSource, @Nullable PlayerEntity player) {
+        WrittenBookContentComponent lv = stack.get(DataComponentTypes.WRITTEN_BOOK_CONTENT);
+        if (lv != null && !lv.resolved()) {
+            WrittenBookContentComponent lv2 = lv.resolve(commandSource, player);
+            if (lv2 != null) {
+                stack.set(DataComponentTypes.WRITTEN_BOOK_CONTENT, lv2);
+                return true;
+            }
+            stack.set(DataComponentTypes.WRITTEN_BOOK_CONTENT, lv.asResolved());
+        }
+        return false;
     }
 
     @Nullable
@@ -97,7 +124,8 @@ public record WrittenBookContentComponent(RawFilteredPair<String> title, String 
     }
 
     private static boolean exceedsSerializedLengthLimit(Text text, RegistryWrapper.WrapperLookup registries) {
-        return Text.Serialization.toJsonString(text, registries).length() > Short.MAX_VALUE;
+        DataResult<JsonElement> dataResult = TextCodecs.CODEC.encodeStart(registries.getOps(JsonOps.INSTANCE), text);
+        return dataResult.isSuccess() && JsonHelper.isTooLarge(dataResult.getOrThrow(), Short.MAX_VALUE);
     }
 
     public List<Text> getPages(boolean shouldFilter) {
@@ -107,6 +135,14 @@ public record WrittenBookContentComponent(RawFilteredPair<String> title, String 
     @Override
     public WrittenBookContentComponent withPages(List<RawFilteredPair<Text>> list) {
         return new WrittenBookContentComponent(this.title, this.author, this.generation, list, false);
+    }
+
+    @Override
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        if (!StringHelper.isBlank(this.author)) {
+            textConsumer.accept(Text.translatable("book.byAuthor", this.author).formatted(Formatting.GRAY));
+        }
+        textConsumer.accept(Text.translatable("book.generation." + this.generation).formatted(Formatting.GRAY));
     }
 
     @Override

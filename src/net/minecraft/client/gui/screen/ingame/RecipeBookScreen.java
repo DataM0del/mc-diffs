@@ -61,13 +61,13 @@ implements RecipeBookProvider {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.recipeBook.isOpen() && this.narrow) {
-            this.renderBackground(context, mouseX, mouseY, delta);
+            this.renderBackground(context, mouseX, mouseY, deltaTicks);
         } else {
-            super.render(context, mouseX, mouseY, delta);
+            super.render(context, mouseX, mouseY, deltaTicks);
         }
-        this.recipeBook.render(context, mouseX, mouseY, delta);
+        this.recipeBook.render(context, mouseX, mouseY, deltaTicks);
         this.drawMouseoverTooltip(context, mouseX, mouseY);
         this.recipeBook.drawTooltip(context, mouseX, mouseY, this.focusedSlot);
     }

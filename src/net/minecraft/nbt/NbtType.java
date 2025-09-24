@@ -34,10 +34,6 @@ public interface NbtType<T extends NbtElement> {
 
     public void skip(DataInput var1, NbtSizeTracker var2) throws IOException;
 
-    default public boolean isImmutable() {
-        return false;
-    }
-
     public String getCrashReportName();
 
     public String getCommandFeedbackName();

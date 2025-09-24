@@ -16,7 +16,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class HeightmapPlacementModifier
 extends PlacementModifier {
-    public static final MapCodec<HeightmapPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Heightmap.Type.CODEC.fieldOf("heightmap")).forGetter(arg -> arg.heightmap)).apply((Applicative<HeightmapPlacementModifier, ?>)instance, HeightmapPlacementModifier::new));
+    public static final MapCodec<HeightmapPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Heightmap.Type.CODEC.fieldOf("heightmap")).forGetter(placementModifier -> placementModifier.heightmap)).apply((Applicative<HeightmapPlacementModifier, ?>)instance, HeightmapPlacementModifier::new));
     private final Heightmap.Type heightmap;
 
     private HeightmapPlacementModifier(Heightmap.Type heightmap) {

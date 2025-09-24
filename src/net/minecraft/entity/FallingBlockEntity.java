@@ -10,8 +10,8 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ConcretePowderBlock;
+import net.minecraft.block.Falling;
 import net.minecraft.block.FallingBlock;
-import net.minecraft.block.LandingBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -25,14 +25,14 @@ import net.minecraft.item.AutomaticItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.EntityTrackerEntry;
@@ -56,13 +56,19 @@ import org.slf4j.Logger;
 public class FallingBlockEntity
 extends Entity {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private BlockState block = Blocks.SAND.getDefaultState();
-    public int timeFalling;
+    private static final BlockState DEFAULT_BLOCK_STATE = Blocks.SAND.getDefaultState();
+    private static final int DEFAULT_TIME = 0;
+    private static final float DEFAULT_FALL_HURT_AMOUNT = 0.0f;
+    private static final int DEFAULT_FALL_HURT_MAX = 40;
+    private static final boolean DEFAULT_DROP_ITEM = true;
+    private static final boolean DEFAULT_DESTROYED_ON_LANDING = false;
+    private BlockState blockState = DEFAULT_BLOCK_STATE;
+    public int timeFalling = 0;
     public boolean dropItem = true;
-    private boolean destroyedOnLanding;
+    private boolean destroyedOnLanding = false;
     private boolean hurtEntities;
     private int fallHurtMax = 40;
-    private float fallHurtAmount;
+    private float fallHurtAmount = 0.0f;
     @Nullable
     public NbtCompound blockEntityData;
     public boolean shouldDupe;
@@ -72,15 +78,15 @@ extends Entity {
         super(arg, arg2);
     }
 
-    private FallingBlockEntity(World world, double x, double y, double z, BlockState block) {
+    private FallingBlockEntity(World world, double x, double y, double z, BlockState blockState) {
         this((EntityType<? extends FallingBlockEntity>)EntityType.FALLING_BLOCK, world);
-        this.block = block;
+        this.blockState = blockState;
         this.intersectionChecked = true;
         this.setPosition(x, y, z);
         this.setVelocity(Vec3d.ZERO);
-        this.prevX = x;
-        this.prevY = y;
-        this.prevZ = z;
+        this.lastX = x;
+        this.lastY = y;
+        this.lastZ = z;
         this.setFallingBlockPos(this.getBlockPos());
     }
 
@@ -134,11 +140,11 @@ extends Entity {
 
     @Override
     public void tick() {
-        if (this.block.isAir()) {
+        if (this.blockState.isAir()) {
             this.discard();
             return;
         }
-        Block lv = this.block.getBlock();
+        Block lv = this.blockState.getBlock();
         ++this.timeFalling;
         this.applyGravity();
         this.move(MovementType.SELF, this.getVelocity());
@@ -150,10 +156,10 @@ extends Entity {
             if (this.isAlive() || this.shouldDupe) {
                 BlockHitResult lv4;
                 BlockPos lv3 = this.getBlockPos();
-                boolean bl = this.block.getBlock() instanceof ConcretePowderBlock;
+                boolean bl = this.blockState.getBlock() instanceof ConcretePowderBlock;
                 boolean bl2 = bl && this.getWorld().getFluidState(lv3).isIn(FluidTags.WATER);
                 double d = this.getVelocity().lengthSquared();
-                if (bl && d > 1.0 && (lv4 = this.getWorld().raycast(new RaycastContext(new Vec3d(this.prevX, this.prevY, this.prevZ), this.getPos(), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.SOURCE_ONLY, this))).getType() != HitResult.Type.MISS && this.getWorld().getFluidState(lv4.getBlockPos()).isIn(FluidTags.WATER)) {
+                if (bl && d > 1.0 && (lv4 = this.getWorld().raycast(new RaycastContext(new Vec3d(this.lastX, this.lastY, this.lastZ), this.getPos(), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.SOURCE_ONLY, this))).getType() != HitResult.Type.MISS && this.getWorld().getFluidState(lv4.getBlockPos()).isIn(FluidTags.WATER)) {
                     lv3 = lv4.getBlockPos();
                     bl2 = true;
                 }
@@ -165,23 +171,21 @@ extends Entity {
                             boolean bl5;
                             boolean bl3 = lv5.canReplace(new AutomaticItemPlacementContext(this.getWorld(), lv3, Direction.DOWN, ItemStack.EMPTY, Direction.UP));
                             boolean bl4 = FallingBlock.canFallThrough(this.getWorld().getBlockState(lv3.down())) && (!bl || !bl2);
-                            boolean bl6 = bl5 = this.block.canPlaceAt(this.getWorld(), lv3) && !bl4;
+                            boolean bl6 = bl5 = this.blockState.canPlaceAt(this.getWorld(), lv3) && !bl4;
                             if (bl3 && bl5) {
-                                if (this.block.contains(Properties.WATERLOGGED) && this.getWorld().getFluidState(lv3).getFluid() == Fluids.WATER) {
-                                    this.block = (BlockState)this.block.with(Properties.WATERLOGGED, true);
+                                if (this.blockState.contains(Properties.WATERLOGGED) && this.getWorld().getFluidState(lv3).getFluid() == Fluids.WATER) {
+                                    this.blockState = (BlockState)this.blockState.with(Properties.WATERLOGGED, true);
                                 }
-                                if (this.getWorld().setBlockState(lv3, this.block, Block.NOTIFY_ALL)) {
+                                if (this.getWorld().setBlockState(lv3, this.blockState, Block.NOTIFY_ALL)) {
                                     BlockEntity lv6;
                                     ((ServerWorld)this.getWorld()).getChunkManager().chunkLoadingManager.sendToOtherNearbyPlayers(this, new BlockUpdateS2CPacket(lv3, this.getWorld().getBlockState(lv3)));
                                     this.discard();
-                                    if (lv instanceof LandingBlock) {
-                                        ((LandingBlock)((Object)lv)).onLanding(this.getWorld(), lv3, this.block, lv5, this);
+                                    if (lv instanceof Falling) {
+                                        ((Falling)((Object)lv)).onLanding(this.getWorld(), lv3, this.blockState, lv5, this);
                                     }
-                                    if (this.blockEntityData != null && this.block.hasBlockEntity() && (lv6 = this.getWorld().getBlockEntity(lv3)) != null) {
+                                    if (this.blockEntityData != null && this.blockState.hasBlockEntity() && (lv6 = this.getWorld().getBlockEntity(lv3)) != null) {
                                         NbtCompound lv7 = lv6.createNbt(this.getWorld().getRegistryManager());
-                                        for (String string : this.blockEntityData.getKeys()) {
-                                            lv7.put(string, this.blockEntityData.get(string).copy());
-                                        }
+                                        this.blockEntityData.forEach((string, arg2) -> lv7.put((String)string, arg2.copy()));
                                         try {
                                             lv6.read(lv7, this.getWorld().getRegistryManager());
                                         } catch (Exception exception) {
@@ -218,39 +222,39 @@ extends Entity {
     }
 
     public void onDestroyedOnLanding(Block block, BlockPos pos) {
-        if (block instanceof LandingBlock) {
-            ((LandingBlock)((Object)block)).onDestroyedOnLanding(this.getWorld(), pos, this);
+        if (block instanceof Falling) {
+            ((Falling)((Object)block)).onDestroyedOnLanding(this.getWorld(), pos, this);
         }
     }
 
     @Override
-    public boolean handleFallDamage(float fallDistance, float damageMultiplier, DamageSource damageSource) {
+    public boolean handleFallDamage(double fallDistance, float damagePerDistance, DamageSource damageSource) {
         DamageSource damageSource2;
         if (!this.hurtEntities) {
             return false;
         }
-        int i = MathHelper.ceil(fallDistance - 1.0f);
+        int i = MathHelper.ceil(fallDistance - 1.0);
         if (i < 0) {
             return false;
         }
         Predicate<Entity> predicate = EntityPredicates.EXCEPT_CREATIVE_OR_SPECTATOR.and(EntityPredicates.VALID_LIVING_ENTITY);
-        Block block = this.block.getBlock();
-        if (block instanceof LandingBlock) {
-            LandingBlock lv = (LandingBlock)((Object)block);
+        Block block = this.blockState.getBlock();
+        if (block instanceof Falling) {
+            Falling lv = (Falling)((Object)block);
             damageSource2 = lv.getDamageSource(this);
         } else {
             damageSource2 = this.getDamageSources().fallingBlock(this);
         }
         DamageSource lv2 = damageSource2;
-        float h = Math.min(MathHelper.floor((float)i * this.fallHurtAmount), this.fallHurtMax);
-        this.getWorld().getOtherEntities(this, this.getBoundingBox(), predicate).forEach(entity -> entity.serverDamage(lv2, h));
-        boolean bl = this.block.isIn(BlockTags.ANVIL);
-        if (bl && h > 0.0f && this.random.nextFloat() < 0.05f + (float)i * 0.05f) {
-            BlockState lv3 = AnvilBlock.getLandingState(this.block);
+        float g = Math.min(MathHelper.floor((float)i * this.fallHurtAmount), this.fallHurtMax);
+        this.getWorld().getOtherEntities(this, this.getBoundingBox(), predicate).forEach(entity -> entity.serverDamage(lv2, g));
+        boolean bl = this.blockState.isIn(BlockTags.ANVIL);
+        if (bl && g > 0.0f && this.random.nextFloat() < 0.05f + (float)i * 0.05f) {
+            BlockState lv3 = AnvilBlock.getLandingState(this.blockState);
             if (lv3 == null) {
                 this.destroyedOnLanding = true;
             } else {
-                this.block = lv3;
+                this.blockState = lv3;
             }
         }
         return false;
@@ -258,7 +262,8 @@ extends Entity {
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.put("BlockState", NbtHelper.fromBlockState(this.block));
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        nbt.put("BlockState", BlockState.CODEC, lv, this.blockState);
         nbt.putInt("Time", this.timeFalling);
         nbt.putBoolean("DropItem", this.dropItem);
         nbt.putBoolean("HurtEntities", this.hurtEntities);
@@ -272,25 +277,16 @@ extends Entity {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.block = NbtHelper.toBlockState(this.getWorld().createCommandRegistryWrapper(RegistryKeys.BLOCK), nbt.getCompound("BlockState"));
-        this.timeFalling = nbt.getInt("Time");
-        if (nbt.contains("HurtEntities", NbtElement.NUMBER_TYPE)) {
-            this.hurtEntities = nbt.getBoolean("HurtEntities");
-            this.fallHurtAmount = nbt.getFloat("FallHurtAmount");
-            this.fallHurtMax = nbt.getInt("FallHurtMax");
-        } else if (this.block.isIn(BlockTags.ANVIL)) {
-            this.hurtEntities = true;
-        }
-        if (nbt.contains("DropItem", NbtElement.NUMBER_TYPE)) {
-            this.dropItem = nbt.getBoolean("DropItem");
-        }
-        if (nbt.contains("TileEntityData", NbtElement.COMPOUND_TYPE)) {
-            this.blockEntityData = nbt.getCompound("TileEntityData").copy();
-        }
-        this.destroyedOnLanding = nbt.getBoolean("CancelDrop");
-        if (this.block.isAir()) {
-            this.block = Blocks.SAND.getDefaultState();
-        }
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.blockState = nbt.get("BlockState", BlockState.CODEC, lv).orElse(DEFAULT_BLOCK_STATE);
+        this.timeFalling = nbt.getInt("Time", 0);
+        boolean bl = this.blockState.isIn(BlockTags.ANVIL);
+        this.hurtEntities = nbt.getBoolean("HurtEntities", bl);
+        this.fallHurtAmount = nbt.getFloat("FallHurtAmount", 0.0f);
+        this.fallHurtMax = nbt.getInt("FallHurtMax", 40);
+        this.dropItem = nbt.getBoolean("DropItem", true);
+        this.blockEntityData = nbt.getCompound("TileEntityData").map(NbtCompound::copy).orElse(null);
+        this.destroyedOnLanding = nbt.getBoolean("CancelDrop", false);
     }
 
     public void setHurtEntities(float fallHurtAmount, int fallHurtMax) {
@@ -311,16 +307,16 @@ extends Entity {
     @Override
     public void populateCrashReport(CrashReportSection section) {
         super.populateCrashReport(section);
-        section.add("Immitating BlockState", this.block.toString());
+        section.add("Immitating BlockState", this.blockState.toString());
     }
 
     public BlockState getBlockState() {
-        return this.block;
+        return this.blockState;
     }
 
     @Override
     protected Text getDefaultName() {
-        return Text.translatable("entity.minecraft.falling_block_type", this.block.getBlock().getName());
+        return Text.translatable("entity.minecraft.falling_block_type", this.blockState.getBlock().getName());
     }
 
     @Override
@@ -331,7 +327,7 @@ extends Entity {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        this.block = Block.getStateFromRawId(packet.getEntityData());
+        this.blockState = Block.getStateFromRawId(packet.getEntityData());
         this.intersectionChecked = true;
         double d = packet.getX();
         double e = packet.getY();

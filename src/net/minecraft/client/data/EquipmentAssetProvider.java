@@ -43,10 +43,12 @@ implements DataProvider {
         equipmentBiConsumer.accept(EquipmentAssetKeys.NETHERITE, EquipmentAssetProvider.createHumanoidOnlyModel("netherite"));
         equipmentBiConsumer.accept(EquipmentAssetKeys.ARMADILLO_SCUTE, EquipmentModel.builder().addLayers(EquipmentModel.LayerType.WOLF_BODY, EquipmentModel.Layer.create(Identifier.ofVanilla("armadillo_scute"), false)).addLayers(EquipmentModel.LayerType.WOLF_BODY, EquipmentModel.Layer.create(Identifier.ofVanilla("armadillo_scute_overlay"), true)).build());
         equipmentBiConsumer.accept(EquipmentAssetKeys.ELYTRA, EquipmentModel.builder().addLayers(EquipmentModel.LayerType.WINGS, new EquipmentModel.Layer(Identifier.ofVanilla("elytra"), Optional.empty(), true)).build());
+        EquipmentModel.Layer lv = new EquipmentModel.Layer(Identifier.ofVanilla("saddle"));
+        equipmentBiConsumer.accept(EquipmentAssetKeys.SADDLE, EquipmentModel.builder().addLayers(EquipmentModel.LayerType.PIG_SADDLE, lv).addLayers(EquipmentModel.LayerType.STRIDER_SADDLE, lv).addLayers(EquipmentModel.LayerType.CAMEL_SADDLE, lv).addLayers(EquipmentModel.LayerType.HORSE_SADDLE, lv).addLayers(EquipmentModel.LayerType.DONKEY_SADDLE, lv).addLayers(EquipmentModel.LayerType.MULE_SADDLE, lv).addLayers(EquipmentModel.LayerType.SKELETON_HORSE_SADDLE, lv).addLayers(EquipmentModel.LayerType.ZOMBIE_HORSE_SADDLE, lv).build());
         for (Map.Entry<DyeColor, RegistryKey<EquipmentAsset>> entry : EquipmentAssetKeys.CARPET_FROM_COLOR.entrySet()) {
-            DyeColor lv = entry.getKey();
-            RegistryKey<EquipmentAsset> lv2 = entry.getValue();
-            equipmentBiConsumer.accept(lv2, EquipmentModel.builder().addLayers(EquipmentModel.LayerType.LLAMA_BODY, new EquipmentModel.Layer(Identifier.ofVanilla(lv.asString()))).build());
+            DyeColor lv2 = entry.getKey();
+            RegistryKey<EquipmentAsset> lv3 = entry.getValue();
+            equipmentBiConsumer.accept(lv3, EquipmentModel.builder().addLayers(EquipmentModel.LayerType.LLAMA_BODY, new EquipmentModel.Layer(Identifier.ofVanilla(lv2.asString()))).build());
         }
         equipmentBiConsumer.accept(EquipmentAssetKeys.TRADER_LLAMA, EquipmentModel.builder().addLayers(EquipmentModel.LayerType.LLAMA_BODY, new EquipmentModel.Layer(Identifier.ofVanilla("trader_llama"))).build());
     }

@@ -6,6 +6,7 @@ package net.minecraft.block;
 import com.mojang.serialization.MapCodec;
 import it.unimi.dsi.fastutil.floats.Float2FloatFunction;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
@@ -55,6 +56,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
@@ -70,13 +72,8 @@ implements Waterloggable {
     public static final EnumProperty<ChestType> CHEST_TYPE = Properties.CHEST_TYPE;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final int field_31057 = 1;
-    protected static final int field_31058 = 1;
-    protected static final int field_31059 = 14;
-    protected static final VoxelShape DOUBLE_NORTH_SHAPE = Block.createCuboidShape(1.0, 0.0, 0.0, 15.0, 14.0, 15.0);
-    protected static final VoxelShape DOUBLE_SOUTH_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 14.0, 16.0);
-    protected static final VoxelShape DOUBLE_WEST_SHAPE = Block.createCuboidShape(0.0, 0.0, 1.0, 15.0, 14.0, 15.0);
-    protected static final VoxelShape DOUBLE_EAST_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 16.0, 14.0, 15.0);
-    protected static final VoxelShape SINGLE_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
+    private static final VoxelShape SINGLE_SHAPE = Block.createColumnShape(14.0, 0.0, 14.0);
+    private static final Map<Direction, VoxelShape> DOUBLE_SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(14.0, 0.0, 14.0, 0.0, 15.0));
     private static final DoubleBlockProperties.PropertyRetriever<ChestBlockEntity, Optional<Inventory>> INVENTORY_RETRIEVER = new DoubleBlockProperties.PropertyRetriever<ChestBlockEntity, Optional<Inventory>>(){
 
         @Override
@@ -185,22 +182,11 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (state.get(CHEST_TYPE) == ChestType.SINGLE) {
-            return SINGLE_SHAPE;
-        }
-        switch (ChestBlock.getFacing(state)) {
-            default: {
-                return DOUBLE_NORTH_SHAPE;
-            }
-            case SOUTH: {
-                return DOUBLE_SOUTH_SHAPE;
-            }
-            case WEST: {
-                return DOUBLE_WEST_SHAPE;
-            }
-            case EAST: 
-        }
-        return DOUBLE_EAST_SHAPE;
+        return switch (state.get(CHEST_TYPE)) {
+            default -> throw new MatchException(null, null);
+            case ChestType.SINGLE -> SINGLE_SHAPE;
+            case ChestType.LEFT, ChestType.RIGHT -> DOUBLE_SHAPES_BY_DIRECTION.get(ChestBlock.getFacing(state));
+        };
     }
 
     public static Direction getFacing(BlockState state) {
@@ -245,9 +231,8 @@ implements Waterloggable {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        ItemScatterer.onStateReplaced(state, newState, world, pos);
-        super.onStateReplaced(state, world, pos, newState, moved);
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override
@@ -294,7 +279,7 @@ implements Waterloggable {
 
             @Override
             public Float2FloatFunction getFromBoth(ChestBlockEntity arg, ChestBlockEntity arg2) {
-                return tickDelta -> Math.max(arg.getAnimationProgress(tickDelta), arg2.getAnimationProgress(tickDelta));
+                return tickProgress -> Math.max(arg.getAnimationProgress(tickProgress), arg2.getAnimationProgress(tickProgress));
             }
 
             @Override

@@ -50,16 +50,16 @@ extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.renderBackground(context, mouseX, mouseY, deltaTicks);
         int k = (this.width - 248) / 2;
         int l = (this.height - 166) / 2;
         context.drawTexture(RenderLayer::getGuiTextured, DEMO_BG, k, l, 0.0f, 0.0f, 248, 166, 256, 256);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         int k = (this.width - 248) / 2 + 10;
         int l = (this.height - 166) / 2 + 8;
         context.drawText(this.textRenderer, this.title, k, l, 0x1F1F1F, false);

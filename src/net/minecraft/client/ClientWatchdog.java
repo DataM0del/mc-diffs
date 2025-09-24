@@ -17,12 +17,12 @@ import net.minecraft.util.crash.CrashReport;
 
 @Environment(value=EnvType.CLIENT)
 public class ClientWatchdog {
-    private static final Duration timeout = Duration.ofSeconds(15L);
+    private static final Duration TIMEOUT = Duration.ofSeconds(15L);
 
     public static void shutdownClient(File runDir, long threadId) {
         Thread thread = new Thread(() -> {
             try {
-                Thread.sleep(timeout);
+                Thread.sleep(TIMEOUT);
             } catch (InterruptedException interruptedException) {
                 return;
             }

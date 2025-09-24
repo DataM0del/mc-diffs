@@ -41,8 +41,8 @@ extends FeatureRenderer<BreezeEntityRenderState, BreezeEntityModel> {
         BreezeEntityRenderer.updatePartVisibility(this.model, this.model.getWindBody()).render(arg, lv, i, OverlayTexture.DEFAULT_UV);
     }
 
-    private float getXOffset(float tickDelta) {
-        return tickDelta * 0.02f;
+    private float getXOffset(float tickProgress) {
+        return tickProgress * 0.02f;
     }
 }
 

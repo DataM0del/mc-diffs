@@ -12,10 +12,11 @@ import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 import net.minecraft.util.math.MathHelper;
 
-public class NbtFloat
-extends AbstractNbtNumber {
+public record NbtFloat(float value) implements AbstractNbtNumber
+{
     private static final int SIZE = 12;
     public static final NbtFloat ZERO = new NbtFloat(0.0f);
     public static final NbtType<NbtFloat> TYPE = new NbtType.OfFixedSize<NbtFloat>(){
@@ -51,20 +52,10 @@ extends AbstractNbtNumber {
         }
 
         @Override
-        public boolean isImmutable() {
-            return true;
-        }
-
-        @Override
         public /* synthetic */ NbtElement read(DataInput input, NbtSizeTracker tracker) throws IOException {
             return this.read(input, tracker);
         }
     };
-    private final float value;
-
-    private NbtFloat(float value) {
-        this.value = value;
-    }
 
     public static NbtFloat of(float value) {
         if (value == 0.0f) {
@@ -95,17 +86,6 @@ extends AbstractNbtNumber {
     @Override
     public NbtFloat copy() {
         return this;
-    }
-
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        return o instanceof NbtFloat && this.value == ((NbtFloat)o).value;
-    }
-
-    public int hashCode() {
-        return Float.floatToIntBits(this.value);
     }
 
     @Override
@@ -151,6 +131,13 @@ extends AbstractNbtNumber {
     @Override
     public NbtScanner.Result doAccept(NbtScanner visitor) {
         return visitor.visitFloat(this.value);
+    }
+
+    @Override
+    public String toString() {
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitFloat(this);
+        return lv.getString();
     }
 
     @Override

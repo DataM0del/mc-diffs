@@ -44,7 +44,7 @@ public enum EntityConversionType {
                     ItemStack lv5 = oldEntity.getEquippedStack(lv4);
                     if (lv5.isEmpty()) continue;
                     newEntity.equipStack(lv4, lv5.copyAndEmpty());
-                    newEntity.setEquipmentDropChance(lv4, oldEntity.getDropChance(lv4));
+                    newEntity.setEquipmentDropChance(lv4, oldEntity.getEquipmentDropChances().get(lv4));
                 }
             }
             newEntity.fallDistance = oldEntity.fallDistance;

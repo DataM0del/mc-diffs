@@ -3,14 +3,15 @@
  */
 package net.minecraft.entity;
 
-import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.block.piston.PistonBehavior;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityDimensions;
@@ -31,33 +32,43 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class AreaEffectCloudEntity
 extends Entity
 implements Ownable {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int field_29972 = 5;
     private static final TrackedData<Float> RADIUS = DataTracker.registerData(AreaEffectCloudEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<Boolean> WAITING = DataTracker.registerData(AreaEffectCloudEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<ParticleEffect> PARTICLE_ID = DataTracker.registerData(AreaEffectCloudEntity.class, TrackedDataHandlerRegistry.PARTICLE);
+    private static final TrackedData<ParticleEffect> PARTICLE = DataTracker.registerData(AreaEffectCloudEntity.class, TrackedDataHandlerRegistry.PARTICLE);
     private static final float MAX_RADIUS = 32.0f;
+    private static final int field_57566 = 0;
+    private static final int field_57567 = 0;
+    private static final float DEFAULT_RADIUS_ON_USE = 0.0f;
+    private static final float DEFAULT_RADIUS_GROWTH = 0.0f;
+    private static final float field_57570 = 1.0f;
     private static final float field_40730 = 0.5f;
-    private static final float field_40731 = 3.0f;
+    private static final float DEFAULT_RADIUS = 3.0f;
     public static final float field_40732 = 6.0f;
     public static final float field_40733 = 0.5f;
+    public static final int DEFAULT_DURATION = -1;
+    public static final int field_57565 = 600;
+    private static final int DEFAULT_WAIT_TIME = 20;
+    private static final int DEFAULT_REAPPLICATION_DELAY = 20;
+    private static final EntityEffectParticleEffect DEFAULT_PARTICLE_EFFECT = EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1);
     private PotionContentsComponent potionContentsComponent = PotionContentsComponent.DEFAULT;
+    private float potionDurationScale = 1.0f;
     private final Map<Entity, Integer> affectedEntities = Maps.newHashMap();
-    private int duration = 600;
+    private int duration = -1;
     private int waitTime = 20;
     private int reapplicationDelay = 20;
-    private int durationOnUse;
-    private float radiusOnUse;
-    private float radiusGrowth;
+    private int durationOnUse = 0;
+    private float radiusOnUse = 0.0f;
+    private float radiusGrowth = 0.0f;
     @Nullable
     private LivingEntity owner;
     @Nullable
@@ -77,7 +88,7 @@ implements Ownable {
     protected void initDataTracker(DataTracker.Builder builder) {
         builder.add(RADIUS, Float.valueOf(3.0f));
         builder.add(WAITING, false);
-        builder.add(PARTICLE_ID, EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1));
+        builder.add(PARTICLE, DEFAULT_PARTICLE_EFFECT);
     }
 
     public void setRadius(float radius) {
@@ -104,12 +115,16 @@ implements Ownable {
         this.updateColor();
     }
 
+    public void setPotionDurationScale(float potionDurationScale) {
+        this.potionDurationScale = potionDurationScale;
+    }
+
     private void updateColor() {
-        ParticleEffect lv = this.dataTracker.get(PARTICLE_ID);
+        ParticleEffect lv = this.dataTracker.get(PARTICLE);
         if (lv instanceof EntityEffectParticleEffect) {
             EntityEffectParticleEffect lv2 = (EntityEffectParticleEffect)lv;
             int i = this.potionContentsComponent.equals(PotionContentsComponent.DEFAULT) ? 0 : this.potionContentsComponent.getColor();
-            this.dataTracker.set(PARTICLE_ID, EntityEffectParticleEffect.create(lv2.getType(), ColorHelper.fullAlpha(i)));
+            this.dataTracker.set(PARTICLE, EntityEffectParticleEffect.create(lv2.getType(), ColorHelper.fullAlpha(i)));
         }
     }
 
@@ -118,11 +133,11 @@ implements Ownable {
     }
 
     public ParticleEffect getParticleType() {
-        return this.getDataTracker().get(PARTICLE_ID);
+        return this.getDataTracker().get(PARTICLE);
     }
 
     public void setParticleType(ParticleEffect particle) {
-        this.getDataTracker().set(PARTICLE_ID, particle);
+        this.getDataTracker().set(PARTICLE, particle);
     }
 
     protected void setWaiting(boolean waiting) {
@@ -177,23 +192,23 @@ implements Ownable {
             double l = this.getZ() + (double)(MathHelper.sin(h) * k);
             if (lv.getType() == ParticleTypes.ENTITY_EFFECT) {
                 if (bl && this.random.nextBoolean()) {
-                    this.getWorld().addImportantParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1), d, e, l, 0.0, 0.0, 0.0);
+                    this.getWorld().addImportantParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1), d, e, l, 0.0, 0.0, 0.0);
                     continue;
                 }
-                this.getWorld().addImportantParticle(lv, d, e, l, 0.0, 0.0, 0.0);
+                this.getWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
                 continue;
             }
             if (bl) {
-                this.getWorld().addImportantParticle(lv, d, e, l, 0.0, 0.0, 0.0);
+                this.getWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
                 continue;
             }
-            this.getWorld().addImportantParticle(lv, d, e, l, (0.5 - this.random.nextDouble()) * 0.15, 0.01f, (0.5 - this.random.nextDouble()) * 0.15);
+            this.getWorld().addImportantParticleClient(lv, d, e, l, (0.5 - this.random.nextDouble()) * 0.15, 0.01f, (0.5 - this.random.nextDouble()) * 0.15);
         }
     }
 
     private void serverTick(ServerWorld world) {
         boolean bl2;
-        if (this.age >= this.waitTime + this.duration) {
+        if (this.duration != -1 && this.age >= this.waitTime + this.duration) {
             this.discard();
             return;
         }
@@ -218,28 +233,23 @@ implements Ownable {
             if (!this.potionContentsComponent.hasEffects()) {
                 this.affectedEntities.clear();
             } else {
-                ArrayList<StatusEffectInstance> list = Lists.newArrayList();
-                if (this.potionContentsComponent.potion().isPresent()) {
-                    for (StatusEffectInstance lv : this.potionContentsComponent.potion().get().value().getEffects()) {
-                        list.add(new StatusEffectInstance(lv.getEffectType(), lv.mapDuration(duration -> duration / 4), lv.getAmplifier(), lv.isAmbient(), lv.shouldShowParticles()));
-                    }
-                }
-                list.addAll(this.potionContentsComponent.customEffects());
+                ArrayList list = new ArrayList();
+                this.potionContentsComponent.forEachEffect(list::add, this.potionDurationScale);
                 List<LivingEntity> list2 = this.getWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox());
                 if (!list2.isEmpty()) {
-                    for (LivingEntity lv2 : list2) {
+                    for (LivingEntity lv : list2) {
                         double e;
                         double d;
                         double g;
-                        if (this.affectedEntities.containsKey(lv2) || !lv2.isAffectedBySplashPotions()) continue;
-                        if (list.stream().noneMatch(lv2::canHaveStatusEffect) || !((g = (d = lv2.getX() - this.getX()) * d + (e = lv2.getZ() - this.getZ()) * e) <= (double)(f * f))) continue;
-                        this.affectedEntities.put(lv2, this.age + this.reapplicationDelay);
-                        for (StatusEffectInstance lv3 : list) {
-                            if (lv3.getEffectType().value().isInstant()) {
-                                lv3.getEffectType().value().applyInstantEffect(world, this, this.getOwner(), lv2, lv3.getAmplifier(), 0.5);
+                        if (this.affectedEntities.containsKey(lv) || !lv.isAffectedBySplashPotions()) continue;
+                        if (list.stream().noneMatch(lv::canHaveStatusEffect) || !((g = (d = lv.getX() - this.getX()) * d + (e = lv.getZ() - this.getZ()) * e) <= (double)(f * f))) continue;
+                        this.affectedEntities.put(lv, this.age + this.reapplicationDelay);
+                        for (StatusEffectInstance lv2 : list) {
+                            if (lv2.getEffectType().value().isInstant()) {
+                                lv2.getEffectType().value().applyInstantEffect(world, this, this.getOwner(), lv, lv2.getAmplifier(), 0.5);
                                 continue;
                             }
-                            lv2.addStatusEffect(new StatusEffectInstance(lv3), this);
+                            lv.addStatusEffect(new StatusEffectInstance(lv2), this);
                         }
                         if (this.radiusOnUse != 0.0f) {
                             if ((f += this.radiusOnUse) < 0.5f) {
@@ -248,7 +258,7 @@ implements Ownable {
                             }
                             this.setRadius(f);
                         }
-                        if (this.durationOnUse == 0) continue;
+                        if (this.durationOnUse == 0 || this.duration == -1) continue;
                         this.duration += this.durationOnUse;
                         if (this.duration > 0) continue;
                         this.discard();
@@ -314,24 +324,19 @@ implements Ownable {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.age = nbt.getInt("Age");
-        this.duration = nbt.getInt("Duration");
-        this.waitTime = nbt.getInt("WaitTime");
-        this.reapplicationDelay = nbt.getInt("ReapplicationDelay");
-        this.durationOnUse = nbt.getInt("DurationOnUse");
-        this.radiusOnUse = nbt.getFloat("RadiusOnUse");
-        this.radiusGrowth = nbt.getFloat("RadiusPerTick");
-        this.setRadius(nbt.getFloat("Radius"));
-        if (nbt.containsUuid("Owner")) {
-            this.ownerUuid = nbt.getUuid("Owner");
-        }
+        this.age = nbt.getInt("Age", 0);
+        this.duration = nbt.getInt("Duration", -1);
+        this.waitTime = nbt.getInt("WaitTime", 20);
+        this.reapplicationDelay = nbt.getInt("ReapplicationDelay", 20);
+        this.durationOnUse = nbt.getInt("DurationOnUse", 0);
+        this.radiusOnUse = nbt.getFloat("RadiusOnUse", 0.0f);
+        this.radiusGrowth = nbt.getFloat("RadiusPerTick", 0.0f);
+        this.setRadius(nbt.getFloat("Radius", 3.0f));
+        this.ownerUuid = nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null);
         RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        if (nbt.contains("Particle", NbtElement.COMPOUND_TYPE)) {
-            ParticleTypes.TYPE_CODEC.parse(lv, nbt.get("Particle")).resultOrPartial(string -> LOGGER.warn("Failed to parse area effect cloud particle options: '{}'", string)).ifPresent(this::setParticleType);
-        }
-        if (nbt.contains("potion_contents")) {
-            PotionContentsComponent.CODEC.parse(lv, nbt.get("potion_contents")).resultOrPartial(string -> LOGGER.warn("Failed to parse area effect cloud potions: '{}'", string)).ifPresent(this::setPotionContents);
-        }
+        this.setParticleType(nbt.get("Particle", ParticleTypes.TYPE_CODEC, lv).orElse(DEFAULT_PARTICLE_EFFECT));
+        this.setPotionContents(nbt.get("potion_contents", PotionContentsComponent.CODEC, lv).orElse(PotionContentsComponent.DEFAULT));
+        this.potionDurationScale = nbt.getFloat("potion_duration_scale", 1.0f);
     }
 
     @Override
@@ -345,13 +350,13 @@ implements Ownable {
         nbt.putFloat("RadiusPerTick", this.radiusGrowth);
         nbt.putFloat("Radius", this.getRadius());
         RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("Particle", ParticleTypes.TYPE_CODEC.encodeStart(lv, this.getParticleType()).getOrThrow());
-        if (this.ownerUuid != null) {
-            nbt.putUuid("Owner", this.ownerUuid);
-        }
+        nbt.put("Particle", ParticleTypes.TYPE_CODEC, lv, this.getParticleType());
+        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.ownerUuid);
         if (!this.potionContentsComponent.equals(PotionContentsComponent.DEFAULT)) {
-            NbtElement lv2 = PotionContentsComponent.CODEC.encodeStart(lv, this.potionContentsComponent).getOrThrow();
-            nbt.put("potion_contents", lv2);
+            nbt.put("potion_contents", PotionContentsComponent.CODEC, lv, this.potionContentsComponent);
+        }
+        if (this.potionDurationScale != 1.0f) {
+            nbt.putFloat("potion_duration_scale", this.potionDurationScale);
         }
     }
 
@@ -376,6 +381,38 @@ implements Ownable {
     @Override
     public final boolean damage(ServerWorld world, DamageSource source, float amount) {
         return false;
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.POTION_CONTENTS) {
+            return AreaEffectCloudEntity.castComponentValue(type, this.potionContentsComponent);
+        }
+        if (type == DataComponentTypes.POTION_DURATION_SCALE) {
+            return AreaEffectCloudEntity.castComponentValue(type, Float.valueOf(this.potionDurationScale));
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.POTION_CONTENTS);
+        this.copyComponentFrom(from, DataComponentTypes.POTION_DURATION_SCALE);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.POTION_CONTENTS) {
+            this.setPotionContents(AreaEffectCloudEntity.castComponentValue(DataComponentTypes.POTION_CONTENTS, value));
+            return true;
+        }
+        if (type == DataComponentTypes.POTION_DURATION_SCALE) {
+            this.setPotionDurationScale(AreaEffectCloudEntity.castComponentValue(DataComponentTypes.POTION_DURATION_SCALE, value).floatValue());
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     @Override

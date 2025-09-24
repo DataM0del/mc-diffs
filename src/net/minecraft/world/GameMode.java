@@ -3,6 +3,7 @@
  */
 package net.minecraft.world;
 
+import com.mojang.serialization.Codec;
 import java.util.Arrays;
 import java.util.function.IntFunction;
 import net.minecraft.entity.player.PlayerAbilities;
@@ -21,31 +22,33 @@ public enum GameMode implements StringIdentifiable
 
     public static final GameMode DEFAULT;
     public static final StringIdentifiable.EnumCodec<GameMode> CODEC;
-    private static final IntFunction<GameMode> BY_ID;
+    private static final IntFunction<GameMode> INDEX_MAPPER;
+    @Deprecated
+    public static final Codec<GameMode> INDEX_CODEC;
     private static final int UNKNOWN = -1;
-    private final int id;
-    private final String name;
+    private final int index;
+    private final String id;
     private final Text simpleTranslatableName;
     private final Text translatableName;
 
-    private GameMode(int id, String name) {
+    private GameMode(int index, String id) {
+        this.index = index;
         this.id = id;
-        this.name = name;
-        this.simpleTranslatableName = Text.translatable("selectWorld.gameMode." + name);
-        this.translatableName = Text.translatable("gameMode." + name);
+        this.simpleTranslatableName = Text.translatable("selectWorld.gameMode." + id);
+        this.translatableName = Text.translatable("gameMode." + id);
     }
 
-    public int getId() {
+    public int getIndex() {
+        return this.index;
+    }
+
+    public String getId() {
         return this.id;
-    }
-
-    public String getName() {
-        return this.name;
     }
 
     @Override
     public String asString() {
-        return this.name;
+        return this.id;
     }
 
     public Text getTranslatableName() {
@@ -87,41 +90,42 @@ public enum GameMode implements StringIdentifiable
         return this == SURVIVAL || this == ADVENTURE;
     }
 
-    public static GameMode byId(int id) {
-        return BY_ID.apply(id);
+    public static GameMode byIndex(int index) {
+        return INDEX_MAPPER.apply(index);
     }
 
-    public static GameMode byName(String name) {
-        return GameMode.byName(name, SURVIVAL);
+    public static GameMode byId(String id) {
+        return GameMode.byId(id, SURVIVAL);
     }
 
     @Nullable
     @Contract(value="_,!null->!null;_,null->_")
-    public static GameMode byName(String name, @Nullable GameMode defaultMode) {
-        GameMode lv = CODEC.byId(name);
-        return lv != null ? lv : defaultMode;
+    public static GameMode byId(String id, @Nullable GameMode fallback) {
+        GameMode lv = CODEC.byId(id);
+        return lv != null ? lv : fallback;
     }
 
     public static int getId(@Nullable GameMode gameMode) {
-        return gameMode != null ? gameMode.id : -1;
+        return gameMode != null ? gameMode.index : -1;
     }
 
     @Nullable
-    public static GameMode getOrNull(int id) {
-        if (id == -1) {
+    public static GameMode getOrNull(int index) {
+        if (index == -1) {
             return null;
         }
-        return GameMode.byId(id);
+        return GameMode.byIndex(index);
     }
 
-    public static boolean isValid(int id) {
-        return Arrays.stream(GameMode.values()).anyMatch(gameMode -> gameMode.id == id);
+    public static boolean isValid(int index) {
+        return Arrays.stream(GameMode.values()).anyMatch(gameMode -> gameMode.index == index);
     }
 
     static {
         DEFAULT = SURVIVAL;
         CODEC = StringIdentifiable.createCodec(GameMode::values);
-        BY_ID = ValueLists.createIdToValueFunction(GameMode::getId, GameMode.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        INDEX_MAPPER = ValueLists.createIndexToValueFunction(GameMode::getIndex, GameMode.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        INDEX_CODEC = Codec.INT.xmap(GameMode::byIndex, GameMode::getIndex);
     }
 }
 

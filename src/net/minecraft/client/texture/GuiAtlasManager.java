@@ -16,6 +16,7 @@ import net.minecraft.client.texture.Scaling;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasHolder;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.resource.metadata.ResourceMetadataSerializer;
 import net.minecraft.util.Identifier;
 
@@ -25,7 +26,7 @@ extends SpriteAtlasHolder {
     private static final Set<ResourceMetadataSerializer<?>> METADATA_SERIALIZERS = Set.of(AnimationResourceMetadata.SERIALIZER, GuiResourceMetadata.SERIALIZER);
 
     public GuiAtlasManager(TextureManager manager) {
-        super(manager, Identifier.ofVanilla("textures/atlas/gui.png"), Identifier.ofVanilla("gui"), METADATA_SERIALIZERS);
+        super(manager, Identifier.ofVanilla("textures/atlas/gui.png"), Atlases.GUI, METADATA_SERIALIZERS);
     }
 
     @Override

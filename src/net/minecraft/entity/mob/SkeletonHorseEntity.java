@@ -34,9 +34,11 @@ public class SkeletonHorseEntity
 extends AbstractHorseEntity {
     private final SkeletonHorseTrapTriggerGoal trapTriggerGoal = new SkeletonHorseTrapTriggerGoal(this);
     private static final int DESPAWN_AGE = 18000;
+    private static final boolean DEFAULT_TRAPPED = false;
+    private static final int DEFAULT_TRAP_TIME = 0;
     private static final EntityDimensions BABY_BASE_DIMENSIONS = EntityType.SKELETON_HORSE.getDimensions().withAttachments(EntityAttachments.builder().add(EntityAttachmentType.PASSENGER, 0.0f, EntityType.SKELETON_HORSE.getHeight() - 0.03125f, 0.0f)).scaled(0.5f);
-    private boolean trapped;
-    private int trapTime;
+    private boolean trapped = false;
+    private int trapTime = 0;
 
     public SkeletonHorseEntity(EntityType<? extends SkeletonHorseEntity> arg, World arg2) {
         super((EntityType<? extends AbstractHorseEntity>)arg, arg2);
@@ -139,8 +141,8 @@ extends AbstractHorseEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setTrapped(nbt.getBoolean("SkeletonTrap"));
-        this.trapTime = nbt.getInt("SkeletonTrapTime");
+        this.setTrapped(nbt.getBoolean("SkeletonTrap", false));
+        this.trapTime = nbt.getInt("SkeletonTrapTime", 0);
     }
 
     @Override

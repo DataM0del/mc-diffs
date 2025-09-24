@@ -17,6 +17,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Uuids;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,7 +27,8 @@ implements Ownable {
     public static final int field_30662 = 20;
     public static final int field_30663 = 2;
     public static final int field_30664 = 14;
-    private int warmup;
+    private static final int DEFAULT_WARMUP = 0;
+    private int warmup = 0;
     private boolean startedAttack;
     private int ticksLeft = 22;
     private boolean playingAnimation;
@@ -68,18 +70,14 @@ implements Ownable {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.warmup = nbt.getInt("Warmup");
-        if (nbt.containsUuid("Owner")) {
-            this.ownerUuid = nbt.getUuid("Owner");
-        }
+        this.warmup = nbt.getInt("Warmup", 0);
+        this.ownerUuid = nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null);
     }
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
         nbt.putInt("Warmup", this.warmup);
-        if (this.ownerUuid != null) {
-            nbt.putUuid("Owner", this.ownerUuid);
-        }
+        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.ownerUuid);
     }
 
     @Override
@@ -96,7 +94,7 @@ implements Ownable {
                         double g = (this.random.nextDouble() * 2.0 - 1.0) * 0.3;
                         double h = 0.3 + this.random.nextDouble() * 0.3;
                         double j = (this.random.nextDouble() * 2.0 - 1.0) * 0.3;
-                        this.getWorld().addParticle(ParticleTypes.CRIT, d, e + 1.0, f, g, h, j);
+                        this.getWorld().addParticleClient(ParticleTypes.CRIT, d, e + 1.0, f, g, h, j);
                     }
                 }
             }
@@ -143,12 +141,12 @@ implements Ownable {
         if (status == EntityStatuses.PLAY_ATTACK_SOUND) {
             this.playingAnimation = true;
             if (!this.isSilent()) {
-                this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_EVOKER_FANGS_ATTACK, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.2f + 0.85f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_EVOKER_FANGS_ATTACK, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.2f + 0.85f, false);
             }
         }
     }
 
-    public float getAnimationProgress(float tickDelta) {
+    public float getAnimationProgress(float tickProgress) {
         if (!this.playingAnimation) {
             return 0.0f;
         }
@@ -156,7 +154,7 @@ implements Ownable {
         if (i <= 0) {
             return 1.0f;
         }
-        return 1.0f - ((float)i - tickDelta) / 20.0f;
+        return 1.0f - ((float)i - tickProgress) / 20.0f;
     }
 
     @Override

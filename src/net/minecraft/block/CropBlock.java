@@ -13,6 +13,7 @@ import net.minecraft.block.Fertilizable;
 import net.minecraft.block.PlantBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.mob.RavagerEntity;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
@@ -36,7 +37,7 @@ implements Fertilizable {
     public static final MapCodec<CropBlock> CODEC = CropBlock.createCodec(CropBlock::new);
     public static final int MAX_AGE = 7;
     public static final IntProperty AGE = Properties.AGE_7;
-    private static final VoxelShape[] AGE_TO_SHAPE = new VoxelShape[]{Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 4.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 6.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 8.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 10.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 12.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 14.0, 16.0), Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 16.0)};
+    private static final VoxelShape[] SHAPES_BY_AGE = Block.createShapeArray(7, age -> Block.createColumnShape(16.0, 0.0, 2 + age * 2));
 
     public MapCodec<? extends CropBlock> getCodec() {
         return CODEC;
@@ -49,7 +50,7 @@ implements Fertilizable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return AGE_TO_SHAPE[this.getAge(state)];
+        return SHAPES_BY_AGE[this.getAge(state)];
     }
 
     @Override
@@ -92,11 +93,7 @@ implements Fertilizable {
     }
 
     public void applyGrowth(World world, BlockPos pos, BlockState state) {
-        int j;
-        int i = this.getAge(state) + this.getGrowthAmount(world);
-        if (i > (j = this.getMaxAge())) {
-            i = j;
-        }
+        int i = Math.min(this.getMaxAge(), this.getAge(state) + this.getGrowthAmount(world));
         world.setBlockState(pos, this.withAge(i), Block.NOTIFY_LISTENERS);
     }
 
@@ -152,14 +149,14 @@ implements Fertilizable {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (entity instanceof RavagerEntity && lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 lv.breakBlock(pos, true, entity);
             }
         }
-        super.onEntityCollision(state, world, pos, entity);
+        super.onEntityCollision(state, world, pos, entity, handler);
     }
 
     protected ItemConvertible getSeedsItem() {

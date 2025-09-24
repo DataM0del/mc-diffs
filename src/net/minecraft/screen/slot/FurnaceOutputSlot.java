@@ -47,7 +47,7 @@ extends Slot {
 
     @Override
     protected void onCrafted(ItemStack stack) {
-        stack.onCraftByPlayer(this.player.getWorld(), this.player, this.amount);
+        stack.onCraftByPlayer(this.player, this.amount);
         Object object = this.player;
         if (object instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)object;

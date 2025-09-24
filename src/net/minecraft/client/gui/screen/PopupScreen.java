@@ -99,10 +99,10 @@ extends Screen {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
-        this.backgroundScreen.render(context, -1, -1, delta);
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        this.backgroundScreen.render(context, -1, -1, deltaTicks);
         context.draw();
-        RenderSystem.clear(256);
+        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(this.client.getFramebuffer().getDepthAttachment(), 1.0);
         this.renderInGameBackground(context);
         context.drawGuiTexture(RenderLayer::getGuiTextured, BACKGROUND_TEXTURE, this.layout.getX() - 18, this.layout.getY() - 18, this.layout.getWidth() + 36, this.layout.getHeight() + 36);
     }

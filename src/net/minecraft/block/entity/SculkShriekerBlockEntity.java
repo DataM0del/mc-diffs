@@ -3,7 +3,6 @@
  */
 package net.minecraft.block.entity;
 
-import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.OptionalInt;
@@ -48,13 +47,11 @@ import net.minecraft.world.event.PositionSource;
 import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.event.listener.GameEventListener;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class SculkShriekerBlockEntity
 extends BlockEntity
 implements GameEventListener.Holder<Vibrations.VibrationListener>,
 Vibrations {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int field_38750 = 10;
     private static final int WARDEN_SPAWN_TRIES = 20;
     private static final int WARDEN_SPAWN_HORIZONTAL_RANGE = 5;
@@ -67,7 +64,8 @@ Vibrations {
         warningSounds.put(3, SoundEvents.ENTITY_WARDEN_NEARBY_CLOSEST);
         warningSounds.put(4, SoundEvents.ENTITY_WARDEN_LISTENING_ANGRY);
     });
-    private int warningLevel;
+    private static final int DEFAULT_WARNING_LEVEL = 0;
+    private int warningLevel = 0;
     private final Vibrations.Callback vibrationCallback = new VibrationCallback();
     private Vibrations.ListenerData vibrationListenerData = new Vibrations.ListenerData();
     private final Vibrations.VibrationListener vibrationListener = new Vibrations.VibrationListener(this);
@@ -89,15 +87,9 @@ Vibrations {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        if (nbt.contains("warning_level", NbtElement.NUMBER_TYPE)) {
-            this.warningLevel = nbt.getInt("warning_level");
-        }
+        this.warningLevel = nbt.getInt("warning_level", 0);
         RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        if (nbt.contains("listener", NbtElement.COMPOUND_TYPE)) {
-            Vibrations.ListenerData.CODEC.parse(lv, nbt.getCompound("listener")).resultOrPartial(string -> LOGGER.error("Failed to parse vibration listener for Sculk Shrieker: '{}'", string)).ifPresent(vibrationListener -> {
-                this.vibrationListenerData = vibrationListener;
-            });
-        }
+        this.vibrationListenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
     }
 
     @Override
@@ -105,7 +97,7 @@ Vibrations {
         super.writeNbt(nbt, registries);
         nbt.putInt("warning_level", this.warningLevel);
         RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        Vibrations.ListenerData.CODEC.encodeStart(lv, this.vibrationListenerData).resultOrPartial(string -> LOGGER.error("Failed to encode vibration listener for Sculk Shrieker: '{}'", string)).ifPresent(arg2 -> nbt.put("listener", (NbtElement)arg2));
+        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.vibrationListenerData);
     }
 
     @Nullable
@@ -168,6 +160,15 @@ Vibrations {
 
     private boolean canWarn(ServerWorld world) {
         return this.getCachedState().get(SculkShriekerBlock.CAN_SUMMON) != false && world.getDifficulty() != Difficulty.PEACEFUL && world.getGameRules().getBoolean(GameRules.DO_WARDEN_SPAWNING);
+    }
+
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        World world;
+        if (oldState.get(SculkShriekerBlock.SHRIEKING).booleanValue() && (world = this.world) instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            this.warn(lv);
+        }
     }
 
     public void warn(ServerWorld world) {

@@ -3,9 +3,10 @@
  */
 package net.minecraft.datafixer.fix;
 
+import com.mojang.datafixers.Typed;
 import com.mojang.datafixers.schemas.Schema;
-import com.mojang.serialization.Dynamic;
 import net.minecraft.datafixer.fix.ItemNbtFix;
+import net.minecraft.util.Util;
 
 public class RemoveFilteredBookTextFix
 extends ItemNbtFix {
@@ -14,8 +15,8 @@ extends ItemNbtFix {
     }
 
     @Override
-    protected <T> Dynamic<T> fixNbt(Dynamic<T> dynamic) {
-        return dynamic.remove("filtered_title").remove("filtered_pages");
+    protected Typed<?> fix(Typed<?> typed) {
+        return Util.apply(typed, typed.getType(), nbt -> nbt.remove("filtered_title").remove("filtered_pages"));
     }
 }
 

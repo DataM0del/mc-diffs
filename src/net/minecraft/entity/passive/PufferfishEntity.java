@@ -46,6 +46,7 @@ extends FishEntity {
     public static final int NOT_PUFFED = 0;
     public static final int SEMI_PUFFED = 1;
     public static final int FULLY_PUFFED = 2;
+    private static final int DEFAULT_PUFF_STATE = 0;
 
     public PufferfishEntity(EntityType<? extends PufferfishEntity> arg, World arg2) {
         super((EntityType<? extends FishEntity>)arg, arg2);
@@ -83,7 +84,7 @@ extends FishEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setPuffState(Math.min(nbt.getInt("PuffState"), 2));
+        this.setPuffState(Math.min(nbt.getInt("PuffState", 0), 2));
     }
 
     @Override
@@ -99,7 +100,7 @@ extends FishEntity {
 
     @Override
     public void tick() {
-        if (!this.getWorld().isClient && this.isAlive() && this.canMoveVoluntarily()) {
+        if (!this.getWorld().isClient && this.isAlive() && this.canActVoluntarily()) {
             if (this.inflateTicks > 0) {
                 if (this.getPuffState() == 0) {
                     this.playSound(SoundEvents.ENTITY_PUFFER_FISH_BLOW_UP);

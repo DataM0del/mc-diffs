@@ -3,7 +3,6 @@
  */
 package net.minecraft.item;
 
-import java.util.List;
 import java.util.Map;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.Block;
@@ -16,6 +15,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BlockStateComponent;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.component.type.NbtComponent;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
@@ -23,7 +23,6 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
 import net.minecraft.item.ItemUsageContext;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.resource.featuretoggle.FeatureSet;
@@ -31,7 +30,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -90,7 +88,7 @@ extends Item {
             }
         }
         BlockSoundGroup lv8 = lv7.getSoundGroup();
-        lv4.playSound(lv5, lv3, this.getPlaceSound(lv7), SoundCategory.BLOCKS, (lv8.getVolume() + 1.0f) / 2.0f, lv8.getPitch() * 0.8f);
+        lv4.playSound((Entity)lv5, lv3, this.getPlaceSound(lv7), SoundCategory.BLOCKS, (lv8.getVolume() + 1.0f) / 2.0f, lv8.getPitch() * 0.8f);
         lv4.emitGameEvent(GameEvent.BLOCK_PLACE, lv3, GameEvent.Emitter.of(lv5, lv7));
         lv6.decrementUnlessCreative(1, lv5);
         return ActionResult.SUCCESS;
@@ -137,8 +135,7 @@ extends Item {
 
     protected boolean canPlace(ItemPlacementContext context, BlockState state) {
         PlayerEntity lv = context.getPlayer();
-        ShapeContext lv2 = lv == null ? ShapeContext.absent() : ShapeContext.of(lv);
-        return (!this.checkStatePlacement() || state.canPlaceAt(context.getWorld(), context.getBlockPos())) && context.getWorld().canPlace(state, context.getBlockPos(), lv2);
+        return (!this.checkStatePlacement() || state.canPlaceAt(context.getWorld(), context.getBlockPos())) && context.getWorld().canPlace(state, context.getBlockPos(), ShapeContext.ofPlacement(lv));
     }
 
     protected boolean checkStatePlacement() {
@@ -172,12 +169,6 @@ extends Item {
             }
         }
         return false;
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
-        this.getBlock().appendTooltip(stack, context, tooltip, type);
     }
 
     @Override

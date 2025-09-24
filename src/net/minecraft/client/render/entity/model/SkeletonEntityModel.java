@@ -16,8 +16,8 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.model.CrossbowPosing;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
 import net.minecraft.client.render.entity.state.SkeletonEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
@@ -39,10 +39,10 @@ extends BipedEntityModel<S> {
     }
 
     protected static void addLimbs(ModelPartData data) {
-        data.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(40, 16).cuboid(-1.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.pivot(-5.0f, 2.0f, 0.0f));
-        data.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.pivot(5.0f, 2.0f, 0.0f));
-        data.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.pivot(-2.0f, 12.0f, 0.0f));
-        data.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.pivot(2.0f, 12.0f, 0.0f));
+        data.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(40, 16).cuboid(-1.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.origin(-5.0f, 2.0f, 0.0f));
+        data.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, -2.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.origin(5.0f, 2.0f, 0.0f));
+        data.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.origin(-2.0f, 12.0f, 0.0f));
+        data.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 12.0f, 2.0f), ModelTransform.origin(2.0f, 12.0f, 0.0f));
     }
 
     @Override
@@ -60,18 +60,18 @@ extends BipedEntityModel<S> {
             this.leftArm.pitch = -1.5707964f;
             this.rightArm.pitch -= g * 1.2f - h * 0.4f;
             this.leftArm.pitch -= g * 1.2f - h * 0.4f;
-            CrossbowPosing.swingArms(this.rightArm, this.leftArm, ((SkeletonEntityRenderState)arg).age);
+            ArmPosing.swingArms(this.rightArm, this.leftArm, ((SkeletonEntityRenderState)arg).age);
         }
     }
 
     @Override
     public void setArmAngle(Arm arm, MatrixStack matrices) {
-        this.getRootPart().rotate(matrices);
+        this.getRootPart().applyTransform(matrices);
         float f = arm == Arm.RIGHT ? 1.0f : -1.0f;
         ModelPart lv = this.getArm(arm);
-        lv.pivotX += f;
-        lv.rotate(matrices);
-        lv.pivotX -= f;
+        lv.originX += f;
+        lv.applyTransform(matrices);
+        lv.originX -= f;
     }
 }
 

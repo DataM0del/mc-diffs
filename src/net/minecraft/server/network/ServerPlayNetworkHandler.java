@@ -44,6 +44,8 @@ import net.minecraft.block.entity.CrafterBlockEntity;
 import net.minecraft.block.entity.JigsawBlockEntity;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.StructureBlockBlockEntity;
+import net.minecraft.block.entity.TestBlockEntity;
+import net.minecraft.block.entity.TestInstanceBlockEntity;
 import net.minecraft.command.argument.SignedArgumentList;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
@@ -129,9 +131,11 @@ import net.minecraft.network.packet.c2s.play.RecipeCategoryOptionsC2SPacket;
 import net.minecraft.network.packet.c2s.play.RenameItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
 import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
+import net.minecraft.network.packet.c2s.play.SetTestBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.SlotChangedStateC2SPacket;
 import net.minecraft.network.packet.c2s.play.SpectatorTeleportC2SPacket;
 import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
+import net.minecraft.network.packet.c2s.play.TestInstanceBlockActionC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateBeaconC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateCommandBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateCommandBlockMinecartC2SPacket;
@@ -156,20 +160,26 @@ import net.minecraft.network.packet.s2c.play.PlayerListS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
 import net.minecraft.network.packet.s2c.play.ProfilelessChatMessageS2CPacket;
+import net.minecraft.network.packet.s2c.play.TestInstanceBlockStatusS2CPacket;
 import net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket;
 import net.minecraft.network.packet.s2c.play.VehicleMoveS2CPacket;
 import net.minecraft.network.packet.s2c.query.PingResultS2CPacket;
 import net.minecraft.network.state.ConfigurationStates;
+import net.minecraft.network.state.PlayStateFactories;
 import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.recipe.ServerRecipeManager;
+import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.screen.AbstractRecipeScreenHandler;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.BeaconScreenHandler;
 import net.minecraft.screen.CrafterScreenHandler;
 import net.minecraft.screen.MerchantScreenHandler;
 import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.sync.ItemStackHash;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
@@ -182,6 +192,7 @@ import net.minecraft.server.network.ServerCommonNetworkHandler;
 import net.minecraft.server.network.ServerConfigurationNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.test.TestInstance;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
@@ -211,7 +222,8 @@ import org.slf4j.Logger;
 
 public class ServerPlayNetworkHandler
 extends ServerCommonNetworkHandler
-implements ServerPlayPacketListener,
+implements PlayStateFactories.PacketCodecModifierContext,
+ServerPlayPacketListener,
 PlayerAssociatedNetworkHandler,
 TickablePacketListener {
     static final Logger LOGGER = LogUtils.getLogger();
@@ -244,7 +256,7 @@ TickablePacketListener {
     @Nullable
     private Vec3d requestedTeleportPos;
     private int requestedTeleportId;
-    private int prevTeleportCheckTicks;
+    private int lastTeleportCheckTicks;
     private boolean floating;
     private int floatingTicks;
     private boolean vehicleFloating;
@@ -256,6 +268,7 @@ TickablePacketListener {
     private PublicPlayerSession session;
     private MessageChain.Unpacker messageUnpacker;
     private final AcknowledgmentValidator acknowledgmentValidator = new AcknowledgmentValidator(20);
+    private int globalChatMessageIndex;
     private final MessageSignatureStorage signatureStorage = MessageSignatureStorage.create();
     private final MessageChainTaskQueue messageChainTaskQueue;
     private boolean requestedReconfiguration;
@@ -277,9 +290,9 @@ TickablePacketListener {
             this.sequence = -1;
         }
         this.syncWithPlayerPosition();
-        this.player.prevX = this.player.getX();
-        this.player.prevY = this.player.getY();
-        this.player.prevZ = this.player.getZ();
+        this.player.lastX = this.player.getX();
+        this.player.lastY = this.player.getY();
+        this.player.lastZ = this.player.getZ();
         this.player.playerTick();
         this.player.updatePositionAndAngles(this.lastTickX, this.lastTickY, this.lastTickZ, this.player.getYaw(), this.player.getPitch());
         ++this.ticks;
@@ -456,10 +469,10 @@ TickablePacketListener {
             if (bl && (bl3 || !bl4)) {
                 lv.updatePositionAndAngles(d, e, f, j, k);
                 this.sendPacket(VehicleMoveS2CPacket.fromVehicle(lv));
+                lv.popQueuedCollisionCheck();
                 return;
             }
             this.player.getServerWorld().getChunkManager().updatePosition(this.player);
-            lv.queueBlockCollisionCheck(new Vec3d(d, e, f), lv.getPos());
             Vec3d lv4 = new Vec3d(lv.getX() - d, lv.getY() - e, lv.getZ() - f);
             this.handleMovement(lv4);
             lv.setMovement(packet.onGround(), lv4);
@@ -510,6 +523,7 @@ TickablePacketListener {
 
     @Override
     public void onBundleItemSelected(BundleItemSelectedC2SPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
         this.player.currentScreenHandler.selectBundleStack(packet.slotId(), packet.selectedItemIndex());
     }
 
@@ -658,7 +672,7 @@ TickablePacketListener {
     public void onPickItemFromEntity(PickItemFromEntityC2SPacket packet) {
         ServerWorld lv = this.player.getServerWorld();
         NetworkThreadUtils.forceMainThread(packet, this, lv);
-        Entity lv2 = lv.getEntityById(packet.id());
+        Entity lv2 = lv.getEntityOrDragonPart(packet.id());
         if (lv2 == null || !this.player.canInteractWithEntity(lv2, 3.0)) {
             return;
         }
@@ -676,14 +690,14 @@ TickablePacketListener {
         int i = lv.getSlotWithStack(stack);
         if (i != -1) {
             if (PlayerInventory.isValidHotbarIndex(i)) {
-                lv.selectedSlot = i;
+                lv.setSelectedSlot(i);
             } else {
                 lv.swapSlotWithHotbar(i);
             }
         } else if (this.player.isInCreativeMode()) {
             lv.swapStackWithHotbar(stack);
         }
-        this.player.networkHandler.sendPacket(new UpdateSelectedSlotS2CPacket(lv.selectedSlot));
+        this.player.networkHandler.sendPacket(new UpdateSelectedSlotS2CPacket(lv.getSelectedSlot()));
         this.player.playerScreenHandler.sendContentUpdates();
     }
 
@@ -734,6 +748,7 @@ TickablePacketListener {
             lv4.setRotation(packet.getRotation());
             lv4.setMetadata(packet.getMetadata());
             lv4.setIgnoreEntities(packet.shouldIgnoreEntities());
+            lv4.setStrict(packet.isStrict());
             lv4.setShowAir(packet.shouldShowAir());
             lv4.setShowBoundingBox(packet.shouldShowBoundingBox());
             lv4.setIntegrity(packet.getIntegrity());
@@ -766,6 +781,55 @@ TickablePacketListener {
             }
             lv4.markDirty();
             this.player.getWorld().updateListeners(lv, lv2, lv2, Block.NOTIFY_ALL);
+        }
+    }
+
+    @Override
+    public void onSetTestBlock(SetTestBlockC2SPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        if (!this.player.isCreativeLevelTwoOp()) {
+            return;
+        }
+        BlockPos lv = packet.position();
+        BlockState lv2 = this.player.getWorld().getBlockState(lv);
+        BlockEntity lv3 = this.player.getWorld().getBlockEntity(lv);
+        if (lv3 instanceof TestBlockEntity) {
+            TestBlockEntity lv4 = (TestBlockEntity)lv3;
+            lv4.setMode(packet.mode());
+            lv4.setMessage(packet.message());
+            lv4.markDirty();
+            this.player.getWorld().updateListeners(lv, lv2, lv4.getCachedState(), Block.NOTIFY_ALL);
+        }
+    }
+
+    @Override
+    public void onTestInstanceBlockAction(TestInstanceBlockActionC2SPacket packet) {
+        BlockEntity blockEntity;
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        BlockPos lv = packet.pos();
+        if (!this.player.isCreativeLevelTwoOp() || !((blockEntity = this.player.getWorld().getBlockEntity(lv)) instanceof TestInstanceBlockEntity)) {
+            return;
+        }
+        TestInstanceBlockEntity lv2 = (TestInstanceBlockEntity)blockEntity;
+        if (packet.action() == TestInstanceBlockActionC2SPacket.Action.QUERY || packet.action() == TestInstanceBlockActionC2SPacket.Action.INIT) {
+            RegistryWrapper.Impl lv3 = this.player.getRegistryManager().getOrThrow(RegistryKeys.TEST_INSTANCE);
+            Optional optional = packet.data().test().flatMap(((Registry)lv3)::getOptional);
+            Text lv4 = optional.isPresent() ? ((TestInstance)((RegistryEntry.Reference)optional.get()).value()).getDescription() : Text.translatable("test_instance.description.no_test").formatted(Formatting.RED);
+            Optional<Object> optional2 = packet.action() == TestInstanceBlockActionC2SPacket.Action.QUERY ? packet.data().test().flatMap(arg -> TestInstanceBlockEntity.getStructureSize(this.player.getServerWorld(), arg)) : Optional.empty();
+            this.connection.send(new TestInstanceBlockStatusS2CPacket(lv4, optional2));
+        } else {
+            lv2.setData(packet.data());
+            if (packet.action() == TestInstanceBlockActionC2SPacket.Action.RESET) {
+                lv2.reset(this.player::sendMessage);
+            } else if (packet.action() == TestInstanceBlockActionC2SPacket.Action.SAVE) {
+                lv2.saveStructure(this.player::sendMessage);
+            } else if (packet.action() == TestInstanceBlockActionC2SPacket.Action.EXPORT) {
+                lv2.export(this.player::sendMessage);
+            } else if (packet.action() == TestInstanceBlockActionC2SPacket.Action.RUN) {
+                lv2.start(this.player::sendMessage);
+            }
+            BlockState lv5 = this.player.getWorld().getBlockState(lv);
+            this.player.getWorld().updateListeners(lv, Blocks.AIR.getDefaultState(), lv5, Block.NOTIFY_ALL);
         }
     }
 
@@ -917,16 +981,20 @@ TickablePacketListener {
         if (this.ticks == 0) {
             this.syncWithPlayerPosition();
         }
-        if (this.handlePendingTeleport() || !this.player.isLoaded()) {
+        if (!this.player.isLoaded()) {
+            return;
+        }
+        float f = MathHelper.wrapDegrees(packet.getYaw(this.player.getYaw()));
+        float g = MathHelper.wrapDegrees(packet.getPitch(this.player.getPitch()));
+        if (this.handlePendingTeleport()) {
+            this.player.setAngles(f, g);
             return;
         }
         double d = ServerPlayNetworkHandler.clampHorizontal(packet.getX(this.player.getX()));
         double e = ServerPlayNetworkHandler.clampVertical(packet.getY(this.player.getY()));
-        double f = ServerPlayNetworkHandler.clampHorizontal(packet.getZ(this.player.getZ()));
-        float g = MathHelper.wrapDegrees(packet.getYaw(this.player.getYaw()));
-        float h = MathHelper.wrapDegrees(packet.getPitch(this.player.getPitch()));
+        double h = ServerPlayNetworkHandler.clampHorizontal(packet.getZ(this.player.getZ()));
         if (this.player.hasVehicle()) {
-            this.player.updatePositionAndAngles(this.player.getX(), this.player.getY(), this.player.getZ(), g, h);
+            this.player.updatePositionAndAngles(this.player.getX(), this.player.getY(), this.player.getZ(), f, g);
             this.player.getServerWorld().getChunkManager().updatePosition(this.player);
             return;
         }
@@ -935,12 +1003,12 @@ TickablePacketListener {
         double k = this.player.getZ();
         double l = d - this.lastTickX;
         double m = e - this.lastTickY;
-        double n = f - this.lastTickZ;
+        double n = h - this.lastTickZ;
         double o = this.player.getVelocity().lengthSquared();
         double p = l * l + m * m + n * n;
         if (this.player.isSleeping()) {
             if (p > 1.0) {
-                this.requestTeleport(this.player.getX(), this.player.getY(), this.player.getZ(), g, h);
+                this.requestTeleport(this.player.getX(), this.player.getY(), this.player.getZ(), f, g);
             }
             return;
         }
@@ -965,7 +1033,7 @@ TickablePacketListener {
         Box lv2 = this.player.getBoundingBox();
         l = d - this.updatedX;
         m = e - this.updatedY;
-        n = f - this.updatedZ;
+        n = h - this.updatedZ;
         boolean bl3 = bl2 = m > 0.0;
         if (this.player.isOnGround() && !packet.isOnGround() && bl2) {
             this.player.jump();
@@ -978,26 +1046,26 @@ TickablePacketListener {
         if (m > -0.5 || m < 0.5) {
             m = 0.0;
         }
-        n = f - this.player.getZ();
+        n = h - this.player.getZ();
         p = l * l + m * m + n * n;
         boolean bl4 = false;
-        if (!this.player.isInTeleportationState() && p > 0.0625 && !this.player.isSleeping() && !this.player.interactionManager.isCreative() && this.player.interactionManager.getGameMode() != GameMode.SPECTATOR) {
+        if (!(this.player.isInTeleportationState() || !(p > 0.0625) || this.player.isSleeping() || this.player.isCreative() || this.player.isSpectator())) {
             bl4 = true;
             LOGGER.warn("{} moved wrongly!", (Object)this.player.getName().getString());
         }
-        if (!this.player.noClip && !this.player.isSleeping() && (bl4 && lv.isSpaceEmpty(this.player, lv2) || this.isPlayerNotCollidingWithBlocks(lv, lv2, d, e, f))) {
-            this.requestTeleport(i, j, k, g, h);
+        if (!this.player.noClip && !this.player.isSleeping() && (bl4 && lv.isSpaceEmpty(this.player, lv2) || this.isPlayerNotCollidingWithBlocks(lv, lv2, d, e, h))) {
+            this.requestTeleport(i, j, k, f, g);
             this.player.handleFall(this.player.getX() - i, this.player.getY() - j, this.player.getZ() - k, packet.isOnGround());
+            this.player.popQueuedCollisionCheck();
             return;
         }
-        this.player.updatePositionAndAngles(d, e, f, g, h);
+        this.player.updatePositionAndAngles(d, e, h, f, g);
         boolean bl5 = this.player.isUsingRiptide();
-        this.floating = s >= -0.03125 && !bl32 && this.player.interactionManager.getGameMode() != GameMode.SPECTATOR && !this.server.isFlightEnabled() && !this.player.getAbilities().allowFlying && !this.player.hasStatusEffect(StatusEffects.LEVITATION) && !bl && !bl5 && this.isEntityOnAir(this.player);
+        this.floating = s >= -0.03125 && !bl32 && !this.player.isSpectator() && !this.server.isFlightEnabled() && !this.player.getAbilities().allowFlying && !this.player.hasStatusEffect(StatusEffects.LEVITATION) && !bl && !bl5 && this.isEntityOnAir(this.player);
         this.player.getServerWorld().getChunkManager().updatePosition(this.player);
         Vec3d lv3 = new Vec3d(this.player.getX() - i, this.player.getY() - j, this.player.getZ() - k);
         this.player.setMovement(packet.isOnGround(), packet.horizontalCollision(), lv3);
         this.player.handleFall(lv3.x, lv3.y, lv3.z, packet.isOnGround());
-        this.player.queueBlockCollisionCheck(new Vec3d(i, j, k), this.player.getPos());
         this.handleMovement(lv3);
         if (bl2) {
             this.player.onLanding();
@@ -1027,13 +1095,13 @@ TickablePacketListener {
 
     private boolean handlePendingTeleport() {
         if (this.requestedTeleportPos != null) {
-            if (this.ticks - this.prevTeleportCheckTicks > 20) {
-                this.prevTeleportCheckTicks = this.ticks;
+            if (this.ticks - this.lastTeleportCheckTicks > 20) {
+                this.lastTeleportCheckTicks = this.ticks;
                 this.requestTeleport(this.requestedTeleportPos.x, this.requestedTeleportPos.y, this.requestedTeleportPos.z, this.player.getYaw(), this.player.getPitch());
             }
             return true;
         }
-        this.prevTeleportCheckTicks = this.ticks;
+        this.lastTeleportCheckTicks = this.ticks;
         return false;
     }
 
@@ -1053,7 +1121,7 @@ TickablePacketListener {
     }
 
     public void requestTeleport(PlayerPosition pos, Set<PositionFlag> flags) {
-        this.prevTeleportCheckTicks = this.ticks;
+        this.lastTeleportCheckTicks = this.ticks;
         if (++this.requestedTeleportId == Integer.MAX_VALUE) {
             this.requestedTeleportId = 0;
         }
@@ -1145,7 +1213,7 @@ TickablePacketListener {
         this.player.updateLastActionTime();
         int i = this.player.getWorld().getTopYInclusive();
         if (lv6.getY() <= i) {
-            if (this.requestedTeleportPos == null && lv.canPlayerModifyAt(this.player, lv6)) {
+            if (this.requestedTeleportPos == null && lv.canEntityModifyAt(this.player, lv6)) {
                 ActionResult.Success lv11;
                 ActionResult lv9 = this.player.interactionManager.interactBlock(this.player, lv, lv3, lv2, lv4);
                 if (lv9.isAccepted()) {
@@ -1245,10 +1313,10 @@ TickablePacketListener {
             LOGGER.warn("{} tried to set an invalid carried item", (Object)this.player.getName().getString());
             return;
         }
-        if (this.player.getInventory().selectedSlot != packet.getSelectedSlot() && this.player.getActiveHand() == Hand.MAIN_HAND) {
+        if (this.player.getInventory().getSelectedSlot() != packet.getSelectedSlot() && this.player.getActiveHand() == Hand.MAIN_HAND) {
             this.player.clearActiveItem();
         }
-        this.player.getInventory().selectedSlot = packet.getSelectedSlot();
+        this.player.getInventory().setSelectedSlot(packet.getSelectedSlot());
         this.player.updateLastActionTime();
     }
 
@@ -1387,12 +1455,14 @@ TickablePacketListener {
     private Optional<LastSeenMessageList> validateAcknowledgment(LastSeenMessageList.Acknowledgment acknowledgment) {
         AcknowledgmentValidator acknowledgmentValidator = this.acknowledgmentValidator;
         synchronized (acknowledgmentValidator) {
-            Optional<LastSeenMessageList> optional = this.acknowledgmentValidator.validate(acknowledgment);
-            if (optional.isEmpty()) {
-                LOGGER.warn("Failed to validate message acknowledgements from {}", (Object)this.player.getName().getString());
+            try {
+                LastSeenMessageList lv = this.acknowledgmentValidator.validate(acknowledgment);
+                return Optional.of(lv);
+            } catch (AcknowledgmentValidator.ValidationException lv2) {
+                LOGGER.error("Failed to validate message acknowledgements from {}: {}", (Object)this.player.getName().getString(), (Object)lv2.getMessage());
                 this.disconnect(CHAT_VALIDATION_FAILED_TEXT);
+                return Optional.empty();
             }
-            return optional;
         }
     }
 
@@ -1428,8 +1498,10 @@ TickablePacketListener {
     public void onMessageAcknowledgment(MessageAcknowledgmentC2SPacket packet) {
         AcknowledgmentValidator acknowledgmentValidator = this.acknowledgmentValidator;
         synchronized (acknowledgmentValidator) {
-            if (!this.acknowledgmentValidator.removeUntil(packet.offset())) {
-                LOGGER.warn("Failed to validate message acknowledgements from {}", (Object)this.player.getName().getString());
+            try {
+                this.acknowledgmentValidator.removeUntil(packet.offset());
+            } catch (AcknowledgmentValidator.ValidationException lv) {
+                LOGGER.error("Failed to validate message acknowledgement offset from {}: {}", (Object)this.player.getName().getString(), (Object)lv.getMessage());
                 this.disconnect(CHAT_VALIDATION_FAILED_TEXT);
             }
         }
@@ -1509,8 +1581,9 @@ TickablePacketListener {
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
-    public void addPendingAcknowledgment(SignedMessage message) {
+    public void sendChatMessage(SignedMessage message, MessageType.Parameters params) {
         int i;
+        this.sendPacket(new ChatMessageS2CPacket(this.globalChatMessageIndex++, message.link().sender(), message.link().index(), message.signature(), message.signedBody().toSerialized(this.signatureStorage), message.unsignedContent(), message.filterMask(), params));
         MessageSignatureData lv = message.signature();
         if (lv == null) {
             return;
@@ -1524,11 +1597,6 @@ TickablePacketListener {
         if (i > 4096) {
             this.disconnect(Text.translatable("multiplayer.disconnect.too_many_pending_chats"));
         }
-    }
-
-    public void sendChatMessage(SignedMessage message, MessageType.Parameters params) {
-        this.sendPacket(new ChatMessageS2CPacket(message.link().sender(), message.link().index(), message.signature(), message.signedBody().toSerialized(this.signatureStorage), message.unsignedContent(), message.filterMask(), params));
-        this.addPendingAcknowledgment(message);
     }
 
     public void sendProfilelessChatMessage(Text message, MessageType.Parameters params) {
@@ -1655,7 +1723,7 @@ TickablePacketListener {
     public void onClickSlot(ClickSlotC2SPacket packet) {
         NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
         this.player.updateLastActionTime();
-        if (this.player.currentScreenHandler.syncId != packet.getSyncId()) {
+        if (this.player.currentScreenHandler.syncId != packet.syncId()) {
             return;
         }
         if (this.player.isSpectator()) {
@@ -1666,18 +1734,18 @@ TickablePacketListener {
             LOGGER.debug("Player {} interacted with invalid menu {}", (Object)this.player, (Object)this.player.currentScreenHandler);
             return;
         }
-        int i = packet.getSlot();
+        short i = packet.slot();
         if (!this.player.currentScreenHandler.isValid(i)) {
-            LOGGER.debug("Player {} clicked invalid slot index: {}, available slots: {}", this.player.getName(), i, this.player.currentScreenHandler.slots.size());
+            LOGGER.debug("Player {} clicked invalid slot index: {}, available slots: {}", this.player.getName(), (int)i, this.player.currentScreenHandler.slots.size());
             return;
         }
-        boolean bl = packet.getRevision() != this.player.currentScreenHandler.getRevision();
+        boolean bl = packet.revision() != this.player.currentScreenHandler.getRevision();
         this.player.currentScreenHandler.disableSyncing();
-        this.player.currentScreenHandler.onSlotClick(i, packet.getButton(), packet.getActionType(), this.player);
-        for (Int2ObjectMap.Entry entry : Int2ObjectMaps.fastIterable(packet.getModifiedStacks())) {
-            this.player.currentScreenHandler.setPreviousTrackedSlotMutable(entry.getIntKey(), (ItemStack)entry.getValue());
+        this.player.currentScreenHandler.onSlotClick(i, packet.button(), packet.actionType(), this.player);
+        for (Int2ObjectMap.Entry entry : Int2ObjectMaps.fastIterable(packet.modifiedStacks())) {
+            this.player.currentScreenHandler.setReceivedHash(entry.getIntKey(), (ItemStackHash)entry.getValue());
         }
-        this.player.currentScreenHandler.setPreviousCursorStack(packet.getStack());
+        this.player.currentScreenHandler.setReceivedCursorHash(packet.cursor());
         this.player.currentScreenHandler.enableSyncing();
         if (bl) {
             this.player.currentScreenHandler.updateToClient();
@@ -1739,7 +1807,7 @@ TickablePacketListener {
     @Override
     public void onCreativeInventoryAction(CreativeInventoryActionC2SPacket packet) {
         NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
-        if (this.player.interactionManager.isCreative()) {
+        if (this.player.isInCreativeMode()) {
             boolean bl3;
             boolean bl = packet.slot() < 0;
             ItemStack lv = packet.stack();
@@ -1750,7 +1818,7 @@ TickablePacketListener {
             boolean bl4 = bl3 = lv.isEmpty() || lv.getCount() <= lv.getMaxCount();
             if (bl2 && bl3) {
                 this.player.playerScreenHandler.getSlot(packet.slot()).setStack(lv);
-                this.player.playerScreenHandler.setPreviousTrackedSlot(packet.slot(), lv);
+                this.player.playerScreenHandler.setReceivedStack(packet.slot(), lv);
                 this.player.playerScreenHandler.sendContentUpdates();
             } else if (bl && bl3) {
                 if (this.creativeItemDropCooldown.canUse()) {
@@ -1891,6 +1959,11 @@ TickablePacketListener {
         }
         this.player.setMovement(movement);
         this.movedThisTick = true;
+    }
+
+    @Override
+    public boolean isInCreativeMode() {
+        return this.player.isInCreativeMode();
     }
 
     @Override

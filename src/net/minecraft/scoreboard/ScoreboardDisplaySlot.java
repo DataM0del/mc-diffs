@@ -76,7 +76,7 @@ public enum ScoreboardDisplaySlot implements StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createCodec(ScoreboardDisplaySlot::values);
-        FROM_ID = ValueLists.createIdToValueFunction(ScoreboardDisplaySlot::getId, ScoreboardDisplaySlot.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        FROM_ID = ValueLists.createIndexToValueFunction(ScoreboardDisplaySlot::getId, ScoreboardDisplaySlot.values(), ValueLists.OutOfBoundsHandling.ZERO);
     }
 }
 

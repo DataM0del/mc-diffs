@@ -20,7 +20,9 @@ import net.minecraft.structure.StructureTemplateManager;
 import net.minecraft.structure.pool.StructurePool;
 import net.minecraft.structure.pool.StructurePoolElement;
 import net.minecraft.structure.pool.StructurePoolElementType;
+import net.minecraft.structure.pool.StructurePools;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -34,6 +36,7 @@ import net.minecraft.world.gen.feature.PlacedFeature;
 public class FeaturePoolElement
 extends StructurePoolElement {
     public static final MapCodec<FeaturePoolElement> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)PlacedFeature.REGISTRY_CODEC.fieldOf("feature")).forGetter(pool -> pool.feature), FeaturePoolElement.projectionGetter()).apply((Applicative<FeaturePoolElement, ?>)instance, FeaturePoolElement::new));
+    private static final Identifier DEFAULT_NAME = Identifier.ofVanilla("bottom");
     private final RegistryEntry<PlacedFeature> feature;
     private final NbtCompound nbt;
 
@@ -45,11 +48,11 @@ extends StructurePoolElement {
 
     private NbtCompound createDefaultJigsawNbt() {
         NbtCompound lv = new NbtCompound();
-        lv.putString("name", "minecraft:bottom");
+        lv.put("name", Identifier.CODEC, DEFAULT_NAME);
         lv.putString("final_state", "minecraft:air");
-        lv.putString("pool", "minecraft:empty");
-        lv.putString("target", "minecraft:empty");
-        lv.putString("joint", JigsawBlockEntity.Joint.ROLLABLE.asString());
+        lv.put("pool", JigsawBlockEntity.STRUCTURE_POOL_KEY_CODEC, StructurePools.EMPTY);
+        lv.put("target", Identifier.CODEC, JigsawBlockEntity.DEFAULT_NAME);
+        lv.put("joint", JigsawBlockEntity.Joint.CODEC, JigsawBlockEntity.Joint.ROLLABLE);
         return lv;
     }
 

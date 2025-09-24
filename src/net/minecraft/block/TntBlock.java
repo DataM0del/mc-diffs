@@ -23,10 +23,12 @@ import net.minecraft.stat.Stats;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
+import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.event.GameEvent;
@@ -52,23 +54,21 @@ extends Block {
         if (oldState.isOf(state.getBlock())) {
             return;
         }
-        if (world.isReceivingRedstonePower(pos)) {
-            TntBlock.primeTnt(world, pos);
+        if (world.isReceivingRedstonePower(pos) && TntBlock.primeTnt(world, pos)) {
             world.removeBlock(pos, false);
         }
     }
 
     @Override
     protected void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, @Nullable WireOrientation wireOrientation, boolean notify) {
-        if (world.isReceivingRedstonePower(pos)) {
-            TntBlock.primeTnt(world, pos);
+        if (world.isReceivingRedstonePower(pos) && TntBlock.primeTnt(world, pos)) {
             world.removeBlock(pos, false);
         }
     }
 
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        if (!world.isClient() && !player.isCreative() && state.get(UNSTABLE).booleanValue()) {
+        if (!world.isClient() && !player.getAbilities().creativeMode && state.get(UNSTABLE).booleanValue()) {
             TntBlock.primeTnt(world, pos);
         }
         return super.onBreak(world, pos, state, player);
@@ -76,40 +76,50 @@ extends Block {
 
     @Override
     public void onDestroyedByExplosion(ServerWorld world, BlockPos pos, Explosion explosion) {
+        if (!world.getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
+            return;
+        }
         TntEntity lv = new TntEntity(world, (double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5, explosion.getCausingEntity());
         int i = lv.getFuse();
         lv.setFuse((short)(world.random.nextInt(i / 4) + i / 8));
         world.spawnEntity(lv);
     }
 
-    public static void primeTnt(World world, BlockPos pos) {
-        TntBlock.primeTnt(world, pos, null);
+    public static boolean primeTnt(World world, BlockPos pos) {
+        return TntBlock.primeTnt(world, pos, null);
     }
 
-    private static void primeTnt(World world, BlockPos pos, @Nullable LivingEntity igniter) {
-        if (world.isClient) {
-            return;
+    private static boolean primeTnt(World world, BlockPos pos, @Nullable LivingEntity igniter) {
+        ServerWorld lv;
+        if (!(world instanceof ServerWorld) || !(lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
+            return false;
         }
-        TntEntity lv = new TntEntity(world, (double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5, igniter);
-        world.spawnEntity(lv);
-        world.playSound(null, lv.getX(), lv.getY(), lv.getZ(), SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.BLOCKS, 1.0f, 1.0f);
+        TntEntity lv2 = new TntEntity(world, (double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5, igniter);
+        world.spawnEntity(lv2);
+        world.playSound(null, lv2.getX(), lv2.getY(), lv2.getZ(), SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.BLOCKS, 1.0f, 1.0f);
         world.emitGameEvent((Entity)igniter, GameEvent.PRIME_FUSE, pos);
+        return true;
     }
 
     @Override
     protected ActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
+        ServerWorld lv2;
         if (!stack.isOf(Items.FLINT_AND_STEEL) && !stack.isOf(Items.FIRE_CHARGE)) {
             return super.onUseWithItem(stack, state, world, pos, player, hand, hit);
         }
-        TntBlock.primeTnt(world, pos, player);
-        world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL_AND_REDRAW);
-        Item lv = stack.getItem();
-        if (stack.isOf(Items.FLINT_AND_STEEL)) {
-            stack.damage(1, player, LivingEntity.getSlotForHand(hand));
-        } else {
-            stack.decrementUnlessCreative(1, player);
+        if (TntBlock.primeTnt(world, pos, player)) {
+            world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL_AND_REDRAW);
+            Item lv = stack.getItem();
+            if (stack.isOf(Items.FLINT_AND_STEEL)) {
+                stack.damage(1, player, LivingEntity.getSlotForHand(hand));
+            } else {
+                stack.decrementUnlessCreative(1, player);
+            }
+            player.incrementStat(Stats.USED.getOrCreateStat(lv));
+        } else if (world instanceof ServerWorld && !(lv2 = (ServerWorld)world).getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
+            player.sendMessage(Text.translatable("block.minecraft.tnt.disabled"), true);
+            return ActionResult.PASS;
         }
-        player.incrementStat(Stats.USED.getOrCreateStat(lv));
         return ActionResult.SUCCESS;
     }
 
@@ -119,8 +129,7 @@ extends Block {
             ServerWorld lv = (ServerWorld)world;
             BlockPos lv2 = hit.getBlockPos();
             Entity lv3 = projectile.getOwner();
-            if (projectile.isOnFire() && projectile.canModifyAt(lv, lv2)) {
-                TntBlock.primeTnt(world, lv2, lv3 instanceof LivingEntity ? (LivingEntity)lv3 : null);
+            if (projectile.isOnFire() && projectile.canModifyAt(lv, lv2) && TntBlock.primeTnt(world, lv2, lv3 instanceof LivingEntity ? (LivingEntity)lv3 : null)) {
                 world.removeBlock(lv2, false);
             }
         }

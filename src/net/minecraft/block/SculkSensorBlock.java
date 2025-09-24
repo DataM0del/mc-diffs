@@ -57,7 +57,7 @@ implements Waterloggable {
     public static final EnumProperty<SculkSensorPhase> SCULK_SENSOR_PHASE = Properties.SCULK_SENSOR_PHASE;
     public static final IntProperty POWER = Properties.POWER;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    protected static final VoxelShape OUTLINE_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
+    private static final VoxelShape OUTLINE_SHAPE = Block.createColumnShape(16.0, 0.0, 8.0);
     private static final float[] RESONATION_NOTE_PITCHES = Util.make(new float[16], frequency -> {
         int[] is = new int[]{0, 0, 2, 4, 6, 7, 9, 10, 12, 14, 15, 18, 19, 21, 22, 24};
         for (int i = 0; i < 16; ++i) {
@@ -130,11 +130,7 @@ implements Waterloggable {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
         if (SculkSensorBlock.getPhase(state) == SculkSensorPhase.ACTIVE) {
             SculkSensorBlock.updateNeighbors(world, pos, state);
         }
@@ -150,8 +146,8 @@ implements Waterloggable {
 
     private static void updateNeighbors(World world, BlockPos pos, BlockState state) {
         Block lv = state.getBlock();
-        world.updateNeighborsAlways(pos, lv);
-        world.updateNeighborsAlways(pos.down(), lv);
+        world.updateNeighbors(pos, lv);
+        world.updateNeighbors(pos.down(), lv);
     }
 
     @Override
@@ -246,7 +242,7 @@ implements Waterloggable {
         double e = (double)pos.getY() + 0.25;
         double f = (double)pos.getZ() + 0.5 + (lv.getOffsetZ() == 0 ? 0.5 - random.nextDouble() : (double)lv.getOffsetZ() * 0.6);
         double g = (double)random.nextFloat() * 0.04;
-        world.addParticle(DustColorTransitionParticleEffect.DEFAULT, d, e, f, 0.0, g, 0.0);
+        world.addParticleClient(DustColorTransitionParticleEffect.DEFAULT, d, e, f, 0.0, g, 0.0);
     }
 
     @Override

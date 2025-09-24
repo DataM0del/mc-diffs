@@ -37,7 +37,7 @@ public enum ChatVisibility implements TranslatableOption
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(ChatVisibility::getId, ChatVisibility.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(ChatVisibility::getId, ChatVisibility.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

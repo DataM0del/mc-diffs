@@ -96,14 +96,14 @@ public class FireworksSparkParticle {
         }
 
         @Override
-        public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-            this.setAlpha(0.6f - ((float)this.age + tickDelta - 1.0f) * 0.25f * 0.5f);
-            super.render(vertexConsumer, camera, tickDelta);
+        public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+            this.setAlpha(0.6f - ((float)this.age + tickProgress - 1.0f) * 0.25f * 0.5f);
+            super.render(vertexConsumer, camera, tickProgress);
         }
 
         @Override
-        public float getSize(float tickDelta) {
-            return 7.1f * MathHelper.sin(((float)this.age + tickDelta - 1.0f) * 0.25f * (float)Math.PI);
+        public float getSize(float tickProgress) {
+            return 7.1f * MathHelper.sin(((float)this.age + tickProgress - 1.0f) * 0.25f * (float)Math.PI);
         }
     }
 
@@ -138,9 +138,9 @@ public class FireworksSparkParticle {
         }
 
         @Override
-        public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+        public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
             if (!this.flicker || this.age < this.maxAge / 3 || (this.age + this.maxAge) / 3 % 2 == 0) {
-                super.render(vertexConsumer, camera, tickDelta);
+                super.render(vertexConsumer, camera, tickProgress);
             }
         }
 
@@ -209,7 +209,7 @@ public class FireworksSparkParticle {
                     }
                 }
                 SoundEvent lv2 = bl2 ? (bl ? SoundEvents.ENTITY_FIREWORK_ROCKET_LARGE_BLAST_FAR : SoundEvents.ENTITY_FIREWORK_ROCKET_LARGE_BLAST) : (bl ? SoundEvents.ENTITY_FIREWORK_ROCKET_BLAST_FAR : SoundEvents.ENTITY_FIREWORK_ROCKET_BLAST);
-                this.world.playSound(this.x, this.y, this.z, lv2, SoundCategory.AMBIENT, 20.0f, 0.95f + this.random.nextFloat() * 0.1f, true);
+                this.world.playSoundClient(this.x, this.y, this.z, lv2, SoundCategory.AMBIENT, 20.0f, 0.95f + this.random.nextFloat() * 0.1f, true);
             }
             if (this.age % 2 == 0 && this.age / 2 < this.explosions.size()) {
                 int i = this.age / 2;
@@ -251,7 +251,7 @@ public class FireworksSparkParticle {
                 if (this.flicker) {
                     bl = this.isFar();
                     SoundEvent lv5 = bl ? SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE_FAR : SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE;
-                    this.world.playSound(this.x, this.y, this.z, lv5, SoundCategory.AMBIENT, 20.0f, 0.9f + this.random.nextFloat() * 0.15f, true);
+                    this.world.playSoundClient(this.x, this.y, this.z, lv5, SoundCategory.AMBIENT, 20.0f, 0.9f + this.random.nextFloat() * 0.15f, true);
                 }
                 this.markDead();
             }

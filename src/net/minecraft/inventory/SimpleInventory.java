@@ -208,9 +208,7 @@ RecipeInputProvider {
 
     public void readNbtList(NbtList list, RegistryWrapper.WrapperLookup registries) {
         this.clear();
-        for (int i = 0; i < list.size(); ++i) {
-            ItemStack.fromNbt(registries, list.getCompound(i)).ifPresent(this::addStack);
-        }
+        list.streamCompounds().flatMap(nbt -> ItemStack.fromNbt(registries, nbt).stream()).forEach(this::addStack);
     }
 
     public NbtList toNbtList(RegistryWrapper.WrapperLookup registries) {

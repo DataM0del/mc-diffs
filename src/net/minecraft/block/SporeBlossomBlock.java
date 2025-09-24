@@ -23,7 +23,7 @@ import net.minecraft.world.tick.ScheduledTickView;
 public class SporeBlossomBlock
 extends Block {
     public static final MapCodec<SporeBlossomBlock> CODEC = SporeBlossomBlock.createCodec(SporeBlossomBlock::new);
-    private static final VoxelShape SHAPE = Block.createCuboidShape(2.0, 13.0, 2.0, 14.0, 16.0, 14.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(12.0, 13.0, 16.0);
     private static final int field_31252 = 14;
     private static final int field_31253 = 10;
     private static final int field_31254 = 10;
@@ -57,13 +57,13 @@ extends Block {
         double d = (double)i + random.nextDouble();
         double e = (double)j + 0.7;
         double f = (double)k + random.nextDouble();
-        world.addParticle(ParticleTypes.FALLING_SPORE_BLOSSOM, d, e, f, 0.0, 0.0, 0.0);
+        world.addParticleClient(ParticleTypes.FALLING_SPORE_BLOSSOM, d, e, f, 0.0, 0.0, 0.0);
         BlockPos.Mutable lv = new BlockPos.Mutable();
         for (int l = 0; l < 14; ++l) {
             lv.set(i + MathHelper.nextInt(random, -10, 10), j - random.nextInt(10), k + MathHelper.nextInt(random, -10, 10));
             BlockState lv2 = world.getBlockState(lv);
             if (lv2.isFullCube(world, lv)) continue;
-            world.addParticle(ParticleTypes.SPORE_BLOSSOM_AIR, (double)lv.getX() + random.nextDouble(), (double)lv.getY() + random.nextDouble(), (double)lv.getZ() + random.nextDouble(), 0.0, 0.0, 0.0);
+            world.addParticleClient(ParticleTypes.SPORE_BLOSSOM_AIR, (double)lv.getX() + random.nextDouble(), (double)lv.getY() + random.nextDouble(), (double)lv.getZ() + random.nextDouble(), 0.0, 0.0, 0.0);
         }
     }
 

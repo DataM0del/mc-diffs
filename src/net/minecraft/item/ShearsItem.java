@@ -9,7 +9,9 @@ import net.minecraft.block.AbstractPlantStemBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ToolComponent;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -36,15 +38,19 @@ extends Item {
 
     public static ToolComponent createToolComponent() {
         RegistryEntryLookup<Block> lv = Registries.createEntryLookup(Registries.BLOCK);
-        return new ToolComponent(List.of(ToolComponent.Rule.ofAlwaysDropping(RegistryEntryList.of(Blocks.COBWEB.getRegistryEntry()), 15.0f), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.LEAVES), 15.0f), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.WOOL), 5.0f), ToolComponent.Rule.of(RegistryEntryList.of(Blocks.VINE.getRegistryEntry(), Blocks.GLOW_LICHEN.getRegistryEntry()), 2.0f)), 1.0f, 1);
+        return new ToolComponent(List.of(ToolComponent.Rule.ofAlwaysDropping(RegistryEntryList.of(Blocks.COBWEB.getRegistryEntry()), 15.0f), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.LEAVES), 15.0f), ToolComponent.Rule.of(lv.getOrThrow(BlockTags.WOOL), 5.0f), ToolComponent.Rule.of(RegistryEntryList.of(Blocks.VINE.getRegistryEntry(), Blocks.GLOW_LICHEN.getRegistryEntry()), 2.0f)), 1.0f, 1, true);
     }
 
     @Override
     public boolean postMine(ItemStack stack, World world, BlockState state, BlockPos pos, LivingEntity miner) {
-        if (!world.isClient && !state.isIn(BlockTags.FIRE)) {
-            stack.damage(1, miner, EquipmentSlot.MAINHAND);
+        ToolComponent lv = stack.get(DataComponentTypes.TOOL);
+        if (lv == null) {
+            return false;
         }
-        return state.isIn(BlockTags.LEAVES) || state.isOf(Blocks.COBWEB) || state.isOf(Blocks.SHORT_GRASS) || state.isOf(Blocks.FERN) || state.isOf(Blocks.DEAD_BUSH) || state.isOf(Blocks.HANGING_ROOTS) || state.isOf(Blocks.VINE) || state.isOf(Blocks.TRIPWIRE) || state.isIn(BlockTags.WOOL);
+        if (!world.isClient() && !state.isIn(BlockTags.FIRE) && lv.damagePerBlock() > 0) {
+            stack.damage(lv.damagePerBlock(), miner, EquipmentSlot.MAINHAND);
+        }
+        return true;
     }
 
     @Override
@@ -60,7 +66,7 @@ extends Item {
             if (lv6 instanceof ServerPlayerEntity) {
                 Criteria.ITEM_USED_ON_BLOCK.trigger((ServerPlayerEntity)lv6, lv2, lv7);
             }
-            lv.playSound(lv6, lv2, SoundEvents.BLOCK_GROWING_PLANT_CROP, SoundCategory.BLOCKS, 1.0f, 1.0f);
+            lv.playSound((Entity)lv6, lv2, SoundEvents.BLOCK_GROWING_PLANT_CROP, SoundCategory.BLOCKS, 1.0f, 1.0f);
             BlockState lv8 = lv5.withMaxAge(lv3);
             lv.setBlockState(lv2, lv8);
             lv.emitGameEvent(GameEvent.BLOCK_CHANGE, lv2, GameEvent.Emitter.of(context.getPlayer(), lv8));

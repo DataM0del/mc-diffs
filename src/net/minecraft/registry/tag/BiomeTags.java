@@ -71,6 +71,8 @@ public class BiomeTags {
     public static final TagKey<Biome> WITHOUT_WANDERING_TRADER_SPAWNS = BiomeTags.of("without_wandering_trader_spawns");
     public static final TagKey<Biome> SPAWNS_COLD_VARIANT_FROGS = BiomeTags.of("spawns_cold_variant_frogs");
     public static final TagKey<Biome> SPAWNS_WARM_VARIANT_FROGS = BiomeTags.of("spawns_warm_variant_frogs");
+    public static final TagKey<Biome> SPAWNS_COLD_VARIANT_FARM_ANIMALS = BiomeTags.of("spawns_cold_variant_farm_animals");
+    public static final TagKey<Biome> SPAWNS_WARM_VARIANT_FARM_ANIMALS = BiomeTags.of("spawns_warm_variant_farm_animals");
     public static final TagKey<Biome> SPAWNS_GOLD_RABBITS = BiomeTags.of("spawns_gold_rabbits");
     public static final TagKey<Biome> SPAWNS_WHITE_RABBITS = BiomeTags.of("spawns_white_rabbits");
     public static final TagKey<Biome> REDUCE_WATER_AMBIENT_SPAWNS = BiomeTags.of("reduce_water_ambient_spawns");

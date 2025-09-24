@@ -34,10 +34,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.potion.Potions;
-import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -56,10 +53,10 @@ import org.jetbrains.annotations.Nullable;
 public class WanderingTraderEntity
 extends MerchantEntity
 implements ConsumableComponent.ConsumableSoundProvider {
-    private static final int field_30629 = 5;
+    private static final int DEFAULT_DESPAWN_DELAY = 0;
     @Nullable
     private BlockPos wanderTarget;
-    private int despawnDelay;
+    private int despawnDelay = 0;
 
     public WanderingTraderEntity(EntityType<? extends WanderingTraderEntity> arg, World arg2) {
         super((EntityType<? extends MerchantEntity>)arg, arg2);
@@ -119,28 +116,8 @@ implements ConsumableComponent.ConsumableSoundProvider {
 
     @Override
     protected void fillRecipes() {
-        if (this.getWorld().getEnabledFeatures().contains(FeatureFlags.TRADE_REBALANCE)) {
-            this.fillRebalancedRecipes();
-            return;
-        }
-        TradeOffers.Factory[] lvs = (TradeOffers.Factory[])TradeOffers.WANDERING_TRADER_TRADES.get(1);
-        TradeOffers.Factory[] lvs2 = (TradeOffers.Factory[])TradeOffers.WANDERING_TRADER_TRADES.get(2);
-        if (lvs == null || lvs2 == null) {
-            return;
-        }
         TradeOfferList lv = this.getOffers();
-        this.fillRecipesFromPool(lv, lvs, 5);
-        int i = this.random.nextInt(lvs2.length);
-        TradeOffers.Factory lv2 = lvs2[i];
-        TradeOffer lv3 = lv2.create(this, this.random);
-        if (lv3 != null) {
-            lv.add(lv3);
-        }
-    }
-
-    private void fillRebalancedRecipes() {
-        TradeOfferList lv = this.getOffers();
-        for (Pair<TradeOffers.Factory[], Integer> pair : TradeOffers.REBALANCED_WANDERING_TRADER_TRADES) {
+        for (Pair<TradeOffers.Factory[], Integer> pair : TradeOffers.WANDERING_TRADER_TRADES) {
             TradeOffers.Factory[] lvs = pair.getLeft();
             this.fillRecipesFromPool(lv, lvs, pair.getRight());
         }
@@ -150,20 +127,14 @@ implements ConsumableComponent.ConsumableSoundProvider {
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         nbt.putInt("DespawnDelay", this.despawnDelay);
-        if (this.wanderTarget != null) {
-            nbt.put("wander_target", NbtHelper.fromBlockPos(this.wanderTarget));
-        }
+        nbt.putNullable("wander_target", BlockPos.CODEC, this.wanderTarget);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("DespawnDelay", NbtElement.NUMBER_TYPE)) {
-            this.despawnDelay = nbt.getInt("DespawnDelay");
-        }
-        NbtHelper.toBlockPos(nbt, "wander_target").ifPresent(wanderTarget -> {
-            this.wanderTarget = wanderTarget;
-        });
+        this.despawnDelay = nbt.getInt("DespawnDelay", 0);
+        this.wanderTarget = nbt.get("wander_target", BlockPos.CODEC).orElse(null);
         this.setBreedingAge(Math.max(0, this.getBreedingAge()));
     }
 

@@ -7,7 +7,7 @@
  */
 package net.minecraft.client.data;
 
-import com.google.gson.JsonElement;
+import com.google.common.collect.Maps;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -21,8 +21,8 @@ import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
+import net.minecraft.client.data.BlockModelDefinitionCreator;
 import net.minecraft.client.data.BlockStateModelGenerator;
-import net.minecraft.client.data.BlockStateSupplier;
 import net.minecraft.client.data.ItemModelGenerator;
 import net.minecraft.client.data.ItemModelOutput;
 import net.minecraft.client.data.ItemModels;
@@ -30,6 +30,7 @@ import net.minecraft.client.data.ModelIds;
 import net.minecraft.client.data.ModelSupplier;
 import net.minecraft.client.item.ItemAsset;
 import net.minecraft.client.render.item.model.ItemModel;
+import net.minecraft.client.render.model.json.BlockModelDefinition;
 import net.minecraft.data.DataOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.DataWriter;
@@ -62,10 +63,6 @@ implements DataProvider {
         lv2.validate();
         lv.resolveAndValidate();
         return CompletableFuture.allOf(lv2.writeAllToPath(writer, this.blockstatesPathResolver), lv3.writeAllToPath(writer, this.modelsPathResolver), lv.writeAllToPath(writer, this.itemsPathResolver));
-    }
-
-    static <T> CompletableFuture<?> writeAllToPath(DataWriter writer, Function<T, Path> pathResolver, Map<T, ? extends Supplier<JsonElement>> idsToValues) {
-        return DataProvider.writeAllToPath(writer, Supplier::get, pathResolver, idsToValues);
     }
 
     @Override
@@ -130,16 +127,16 @@ implements DataProvider {
 
     @Environment(value=EnvType.CLIENT)
     static class BlockStateSuppliers
-    implements Consumer<BlockStateSupplier> {
-        private final Map<Block, BlockStateSupplier> blockStateSuppliers = new HashMap<Block, BlockStateSupplier>();
+    implements Consumer<BlockModelDefinitionCreator> {
+        private final Map<Block, BlockModelDefinitionCreator> blockStateSuppliers = new HashMap<Block, BlockModelDefinitionCreator>();
 
         BlockStateSuppliers() {
         }
 
         @Override
-        public void accept(BlockStateSupplier arg) {
+        public void accept(BlockModelDefinitionCreator arg) {
             Block lv = arg.getBlock();
-            BlockStateSupplier lv2 = this.blockStateSuppliers.put(lv, arg);
+            BlockModelDefinitionCreator lv2 = this.blockStateSuppliers.put(lv, arg);
             if (lv2 != null) {
                 throw new IllegalStateException("Duplicate blockstate definition for " + String.valueOf(lv));
             }
@@ -153,13 +150,15 @@ implements DataProvider {
             }
         }
 
-        public CompletableFuture<?> writeAllToPath(DataWriter writer, DataOutput.PathResolver pathResolver) {
-            return ModelProvider.writeAllToPath(writer, block -> pathResolver.resolveJson(block.getRegistryEntry().registryKey().getValue()), this.blockStateSuppliers);
+        public CompletableFuture<?> writeAllToPath(DataWriter arg, DataOutput.PathResolver pathResolver) {
+            Map map = Maps.transformValues(this.blockStateSuppliers, BlockModelDefinitionCreator::createBlockModelDefinition);
+            Function<Block, Path> function = block -> pathResolver.resolveJson(block.getRegistryEntry().registryKey().getValue());
+            return DataProvider.writeAllToPath(arg, BlockModelDefinition.CODEC, function, map);
         }
 
         @Override
         public /* synthetic */ void accept(Object blockStateSupplier) {
-            this.accept((BlockStateSupplier)blockStateSupplier);
+            this.accept((BlockModelDefinitionCreator)blockStateSupplier);
         }
     }
 
@@ -180,7 +179,7 @@ implements DataProvider {
         }
 
         public CompletableFuture<?> writeAllToPath(DataWriter writer, DataOutput.PathResolver pathResolver) {
-            return ModelProvider.writeAllToPath(writer, pathResolver::resolveJson, this.modelSuppliers);
+            return DataProvider.writeAllToPath(writer, Supplier::get, pathResolver::resolveJson, this.modelSuppliers);
         }
 
         @Override

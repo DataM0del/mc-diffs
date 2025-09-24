@@ -146,12 +146,12 @@ extends ElementListWidget<WidgetEntry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             int p = 0;
             int q = this.screen.width / 2 - 155;
             for (ClickableWidget lv : this.widgets) {
                 lv.setPosition(q + p, y);
-                lv.render(context, mouseX, mouseY, tickDelta);
+                lv.render(context, mouseX, mouseY, tickProgress);
                 p += 160;
             }
         }

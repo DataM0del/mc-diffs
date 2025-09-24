@@ -8,7 +8,11 @@
 package net.minecraft.client.font;
 
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.TextureFormat;
 import java.nio.file.Path;
+import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.BakedGlyph;
@@ -16,7 +20,6 @@ import net.minecraft.client.font.RenderableGlyph;
 import net.minecraft.client.font.TextRenderLayerSet;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.DynamicTexture;
-import net.minecraft.client.texture.NativeImage;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,17 +32,12 @@ implements DynamicTexture {
     private final boolean hasColor;
     private final Slot rootSlot;
 
-    public GlyphAtlasTexture(TextRenderLayerSet textRenderLayers, boolean hasColor) {
+    public GlyphAtlasTexture(Supplier<String> nameSupplier, TextRenderLayerSet textRenderLayers, boolean hasColor) {
         this.hasColor = hasColor;
         this.rootSlot = new Slot(0, 0, 256, 256);
-        TextureUtil.prepareImage(hasColor ? NativeImage.InternalFormat.RGBA : NativeImage.InternalFormat.RED, this.getGlId(), 256, 256);
-        this.setFilter(false, false);
+        this.glTexture = RenderSystem.getDevice().createTexture(nameSupplier, hasColor ? TextureFormat.RGBA8 : TextureFormat.RED8, 256, 256, 1);
+        this.glTexture.setTextureFilter(FilterMode.NEAREST, false);
         this.textRenderLayers = textRenderLayers;
-    }
-
-    @Override
-    public void close() {
-        this.clearGlId();
     }
 
     @Nullable
@@ -48,9 +46,8 @@ implements DynamicTexture {
             return null;
         }
         Slot lv = this.rootSlot.findSlotFor(glyph);
-        if (lv != null) {
-            this.bindTexture();
-            glyph.upload(lv.x, lv.y);
+        if (lv != null && this.glTexture != null) {
+            glyph.upload(lv.x, lv.y, this.glTexture);
             float f = 256.0f;
             float g = 256.0f;
             float h = 0.01f;
@@ -61,8 +58,11 @@ implements DynamicTexture {
 
     @Override
     public void save(Identifier id, Path path) {
+        if (this.glTexture == null) {
+            return;
+        }
         String string = id.toUnderscoreSeparatedString();
-        TextureUtil.writeAsPNG(path, string, this.getGlId(), 0, 256, 256, color -> (color & 0xFF000000) == 0 ? -16777216 : color);
+        TextureUtil.writeAsPNG(path, string, this.glTexture, 0, color -> (color & 0xFF000000) == 0 ? -16777216 : color);
     }
 
     @Environment(value=EnvType.CLIENT)

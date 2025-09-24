@@ -55,7 +55,6 @@ public class ClientAdvancementManager {
         for (Map.Entry<Identifier, AdvancementProgress> entry : packet.getAdvancementsToProgress().entrySet()) {
             PlacedAdvancement lv = this.manager.get(entry.getKey());
             if (lv != null) {
-                Optional<AdvancementDisplay> optional;
                 AdvancementProgress lv2 = entry.getValue();
                 lv2.init(lv.getAdvancement().requirements());
                 this.advancementProgresses.put(lv.getAdvancementEntry(), lv2);
@@ -66,7 +65,8 @@ public class ClientAdvancementManager {
                 if (this.client.world != null) {
                     this.worldSession.onAdvancementMade(this.client.world, lv.getAdvancementEntry());
                 }
-                if (!(optional = lv.getAdvancement().display()).isPresent() || !optional.get().shouldShowToast()) continue;
+                Optional<AdvancementDisplay> optional = lv.getAdvancement().display();
+                if (!packet.shouldShowToast() || !optional.isPresent() || !optional.get().shouldShowToast()) continue;
                 this.client.getToastManager().add(new AdvancementToast(lv.getAdvancementEntry()));
                 continue;
             }

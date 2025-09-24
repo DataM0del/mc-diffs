@@ -20,9 +20,10 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.navigation.GuiNavigationType;
 import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.GameModeSelectionScreen;
+import net.minecraft.client.gui.screen.GameModeSwitcherScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.KeybindsScreen;
+import net.minecraft.client.gui.screen.option.VideoOptionsScreen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -185,7 +186,7 @@ public class Keyboard {
                 } else if (!this.client.player.isSpectator()) {
                     this.client.player.networkHandler.sendCommand("gamemode spectator");
                 } else {
-                    this.client.player.networkHandler.sendCommand("gamemode " + MoreObjects.firstNonNull(this.client.interactionManager.getPreviousGameMode(), GameMode.CREATIVE).getName());
+                    this.client.player.networkHandler.sendCommand("gamemode " + MoreObjects.firstNonNull(this.client.interactionManager.getPreviousGameMode(), GameMode.CREATIVE).getId());
                 }
                 return true;
             }
@@ -193,7 +194,7 @@ public class Keyboard {
                 if (!this.client.player.hasPermissionLevel(2)) {
                     this.debugLog("debug.gamemodes.error", new Object[0]);
                 } else {
-                    this.client.setScreen(new GameModeSelectionScreen());
+                    this.client.setScreen(new GameModeSwitcherScreen());
                 }
                 return true;
             }
@@ -227,7 +228,7 @@ public class Keyboard {
                 Path path = this.client.runDirectory.toPath().toAbsolutePath();
                 Path path2 = TextureUtil.getDebugTexturePath(path);
                 this.client.getTextureManager().dumpDynamicTextures(path2);
-                MutableText lv2 = Text.literal(path.relativize(path2).toString()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, path2.toFile().toString())));
+                MutableText lv2 = Text.literal(path.relativize(path2).toString()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent.OpenFile(path2)));
                 this.debugLog("debug.dump_dynamic_textures", lv2);
                 return true;
             }
@@ -345,7 +346,7 @@ public class Keyboard {
     }
 
     public void onKey(long window, int key, int scancode, int action, int modifiers) {
-        GameMenuScreen lv5;
+        GameMenuScreen lv6;
         Screen screen;
         boolean bl4;
         Screen lv;
@@ -381,7 +382,14 @@ public class Keyboard {
         if (!(action != 1 || this.client.currentScreen instanceof KeybindsScreen && ((KeybindsScreen)lv).lastKeyCodeUpdateTime > Util.getMeasuringTimeMs() - 20L)) {
             if (this.client.options.fullscreenKey.matchesKey(key, scancode)) {
                 this.client.getWindow().toggleFullscreen();
-                this.client.options.getFullscreen().setValue(this.client.getWindow().isFullscreen());
+                boolean bl2 = this.client.getWindow().isFullscreen();
+                this.client.options.getFullscreen().setValue(bl2);
+                this.client.options.write();
+                Screen screen2 = this.client.currentScreen;
+                if (screen2 instanceof VideoOptionsScreen) {
+                    VideoOptionsScreen lv2 = (VideoOptionsScreen)screen2;
+                    lv2.updateFullscreenButtonValue(bl2);
+                }
                 return;
             }
             if (this.client.options.screenshotKey.matchesKey(key, scancode)) {
@@ -418,20 +426,20 @@ public class Keyboard {
                     return;
                 }
             } catch (Throwable throwable) {
-                CrashReport lv2 = CrashReport.create(throwable, "keyPressed event handler");
-                lv.addCrashReportSection(lv2);
-                CrashReportSection lv3 = lv2.addElement("Key");
-                lv3.add("Key", key);
-                lv3.add("Scancode", scancode);
-                lv3.add("Mods", modifiers);
-                throw new CrashException(lv2);
+                CrashReport lv3 = CrashReport.create(throwable, "keyPressed event handler");
+                lv.addCrashReportSection(lv3);
+                CrashReportSection lv4 = lv3.addElement("Key");
+                lv4.add("Key", key);
+                lv4.add("Scancode", scancode);
+                lv4.add("Mods", modifiers);
+                throw new CrashException(lv3);
             }
         }
-        InputUtil.Key lv4 = InputUtil.fromKeyCode(key, scancode);
+        InputUtil.Key lv5 = InputUtil.fromKeyCode(key, scancode);
         boolean bl3 = this.client.currentScreen == null;
-        boolean bl5 = bl4 = bl3 || (screen = this.client.currentScreen) instanceof GameMenuScreen && !(lv5 = (GameMenuScreen)screen).shouldShowMenu();
+        boolean bl5 = bl4 = bl3 || (screen = this.client.currentScreen) instanceof GameMenuScreen && !(lv6 = (GameMenuScreen)screen).shouldShowMenu();
         if (action == 0) {
-            KeyBinding.setKeyPressed(lv4, false);
+            KeyBinding.setKeyPressed(lv5, false);
             if (bl4 && key == GLFW.GLFW_KEY_F3) {
                 if (this.switchF3State) {
                     this.switchF3State = false;
@@ -460,10 +468,10 @@ public class Keyboard {
         }
         if (bl3) {
             if (bl52) {
-                KeyBinding.setKeyPressed(lv4, false);
+                KeyBinding.setKeyPressed(lv5, false);
             } else {
-                KeyBinding.setKeyPressed(lv4, true);
-                KeyBinding.onKeyPressed(lv4);
+                KeyBinding.setKeyPressed(lv5, true);
+                KeyBinding.onKeyPressed(lv5);
             }
         }
     }

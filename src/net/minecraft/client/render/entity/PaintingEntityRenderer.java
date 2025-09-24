@@ -63,7 +63,7 @@ extends EntityRenderer<PaintingEntity, PaintingEntityRenderState> {
     public void updateRenderState(PaintingEntity arg, PaintingEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
         Direction lv = arg.getHorizontalFacing();
-        PaintingVariant lv2 = (PaintingVariant)arg.getVariant().value();
+        PaintingVariant lv2 = arg.getVariant().value();
         arg2.facing = lv;
         arg2.variant = lv2;
         int i = lv2.width();

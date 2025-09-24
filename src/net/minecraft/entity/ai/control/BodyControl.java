@@ -63,8 +63,8 @@ implements Control {
 
     private boolean isMoving() {
         double e;
-        double d = this.entity.getX() - this.entity.prevX;
-        return d * d + (e = this.entity.getZ() - this.entity.prevZ) * e > 2.500000277905201E-7;
+        double d = this.entity.getX() - this.entity.lastX;
+        return d * d + (e = this.entity.getZ() - this.entity.lastZ) * e > 2.500000277905201E-7;
     }
 }
 

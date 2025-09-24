@@ -17,33 +17,40 @@ import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.render.item.model.ItemModel;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.render.item.model.special.SpecialModelTypes;
-import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BakedSimpleModel;
+import net.minecraft.client.render.model.Baker;
+import net.minecraft.client.render.model.ModelSettings;
+import net.minecraft.client.render.model.ModelTextures;
 import net.minecraft.client.render.model.ResolvableModel;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class SpecialItemModel<T>
 implements ItemModel {
+    private static final Vector3f[] EMPTY = new Vector3f[]{new Vector3f(0.0f, 0.0f, 0.0f), new Vector3f(0.0f, 0.0f, 1.0f), new Vector3f(0.0f, 1.0f, 1.0f), new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(1.0f, 1.0f, 0.0f), new Vector3f(1.0f, 1.0f, 1.0f), new Vector3f(1.0f, 0.0f, 1.0f), new Vector3f(1.0f, 0.0f, 0.0f)};
     private final SpecialModelRenderer<T> specialModelType;
-    private final BakedModel base;
+    private final ModelSettings settings;
 
-    public SpecialItemModel(SpecialModelRenderer<T> specialModelType, BakedModel base) {
+    public SpecialItemModel(SpecialModelRenderer<T> specialModelType, ModelSettings settings) {
         this.specialModelType = specialModelType;
-        this.base = base;
+        this.settings = settings;
     }
 
     @Override
-    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ModelTransformationMode transformationMode, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
         ItemRenderState.LayerRenderState lv = state.newLayer();
         if (stack.hasGlint()) {
             lv.setGlint(ItemRenderState.Glint.STANDARD);
         }
-        lv.setSpecialModel(this.specialModelType, this.specialModelType.getData(stack), this.base);
+        lv.setVector(() -> EMPTY);
+        lv.setSpecialModel(this.specialModelType, this.specialModelType.getData(stack));
+        this.settings.addSettings(lv, displayContext);
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -53,17 +60,24 @@ implements ItemModel {
 
         @Override
         public void resolve(ResolvableModel.Resolver resolver) {
-            resolver.resolve(this.base);
+            resolver.markDependency(this.base);
         }
 
         @Override
         public ItemModel bake(ItemModel.BakeContext context) {
-            BakedModel lv = context.bake(this.base);
-            SpecialModelRenderer<?> lv2 = this.specialModel.bake(context.entityModelSet());
-            if (lv2 == null) {
+            SpecialModelRenderer<?> lv = this.specialModel.bake(context.entityModelSet());
+            if (lv == null) {
                 return context.missingItemModel();
             }
-            return new SpecialItemModel(lv2, lv);
+            ModelSettings lv2 = this.getSettings(context);
+            return new SpecialItemModel(lv, lv2);
+        }
+
+        private ModelSettings getSettings(ItemModel.BakeContext context) {
+            Baker lv = context.blockModelBaker();
+            BakedSimpleModel lv2 = lv.getModel(this.base);
+            ModelTextures lv3 = lv2.getTextures();
+            return ModelSettings.resolveSettings(lv, lv2, lv3);
         }
 
         public MapCodec<Unbaked> getCodec() {

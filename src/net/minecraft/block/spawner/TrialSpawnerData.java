@@ -34,16 +34,12 @@ import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
-import net.minecraft.util.collection.DataPool;
-import net.minecraft.util.collection.Weighted;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
@@ -56,7 +52,7 @@ public class TrialSpawnerData {
     private static final String NEXT_MOB_SPAWNS_AT_KEY = "next_mob_spawns_at";
     private static final int field_50190 = 20;
     private static final int field_50191 = 18000;
-    public static MapCodec<TrialSpawnerData> codec = RecordCodecBuilder.mapCodec(instance -> instance.group(Uuids.SET_CODEC.lenientOptionalFieldOf("registered_players", Sets.newHashSet()).forGetter(data -> data.players), Uuids.SET_CODEC.lenientOptionalFieldOf("current_mobs", Sets.newHashSet()).forGetter(data -> data.spawnedMobsAlive), Codec.LONG.lenientOptionalFieldOf("cooldown_ends_at", 0L).forGetter(data -> data.cooldownEnd), Codec.LONG.lenientOptionalFieldOf(NEXT_MOB_SPAWNS_AT_KEY, 0L).forGetter(data -> data.nextMobSpawnsAt), Codec.intRange(0, Integer.MAX_VALUE).lenientOptionalFieldOf("total_mobs_spawned", 0).forGetter(data -> data.totalSpawnedMobs), MobSpawnerEntry.CODEC.lenientOptionalFieldOf(SPAWN_DATA_KEY).forGetter(data -> data.spawnData), RegistryKey.createCodec(RegistryKeys.LOOT_TABLE).lenientOptionalFieldOf("ejecting_loot_table").forGetter(data -> data.rewardLootTable)).apply((Applicative<TrialSpawnerData, ?>)instance, TrialSpawnerData::new));
+    public static MapCodec<TrialSpawnerData> codec = RecordCodecBuilder.mapCodec(instance -> instance.group(Uuids.SET_CODEC.lenientOptionalFieldOf("registered_players", Sets.newHashSet()).forGetter(data -> data.players), Uuids.SET_CODEC.lenientOptionalFieldOf("current_mobs", Sets.newHashSet()).forGetter(data -> data.spawnedMobsAlive), Codec.LONG.lenientOptionalFieldOf("cooldown_ends_at", 0L).forGetter(data -> data.cooldownEnd), Codec.LONG.lenientOptionalFieldOf(NEXT_MOB_SPAWNS_AT_KEY, 0L).forGetter(data -> data.nextMobSpawnsAt), Codec.intRange(0, Integer.MAX_VALUE).lenientOptionalFieldOf("total_mobs_spawned", 0).forGetter(data -> data.totalSpawnedMobs), MobSpawnerEntry.CODEC.lenientOptionalFieldOf(SPAWN_DATA_KEY).forGetter(data -> data.spawnData), LootTable.TABLE_KEY.lenientOptionalFieldOf("ejecting_loot_table").forGetter(data -> data.rewardLootTable)).apply((Applicative<TrialSpawnerData, ?>)instance, TrialSpawnerData::new));
     protected final Set<UUID> players = new HashSet<UUID>();
     protected final Set<UUID> spawnedMobsAlive = new HashSet<UUID>();
     protected long cooldownEnd;
@@ -67,7 +63,7 @@ public class TrialSpawnerData {
     @Nullable
     protected Entity displayEntity;
     @Nullable
-    private DataPool<ItemStack> itemsToDropWhenOminous;
+    private Pool<ItemStack> itemsToDropWhenOminous;
     protected double displayEntityRotation;
     protected double lastDisplayEntityRotation;
 
@@ -99,7 +95,7 @@ public class TrialSpawnerData {
     }
 
     public boolean hasSpawnData(TrialSpawnerLogic logic, Random random) {
-        boolean bl = this.getSpawnData(logic, random).getNbt().contains("id", NbtElement.STRING_TYPE);
+        boolean bl = this.getSpawnData(logic, random).getNbt().getString("id").isPresent();
         return bl || !logic.getConfig().spawnPotentials().isEmpty();
     }
 
@@ -185,7 +181,7 @@ public class TrialSpawnerData {
             world.syncWorldEvent(WorldEvents.TRIAL_SPAWNER_SPAWNS_MOB_AT_SPAWN_POS, entity.getBlockPos(), TrialSpawnerLogic.Type.NORMAL.getIndex());
             if (entity instanceof MobEntity) {
                 MobEntity lv = (MobEntity)entity;
-                lv.dropAllEquipment(world);
+                lv.dropAllForeignEquipment(world);
             }
             entity.remove(Entity.RemovalReason.DISCARDED);
         });
@@ -228,8 +224,8 @@ public class TrialSpawnerData {
         if (this.spawnData.isPresent()) {
             return this.spawnData.get();
         }
-        DataPool<MobSpawnerEntry> lv = logic.getConfig().spawnPotentials();
-        Optional<MobSpawnerEntry> optional = lv.isEmpty() ? this.spawnData : lv.getOrEmpty(random).map(Weighted.Present::data);
+        Pool<MobSpawnerEntry> lv = logic.getConfig().spawnPotentials();
+        Optional<MobSpawnerEntry> optional = lv.isEmpty() ? this.spawnData : lv.getOrEmpty(random);
         this.spawnData = Optional.of(optional.orElseGet(MobSpawnerEntry::new));
         logic.updateListeners();
         return this.spawnData.get();
@@ -241,7 +237,7 @@ public class TrialSpawnerData {
         if (!state.doesDisplayRotate()) {
             return null;
         }
-        if (this.displayEntity == null && (lv = this.getSpawnData(logic, world.getRandom()).getNbt()).contains("id", NbtElement.STRING_TYPE)) {
+        if (this.displayEntity == null && (lv = this.getSpawnData(logic, world.getRandom()).getNbt()).getString("id").isPresent()) {
             this.displayEntity = EntityType.loadEntityWithPassengers(lv, world, SpawnReason.TRIAL_SPAWNER, Function.identity());
         }
         return this.displayEntity;
@@ -252,7 +248,7 @@ public class TrialSpawnerData {
         if (state == TrialSpawnerState.ACTIVE) {
             lv.putLong(NEXT_MOB_SPAWNS_AT_KEY, this.nextMobSpawnsAt);
         }
-        this.spawnData.ifPresent(spawnData -> lv.put(SPAWN_DATA_KEY, MobSpawnerEntry.CODEC.encodeStart(NbtOps.INSTANCE, (MobSpawnerEntry)spawnData).result().orElseThrow(() -> new IllegalStateException("Invalid SpawnData"))));
+        this.spawnData.ifPresent(spawnData -> lv.put(SPAWN_DATA_KEY, MobSpawnerEntry.CODEC, spawnData));
         return lv;
     }
 
@@ -264,7 +260,7 @@ public class TrialSpawnerData {
         return this.lastDisplayEntityRotation;
     }
 
-    DataPool<ItemStack> getItemsToDropWhenOminous(ServerWorld world, TrialSpawnerConfig config, BlockPos pos) {
+    Pool<ItemStack> getItemsToDropWhenOminous(ServerWorld world, TrialSpawnerConfig config, BlockPos pos) {
         long l;
         LootWorldContext lv2;
         if (this.itemsToDropWhenOminous != null) {
@@ -273,9 +269,9 @@ public class TrialSpawnerData {
         LootTable lv = world.getServer().getReloadableRegistries().getLootTable(config.itemsToDropWhenOminous());
         ObjectArrayList<ItemStack> objectArrayList = lv.generateLoot(lv2 = new LootWorldContext.Builder(world).build(LootContextTypes.EMPTY), l = TrialSpawnerData.getLootSeed(world, pos));
         if (objectArrayList.isEmpty()) {
-            return DataPool.empty();
+            return Pool.empty();
         }
-        DataPool.Builder<ItemStack> lv3 = new DataPool.Builder<ItemStack>();
+        Pool.Builder<ItemStack> lv3 = Pool.builder();
         for (ItemStack lv4 : objectArrayList) {
             lv3.add(lv4.copyWithCount(1), lv4.getCount());
         }

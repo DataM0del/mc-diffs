@@ -11,7 +11,6 @@ import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
 
 public class HorseBondWithPlayerGoal
 extends Goal {
@@ -71,7 +70,7 @@ extends Goal {
             }
             this.horse.removeAllPassengers();
             this.horse.playAngrySound();
-            ((World)this.horse.getWorld()).sendEntityStatus(this.horse, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+            this.horse.getWorld().sendEntityStatus(this.horse, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
         }
     }
 }

@@ -69,7 +69,6 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
@@ -128,21 +127,26 @@ Flutterer {
     public static final String HAS_NECTAR_KEY = "HasNectar";
     public static final String FLOWER_POS_KEY = "flower_pos";
     public static final String HIVE_POS_KEY = "hive_pos";
+    public static final boolean DEFAULT_HAS_NECTAR = false;
+    private static final boolean DEFAULT_HAS_STUNG = false;
+    private static final int DEFAULT_TICKS_SINCE_POLLINATION = 0;
+    private static final int DEFAULT_CANNOT_ENTER_HIVE_TICKS = 0;
+    private static final int DEFAULT_CROPS_GROWN_SINCE_POLLINATION = 0;
     private static final UniformIntProvider ANGER_TIME_RANGE = TimeHelper.betweenSeconds(20, 39);
     @Nullable
     private UUID angryAt;
     private float currentPitch;
     private float lastPitch;
     private int ticksSinceSting;
-    int ticksSincePollination;
-    private int cannotEnterHiveTicks;
-    private int cropsGrownSincePollination;
+    int ticksSincePollination = 0;
+    private int cannotEnterHiveTicks = 0;
+    private int cropsGrownSincePollination = 0;
     private static final int field_30274 = 200;
     int ticksLeftToFindHive;
     private static final int field_30275 = 200;
     private static final int field_52454 = 20;
     private static final int field_52455 = 60;
-    int ticksUntilCanPollinate;
+    int ticksUntilCanPollinate = MathHelper.nextInt(this.random, 20, 60);
     @Nullable
     BlockPos flowerPos;
     @Nullable
@@ -154,7 +158,6 @@ Flutterer {
 
     public BeeEntity(EntityType<? extends BeeEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
-        this.ticksUntilCanPollinate = MathHelper.nextInt(this.random, 20, 60);
         this.moveControl = new FlightMoveControl(this, 20, true);
         this.lookControl = new BeeLookControl(this);
         this.setPathfindingPenalty(PathNodeType.DANGER_FIRE, -1.0f);
@@ -206,12 +209,8 @@ Flutterer {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (this.hasHivePos()) {
-            nbt.put(HIVE_POS_KEY, NbtHelper.fromBlockPos(this.getHivePos()));
-        }
-        if (this.hasFlower()) {
-            nbt.put(FLOWER_POS_KEY, NbtHelper.fromBlockPos(this.getFlowerPos()));
-        }
+        nbt.putNullable(HIVE_POS_KEY, BlockPos.CODEC, this.hivePos);
+        nbt.putNullable(FLOWER_POS_KEY, BlockPos.CODEC, this.flowerPos);
         nbt.putBoolean(HAS_NECTAR_KEY, this.hasNectar());
         nbt.putBoolean(HAS_STUNG_KEY, this.hasStung());
         nbt.putInt(TICKS_SINCE_POLLINATION_KEY, this.ticksSincePollination);
@@ -223,13 +222,13 @@ Flutterer {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setHasNectar(nbt.getBoolean(HAS_NECTAR_KEY));
-        this.setHasStung(nbt.getBoolean(HAS_STUNG_KEY));
-        this.ticksSincePollination = nbt.getInt(TICKS_SINCE_POLLINATION_KEY);
-        this.cannotEnterHiveTicks = nbt.getInt(CANNOT_ENTER_HIVE_TICKS_KEY);
-        this.cropsGrownSincePollination = nbt.getInt(CROPS_GROWN_SINCE_POLLINATION_KEY);
-        this.hivePos = NbtHelper.toBlockPos(nbt, HIVE_POS_KEY).orElse(null);
-        this.flowerPos = NbtHelper.toBlockPos(nbt, FLOWER_POS_KEY).orElse(null);
+        this.setHasNectar(nbt.getBoolean(HAS_NECTAR_KEY, false));
+        this.setHasStung(nbt.getBoolean(HAS_STUNG_KEY, false));
+        this.ticksSincePollination = nbt.getInt(TICKS_SINCE_POLLINATION_KEY, 0);
+        this.cannotEnterHiveTicks = nbt.getInt(CANNOT_ENTER_HIVE_TICKS_KEY, 0);
+        this.cropsGrownSincePollination = nbt.getInt(CROPS_GROWN_SINCE_POLLINATION_KEY, 0);
+        this.hivePos = nbt.get(HIVE_POS_KEY, BlockPos.CODEC).orElse(null);
+        this.flowerPos = nbt.get(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
         this.readAngerFromNbt(this.getWorld(), nbt);
     }
 
@@ -271,7 +270,7 @@ Flutterer {
     }
 
     private void addParticle(World world, double lastX, double x, double lastZ, double z, double y, ParticleEffect effect) {
-        world.addParticle(effect, MathHelper.lerp(world.random.nextDouble(), lastX, x), y, MathHelper.lerp(world.random.nextDouble(), lastZ, z), 0.0, 0.0, 0.0);
+        world.addParticleClient(effect, MathHelper.lerp(world.random.nextDouble(), lastX, x), y, MathHelper.lerp(world.random.nextDouble(), lastZ, z), 0.0, 0.0, 0.0);
     }
 
     void startMovingTo(BlockPos pos) {
@@ -352,8 +351,8 @@ Flutterer {
         this.cannotEnterHiveTicks = cannotEnterHiveTicks;
     }
 
-    public float getBodyPitch(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastPitch, this.currentPitch);
+    public float getBodyPitch(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastPitch, this.currentPitch);
     }
 
     private void updateBodyPitch() {
@@ -364,7 +363,7 @@ Flutterer {
     @Override
     protected void mobTick(ServerWorld world) {
         boolean bl = this.hasStung();
-        this.ticksInsideWater = this.isInsideWaterOrBubbleColumn() ? ++this.ticksInsideWater : 0;
+        this.ticksInsideWater = this.isTouchingWater() ? ++this.ticksInsideWater : 0;
         if (this.ticksInsideWater > 20) {
             this.damage(world, this.getDamageSources().drown(), 1.0f);
         }

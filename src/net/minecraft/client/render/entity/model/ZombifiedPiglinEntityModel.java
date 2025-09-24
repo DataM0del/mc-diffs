@@ -10,7 +10,7 @@ package net.minecraft.client.render.entity.model;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.entity.model.CrossbowPosing;
+import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.PiglinBaseEntityModel;
 import net.minecraft.client.render.entity.state.ZombifiedPiglinEntityRenderState;
 
@@ -24,7 +24,7 @@ extends PiglinBaseEntityModel<ZombifiedPiglinEntityRenderState> {
     @Override
     public void setAngles(ZombifiedPiglinEntityRenderState arg) {
         super.setAngles(arg);
-        CrossbowPosing.meleeAttack(this.leftArm, this.rightArm, arg.attacking, arg.handSwingProgress, arg.age);
+        ArmPosing.zombieArms(this.leftArm, this.rightArm, arg.attacking, arg.handSwingProgress, arg.age);
     }
 
     @Override

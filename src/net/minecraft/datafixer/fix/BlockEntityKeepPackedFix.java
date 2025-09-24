@@ -12,8 +12,8 @@ import net.minecraft.datafixer.fix.ChoiceFix;
 
 public class BlockEntityKeepPackedFix
 extends ChoiceFix {
-    public BlockEntityKeepPackedFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType, "BlockEntityKeepPacked", TypeReferences.BLOCK_ENTITY, "DUMMY");
+    public BlockEntityKeepPackedFix(Schema schema, boolean bl) {
+        super(schema, bl, "BlockEntityKeepPacked", TypeReferences.BLOCK_ENTITY, "DUMMY");
     }
 
     private static Dynamic<?> keepPacked(Dynamic<?> dynamic) {

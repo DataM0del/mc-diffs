@@ -35,13 +35,13 @@ extends Model {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(BELL_BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-3.0f, -6.0f, -3.0f, 6.0f, 7.0f, 6.0f), ModelTransform.pivot(8.0f, 12.0f, 8.0f));
-        lv3.addChild("bell_base", ModelPartBuilder.create().uv(0, 13).cuboid(4.0f, 4.0f, 4.0f, 8.0f, 2.0f, 8.0f), ModelTransform.pivot(-8.0f, -12.0f, -8.0f));
+        ModelPartData lv3 = lv2.addChild(BELL_BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-3.0f, -6.0f, -3.0f, 6.0f, 7.0f, 6.0f), ModelTransform.origin(8.0f, 12.0f, 8.0f));
+        lv3.addChild("bell_base", ModelPartBuilder.create().uv(0, 13).cuboid(4.0f, 4.0f, 4.0f, 8.0f, 2.0f, 8.0f), ModelTransform.origin(-8.0f, -12.0f, -8.0f));
         return TexturedModelData.of(lv, 32, 32);
     }
 
-    public void update(BellBlockEntity blockEntity, float tickDelta) {
-        float g = (float)blockEntity.ringTicks + tickDelta;
+    public void update(BellBlockEntity blockEntity, float tickProgress) {
+        float g = (float)blockEntity.ringTicks + tickProgress;
         float h = 0.0f;
         float i = 0.0f;
         if (blockEntity.ringing) {

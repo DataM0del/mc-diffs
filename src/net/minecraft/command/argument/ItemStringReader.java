@@ -11,7 +11,6 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.DataResult;
-import com.mojang.serialization.DynamicOps;
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
 import java.util.Locale;
 import java.util.Objects;
@@ -29,6 +28,7 @@ import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
@@ -50,11 +50,13 @@ public class ItemStringReader {
     public static final char EXCLAMATION_MARK = '!';
     static final Function<SuggestionsBuilder, CompletableFuture<Suggestions>> SUGGEST_DEFAULT = SuggestionsBuilder::buildFuture;
     final RegistryWrapper.Impl<Item> itemRegistry;
-    final DynamicOps<NbtElement> nbtOps;
+    final RegistryOps<NbtElement> ops;
+    final StringNbtReader<NbtElement> snbtReader;
 
     public ItemStringReader(RegistryWrapper.WrapperLookup registries) {
         this.itemRegistry = registries.getOrThrow(RegistryKeys.ITEM);
-        this.nbtOps = registries.getOps(NbtOps.INSTANCE);
+        this.ops = registries.getOps(NbtOps.INSTANCE);
+        this.snbtReader = StringNbtReader.fromOps(this.ops);
     }
 
     public ItemResult consume(StringReader reader) throws CommandSyntaxException {
@@ -183,7 +185,7 @@ public class ItemStringReader {
                     this.reader.expect('=');
                     this.callbacks.setSuggestor(SUGGEST_DEFAULT);
                     this.reader.skipWhitespace();
-                    this.readComponentValue(lv);
+                    this.readComponentValue(ItemStringReader.this.snbtReader, ItemStringReader.this.ops, lv);
                     this.reader.skipWhitespace();
                 }
                 this.callbacks.setSuggestor(this::suggestEndOfComponent);
@@ -212,10 +214,10 @@ public class ItemStringReader {
             return lv2;
         }
 
-        private <T> void readComponentValue(ComponentType<T> type) throws CommandSyntaxException {
+        private <T, O> void readComponentValue(StringNbtReader<O> snbtReader, RegistryOps<O> ops, ComponentType<T> type) throws CommandSyntaxException {
             int i = this.reader.getCursor();
-            NbtElement lv = new StringNbtReader(this.reader).parseElement();
-            DataResult dataResult = type.getCodecOrThrow().parse(ItemStringReader.this.nbtOps, lv);
+            O object = snbtReader.readAsArgument(this.reader);
+            DataResult dataResult = type.getCodecOrThrow().parse(ops, object);
             this.callbacks.onComponentAdded(type, dataResult.getOrThrow(error -> {
                 this.reader.setCursor(i);
                 return MALFORMED_COMPONENT_EXCEPTION.createWithContext(this.reader, type.toString(), error);

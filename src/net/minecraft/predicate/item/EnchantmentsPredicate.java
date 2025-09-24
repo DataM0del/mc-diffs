@@ -9,8 +9,7 @@ import java.util.function.Function;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.predicate.item.EnchantmentPredicate;
 
 public abstract class EnchantmentsPredicate
@@ -30,9 +29,9 @@ implements ComponentSubPredicate<ItemEnchantmentsComponent> {
     }
 
     @Override
-    public boolean test(ItemStack arg, ItemEnchantmentsComponent arg2) {
+    public boolean test(ItemEnchantmentsComponent arg) {
         for (EnchantmentPredicate lv : this.enchantments) {
-            if (lv.test(arg2)) continue;
+            if (lv.test(arg)) continue;
             return false;
         }
         return true;

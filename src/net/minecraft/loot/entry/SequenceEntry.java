@@ -62,7 +62,7 @@ extends CombinedEntry {
         }
 
         @Override
-        public Builder groupEntry(LootPoolEntry.Builder<?> entry) {
+        public Builder sequenceEntry(LootPoolEntry.Builder<?> entry) {
             this.entries.add((Object)entry.build());
             return this;
         }

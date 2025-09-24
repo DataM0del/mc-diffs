@@ -49,9 +49,9 @@ extends ThrownItemEntity {
     }
 
     @Override
-    protected void setOwner(UUID uuid) {
+    protected void setOwner(@Nullable UUID ownerUuid) {
         this.removeFromOwner();
-        super.setOwner(uuid);
+        super.setOwner(ownerUuid);
         this.addToOwner();
     }
 
@@ -106,16 +106,16 @@ extends ThrownItemEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         ServerWorld lv;
-        block15: {
-            block14: {
+        block14: {
+            block13: {
                 super.onCollision(hitResult);
                 for (int i = 0; i < 32; ++i) {
-                    this.getWorld().addParticle(ParticleTypes.PORTAL, this.getX(), this.getY() + this.random.nextDouble() * 2.0, this.getZ(), this.random.nextGaussian(), 0.0, this.random.nextGaussian());
+                    this.getWorld().addParticleClient(ParticleTypes.PORTAL, this.getX(), this.getY() + this.random.nextDouble() * 2.0, this.getZ(), this.random.nextGaussian(), 0.0, this.random.nextGaussian());
                 }
                 World world = this.getWorld();
-                if (!(world instanceof ServerWorld)) break block14;
+                if (!(world instanceof ServerWorld)) break block13;
                 lv = (ServerWorld)world;
-                if (!this.isRemoved()) break block15;
+                if (!this.isRemoved()) break block14;
             }
             return;
         }
@@ -123,9 +123,6 @@ extends ThrownItemEntity {
         if (lv2 == null || !EnderPearlEntity.canTeleportEntityTo(lv2, lv)) {
             this.discard();
             return;
-        }
-        if (lv2.hasVehicle()) {
-            lv2.detach();
         }
         Vec3d lv3 = this.getLastRenderPos();
         if (lv2 instanceof ServerPlayerEntity) {
@@ -236,6 +233,16 @@ extends ThrownItemEntity {
             this.removeFromOwner();
         }
         super.onRemove(reason);
+    }
+
+    @Override
+    public void onBubbleColumnSurfaceCollision(boolean drag, BlockPos pos) {
+        Entity.applyBubbleColumnSurfaceEffects(this, drag, pos);
+    }
+
+    @Override
+    public void onBubbleColumnCollision(boolean drag) {
+        Entity.applyBubbleColumnEffects(this, drag);
     }
 }
 

@@ -4,7 +4,6 @@
 package net.minecraft.entity.passive;
 
 import com.google.common.collect.ImmutableList;
-import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
 import java.util.Objects;
 import java.util.Optional;
@@ -77,17 +76,16 @@ import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.event.listener.EntityGameEventHandler;
 import net.minecraft.world.event.listener.GameEventListener;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class AllayEntity
 extends PathAwareEntity
 implements InventoryOwner,
 Vibrations {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Vec3i ITEM_PICKUP_RANGE_EXPANDER = new Vec3i(1, 1, 1);
     private static final int field_39461 = 5;
     private static final float field_39462 = 55.0f;
     private static final float field_39463 = 15.0f;
+    private static final int DEFAULT_DUPLICATION_COOLDOWN = 0;
     private static final int DUPLICATION_COOLDOWN = 6000;
     private static final int field_39679 = 3;
     public static final int field_54974 = 1024;
@@ -103,12 +101,12 @@ Vibrations {
     private final SimpleInventory inventory = new SimpleInventory(1);
     @Nullable
     private BlockPos jukeboxPos;
-    private long duplicationCooldown;
+    private long duplicationCooldown = 0L;
     private float itemHoldAnimationTicks;
-    private float prevItemHoldAnimationTicks;
+    private float lastItemHoldAnimationTicks;
     private float danceTicks;
     private float spinningAnimationTicks;
-    private float prevSpinningAnimationTicks;
+    private float lastSpinningAnimationTicks;
 
     public AllayEntity(EntityType<? extends AllayEntity> arg, World arg2) {
         super((EntityType<? extends PathAwareEntity>)arg, arg2);
@@ -155,20 +153,18 @@ Vibrations {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement()) {
-            if (this.isTouchingWater()) {
-                this.updateVelocity(0.02f, movementInput);
-                this.move(MovementType.SELF, this.getVelocity());
-                this.setVelocity(this.getVelocity().multiply(0.8f));
-            } else if (this.isInLava()) {
-                this.updateVelocity(0.02f, movementInput);
-                this.move(MovementType.SELF, this.getVelocity());
-                this.setVelocity(this.getVelocity().multiply(0.5));
-            } else {
-                this.updateVelocity(this.getMovementSpeed(), movementInput);
-                this.move(MovementType.SELF, this.getVelocity());
-                this.setVelocity(this.getVelocity().multiply(0.91f));
-            }
+        if (this.isTouchingWater()) {
+            this.updateVelocity(0.02f, movementInput);
+            this.move(MovementType.SELF, this.getVelocity());
+            this.setVelocity(this.getVelocity().multiply(0.8f));
+        } else if (this.isInLava()) {
+            this.updateVelocity(0.02f, movementInput);
+            this.move(MovementType.SELF, this.getVelocity());
+            this.setVelocity(this.getVelocity().multiply(0.5));
+        } else {
+            this.updateVelocity(this.getMovementSpeed(), movementInput);
+            this.move(MovementType.SELF, this.getVelocity());
+            this.setVelocity(this.getVelocity().multiply(0.91f));
         }
     }
 
@@ -251,17 +247,17 @@ Vibrations {
     public void tick() {
         super.tick();
         if (this.getWorld().isClient) {
-            this.prevItemHoldAnimationTicks = this.itemHoldAnimationTicks;
+            this.lastItemHoldAnimationTicks = this.itemHoldAnimationTicks;
             this.itemHoldAnimationTicks = this.isHoldingItem() ? MathHelper.clamp(this.itemHoldAnimationTicks + 1.0f, 0.0f, 5.0f) : MathHelper.clamp(this.itemHoldAnimationTicks - 1.0f, 0.0f, 5.0f);
             if (this.isDancing()) {
                 this.danceTicks += 1.0f;
-                this.prevSpinningAnimationTicks = this.spinningAnimationTicks;
+                this.lastSpinningAnimationTicks = this.spinningAnimationTicks;
                 this.spinningAnimationTicks = this.isSpinning() ? (this.spinningAnimationTicks += 1.0f) : (this.spinningAnimationTicks -= 1.0f);
                 this.spinningAnimationTicks = MathHelper.clamp(this.spinningAnimationTicks, 0.0f, 15.0f);
             } else {
                 this.danceTicks = 0.0f;
                 this.spinningAnimationTicks = 0.0f;
-                this.prevSpinningAnimationTicks = 0.0f;
+                this.lastSpinningAnimationTicks = 0.0f;
             }
         } else {
             Vibrations.Ticker.tick(this.getWorld(), this.vibrationListenerData, this.vibrationCallback);
@@ -391,7 +387,7 @@ Vibrations {
     }
 
     public void setDancing(boolean dancing) {
-        if (this.getWorld().isClient || !this.canMoveVoluntarily() || dancing && this.isPanicking()) {
+        if (this.getWorld().isClient || !this.canActVoluntarily() || dancing && this.isPanicking()) {
             return;
         }
         this.dataTracker.set(DANCING, dancing);
@@ -401,8 +397,8 @@ Vibrations {
         return this.jukeboxPos == null || !this.jukeboxPos.isWithinDistance(this.getPos(), (double)GameEvent.JUKEBOX_PLAY.value().notificationRadius()) || !this.getWorld().getBlockState(this.jukeboxPos).isOf(Blocks.JUKEBOX);
     }
 
-    public float getItemHoldAnimationTicks(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevItemHoldAnimationTicks, this.itemHoldAnimationTicks) / 5.0f;
+    public float getItemHoldAnimationTicks(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastItemHoldAnimationTicks, this.itemHoldAnimationTicks) / 5.0f;
     }
 
     public boolean isSpinning() {
@@ -410,8 +406,8 @@ Vibrations {
         return f < 15.0f;
     }
 
-    public float getSpinningAnimationTicks(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevSpinningAnimationTicks, this.spinningAnimationTicks) / 15.0f;
+    public float getSpinningAnimationTicks(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastSpinningAnimationTicks, this.spinningAnimationTicks) / 15.0f;
     }
 
     @Override
@@ -440,9 +436,8 @@ Vibrations {
         super.writeCustomDataToNbt(nbt);
         this.writeInventory(nbt, this.getRegistryManager());
         RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        Vibrations.ListenerData.CODEC.encodeStart(lv, this.vibrationListenerData).resultOrPartial(string -> LOGGER.error("Failed to encode vibration listener for Allay: '{}'", string)).ifPresent(encodedVibrationListenerData -> nbt.put("listener", (NbtElement)encodedVibrationListenerData));
+        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.vibrationListenerData);
         nbt.putLong("DuplicationCooldown", this.duplicationCooldown);
-        nbt.putBoolean("CanDuplicate", this.canDuplicate());
     }
 
     @Override
@@ -450,13 +445,8 @@ Vibrations {
         super.readCustomDataFromNbt(nbt);
         this.readInventory(nbt, this.getRegistryManager());
         RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        if (nbt.contains("listener", NbtElement.COMPOUND_TYPE)) {
-            Vibrations.ListenerData.CODEC.parse(lv, nbt.getCompound("listener")).resultOrPartial(string -> LOGGER.error("Failed to parse vibration listener for Allay: '{}'", string)).ifPresent(vibrationListenerData -> {
-                this.vibrationListenerData = vibrationListenerData;
-            });
-        }
-        this.duplicationCooldown = nbt.getInt("DuplicationCooldown");
-        this.dataTracker.set(CAN_DUPLICATE, nbt.getBoolean("CanDuplicate"));
+        this.vibrationListenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
+        this.setDuplicationCooldown(nbt.getInt("DuplicationCooldown", 0));
     }
 
     @Override
@@ -465,12 +455,14 @@ Vibrations {
     }
 
     private void tickDuplicationCooldown() {
-        if (this.duplicationCooldown > 0L) {
-            --this.duplicationCooldown;
+        if (!this.getWorld().isClient() && this.duplicationCooldown > 0L) {
+            this.setDuplicationCooldown(this.duplicationCooldown - 1L);
         }
-        if (!this.getWorld().isClient() && this.duplicationCooldown == 0L && !this.canDuplicate()) {
-            this.dataTracker.set(CAN_DUPLICATE, true);
-        }
+    }
+
+    private void setDuplicationCooldown(long duplicationCooldown) {
+        this.duplicationCooldown = duplicationCooldown;
+        this.dataTracker.set(CAN_DUPLICATE, duplicationCooldown == 0L);
     }
 
     private void duplicate() {
@@ -485,8 +477,7 @@ Vibrations {
     }
 
     private void startDuplicationCooldown() {
-        this.duplicationCooldown = 6000L;
-        this.dataTracker.set(CAN_DUPLICATE, false);
+        this.setDuplicationCooldown(6000L);
     }
 
     private boolean canDuplicate() {
@@ -517,7 +508,7 @@ Vibrations {
         double d = this.random.nextGaussian() * 0.02;
         double e = this.random.nextGaussian() * 0.02;
         double f = this.random.nextGaussian() * 0.02;
-        this.getWorld().addParticle(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+        this.getWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
     }
 
     @Override

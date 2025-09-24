@@ -3,22 +3,26 @@
  */
 package net.minecraft.world;
 
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import it.unimi.dsi.fastutil.longs.LongCollection;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.datafixer.DataFixTypes;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 
 public class ChunkUpdateState
 extends PersistentState {
-    private static final String REMAINING_KEY = "Remaining";
-    private static final String ALL_KEY = "All";
     private final LongSet all;
     private final LongSet remaining;
+    private static final Codec<LongSet> LONG_SET_CODEC = Codec.LONG_STREAM.xmap(LongOpenHashSet::toSet, LongCollection::longStream);
+    public static final Codec<ChunkUpdateState> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)LONG_SET_CODEC.fieldOf("All")).forGetter(state -> state.all), ((MapCodec)LONG_SET_CODEC.fieldOf("Remaining")).forGetter(state -> state.remaining)).apply((Applicative<ChunkUpdateState, ?>)instance, ChunkUpdateState::new));
 
-    public static PersistentState.Type<ChunkUpdateState> getPersistentStateType() {
-        return new PersistentState.Type<ChunkUpdateState>(ChunkUpdateState::new, ChunkUpdateState::fromNbt, DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
+    public static PersistentStateType<ChunkUpdateState> createStateType(String id) {
+        return new PersistentStateType<ChunkUpdateState>(id, ChunkUpdateState::new, CODEC, DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
     }
 
     private ChunkUpdateState(LongSet all, LongSet remaining) {
@@ -28,17 +32,6 @@ extends PersistentState {
 
     public ChunkUpdateState() {
         this(new LongOpenHashSet(), new LongOpenHashSet());
-    }
-
-    public static ChunkUpdateState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        return new ChunkUpdateState(new LongOpenHashSet(nbt.getLongArray(ALL_KEY)), new LongOpenHashSet(nbt.getLongArray(REMAINING_KEY)));
-    }
-
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        nbt.putLongArray(ALL_KEY, this.all.toLongArray());
-        nbt.putLongArray(REMAINING_KEY, this.remaining.toLongArray());
-        return nbt;
     }
 
     public void add(long pos) {

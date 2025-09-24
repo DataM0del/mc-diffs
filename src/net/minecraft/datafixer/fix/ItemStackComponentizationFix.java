@@ -23,8 +23,8 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.minecraft.datafixer.FixUtil;
 import net.minecraft.datafixer.TypeReferences;
-import net.minecraft.datafixer.fix.BannerPatternFormatFix;
 import net.minecraft.datafixer.fix.TextFixes;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
 import net.minecraft.util.math.MathHelper;
@@ -213,7 +213,7 @@ extends DataFix {
                 data.setComponent("minecraft:banner_patterns", dynamic.get("patterns"));
                 Optional<Number> optional2 = dynamic.get("Base").asNumber().result();
                 if (optional2.isPresent()) {
-                    data.setComponent("minecraft:base_color", dynamic.createString(BannerPatternFormatFix.getColorFromInt(optional2.get().intValue())));
+                    data.setComponent("minecraft:base_color", dynamic.createString(FixUtil.getColorName(optional2.get().intValue())));
                 }
                 yield dynamic.remove("patterns").remove("Base");
             }

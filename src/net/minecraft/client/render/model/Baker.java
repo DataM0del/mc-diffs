@@ -9,20 +9,22 @@ package net.minecraft.client.render.model;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.ModelNameSupplier;
-import net.minecraft.client.model.SpriteGetter;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.model.ModelBakeSettings;
+import net.minecraft.client.render.model.BakedSimpleModel;
+import net.minecraft.client.render.model.ErrorCollectingSpriteGetter;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.annotation.Debug;
 
 @Environment(value=EnvType.CLIENT)
 public interface Baker {
-    public BakedModel bake(Identifier var1, ModelBakeSettings var2);
+    public BakedSimpleModel getModel(Identifier var1);
 
-    public SpriteGetter getSpriteGetter();
+    public ErrorCollectingSpriteGetter getSpriteGetter();
 
-    @Debug
-    public ModelNameSupplier getModelNameSupplier();
+    public <T> T compute(ResolvableCacheKey<T> var1);
+
+    @FunctionalInterface
+    @Environment(value=EnvType.CLIENT)
+    public static interface ResolvableCacheKey<T> {
+        public T compute(Baker var1);
+    }
 }
 

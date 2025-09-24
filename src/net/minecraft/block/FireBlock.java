@@ -3,13 +3,11 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableMap;
 import com.mojang.serialization.MapCodec;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.AbstractFireBlock;
 import net.minecraft.block.Block;
@@ -47,13 +45,8 @@ extends AbstractFireBlock {
     public static final BooleanProperty SOUTH = ConnectingBlock.SOUTH;
     public static final BooleanProperty WEST = ConnectingBlock.WEST;
     public static final BooleanProperty UP = ConnectingBlock.UP;
-    private static final Map<Direction, BooleanProperty> DIRECTION_PROPERTIES = ConnectingBlock.FACING_PROPERTIES.entrySet().stream().filter(entry -> entry.getKey() != Direction.DOWN).collect(Util.toMap());
-    private static final VoxelShape UP_SHAPE = Block.createCuboidShape(0.0, 15.0, 0.0, 16.0, 16.0, 16.0);
-    private static final VoxelShape WEST_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 1.0, 16.0, 16.0);
-    private static final VoxelShape EAST_SHAPE = Block.createCuboidShape(15.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-    private static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 1.0);
-    private static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 15.0, 16.0, 16.0, 16.0);
-    private final Map<BlockState, VoxelShape> shapesByState;
+    public static final Map<Direction, BooleanProperty> DIRECTION_PROPERTIES = ConnectingBlock.FACING_PROPERTIES.entrySet().stream().filter(entry -> entry.getKey() != Direction.DOWN).collect(Util.toMap());
+    private final Function<BlockState, VoxelShape> shapeFunction;
     private static final int field_31085 = 60;
     private static final int field_31086 = 30;
     private static final int field_31087 = 15;
@@ -72,27 +65,19 @@ extends AbstractFireBlock {
     public FireBlock(AbstractBlock.Settings arg) {
         super(arg, 1.0f);
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(AGE, 0)).with(NORTH, false)).with(EAST, false)).with(SOUTH, false)).with(WEST, false)).with(UP, false));
-        this.shapesByState = ImmutableMap.copyOf(this.stateManager.getStates().stream().filter(state -> state.get(AGE) == 0).collect(Collectors.toMap(Function.identity(), FireBlock::getShapeForState)));
+        this.shapeFunction = this.createShapeFunction();
     }
 
-    private static VoxelShape getShapeForState(BlockState state) {
-        VoxelShape lv = VoxelShapes.empty();
-        if (state.get(UP).booleanValue()) {
-            lv = UP_SHAPE;
-        }
-        if (state.get(NORTH).booleanValue()) {
-            lv = VoxelShapes.union(lv, NORTH_SHAPE);
-        }
-        if (state.get(SOUTH).booleanValue()) {
-            lv = VoxelShapes.union(lv, SOUTH_SHAPE);
-        }
-        if (state.get(EAST).booleanValue()) {
-            lv = VoxelShapes.union(lv, EAST_SHAPE);
-        }
-        if (state.get(WEST).booleanValue()) {
-            lv = VoxelShapes.union(lv, WEST_SHAPE);
-        }
-        return lv.isEmpty() ? BASE_SHAPE : lv;
+    private Function<BlockState, VoxelShape> createShapeFunction() {
+        Map<Direction, VoxelShape> map = VoxelShapes.createFacingShapeMap(Block.createCuboidZShape(16.0, 0.0, 1.0));
+        return this.createShapeFunction(state -> {
+            VoxelShape lv = VoxelShapes.empty();
+            for (Map.Entry<Direction, BooleanProperty> entry : DIRECTION_PROPERTIES.entrySet()) {
+                if (!((Boolean)state.get(entry.getValue())).booleanValue()) continue;
+                lv = VoxelShapes.union(lv, (VoxelShape)map.get(entry.getKey()));
+            }
+            return lv.isEmpty() ? BASE_SHAPE : lv;
+        }, AGE);
     }
 
     @Override
@@ -105,7 +90,7 @@ extends AbstractFireBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return this.shapesByState.get(state.with(AGE, 0));
+        return this.shapeFunction.apply(state);
     }
 
     @Override
@@ -141,6 +126,9 @@ extends AbstractFireBlock {
         if (!world.getGameRules().getBoolean(GameRules.DO_FIRE_TICK)) {
             return;
         }
+        if (!world.getGameRules().getBoolean(GameRules.ALLOW_FIRE_TICKS_AWAY_FROM_PLAYER) && !world.shouldTickBlockAt(pos)) {
+            return;
+        }
         if (!state.canPlaceAt(world, pos)) {
             world.removeBlock(pos, false);
         }
@@ -154,7 +142,7 @@ extends AbstractFireBlock {
         int j = Math.min(15, i + random.nextInt(3) / 2);
         if (i != j) {
             state = (BlockState)state.with(AGE, j);
-            world.setBlockState(pos, state, Block.NO_REDRAW);
+            world.setBlockState(pos, state, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         }
         if (!bl) {
             if (!this.areBlocksAroundFlammable(world, pos)) {
@@ -396,6 +384,8 @@ extends AbstractFireBlock {
         lv.registerFlammableBlock(Blocks.SHORT_GRASS, 60, 100);
         lv.registerFlammableBlock(Blocks.FERN, 60, 100);
         lv.registerFlammableBlock(Blocks.DEAD_BUSH, 60, 100);
+        lv.registerFlammableBlock(Blocks.SHORT_DRY_GRASS, 60, 100);
+        lv.registerFlammableBlock(Blocks.TALL_DRY_GRASS, 60, 100);
         lv.registerFlammableBlock(Blocks.SUNFLOWER, 60, 100);
         lv.registerFlammableBlock(Blocks.LILAC, 60, 100);
         lv.registerFlammableBlock(Blocks.ROSE_BUSH, 60, 100);
@@ -420,6 +410,9 @@ extends AbstractFireBlock {
         lv.registerFlammableBlock(Blocks.PITCHER_PLANT, 60, 100);
         lv.registerFlammableBlock(Blocks.WITHER_ROSE, 60, 100);
         lv.registerFlammableBlock(Blocks.PINK_PETALS, 60, 100);
+        lv.registerFlammableBlock(Blocks.WILDFLOWERS, 60, 100);
+        lv.registerFlammableBlock(Blocks.LEAF_LITTER, 60, 100);
+        lv.registerFlammableBlock(Blocks.CACTUS_FLOWER, 60, 100);
         lv.registerFlammableBlock(Blocks.WHITE_WOOL, 30, 60);
         lv.registerFlammableBlock(Blocks.ORANGE_WOOL, 30, 60);
         lv.registerFlammableBlock(Blocks.MAGENTA_WOOL, 30, 60);
@@ -479,6 +472,8 @@ extends AbstractFireBlock {
         lv.registerFlammableBlock(Blocks.SMALL_DRIPLEAF, 60, 100);
         lv.registerFlammableBlock(Blocks.HANGING_ROOTS, 30, 60);
         lv.registerFlammableBlock(Blocks.GLOW_LICHEN, 15, 100);
+        lv.registerFlammableBlock(Blocks.FIREFLY_BUSH, 60, 100);
+        lv.registerFlammableBlock(Blocks.BUSH, 60, 100);
     }
 }
 

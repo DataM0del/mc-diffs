@@ -50,7 +50,7 @@ extends ClickableWidget {
     }
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         context.getMatrices().push();
         context.getMatrices().translate((float)this.getX() + (float)this.getWidth() / 2.0f, this.getY() + this.getHeight(), 100.0f);
         float g = (float)this.getHeight() / 2.125f;
@@ -59,7 +59,7 @@ extends ClickableWidget {
         context.getMatrices().multiply(RotationAxis.POSITIVE_X.rotationDegrees(this.xRotation), 0.0f, -1.0625f, 0.0f);
         context.getMatrices().multiply(RotationAxis.POSITIVE_Y.rotationDegrees(this.yRotation));
         context.draw();
-        DiffuseLighting.method_56819(RotationAxis.POSITIVE_X.rotationDegrees(this.xRotation));
+        DiffuseLighting.rotateGuiShaderLighting(RotationAxis.POSITIVE_X.rotationDegrees(this.xRotation));
         this.models.draw(context, this.skinSupplier.get());
         context.draw();
         DiffuseLighting.enableGuiDepthLighting();

@@ -4,7 +4,6 @@
 package net.minecraft.structure;
 
 import com.google.common.collect.ImmutableSet;
-import com.mojang.logging.LogUtils;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -19,8 +18,6 @@ import net.minecraft.block.entity.DispenserBlockEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.loot.LootTable;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.structure.StructureContext;
@@ -41,10 +38,8 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public abstract class StructurePiece {
-    private static final Logger LOGGER = LogUtils.getLogger();
     protected static final BlockState AIR = Blocks.CAVE_AIR.getDefaultState();
     protected BlockBox boundingBox;
     @Nullable
@@ -62,8 +57,8 @@ public abstract class StructurePiece {
     }
 
     public StructurePiece(StructurePieceType type, NbtCompound nbt) {
-        this(type, nbt.getInt("GD"), (BlockBox)BlockBox.CODEC.parse(NbtOps.INSTANCE, nbt.get("BB")).getOrThrow(error -> new IllegalArgumentException("Invalid boundingbox: " + error)));
-        int i = nbt.getInt("O");
+        this(type, nbt.getInt("GD", 0), nbt.get("BB", BlockBox.CODEC).orElseThrow());
+        int i = nbt.getInt("O", 0);
         this.setOrientation(i == -1 ? null : Direction.fromHorizontalQuarterTurns(i));
     }
 
@@ -81,7 +76,7 @@ public abstract class StructurePiece {
     public final NbtCompound toNbt(StructureContext context) {
         NbtCompound lv = new NbtCompound();
         lv.putString("id", Registries.STRUCTURE_PIECE.getId(this.getType()).toString());
-        BlockBox.CODEC.encodeStart(NbtOps.INSTANCE, this.boundingBox).resultOrPartial(LOGGER::error).ifPresent(arg2 -> lv.put("BB", (NbtElement)arg2));
+        lv.put("BB", BlockBox.CODEC, this.boundingBox);
         Direction lv2 = this.getFacing();
         lv.putInt("O", lv2 == null ? -1 : lv2.getHorizontalQuarterTurns());
         lv.putInt("GD", this.chainLength);

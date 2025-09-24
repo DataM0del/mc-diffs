@@ -8,6 +8,8 @@
 package net.minecraft.client.network;
 
 import com.google.common.collect.Lists;
+import com.google.common.primitives.Shorts;
+import com.google.common.primitives.SignedBytes;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.ArrayList;
@@ -52,6 +54,7 @@ import net.minecraft.recipe.NetworkRecipeId;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.screen.sync.ItemStackHash;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.stat.StatHandler;
@@ -118,7 +121,7 @@ public class ClientPlayerInteractionManager {
         }
         ClientWorld lv = this.client.world;
         BlockState lv2 = lv.getBlockState(pos);
-        if (!this.client.player.getMainHandStack().getItem().canMine(lv2, lv, pos, this.client.player)) {
+        if (!this.client.player.getMainHandStack().canMine(lv2, lv, pos, this.client.player)) {
             return false;
         }
         Block lv3 = lv2.getBlock();
@@ -144,7 +147,7 @@ public class ClientPlayerInteractionManager {
         if (!this.client.world.getWorldBorder().contains(pos)) {
             return false;
         }
-        if (this.gameMode.isCreative()) {
+        if (this.client.player.getAbilities().creativeMode) {
             BlockState lv = this.client.world.getBlockState(pos);
             this.client.getTutorialManager().onBlockBreaking(this.client.world, pos, lv, 1.0f);
             this.sendSequencedPacket(this.client.world, sequence -> {
@@ -198,7 +201,7 @@ public class ClientPlayerInteractionManager {
             --this.blockBreakingCooldown;
             return true;
         }
-        if (this.gameMode.isCreative() && this.client.world.getWorldBorder().contains(pos)) {
+        if (this.client.player.getAbilities().creativeMode && this.client.world.getWorldBorder().contains(pos)) {
             this.blockBreakingCooldown = 5;
             BlockState lv = this.client.world.getBlockState(pos);
             this.client.getTutorialManager().onBlockBreaking(this.client.world, pos, lv, 1.0f);
@@ -261,7 +264,7 @@ public class ClientPlayerInteractionManager {
     }
 
     private void syncSelectedSlot() {
-        int i = this.client.player.getInventory().selectedSlot;
+        int i = this.client.player.getInventory().getSelectedSlot();
         if (i != this.lastSelectedSlot) {
             this.lastSelectedSlot = i;
             this.networkHandler.sendPacket(new UpdateSelectedSlotC2SPacket(this.lastSelectedSlot));
@@ -309,7 +312,7 @@ public class ClientPlayerInteractionManager {
             return ActionResult.PASS;
         }
         ItemUsageContext lv6 = new ItemUsageContext(player, hand, hitResult);
-        if (this.gameMode.isCreative()) {
+        if (player.isInCreativeMode()) {
             int i = lv2.getCount();
             lv7 = lv2.useOnBlock(lv6);
             lv2.setCount(i);
@@ -398,14 +401,15 @@ public class ClientPlayerInteractionManager {
             list.add(lv3.getStack().copy());
         }
         lv.onSlotClick(slotId, button, actionType, player);
-        Int2ObjectOpenHashMap<ItemStack> int2ObjectMap = new Int2ObjectOpenHashMap<ItemStack>();
+        Int2ObjectOpenHashMap<ItemStackHash> int2ObjectMap = new Int2ObjectOpenHashMap<ItemStackHash>();
         for (int m = 0; m < l; ++m) {
             ItemStack lv5;
             ItemStack lv4 = (ItemStack)list.get(m);
             if (ItemStack.areEqual(lv4, lv5 = lv2.get(m).getStack())) continue;
-            int2ObjectMap.put(m, lv5.copy());
+            int2ObjectMap.put(m, ItemStackHash.fromItemStack(lv5, this.networkHandler.method_68823()));
         }
-        this.networkHandler.sendPacket(new ClickSlotC2SPacket(syncId, lv.getRevision(), slotId, button, actionType, lv.getCursorStack().copy(), int2ObjectMap));
+        ItemStackHash lv6 = ItemStackHash.fromItemStack(lv.getCursorStack(), this.networkHandler.method_68823());
+        this.networkHandler.sendPacket(new ClickSlotC2SPacket(syncId, lv.getRevision(), Shorts.checkedCast(slotId), SignedBytes.checkedCast(button), actionType, int2ObjectMap, lv6));
     }
 
     public void clickRecipe(int syncId, NetworkRecipeId recipeId, boolean craftAll) {
@@ -417,7 +421,7 @@ public class ClientPlayerInteractionManager {
     }
 
     public void clickCreativeStack(ItemStack stack, int slotId) {
-        if (this.gameMode.isCreative() && this.networkHandler.hasFeature(stack.getItem().getRequiredFeatures())) {
+        if (this.client.player.isInCreativeMode() && this.networkHandler.hasFeature(stack.getItem().getRequiredFeatures())) {
             this.networkHandler.sendPacket(new CreativeInventoryActionC2SPacket(slotId, stack));
         }
     }
@@ -425,7 +429,7 @@ public class ClientPlayerInteractionManager {
     public void dropCreativeStack(ItemStack stack) {
         boolean bl;
         boolean bl2 = bl = this.client.currentScreen instanceof HandledScreen && !(this.client.currentScreen instanceof CreativeInventoryScreen);
-        if (this.gameMode.isCreative() && !bl && !stack.isEmpty() && this.networkHandler.hasFeature(stack.getItem().getRequiredFeatures())) {
+        if (this.client.player.isInCreativeMode() && !bl && !stack.isEmpty() && this.networkHandler.hasFeature(stack.getItem().getRequiredFeatures())) {
             this.networkHandler.sendPacket(new CreativeInventoryActionC2SPacket(-1, stack));
             this.client.player.getItemDropCooldown().increment();
         }
@@ -443,10 +447,6 @@ public class ClientPlayerInteractionManager {
 
     public boolean hasLimitedAttackSpeed() {
         return !this.gameMode.isCreative();
-    }
-
-    public boolean hasCreativeInventory() {
-        return this.gameMode.isCreative();
     }
 
     public boolean hasRidingInventory() {

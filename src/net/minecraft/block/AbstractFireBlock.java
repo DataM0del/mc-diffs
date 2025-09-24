@@ -12,7 +12,9 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.FireBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.SoulFireBlock;
+import net.minecraft.entity.CollisionEvent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.particle.ParticleTypes;
@@ -34,8 +36,7 @@ extends Block {
     private static final int MIN_FIRE_TICK_INCREMENT = 1;
     private static final int MAX_FIRE_TICK_INCREMENT = 3;
     private final float damage;
-    protected static final float BASE_SOUND_VOLUME = 1.0f;
-    protected static final VoxelShape BASE_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 1.0, 16.0);
+    protected static final VoxelShape BASE_SHAPE = Block.createColumnShape(16.0, 0.0, 1.0);
 
     public AbstractFireBlock(AbstractBlock.Settings settings, float damage) {
         super(settings);
@@ -74,14 +75,14 @@ extends Block {
                 BlockPos lv;
                 BlockState lv2;
                 if (random.nextInt(24) == 0) {
-                    world.playSound((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_FIRE_AMBIENT, SoundCategory.BLOCKS, 1.0f + random.nextFloat(), random.nextFloat() * 0.7f + 0.3f, false);
+                    world.playSoundClient((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_FIRE_AMBIENT, SoundCategory.BLOCKS, 1.0f + random.nextFloat(), random.nextFloat() * 0.7f + 0.3f, false);
                 }
                 if (!this.isFlammable(lv2 = world.getBlockState(lv = pos.down())) && !lv2.isSideSolidFullSquare(world, lv, Direction.UP)) break block11;
                 for (int i2 = 0; i2 < 3; ++i2) {
                     double d2 = (double)pos.getX() + random.nextDouble();
                     double e2 = (double)pos.getY() + random.nextDouble() * 0.5 + 0.5;
                     double f2 = (double)pos.getZ() + random.nextDouble();
-                    world.addParticle(ParticleTypes.LARGE_SMOKE, d2, e2, f2, 0.0, 0.0, 0.0);
+                    world.addParticleClient(ParticleTypes.LARGE_SMOKE, d2, e2, f2, 0.0, 0.0, 0.0);
                 }
                 break block12;
             }
@@ -90,7 +91,7 @@ extends Block {
                     d = (double)pos.getX() + random.nextDouble() * (double)0.1f;
                     e = (double)pos.getY() + random.nextDouble();
                     f = (double)pos.getZ() + random.nextDouble();
-                    world.addParticle(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
+                    world.addParticleClient(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
                 }
             }
             if (this.isFlammable(world.getBlockState(pos.east()))) {
@@ -98,7 +99,7 @@ extends Block {
                     d = (double)(pos.getX() + 1) - random.nextDouble() * (double)0.1f;
                     e = (double)pos.getY() + random.nextDouble();
                     f = (double)pos.getZ() + random.nextDouble();
-                    world.addParticle(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
+                    world.addParticleClient(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
                 }
             }
             if (this.isFlammable(world.getBlockState(pos.north()))) {
@@ -106,7 +107,7 @@ extends Block {
                     d = (double)pos.getX() + random.nextDouble();
                     e = (double)pos.getY() + random.nextDouble();
                     f = (double)pos.getZ() + random.nextDouble() * (double)0.1f;
-                    world.addParticle(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
+                    world.addParticleClient(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
                 }
             }
             if (this.isFlammable(world.getBlockState(pos.south()))) {
@@ -114,7 +115,7 @@ extends Block {
                     d = (double)pos.getX() + random.nextDouble();
                     e = (double)pos.getY() + random.nextDouble();
                     f = (double)(pos.getZ() + 1) - random.nextDouble() * (double)0.1f;
-                    world.addParticle(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
+                    world.addParticleClient(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
                 }
             }
             if (!this.isFlammable(world.getBlockState(pos.up()))) break block12;
@@ -122,7 +123,7 @@ extends Block {
                 d = (double)pos.getX() + random.nextDouble();
                 e = (double)(pos.getY() + 1) - random.nextDouble() * (double)0.1f;
                 f = (double)pos.getZ() + random.nextDouble();
-                world.addParticle(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
+                world.addParticleClient(ParticleTypes.LARGE_SMOKE, d, e, f, 0.0, 0.0, 0.0);
             }
         }
     }
@@ -130,20 +131,23 @@ extends Block {
     protected abstract boolean isFlammable(BlockState var1);
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+        handler.addEvent(CollisionEvent.FIRE_IGNITE);
+        handler.addPostCallback(CollisionEvent.FIRE_IGNITE, arg -> arg.serverDamage(arg.getWorld().getDamageSources().inFire(), this.damage));
+    }
+
+    public static void igniteEntity(Entity entity) {
         if (!entity.isFireImmune()) {
             if (entity.getFireTicks() < 0) {
                 entity.setFireTicks(entity.getFireTicks() + 1);
             } else if (entity instanceof ServerPlayerEntity) {
-                int i = world.getRandom().nextBetweenExclusive(1, 3);
+                int i = entity.getWorld().getRandom().nextBetweenExclusive(1, 3);
                 entity.setFireTicks(entity.getFireTicks() + i);
             }
             if (entity.getFireTicks() >= 0) {
                 entity.setOnFireFor(8.0f);
             }
         }
-        entity.serverDamage(world.getDamageSources().inFire(), this.damage);
-        super.onEntityCollision(state, world, pos, entity);
     }
 
     @Override

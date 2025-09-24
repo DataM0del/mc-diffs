@@ -4,18 +4,22 @@
 package net.minecraft.nbt;
 
 import com.google.common.collect.Maps;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.DynamicOps;
+import com.mojang.serialization.MapCodec;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
+import java.util.function.BiConsumer;
 import net.minecraft.nbt.AbstractNbtNumber;
 import net.minecraft.nbt.NbtByte;
 import net.minecraft.nbt.NbtByteArray;
@@ -23,7 +27,6 @@ import net.minecraft.nbt.NbtCrashException;
 import net.minecraft.nbt.NbtDouble;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtFloat;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtInt;
 import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtList;
@@ -37,13 +40,15 @@ import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.NbtTypes;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
-import net.minecraft.util.crash.CrashException;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
-public class NbtCompound
+public final class NbtCompound
 implements NbtElement {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final Codec<NbtCompound> CODEC = Codec.PASSTHROUGH.comapFlatMap(dynamic -> {
         NbtElement lv = dynamic.convert(NbtOps.INSTANCE).getValue();
         if (lv instanceof NbtCompound) {
@@ -191,12 +196,12 @@ implements NbtElement {
     };
     private final Map<String, NbtElement> entries;
 
-    protected NbtCompound(Map<String, NbtElement> entries) {
+    NbtCompound(Map<String, NbtElement> entries) {
         this.entries = entries;
     }
 
     public NbtCompound() {
-        this(Maps.newHashMap());
+        this(new HashMap<String, NbtElement>());
     }
 
     @Override
@@ -221,6 +226,18 @@ implements NbtElement {
 
     public Set<String> getKeys() {
         return this.entries.keySet();
+    }
+
+    public Set<Map.Entry<String, NbtElement>> entrySet() {
+        return this.entries.entrySet();
+    }
+
+    public Collection<NbtElement> values() {
+        return this.entries.values();
+    }
+
+    public void forEach(BiConsumer<String, NbtElement> entryConsumer) {
+        this.entries.forEach(entryConsumer);
     }
 
     @Override
@@ -257,19 +274,6 @@ implements NbtElement {
         this.entries.put(key, NbtLong.of(value));
     }
 
-    public void putUuid(String key, UUID value) {
-        this.entries.put(key, NbtHelper.fromUuid(value));
-    }
-
-    public UUID getUuid(String key) {
-        return NbtHelper.toUuid(this.get(key));
-    }
-
-    public boolean containsUuid(String key) {
-        NbtElement lv = this.get(key);
-        return lv != null && lv.getNbtType() == NbtIntArray.TYPE && ((NbtIntArray)lv).getIntArray().length == 4;
-    }
-
     public void putFloat(String key, float value) {
         this.entries.put(key, NbtFloat.of(value));
     }
@@ -286,23 +290,11 @@ implements NbtElement {
         this.entries.put(key, new NbtByteArray(value));
     }
 
-    public void putByteArray(String key, List<Byte> value) {
-        this.entries.put(key, new NbtByteArray(value));
-    }
-
     public void putIntArray(String key, int[] value) {
         this.entries.put(key, new NbtIntArray(value));
     }
 
-    public void putIntArray(String key, List<Integer> value) {
-        this.entries.put(key, new NbtIntArray(value));
-    }
-
     public void putLongArray(String key, long[] value) {
-        this.entries.put(key, new NbtLongArray(value));
-    }
-
-    public void putLongArray(String key, List<Long> value) {
         this.entries.put(key, new NbtLongArray(value));
     }
 
@@ -315,167 +307,171 @@ implements NbtElement {
         return this.entries.get(key);
     }
 
-    public byte getType(String key) {
-        NbtElement lv = this.entries.get(key);
-        if (lv == null) {
-            return NbtElement.END_TYPE;
-        }
-        return lv.getType();
-    }
-
     public boolean contains(String key) {
         return this.entries.containsKey(key);
     }
 
-    public boolean contains(String key, int type) {
-        byte j = this.getType(key);
-        if (j == type) {
-            return true;
-        }
-        if (type == NbtElement.NUMBER_TYPE) {
-            return j == NbtElement.BYTE_TYPE || j == NbtElement.SHORT_TYPE || j == NbtElement.INT_TYPE || j == NbtElement.LONG_TYPE || j == NbtElement.FLOAT_TYPE || j == NbtElement.DOUBLE_TYPE;
-        }
-        return false;
+    private Optional<NbtElement> getOptional(String key) {
+        return Optional.ofNullable(this.entries.get(key));
     }
 
-    public byte getByte(String key) {
+    public Optional<Byte> getByte(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asByte);
+    }
+
+    public byte getByte(String key, byte fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.byteValue();
+        }
+        return fallback;
+    }
+
+    public Optional<Short> getShort(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asShort);
+    }
+
+    public short getShort(String key, short fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.shortValue();
+        }
+        return fallback;
+    }
+
+    public Optional<Integer> getInt(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asInt);
+    }
+
+    public int getInt(String key, int fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.intValue();
+        }
+        return fallback;
+    }
+
+    public Optional<Long> getLong(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asLong);
+    }
+
+    public long getLong(String key, long fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.longValue();
+        }
+        return fallback;
+    }
+
+    public Optional<Float> getFloat(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asFloat);
+    }
+
+    public float getFloat(String key, float fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.floatValue();
+        }
+        return fallback;
+    }
+
+    public Optional<Double> getDouble(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asDouble);
+    }
+
+    public double getDouble(String key, double fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.doubleValue();
+        }
+        return fallback;
+    }
+
+    public Optional<String> getString(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asString);
+    }
+
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    public String getString(String key, String fallback) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (!(nbtElement instanceof NbtString)) return fallback;
+        NbtString nbtString = (NbtString)nbtElement;
         try {
-            if (this.contains(key, NbtElement.NUMBER_TYPE)) {
-                return ((AbstractNbtNumber)this.entries.get(key)).byteValue();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
+            String string = nbtString.value();
+            return string;
+        } catch (Throwable throwable) {
+            throw new MatchException(throwable.toString(), throwable);
         }
-        return 0;
     }
 
-    public short getShort(String key) {
-        try {
-            if (this.contains(key, NbtElement.NUMBER_TYPE)) {
-                return ((AbstractNbtNumber)this.entries.get(key)).shortValue();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
+    public Optional<byte[]> getByteArray(String key) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof NbtByteArray) {
+            NbtByteArray lv = (NbtByteArray)nbtElement;
+            return Optional.of(lv.getByteArray());
         }
-        return 0;
+        return Optional.empty();
     }
 
-    public int getInt(String key) {
-        try {
-            if (this.contains(key, NbtElement.NUMBER_TYPE)) {
-                return ((AbstractNbtNumber)this.entries.get(key)).intValue();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
+    public Optional<int[]> getIntArray(String key) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof NbtIntArray) {
+            NbtIntArray lv = (NbtIntArray)nbtElement;
+            return Optional.of(lv.getIntArray());
         }
-        return 0;
+        return Optional.empty();
     }
 
-    public long getLong(String key) {
-        try {
-            if (this.contains(key, NbtElement.NUMBER_TYPE)) {
-                return ((AbstractNbtNumber)this.entries.get(key)).longValue();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
+    public Optional<long[]> getLongArray(String key) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof NbtLongArray) {
+            NbtLongArray lv = (NbtLongArray)nbtElement;
+            return Optional.of(lv.getLongArray());
         }
-        return 0L;
+        return Optional.empty();
     }
 
-    public float getFloat(String key) {
-        try {
-            if (this.contains(key, NbtElement.NUMBER_TYPE)) {
-                return ((AbstractNbtNumber)this.entries.get(key)).floatValue();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
+    public Optional<NbtCompound> getCompound(String key) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof NbtCompound) {
+            NbtCompound lv = (NbtCompound)nbtElement;
+            return Optional.of(lv);
         }
-        return 0.0f;
+        return Optional.empty();
     }
 
-    public double getDouble(String key) {
-        try {
-            if (this.contains(key, NbtElement.NUMBER_TYPE)) {
-                return ((AbstractNbtNumber)this.entries.get(key)).doubleValue();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
-        }
-        return 0.0;
+    public NbtCompound getCompoundOrEmpty(String key) {
+        return this.getCompound(key).orElseGet(NbtCompound::new);
     }
 
-    public String getString(String key) {
-        try {
-            if (this.contains(key, NbtElement.STRING_TYPE)) {
-                return this.entries.get(key).asString();
-            }
-        } catch (ClassCastException classCastException) {
-            // empty catch block
+    public Optional<NbtList> getList(String key) {
+        NbtElement nbtElement = this.entries.get(key);
+        if (nbtElement instanceof NbtList) {
+            NbtList lv = (NbtList)nbtElement;
+            return Optional.of(lv);
         }
-        return "";
+        return Optional.empty();
     }
 
-    public byte[] getByteArray(String key) {
-        try {
-            if (this.contains(key, NbtElement.BYTE_ARRAY_TYPE)) {
-                return ((NbtByteArray)this.entries.get(key)).getByteArray();
-            }
-        } catch (ClassCastException classCastException) {
-            throw new CrashException(this.createCrashReport(key, NbtByteArray.TYPE, classCastException));
-        }
-        return new byte[0];
+    public NbtList getListOrEmpty(String key) {
+        return this.getList(key).orElseGet(NbtList::new);
     }
 
-    public int[] getIntArray(String key) {
-        try {
-            if (this.contains(key, NbtElement.INT_ARRAY_TYPE)) {
-                return ((NbtIntArray)this.entries.get(key)).getIntArray();
-            }
-        } catch (ClassCastException classCastException) {
-            throw new CrashException(this.createCrashReport(key, NbtIntArray.TYPE, classCastException));
-        }
-        return new int[0];
+    public Optional<Boolean> getBoolean(String key) {
+        return this.getOptional(key).flatMap(NbtElement::asBoolean);
     }
 
-    public long[] getLongArray(String key) {
-        try {
-            if (this.contains(key, NbtElement.LONG_ARRAY_TYPE)) {
-                return ((NbtLongArray)this.entries.get(key)).getLongArray();
-            }
-        } catch (ClassCastException classCastException) {
-            throw new CrashException(this.createCrashReport(key, NbtLongArray.TYPE, classCastException));
-        }
-        return new long[0];
-    }
-
-    public NbtCompound getCompound(String key) {
-        try {
-            if (this.contains(key, NbtElement.COMPOUND_TYPE)) {
-                return (NbtCompound)this.entries.get(key);
-            }
-        } catch (ClassCastException classCastException) {
-            throw new CrashException(this.createCrashReport(key, TYPE, classCastException));
-        }
-        return new NbtCompound();
-    }
-
-    public NbtList getList(String key, int type) {
-        try {
-            if (this.getType(key) == NbtElement.LIST_TYPE) {
-                NbtList lv = (NbtList)this.entries.get(key);
-                if (lv.isEmpty() || lv.getHeldType() == type) {
-                    return lv;
-                }
-                return new NbtList();
-            }
-        } catch (ClassCastException classCastException) {
-            throw new CrashException(this.createCrashReport(key, NbtList.TYPE, classCastException));
-        }
-        return new NbtList();
-    }
-
-    public boolean getBoolean(String key) {
-        return this.getByte(key) != 0;
+    public boolean getBoolean(String key, boolean fallback) {
+        return this.getByte(key, fallback ? (byte)1 : 0) != 0;
     }
 
     public void remove(String key) {
@@ -484,20 +480,13 @@ implements NbtElement {
 
     @Override
     public String toString() {
-        return this.asString();
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitCompound(this);
+        return lv.getString();
     }
 
     public boolean isEmpty() {
         return this.entries.isEmpty();
-    }
-
-    private CrashReport createCrashReport(String key, NbtType<?> reader, ClassCastException exception) {
-        CrashReport lv = CrashReport.create(exception, "Reading NBT data");
-        CrashReportSection lv2 = lv.addElement("Corrupt NBT tag", 1);
-        lv2.add("Tag type found", () -> this.entries.get(key).getNbtType().getCrashReportName());
-        lv2.add("Tag type expected", reader::getCrashReportName);
-        lv2.add("Tag name", key);
-        return lv;
     }
 
     protected NbtCompound shallowCopy() {
@@ -506,8 +495,14 @@ implements NbtElement {
 
     @Override
     public NbtCompound copy() {
-        HashMap<String, NbtElement> map = Maps.newHashMap(Maps.transformValues(this.entries, NbtElement::copy));
-        return new NbtCompound(map);
+        HashMap<String, NbtElement> hashMap = new HashMap<String, NbtElement>();
+        this.entries.forEach((? super K key, ? super V value) -> hashMap.put((String)key, value.copy()));
+        return new NbtCompound(hashMap);
+    }
+
+    @Override
+    public Optional<NbtCompound> asCompound() {
+        return Optional.of(this);
     }
 
     public boolean equals(Object o) {
@@ -545,14 +540,14 @@ implements NbtElement {
     public NbtCompound copyFrom(NbtCompound source) {
         for (String string : source.entries.keySet()) {
             NbtElement lv = source.entries.get(string);
-            if (lv.getType() == NbtElement.COMPOUND_TYPE) {
-                if (this.contains(string, NbtElement.COMPOUND_TYPE)) {
-                    NbtCompound lv2 = this.getCompound(string);
-                    lv2.copyFrom((NbtCompound)lv);
+            if (lv instanceof NbtCompound) {
+                NbtCompound lv2 = (NbtCompound)lv;
+                NbtElement nbtElement = this.entries.get(string);
+                if (nbtElement instanceof NbtCompound) {
+                    NbtCompound lv3 = (NbtCompound)nbtElement;
+                    lv3.copyFrom(lv2);
                     continue;
                 }
-                this.put(string, lv.copy());
-                continue;
             }
             this.put(string, lv.copy());
         }
@@ -562,10 +557,6 @@ implements NbtElement {
     @Override
     public void accept(NbtElementVisitor visitor) {
         visitor.visitCompound(this);
-    }
-
-    protected Set<Map.Entry<String, NbtElement>> entrySet() {
-        return this.entries.entrySet();
     }
 
     @Override
@@ -608,6 +599,54 @@ implements NbtElement {
             }
         }
         return visitor.endNested();
+    }
+
+    public <T> void put(String key, Codec<T> codec, T value) {
+        this.put(key, codec, NbtOps.INSTANCE, value);
+    }
+
+    public <T> void putNullable(String key, Codec<T> codec, @Nullable T value) {
+        if (value != null) {
+            this.put(key, codec, value);
+        }
+    }
+
+    public <T> void put(String key, Codec<T> codec, DynamicOps<NbtElement> ops, T value) {
+        this.put(key, codec.encodeStart(ops, (NbtElement)value).getOrThrow());
+    }
+
+    public <T> void putNullable(String key, Codec<T> codec, DynamicOps<NbtElement> ops, @Nullable T value) {
+        if (value != null) {
+            this.put(key, codec, ops, value);
+        }
+    }
+
+    public <T> void copyFromCodec(MapCodec<T> codec, T value) {
+        this.copyFromCodec(codec, NbtOps.INSTANCE, value);
+    }
+
+    public <T> void copyFromCodec(MapCodec<T> codec, DynamicOps<NbtElement> ops, T value) {
+        this.copyFrom((NbtCompound)codec.encoder().encodeStart(ops, value).getOrThrow());
+    }
+
+    public <T> Optional<T> get(String key, Codec<T> codec) {
+        return this.get(key, codec, NbtOps.INSTANCE);
+    }
+
+    public <T> Optional<T> get(String key, Codec<T> codec, DynamicOps<NbtElement> ops) {
+        NbtElement lv = this.get(key);
+        if (lv == null) {
+            return Optional.empty();
+        }
+        return codec.parse(ops, lv).resultOrPartial(error -> LOGGER.error("Failed to read field ({}={}): {}", key, lv, error));
+    }
+
+    public <T> Optional<T> decode(MapCodec<T> codec) {
+        return this.decode(codec, NbtOps.INSTANCE);
+    }
+
+    public <T> Optional<T> decode(MapCodec<T> codec, DynamicOps<NbtElement> ops) {
+        return codec.decode(ops, ops.getMap(this).getOrThrow()).resultOrPartial(error -> LOGGER.error("Failed to read value ({}): {}", (Object)this, error));
     }
 
     @Override

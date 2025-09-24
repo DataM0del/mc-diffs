@@ -30,7 +30,7 @@ public abstract class AbstractCoralBlock
 extends Block
 implements Waterloggable {
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    private static final VoxelShape SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 4.0, 14.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(12.0, 0.0, 4.0);
 
     protected AbstractCoralBlock(AbstractBlock.Settings arg) {
         super(arg);

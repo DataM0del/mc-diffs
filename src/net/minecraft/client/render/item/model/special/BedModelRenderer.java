@@ -20,7 +20,7 @@ import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 
@@ -36,7 +36,7 @@ implements SimpleSpecialModelRenderer {
     }
 
     @Override
-    public void render(ModelTransformationMode modelTransformationMode, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
         this.blockEntityRenderer.renderAsItem(matrices, vertexConsumers, light, overlay, this.textureId);
     }
 
@@ -55,7 +55,7 @@ implements SimpleSpecialModelRenderer {
 
         @Override
         public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
-            return new BedModelRenderer(new BedBlockEntityRenderer(entityModels), TexturedRenderLayers.createBedTextureId(this.texture));
+            return new BedModelRenderer(new BedBlockEntityRenderer(entityModels), TexturedRenderLayers.BED_SPRITE_MAPPER.map(this.texture));
         }
     }
 }

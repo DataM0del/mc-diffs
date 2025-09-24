@@ -54,19 +54,19 @@ extends EntityModel<ArmadilloEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 20).cuboid(-4.0f, -7.0f, -10.0f, 8.0f, 8.0f, 12.0f, new Dilation(0.3f)).uv(0, 40).cuboid(-4.0f, -7.0f, -10.0f, 8.0f, 8.0f, 12.0f, new Dilation(0.0f)), ModelTransform.pivot(0.0f, 21.0f, 4.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 20).cuboid(-4.0f, -7.0f, -10.0f, 8.0f, 8.0f, 12.0f, new Dilation(0.3f)).uv(0, 40).cuboid(-4.0f, -7.0f, -10.0f, 8.0f, 8.0f, 12.0f, new Dilation(0.0f)), ModelTransform.origin(0.0f, 21.0f, 4.0f));
         lv3.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create().uv(44, 53).cuboid(-0.5f, -0.0865f, 0.0933f, 1.0f, 6.0f, 1.0f, new Dilation(0.0f)), ModelTransform.of(0.0f, -3.0f, 1.0f, 0.5061f, 0.0f, 0.0f));
-        ModelPartData lv4 = lv3.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create(), ModelTransform.pivot(0.0f, -2.0f, -11.0f));
+        ModelPartData lv4 = lv3.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create(), ModelTransform.origin(0.0f, -2.0f, -11.0f));
         lv4.addChild(HEAD_CUBE, ModelPartBuilder.create().uv(43, 15).cuboid(-1.5f, -1.0f, -1.0f, 3.0f, 5.0f, 2.0f, new Dilation(0.0f)), ModelTransform.of(0.0f, 0.0f, 0.0f, -0.3927f, 0.0f, 0.0f));
-        ModelPartData lv5 = lv4.addChild(EntityModelPartNames.RIGHT_EAR, ModelPartBuilder.create(), ModelTransform.pivot(-1.0f, -1.0f, 0.0f));
+        ModelPartData lv5 = lv4.addChild(EntityModelPartNames.RIGHT_EAR, ModelPartBuilder.create(), ModelTransform.origin(-1.0f, -1.0f, 0.0f));
         lv5.addChild(RIGHT_EAR_CUBE, ModelPartBuilder.create().uv(43, 10).cuboid(-2.0f, -3.0f, 0.0f, 2.0f, 5.0f, 0.0f, new Dilation(0.0f)), ModelTransform.of(-0.5f, 0.0f, -0.6f, 0.1886f, -0.3864f, -0.0718f));
-        ModelPartData lv6 = lv4.addChild(EntityModelPartNames.LEFT_EAR, ModelPartBuilder.create(), ModelTransform.pivot(1.0f, -2.0f, 0.0f));
+        ModelPartData lv6 = lv4.addChild(EntityModelPartNames.LEFT_EAR, ModelPartBuilder.create(), ModelTransform.origin(1.0f, -2.0f, 0.0f));
         lv6.addChild(LEFT_EAR_CUBE, ModelPartBuilder.create().uv(47, 10).cuboid(0.0f, -3.0f, 0.0f, 2.0f, 5.0f, 0.0f, new Dilation(0.0f)), ModelTransform.of(0.5f, 1.0f, -0.6f, 0.1886f, 0.3864f, 0.0718f));
-        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, ModelPartBuilder.create().uv(51, 31).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.pivot(-2.0f, 21.0f, 4.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, ModelPartBuilder.create().uv(42, 31).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.pivot(2.0f, 21.0f, 4.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, ModelPartBuilder.create().uv(51, 43).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.pivot(-2.0f, 21.0f, -4.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, ModelPartBuilder.create().uv(42, 43).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.pivot(2.0f, 21.0f, -4.0f));
-        lv2.addChild(EntityModelPartNames.CUBE, ModelPartBuilder.create().uv(0, 0).cuboid(-5.0f, -10.0f, -6.0f, 10.0f, 10.0f, 10.0f, new Dilation(0.0f)), ModelTransform.pivot(0.0f, 24.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, ModelPartBuilder.create().uv(51, 31).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.origin(-2.0f, 21.0f, 4.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, ModelPartBuilder.create().uv(42, 31).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.origin(2.0f, 21.0f, 4.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, ModelPartBuilder.create().uv(51, 43).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.origin(-2.0f, 21.0f, -4.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, ModelPartBuilder.create().uv(42, 43).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 3.0f, 2.0f, new Dilation(0.0f)), ModelTransform.origin(2.0f, 21.0f, -4.0f));
+        lv2.addChild(EntityModelPartNames.CUBE, ModelPartBuilder.create().uv(0, 0).cuboid(-5.0f, -10.0f, -6.0f, 10.0f, 10.0f, 10.0f, new Dilation(0.0f)), ModelTransform.origin(0.0f, 24.0f, 0.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -86,9 +86,9 @@ extends EntityModel<ArmadilloEntityRenderState> {
             this.tail.visible = true;
             this.cube.visible = false;
             this.head.pitch = MathHelper.clamp(arg.pitch, -22.5f, 25.0f) * ((float)Math.PI / 180);
-            this.head.yaw = MathHelper.clamp(arg.yawDegrees, -32.5f, 32.5f) * ((float)Math.PI / 180);
+            this.head.yaw = MathHelper.clamp(arg.relativeHeadYaw, -32.5f, 32.5f) * ((float)Math.PI / 180);
         }
-        this.animateWalking(ArmadilloAnimations.IDLE, arg.limbFrequency, arg.limbAmplitudeMultiplier, 16.5f, 2.5f);
+        this.animateWalking(ArmadilloAnimations.IDLE, arg.limbSwingAnimationProgress, arg.limbSwingAmplitude, 16.5f, 2.5f);
         this.animate(arg.unrollingAnimationState, ArmadilloAnimations.UNROLLING, arg.age, 1.0f);
         this.animate(arg.rollingAnimationState, ArmadilloAnimations.ROLLING, arg.age, 1.0f);
         this.animate(arg.scaredAnimationState, ArmadilloAnimations.SCARED, arg.age, 1.0f);

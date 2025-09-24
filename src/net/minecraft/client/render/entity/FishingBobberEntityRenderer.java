@@ -76,22 +76,22 @@ extends EntityRenderer<FishingBobberEntity, FishingBobberEntityState> {
         return player.getMainHandStack().getItem() instanceof FishingRodItem ? player.getMainArm() : player.getMainArm().getOpposite();
     }
 
-    private Vec3d getHandPos(PlayerEntity player, float f, float tickDelta) {
+    private Vec3d getHandPos(PlayerEntity player, float f, float tickProgress) {
         int i;
         int n = i = FishingBobberEntityRenderer.getArmHoldingRod(player) == Arm.RIGHT ? 1 : -1;
         if (!this.dispatcher.gameOptions.getPerspective().isFirstPerson() || player != MinecraftClient.getInstance().player) {
-            float h = MathHelper.lerp(tickDelta, player.prevBodyYaw, player.bodyYaw) * ((float)Math.PI / 180);
+            float h = MathHelper.lerp(tickProgress, player.lastBodyYaw, player.bodyYaw) * ((float)Math.PI / 180);
             double d = MathHelper.sin(h);
             double e = MathHelper.cos(h);
             float j = player.getScale();
             double k = (double)i * 0.35 * (double)j;
             double l = 0.8 * (double)j;
             float m = player.isInSneakingPose() ? -0.1875f : 0.0f;
-            return player.getCameraPosVec(tickDelta).add(-e * k - d * l, (double)m - 0.45 * (double)j, -d * k + e * l);
+            return player.getCameraPosVec(tickProgress).add(-e * k - d * l, (double)m - 0.45 * (double)j, -d * k + e * l);
         }
         double n2 = 960.0 / (double)this.dispatcher.gameOptions.getFov().getValue().intValue();
         Vec3d lv = this.dispatcher.camera.getProjection().getPosition((float)i * 0.525f, -0.1f).multiply(n2).rotateY(f * 0.5f).rotateX(-f * 0.7f);
-        return player.getCameraPosVec(tickDelta).add(lv);
+        return player.getCameraPosVec(tickProgress).add(lv);
     }
 
     private static float percentage(int value, int denominator) {

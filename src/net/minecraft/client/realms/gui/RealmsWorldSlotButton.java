@@ -102,7 +102,7 @@ extends ButtonWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Object string;
         TextRenderer lv2;
         if (this.state == null) {

@@ -122,8 +122,8 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         int k = this.width / 2 - 100;
         context.drawCenteredTextWithShadow(this.textRenderer, SUBSCRIPTION_TITLE, this.width / 2, 17, Colors.WHITE);
         context.drawTextWithShadow(this.textRenderer, SUBSCRIPTION_START_LABEL_TEXT, k, RealmsSubscriptionInfoScreen.row(0), Colors.LIGHT_GRAY);

@@ -94,8 +94,8 @@ extends GameOptionsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         boolean bl = false;
         for (KeyBinding lv : this.gameOptions.allKeys) {
             if (lv.isDefault()) continue;

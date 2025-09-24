@@ -8,6 +8,7 @@
 package net.minecraft.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.lang.runtime.SwitchBootstraps;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -40,8 +41,8 @@ import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.OrderedText;
@@ -452,9 +453,9 @@ public class DrawContext {
         if (stack.isEmpty()) {
             return;
         }
-        this.client.getItemModelManager().update(this.itemRenderState, stack, ModelTransformationMode.GUI, false, world, entity, seed);
+        this.client.getItemModelManager().clearAndUpdate(this.itemRenderState, stack, ItemDisplayContext.GUI, world, entity, seed);
         this.matrices.push();
-        this.matrices.translate(x + 8, y + 8, 150 + (this.itemRenderState.hasDepth() ? z : 0));
+        this.matrices.translate(x + 8, y + 8, 150 + z);
         try {
             boolean bl;
             this.matrices.scale(16.0f, -16.0f, 16.0f);
@@ -597,7 +598,7 @@ public class DrawContext {
     private void drawCooldownProgress(ItemStack stack, int x, int y) {
         float f;
         ClientPlayerEntity lv = this.client.player;
-        float f2 = f = lv == null ? 0.0f : lv.getItemCooldownManager().getCooldownProgress(stack, this.client.getRenderTickCounter().getTickDelta(true));
+        float f2 = f = lv == null ? 0.0f : lv.getItemCooldownManager().getCooldownProgress(stack, this.client.getRenderTickCounter().getTickProgress(true));
         if (f > 0.0f) {
             int k = y + MathHelper.floor(16.0f * (1.0f - f));
             int l = k + MathHelper.ceil(16.0f * f);
@@ -605,24 +606,50 @@ public class DrawContext {
         }
     }
 
+    /*
+     * WARNING - Removed back jump from a try to a catch block - possible behaviour change.
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     public void drawHoverEvent(TextRenderer textRenderer, @Nullable Style style, int x, int y) {
-        if (style == null || style.getHoverEvent() == null) {
+        if (style == null) return;
+        if (style.getHoverEvent() == null) {
             return;
         }
-        HoverEvent lv = style.getHoverEvent();
-        HoverEvent.ItemStackContent lv2 = lv.getValue(HoverEvent.Action.SHOW_ITEM);
-        if (lv2 != null) {
-            this.drawItemTooltip(textRenderer, lv2.asStack(), x, y);
-        } else {
-            HoverEvent.EntityContent lv3 = lv.getValue(HoverEvent.Action.SHOW_ENTITY);
-            if (lv3 != null) {
-                if (this.client.options.advancedItemTooltips) {
-                    this.drawTooltip(textRenderer, lv3.asTooltip(), x, y);
+        HoverEvent hoverEvent = style.getHoverEvent();
+        Objects.requireNonNull(hoverEvent);
+        HoverEvent hoverEvent2 = hoverEvent;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{HoverEvent.ShowItem.class, HoverEvent.ShowEntity.class, HoverEvent.ShowText.class}, (Object)hoverEvent2, n)) {
+            case 0: {
+                HoverEvent.ShowItem showItem = (HoverEvent.ShowItem)hoverEvent2;
+                try {
+                    ItemStack itemStack;
+                    ItemStack lv = itemStack = showItem.item();
+                    this.drawItemTooltip(textRenderer, lv, x, y);
+                    return;
+                } catch (Throwable throwable) {
+                    throw new MatchException(throwable.toString(), throwable);
                 }
-            } else {
-                Text lv4 = lv.getValue(HoverEvent.Action.SHOW_TEXT);
-                if (lv4 != null) {
-                    this.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(lv4, Math.max(this.getScaledWindowWidth() / 2, 200)), x, y);
+            }
+            case 1: {
+                HoverEvent.ShowEntity showEntity = (HoverEvent.ShowEntity)hoverEvent2;
+                {
+                    HoverEvent.EntityContent entityContent;
+                    HoverEvent.EntityContent lv2 = entityContent = showEntity.entity();
+                    if (!this.client.options.advancedItemTooltips) return;
+                    this.drawTooltip(textRenderer, lv2.asTooltip(), x, y);
+                    return;
+                }
+            }
+            case 2: {
+                HoverEvent.ShowText showText = (HoverEvent.ShowText)hoverEvent2;
+                {
+                    Text text;
+                    Text lv3 = text = showText.value();
+                    this.drawOrderedTooltip(textRenderer, textRenderer.wrapLines(lv3, Math.max(this.getScaledWindowWidth() / 2, 200)), x, y);
+                    return;
                 }
             }
         }

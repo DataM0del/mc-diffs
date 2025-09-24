@@ -16,7 +16,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class SurfaceWaterDepthFilterPlacementModifier
 extends AbstractConditionalPlacementModifier {
-    public static final MapCodec<SurfaceWaterDepthFilterPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("max_water_depth")).forGetter(arg -> arg.maxWaterDepth)).apply((Applicative<SurfaceWaterDepthFilterPlacementModifier, ?>)instance, SurfaceWaterDepthFilterPlacementModifier::new));
+    public static final MapCodec<SurfaceWaterDepthFilterPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("max_water_depth")).forGetter(placementModifier -> placementModifier.maxWaterDepth)).apply((Applicative<SurfaceWaterDepthFilterPlacementModifier, ?>)instance, SurfaceWaterDepthFilterPlacementModifier::new));
     private final int maxWaterDepth;
 
     private SurfaceWaterDepthFilterPlacementModifier(int maxWaterDepth) {

@@ -3,10 +3,12 @@
  */
 package net.minecraft.datafixer.fix;
 
+import com.mojang.datafixers.Typed;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.serialization.Dynamic;
 import java.util.Optional;
 import net.minecraft.datafixer.fix.ItemNbtFix;
+import net.minecraft.util.Util;
 
 public class OminousBannerItemRenameFix
 extends ItemNbtFix {
@@ -14,20 +16,19 @@ extends ItemNbtFix {
         super(outputSchema, "OminousBannerRenameFix", itemId -> itemId.equals("minecraft:white_banner"));
     }
 
-    @Override
-    protected <T> Dynamic<T> fixNbt(Dynamic<T> dynamic) {
-        Optional<Dynamic<T>> optional = dynamic.get("display").result();
-        if (optional.isPresent()) {
-            Dynamic<T> dynamic2 = optional.get();
-            Optional<String> optional2 = dynamic2.get("Name").asString().result();
-            if (optional2.isPresent()) {
-                String string = optional2.get();
-                string = string.replace("\"translate\":\"block.minecraft.illager_banner\"", "\"translate\":\"block.minecraft.ominous_banner\"");
-                dynamic2 = dynamic2.set("Name", dynamic2.createString(string));
+    private <T> Dynamic<T> fixBannerNbt(Dynamic<T> nbt) {
+        return nbt.update("display", display -> display.update("Name", name -> {
+            Optional<String> optional = name.asString().result();
+            if (optional.isPresent()) {
+                return name.createString(optional.get().replace("\"translate\":\"block.minecraft.illager_banner\"", "\"translate\":\"block.minecraft.ominous_banner\""));
             }
-            return dynamic.set("display", dynamic2);
-        }
-        return dynamic;
+            return name;
+        }));
+    }
+
+    @Override
+    protected Typed<?> fix(Typed<?> typed) {
+        return Util.apply(typed, typed.getType(), this::fixBannerNbt);
     }
 }
 

@@ -34,7 +34,7 @@ extends HorizontalConnectingBlock {
     }
 
     protected PaneBlock(AbstractBlock.Settings arg) {
-        super(1.0f, 1.0f, 16.0f, 16.0f, 16.0f, arg);
+        super(2.0f, 16.0f, 2.0f, 16.0f, 16.0f, arg);
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(NORTH, false)).with(EAST, false)).with(SOUTH, false)).with(WEST, false)).with(WATERLOGGED, false));
     }
 

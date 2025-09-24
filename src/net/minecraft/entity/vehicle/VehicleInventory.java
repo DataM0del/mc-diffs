@@ -18,16 +18,13 @@ import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.Box;
@@ -78,10 +75,10 @@ NamedScreenHandlerFactory {
 
     default public void readInventoryFromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         this.resetInventory();
-        if (nbt.contains("LootTable", NbtElement.STRING_TYPE)) {
-            this.setLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of(nbt.getString("LootTable"))));
-            this.setLootTableSeed(nbt.getLong("LootTableSeed"));
-        } else {
+        RegistryKey lv = nbt.get("LootTable", LootTable.TABLE_KEY).orElse(null);
+        this.setLootTable(lv);
+        this.setLootTableSeed(nbt.getLong("LootTableSeed", 0L));
+        if (lv == null) {
             Inventories.readNbt(nbt, this.getInventory(), registries);
         }
     }

@@ -6,14 +6,12 @@ package net.minecraft.nbt.visitor;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.bytes.ByteCollection;
-import it.unimi.dsi.fastutil.bytes.ByteOpenHashSet;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.regex.Pattern;
+import net.minecraft.nbt.AbstractNbtNumber;
 import net.minecraft.nbt.NbtByte;
 import net.minecraft.nbt.NbtByteArray;
 import net.minecraft.nbt.NbtCompound;
@@ -40,7 +38,6 @@ implements NbtElementVisitor {
     private static final int field_33271 = 8;
     private static final int field_51497 = 64;
     private static final int field_51921 = 128;
-    private static final ByteCollection SINGLE_LINE_ELEMENT_TYPES = new ByteOpenHashSet(Arrays.asList((byte)1, (byte)2, (byte)3, (byte)4, (byte)5, (byte)6));
     private static final Formatting NAME_COLOR = Formatting.AQUA;
     private static final Formatting STRING_COLOR = Formatting.GREEN;
     private static final Formatting NUMBER_COLOR = Formatting.GOLD;
@@ -81,7 +78,7 @@ implements NbtElementVisitor {
 
     @Override
     public void visitString(NbtString element) {
-        String string = NbtString.escape(element.asString());
+        String string = NbtString.escape(element.value());
         String string2 = string.substring(0, 1);
         MutableText lv = Text.literal(string.substring(1, string.length() - 1)).formatted(STRING_COLOR);
         this.result.append(string2).append(lv).append(string2);
@@ -89,32 +86,32 @@ implements NbtElementVisitor {
 
     @Override
     public void visitByte(NbtByte element) {
-        this.result.append(Text.literal(String.valueOf(element.numberValue())).formatted(NUMBER_COLOR)).append(BYTE_TYPE_SUFFIX);
+        this.result.append(Text.literal(String.valueOf(element.value())).formatted(NUMBER_COLOR)).append(BYTE_TYPE_SUFFIX);
     }
 
     @Override
     public void visitShort(NbtShort element) {
-        this.result.append(Text.literal(String.valueOf(element.numberValue())).formatted(NUMBER_COLOR)).append(SHORT_TYPE_SUFFIX);
+        this.result.append(Text.literal(String.valueOf(element.value())).formatted(NUMBER_COLOR)).append(SHORT_TYPE_SUFFIX);
     }
 
     @Override
     public void visitInt(NbtInt element) {
-        this.result.append(Text.literal(String.valueOf(element.numberValue())).formatted(NUMBER_COLOR));
+        this.result.append(Text.literal(String.valueOf(element.value())).formatted(NUMBER_COLOR));
     }
 
     @Override
     public void visitLong(NbtLong element) {
-        this.result.append(Text.literal(String.valueOf(element.numberValue())).formatted(NUMBER_COLOR)).append(LONG_TYPE_SUFFIX);
+        this.result.append(Text.literal(String.valueOf(element.value())).formatted(NUMBER_COLOR)).append(LONG_TYPE_SUFFIX);
     }
 
     @Override
     public void visitFloat(NbtFloat element) {
-        this.result.append(Text.literal(String.valueOf(element.floatValue())).formatted(NUMBER_COLOR)).append(FLOAT_TYPE_SUFFIX);
+        this.result.append(Text.literal(String.valueOf(element.value())).formatted(NUMBER_COLOR)).append(FLOAT_TYPE_SUFFIX);
     }
 
     @Override
     public void visitDouble(NbtDouble element) {
-        this.result.append(Text.literal(String.valueOf(element.doubleValue())).formatted(NUMBER_COLOR)).append(DOUBLE_TYPE_SUFFIX);
+        this.result.append(Text.literal(String.valueOf(element.value())).formatted(NUMBER_COLOR)).append(DOUBLE_TYPE_SUFFIX);
     }
 
     @Override
@@ -164,6 +161,17 @@ implements NbtElementVisitor {
         this.result.append(SQUARE_CLOSE_BRACKET);
     }
 
+    private static boolean shouldIndent(NbtList list) {
+        if (list.size() >= 8) {
+            return false;
+        }
+        for (NbtElement lv : list) {
+            if (lv instanceof AbstractNbtNumber) continue;
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public void visitList(NbtList element) {
         if (element.isEmpty()) {
@@ -174,7 +182,7 @@ implements NbtElementVisitor {
             this.result.append(SQUARE_OPEN_BRACKET).append(ELLIPSIS).append(SQUARE_CLOSE_BRACKET);
             return;
         }
-        if (SINGLE_LINE_ELEMENT_TYPES.contains(element.getHeldType()) && element.size() <= 8) {
+        if (!NbtTextFormatter.shouldIndent(element)) {
             this.result.append(SQUARE_OPEN_BRACKET);
             for (int i = 0; i < element.size(); ++i) {
                 if (i != 0) {

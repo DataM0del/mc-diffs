@@ -24,11 +24,13 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.Spawner;
 import net.minecraft.block.pattern.CachedBlockPosition;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.ComponentHolder;
 import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.MergedComponentMap;
 import net.minecraft.component.type.AttributeModifierSlot;
@@ -36,11 +38,14 @@ import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.ConsumableComponent;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.component.type.DamageResistantComponent;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.MapIdComponent;
+import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.RepairableComponent;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.component.type.UseCooldownComponent;
 import net.minecraft.component.type.UseRemainderComponent;
+import net.minecraft.component.type.WeaponComponent;
 import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -56,7 +61,6 @@ import net.minecraft.entity.decoration.ItemFrameEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.BlockPredicatesChecker;
-import net.minecraft.item.FilledMapItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemUsageContext;
@@ -65,14 +69,12 @@ import net.minecraft.item.consume.UseAction;
 import net.minecraft.item.tooltip.TooltipAppender;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -83,7 +85,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvent;
 import net.minecraft.stat.Stats;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.MutableText;
@@ -109,47 +110,16 @@ import org.slf4j.Logger;
 public final class ItemStack
 implements ComponentHolder {
     private static final List<Text> OPERATOR_WARNINGS = List.of(Text.translatable("item.op_warning.line1").formatted(Formatting.RED, Formatting.BOLD), Text.translatable("item.op_warning.line2").formatted(Formatting.RED), Text.translatable("item.op_warning.line3").formatted(Formatting.RED));
-    public static final Codec<ItemStack> CODEC = Codec.lazyInitialized(() -> RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Item.ENTRY_CODEC.fieldOf("id")).forGetter(ItemStack::getRegistryEntry), ((MapCodec)Codecs.rangedInt(1, 99).fieldOf("count")).orElse(1).forGetter(ItemStack::getCount), ComponentChanges.CODEC.optionalFieldOf("components", ComponentChanges.EMPTY).forGetter(stack -> stack.components.getChanges())).apply((Applicative<ItemStack, ?>)instance, ItemStack::new)));
+    private static final Text UNBREAKABLE_TEXT = Text.translatable("item.unbreakable").formatted(Formatting.BLUE);
+    public static final MapCodec<ItemStack> MAP_CODEC = MapCodec.recursive("ItemStack", codec -> RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Item.ENTRY_CODEC.fieldOf("id")).forGetter(ItemStack::getRegistryEntry), ((MapCodec)Codecs.rangedInt(1, 99).fieldOf("count")).orElse(1).forGetter(ItemStack::getCount), ComponentChanges.CODEC.optionalFieldOf("components", ComponentChanges.EMPTY).forGetter(stack -> stack.components.getChanges())).apply((Applicative<ItemStack, ?>)instance, ItemStack::new)));
+    public static final Codec<ItemStack> CODEC = Codec.lazyInitialized(MAP_CODEC::codec);
     public static final Codec<ItemStack> UNCOUNTED_CODEC = Codec.lazyInitialized(() -> RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Item.ENTRY_CODEC.fieldOf("id")).forGetter(ItemStack::getRegistryEntry), ComponentChanges.CODEC.optionalFieldOf("components", ComponentChanges.EMPTY).forGetter(stack -> stack.components.getChanges())).apply((Applicative<ItemStack, ?>)instance, (item, components) -> new ItemStack((RegistryEntry<Item>)item, 1, (ComponentChanges)components))));
     public static final Codec<ItemStack> VALIDATED_CODEC = CODEC.validate(ItemStack::validate);
     public static final Codec<ItemStack> VALIDATED_UNCOUNTED_CODEC = UNCOUNTED_CODEC.validate(ItemStack::validate);
     public static final Codec<ItemStack> OPTIONAL_CODEC = Codecs.optional(CODEC).xmap(optional -> optional.orElse(EMPTY), stack -> stack.isEmpty() ? Optional.empty() : Optional.of(stack));
     public static final Codec<ItemStack> REGISTRY_ENTRY_CODEC = Item.ENTRY_CODEC.xmap(ItemStack::new, ItemStack::getRegistryEntry);
-    public static final PacketCodec<RegistryByteBuf, ItemStack> OPTIONAL_PACKET_CODEC = new PacketCodec<RegistryByteBuf, ItemStack>(){
-        private static final PacketCodec<RegistryByteBuf, RegistryEntry<Item>> ITEM_PACKET_CODEC = PacketCodecs.registryEntry(RegistryKeys.ITEM);
-
-        @Override
-        public ItemStack decode(RegistryByteBuf arg) {
-            int i = arg.readVarInt();
-            if (i <= 0) {
-                return EMPTY;
-            }
-            RegistryEntry lv = (RegistryEntry)ITEM_PACKET_CODEC.decode(arg);
-            ComponentChanges lv2 = (ComponentChanges)ComponentChanges.PACKET_CODEC.decode(arg);
-            return new ItemStack(lv, i, lv2);
-        }
-
-        @Override
-        public void encode(RegistryByteBuf arg, ItemStack arg2) {
-            if (arg2.isEmpty()) {
-                arg.writeVarInt(0);
-                return;
-            }
-            arg.writeVarInt(arg2.getCount());
-            ITEM_PACKET_CODEC.encode(arg, arg2.getRegistryEntry());
-            ComponentChanges.PACKET_CODEC.encode(arg, arg2.components.getChanges());
-        }
-
-        @Override
-        public /* synthetic */ void encode(Object object, Object object2) {
-            this.encode((RegistryByteBuf)object, (ItemStack)object2);
-        }
-
-        @Override
-        public /* synthetic */ Object decode(Object object) {
-            return this.decode((RegistryByteBuf)object);
-        }
-    };
+    public static final PacketCodec<RegistryByteBuf, ItemStack> OPTIONAL_PACKET_CODEC = ItemStack.createOptionalPacketCodec(ComponentChanges.PACKET_CODEC);
+    public static final PacketCodec<RegistryByteBuf, ItemStack> LENGTH_PREPENDED_OPTIONAL_PACKET_CODEC = ItemStack.createOptionalPacketCodec(ComponentChanges.LENGTH_PREPENDED_PACKET_CODEC);
     public static final PacketCodec<RegistryByteBuf, ItemStack> PACKET_CODEC = new PacketCodec<RegistryByteBuf, ItemStack>(){
 
         @Override
@@ -192,7 +162,7 @@ implements ComponentHolder {
     @Nullable
     private Entity holder;
 
-    private static DataResult<ItemStack> validate(ItemStack stack) {
+    public static DataResult<ItemStack> validate(ItemStack stack) {
         DataResult<Unit> dataResult = ItemStack.validateComponents(stack.getComponents());
         if (dataResult.isError()) {
             return dataResult.map(v -> stack);
@@ -201,6 +171,43 @@ implements ComponentHolder {
             return DataResult.error(() -> "Item stack with stack size of " + stack.getCount() + " was larger than maximum: " + stack.getMaxCount());
         }
         return DataResult.success(stack);
+    }
+
+    private static PacketCodec<RegistryByteBuf, ItemStack> createOptionalPacketCodec(final PacketCodec<RegistryByteBuf, ComponentChanges> componentsPacketCodec) {
+        return new PacketCodec<RegistryByteBuf, ItemStack>(){
+
+            @Override
+            public ItemStack decode(RegistryByteBuf arg) {
+                int i = arg.readVarInt();
+                if (i <= 0) {
+                    return EMPTY;
+                }
+                RegistryEntry lv = (RegistryEntry)Item.ENTRY_PACKET_CODEC.decode(arg);
+                ComponentChanges lv2 = (ComponentChanges)componentsPacketCodec.decode(arg);
+                return new ItemStack(lv, i, lv2);
+            }
+
+            @Override
+            public void encode(RegistryByteBuf arg, ItemStack arg2) {
+                if (arg2.isEmpty()) {
+                    arg.writeVarInt(0);
+                    return;
+                }
+                arg.writeVarInt(arg2.getCount());
+                Item.ENTRY_PACKET_CODEC.encode(arg, arg2.getRegistryEntry());
+                componentsPacketCodec.encode(arg, arg2.components.getChanges());
+            }
+
+            @Override
+            public /* synthetic */ void encode(Object object, Object object2) {
+                this.encode((RegistryByteBuf)object, (ItemStack)object2);
+            }
+
+            @Override
+            public /* synthetic */ Object decode(Object object) {
+                return this.decode((RegistryByteBuf)object);
+            }
+        };
     }
 
     public static PacketCodec<RegistryByteBuf, ItemStack> createExtraValidatingPacketCodec(final PacketCodec<RegistryByteBuf, ItemStack> basePacketCodec) {
@@ -306,13 +313,6 @@ implements ComponentHolder {
 
     public static Optional<ItemStack> fromNbt(RegistryWrapper.WrapperLookup registries, NbtElement nbt) {
         return CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt).resultOrPartial(error -> LOGGER.error("Tried to load invalid item: '{}'", error));
-    }
-
-    public static ItemStack fromNbtOrEmpty(RegistryWrapper.WrapperLookup registries, NbtCompound nbt) {
-        if (nbt.isEmpty()) {
-            return EMPTY;
-        }
-        return ItemStack.fromNbt(registries, nbt).orElse(EMPTY);
     }
 
     public boolean isEmpty() {
@@ -433,13 +433,6 @@ implements ComponentHolder {
             throw new IllegalStateException("Cannot encode empty ItemStack");
         }
         return CODEC.encodeStart(registries.getOps(NbtOps.INSTANCE), this).getOrThrow();
-    }
-
-    public NbtElement toNbtAllowEmpty(RegistryWrapper.WrapperLookup registries) {
-        if (this.isEmpty()) {
-            return new NbtCompound();
-        }
-        return this.toNbt(registries, new NbtCompound());
     }
 
     public int getMaxCount() {
@@ -565,7 +558,8 @@ implements ComponentHolder {
 
     public boolean postHit(LivingEntity target, LivingEntity user) {
         Item lv = this.getItem();
-        if (lv.postHit(this, target, user)) {
+        lv.postHit(this, target, user);
+        if (this.contains(DataComponentTypes.WEAPON)) {
             if (user instanceof PlayerEntity) {
                 PlayerEntity lv2 = (PlayerEntity)user;
                 lv2.incrementStat(Stats.USED.getOrCreateStat(lv));
@@ -577,6 +571,10 @@ implements ComponentHolder {
 
     public void postDamageEntity(LivingEntity target, LivingEntity user) {
         this.getItem().postDamageEntity(this, target, user);
+        WeaponComponent lv = this.get(DataComponentTypes.WEAPON);
+        if (lv != null) {
+            this.damage(lv.itemDamagePerAttack(), user, EquipmentSlot.MAINHAND);
+        }
     }
 
     public void postMine(World world, BlockState state, BlockPos pos, PlayerEntity miner) {
@@ -591,6 +589,11 @@ implements ComponentHolder {
     }
 
     public ActionResult useOnEntity(PlayerEntity user, LivingEntity entity, Hand hand) {
+        ActionResult lv2;
+        EquippableComponent lv = this.get(DataComponentTypes.EQUIPPABLE);
+        if (lv != null && lv.equipOnInteract() && (lv2 = lv.equipOnInteract(user, entity, this)) != ActionResult.PASS) {
+            return lv2;
+        }
         return this.getItem().useOnEntity(this, user, entity, hand);
     }
 
@@ -688,18 +691,19 @@ implements ComponentHolder {
         return this.getCount() + " " + String.valueOf(this.getItem());
     }
 
-    public void inventoryTick(World world, Entity entity, int slot, boolean selected) {
+    public void inventoryTick(World world, Entity entity, @Nullable EquipmentSlot slot) {
         if (this.bobbingAnimationTime > 0) {
             --this.bobbingAnimationTime;
         }
-        if (this.getItem() != null) {
-            this.getItem().inventoryTick(this, world, entity, slot, selected);
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            this.getItem().inventoryTick(this, lv, entity, slot);
         }
     }
 
-    public void onCraftByPlayer(World world, PlayerEntity player, int amount) {
+    public void onCraftByPlayer(PlayerEntity player, int amount) {
         player.increaseStat(Stats.CRAFTED.getOrCreateStat(this.getItem()), amount);
-        this.getItem().onCraftByPlayer(this, world, player);
+        this.getItem().onCraftByPlayer(this, player);
     }
 
     public void onCraftByCrafter(World world) {
@@ -727,8 +731,12 @@ implements ComponentHolder {
     }
 
     @Nullable
-    public <T> T set(ComponentType<? super T> type, @Nullable T value) {
+    public <T> T set(ComponentType<T> type, @Nullable T value) {
         return this.components.set(type, value);
+    }
+
+    public <T> void copy(ComponentType<T> type, ComponentsAccess from) {
+        this.set(type, from.get(type));
     }
 
     @Nullable
@@ -803,80 +811,98 @@ implements ComponentHolder {
         return lv;
     }
 
-    private <T extends TooltipAppender> void appendTooltip(ComponentType<T> componentType, Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type) {
+    public <T extends TooltipAppender> void appendComponentTooltip(ComponentType<T> componentType, Item.TooltipContext context, TooltipDisplayComponent displayComponent, Consumer<Text> textConsumer, TooltipType type) {
         TooltipAppender lv = (TooltipAppender)this.get(componentType);
-        if (lv != null) {
-            lv.appendTooltip(context, textConsumer, type);
+        if (lv != null && displayComponent.shouldDisplay(componentType)) {
+            lv.appendTooltip(context, textConsumer, type, this.components);
         }
     }
 
     public List<Text> getTooltip(Item.TooltipContext context, @Nullable PlayerEntity player, TooltipType type) {
-        BlockPredicatesChecker lv3;
-        MapIdComponent lv;
-        boolean bl = this.getItem().shouldShowOperatorBlockWarnings(this, player);
-        if (!type.isCreative() && this.contains(DataComponentTypes.HIDE_TOOLTIP)) {
+        TooltipDisplayComponent lv = this.getOrDefault(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplayComponent.DEFAULT);
+        if (!type.isCreative() && lv.hideTooltip()) {
+            boolean bl = this.getItem().shouldShowOperatorBlockWarnings(this, player);
             return bl ? OPERATOR_WARNINGS : List.of();
         }
         ArrayList<Text> list = Lists.newArrayList();
         list.add(this.getFormattedName());
-        if (!type.isAdvanced() && !this.contains(DataComponentTypes.CUSTOM_NAME) && (lv = this.get(DataComponentTypes.MAP_ID)) != null) {
-            list.add(FilledMapItem.getIdText(lv));
-        }
-        Consumer<Text> consumer = list::add;
-        if (!this.contains(DataComponentTypes.HIDE_ADDITIONAL_TOOLTIP)) {
-            this.getItem().appendTooltip(this, context, list, type);
-        }
-        this.appendTooltip(DataComponentTypes.JUKEBOX_PLAYABLE, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.TRIM, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.STORED_ENCHANTMENTS, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.ENCHANTMENTS, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.DYED_COLOR, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.LORE, context, consumer, type);
-        this.appendAttributeModifiersTooltip(consumer, player);
-        this.appendTooltip(DataComponentTypes.UNBREAKABLE, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.OMINOUS_BOTTLE_AMPLIFIER, context, consumer, type);
-        this.appendTooltip(DataComponentTypes.SUSPICIOUS_STEW_EFFECTS, context, consumer, type);
-        BlockPredicatesChecker lv2 = this.get(DataComponentTypes.CAN_BREAK);
-        if (lv2 != null && lv2.showInTooltip()) {
-            consumer.accept(ScreenTexts.EMPTY);
-            consumer.accept(BlockPredicatesChecker.CAN_BREAK_TEXT);
-            lv2.addTooltips(consumer);
-        }
-        if ((lv3 = this.get(DataComponentTypes.CAN_PLACE_ON)) != null && lv3.showInTooltip()) {
-            consumer.accept(ScreenTexts.EMPTY);
-            consumer.accept(BlockPredicatesChecker.CAN_PLACE_TEXT);
-            lv3.addTooltips(consumer);
-        }
-        if (type.isAdvanced()) {
-            if (this.isDamaged()) {
-                list.add(Text.translatable("item.durability", this.getMaxDamage() - this.getDamage(), this.getMaxDamage()));
-            }
-            list.add(Text.literal(Registries.ITEM.getId(this.getItem()).toString()).formatted(Formatting.DARK_GRAY));
-            int i = this.components.size();
-            if (i > 0) {
-                list.add(Text.translatable("item.components", i).formatted(Formatting.DARK_GRAY));
-            }
-        }
-        if (player != null && !this.getItem().isEnabled(player.getWorld().getEnabledFeatures())) {
-            list.add(DISABLED_TEXT);
-        }
-        if (bl) {
-            list.addAll(OPERATOR_WARNINGS);
-        }
+        this.appendTooltip(context, lv, player, type, list::add);
         return list;
     }
 
-    private void appendAttributeModifiersTooltip(Consumer<Text> textConsumer, @Nullable PlayerEntity player) {
-        AttributeModifiersComponent lv = this.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
-        if (!lv.showInTooltip()) {
+    public void appendTooltip(Item.TooltipContext context, TooltipDisplayComponent displayComponent, @Nullable PlayerEntity player, TooltipType type, Consumer<Text> textConsumer) {
+        boolean bl;
+        BlockPredicatesChecker lv3;
+        BlockPredicatesChecker lv2;
+        this.getItem().appendTooltip(this, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.TROPICAL_FISH_PATTERN, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.INSTRUMENT, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.MAP_ID, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.BEES, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.CONTAINER_LOOT, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.CONTAINER, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.BANNER_PATTERNS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.POT_DECORATIONS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.WRITTEN_BOOK_CONTENT, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.CHARGED_PROJECTILES, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.FIREWORKS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.FIREWORK_EXPLOSION, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.POTION_CONTENTS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.JUKEBOX_PLAYABLE, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.TRIM, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.STORED_ENCHANTMENTS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.ENCHANTMENTS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.DYED_COLOR, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.LORE, context, displayComponent, textConsumer, type);
+        this.appendAttributeModifiersTooltip(textConsumer, displayComponent, player);
+        if (this.contains(DataComponentTypes.UNBREAKABLE) && displayComponent.shouldDisplay(DataComponentTypes.UNBREAKABLE)) {
+            textConsumer.accept(UNBREAKABLE_TEXT);
+        }
+        this.appendComponentTooltip(DataComponentTypes.OMINOUS_BOTTLE_AMPLIFIER, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.SUSPICIOUS_STEW_EFFECTS, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.BLOCK_STATE, context, displayComponent, textConsumer, type);
+        if ((this.isOf(Items.SPAWNER) || this.isOf(Items.TRIAL_SPAWNER)) && displayComponent.shouldDisplay(DataComponentTypes.BLOCK_ENTITY_DATA)) {
+            NbtComponent lv = this.getOrDefault(DataComponentTypes.BLOCK_ENTITY_DATA, NbtComponent.DEFAULT);
+            Spawner.appendSpawnDataToTooltip(lv, textConsumer, "SpawnData");
+        }
+        if ((lv2 = this.get(DataComponentTypes.CAN_BREAK)) != null && displayComponent.shouldDisplay(DataComponentTypes.CAN_BREAK)) {
+            textConsumer.accept(ScreenTexts.EMPTY);
+            textConsumer.accept(BlockPredicatesChecker.CAN_BREAK_TEXT);
+            lv2.addTooltips(textConsumer);
+        }
+        if ((lv3 = this.get(DataComponentTypes.CAN_PLACE_ON)) != null && displayComponent.shouldDisplay(DataComponentTypes.CAN_PLACE_ON)) {
+            textConsumer.accept(ScreenTexts.EMPTY);
+            textConsumer.accept(BlockPredicatesChecker.CAN_PLACE_TEXT);
+            lv3.addTooltips(textConsumer);
+        }
+        if (type.isAdvanced()) {
+            if (this.isDamaged() && displayComponent.shouldDisplay(DataComponentTypes.DAMAGE)) {
+                textConsumer.accept(Text.translatable("item.durability", this.getMaxDamage() - this.getDamage(), this.getMaxDamage()));
+            }
+            textConsumer.accept(Text.literal(Registries.ITEM.getId(this.getItem()).toString()).formatted(Formatting.DARK_GRAY));
+            int i = this.components.size();
+            if (i > 0) {
+                textConsumer.accept(Text.translatable("item.components", i).formatted(Formatting.DARK_GRAY));
+            }
+        }
+        if (player != null && !this.getItem().isEnabled(player.getWorld().getEnabledFeatures())) {
+            textConsumer.accept(DISABLED_TEXT);
+        }
+        if (bl = this.getItem().shouldShowOperatorBlockWarnings(this, player)) {
+            OPERATOR_WARNINGS.forEach(textConsumer);
+        }
+    }
+
+    private void appendAttributeModifiersTooltip(Consumer<Text> textConsumer, TooltipDisplayComponent displayComponent, @Nullable PlayerEntity player) {
+        if (!displayComponent.shouldDisplay(DataComponentTypes.ATTRIBUTE_MODIFIERS)) {
             return;
         }
-        for (AttributeModifierSlot lv2 : AttributeModifierSlot.values()) {
+        for (AttributeModifierSlot lv : AttributeModifierSlot.values()) {
             MutableBoolean mutableBoolean = new MutableBoolean(true);
-            this.applyAttributeModifier(lv2, (attribute, modifier) -> {
+            this.applyAttributeModifier(lv, (attribute, modifier) -> {
                 if (mutableBoolean.isTrue()) {
                     textConsumer.accept(ScreenTexts.EMPTY);
-                    textConsumer.accept(Text.translatable("item.modifiers." + lv2.asString()).formatted(Formatting.GRAY));
+                    textConsumer.accept(Text.translatable("item.modifiers." + lv.asString()).formatted(Formatting.GRAY));
                     mutableBoolean.setFalse();
                 }
                 this.appendAttributeModifierTooltip(textConsumer, player, (RegistryEntry<EntityAttribute>)attribute, (EntityAttributeModifier)modifier);
@@ -985,7 +1011,7 @@ implements ComponentHolder {
         }
         MutableText lv2 = Texts.bracketed(lv);
         if (!this.isEmpty()) {
-            lv2.formatted(this.getRarity().getFormatting()).styled(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_ITEM, new HoverEvent.ItemStackContent(this))));
+            lv2.formatted(this.getRarity().getFormatting()).styled(style -> style.withHoverEvent(new HoverEvent.ShowItem(this)));
         }
         return lv2;
     }
@@ -1054,10 +1080,6 @@ implements ComponentHolder {
         this.getItem().onItemEntityDestroyed(entity);
     }
 
-    public SoundEvent getBreakSound() {
-        return this.getItem().getBreakSound();
-    }
-
     public boolean takesDamageFrom(DamageSource source) {
         DamageResistantComponent lv = this.get(DataComponentTypes.DAMAGE_RESISTANT);
         return lv == null || !lv.resists(source);
@@ -1066,6 +1088,10 @@ implements ComponentHolder {
     public boolean canRepairWith(ItemStack ingredient) {
         RepairableComponent lv = this.get(DataComponentTypes.REPAIRABLE);
         return lv != null && lv.matches(ingredient);
+    }
+
+    public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity player) {
+        return this.getItem().canMine(this, state, world, pos, player);
     }
 }
 

@@ -13,7 +13,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
-import com.mojang.blaze3d.platform.GlDebugInfo;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -184,18 +185,21 @@ extends SinglePreparationResourceReloader<WarningPatternLoader> {
         }
 
         ImmutableMap<String, String> buildWarnings() {
-            String string3;
-            String string2;
             ImmutableMap.Builder<String, String> builder = new ImmutableMap.Builder<String, String>();
-            String string = WarningPatternLoader.buildWarning(this.rendererPatterns, GlDebugInfo.getRenderer());
-            if (!string.isEmpty()) {
-                builder.put("renderer", string);
-            }
-            if (!(string2 = WarningPatternLoader.buildWarning(this.versionPatterns, GlDebugInfo.getVersion())).isEmpty()) {
-                builder.put("version", string2);
-            }
-            if (!(string3 = WarningPatternLoader.buildWarning(this.vendorPatterns, GlDebugInfo.getVendor())).isEmpty()) {
-                builder.put("vendor", string3);
+            GpuDevice gpuDevice = RenderSystem.getDevice();
+            if (gpuDevice.getBackendName().equals("OpenGL")) {
+                String string3;
+                String string2;
+                String string = WarningPatternLoader.buildWarning(this.rendererPatterns, gpuDevice.getRenderer());
+                if (!string.isEmpty()) {
+                    builder.put("renderer", string);
+                }
+                if (!(string2 = WarningPatternLoader.buildWarning(this.versionPatterns, gpuDevice.getVersion())).isEmpty()) {
+                    builder.put("version", string2);
+                }
+                if (!(string3 = WarningPatternLoader.buildWarning(this.vendorPatterns, gpuDevice.getVendor())).isEmpty()) {
+                    builder.put("vendor", string3);
+                }
             }
             return builder.build();
         }

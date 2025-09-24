@@ -44,7 +44,7 @@ public enum ChunkBuilderMode implements TranslatableOption
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(ChunkBuilderMode::getId, ChunkBuilderMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(ChunkBuilderMode::getId, ChunkBuilderMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

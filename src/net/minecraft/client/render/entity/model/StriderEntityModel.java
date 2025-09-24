@@ -57,9 +57,9 @@ extends EntityModel<StriderEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 32).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 16.0f, 4.0f), ModelTransform.pivot(-4.0f, 8.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 55).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 16.0f, 4.0f), ModelTransform.pivot(4.0f, 8.0f, 0.0f));
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -6.0f, -8.0f, 16.0f, 14.0f, 16.0f), ModelTransform.pivot(0.0f, 1.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 32).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 16.0f, 4.0f), ModelTransform.origin(-4.0f, 8.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 55).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 16.0f, 4.0f), ModelTransform.origin(4.0f, 8.0f, 0.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -6.0f, -8.0f, 16.0f, 14.0f, 16.0f), ModelTransform.origin(0.0f, 1.0f, 0.0f));
         lv3.addChild(RIGHT_BOTTOM_BRISTLE, ModelPartBuilder.create().uv(16, 65).cuboid(-12.0f, 0.0f, 0.0f, 12.0f, 0.0f, 16.0f, true), ModelTransform.of(-8.0f, 4.0f, -8.0f, 0.0f, 0.0f, -1.2217305f));
         lv3.addChild(RIGHT_MIDDLE_BRISTLE, ModelPartBuilder.create().uv(16, 49).cuboid(-12.0f, 0.0f, 0.0f, 12.0f, 0.0f, 16.0f, true), ModelTransform.of(-8.0f, -1.0f, -8.0f, 0.0f, 0.0f, -1.134464f));
         lv3.addChild(RIGHT_TOP_BRISTLE, ModelPartBuilder.create().uv(16, 33).cuboid(-12.0f, 0.0f, 0.0f, 12.0f, 0.0f, 16.0f, true), ModelTransform.of(-8.0f, -5.0f, -8.0f, 0.0f, 0.0f, -0.87266463f));
@@ -72,25 +72,25 @@ extends EntityModel<StriderEntityRenderState> {
     @Override
     public void setAngles(StriderEntityRenderState arg) {
         super.setAngles(arg);
-        float f = arg.limbFrequency;
-        float g = Math.min(arg.limbAmplitudeMultiplier, 0.25f);
+        float f = arg.limbSwingAnimationProgress;
+        float g = Math.min(arg.limbSwingAmplitude, 0.25f);
         if (!arg.hasPassengers) {
             this.body.pitch = arg.pitch * ((float)Math.PI / 180);
-            this.body.yaw = arg.yawDegrees * ((float)Math.PI / 180);
+            this.body.yaw = arg.relativeHeadYaw * ((float)Math.PI / 180);
         } else {
             this.body.pitch = 0.0f;
             this.body.yaw = 0.0f;
         }
         float h = 1.5f;
         this.body.roll = 0.1f * MathHelper.sin(f * 1.5f) * 4.0f * g;
-        this.body.pivotY = 2.0f;
-        this.body.pivotY -= 2.0f * MathHelper.cos(f * 1.5f) * 2.0f * g;
+        this.body.originY = 2.0f;
+        this.body.originY -= 2.0f * MathHelper.cos(f * 1.5f) * 2.0f * g;
         this.leftLeg.pitch = MathHelper.sin(f * 1.5f * 0.5f) * 2.0f * g;
         this.rightLeg.pitch = MathHelper.sin(f * 1.5f * 0.5f + (float)Math.PI) * 2.0f * g;
         this.leftLeg.roll = 0.17453292f * MathHelper.cos(f * 1.5f * 0.5f) * g;
         this.rightLeg.roll = 0.17453292f * MathHelper.cos(f * 1.5f * 0.5f + (float)Math.PI) * g;
-        this.leftLeg.pivotY = 8.0f + 2.0f * MathHelper.sin(f * 1.5f * 0.5f + (float)Math.PI) * 2.0f * g;
-        this.rightLeg.pivotY = 8.0f + 2.0f * MathHelper.sin(f * 1.5f * 0.5f) * 2.0f * g;
+        this.leftLeg.originY = 8.0f + 2.0f * MathHelper.sin(f * 1.5f * 0.5f + (float)Math.PI) * 2.0f * g;
+        this.rightLeg.originY = 8.0f + 2.0f * MathHelper.sin(f * 1.5f * 0.5f) * 2.0f * g;
         this.rightBottomBristle.roll = -1.2217305f;
         this.rightMiddleBristle.roll = -1.134464f;
         this.rightTopBristle.roll = -0.87266463f;

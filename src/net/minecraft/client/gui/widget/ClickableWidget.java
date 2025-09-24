@@ -69,12 +69,12 @@ Selectable {
     }
 
     @Override
-    public final void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public final void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (!this.visible) {
             return;
         }
         this.hovered = context.scissorContains(mouseX, mouseY) && mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
-        this.renderWidget(context, mouseX, mouseY, delta);
+        this.renderWidget(context, mouseX, mouseY, deltaTicks);
         this.tooltip.render(this.isHovered(), this.isFocused(), this.getNavigationFocus());
     }
 

@@ -39,7 +39,7 @@ extends EntityModel<EvokerFangsEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(BASE, ModelPartBuilder.create().uv(0, 0).cuboid(0.0f, 0.0f, 0.0f, 10.0f, 12.0f, 10.0f), ModelTransform.pivot(-5.0f, 24.0f, -5.0f));
+        ModelPartData lv3 = lv2.addChild(BASE, ModelPartBuilder.create().uv(0, 0).cuboid(0.0f, 0.0f, 0.0f, 10.0f, 12.0f, 10.0f), ModelTransform.origin(-5.0f, 24.0f, -5.0f));
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(40, 0).cuboid(0.0f, 0.0f, 0.0f, 4.0f, 14.0f, 8.0f);
         lv3.addChild(UPPER_JAW, lv4, ModelTransform.of(6.5f, 0.0f, 1.0f, 0.0f, 0.0f, 2.042035f));
         lv3.addChild(LOWER_JAW, lv4, ModelTransform.of(3.5f, 0.0f, 9.0f, 0.0f, (float)Math.PI, 4.2411504f));
@@ -54,12 +54,12 @@ extends EntityModel<EvokerFangsEntityRenderState> {
         g = 1.0f - g * g * g;
         this.upperJaw.roll = (float)Math.PI - g * 0.35f * (float)Math.PI;
         this.lowerJaw.roll = (float)Math.PI + g * 0.35f * (float)Math.PI;
-        this.base.pivotY -= (f + MathHelper.sin(f * 2.7f)) * 7.2f;
+        this.base.originY -= (f + MathHelper.sin(f * 2.7f)) * 7.2f;
         float h = 1.0f;
         if (f > 0.9f) {
             h *= (1.0f - f) / 0.1f;
         }
-        this.root.pivotY = 24.0f - 20.0f * h;
+        this.root.originY = 24.0f - 20.0f * h;
         this.root.xScale = h;
         this.root.yScale = h;
         this.root.zScale = h;

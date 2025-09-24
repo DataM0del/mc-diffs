@@ -44,9 +44,11 @@ import net.minecraft.network.packet.c2s.play.RecipeCategoryOptionsC2SPacket;
 import net.minecraft.network.packet.c2s.play.RenameItemC2SPacket;
 import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
 import net.minecraft.network.packet.c2s.play.SelectMerchantTradeC2SPacket;
+import net.minecraft.network.packet.c2s.play.SetTestBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.SlotChangedStateC2SPacket;
 import net.minecraft.network.packet.c2s.play.SpectatorTeleportC2SPacket;
 import net.minecraft.network.packet.c2s.play.TeleportConfirmC2SPacket;
+import net.minecraft.network.packet.c2s.play.TestInstanceBlockActionC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateBeaconC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateCommandBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateCommandBlockMinecartC2SPacket;
@@ -60,8 +62,8 @@ import net.minecraft.network.packet.c2s.play.UpdateStructureBlockC2SPacket;
 import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
 
 public interface ServerPlayPacketListener
-extends ServerQueryPingPacketListener,
-ServerCommonPacketListener {
+extends ServerCommonPacketListener,
+ServerQueryPingPacketListener {
     @Override
     default public NetworkPhase getPhase() {
         return NetworkPhase.PLAY;
@@ -142,6 +144,10 @@ ServerCommonPacketListener {
     public void onUpdateBeacon(UpdateBeaconC2SPacket var1);
 
     public void onUpdateStructureBlock(UpdateStructureBlockC2SPacket var1);
+
+    public void onSetTestBlock(SetTestBlockC2SPacket var1);
+
+    public void onTestInstanceBlockAction(TestInstanceBlockActionC2SPacket var1);
 
     public void onSelectMerchantTrade(SelectMerchantTradeC2SPacket var1);
 

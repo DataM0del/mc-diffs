@@ -15,7 +15,6 @@ import net.minecraft.entity.mob.AbstractSkeletonEntity;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -27,6 +26,7 @@ extends AbstractSkeletonEntity {
     private static final int TOTAL_CONVERSION_TIME = 300;
     private static final TrackedData<Boolean> CONVERTING = DataTracker.registerData(SkeletonEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     public static final String STRAY_CONVERSION_TIME_KEY = "StrayConversionTime";
+    private static final int DEFAULT_STRAY_CONVERSION_TIME = -1;
     private int inPowderSnowTime;
     private int conversionTime;
 
@@ -85,8 +85,11 @@ extends AbstractSkeletonEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains(STRAY_CONVERSION_TIME_KEY, NbtElement.NUMBER_TYPE) && nbt.getInt(STRAY_CONVERSION_TIME_KEY) > -1) {
-            this.setConversionTime(nbt.getInt(STRAY_CONVERSION_TIME_KEY));
+        int i = nbt.getInt(STRAY_CONVERSION_TIME_KEY, -1);
+        if (i != -1) {
+            this.setConversionTime(i);
+        } else {
+            this.setConverting(false);
         }
     }
 

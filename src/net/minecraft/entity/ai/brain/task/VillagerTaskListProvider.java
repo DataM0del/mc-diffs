@@ -73,6 +73,7 @@ import net.minecraft.entity.ai.brain.task.WalkTowardsNearestVisibleWantedItemTas
 import net.minecraft.entity.ai.brain.task.WorkStationCompetitionTask;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -86,8 +87,8 @@ public class VillagerTaskListProvider {
     public static final int field_48330 = 2;
     public static final float field_48331 = 0.5f;
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createCoreTasks(VillagerProfession profession, float speed) {
-        return ImmutableList.of(Pair.of(0, new StayAboveWaterTask(0.8f)), Pair.of(0, OpenDoorsTask.create()), Pair.of(0, new UpdateLookControlTask(45, 90)), Pair.of(0, new PanicTask()), Pair.of(0, WakeUpTask.create()), Pair.of(0, HideWhenBellRingsTask.create()), Pair.of(0, StartRaidTask.create()), Pair.of(0, ForgetCompletedPointOfInterestTask.create(profession.heldWorkstation(), MemoryModuleType.JOB_SITE)), Pair.of(0, ForgetCompletedPointOfInterestTask.create(profession.acquirableWorkstation(), MemoryModuleType.POTENTIAL_JOB_SITE)), Pair.of(1, new MoveToTargetTask()), Pair.of(2, WorkStationCompetitionTask.create()), Pair.of(3, new FollowCustomerTask(speed)), new Pair[]{Pair.of(5, WalkTowardsNearestVisibleWantedItemTask.create(speed, false, 4)), Pair.of(6, FindPointOfInterestTask.create(profession.acquirableWorkstation(), MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE, true, Optional.empty(), (world, pos) -> true)), Pair.of(7, new WalkTowardsJobSiteTask(speed)), Pair.of(8, TakeJobSiteTask.create(speed)), Pair.of(10, FindPointOfInterestTask.create(poiType -> poiType.matchesKey(PointOfInterestTypes.HOME), MemoryModuleType.HOME, false, Optional.of((byte)14), VillagerTaskListProvider::isUnoccupiedBedAt)), Pair.of(10, FindPointOfInterestTask.create(poiType -> poiType.matchesKey(PointOfInterestTypes.MEETING), MemoryModuleType.MEETING_POINT, true, Optional.of((byte)14))), Pair.of(10, UpdateJobSiteTask.create()), Pair.of(10, LoseJobOnSiteLossTask.create())});
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createCoreTasks(RegistryEntry<VillagerProfession> profession, float speed) {
+        return ImmutableList.of(Pair.of(0, new StayAboveWaterTask(0.8f)), Pair.of(0, OpenDoorsTask.create()), Pair.of(0, new UpdateLookControlTask(45, 90)), Pair.of(0, new PanicTask()), Pair.of(0, WakeUpTask.create()), Pair.of(0, HideWhenBellRingsTask.create()), Pair.of(0, StartRaidTask.create()), Pair.of(0, ForgetCompletedPointOfInterestTask.create(profession.value().heldWorkstation(), MemoryModuleType.JOB_SITE)), Pair.of(0, ForgetCompletedPointOfInterestTask.create(profession.value().acquirableWorkstation(), MemoryModuleType.POTENTIAL_JOB_SITE)), Pair.of(1, new MoveToTargetTask()), Pair.of(2, WorkStationCompetitionTask.create()), Pair.of(3, new FollowCustomerTask(speed)), new Pair[]{Pair.of(5, WalkTowardsNearestVisibleWantedItemTask.create(speed, false, 4)), Pair.of(6, FindPointOfInterestTask.create(profession.value().acquirableWorkstation(), MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE, true, Optional.empty(), (world, pos) -> true)), Pair.of(7, new WalkTowardsJobSiteTask(speed)), Pair.of(8, TakeJobSiteTask.create(speed)), Pair.of(10, FindPointOfInterestTask.create(poiType -> poiType.matchesKey(PointOfInterestTypes.HOME), MemoryModuleType.HOME, false, Optional.of((byte)14), VillagerTaskListProvider::isUnoccupiedBedAt)), Pair.of(10, FindPointOfInterestTask.create(poiType -> poiType.matchesKey(PointOfInterestTypes.MEETING), MemoryModuleType.MEETING_POINT, true, Optional.of((byte)14))), Pair.of(10, UpdateJobSiteTask.create()), Pair.of(10, LoseJobOnSiteLossTask.create())});
     }
 
     private static boolean isUnoccupiedBedAt(ServerWorld world, BlockPos pos) {
@@ -95,41 +96,41 @@ public class VillagerTaskListProvider {
         return lv.isIn(BlockTags.BEDS) && lv.get(BedBlock.OCCUPIED) == false;
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createWorkTasks(VillagerProfession profession, float speed) {
-        VillagerWorkTask lv = profession == VillagerProfession.FARMER ? new FarmerWorkTask() : new VillagerWorkTask();
-        return ImmutableList.of(VillagerTaskListProvider.createBusyFollowTask(), Pair.of(5, new RandomTask(ImmutableList.of(Pair.of(lv, 7), Pair.of(GoAroundTask.create(MemoryModuleType.JOB_SITE, 0.4f, 4), 2), Pair.of(GoToPosTask.create(MemoryModuleType.JOB_SITE, 0.4f, 1, 10), 5), Pair.of(GoToSecondaryPositionTask.create(MemoryModuleType.SECONDARY_JOB_SITE, speed, 1, 6, MemoryModuleType.JOB_SITE), 5), Pair.of(new FarmerVillagerTask(), profession == VillagerProfession.FARMER ? 2 : 5), Pair.of(new BoneMealTask(), profession == VillagerProfession.FARMER ? 4 : 7)))), Pair.of(10, new HoldTradeOffersTask(400, 1600)), Pair.of(10, FindInteractionTargetTask.create(EntityType.PLAYER, 4)), Pair.of(2, VillagerWalkTowardsTask.create(MemoryModuleType.JOB_SITE, speed, 9, 100, 1200)), Pair.of(3, new GiveGiftsToHeroTask(100)), Pair.of(99, ScheduleActivityTask.create()));
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createWorkTasks(RegistryEntry<VillagerProfession> profession, float speed) {
+        VillagerWorkTask lv = profession.matchesKey(VillagerProfession.FARMER) ? new FarmerWorkTask() : new VillagerWorkTask();
+        return ImmutableList.of(VillagerTaskListProvider.createBusyFollowTask(), Pair.of(5, new RandomTask(ImmutableList.of(Pair.of(lv, 7), Pair.of(GoAroundTask.create(MemoryModuleType.JOB_SITE, 0.4f, 4), 2), Pair.of(GoToPosTask.create(MemoryModuleType.JOB_SITE, 0.4f, 1, 10), 5), Pair.of(GoToSecondaryPositionTask.create(MemoryModuleType.SECONDARY_JOB_SITE, speed, 1, 6, MemoryModuleType.JOB_SITE), 5), Pair.of(new FarmerVillagerTask(), profession.matchesKey(VillagerProfession.FARMER) ? 2 : 5), Pair.of(new BoneMealTask(), profession.matchesKey(VillagerProfession.FARMER) ? 4 : 7)))), Pair.of(10, new HoldTradeOffersTask(400, 1600)), Pair.of(10, FindInteractionTargetTask.create(EntityType.PLAYER, 4)), Pair.of(2, VillagerWalkTowardsTask.create(MemoryModuleType.JOB_SITE, speed, 9, 100, 1200)), Pair.of(3, new GiveGiftsToHeroTask(100)), Pair.of(99, ScheduleActivityTask.create()));
     }
 
     public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createPlayTasks(float speed) {
         return ImmutableList.of(Pair.of(0, new MoveToTargetTask(80, 120)), VillagerTaskListProvider.createFreeFollowTask(), Pair.of(5, PlayWithVillagerBabiesTask.create()), Pair.of(5, new RandomTask(ImmutableMap.of(MemoryModuleType.VISIBLE_VILLAGER_BABIES, MemoryModuleState.VALUE_ABSENT), ImmutableList.of(Pair.of(FindEntityTask.create(EntityType.VILLAGER, 8, MemoryModuleType.INTERACTION_TARGET, speed, 2), 2), Pair.of(FindEntityTask.create(EntityType.CAT, 8, MemoryModuleType.INTERACTION_TARGET, speed, 2), 1), Pair.of(GoToPointOfInterestTask.create(speed), 1), Pair.of(GoToLookTargetTask.create(speed, 2), 1), Pair.of(new JumpInBedTask(speed), 2), Pair.of(new WaitTask(20, 40), 2)))), Pair.of(99, ScheduleActivityTask.create()));
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createRestTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createRestTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         return ImmutableList.of(Pair.of(2, VillagerWalkTowardsTask.create(MemoryModuleType.HOME, speed, 1, 150, 1200)), Pair.of(3, ForgetCompletedPointOfInterestTask.create(poiType -> poiType.matchesKey(PointOfInterestTypes.HOME), MemoryModuleType.HOME)), Pair.of(3, new SleepTask()), Pair.of(5, new RandomTask(ImmutableMap.of(MemoryModuleType.HOME, MemoryModuleState.VALUE_ABSENT), ImmutableList.of(Pair.of(GoToHomeTask.create(speed), 1), Pair.of(GoIndoorsTask.create(speed), 4), Pair.of(GoToCloserPointOfInterestTask.create(speed, 4), 2), Pair.of(new WaitTask(20, 40), 2)))), VillagerTaskListProvider.createBusyFollowTask(), Pair.of(99, ScheduleActivityTask.create()));
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createMeetTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createMeetTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         return ImmutableList.of(Pair.of(2, Tasks.pickRandomly(ImmutableList.of(Pair.of(GoAroundTask.create(MemoryModuleType.MEETING_POINT, 0.4f, 40), 2), Pair.of(MeetVillagerTask.create(), 2)))), Pair.of(10, new HoldTradeOffersTask(400, 1600)), Pair.of(10, FindInteractionTargetTask.create(EntityType.PLAYER, 4)), Pair.of(2, VillagerWalkTowardsTask.create(MemoryModuleType.MEETING_POINT, speed, 6, 100, 200)), Pair.of(3, new GiveGiftsToHeroTask(100)), Pair.of(3, ForgetCompletedPointOfInterestTask.create(poiType -> poiType.matchesKey(PointOfInterestTypes.MEETING), MemoryModuleType.MEETING_POINT)), Pair.of(3, new CompositeTask(ImmutableMap.of(), ImmutableSet.of(MemoryModuleType.INTERACTION_TARGET), CompositeTask.Order.ORDERED, CompositeTask.RunMode.RUN_ONE, ImmutableList.of(Pair.of(new GatherItemsVillagerTask(), 1)))), VillagerTaskListProvider.createFreeFollowTask(), Pair.of(99, ScheduleActivityTask.create()));
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createIdleTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createIdleTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         return ImmutableList.of(Pair.of(2, new RandomTask(ImmutableList.of(Pair.of(FindEntityTask.create(EntityType.VILLAGER, 8, MemoryModuleType.INTERACTION_TARGET, speed, 2), 2), Pair.of(FindEntityTask.create(EntityType.VILLAGER, 8, PassiveEntity::isReadyToBreed, PassiveEntity::isReadyToBreed, MemoryModuleType.BREED_TARGET, speed, 2), 1), Pair.of(FindEntityTask.create(EntityType.CAT, 8, MemoryModuleType.INTERACTION_TARGET, speed, 2), 1), Pair.of(GoToPointOfInterestTask.create(speed), 1), Pair.of(GoToLookTargetTask.create(speed, 2), 1), Pair.of(new JumpInBedTask(speed), 1), Pair.of(new WaitTask(30, 60), 1)))), Pair.of(3, new GiveGiftsToHeroTask(100)), Pair.of(3, FindInteractionTargetTask.create(EntityType.PLAYER, 4)), Pair.of(3, new HoldTradeOffersTask(400, 1600)), Pair.of(3, new CompositeTask(ImmutableMap.of(), ImmutableSet.of(MemoryModuleType.INTERACTION_TARGET), CompositeTask.Order.ORDERED, CompositeTask.RunMode.RUN_ONE, ImmutableList.of(Pair.of(new GatherItemsVillagerTask(), 1)))), Pair.of(3, new CompositeTask(ImmutableMap.of(), ImmutableSet.of(MemoryModuleType.BREED_TARGET), CompositeTask.Order.ORDERED, CompositeTask.RunMode.RUN_ONE, ImmutableList.of(Pair.of(new VillagerBreedTask(), 1)))), VillagerTaskListProvider.createFreeFollowTask(), Pair.of(99, ScheduleActivityTask.create()));
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createPanicTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createPanicTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         float g = speed * 1.5f;
         return ImmutableList.of(Pair.of(0, StopPanickingTask.create()), Pair.of(1, GoToRememberedPositionTask.createEntityBased(MemoryModuleType.NEAREST_HOSTILE, g, 6, false)), Pair.of(1, GoToRememberedPositionTask.createEntityBased(MemoryModuleType.HURT_BY_ENTITY, g, 6, false)), Pair.of(3, GoToPointOfInterestTask.create(g, 2, 2)), VillagerTaskListProvider.createBusyFollowTask());
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createPreRaidTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createPreRaidTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         return ImmutableList.of(Pair.of(0, RingBellTask.create()), Pair.of(0, Tasks.pickRandomly(ImmutableList.of(Pair.of(VillagerWalkTowardsTask.create(MemoryModuleType.MEETING_POINT, speed * 1.5f, 2, 150, 200), 6), Pair.of(GoToPointOfInterestTask.create(speed * 1.5f), 2)))), VillagerTaskListProvider.createBusyFollowTask(), Pair.of(99, EndRaidTask.create()));
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createRaidTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createRaidTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         return ImmutableList.of(Pair.of(0, TaskTriggerer.runIf(TaskTriggerer.predicate(VillagerTaskListProvider::wonRaid), Tasks.pickRandomly(ImmutableList.of(Pair.of(SeekSkyTask.create(speed), 5), Pair.of(GoToPointOfInterestTask.create(speed * 1.1f), 2))))), Pair.of(0, new CelebrateRaidWinTask(600, 600)), Pair.of(2, TaskTriggerer.runIf(TaskTriggerer.predicate(VillagerTaskListProvider::hasActiveRaid), HideInHomeTask.create(24, speed * 1.4f, 1))), VillagerTaskListProvider.createBusyFollowTask(), Pair.of(99, EndRaidTask.create()));
     }
 
-    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createHideTasks(VillagerProfession profession, float speed) {
+    public static ImmutableList<Pair<Integer, ? extends Task<? super VillagerEntity>>> createHideTasks(RegistryEntry<VillagerProfession> arg, float speed) {
         int i = 2;
         return ImmutableList.of(Pair.of(0, ForgetBellRingTask.create(15, 3)), Pair.of(1, HideInHomeTask.create(32, speed * 1.25f, 2)), VillagerTaskListProvider.createBusyFollowTask());
     }

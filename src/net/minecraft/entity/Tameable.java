@@ -3,24 +3,38 @@
  */
 package net.minecraft.entity;
 
-import java.util.UUID;
+import it.unimi.dsi.fastutil.objects.ObjectArraySet;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.world.EntityView;
+import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public interface Tameable {
     @Nullable
-    public UUID getOwnerUuid();
+    public LazyEntityReference<LivingEntity> getOwnerReference();
 
-    public EntityView getWorld();
+    public World getWorld();
 
     @Nullable
     default public LivingEntity getOwner() {
-        UUID uUID = this.getOwnerUuid();
-        if (uUID == null) {
-            return null;
+        return LazyEntityReference.resolve(this.getOwnerReference(), this.getWorld(), LivingEntity.class);
+    }
+
+    @Nullable
+    default public LivingEntity getTopLevelOwner() {
+        ObjectArraySet set = new ObjectArraySet();
+        LivingEntity lv = this.getOwner();
+        set.add(this);
+        while (lv instanceof Tameable) {
+            Tameable lv2 = (Tameable)((Object)lv);
+            LivingEntity lv3 = lv2.getOwner();
+            if (set.contains(lv3)) {
+                return null;
+            }
+            set.add(lv);
+            lv = lv2.getOwner();
         }
-        return this.getWorld().getPlayerByUuid(uUID);
+        return lv;
     }
 }
 

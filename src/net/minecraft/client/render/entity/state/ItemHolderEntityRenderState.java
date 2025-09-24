@@ -13,7 +13,7 @@ import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 
 @Environment(value=EnvType.CLIENT)
 public class ItemHolderEntityRenderState
@@ -21,7 +21,7 @@ extends LivingEntityRenderState {
     public final ItemRenderState itemRenderState = new ItemRenderState();
 
     public static void update(LivingEntity entity, ItemHolderEntityRenderState state, ItemModelManager itemModelManager) {
-        itemModelManager.updateForLivingEntity(state.itemRenderState, entity.getMainHandStack(), ModelTransformationMode.GROUND, false, entity);
+        itemModelManager.updateForLivingEntity(state.itemRenderState, entity.getMainHandStack(), ItemDisplayContext.GROUND, entity);
     }
 }
 

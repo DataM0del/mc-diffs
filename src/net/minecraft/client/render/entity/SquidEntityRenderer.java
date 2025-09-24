@@ -43,9 +43,9 @@ extends AgeableMobEntityRenderer<T, SquidEntityRenderState, SquidEntityModel> {
     @Override
     public void updateRenderState(T arg, SquidEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.tentacleAngle = MathHelper.lerp(f, ((SquidEntity)arg).prevTentacleAngle, ((SquidEntity)arg).tentacleAngle);
-        arg2.tiltAngle = MathHelper.lerp(f, ((SquidEntity)arg).prevTiltAngle, ((SquidEntity)arg).tiltAngle);
-        arg2.rollAngle = MathHelper.lerp(f, ((SquidEntity)arg).prevRollAngle, ((SquidEntity)arg).rollAngle);
+        arg2.tentacleAngle = MathHelper.lerp(f, ((SquidEntity)arg).lastTentacleAngle, ((SquidEntity)arg).tentacleAngle);
+        arg2.tiltAngle = MathHelper.lerp(f, ((SquidEntity)arg).lastTiltAngle, ((SquidEntity)arg).tiltAngle);
+        arg2.rollAngle = MathHelper.lerp(f, ((SquidEntity)arg).lastRollAngle, ((SquidEntity)arg).rollAngle);
     }
 
     @Override

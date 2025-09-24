@@ -394,8 +394,8 @@ public final class SimpleOption<T> {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.renderWidget(context, mouseX, mouseY, delta);
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+            super.renderWidget(context, mouseX, mouseY, deltaTicks);
             if (this.timeToApply != null && Util.getMeasuringTimeMs() >= this.timeToApply) {
                 this.timeToApply = null;
                 this.applyPendingValue();

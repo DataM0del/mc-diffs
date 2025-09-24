@@ -11,7 +11,7 @@ import net.minecraft.util.StringIdentifiable;
 public enum DamageEffects implements StringIdentifiable
 {
     HURT("hurt", SoundEvents.ENTITY_PLAYER_HURT),
-    THORNS("thorns", SoundEvents.ENCHANT_THORNS_HIT),
+    THORNS("thorns", SoundEvents.ENTITY_PLAYER_HURT),
     DROWNING("drowning", SoundEvents.ENTITY_PLAYER_HURT_DROWN),
     BURNING("burning", SoundEvents.ENTITY_PLAYER_HURT_ON_FIRE),
     POKING("poking", SoundEvents.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH),

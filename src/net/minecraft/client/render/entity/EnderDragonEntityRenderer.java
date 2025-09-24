@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity;
 
+import com.google.common.collect.ImmutableList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
@@ -19,16 +20,19 @@ import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.EnderDragonEntityRenderState;
+import net.minecraft.client.render.entity.state.EntityHitbox;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.entity.boss.dragon.EnderDragonPart;
 import net.minecraft.entity.boss.dragon.phase.Phase;
 import net.minecraft.entity.boss.dragon.phase.PhaseType;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
@@ -132,7 +136,7 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
         matrices.pop();
     }
 
-    public static void renderCrystalBeam(float dx, float dy, float dz, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    public static void renderCrystalBeam(float dx, float dy, float dz, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
         float k = MathHelper.sqrt(dx * dx + dz * dz);
         float l = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         matrices.push();
@@ -140,8 +144,8 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
         matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float)(-Math.atan2(dz, dx)) - 1.5707964f));
         matrices.multiply(RotationAxis.POSITIVE_X.rotation((float)(-Math.atan2(k, dy)) - 1.5707964f));
         VertexConsumer lv = vertexConsumers.getBuffer(CRYSTAL_BEAM_LAYER);
-        float m = 0.0f - tickDelta * 0.01f;
-        float n = l / 32.0f - tickDelta * 0.01f;
+        float m = 0.0f - tickProgress * 0.01f;
+        float n = l / 32.0f - tickProgress * 0.01f;
         int o = 8;
         float p = 0.0f;
         float q = 0.75f;
@@ -170,7 +174,7 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
     @Override
     public void updateRenderState(EnderDragonEntity arg, EnderDragonEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.wingPosition = MathHelper.lerp(f, arg.prevWingPosition, arg.wingPosition);
+        arg2.wingPosition = MathHelper.lerp(f, arg.lastWingPosition, arg.wingPosition);
         arg2.ticksSinceDeath = arg.ticksSinceDeath > 0 ? (float)arg.ticksSinceDeath + f : 0.0f;
         arg2.hurt = arg.hurtTime > 0;
         EndCrystalEntity lv = arg.connectedCrystal;
@@ -185,8 +189,21 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
         arg2.sittingOrHovering = lv3.isSittingOrHovering();
         BlockPos lv4 = arg.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, EndPortalFeature.offsetOrigin(arg.getFightOrigin()));
         arg2.squaredDistanceFromOrigin = lv4.getSquaredDistance(arg.getPos());
-        arg2.tickDelta = arg.isDead() ? 0.0f : f;
+        arg2.tickProgress = arg.isDead() ? 0.0f : f;
         arg2.frameTracker.copyFrom(arg.frameTracker);
+    }
+
+    @Override
+    protected void appendHitboxes(EnderDragonEntity arg, ImmutableList.Builder<EntityHitbox> builder, float f) {
+        super.appendHitboxes(arg, builder, f);
+        double d = -MathHelper.lerp((double)f, arg.lastRenderX, arg.getX());
+        double e = -MathHelper.lerp((double)f, arg.lastRenderY, arg.getY());
+        double g = -MathHelper.lerp((double)f, arg.lastRenderZ, arg.getZ());
+        for (EnderDragonPart lv : arg.getBodyParts()) {
+            Box lv2 = lv.getBoundingBox();
+            EntityHitbox lv3 = new EntityHitbox(lv2.minX - lv.getX(), lv2.minY - lv.getY(), lv2.minZ - lv.getZ(), lv2.maxX - lv.getX(), lv2.maxY - lv.getY(), lv2.maxZ - lv.getZ(), (float)(d + MathHelper.lerp((double)f, lv.lastRenderX, lv.getX())), (float)(e + MathHelper.lerp((double)f, lv.lastRenderY, lv.getY())), (float)(g + MathHelper.lerp((double)f, lv.lastRenderZ, lv.getZ())), 0.25f, 1.0f, 0.0f);
+            builder.add((Object)lv3);
+        }
     }
 
     @Override

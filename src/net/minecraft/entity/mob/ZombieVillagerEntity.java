@@ -4,14 +4,14 @@
 package net.minecraft.entity.mob;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.mojang.logging.LogUtils;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.Dynamic;
 import java.util.UUID;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityData;
@@ -35,20 +35,21 @@ import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.util.Util;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.village.TradeOfferList;
 import net.minecraft.village.VillagerData;
 import net.minecraft.village.VillagerDataContainer;
+import net.minecraft.village.VillagerGossips;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.village.VillagerType;
 import net.minecraft.world.LocalDifficulty;
@@ -56,77 +57,65 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class ZombieVillagerEntity
 extends ZombieEntity
 implements VillagerDataContainer {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final TrackedData<Boolean> CONVERTING = DataTracker.registerData(ZombieVillagerEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<VillagerData> VILLAGER_DATA = DataTracker.registerData(ZombieVillagerEntity.class, TrackedDataHandlerRegistry.VILLAGER_DATA);
     private static final int BASE_CONVERSION_DELAY = 3600;
     private static final int field_30520 = 6000;
     private static final int field_30521 = 14;
     private static final int field_30522 = 4;
+    private static final int DEFAULT_CONVERSION_TIME = -1;
+    private static final int DEFAULT_EXPERIENCE = 0;
     private int conversionTimer;
     @Nullable
     private UUID converter;
     @Nullable
-    private NbtElement gossipData;
+    private VillagerGossips gossip;
     @Nullable
     private TradeOfferList offerData;
-    private int experience;
+    private int experience = 0;
 
     public ZombieVillagerEntity(EntityType<? extends ZombieVillagerEntity> arg, World arg2) {
         super((EntityType<? extends ZombieEntity>)arg, arg2);
-        Registries.VILLAGER_PROFESSION.getRandom(this.random).ifPresent(profession -> this.setVillagerData(this.getVillagerData().withProfession((VillagerProfession)profession.value())));
+        Registries.VILLAGER_PROFESSION.getRandom(this.random).ifPresent(profession -> this.setVillagerData(this.getVillagerData().withProfession((RegistryEntry<VillagerProfession>)profession)));
     }
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
         builder.add(CONVERTING, false);
-        builder.add(VILLAGER_DATA, new VillagerData(VillagerType.PLAINS, VillagerProfession.NONE, 1));
+        builder.add(VILLAGER_DATA, VillagerEntity.createVillagerData());
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        VillagerData.CODEC.encodeStart(NbtOps.INSTANCE, this.getVillagerData()).resultOrPartial(LOGGER::error).ifPresent(villagerData -> nbt.put("VillagerData", (NbtElement)villagerData));
-        if (this.offerData != null) {
-            nbt.put("Offers", TradeOfferList.CODEC.encodeStart(this.getRegistryManager().getOps(NbtOps.INSTANCE), this.offerData).getOrThrow());
-        }
-        if (this.gossipData != null) {
-            nbt.put("Gossips", this.gossipData);
-        }
+        nbt.put("VillagerData", VillagerData.CODEC, this.getVillagerData());
+        nbt.putNullable("Offers", TradeOfferList.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE), this.offerData);
+        nbt.putNullable("Gossips", VillagerGossips.CODEC, this.gossip);
         nbt.putInt("ConversionTime", this.isConverting() ? this.conversionTimer : -1);
-        if (this.converter != null) {
-            nbt.putUuid("ConversionPlayer", this.converter);
-        }
+        nbt.putNullable("ConversionPlayer", Uuids.INT_STREAM_CODEC, this.converter);
         nbt.putInt("Xp", this.experience);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("VillagerData", NbtElement.COMPOUND_TYPE)) {
-            DataResult dataResult = VillagerData.CODEC.parse(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt.get("VillagerData")));
-            dataResult.resultOrPartial(LOGGER::error).ifPresent(this::setVillagerData);
+        this.dataTracker.set(VILLAGER_DATA, nbt.get("VillagerData", VillagerData.CODEC).orElseGet(VillagerEntity::createVillagerData));
+        this.offerData = nbt.get("Offers", TradeOfferList.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE)).orElse(null);
+        this.gossip = nbt.get("Gossips", VillagerGossips.CODEC).orElse(null);
+        int i = nbt.getInt("ConversionTime", -1);
+        if (i != -1) {
+            UUID uUID = nbt.get("ConversionPlayer", Uuids.INT_STREAM_CODEC).orElse(null);
+            this.setConverting(uUID, i);
+        } else {
+            this.getDataTracker().set(CONVERTING, false);
+            this.conversionTimer = -1;
         }
-        if (nbt.contains("Offers")) {
-            TradeOfferList.CODEC.parse(this.getRegistryManager().getOps(NbtOps.INSTANCE), nbt.get("Offers")).resultOrPartial(Util.addPrefix("Failed to load offers: ", LOGGER::warn)).ifPresent(offerData -> {
-                this.offerData = offerData;
-            });
-        }
-        if (nbt.contains("Gossips", NbtElement.LIST_TYPE)) {
-            this.gossipData = nbt.getList("Gossips", NbtElement.COMPOUND_TYPE);
-        }
-        if (nbt.contains("ConversionTime", NbtElement.NUMBER_TYPE) && nbt.getInt("ConversionTime") > -1) {
-            this.setConverting(nbt.containsUuid("ConversionPlayer") ? nbt.getUuid("ConversionPlayer") : null, nbt.getInt("ConversionTime"));
-        }
-        if (nbt.contains("Xp", NbtElement.INT_TYPE)) {
-            this.experience = nbt.getInt("Xp");
-        }
+        this.experience = nbt.getInt("Xp", 0);
     }
 
     @Override
@@ -184,7 +173,7 @@ implements VillagerDataContainer {
     public void handleStatus(byte status) {
         if (status == EntityStatuses.PLAY_CURE_ZOMBIE_VILLAGER_SOUND) {
             if (!this.isSilent()) {
-                this.getWorld().playSound(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ZOMBIE_VILLAGER_CURE, this.getSoundCategory(), 1.0f + this.random.nextFloat(), this.random.nextFloat() * 0.7f + 0.3f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ZOMBIE_VILLAGER_CURE, this.getSoundCategory(), 1.0f + this.random.nextFloat(), this.random.nextFloat() * 0.7f + 0.3f, false);
             }
             return;
         }
@@ -194,13 +183,13 @@ implements VillagerDataContainer {
     private void finishConversion(ServerWorld world) {
         this.convertTo(EntityType.VILLAGER, EntityConversionContext.create(this, false, false), villager -> {
             PlayerEntity lv3;
-            for (EquipmentSlot lv : this.dropEquipment(world, stack -> !EnchantmentHelper.hasAnyEnchantmentsWith(stack, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE))) {
+            for (EquipmentSlot lv : this.dropForeignEquipment(world, stack -> !EnchantmentHelper.hasAnyEnchantmentsWith(stack, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE))) {
                 StackReference lv2 = villager.getStackReference(lv.getEntitySlotId() + 300);
                 lv2.set(this.getEquippedStack(lv));
             }
             villager.setVillagerData(this.getVillagerData());
-            if (this.gossipData != null) {
-                villager.readGossipDataNbt(this.gossipData);
+            if (this.gossip != null) {
+                villager.readGossipData(this.gossip);
             }
             if (this.offerData != null) {
                 villager.setOffers(this.offerData.copy());
@@ -282,21 +271,21 @@ implements VillagerDataContainer {
         this.offerData = offerData;
     }
 
-    public void setGossipData(NbtElement gossipData) {
-        this.gossipData = gossipData;
+    public void setGossip(VillagerGossips gossip) {
+        this.gossip = gossip;
     }
 
     @Override
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
-        this.setVillagerData(this.getVillagerData().withType(VillagerType.forBiome(world.getBiome(this.getBlockPos()))));
+        this.setVillagerData(this.getVillagerData().withType(world.getRegistryManager(), VillagerType.forBiome(world.getBiome(this.getBlockPos()))));
         return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
     @Override
     public void setVillagerData(VillagerData villagerData) {
         VillagerData lv = this.getVillagerData();
-        if (lv.getProfession() != villagerData.getProfession()) {
+        if (!lv.profession().equals(villagerData.profession())) {
             this.offerData = null;
         }
         this.dataTracker.set(VILLAGER_DATA, villagerData);
@@ -313,6 +302,31 @@ implements VillagerDataContainer {
 
     public void setExperience(int experience) {
         this.experience = experience;
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.VILLAGER_VARIANT) {
+            return ZombieVillagerEntity.castComponentValue(type, this.getVillagerData().type());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.VILLAGER_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.VILLAGER_VARIANT) {
+            RegistryEntry<VillagerType> lv = ZombieVillagerEntity.castComponentValue(DataComponentTypes.VILLAGER_VARIANT, value);
+            this.setVillagerData(this.getVillagerData().withType(lv));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 }
 

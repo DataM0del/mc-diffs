@@ -12,7 +12,8 @@ import net.minecraft.util.math.BlockPos;
 
 public class ComparatorBlockEntity
 extends BlockEntity {
-    private int outputSignal;
+    private static final int DEFAULT_OUTPUT_SIGNAL = 0;
+    private int outputSignal = 0;
 
     public ComparatorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityType.COMPARATOR, pos, state);
@@ -27,7 +28,7 @@ extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.outputSignal = nbt.getInt("OutputSignal");
+        this.outputSignal = nbt.getInt("OutputSignal", 0);
     }
 
     public int getOutputSignal() {

@@ -293,24 +293,24 @@ Selectable {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (!this.isOpen()) {
             return;
         }
         if (!Screen.hasControlDown()) {
-            this.displayTime += delta;
+            this.displayTime += deltaTicks;
         }
         context.getMatrices().push();
         context.getMatrices().translate(0.0f, 0.0f, 100.0f);
         int k = this.getLeft();
         int l = this.getTop();
         context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 1.0f, 1.0f, 147, 166, 256, 256);
-        this.searchField.render(context, mouseX, mouseY, delta);
+        this.searchField.render(context, mouseX, mouseY, deltaTicks);
         for (RecipeGroupButtonWidget lv : this.tabButtons) {
-            lv.render(context, mouseX, mouseY, delta);
+            lv.render(context, mouseX, mouseY, deltaTicks);
         }
-        this.toggleCraftableButton.render(context, mouseX, mouseY, delta);
-        this.recipesArea.draw(context, k, l, mouseX, mouseY, delta);
+        this.toggleCraftableButton.render(context, mouseX, mouseY, deltaTicks);
+        this.recipesArea.draw(context, k, l, mouseX, mouseY, deltaTicks);
         context.getMatrices().pop();
     }
 

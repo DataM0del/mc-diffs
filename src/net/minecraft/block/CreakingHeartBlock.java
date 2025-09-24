@@ -14,6 +14,7 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.CreakingHeartBlockEntity;
+import net.minecraft.block.enums.CreakingHeartState;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
@@ -27,6 +28,7 @@ import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
@@ -42,7 +44,7 @@ public class CreakingHeartBlock
 extends BlockWithEntity {
     public static final MapCodec<CreakingHeartBlock> CODEC = CreakingHeartBlock.createCodec(CreakingHeartBlock::new);
     public static final EnumProperty<Direction.Axis> AXIS = Properties.AXIS;
-    public static final BooleanProperty ACTIVE = Properties.ACTIVE;
+    public static final EnumProperty<CreakingHeartState> ACTIVE = Properties.CREAKING_HEART_STATE;
     public static final BooleanProperty NATURAL = Properties.NATURAL;
 
     public MapCodec<CreakingHeartBlock> getCodec() {
@@ -51,7 +53,7 @@ extends BlockWithEntity {
 
     protected CreakingHeartBlock(AbstractBlock.Settings arg) {
         super(arg);
-        this.setDefaultState((BlockState)((BlockState)((BlockState)this.getDefaultState().with(AXIS, Direction.Axis.Y)).with(ACTIVE, false)).with(NATURAL, false));
+        this.setDefaultState((BlockState)((BlockState)((BlockState)this.getDefaultState().with(AXIS, Direction.Axis.Y)).with(ACTIVE, CreakingHeartState.UPROOTED)).with(NATURAL, false));
     }
 
     @Override
@@ -65,14 +67,14 @@ extends BlockWithEntity {
         if (world.isClient) {
             return null;
         }
-        if (state.get(ACTIVE).booleanValue()) {
+        if (state.get(ACTIVE) != CreakingHeartState.UPROOTED) {
             return CreakingHeartBlock.validateTicker(type, BlockEntityType.CREAKING_HEART, CreakingHeartBlockEntity::tick);
         }
         return null;
     }
 
     public static boolean isNightAndNatural(World world) {
-        return world.getDimension().natural() && world.isNight();
+        return world.isNightAndNatural();
     }
 
     @Override
@@ -80,26 +82,34 @@ extends BlockWithEntity {
         if (!CreakingHeartBlock.isNightAndNatural(world)) {
             return;
         }
-        if (!state.get(ACTIVE).booleanValue()) {
+        if (state.get(ACTIVE) == CreakingHeartState.UPROOTED) {
             return;
         }
         if (random.nextInt(16) == 0 && CreakingHeartBlock.isSurroundedByPaleOakLogs(world, pos)) {
-            world.playSound(pos.getX(), (double)pos.getY(), (double)pos.getZ(), SoundEvents.BLOCK_CREAKING_HEART_IDLE, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
+            world.playSoundClient(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.BLOCK_CREAKING_HEART_IDLE, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
         }
     }
 
     @Override
     protected BlockState getStateForNeighborUpdate(BlockState state, WorldView world, ScheduledTickView tickView, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, Random random) {
-        BlockState lv = super.getStateForNeighborUpdate(state, world, tickView, pos, direction, neighborPos, neighborState, random);
-        return CreakingHeartBlock.enableIfValid(lv, world, pos);
+        tickView.scheduleBlockTick(pos, this, 1);
+        return super.getStateForNeighborUpdate(state, world, tickView, pos, direction, neighborPos, neighborState, random);
     }
 
-    private static BlockState enableIfValid(BlockState state, WorldView world, BlockPos pos) {
+    @Override
+    protected void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
+        BlockState lv = CreakingHeartBlock.enableIfValid(state, world, pos);
+        if (lv != state) {
+            world.setBlockState(pos, lv, Block.NOTIFY_ALL);
+        }
+    }
+
+    private static BlockState enableIfValid(BlockState state, World arg2, BlockPos pos) {
         boolean bl2;
-        boolean bl = CreakingHeartBlock.shouldBeEnabled(state, world, pos);
-        boolean bl3 = bl2 = state.get(ACTIVE) == false;
+        boolean bl = CreakingHeartBlock.shouldBeEnabled(state, arg2, pos);
+        boolean bl3 = bl2 = state.get(ACTIVE) == CreakingHeartState.UPROOTED;
         if (bl && bl2) {
-            return (BlockState)state.with(ACTIVE, true);
+            return (BlockState)state.with(ACTIVE, CreakingHeartBlock.isNightAndNatural(arg2) ? CreakingHeartState.AWAKE : CreakingHeartState.DORMANT);
         }
         return state;
     }
@@ -141,13 +151,8 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        BlockEntity blockEntity = world.getBlockEntity(pos);
-        if (blockEntity instanceof CreakingHeartBlockEntity) {
-            CreakingHeartBlockEntity lv = (CreakingHeartBlockEntity)blockEntity;
-            lv.killPuppet(null);
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override
@@ -184,7 +189,7 @@ extends BlockWithEntity {
     }
 
     private void dropExperienceOnBreak(PlayerEntity player, BlockState state, World world, BlockPos pos) {
-        if (!player.isCreative() && !player.isSpectator() && state.get(NATURAL).booleanValue() && world instanceof ServerWorld) {
+        if (!player.shouldSkipBlockDrops() && !player.isSpectator() && state.get(NATURAL).booleanValue() && world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.dropExperience(lv, pos, world.random.nextBetween(20, 24));
         }
@@ -197,7 +202,7 @@ extends BlockWithEntity {
 
     @Override
     protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
-        if (!state.get(ACTIVE).booleanValue()) {
+        if (state.get(ACTIVE) == CreakingHeartState.UPROOTED) {
             return 0;
         }
         BlockEntity blockEntity = world.getBlockEntity(pos);

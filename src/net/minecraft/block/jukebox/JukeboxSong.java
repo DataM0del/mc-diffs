@@ -42,7 +42,7 @@ public record JukeboxSong(RegistryEntry<SoundEvent> soundEvent, Text description
     public static Optional<RegistryEntry<JukeboxSong>> getSongEntryFromStack(RegistryWrapper.WrapperLookup registries, ItemStack stack) {
         JukeboxPlayableComponent lv = stack.get(DataComponentTypes.JUKEBOX_PLAYABLE);
         if (lv != null) {
-            return lv.song().getEntry(registries);
+            return lv.song().resolveEntry(registries);
         }
         return Optional.empty();
     }

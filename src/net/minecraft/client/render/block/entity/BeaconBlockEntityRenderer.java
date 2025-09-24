@@ -10,7 +10,10 @@ package net.minecraft.client.render.block.entity;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.entity.BeaconBlockEntity;
+import net.minecraft.block.entity.BeamEmitter;
+import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
@@ -26,35 +29,41 @@ import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
-public class BeaconBlockEntityRenderer
-implements BlockEntityRenderer<BeaconBlockEntity> {
+public class BeaconBlockEntityRenderer<T extends BlockEntity>
+implements BlockEntityRenderer<T> {
     public static final Identifier BEAM_TEXTURE = Identifier.ofVanilla("textures/entity/beacon_beam.png");
-    public static final int MAX_BEAM_HEIGHT = 1024;
+    public static final int MAX_BEAM_HEIGHT = 2048;
+    private static final float field_56505 = 96.0f;
+    public static final float field_56503 = 0.2f;
+    public static final float field_56504 = 0.25f;
 
     public BeaconBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
     }
 
     @Override
-    public void render(BeaconBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
-        long l = arg.getWorld().getTime();
-        List<BeaconBlockEntity.BeamSegment> list = arg.getBeamSegments();
+    public void render(T entity, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Vec3d cameraPos) {
+        long l = ((BlockEntity)entity).getWorld().getTime();
+        float g = (float)cameraPos.subtract(((BlockEntity)entity).getPos().toCenterPos()).horizontalLength();
+        ClientPlayerEntity lv = MinecraftClient.getInstance().player;
+        float h = lv != null && lv.isUsingSpyglass() ? 1.0f : Math.max(1.0f, g / 96.0f);
+        List<BeamEmitter.BeamSegment> list = ((BeamEmitter)entity).getBeamSegments();
         int k = 0;
         for (int m = 0; m < list.size(); ++m) {
-            BeaconBlockEntity.BeamSegment lv = list.get(m);
-            BeaconBlockEntityRenderer.renderBeam(arg2, arg3, f, l, k, m == list.size() - 1 ? 1024 : lv.getHeight(), lv.getColor());
-            k += lv.getHeight();
+            BeamEmitter.BeamSegment lv2 = list.get(m);
+            BeaconBlockEntityRenderer.renderBeam(matrices, vertexConsumers, tickProgress, h, l, k, m == list.size() - 1 ? 2048 : lv2.getHeight(), lv2.getColor());
+            k += lv2.getHeight();
         }
     }
 
-    private static void renderBeam(MatrixStack matrices, VertexConsumerProvider vertexConsumers, float tickDelta, long worldTime, int yOffset, int maxY, int color) {
-        BeaconBlockEntityRenderer.renderBeam(matrices, vertexConsumers, BEAM_TEXTURE, tickDelta, 1.0f, worldTime, yOffset, maxY, color, 0.2f, 0.25f);
+    private static void renderBeam(MatrixStack matrices, VertexConsumerProvider vertexConsumers, float tickProgress, float scale, long worldTime, int yOffset, int maxY, int color) {
+        BeaconBlockEntityRenderer.renderBeam(matrices, vertexConsumers, BEAM_TEXTURE, tickProgress, 1.0f, worldTime, yOffset, maxY, color, 0.2f * scale, 0.25f * scale);
     }
 
-    public static void renderBeam(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Identifier textureId, float tickDelta, float heightScale, long worldTime, int yOffset, int maxY, int color, float innerRadius, float outerRadius) {
+    public static void renderBeam(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Identifier textureId, float tickProgress, float heightScale, long worldTime, int yOffset, int maxY, int color, float innerRadius, float outerRadius) {
         int n = yOffset + maxY;
         matrices.push();
         matrices.translate(0.5, 0.0, 0.5);
-        float o = (float)Math.floorMod(worldTime, 40) + tickDelta;
+        float o = (float)Math.floorMod(worldTime, 40) + tickProgress;
         float p = maxY < 0 ? o : -o;
         float q = MathHelper.fractionalPart(p * 0.2f - (float)MathHelper.floor(p * 0.1f));
         matrices.push();
@@ -109,18 +118,18 @@ implements BlockEntityRenderer<BeaconBlockEntity> {
     }
 
     @Override
-    public boolean rendersOutsideBoundingBox(BeaconBlockEntity arg) {
+    public boolean rendersOutsideBoundingBox(T blockEntity) {
         return true;
     }
 
     @Override
     public int getRenderDistance() {
-        return 256;
+        return MinecraftClient.getInstance().options.getClampedViewDistance() * 16;
     }
 
     @Override
-    public boolean isInRenderDistance(BeaconBlockEntity arg, Vec3d arg2) {
-        return Vec3d.ofCenter(arg.getPos()).multiply(1.0, 0.0, 1.0).isInRange(arg2.multiply(1.0, 0.0, 1.0), this.getRenderDistance());
+    public boolean isInRenderDistance(T blockEntity, Vec3d pos) {
+        return Vec3d.ofCenter(((BlockEntity)blockEntity).getPos()).multiply(1.0, 0.0, 1.0).isInRange(pos.multiply(1.0, 0.0, 1.0), this.getRenderDistance());
     }
 }
 
