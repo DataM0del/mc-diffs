@@ -33,11 +33,12 @@ import net.minecraft.entity.passive.OcelotEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
@@ -109,21 +110,21 @@ extends HostileEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("powered", this.isCharged());
-        nbt.putShort("Fuse", (short)this.fuseTime);
-        nbt.putByte("ExplosionRadius", (byte)this.explosionRadius);
-        nbt.putBoolean("ignited", this.isIgnited());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("powered", this.isCharged());
+        view.putShort("Fuse", (short)this.fuseTime);
+        view.putByte("ExplosionRadius", (byte)this.explosionRadius);
+        view.putBoolean("ignited", this.isIgnited());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.dataTracker.set(CHARGED, nbt.getBoolean("powered", false));
-        this.fuseTime = nbt.getShort("Fuse", (short)30);
-        this.explosionRadius = nbt.getByte("ExplosionRadius", (byte)3);
-        if (nbt.getBoolean("ignited", false)) {
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.dataTracker.set(CHARGED, view.getBoolean("powered", false));
+        this.fuseTime = view.getShort("Fuse", (short)30);
+        this.explosionRadius = view.getByte("ExplosionRadius", (byte)3);
+        if (view.getBoolean("ignited", false)) {
             this.ignite();
         }
     }
@@ -219,7 +220,7 @@ extends HostileEntity {
                 if (!lv.isDamageable()) {
                     lv.decrement(1);
                 } else {
-                    lv.damage(1, player, CreeperEntity.getSlotForHand(hand));
+                    lv.damage(1, (LivingEntity)player, CreeperEntity.getSlotForHand(hand));
                 }
             }
             return ActionResult.SUCCESS;

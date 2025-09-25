@@ -771,7 +771,7 @@ public class WoodlandMansionGenerator {
 
         @Override
         public String getSmallRoom(Random random) {
-            return "1x1_b" + (random.nextInt(4) + 1);
+            return "1x1_b" + (random.nextInt(5) + 1);
         }
 
         @Override

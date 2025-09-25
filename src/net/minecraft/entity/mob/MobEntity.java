@@ -69,16 +69,14 @@ import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
@@ -86,6 +84,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.profiler.Profiler;
@@ -123,6 +122,10 @@ Targeter {
     private static final boolean DEFAULT_LEFT_HANDED = false;
     private static final boolean DEFAULT_NO_AI = false;
     protected static final Identifier RANDOM_SPAWN_BONUS_MODIFIER_ID = Identifier.ofVanilla("random_spawn_bonus");
+    public static final String DROP_CHANCES_KEY = "drop_chances";
+    public static final String LEFT_HANDED_KEY = "LeftHanded";
+    public static final String CAN_PICK_UP_LOOT_KEY = "CanPickUpLoot";
+    public static final String NO_AI_KEY = "NoAI";
     public int ambientSoundChance;
     protected int experiencePoints;
     protected LookControl lookControl;
@@ -144,7 +147,7 @@ Targeter {
     @Nullable
     private Leashable.LeashData leashData;
     private BlockPos positionTarget = BlockPos.ORIGIN;
-    private float positionTargetRange = -1.0f;
+    private int positionTargetRange = -1;
 
     protected MobEntity(EntityType<? extends MobEntity> arg, World arg2) {
         super((EntityType<? extends LivingEntity>)arg, arg2);
@@ -366,37 +369,43 @@ Targeter {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("CanPickUpLoot", this.canPickUpLoot());
-        nbt.putBoolean("PersistenceRequired", this.persistent);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean(CAN_PICK_UP_LOOT_KEY, this.canPickUpLoot());
+        view.putBoolean("PersistenceRequired", this.persistent);
         if (!this.equipmentDropChances.equals(EquipmentDropChances.DEFAULT)) {
-            nbt.put("drop_chances", EquipmentDropChances.CODEC, lv, this.equipmentDropChances);
+            view.put(DROP_CHANCES_KEY, EquipmentDropChances.CODEC, this.equipmentDropChances);
         }
-        this.writeLeashDataToNbt(nbt, this.leashData);
-        nbt.putBoolean("LeftHanded", this.isLeftHanded());
-        this.lootTable.ifPresent(arg2 -> nbt.put("DeathLootTable", LootTable.TABLE_KEY, arg2));
+        this.writeLeashData(view, this.leashData);
+        if (this.hasPositionTarget()) {
+            view.putInt("home_radius", this.positionTargetRange);
+            view.put("home_pos", BlockPos.CODEC, this.positionTarget);
+        }
+        view.putBoolean(LEFT_HANDED_KEY, this.isLeftHanded());
+        this.lootTable.ifPresent(arg2 -> view.put("DeathLootTable", LootTable.TABLE_KEY, arg2));
         if (this.lootTableSeed != 0L) {
-            nbt.putLong("DeathLootTableSeed", this.lootTableSeed);
+            view.putLong("DeathLootTableSeed", this.lootTableSeed);
         }
         if (this.isAiDisabled()) {
-            nbt.putBoolean("NoAI", this.isAiDisabled());
+            view.putBoolean(NO_AI_KEY, this.isAiDisabled());
         }
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setCanPickUpLoot(nbt.getBoolean("CanPickUpLoot", false));
-        this.persistent = nbt.getBoolean("PersistenceRequired", false);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.equipmentDropChances = nbt.get("drop_chances", EquipmentDropChances.CODEC, lv).orElse(EquipmentDropChances.DEFAULT);
-        this.readLeashDataFromNbt(nbt);
-        this.setLeftHanded(nbt.getBoolean("LeftHanded", false));
-        this.lootTable = nbt.get("DeathLootTable", LootTable.TABLE_KEY);
-        this.lootTableSeed = nbt.getLong("DeathLootTableSeed", 0L);
-        this.setAiDisabled(nbt.getBoolean("NoAI", false));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setCanPickUpLoot(view.getBoolean(CAN_PICK_UP_LOOT_KEY, false));
+        this.persistent = view.getBoolean("PersistenceRequired", false);
+        this.equipmentDropChances = view.read(DROP_CHANCES_KEY, EquipmentDropChances.CODEC).orElse(EquipmentDropChances.DEFAULT);
+        this.readLeashData(view);
+        this.positionTargetRange = view.getInt("home_radius", -1);
+        if (this.positionTargetRange >= 0) {
+            this.positionTarget = view.read("home_pos", BlockPos.CODEC).orElse(BlockPos.ORIGIN);
+        }
+        this.setLeftHanded(view.getBoolean(LEFT_HANDED_KEY, false));
+        this.lootTable = view.read("DeathLootTable", LootTable.TABLE_KEY);
+        this.lootTableSeed = view.getLong("DeathLootTableSeed", 0L);
+        this.setAiDisabled(view.getBoolean(NO_AI_KEY, false));
     }
 
     @Override
@@ -441,6 +450,8 @@ Targeter {
         this.setSidewaysSpeed(0.0f);
         this.setUpwardSpeed(0.0f);
         this.setMovementSpeed(0.0f);
+        this.setVelocity(0.0, 0.0, 0.0);
+        this.resetLeashMomentum();
     }
 
     @Override
@@ -508,6 +519,10 @@ Targeter {
         this.equipStack(slot, stack);
         this.setDropGuaranteed(slot);
         this.persistent = true;
+    }
+
+    protected boolean canRemoveSaddle(PlayerEntity player) {
+        return !this.hasPassengers();
     }
 
     public void setDropGuaranteed(EquipmentSlot slot) {
@@ -770,11 +785,15 @@ Targeter {
     }
 
     public boolean hasSaddleEquipped() {
-        return this.hasStackEquipped(EquipmentSlot.SADDLE);
+        return this.isWearing(EquipmentSlot.SADDLE);
     }
 
     public boolean isWearingBodyArmor() {
-        return this.hasStackEquipped(EquipmentSlot.BODY);
+        return this.isWearing(EquipmentSlot.BODY);
+    }
+
+    private boolean isWearing(EquipmentSlot slot) {
+        return this.hasStackEquipped(slot) && this.canEquip(this.getEquippedStack(slot), slot);
     }
 
     public void equipBodyArmor(ItemStack stack) {
@@ -1086,12 +1105,19 @@ Targeter {
         return ActionResult.PASS;
     }
 
-    public boolean isInWalkTargetRange() {
-        return this.isInWalkTargetRange(this.getBlockPos());
+    public boolean isInPositionTargetRange() {
+        return this.isInPositionTargetRange(this.getBlockPos());
     }
 
-    public boolean isInWalkTargetRange(BlockPos pos) {
-        if (this.positionTargetRange == -1.0f) {
+    public boolean isInPositionTargetRange(BlockPos pos) {
+        if (this.positionTargetRange == -1) {
+            return true;
+        }
+        return this.positionTarget.getSquaredDistance(pos) < (double)(this.positionTargetRange * this.positionTargetRange);
+    }
+
+    public boolean isInPositionTargetRange(Vec3d pos) {
+        if (this.positionTargetRange == -1) {
             return true;
         }
         return this.positionTarget.getSquaredDistance(pos) < (double)(this.positionTargetRange * this.positionTargetRange);
@@ -1106,16 +1132,16 @@ Targeter {
         return this.positionTarget;
     }
 
-    public float getPositionTargetRange() {
+    public int getPositionTargetRange() {
         return this.positionTargetRange;
     }
 
     public void clearPositionTarget() {
-        this.positionTargetRange = -1.0f;
+        this.positionTargetRange = -1;
     }
 
     public boolean hasPositionTarget() {
-        return this.positionTargetRange != -1.0f;
+        return this.positionTargetRange != -1;
     }
 
     @Nullable
@@ -1151,6 +1177,12 @@ Targeter {
         return this.leashData;
     }
 
+    private void resetLeashMomentum() {
+        if (this.leashData != null) {
+            this.leashData.momentum = 0.0;
+        }
+    }
+
     @Override
     public void setLeashData(@Nullable Leashable.LeashData leashData) {
         this.leashData = leashData;
@@ -1164,8 +1196,8 @@ Targeter {
     }
 
     @Override
-    public void breakLongLeash() {
-        Leashable.super.breakLongLeash();
+    public void snapLongLeash() {
+        Leashable.super.snapLongLeash();
         this.goalSelector.disableControl(Goal.Control.MOVE);
     }
 
@@ -1181,11 +1213,6 @@ Targeter {
             this.detachLeash();
         }
         return bl2;
-    }
-
-    @Override
-    public boolean canMoveVoluntarily() {
-        return super.canMoveVoluntarily() && !this.isAiDisabled();
     }
 
     @Override

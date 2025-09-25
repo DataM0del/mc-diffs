@@ -11,6 +11,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.ProjectileItem;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -33,13 +35,17 @@ implements ProjectileItem {
     @Override
     public ActionResult useOnBlock(ItemUsageContext context) {
         World lv = context.getWorld();
+        PlayerEntity lv2 = context.getPlayer();
+        if (lv2 != null && lv2.isGliding()) {
+            return ActionResult.PASS;
+        }
         if (lv instanceof ServerWorld) {
-            ServerWorld lv2 = (ServerWorld)lv;
-            ItemStack lv3 = context.getStack();
-            Vec3d lv4 = context.getHitPos();
-            Direction lv5 = context.getSide();
-            ProjectileEntity.spawn(new FireworkRocketEntity(lv, context.getPlayer(), lv4.x + (double)lv5.getOffsetX() * 0.15, lv4.y + (double)lv5.getOffsetY() * 0.15, lv4.z + (double)lv5.getOffsetZ() * 0.15, lv3), lv2, lv3);
-            lv3.decrement(1);
+            ServerWorld lv3 = (ServerWorld)lv;
+            ItemStack lv4 = context.getStack();
+            Vec3d lv5 = context.getHitPos();
+            Direction lv6 = context.getSide();
+            ProjectileEntity.spawn(new FireworkRocketEntity(lv, context.getPlayer(), lv5.x + (double)lv6.getOffsetX() * 0.15, lv5.y + (double)lv6.getOffsetY() * 0.15, lv5.z + (double)lv6.getOffsetZ() * 0.15, lv4), lv3, lv4);
+            lv4.decrement(1);
         }
         return ActionResult.SUCCESS;
     }
@@ -50,6 +56,9 @@ implements ProjectileItem {
             ItemStack lv = user.getStackInHand(hand);
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
+                if (user.detachAllHeldLeashes(null)) {
+                    world.playSoundFromEntity(null, user, SoundEvents.ITEM_LEAD_BREAK, SoundCategory.NEUTRAL, 1.0f, 1.0f);
+                }
                 ProjectileEntity.spawn(new FireworkRocketEntity(world, lv, user), lv2, lv);
                 lv.decrementUnlessCreative(1, user);
                 user.incrementStat(Stats.USED.getOrCreateStat(this));

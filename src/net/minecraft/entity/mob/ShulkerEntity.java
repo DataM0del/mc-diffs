@@ -38,7 +38,6 @@ import net.minecraft.entity.passive.GolemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.ShulkerBulletEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -46,6 +45,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
@@ -162,19 +163,19 @@ implements Monster {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setAttachedFace(nbt.get("AttachFace", Direction.INDEX_CODEC).orElse(DEFAULT_ATTACHED_FACE));
-        this.dataTracker.set(PEEK_AMOUNT, nbt.getByte("Peek", (byte)0));
-        this.dataTracker.set(COLOR, nbt.getByte("Color", (byte)16));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setAttachedFace(view.read("AttachFace", Direction.INDEX_CODEC).orElse(DEFAULT_ATTACHED_FACE));
+        this.dataTracker.set(PEEK_AMOUNT, view.getByte("Peek", (byte)0));
+        this.dataTracker.set(COLOR, view.getByte("Color", (byte)16));
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("AttachFace", Direction.INDEX_CODEC, this.getAttachedFace());
-        nbt.putByte("Peek", this.dataTracker.get(PEEK_AMOUNT));
-        nbt.putByte("Color", this.dataTracker.get(COLOR));
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("AttachFace", Direction.INDEX_CODEC, this.getAttachedFace());
+        view.putByte("Peek", this.dataTracker.get(PEEK_AMOUNT));
+        view.putByte("Color", this.dataTracker.get(COLOR));
     }
 
     @Override
@@ -422,7 +423,7 @@ implements Monster {
     }
 
     @Override
-    public boolean isCollidable() {
+    public boolean isCollidable(@Nullable Entity entity) {
         return this.isAlive();
     }
 

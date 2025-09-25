@@ -177,7 +177,7 @@ implements AutoCloseable {
 
             private Map<String, String> getHeaders() {
                 GameVersion lv = SharedConstants.getGameVersion();
-                return Map.of("X-Minecraft-Username", session.getUsername(), "X-Minecraft-UUID", UndashedUuid.toString(session.getUuidOrNull()), "X-Minecraft-Version", lv.getName(), "X-Minecraft-Version-ID", lv.getId(), "X-Minecraft-Pack-Format", String.valueOf(lv.getResourceVersion(ResourceType.CLIENT_RESOURCES)), "User-Agent", "Minecraft Java/" + lv.getName());
+                return Map.of("X-Minecraft-Username", session.getUsername(), "X-Minecraft-UUID", UndashedUuid.toString(session.getUuidOrNull()), "X-Minecraft-Version", lv.name(), "X-Minecraft-Version-ID", lv.id(), "X-Minecraft-Pack-Format", String.valueOf(lv.packVersion(ResourceType.CLIENT_RESOURCES)), "User-Agent", "Minecraft Java/" + lv.name());
             }
 
             @Override
@@ -224,7 +224,7 @@ implements AutoCloseable {
             String string = String.format(Locale.ROOT, "server/%08X/%s", this.packIndex++, lv.id());
             Path path = lv.path();
             ResourcePackInfo lv2 = new ResourcePackInfo(string, SERVER_NAME_TEXT, this.packSource, Optional.empty());
-            ResourcePackProfile.Metadata lv4 = ResourcePackProfile.loadMetadata(lv2, lv3 = new ZipResourcePack.ZipBackedFactory(path), i = SharedConstants.getGameVersion().getResourceVersion(ResourceType.CLIENT_RESOURCES));
+            ResourcePackProfile.Metadata lv4 = ResourcePackProfile.loadMetadata(lv2, lv3 = new ZipResourcePack.ZipBackedFactory(path), i = SharedConstants.getGameVersion().packVersion(ResourceType.CLIENT_RESOURCES));
             if (lv4 == null) {
                 LOGGER.warn("Invalid pack metadata in {}, ignoring all", (Object)path);
                 return null;

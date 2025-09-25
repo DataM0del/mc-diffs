@@ -21,11 +21,11 @@ extends BakedGlyph {
     public static final EmptyBakedGlyph INSTANCE = new EmptyBakedGlyph();
 
     public EmptyBakedGlyph() {
-        super(TextRenderLayerSet.of(Identifier.ofVanilla("")), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
+        super(TextRenderLayerSet.of(Identifier.ofVanilla("")), null, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f);
     }
 
     @Override
-    public void draw(BakedGlyph.DrawnGlyph glyph, Matrix4f matrix, VertexConsumer vertexConsumer, int light) {
+    public void draw(BakedGlyph.DrawnGlyph glyph, Matrix4f matrix, VertexConsumer vertexConsumer, int light, boolean fixedZ) {
     }
 }
 

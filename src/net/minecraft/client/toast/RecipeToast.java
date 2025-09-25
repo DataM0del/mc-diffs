@@ -12,8 +12,8 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.toast.Toast;
 import net.minecraft.client.toast.ToastManager;
 import net.minecraft.item.ItemStack;
@@ -57,14 +57,14 @@ implements Toast {
 
     @Override
     public void draw(DrawContext context, TextRenderer textRenderer, long startTime) {
-        context.drawGuiTexture(RenderLayer::getGuiTextured, TEXTURE, 0, 0, this.getWidth(), this.getHeight());
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, this.getWidth(), this.getHeight());
         context.drawText(textRenderer, TITLE, 30, 7, Colors.PURPLE, false);
         context.drawText(textRenderer, DESCRIPTION, 30, 18, Colors.BLACK, false);
         DisplayItems lv = this.displayItems.get(this.currentItemsDisplayed);
-        context.getMatrices().push();
-        context.getMatrices().scale(0.6f, 0.6f, 1.0f);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().scale(0.6f, 0.6f);
         context.drawItemWithoutEntity(lv.categoryItem(), 3, 3);
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
         context.drawItemWithoutEntity(lv.unlockedItem(), 8, 8);
     }
 

@@ -29,7 +29,7 @@ implements Comparable<ProfilerTiming> {
     }
 
     public int getColor() {
-        return (this.name.hashCode() & 0xAAAAAA) + 0x444444;
+        return (this.name.hashCode() & 0xAAAAAA) + -12303292;
     }
 
     @Override

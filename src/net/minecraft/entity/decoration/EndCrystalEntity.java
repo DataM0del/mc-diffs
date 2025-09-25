@@ -15,9 +15,10 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -65,15 +66,15 @@ extends Entity {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putNullable("beam_target", BlockPos.CODEC, this.getBeamTarget());
-        nbt.putBoolean("ShowBottom", this.shouldShowBottom());
+    protected void writeCustomData(WriteView view) {
+        view.putNullable("beam_target", BlockPos.CODEC, this.getBeamTarget());
+        view.putBoolean("ShowBottom", this.shouldShowBottom());
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setBeamTarget(nbt.get("beam_target", BlockPos.CODEC).orElse(null));
-        this.setShowBottom(nbt.getBoolean("ShowBottom", true));
+    protected void readCustomData(ReadView view) {
+        this.setBeamTarget(view.read("beam_target", BlockPos.CODEC).orElse(null));
+        this.setShowBottom(view.getBoolean("ShowBottom", true));
     }
 
     @Override

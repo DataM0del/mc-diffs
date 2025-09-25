@@ -65,12 +65,13 @@ extends EntityModel<WolfEntityRenderState> {
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(18, 14).cuboid(-3.0f, -2.0f, -3.0f, 6.0f, 9.0f, 6.0f, dilation), ModelTransform.of(0.0f, 14.0f, 2.0f, 1.5707964f, 0.0f, 0.0f));
         lv2.addChild(EntityModelPartNames.UPPER_BODY, ModelPartBuilder.create().uv(21, 0).cuboid(-3.0f, -3.0f, -3.0f, 8.0f, 6.0f, 7.0f, dilation), ModelTransform.of(-1.0f, 14.0f, -3.0f, 1.5707964f, 0.0f, 0.0f));
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(0, 18).cuboid(0.0f, 0.0f, -1.0f, 2.0f, 8.0f, 2.0f, dilation);
-        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv4, ModelTransform.origin(-2.5f, 16.0f, 7.0f));
+        ModelPartBuilder lv5 = ModelPartBuilder.create().mirrored().uv(0, 18).cuboid(0.0f, 0.0f, -1.0f, 2.0f, 8.0f, 2.0f, dilation);
+        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv5, ModelTransform.origin(-2.5f, 16.0f, 7.0f));
         lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv4, ModelTransform.origin(0.5f, 16.0f, 7.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv4, ModelTransform.origin(-2.5f, 16.0f, -4.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv5, ModelTransform.origin(-2.5f, 16.0f, -4.0f));
         lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv4, ModelTransform.origin(0.5f, 16.0f, -4.0f));
-        ModelPartData lv5 = lv2.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create(), ModelTransform.of(-1.0f, 12.0f, 8.0f, 0.62831855f, 0.0f, 0.0f));
-        lv5.addChild(REAL_TAIL, ModelPartBuilder.create().uv(9, 18).cuboid(0.0f, 0.0f, -1.0f, 2.0f, 8.0f, 2.0f, dilation), ModelTransform.NONE);
+        ModelPartData lv6 = lv2.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create(), ModelTransform.of(-1.0f, 12.0f, 8.0f, 0.62831855f, 0.0f, 0.0f));
+        lv6.addChild(REAL_TAIL, ModelPartBuilder.create().uv(9, 18).cuboid(0.0f, 0.0f, -1.0f, 2.0f, 8.0f, 2.0f, dilation), ModelTransform.NONE);
         return lv;
     }
 

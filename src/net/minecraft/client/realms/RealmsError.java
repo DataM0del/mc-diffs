@@ -9,7 +9,6 @@ package net.minecraft.client.realms;
 
 import com.google.common.base.Strings;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
@@ -18,6 +17,7 @@ import net.minecraft.client.realms.exception.RealmsHttpException;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.text.Text;
 import net.minecraft.util.JsonHelper;
+import net.minecraft.util.LenientJsonParser;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -40,7 +40,7 @@ public interface RealmsError {
             return SimpleHttpError.statusCodeOnly(statusCode);
         }
         try {
-            JsonObject jsonObject = JsonParser.parseString(response).getAsJsonObject();
+            JsonObject jsonObject = LenientJsonParser.parse(response).getAsJsonObject();
             String string2 = JsonHelper.getString(jsonObject, "reason", null);
             String string3 = JsonHelper.getString(jsonObject, "errorMsg", null);
             int j = JsonHelper.getInt(jsonObject, "errorCode", -1);
@@ -58,9 +58,15 @@ public interface RealmsError {
     {
         public static final SimpleHttpError SERVICE_BUSY = new SimpleHttpError(429, Text.translatable("mco.errorMessage.serviceBusy"));
         public static final Text RETRY_TEXT = Text.translatable("mco.errorMessage.retry");
+        public static final String BODY_HTML_OPENING_TAG = "<body>";
+        public static final String BODY_HTML_CLOSING_TAG = "</body>";
 
         public static SimpleHttpError unknownCompatibility(String response) {
             return new SimpleHttpError(500, Text.translatable("mco.errorMessage.realmsService.unknownCompatibility", response));
+        }
+
+        public static SimpleHttpError configurationError() {
+            return new SimpleHttpError(500, Text.translatable("mco.errorMessage.realmsService.configurationError"));
         }
 
         public static SimpleHttpError connectivity(RealmsHttpException exception) {
@@ -72,6 +78,16 @@ public interface RealmsError {
         }
 
         public static SimpleHttpError statusCodeOnly(int statusCode) {
+            return new SimpleHttpError(statusCode, null);
+        }
+
+        public static SimpleHttpError unreadableHtmlBody(int statusCode, String html) {
+            int j = html.indexOf(BODY_HTML_OPENING_TAG);
+            int k = html.indexOf(BODY_HTML_CLOSING_TAG);
+            if (j >= 0 && k > j) {
+                return new SimpleHttpError(statusCode, Text.literal(html.substring(j + BODY_HTML_OPENING_TAG.length(), k).trim()));
+            }
+            LOGGER.error("Got an error with an unreadable html body {}", (Object)html);
             return new SimpleHttpError(statusCode, null);
         }
 

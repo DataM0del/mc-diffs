@@ -16,6 +16,7 @@ public class TestManager {
     @Nullable
     private TestRunContext runContext;
     private State state = State.IDLE;
+    private volatile boolean shouldTick = false;
 
     private TestManager() {
     }
@@ -43,8 +44,12 @@ public class TestManager {
         this.runContext = runContext;
     }
 
+    public void startTicking() {
+        this.shouldTick = true;
+    }
+
     public void tick() {
-        if (this.runContext == null) {
+        if (this.runContext == null || !this.shouldTick) {
             return;
         }
         this.state = State.RUNNING;

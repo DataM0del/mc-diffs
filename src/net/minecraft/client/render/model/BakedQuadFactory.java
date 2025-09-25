@@ -25,19 +25,17 @@ import net.minecraft.util.math.MatrixUtil;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
-import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import org.joml.Vector4f;
 
 @Environment(value=EnvType.CLIENT)
 public class BakedQuadFactory {
     public static final int field_32796 = 8;
-    private static final float MIN_SCALE = 1.0f / (float)Math.cos(0.3926991f) - 1.0f;
-    private static final float MAX_SCALE = 1.0f / (float)Math.cos(0.7853981852531433) - 1.0f;
     public static final int field_32797 = 4;
     private static final int field_32799 = 3;
     public static final int field_32798 = 4;
+    private static final Vector3fc field_60149 = new Vector3f(1.0f, 1.0f, 1.0f);
+    private static final Vector3fc field_60150 = new Vector3f(0.5f, 0.5f, 0.5f);
 
     @VisibleForTesting
     static ModelElementFace.UV setDefaultUV(Vector3fc from, Vector3fc to, Direction facing) {
@@ -137,50 +135,41 @@ public class BakedQuadFactory {
     }
 
     private static void rotateVertex(Vector3f vertex, @Nullable ModelRotation rotation) {
-        Vector3f vector3f2;
         if (rotation == null) {
             return;
         }
-        Vector3f vector3f3 = switch (rotation.axis()) {
-            case Direction.Axis.X -> {
-                vector3f2 = new Vector3f(1.0f, 0.0f, 0.0f);
-                yield new Vector3f(0.0f, 1.0f, 1.0f);
-            }
-            case Direction.Axis.Y -> {
-                vector3f2 = new Vector3f(0.0f, 1.0f, 0.0f);
-                yield new Vector3f(1.0f, 0.0f, 1.0f);
-            }
-            case Direction.Axis.Z -> {
-                vector3f2 = new Vector3f(0.0f, 0.0f, 1.0f);
-                yield new Vector3f(1.0f, 1.0f, 0.0f);
-            }
-            default -> throw new IllegalArgumentException("There are only 3 axes");
-        };
-        Quaternionf quaternionf = new Quaternionf().rotationAxis(rotation.angle() * ((float)Math.PI / 180), vector3f2);
-        if (rotation.rescale()) {
-            if (Math.abs(rotation.angle()) == 22.5f) {
-                vector3f3.mul(MIN_SCALE);
-            } else {
-                vector3f3.mul(MAX_SCALE);
-            }
-            vector3f3.add(1.0f, 1.0f, 1.0f);
-        } else {
-            vector3f3.set(1.0f, 1.0f, 1.0f);
+        Vector3fc vector3fc = rotation.axis().getPositiveDirection().getFloatVector();
+        Matrix4f matrix4fc = new Matrix4f().rotation(rotation.angle() * ((float)Math.PI / 180), vector3fc);
+        Vector3fc vector3fc2 = rotation.rescale() ? BakedQuadFactory.method_71135(rotation) : field_60149;
+        BakedQuadFactory.transformVertex(vertex, rotation.origin(), matrix4fc, vector3fc2);
+    }
+
+    private static Vector3fc method_71135(ModelRotation arg) {
+        if (arg.angle() == 0.0f) {
+            return field_60149;
         }
-        BakedQuadFactory.transformVertex(vertex, new Vector3f(rotation.origin()), new Matrix4f().rotation(quaternionf), vector3f3);
+        float f = Math.abs(arg.angle());
+        float g = 1.0f / MathHelper.cos(f * ((float)Math.PI / 180));
+        return switch (arg.axis()) {
+            default -> throw new MatchException(null, null);
+            case Direction.Axis.X -> new Vector3f(1.0f, g, g);
+            case Direction.Axis.Y -> new Vector3f(g, 1.0f, g);
+            case Direction.Axis.Z -> new Vector3f(g, g, 1.0f);
+        };
     }
 
     private static void transformVertex(Vector3f vertex, AffineTransformation transformation) {
         if (transformation == AffineTransformation.identity()) {
             return;
         }
-        BakedQuadFactory.transformVertex(vertex, new Vector3f(0.5f, 0.5f, 0.5f), transformation.getMatrix(), new Vector3f(1.0f, 1.0f, 1.0f));
+        BakedQuadFactory.transformVertex(vertex, field_60150, transformation.getMatrix(), field_60149);
     }
 
     private static void transformVertex(Vector3f vertex, Vector3fc vector3fc, Matrix4fc matrix4fc, Vector3fc vector3fc2) {
-        Vector4f vector4f = matrix4fc.transform(new Vector4f(vertex.x() - vector3fc.x(), vertex.y() - vector3fc.y(), vertex.z() - vector3fc.z(), 1.0f));
-        vector4f.mul(new Vector4f(vector3fc2, 1.0f));
-        vertex.set(vector4f.x() + vector3fc.x(), vector4f.y() + vector3fc.y(), vector4f.z() + vector3fc.z());
+        vertex.sub(vector3fc);
+        matrix4fc.transformPosition(vertex);
+        vertex.mul(vector3fc2);
+        vertex.add(vector3fc);
     }
 
     private static Direction decodeDirection(int[] rotationMatrix) {

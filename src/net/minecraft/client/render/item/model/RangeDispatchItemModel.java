@@ -68,6 +68,7 @@ implements ItemModel {
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
         int j;
+        state.addModelKey(this);
         float f = this.property.getValue(stack, world, user, seed) * this.scale;
         ItemModel lv = Float.isNaN(f) ? this.fallback : ((j = RangeDispatchItemModel.getIndex(this.thresholds, f)) == -1 ? this.fallback : this.models[j]);
         lv.update(state, stack, resolver, displayContext, world, user, seed);

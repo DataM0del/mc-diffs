@@ -9,11 +9,10 @@ package net.minecraft.client.gui.screen.ingame;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.SignBlockEntity;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.AbstractSignEditScreen;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.joml.Vector3f;
@@ -33,15 +32,15 @@ extends AbstractSignEditScreen {
     }
 
     @Override
-    protected void translateForRender(DrawContext context, BlockState state) {
-        context.getMatrices().translate((float)this.width / 2.0f, 125.0f, 50.0f);
+    protected float getYOffset() {
+        return 125.0f;
     }
 
     @Override
     protected void renderSignBackground(DrawContext context) {
-        context.getMatrices().translate(0.0f, -13.0f, 0.0f);
-        context.getMatrices().scale(4.5f, 4.5f, 1.0f);
-        context.drawTexture(RenderLayer::getGuiTextured, this.texture, -8, -8, 0.0f, 0.0f, 16, 16, 16, 16);
+        context.getMatrices().translate(0.0f, -13.0f);
+        context.getMatrices().scale(4.5f, 4.5f);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, this.texture, -8, -8, 0.0f, 0.0f, 16, 16, 16, 16);
     }
 
     @Override

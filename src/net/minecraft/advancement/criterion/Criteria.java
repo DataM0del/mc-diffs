@@ -98,6 +98,7 @@ public class Criteria {
     public static final ThrownItemPickedUpByEntityCriterion THROWN_ITEM_PICKED_UP_BY_ENTITY = Criteria.register("thrown_item_picked_up_by_entity", new ThrownItemPickedUpByEntityCriterion());
     public static final ThrownItemPickedUpByEntityCriterion THROWN_ITEM_PICKED_UP_BY_PLAYER = Criteria.register("thrown_item_picked_up_by_player", new ThrownItemPickedUpByEntityCriterion());
     public static final PlayerInteractedWithEntityCriterion PLAYER_INTERACTED_WITH_ENTITY = Criteria.register("player_interacted_with_entity", new PlayerInteractedWithEntityCriterion());
+    public static final PlayerInteractedWithEntityCriterion PLAYER_SHEARED_EQUIPMENT = Criteria.register("player_sheared_equipment", new PlayerInteractedWithEntityCriterion());
     public static final StartedRidingCriterion STARTED_RIDING = Criteria.register("started_riding", new StartedRidingCriterion());
     public static final LightningStrikeCriterion LIGHTNING_STRIKE = Criteria.register("lightning_strike", new LightningStrikeCriterion());
     public static final UsingItemCriterion USING_ITEM = Criteria.register("using_item", new UsingItemCriterion());

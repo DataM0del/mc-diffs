@@ -49,8 +49,10 @@ extends LongRunningTask {
                 boolean bl = lv.open(this.serverData.id);
                 if (!bl) continue;
                 this.client.execute(() -> {
-                    if (this.returnScreen instanceof RealmsConfigureWorldScreen) {
-                        ((RealmsConfigureWorldScreen)this.returnScreen).stateChanged();
+                    Screen lv = this.returnScreen;
+                    if (lv instanceof RealmsConfigureWorldScreen) {
+                        RealmsConfigureWorldScreen lv2 = (RealmsConfigureWorldScreen)lv;
+                        lv2.stateChanged();
                     }
                     this.serverData.state = RealmsServer.State.OPEN;
                     if (this.join) {

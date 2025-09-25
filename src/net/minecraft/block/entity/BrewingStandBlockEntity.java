@@ -15,13 +15,13 @@ import net.minecraft.inventory.SidedInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.recipe.BrewingRecipeRegistry;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.screen.BrewingStandScreenHandler;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.collection.DefaultedList;
@@ -189,23 +189,23 @@ implements SidedInventory {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
         this.inventory = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
-        Inventories.readNbt(nbt, this.inventory, registries);
-        this.brewTime = nbt.getShort("BrewTime", (short)0);
+        Inventories.readData(view, this.inventory);
+        this.brewTime = view.getShort("BrewTime", (short)0);
         if (this.brewTime > 0) {
             this.itemBrewing = this.inventory.get(3).getItem();
         }
-        this.fuel = nbt.getByte("Fuel", (byte)0);
+        this.fuel = view.getByte("Fuel", (byte)0);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.putShort("BrewTime", (short)this.brewTime);
-        Inventories.writeNbt(nbt, this.inventory, registries);
-        nbt.putByte("Fuel", (byte)this.fuel);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putShort("BrewTime", (short)this.brewTime);
+        Inventories.writeData(view, this.inventory);
+        view.putByte("Fuel", (byte)this.fuel);
     }
 
     @Override

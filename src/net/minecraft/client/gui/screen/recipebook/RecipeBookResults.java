@@ -123,6 +123,7 @@ public class RecipeBookResults {
         }
         this.prevPageButton.render(context, mouseX, mouseY, deltaTicks);
         this.nextPageButton.render(context, mouseX, mouseY, deltaTicks);
+        context.createNewRootLayer();
         this.alternatesWidget.render(context, mouseX, mouseY, deltaTicks);
     }
 

@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 import net.minecraft.loot.LootTableReporter;
 import net.minecraft.loot.condition.LootCondition;
 import net.minecraft.loot.context.LootContext;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Util;
 
 public class LootContextPredicate {
@@ -32,7 +33,7 @@ public class LootContextPredicate {
     public void validateConditions(LootTableReporter reporter) {
         for (int i = 0; i < this.conditions.size(); ++i) {
             LootCondition lv = this.conditions.get(i);
-            lv.validate(reporter.makeChild("[" + i + "]"));
+            lv.validate(reporter.makeChild(new ErrorReporter.ListElementContext(i)));
         }
     }
 }

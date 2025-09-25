@@ -5,7 +5,6 @@ package net.minecraft.block.entity;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import java.util.HashSet;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntityType;
@@ -18,14 +17,17 @@ import net.minecraft.component.MergedComponentMap;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.BlockPos;
@@ -90,65 +92,80 @@ public abstract class BlockEntity {
         return this.world != null;
     }
 
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
+    protected void readData(ReadView view) {
     }
 
-    public final void read(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        this.readNbt(nbt, registries);
-        this.components = nbt.decode(Components.CODEC, registries.getOps(NbtOps.INSTANCE)).orElse(ComponentMap.EMPTY);
+    public final void read(ReadView view) {
+        this.readData(view);
+        this.components = view.read("components", ComponentMap.CODEC).orElse(ComponentMap.EMPTY);
     }
 
-    public final void readComponentlessNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        this.readNbt(nbt, registries);
+    public final void readComponentlessData(ReadView view) {
+        this.readData(view);
     }
 
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
+    protected void writeData(WriteView view) {
     }
 
     public final NbtCompound createNbtWithIdentifyingData(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = this.createNbt(registries);
-        this.writeIdentifyingData(lv);
-        return lv;
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(this.getReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, registries);
+            this.writeFullData(lv2);
+            NbtCompound nbtCompound = lv2.getNbt();
+            return nbtCompound;
+        }
     }
 
-    public final NbtCompound createNbtWithId(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = this.createNbt(registries);
-        this.writeIdToNbt(lv);
-        return lv;
+    public void writeFullData(WriteView view) {
+        this.writeDataWithoutId(view);
+        this.writeIdentifyingData(view);
+    }
+
+    public void writeDataWithId(WriteView view) {
+        this.writeDataWithoutId(view);
+        this.writeId(view);
     }
 
     public final NbtCompound createNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        this.writeNbt(lv, registries);
-        lv.copyFromCodec(Components.CODEC, registries.getOps(NbtOps.INSTANCE), this.components);
-        return lv;
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(this.getReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, registries);
+            this.writeDataWithoutId(lv2);
+            NbtCompound nbtCompound = lv2.getNbt();
+            return nbtCompound;
+        }
+    }
+
+    public void writeDataWithoutId(WriteView data) {
+        this.writeData(data);
+        data.put("components", ComponentMap.CODEC, this.components);
     }
 
     public final NbtCompound createComponentlessNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        this.writeNbt(lv, registries);
-        return lv;
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(this.getReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, registries);
+            this.writeComponentlessData(lv2);
+            NbtCompound nbtCompound = lv2.getNbt();
+            return nbtCompound;
+        }
     }
 
-    public final NbtCompound createComponentlessNbtWithIdentifyingData(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = this.createComponentlessNbt(registries);
-        this.writeIdentifyingData(lv);
-        return lv;
+    public void writeComponentlessData(WriteView view) {
+        this.writeData(view);
     }
 
-    private void writeIdToNbt(NbtCompound nbt) {
-        BlockEntity.writeIdToNbt(nbt, this.getType());
+    private void writeId(WriteView view) {
+        BlockEntity.writeId(view, this.getType());
     }
 
-    public static void writeIdToNbt(NbtCompound nbt, BlockEntityType<?> type) {
-        nbt.put("id", TYPE_CODEC, type);
+    public static void writeId(WriteView view, BlockEntityType<?> type) {
+        view.put("id", TYPE_CODEC, type);
     }
 
-    private void writeIdentifyingData(NbtCompound nbt) {
-        this.writeIdToNbt(nbt);
-        nbt.putInt("x", this.pos.getX());
-        nbt.putInt("y", this.pos.getY());
-        nbt.putInt("z", this.pos.getZ());
+    private void writeIdentifyingData(WriteView view) {
+        this.writeId(view);
+        view.putInt("x", this.pos.getX());
+        view.putInt("y", this.pos.getY());
+        view.putInt("z", this.pos.getZ());
     }
 
     @Nullable
@@ -165,12 +182,24 @@ public abstract class BlockEntity {
             LOGGER.error("Failed to create block entity {} for block {} at position {} ", lv, pos, state, throwable);
             return null;
         }
+        ErrorReporter.Logging lv3 = new ErrorReporter.Logging(((BlockEntity)lv2).getReporterContext(), LOGGER);
         try {
-            ((BlockEntity)lv2).read(nbt, registries);
-            return lv2;
+            ((BlockEntity)lv2).read(NbtReadView.create(lv3, registries, nbt));
+            Object t = lv2;
+            lv3.close();
+            return t;
         } catch (Throwable throwable) {
-            LOGGER.error("Failed to load data for block entity {} for block {} at position {}", lv, pos, state, throwable);
-            return null;
+            try {
+                try {
+                    lv3.close();
+                } catch (Throwable throwable2) {
+                    throwable.addSuppressed(throwable2);
+                }
+                throw throwable;
+            } catch (Throwable throwable3) {
+                LOGGER.error("Failed to load data for block entity {} for block {} at position {}", lv, pos, state, throwable3);
+                return null;
+            }
         }
     }
 
@@ -241,7 +270,7 @@ public abstract class BlockEntity {
         }
     }
 
-    private String getNameForReport() {
+    public String getNameForReport() {
         return String.valueOf(Registries.BLOCK_ENTITY_TYPE.getId(this.getType())) + " // " + this.getClass().getCanonicalName();
     }
 
@@ -290,7 +319,7 @@ public abstract class BlockEntity {
     }
 
     @Deprecated
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
+    public void removeFromCopiedStackData(WriteView view) {
     }
 
     public final ComponentMap createComponentMap() {
@@ -309,17 +338,19 @@ public abstract class BlockEntity {
     }
 
     @Nullable
-    public static Text tryParseCustomName(@Nullable NbtElement nbt, RegistryWrapper.WrapperLookup registries) {
-        if (nbt == null) {
-            return null;
-        }
-        return TextCodecs.CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt).resultOrPartial(error -> LOGGER.warn("Failed to parse custom name, discarding: {}", error)).orElse(null);
+    public static Text tryParseCustomName(ReadView view, String key) {
+        return view.read(key, TextCodecs.CODEC).orElse(null);
     }
 
-    static class Components {
-        public static final MapCodec<ComponentMap> CODEC = ComponentMap.CODEC.optionalFieldOf("components", ComponentMap.EMPTY);
+    public ErrorReporter.Context getReporterContext() {
+        return new ReporterContext(this);
+    }
 
-        private Components() {
+    record ReporterContext(BlockEntity blockEntity) implements ErrorReporter.Context
+    {
+        @Override
+        public String getName() {
+            return this.blockEntity.getNameForReport() + "@" + String.valueOf(this.blockEntity.getPos());
         }
     }
 }

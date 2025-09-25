@@ -17,6 +17,7 @@ import net.minecraft.loot.function.ConditionalLootFunction;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.loot.function.LootFunctionType;
 import net.minecraft.loot.function.LootFunctionTypes;
+import net.minecraft.util.ErrorReporter;
 
 public class ModifyContentsLootFunction
 extends ConditionalLootFunction {
@@ -46,7 +47,7 @@ extends ConditionalLootFunction {
     @Override
     public void validate(LootTableReporter reporter) {
         super.validate(reporter);
-        this.modifier.validate(reporter.makeChild(".modifier"));
+        this.modifier.validate(reporter.makeChild(new ErrorReporter.MapElementContext("modifier")));
     }
 }
 

@@ -17,10 +17,12 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class AbstractSoundInstance
 implements SoundInstance {
+    @Nullable
     protected Sound sound;
     protected final SoundCategory category;
     protected final Identifier id;
@@ -51,6 +53,7 @@ implements SoundInstance {
     }
 
     @Override
+    @Nullable
     public WeightedSoundSet getSoundSet(SoundManager soundManager) {
         if (this.id.equals(SoundManager.INTENTIONALLY_EMPTY_ID)) {
             this.sound = SoundManager.INTENTIONALLY_EMPTY_SOUND;
@@ -62,6 +65,7 @@ implements SoundInstance {
     }
 
     @Override
+    @Nullable
     public Sound getSound() {
         return this.sound;
     }

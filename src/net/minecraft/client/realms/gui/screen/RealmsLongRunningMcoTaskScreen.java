@@ -36,7 +36,7 @@ extends RealmsScreen {
     private static final RepeatedNarrator NARRATOR = new RepeatedNarrator(Duration.ofSeconds(5L));
     private final List<LongRunningTask> tasks;
     private final Screen parent;
-    private final DirectionalLayoutWidget layout = DirectionalLayoutWidget.vertical();
+    protected final DirectionalLayoutWidget layout = DirectionalLayoutWidget.vertical();
     private volatile Text title;
     @Nullable
     private LoadingWidget loading;
@@ -83,8 +83,9 @@ extends RealmsScreen {
     @Override
     public void init() {
         this.layout.getMainPositioner().alignHorizontalCenter();
+        this.layout.add(RealmsLongRunningMcoTaskScreen.createRealmsLogoIconWidget());
         this.loading = new LoadingWidget(this.textRenderer, this.title);
-        this.layout.add(this.loading, positioner -> positioner.marginBottom(30));
+        this.layout.add(this.loading, positioner -> positioner.marginTop(10).marginBottom(30));
         this.layout.add(ButtonWidget.builder(ScreenTexts.CANCEL, button -> this.onCancel()).build());
         this.layout.forEachChild(child -> {
             ClickableWidget cfr_ignored_0 = (ClickableWidget)this.addDrawableChild(child);

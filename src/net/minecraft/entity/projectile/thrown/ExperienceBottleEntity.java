@@ -11,7 +11,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 
@@ -42,10 +44,18 @@ extends ThrownItemEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        if (this.getWorld() instanceof ServerWorld) {
-            this.getWorld().syncWorldEvent(WorldEvents.SPLASH_POTION_SPLASHED, this.getBlockPos(), -13083194);
-            int i = 3 + this.getWorld().random.nextInt(5) + this.getWorld().random.nextInt(5);
-            ExperienceOrbEntity.spawn((ServerWorld)this.getWorld(), hitResult.getPos(), i);
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            lv.syncWorldEvent(WorldEvents.SPLASH_POTION_SPLASHED, this.getBlockPos(), -13083194);
+            int i = 3 + lv.random.nextInt(5) + lv.random.nextInt(5);
+            if (hitResult instanceof BlockHitResult) {
+                BlockHitResult lv2 = (BlockHitResult)hitResult;
+                Vec3d lv3 = lv2.getSide().getDoubleVector();
+                ExperienceOrbEntity.spawn(lv, hitResult.getPos(), lv3, i);
+            } else {
+                ExperienceOrbEntity.spawn(lv, hitResult.getPos(), this.getVelocity().multiply(-1.0), i);
+            }
             this.discard();
         }
     }

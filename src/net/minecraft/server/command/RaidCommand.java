@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class RaidCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess registryAccess) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("raid").requires(source -> source.hasPermissionLevel(3))).then(CommandManager.literal("start").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("omenlvl", IntegerArgumentType.integer(0)).executes(context -> RaidCommand.executeStart((ServerCommandSource)context.getSource(), IntegerArgumentType.getInteger(context, "omenlvl")))))).then(CommandManager.literal("stop").executes(context -> RaidCommand.executeStop((ServerCommandSource)context.getSource())))).then(CommandManager.literal("check").executes(context -> RaidCommand.executeCheck((ServerCommandSource)context.getSource())))).then(CommandManager.literal("sound").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("type", TextArgumentType.text(registryAccess)).executes(context -> RaidCommand.executeSound((ServerCommandSource)context.getSource(), TextArgumentType.parseTextArgument(context, "type")))))).then(CommandManager.literal("spawnleader").executes(context -> RaidCommand.executeSpawnLeader((ServerCommandSource)context.getSource())))).then(CommandManager.literal("setomen").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("level", IntegerArgumentType.integer(0)).executes(context -> RaidCommand.executeSetOmen((ServerCommandSource)context.getSource(), IntegerArgumentType.getInteger(context, "level")))))).then(CommandManager.literal("glow").executes(context -> RaidCommand.executeGlow((ServerCommandSource)context.getSource()))));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("raid").requires(CommandManager.requirePermissionLevel(3))).then(CommandManager.literal("start").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("omenlvl", IntegerArgumentType.integer(0)).executes(context -> RaidCommand.executeStart((ServerCommandSource)context.getSource(), IntegerArgumentType.getInteger(context, "omenlvl")))))).then(CommandManager.literal("stop").executes(context -> RaidCommand.executeStop((ServerCommandSource)context.getSource())))).then(CommandManager.literal("check").executes(context -> RaidCommand.executeCheck((ServerCommandSource)context.getSource())))).then(CommandManager.literal("sound").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("type", TextArgumentType.text(registryAccess)).executes(context -> RaidCommand.executeSound((ServerCommandSource)context.getSource(), TextArgumentType.parseTextArgument(context, "type")))))).then(CommandManager.literal("spawnleader").executes(context -> RaidCommand.executeSpawnLeader((ServerCommandSource)context.getSource())))).then(CommandManager.literal("setomen").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("level", IntegerArgumentType.integer(0)).executes(context -> RaidCommand.executeSetOmen((ServerCommandSource)context.getSource(), IntegerArgumentType.getInteger(context, "level")))))).then(CommandManager.literal("glow").executes(context -> RaidCommand.executeGlow((ServerCommandSource)context.getSource()))));
     }
 
     private static int executeGlow(ServerCommandSource source) throws CommandSyntaxException {
@@ -91,11 +91,11 @@ public class RaidCommand {
     private static int executeStart(ServerCommandSource source, int level) throws CommandSyntaxException {
         ServerPlayerEntity lv = source.getPlayerOrThrow();
         BlockPos lv2 = lv.getBlockPos();
-        if (lv.getServerWorld().hasRaidAt(lv2)) {
+        if (lv.getWorld().hasRaidAt(lv2)) {
             source.sendError(Text.literal("Raid already started close by"));
             return -1;
         }
-        RaidManager lv3 = lv.getServerWorld().getRaidManager();
+        RaidManager lv3 = lv.getWorld().getRaidManager();
         Raid lv4 = lv3.startRaid(lv, lv.getBlockPos());
         if (lv4 != null) {
             lv4.setBadOmenLevel(level);
@@ -110,7 +110,7 @@ public class RaidCommand {
     private static int executeStop(ServerCommandSource source) throws CommandSyntaxException {
         ServerPlayerEntity lv = source.getPlayerOrThrow();
         BlockPos lv2 = lv.getBlockPos();
-        Raid lv3 = lv.getServerWorld().getRaidAt(lv2);
+        Raid lv3 = lv.getWorld().getRaidAt(lv2);
         if (lv3 != null) {
             lv3.invalidate();
             source.sendFeedback(() -> Text.literal("Stopped raid"), false);
@@ -146,7 +146,7 @@ public class RaidCommand {
 
     @Nullable
     private static Raid getRaid(ServerPlayerEntity player) {
-        return player.getServerWorld().getRaidAt(player.getBlockPos());
+        return player.getWorld().getRaidAt(player.getBlockPos());
     }
 }
 

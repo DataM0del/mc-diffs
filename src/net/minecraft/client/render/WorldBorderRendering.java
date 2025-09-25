@@ -7,15 +7,15 @@
  */
 package net.minecraft.client.render;
 
-import com.mojang.blaze3d.buffers.BufferType;
-import com.mojang.blaze3d.buffers.BufferUsage;
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
@@ -30,13 +30,14 @@ import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.TriState;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.border.WorldBorder;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 @Environment(value=EnvType.CLIENT)
 public class WorldBorderRendering {
@@ -48,11 +49,11 @@ public class WorldBorderRendering {
     private double lastXMax;
     private double lastZMin;
     private double lastZMax;
-    private final GpuBuffer vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "World border vertex buffer", BufferType.VERTICES, BufferUsage.DYNAMIC_WRITE, 16 * VertexFormats.POSITION_TEXTURE.getVertexSize());
+    private final GpuBuffer vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "World border vertex buffer", 40, 16 * VertexFormats.POSITION_TEXTURE.getVertexSize());
     private final RenderSystem.ShapeIndexBuffer indexBuffer = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
 
-    private void refreshDirectionBuffer(WorldBorder border, double viewDistanceBlocks, double z, double x, float farPlaneDistance, float h, float i) {
-        try (BufferAllocator lv = new BufferAllocator(VertexFormats.POSITION_TEXTURE.getVertexSize() * 4);){
+    private void refreshDirectionBuffer(WorldBorder border, double viewDistanceBlocks, double z, double x, float farPlaneDistance, float vMin, float vMax) {
+        try (BufferAllocator lv = BufferAllocator.method_72201(VertexFormats.POSITION_TEXTURE.getVertexSize() * 4 * 4);){
             double j = border.getBoundWest();
             double k = border.getBoundEast();
             double l = border.getBoundNorth();
@@ -66,24 +67,24 @@ public class WorldBorderRendering {
             float t = (float)(MathHelper.floor(r) & 1) * 0.5f;
             float u = (float)(s - r) / 2.0f;
             BufferBuilder lv2 = new BufferBuilder(lv, VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
-            lv2.vertex(0.0f, -farPlaneDistance, (float)(m - n)).texture(t, h);
-            lv2.vertex((float)(s - r), -farPlaneDistance, (float)(m - n)).texture(u + t, h);
-            lv2.vertex((float)(s - r), farPlaneDistance, (float)(m - n)).texture(u + t, i);
-            lv2.vertex(0.0f, farPlaneDistance, (float)(m - n)).texture(t, i);
-            lv2.vertex(0.0f, -farPlaneDistance, 0.0f).texture(p, h);
-            lv2.vertex(0.0f, -farPlaneDistance, (float)(o - n)).texture(q + p, h);
-            lv2.vertex(0.0f, farPlaneDistance, (float)(o - n)).texture(q + p, i);
-            lv2.vertex(0.0f, farPlaneDistance, 0.0f).texture(p, i);
-            lv2.vertex((float)(s - r), -farPlaneDistance, 0.0f).texture(t, h);
-            lv2.vertex(0.0f, -farPlaneDistance, 0.0f).texture(u + t, h);
-            lv2.vertex(0.0f, farPlaneDistance, 0.0f).texture(u + t, i);
-            lv2.vertex((float)(s - r), farPlaneDistance, 0.0f).texture(t, i);
-            lv2.vertex((float)(k - r), -farPlaneDistance, (float)(o - n)).texture(p, h);
-            lv2.vertex((float)(k - r), -farPlaneDistance, 0.0f).texture(q + p, h);
-            lv2.vertex((float)(k - r), farPlaneDistance, 0.0f).texture(q + p, i);
-            lv2.vertex((float)(k - r), farPlaneDistance, (float)(o - n)).texture(p, i);
+            lv2.vertex(0.0f, -farPlaneDistance, (float)(m - n)).texture(t, vMin);
+            lv2.vertex((float)(s - r), -farPlaneDistance, (float)(m - n)).texture(u + t, vMin);
+            lv2.vertex((float)(s - r), farPlaneDistance, (float)(m - n)).texture(u + t, vMax);
+            lv2.vertex(0.0f, farPlaneDistance, (float)(m - n)).texture(t, vMax);
+            lv2.vertex(0.0f, -farPlaneDistance, 0.0f).texture(p, vMin);
+            lv2.vertex(0.0f, -farPlaneDistance, (float)(o - n)).texture(q + p, vMin);
+            lv2.vertex(0.0f, farPlaneDistance, (float)(o - n)).texture(q + p, vMax);
+            lv2.vertex(0.0f, farPlaneDistance, 0.0f).texture(p, vMax);
+            lv2.vertex((float)(s - r), -farPlaneDistance, 0.0f).texture(t, vMin);
+            lv2.vertex(0.0f, -farPlaneDistance, 0.0f).texture(u + t, vMin);
+            lv2.vertex(0.0f, farPlaneDistance, 0.0f).texture(u + t, vMax);
+            lv2.vertex((float)(s - r), farPlaneDistance, 0.0f).texture(t, vMax);
+            lv2.vertex((float)(k - r), -farPlaneDistance, (float)(o - n)).texture(p, vMin);
+            lv2.vertex((float)(k - r), -farPlaneDistance, 0.0f).texture(q + p, vMin);
+            lv2.vertex((float)(k - r), farPlaneDistance, 0.0f).texture(q + p, vMax);
+            lv2.vertex((float)(k - r), farPlaneDistance, (float)(o - n)).texture(p, vMax);
             try (BuiltBuffer lv3 = lv2.end();){
-                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(this.vertexBuffer, lv3.getBuffer(), 0);
+                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(this.vertexBuffer.slice(), lv3.getBuffer());
             }
             this.lastXMin = j;
             this.lastXMax = k;
@@ -96,8 +97,8 @@ public class WorldBorderRendering {
     }
 
     public void render(WorldBorder border, Vec3d cameraPos, double viewDistanceBlocks, double farPlaneDistance) {
-        GpuTexture gpuTexture2;
-        GpuTexture gpuTexture;
+        GpuTextureView gpuTextureView2;
+        GpuTextureView gpuTextureView;
         double f = border.getBoundWest();
         double g = border.getBoundEast();
         double h = border.getBoundNorth();
@@ -115,45 +116,42 @@ public class WorldBorderRendering {
         float o = (float)ColorHelper.getRed(n) / 255.0f;
         float p = (float)ColorHelper.getGreen(n) / 255.0f;
         float q = (float)ColorHelper.getBlue(n) / 255.0f;
-        RenderSystem.setShaderColor(o, p, q, (float)j);
         float r = (float)(Util.getMeasuringTimeMs() % 3000L) / 3000.0f;
-        RenderSystem.setTextureMatrix(new Matrix4f().translation(r, r, 0.0f));
         float s = (float)(-MathHelper.fractionalPart(cameraPos.y * 0.5));
         float t = s + m;
         if (this.shouldRefreshBuffers(border)) {
             this.refreshDirectionBuffer(border, viewDistanceBlocks, l, k, m, t, s);
         }
-        RenderSystem.setModelOffset((float)(this.lastUploadedBoundWest - k), (float)(-cameraPos.y), (float)(this.lastUploadedBoundNorth - l));
         TextureManager lv = MinecraftClient.getInstance().getTextureManager();
         AbstractTexture lv2 = lv.getTexture(FORCEFIELD);
-        lv2.setFilter(TriState.FALSE, false);
+        lv2.setUseMipmaps(false);
         RenderPipeline renderPipeline = RenderPipelines.RENDERTYPE_WORLD_BORDER;
         Framebuffer lv3 = MinecraftClient.getInstance().getFramebuffer();
         Framebuffer lv4 = MinecraftClient.getInstance().worldRenderer.getWeatherFramebuffer();
         if (lv4 != null) {
-            gpuTexture = lv4.getColorAttachment();
-            gpuTexture2 = lv4.getDepthAttachment();
+            gpuTextureView = lv4.getColorAttachmentView();
+            gpuTextureView2 = lv4.getDepthAttachmentView();
         } else {
-            gpuTexture = lv3.getColorAttachment();
-            gpuTexture2 = lv3.getDepthAttachment();
+            gpuTextureView = lv3.getColorAttachmentView();
+            gpuTextureView2 = lv3.getDepthAttachmentView();
         }
         GpuBuffer gpuBuffer = this.indexBuffer.getIndexBuffer(6);
-        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(gpuTexture, OptionalInt.empty(), gpuTexture2, OptionalDouble.empty());){
+        GpuBufferSlice gpuBufferSlice = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), new Vector4f(o, p, q, (float)j), new Vector3f((float)(this.lastUploadedBoundWest - k), (float)(-cameraPos.y), (float)(this.lastUploadedBoundNorth - l)), new Matrix4f().translation(r, r, 0.0f), 0.0f);
+        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "World border", gpuTextureView, OptionalInt.empty(), gpuTextureView2, OptionalDouble.empty());){
             renderPass.setPipeline(renderPipeline);
+            RenderSystem.bindDefaultUniforms(renderPass);
+            renderPass.setUniform("DynamicTransforms", gpuBufferSlice);
             renderPass.setIndexBuffer(gpuBuffer, this.indexBuffer.getIndexType());
-            renderPass.bindSampler("Sampler0", lv2.getGlTexture());
+            renderPass.bindSampler("Sampler0", lv2.getGlTextureView());
             renderPass.setVertexBuffer(0, this.vertexBuffer);
-            ArrayList<RenderPass.RenderObject> arrayList = new ArrayList<RenderPass.RenderObject>();
+            ArrayList arrayList = new ArrayList();
             for (WorldBorder.DistanceFromCamera lv5 : border.calculateDistancesFromCamera(k, l)) {
                 if (!(lv5.distance() < viewDistanceBlocks)) continue;
                 int u = lv5.direction().getHorizontalQuarterTurns();
                 arrayList.add(new RenderPass.RenderObject(0, this.vertexBuffer, gpuBuffer, this.indexBuffer.getIndexType(), 6 * u, 6));
             }
-            renderPass.drawMultipleIndexed(arrayList, null, null);
+            renderPass.drawMultipleIndexed(arrayList, null, null, Collections.emptyList(), this);
         }
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-        RenderSystem.resetTextureMatrix();
-        RenderSystem.resetModelOffset();
     }
 
     public void markBuffersDirty() {

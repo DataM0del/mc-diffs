@@ -52,7 +52,6 @@ import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.passive.TameableShoulderEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.tag.BlockTags;
@@ -61,6 +60,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
@@ -108,6 +109,7 @@ implements Flutterer {
         map.put(EntityType.ENDERMITE, SoundEvents.ENTITY_PARROT_IMITATE_ENDERMITE);
         map.put(EntityType.EVOKER, SoundEvents.ENTITY_PARROT_IMITATE_EVOKER);
         map.put(EntityType.GHAST, SoundEvents.ENTITY_PARROT_IMITATE_GHAST);
+        map.put(EntityType.HAPPY_GHAST, SoundEvents.INTENTIONALLY_EMPTY);
         map.put(EntityType.GUARDIAN, SoundEvents.ENTITY_PARROT_IMITATE_GUARDIAN);
         map.put(EntityType.HOGLIN, SoundEvents.ENTITY_PARROT_IMITATE_HOGLIN);
         map.put(EntityType.HUSK, SoundEvents.ENTITY_PARROT_IMITATE_HUSK);
@@ -186,7 +188,7 @@ implements Flutterer {
     @Override
     protected EntityNavigation createNavigation(World world) {
         BirdNavigation lv = new BirdNavigation(this, world);
-        lv.setCanPathThroughDoors(false);
+        lv.setCanOpenDoors(false);
         lv.setCanSwim(true);
         return lv;
     }
@@ -422,15 +424,15 @@ implements Flutterer {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("Variant", Variant.INDEX_CODEC, this.getVariant());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("Variant", Variant.INDEX_CODEC, this.getVariant());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setVariant(nbt.get("Variant", Variant.INDEX_CODEC).orElse(Variant.DEFAULT));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setVariant(view.read("Variant", Variant.INDEX_CODEC).orElse(Variant.DEFAULT));
     }
 
     @Override

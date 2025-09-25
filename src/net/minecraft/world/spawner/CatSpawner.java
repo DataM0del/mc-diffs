@@ -50,7 +50,7 @@ implements SpecialSpawner {
             if (world.isNearOccupiedPointOfInterest(lv3, 2)) {
                 this.spawnInHouse(world, lv3);
             } else if (world.getStructureAccessor().getStructureContaining(lv3, StructureTags.CATS_SPAWN_IN).hasChildren()) {
-                this.spawnInSwampHut(world, lv3);
+                this.spawnInStructure(world, lv3);
             }
         }
     }
@@ -63,7 +63,7 @@ implements SpecialSpawner {
         }
     }
 
-    private void spawnInSwampHut(ServerWorld world, BlockPos pos) {
+    private void spawnInStructure(ServerWorld world, BlockPos pos) {
         int i = 16;
         List<CatEntity> list = world.getNonSpectatingEntities(CatEntity.class, new Box(pos).expand(16.0, 8.0, 16.0));
         if (list.isEmpty()) {

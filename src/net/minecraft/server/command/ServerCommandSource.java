@@ -14,6 +14,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import java.util.Collection;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BinaryOperator;
@@ -21,6 +22,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.command.CommandSource;
+import net.minecraft.command.PermissionLevelSource;
 import net.minecraft.command.ReturnValueConsumer;
 import net.minecraft.command.argument.EntityAnchorArgumentType;
 import net.minecraft.entity.Entity;
@@ -32,6 +34,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.AbstractServerCommandSource;
@@ -56,6 +59,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class ServerCommandSource
 implements AbstractServerCommandSource<ServerCommandSource>,
+PermissionLevelSource,
 CommandSource {
     public static final SimpleCommandExceptionType REQUIRES_PLAYER_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("permissions.requires.player"));
     public static final SimpleCommandExceptionType REQUIRES_ENTITY_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("permissions.requires.entity"));
@@ -370,10 +374,18 @@ CommandSource {
             Collection<AdvancementEntry> collection = this.server.getAdvancementLoader().getAdvancements();
             return CommandSource.suggestIdentifiers(collection.stream().map(AdvancementEntry::id), builder);
         }
-        return this.getRegistryManager().getOptional(registryRef).map(registry -> {
-            this.suggestIdentifiers((Registry<?>)registry, suggestedIdType, builder);
+        return this.getRegistry(registryRef).map(registry -> {
+            this.suggestIdentifiers((RegistryWrapper<?>)registry, suggestedIdType, builder);
             return builder.buildFuture();
         }).orElseGet(Suggestions::empty);
+    }
+
+    private Optional<? extends RegistryWrapper<?>> getRegistry(RegistryKey<? extends Registry<?>> registryRef) {
+        Optional optional = this.getRegistryManager().getOptional(registryRef);
+        if (optional.isPresent()) {
+            return optional;
+        }
+        return this.server.getReloadableRegistries().createRegistryLookup().getOptional(registryRef);
     }
 
     @Override

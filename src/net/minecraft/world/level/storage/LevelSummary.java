@@ -113,9 +113,9 @@ implements Comparable<LevelSummary> {
 
     public ConversionWarning getConversionWarning() {
         GameVersion lv = SharedConstants.getGameVersion();
-        int i = lv.getSaveVersion().getId();
-        int j = this.versionInfo.getVersion().getId();
-        if (!lv.isStable() && j < i) {
+        int i = lv.dataVersion().id();
+        int j = this.versionInfo.getVersion().id();
+        if (!lv.stable() && j < i) {
             return ConversionWarning.UPGRADE_TO_SNAPSHOT;
         }
         if (j > i) {
@@ -136,7 +136,7 @@ implements Comparable<LevelSummary> {
     }
 
     public boolean isVersionAvailable() {
-        return SharedConstants.getGameVersion().getSaveVersion().isAvailableTo(this.versionInfo.getVersion());
+        return SharedConstants.getGameVersion().dataVersion().isAvailableTo(this.versionInfo.getVersion());
     }
 
     public Text getDetails() {

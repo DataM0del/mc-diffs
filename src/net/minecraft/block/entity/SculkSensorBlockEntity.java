@@ -9,13 +9,10 @@ import net.minecraft.block.SculkSensorBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.Entity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.event.BlockPositionSource;
 import net.minecraft.world.event.GameEvent;
@@ -49,19 +46,17 @@ Vibrations {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.lastVibrationFrequency = nbt.getInt("last_vibration_frequency", 0);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        this.listenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.lastVibrationFrequency = view.getInt("last_vibration_frequency", 0);
+        this.listenerData = view.read("listener", Vibrations.ListenerData.CODEC).orElseGet(Vibrations.ListenerData::new);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.putInt("last_vibration_frequency", this.lastVibrationFrequency);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.listenerData);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putInt("last_vibration_frequency", this.lastVibrationFrequency);
+        view.put("listener", Vibrations.ListenerData.CODEC, this.listenerData);
     }
 
     @Override

@@ -8,7 +8,6 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.Lifecycle;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
@@ -79,7 +78,7 @@ public class ReloadableRegistries {
         ErrorReporter.Impl lv = new ErrorReporter.Impl();
         LootTableReporter lv2 = new LootTableReporter(lv, LootContextTypes.GENERIC, registries);
         LootDataType.stream().forEach(type -> ReloadableRegistries.validateLootData(lv2, type, registries));
-        lv.getErrors().forEach((id, error) -> LOGGER.warn("Found loot table element validation problem in {}: {}", id, error));
+        lv.apply((id, arg) -> LOGGER.warn("Found loot table element validation problem in {}: {}", id, (Object)arg.getMessage()));
     }
 
     private static CombinedDynamicRegistries<ServerDynamicRegistryType> with(CombinedDynamicRegistries<ServerDynamicRegistryType> dynamicRegistries, List<MutableRegistry<?>> registries) {
@@ -101,12 +100,8 @@ public class ReloadableRegistries {
             this.registries = registries;
         }
 
-        public RegistryEntryLookup.RegistryLookup createRegistryLookup() {
+        public RegistryWrapper.WrapperLookup createRegistryLookup() {
             return this.registries;
-        }
-
-        public Collection<Identifier> getIds(RegistryKey<? extends Registry<?>> registryRef) {
-            return this.registries.getOrThrow(registryRef).streamKeys().map(RegistryKey::getValue).toList();
         }
 
         public LootTable getLootTable(RegistryKey<LootTable> key) {

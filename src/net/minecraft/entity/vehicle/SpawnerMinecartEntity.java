@@ -11,8 +11,9 @@ import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -52,15 +53,15 @@ extends AbstractMinecartEntity {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.logic.readNbt(this.getWorld(), this.getBlockPos(), nbt);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.logic.readData(this.getWorld(), this.getBlockPos(), view);
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        this.logic.writeNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        this.logic.writeData(view);
     }
 
     @Override

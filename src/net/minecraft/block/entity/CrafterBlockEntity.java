@@ -17,12 +17,12 @@ import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.RecipeInputInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.recipe.RecipeFinder;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.CrafterScreenHandler;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.screen.ScreenHandler;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
@@ -121,34 +121,34 @@ implements RecipeInputInventory {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.craftingTicksRemaining = nbt.getInt("crafting_ticks_remaining", 0);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.craftingTicksRemaining = view.getInt("crafting_ticks_remaining", 0);
         this.inputStacks = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
-        if (!this.readLootTable(nbt)) {
-            Inventories.readNbt(nbt, this.inputStacks, registries);
+        if (!this.readLootTable(view)) {
+            Inventories.readData(view, this.inputStacks);
         }
         for (int i = 0; i < 9; ++i) {
             this.propertyDelegate.set(i, 0);
         }
-        nbt.getIntArray("disabled_slots").ifPresent(slots -> {
+        view.getOptionalIntArray("disabled_slots").ifPresent(slots -> {
             for (int i : slots) {
                 if (!this.canToggleSlot(i)) continue;
                 this.propertyDelegate.set(i, 1);
             }
         });
-        this.propertyDelegate.set(9, nbt.getInt("triggered", 0));
+        this.propertyDelegate.set(9, view.getInt("triggered", 0));
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.putInt("crafting_ticks_remaining", this.craftingTicksRemaining);
-        if (!this.writeLootTable(nbt)) {
-            Inventories.writeNbt(nbt, this.inputStacks, registries);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putInt("crafting_ticks_remaining", this.craftingTicksRemaining);
+        if (!this.writeLootTable(view)) {
+            Inventories.writeData(view, this.inputStacks);
         }
-        this.putDisabledSlots(nbt);
-        this.putTriggered(nbt);
+        this.putDisabledSlots(view);
+        this.putTriggered(view);
     }
 
     @Override
@@ -210,17 +210,17 @@ implements RecipeInputInventory {
         }
     }
 
-    private void putDisabledSlots(NbtCompound nbt) {
+    private void putDisabledSlots(WriteView view) {
         IntArrayList intList = new IntArrayList();
         for (int i = 0; i < 9; ++i) {
             if (!this.isSlotDisabled(i)) continue;
             intList.add(i);
         }
-        nbt.putIntArray("disabled_slots", intList.toIntArray());
+        view.putIntArray("disabled_slots", intList.toIntArray());
     }
 
-    private void putTriggered(NbtCompound nbt) {
-        nbt.putInt("triggered", this.propertyDelegate.get(9));
+    private void putTriggered(WriteView view) {
+        view.putInt("triggered", this.propertyDelegate.get(9));
     }
 
     public void setTriggered(boolean triggered) {

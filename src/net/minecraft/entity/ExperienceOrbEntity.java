@@ -18,16 +18,19 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.TypeFilter;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,17 +54,36 @@ extends Entity {
     private final PositionInterpolator interpolator = new PositionInterpolator(this);
 
     public ExperienceOrbEntity(World world, double x, double y, double z, int amount) {
+        this(world, new Vec3d(x, y, z), Vec3d.ZERO, amount);
+    }
+
+    public ExperienceOrbEntity(World world, Vec3d pos, Vec3d velocity, int amount) {
         this((EntityType<? extends ExperienceOrbEntity>)EntityType.EXPERIENCE_ORB, world);
-        this.setPosition(x, y, z);
-        if (!this.getWorld().isClient) {
-            this.setYaw((float)(this.random.nextDouble() * 360.0));
-            this.setVelocity((this.random.nextDouble() * (double)0.2f - (double)0.1f) * 2.0, this.random.nextDouble() * 0.2 * 2.0, (this.random.nextDouble() * (double)0.2f - (double)0.1f) * 2.0);
+        this.setPosition(pos);
+        if (!world.isClient) {
+            this.setYaw(this.random.nextFloat() * 360.0f);
+            Vec3d lv = new Vec3d((this.random.nextDouble() * 0.2 - 0.1) * 2.0, this.random.nextDouble() * 0.2 * 2.0, (this.random.nextDouble() * 0.2 - 0.1) * 2.0);
+            if (velocity.lengthSquared() > 0.0 && velocity.dotProduct(lv) < 0.0) {
+                lv = lv.multiply(-1.0);
+            }
+            double d = this.getBoundingBox().getAverageSideLength();
+            this.setPosition(pos.add(velocity.normalize().multiply(d * 0.5)));
+            this.setVelocity(lv);
+            if (!world.isSpaceEmpty(this.getBoundingBox())) {
+                this.tryMoveToOpenSpace(d);
+            }
         }
         this.setValue(amount);
     }
 
     public ExperienceOrbEntity(EntityType<? extends ExperienceOrbEntity> arg, World arg2) {
         super(arg, arg2);
+    }
+
+    protected void tryMoveToOpenSpace(double boundingBoxLength) {
+        Vec3d lv = this.getPos().add(0.0, (double)this.getHeight() / 2.0, 0.0);
+        VoxelShape lv2 = VoxelShapes.cuboid(Box.of(lv, boundingBoxLength, boundingBoxLength, boundingBoxLength));
+        this.getWorld().findClosestCollision(this, lv2, lv, this.getWidth(), this.getHeight(), this.getWidth()).ifPresent(pos -> this.setPosition(pos.add(0.0, (double)(-this.getHeight()) / 2.0, 0.0)));
     }
 
     @Override
@@ -102,8 +124,12 @@ extends Entity {
         }
         this.moveTowardsPlayer();
         if (this.target == null && !this.getWorld().isClient && bl) {
-            this.pushOutOfBlocks(this.getX(), (this.getBoundingBox().minY + this.getBoundingBox().maxY) / 2.0, this.getZ());
-            this.velocityDirty = true;
+            boolean bl22;
+            boolean bl3 = bl22 = !this.getWorld().isSpaceEmpty(this.getBoundingBox().offset(this.getVelocity()));
+            if (bl22) {
+                this.pushOutOfBlocks(this.getX(), (this.getBoundingBox().minY + this.getBoundingBox().maxY) / 2.0, this.getZ());
+                this.velocityDirty = true;
+            }
         }
         double d = this.getVelocity().y;
         this.move(MovementType.SELF, this.getVelocity());
@@ -150,11 +176,15 @@ extends Entity {
     }
 
     public static void spawn(ServerWorld world, Vec3d pos, int amount) {
+        ExperienceOrbEntity.spawn(world, pos, Vec3d.ZERO, amount);
+    }
+
+    public static void spawn(ServerWorld world, Vec3d pos, Vec3d velocity, int amount) {
         while (amount > 0) {
             int j = ExperienceOrbEntity.roundToOrbSize(amount);
             amount -= j;
             if (ExperienceOrbEntity.wasMergedIntoExistingOrb(world, pos, j)) continue;
-            world.spawnEntity(new ExperienceOrbEntity(world, pos.getX(), pos.getY(), pos.getZ(), j));
+            world.spawnEntity(new ExperienceOrbEntity(world, pos, velocity, j));
         }
     }
 
@@ -213,19 +243,19 @@ extends Entity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putShort("Health", (short)this.health);
-        nbt.putShort("Age", (short)this.orbAge);
-        nbt.putShort("Value", (short)this.getValue());
-        nbt.putInt("Count", this.pickingCount);
+    protected void writeCustomData(WriteView view) {
+        view.putShort("Health", (short)this.health);
+        view.putShort("Age", (short)this.orbAge);
+        view.putShort("Value", (short)this.getValue());
+        view.putInt("Count", this.pickingCount);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.health = nbt.getShort("Health", (short)5);
-        this.orbAge = nbt.getShort("Age", (short)0);
-        this.setValue(nbt.getShort("Value", (short)0));
-        this.pickingCount = nbt.get("Count", Codecs.POSITIVE_INT).orElse(1);
+    protected void readCustomData(ReadView view) {
+        this.health = view.getShort("Health", (short)5);
+        this.orbAge = view.getShort("Age", (short)0);
+        this.setValue(view.getShort("Value", (short)0));
+        this.pickingCount = view.read("Count", Codecs.POSITIVE_INT).orElse(1);
     }
 
     @Override
@@ -253,7 +283,7 @@ extends Entity {
         if (optional.isPresent()) {
             int l;
             ItemStack lv = optional.get().stack();
-            int j = EnchantmentHelper.getRepairWithExperience(player.getServerWorld(), lv, amount);
+            int j = EnchantmentHelper.getRepairWithExperience(player.getWorld(), lv, amount);
             int k = Math.min(j, lv.getDamage());
             lv.setDamage(lv.getDamage() - k);
             if (k > 0 && (l = amount - k * amount / j) > 0) {

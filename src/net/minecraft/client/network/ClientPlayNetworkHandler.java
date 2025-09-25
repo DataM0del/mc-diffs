@@ -14,6 +14,10 @@ import com.google.common.hash.HashCode;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
@@ -42,6 +46,7 @@ import net.minecraft.block.entity.CommandBlockBlockEntity;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.ChatHud;
+import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.gui.screen.DeathScreen;
 import net.minecraft.client.gui.screen.DemoScreen;
@@ -49,6 +54,7 @@ import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.ReconfiguringScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.StatsScreen;
+import net.minecraft.client.gui.screen.dialog.DialogNetworkAccess;
 import net.minecraft.client.gui.screen.ingame.BookScreen;
 import net.minecraft.client.gui.screen.ingame.CommandBlockScreen;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
@@ -89,13 +95,15 @@ import net.minecraft.client.sound.PassiveBeeSoundInstance;
 import net.minecraft.client.sound.SnifferDigSoundInstance;
 import net.minecraft.client.toast.RecipeToast;
 import net.minecraft.client.toast.SystemToast;
+import net.minecraft.client.world.ClientWaypointHandler;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.world.DataCache;
 import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.SignedArgumentList;
+import net.minecraft.command.suggestion.SuggestionProviders;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.MapIdComponent;
+import net.minecraft.dialog.type.Dialog;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -129,6 +137,7 @@ import net.minecraft.item.ItemGroups;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.map.MapState;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkThreadUtils;
 import net.minecraft.network.encryption.ClientPlayerSession;
@@ -150,6 +159,7 @@ import net.minecraft.network.message.SignedMessage;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.ClientOptionsC2SPacket;
+import net.minecraft.network.packet.c2s.common.CustomClickActionC2SPacket;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
 import net.minecraft.network.packet.c2s.play.AcknowledgeChunksC2SPacket;
 import net.minecraft.network.packet.c2s.play.AcknowledgeReconfigurationC2SPacket;
@@ -295,6 +305,7 @@ import net.minecraft.network.packet.s2c.play.UnloadChunkS2CPacket;
 import net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket;
 import net.minecraft.network.packet.s2c.play.UpdateTickRateS2CPacket;
 import net.minecraft.network.packet.s2c.play.VehicleMoveS2CPacket;
+import net.minecraft.network.packet.s2c.play.WaypointS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldBorderCenterChangedS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldBorderInitializeS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldBorderInterpolateSizeS2CPacket;
@@ -335,8 +346,11 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stat;
 import net.minecraft.stat.StatHandler;
+import net.minecraft.storage.NbtReadView;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.dynamic.HashCodeOps;
@@ -371,8 +385,36 @@ TickablePacketListener {
     private static final Text INVALID_PACKET_TEXT = Text.translatable("multiplayer.disconnect.invalid_packet");
     private static final Text RECONFIGURING_TEXT = Text.translatable("connect.reconfiguring");
     private static final Text BAD_CHAT_INDEX_TEXT = Text.translatable("multiplayer.disconnect.bad_chat_index");
+    private static final Text CONFIRM_COMMAND_TITLE_TEXT = Text.translatable("multiplayer.confirm_command.title");
     private static final int ACKNOWLEDGMENT_BATCH_SIZE = 64;
     public static final int field_54852 = 64;
+    private static final CommandTreeS2CPacket.NodeFactory<ClientCommandSource> COMMAND_NODE_FACTORY = new CommandTreeS2CPacket.NodeFactory<ClientCommandSource>(){
+
+        @Override
+        public ArgumentBuilder<ClientCommandSource, ?> literal(String name) {
+            return LiteralArgumentBuilder.literal(name);
+        }
+
+        @Override
+        public ArgumentBuilder<ClientCommandSource, ?> argument(String name, ArgumentType<?> type, @Nullable Identifier suggestionProviderId) {
+            RequiredArgumentBuilder requiredArgumentBuilder = RequiredArgumentBuilder.argument(name, type);
+            if (suggestionProviderId != null) {
+                requiredArgumentBuilder.suggests(SuggestionProviders.byId(suggestionProviderId));
+            }
+            return requiredArgumentBuilder;
+        }
+
+        @Override
+        public ArgumentBuilder<ClientCommandSource, ?> modifyNode(ArgumentBuilder<ClientCommandSource, ?> arg, boolean disableExecution, boolean requireTrusted) {
+            if (disableExecution) {
+                arg.executes(context -> 0);
+            }
+            if (requireTrusted) {
+                arg.requires(ClientCommandSource::isTrusted);
+            }
+            return arg;
+        }
+    };
     private final GameProfile profile;
     private ClientWorld world;
     private ClientWorld.Properties worldProperties;
@@ -380,11 +422,12 @@ TickablePacketListener {
     private final Set<PlayerListEntry> listedPlayerListEntries = new ReferenceOpenHashSet<PlayerListEntry>();
     private final ClientAdvancementManager advancementHandler;
     private final ClientCommandSource commandSource;
+    private final ClientCommandSource restrictedCommandSource;
     private final DataQueryHandler dataQueryHandler = new DataQueryHandler(this);
     private int chunkLoadDistance = 3;
     private int simulationDistance = 3;
     private final Random random = Random.createThreadSafe();
-    private CommandDispatcher<CommandSource> commandDispatcher = new CommandDispatcher();
+    private CommandDispatcher<ClientCommandSource> commandDispatcher = new CommandDispatcher();
     private ClientRecipeManager recipeManager = new ClientRecipeManager(Map.of(), CuttingRecipeDisplay.Grouping.empty());
     private final UUID sessionId = UUID.randomUUID();
     private Set<RegistryKey<World>> worldKeys;
@@ -413,6 +456,7 @@ TickablePacketListener {
     private boolean displayedUnsecureChatWarning = false;
     private volatile boolean worldCleared;
     private final Scoreboard scoreboard = new Scoreboard();
+    private final ClientWaypointHandler waypointHandler = new ClientWaypointHandler();
     private final SearchManager searchManager = new SearchManager();
     private final List<WeakReference<DataCache<?, ?>>> cachedData = new ArrayList();
 
@@ -424,7 +468,8 @@ TickablePacketListener {
         this.componentHasher = component -> ((HashCode)component.encode(lv).getOrThrow(error -> new IllegalArgumentException("Failed to hash " + String.valueOf(component) + ": " + error))).asInt();
         this.enabledFeatures = arg3.enabledFeatures();
         this.advancementHandler = new ClientAdvancementManager(client, this.worldSession);
-        this.commandSource = new ClientCommandSource(this, client);
+        this.commandSource = new ClientCommandSource(this, client, true);
+        this.restrictedCommandSource = new ClientCommandSource(this, client, false);
         this.pingMeasurer = new PingMeasurer(this, client.getDebugHud().getPingLog());
         this.debugSampleSubscriber = new DebugSampleSubscriber(this, client.getDebugHud());
         if (arg3.chatState() != null) {
@@ -505,6 +550,7 @@ TickablePacketListener {
         this.client.interactionManager.setGameModes(lv.gameMode(), lv.lastGameMode());
         this.client.options.setServerViewDistance(packet.viewDistance());
         this.session = null;
+        this.messagePacker = MessageChain.Packer.NONE;
         this.globalChatMessageIndex = 0;
         this.lastSeenMessagesCollector = new LastSeenMessagesCollector(20);
         this.signatureStorage = MessageSignatureStorage.create();
@@ -603,7 +649,7 @@ TickablePacketListener {
         } else {
             lv.refreshPositionAndAngles(lv2, f, g);
         }
-        if (lv.isInterpolating() && lv.hasPassengerDeep(this.client.player)) {
+        if (!lv.isInterpolating() && lv.hasPassengerDeep(this.client.player)) {
             lv.updatePassengerPosition(this.client.player);
             this.client.player.resetPosition();
         }
@@ -870,7 +916,7 @@ TickablePacketListener {
         this.sendAcknowledgment();
         ChatHud.ChatState lv = this.client.inGameHud.getChatHud().toChatState();
         this.client.enterReconfiguration(new ReconfiguringScreen(RECONFIGURING_TEXT, this.connection));
-        this.connection.transitionInbound(ConfigurationStates.S2C, new ClientConfigurationNetworkHandler(this.client, this.connection, new ClientConnectionState(this.profile, this.worldSession, this.combinedDynamicRegistries, this.enabledFeatures, this.brand, this.serverInfo, this.postDisconnectScreen, this.serverCookies, lv, this.customReportDetails, this.serverLinks)));
+        this.connection.transitionInbound(ConfigurationStates.S2C, new ClientConfigurationNetworkHandler(this.client, this.connection, new ClientConnectionState(this.profile, this.worldSession, this.combinedDynamicRegistries, this.enabledFeatures, this.brand, this.serverInfo, this.postDisconnectScreen, this.serverCookies, lv, this.customReportDetails, this.getServerLinks())));
         this.sendPacket(AcknowledgeReconfigurationC2SPacket.INSTANCE);
         this.connection.transitionOutbound(ConfigurationStates.C2S);
     }
@@ -1035,7 +1081,7 @@ TickablePacketListener {
             }
             MutableText lv3 = Text.translatable("mount.onboard", this.client.options.sneakKey.getBoundKeyLocalizedText());
             this.client.inGameHud.setOverlayMessage(lv3, false);
-            this.client.getNarratorManager().narrate(lv3);
+            this.client.getNarratorManager().narrateSystemImmediately(lv3);
         }
     }
 
@@ -1136,7 +1182,7 @@ TickablePacketListener {
         if (lv4.shouldCloseHandledScreenOnRespawn()) {
             lv4.closeHandledScreen();
         }
-        ClientPlayerEntity lv8 = packet.hasFlag(PlayerRespawnS2CPacket.KEEP_TRACKED_DATA) ? this.client.interactionManager.createPlayer(this.world, lv4.getStatHandler(), lv4.getRecipeBook(), lv4.isSneaking(), lv4.isSprinting()) : this.client.interactionManager.createPlayer(this.world, lv4.getStatHandler(), lv4.getRecipeBook());
+        ClientPlayerEntity lv8 = packet.hasFlag(PlayerRespawnS2CPacket.KEEP_TRACKED_DATA) ? this.client.interactionManager.createPlayer(this.world, lv4.getStatHandler(), lv4.getRecipeBook(), lv4.getLastPlayerInput(), lv4.isSprinting()) : this.client.interactionManager.createPlayer(this.world, lv4.getStatHandler(), lv4.getRecipeBook());
         this.startWorldLoading(lv8, this.world, lv6);
         lv8.setId(lv4.getId());
         this.client.player = lv8;
@@ -1288,7 +1334,9 @@ TickablePacketListener {
         NetworkThreadUtils.forceMainThread(packet, this, this.client);
         BlockPos lv = packet.getPos();
         this.client.world.getBlockEntity(lv, packet.getBlockEntityType()).ifPresent(blockEntity -> {
-            blockEntity.read(packet.getNbt(), this.combinedDynamicRegistries);
+            try (ErrorReporter.Logging lv = new ErrorReporter.Logging(blockEntity.getReporterContext(), LOGGER);){
+                blockEntity.read(NbtReadView.create(lv, this.combinedDynamicRegistries, packet.getNbt()));
+            }
             if (blockEntity instanceof CommandBlockBlockEntity && this.client.currentScreen instanceof CommandBlockScreen) {
                 ((CommandBlockScreen)this.client.currentScreen).updateCommandBlock();
             }
@@ -1356,16 +1404,21 @@ TickablePacketListener {
             }));
         } else if (lv2 == GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN) {
             GameOptions lv3 = this.client.options;
+            MutableText lv4 = null;
             if (f == GameStateChangeS2CPacket.field_33328) {
                 this.client.setScreen(new DemoScreen());
             } else if (f == GameStateChangeS2CPacket.field_33329) {
-                this.client.inGameHud.getChatHud().addMessage(Text.translatable("demo.help.movement", lv3.forwardKey.getBoundKeyLocalizedText(), lv3.leftKey.getBoundKeyLocalizedText(), lv3.backKey.getBoundKeyLocalizedText(), lv3.rightKey.getBoundKeyLocalizedText()));
+                lv4 = Text.translatable("demo.help.movement", lv3.forwardKey.getBoundKeyLocalizedText(), lv3.leftKey.getBoundKeyLocalizedText(), lv3.backKey.getBoundKeyLocalizedText(), lv3.rightKey.getBoundKeyLocalizedText());
             } else if (f == GameStateChangeS2CPacket.field_33330) {
-                this.client.inGameHud.getChatHud().addMessage(Text.translatable("demo.help.jump", lv3.jumpKey.getBoundKeyLocalizedText()));
+                lv4 = Text.translatable("demo.help.jump", lv3.jumpKey.getBoundKeyLocalizedText());
             } else if (f == GameStateChangeS2CPacket.field_33331) {
-                this.client.inGameHud.getChatHud().addMessage(Text.translatable("demo.help.inventory", lv3.inventoryKey.getBoundKeyLocalizedText()));
+                lv4 = Text.translatable("demo.help.inventory", lv3.inventoryKey.getBoundKeyLocalizedText());
             } else if (f == GameStateChangeS2CPacket.field_33332) {
-                this.client.inGameHud.getChatHud().addMessage(Text.translatable("demo.day.6", lv3.screenshotKey.getBoundKeyLocalizedText()));
+                lv4 = Text.translatable("demo.day.6", lv3.screenshotKey.getBoundKeyLocalizedText());
+            }
+            if (lv4 != null) {
+                this.client.inGameHud.getChatHud().addMessage(lv4);
+                this.client.getNarratorManager().narrateSystemMessage(lv4);
             }
         } else if (lv2 == GameStateChangeS2CPacket.PROJECTILE_HIT_PLAYER) {
             this.world.playSound((Entity)lv, lv.getX(), lv.getEyeY(), lv.getZ(), SoundEvents.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 0.18f, 0.45f);
@@ -1438,7 +1491,7 @@ TickablePacketListener {
     @Override
     public void onCommandTree(CommandTreeS2CPacket packet) {
         NetworkThreadUtils.forceMainThread(packet, this, this.client);
-        this.commandDispatcher = new CommandDispatcher<CommandSource>(packet.getCommandTree(CommandRegistryAccess.of(this.combinedDynamicRegistries, this.enabledFeatures)));
+        this.commandDispatcher = new CommandDispatcher<ClientCommandSource>(packet.getCommandTree(CommandRegistryAccess.of(this.combinedDynamicRegistries, this.enabledFeatures), COMMAND_NODE_FACTORY));
     }
 
     @Override
@@ -1597,8 +1650,8 @@ TickablePacketListener {
     @Override
     public void onDifficulty(DifficultyS2CPacket packet) {
         NetworkThreadUtils.forceMainThread(packet, this, this.client);
-        this.worldProperties.setDifficulty(packet.getDifficulty());
-        this.worldProperties.setDifficultyLocked(packet.isDifficultyLocked());
+        this.worldProperties.setDifficulty(packet.difficulty());
+        this.worldProperties.setDifficultyLocked(packet.difficultyLocked());
     }
 
     @Override
@@ -2140,16 +2193,16 @@ TickablePacketListener {
         this.world.enqueueChunkUpdate(() -> this.readLightData(i, j, lv, true));
     }
 
-    private void readLightData(int x, int z, LightData data, boolean bl) {
+    private void readLightData(int x, int z, LightData data, boolean scheduleBlockRenders) {
         LightingProvider lv = this.world.getChunkManager().getLightingProvider();
         BitSet bitSet = data.getInitedSky();
         BitSet bitSet2 = data.getUninitedSky();
         Iterator<byte[]> iterator = data.getSkyNibbles().iterator();
-        this.updateLighting(x, z, lv, LightType.SKY, bitSet, bitSet2, iterator, bl);
+        this.updateLighting(x, z, lv, LightType.SKY, bitSet, bitSet2, iterator, scheduleBlockRenders);
         BitSet bitSet3 = data.getInitedBlock();
         BitSet bitSet4 = data.getUninitedBlock();
         Iterator<byte[]> iterator2 = data.getBlockNibbles().iterator();
-        this.updateLighting(x, z, lv, LightType.BLOCK, bitSet3, bitSet4, iterator2, bl);
+        this.updateLighting(x, z, lv, LightType.BLOCK, bitSet3, bitSet4, iterator2, scheduleBlockRenders);
         lv.setColumnEnabled(new ChunkPos(x, z), true);
     }
 
@@ -2243,14 +2296,20 @@ TickablePacketListener {
         }
     }
 
-    private void updateLighting(int chunkX, int chunkZ, LightingProvider provider, LightType type, BitSet inited, BitSet uninited, Iterator<byte[]> nibbles, boolean bl) {
+    @Override
+    public void onWaypoint(WaypointS2CPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        packet.apply(this.waypointHandler);
+    }
+
+    private void updateLighting(int chunkX, int chunkZ, LightingProvider provider, LightType type, BitSet inited, BitSet uninited, Iterator<byte[]> nibbles, boolean scheduleBlockRenders) {
         for (int k = 0; k < provider.getHeight(); ++k) {
             int l = provider.getBottomY() + k;
             boolean bl2 = inited.get(k);
             boolean bl3 = uninited.get(k);
             if (!bl2 && !bl3) continue;
             provider.enqueueSectionData(type, ChunkSectionPos.from(chunkX, l, chunkZ), bl2 ? new ChunkNibbleArray((byte[])nibbles.next().clone()) : new ChunkNibbleArray());
-            if (!bl) continue;
+            if (!scheduleBlockRenders) continue;
             this.world.scheduleBlockRenders(chunkX, l, chunkZ);
         }
     }
@@ -2298,7 +2357,7 @@ TickablePacketListener {
         return this.advancementHandler;
     }
 
-    public CommandDispatcher<CommandSource> getCommandDispatcher() {
+    public CommandDispatcher<ClientCommandSource> getCommandDispatcher() {
         return this.commandDispatcher;
     }
 
@@ -2344,7 +2403,7 @@ TickablePacketListener {
     }
 
     public void sendChatCommand(String command) {
-        SignedArgumentList<CommandSource> lv = SignedArgumentList.of(this.parse(command));
+        SignedArgumentList<ClientCommandSource> lv = SignedArgumentList.of(this.commandDispatcher.parse(command, this.commandSource));
         if (lv.arguments().isEmpty()) {
             this.sendPacket(new CommandExecutionC2SPacket(command));
             return;
@@ -2359,16 +2418,58 @@ TickablePacketListener {
         this.sendPacket(new ChatCommandSignedC2SPacket(command, instant, l, lv3, lv2.update()));
     }
 
-    public boolean sendCommand(String command) {
-        if (!SignedArgumentList.isNotEmpty(this.parse(command))) {
-            this.sendPacket(new CommandExecutionC2SPacket(command));
-            return true;
+    public void runClickEventCommand(String command, @Nullable Screen afterActionScreen) {
+        switch (this.parseCommand(command).ordinal()) {
+            case 0: {
+                this.sendPacket(new CommandExecutionC2SPacket(command));
+                this.client.setScreen(afterActionScreen);
+                break;
+            }
+            case 1: {
+                this.openConfirmCommandScreen(command, "multiplayer.confirm_command.parse_errors", afterActionScreen);
+                break;
+            }
+            case 3: {
+                this.openConfirmCommandScreen(command, "multiplayer.confirm_command.permissions_required", afterActionScreen);
+                break;
+            }
+            case 2: {
+                LOGGER.error("Not allowed to run command with signed argument from click event: '{}'", (Object)command);
+            }
         }
-        return false;
     }
 
-    private ParseResults<CommandSource> parse(String command) {
-        return this.commandDispatcher.parse(command, (CommandSource)this.commandSource);
+    private CommandRunResult parseCommand(String command) {
+        ParseResults<ClientCommandSource> parseResults = this.commandDispatcher.parse(command, this.commandSource);
+        if (!ClientPlayNetworkHandler.validate(parseResults)) {
+            return CommandRunResult.PARSE_ERRORS;
+        }
+        if (SignedArgumentList.isNotEmpty(parseResults)) {
+            return CommandRunResult.SIGNATURE_REQUIRED;
+        }
+        ParseResults<ClientCommandSource> parseResults2 = this.commandDispatcher.parse(command, this.restrictedCommandSource);
+        if (!ClientPlayNetworkHandler.validate(parseResults2)) {
+            return CommandRunResult.PERMISSIONS_REQUIRED;
+        }
+        return CommandRunResult.NO_ISSUES;
+    }
+
+    private static boolean validate(ParseResults<?> parseResults) {
+        return !parseResults.getReader().canRead() && parseResults.getExceptions().isEmpty() && parseResults.getContext().getLastChild().getCommand() != null;
+    }
+
+    private void openConfirmCommandScreen(String command, String message, @Nullable Screen screenAfterRun) {
+        Screen lv = this.client.currentScreen;
+        this.client.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) {
+                this.sendPacket(new CommandExecutionC2SPacket(command));
+            }
+            if (confirmed) {
+                this.client.setScreen(screenAfterRun);
+            } else {
+                this.client.setScreen(lv);
+            }
+        }, CONFIRM_COMMAND_TITLE_TEXT, Text.translatable(message, Text.literal(command).formatted(Formatting.YELLOW))));
     }
 
     public void syncOptions(SyncedClientOptions syncedOptions) {
@@ -2418,6 +2519,37 @@ TickablePacketListener {
         this.sendPacket(new PlayerSessionC2SPacket(this.session.toPublicSession().toSerialized()));
     }
 
+    @Override
+    protected DialogNetworkAccess createDialogNetworkAccess() {
+        return new DialogNetworkAccess(){
+
+            @Override
+            public void disconnect(Text reason) {
+                ClientPlayNetworkHandler.this.getConnection().disconnect(reason);
+            }
+
+            @Override
+            public void runClickEventCommand(String command, @Nullable Screen afterActionScreen) {
+                ClientPlayNetworkHandler.this.runClickEventCommand(command, afterActionScreen);
+            }
+
+            @Override
+            public void showDialog(RegistryEntry<Dialog> dialog, @Nullable Screen afterActionScreen) {
+                ClientPlayNetworkHandler.this.showDialog(dialog, this, afterActionScreen);
+            }
+
+            @Override
+            public void sendCustomClickActionPacket(Identifier id, Optional<NbtElement> payload) {
+                ClientPlayNetworkHandler.this.sendPacket(new CustomClickActionC2SPacket(id, payload));
+            }
+
+            @Override
+            public ServerLinks getServerLinks() {
+                return ClientPlayNetworkHandler.this.getServerLinks();
+            }
+        };
+    }
+
     @Nullable
     public ServerInfo getServerInfo() {
         return this.serverInfo;
@@ -2451,16 +2583,25 @@ TickablePacketListener {
         return this.searchManager;
     }
 
-    public ServerLinks getServerLinks() {
-        return this.serverLinks;
-    }
-
     public void registerForCleaning(DataCache<?, ?> dataCache) {
         this.cachedData.add(new WeakReference(dataCache));
     }
 
-    public ComponentChangesHash.ComponentHasher method_68823() {
+    public ComponentChangesHash.ComponentHasher getComponentHasher() {
         return this.componentHasher;
+    }
+
+    public ClientWaypointHandler getWaypointHandler() {
+        return this.waypointHandler;
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static enum CommandRunResult {
+        NO_ISSUES,
+        PARSE_ERRORS,
+        SIGNATURE_REQUIRED,
+        PERMISSIONS_REQUIRED;
+
     }
 }
 

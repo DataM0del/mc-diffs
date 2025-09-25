@@ -16,6 +16,8 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.structure.pool.StructurePool;
 import net.minecraft.structure.pool.StructurePoolBasedGenerator;
@@ -108,27 +110,27 @@ extends BlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.put(NAME_KEY, Identifier.CODEC, this.name);
-        nbt.put(TARGET_KEY, Identifier.CODEC, this.target);
-        nbt.put(POOL_KEY, STRUCTURE_POOL_KEY_CODEC, this.pool);
-        nbt.putString(FINAL_STATE_KEY, this.finalState);
-        nbt.put(JOINT_KEY, Joint.CODEC, this.joint);
-        nbt.putInt(PLACEMENT_PRIORITY_KEY, this.placementPriority);
-        nbt.putInt(SELECTION_PRIORITY_KEY, this.selectionPriority);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.put(NAME_KEY, Identifier.CODEC, this.name);
+        view.put(TARGET_KEY, Identifier.CODEC, this.target);
+        view.put(POOL_KEY, STRUCTURE_POOL_KEY_CODEC, this.pool);
+        view.putString(FINAL_STATE_KEY, this.finalState);
+        view.put(JOINT_KEY, Joint.CODEC, this.joint);
+        view.putInt(PLACEMENT_PRIORITY_KEY, this.placementPriority);
+        view.putInt(SELECTION_PRIORITY_KEY, this.selectionPriority);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.name = nbt.get(NAME_KEY, Identifier.CODEC).orElse(DEFAULT_NAME);
-        this.target = nbt.get(TARGET_KEY, Identifier.CODEC).orElse(DEFAULT_NAME);
-        this.pool = nbt.get(POOL_KEY, STRUCTURE_POOL_KEY_CODEC).orElse(StructurePools.EMPTY);
-        this.finalState = nbt.getString(FINAL_STATE_KEY, DEFAULT_FINAL_STATE);
-        this.joint = nbt.get(JOINT_KEY, Joint.CODEC).orElseGet(() -> StructureTemplate.getJointFromFacing(this.getCachedState()));
-        this.placementPriority = nbt.getInt(PLACEMENT_PRIORITY_KEY, 0);
-        this.selectionPriority = nbt.getInt(SELECTION_PRIORITY_KEY, 0);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.name = view.read(NAME_KEY, Identifier.CODEC).orElse(DEFAULT_NAME);
+        this.target = view.read(TARGET_KEY, Identifier.CODEC).orElse(DEFAULT_NAME);
+        this.pool = view.read(POOL_KEY, STRUCTURE_POOL_KEY_CODEC).orElse(StructurePools.EMPTY);
+        this.finalState = view.getString(FINAL_STATE_KEY, DEFAULT_FINAL_STATE);
+        this.joint = view.read(JOINT_KEY, Joint.CODEC).orElseGet(() -> StructureTemplate.getJointFromFacing(this.getCachedState()));
+        this.placementPriority = view.getInt(PLACEMENT_PRIORITY_KEY, 0);
+        this.selectionPriority = view.getInt(SELECTION_PRIORITY_KEY, 0);
     }
 
     public BlockEntityUpdateS2CPacket toUpdatePacket() {

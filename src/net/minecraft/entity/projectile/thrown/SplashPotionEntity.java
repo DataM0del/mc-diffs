@@ -11,15 +11,16 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
 
 public class SplashPotionEntity
 extends PotionEntity {
@@ -41,28 +42,30 @@ extends PotionEntity {
     }
 
     @Override
-    public void spawnAreaEffectCloud(ServerWorld world, ItemStack stack, @Nullable Entity entityHit) {
+    public void spawnAreaEffectCloud(ServerWorld world, ItemStack stack, HitResult hitResult) {
         PotionContentsComponent lv = stack.getOrDefault(DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT);
         float f = stack.getOrDefault(DataComponentTypes.POTION_DURATION_SCALE, Float.valueOf(1.0f)).floatValue();
         Iterable<StatusEffectInstance> iterable = lv.getEffects();
-        Box lv2 = this.getBoundingBox().expand(4.0, 2.0, 4.0);
-        List<LivingEntity> list = this.getWorld().getNonSpectatingEntities(LivingEntity.class, lv2);
+        Box lv2 = this.getBoundingBox().offset(hitResult.getPos().subtract(this.getPos()));
+        Box lv3 = lv2.expand(4.0, 2.0, 4.0);
+        List<LivingEntity> list = this.getWorld().getNonSpectatingEntities(LivingEntity.class, lv3);
+        float g = ProjectileUtil.getToleranceMargin(this);
         if (!list.isEmpty()) {
-            Entity lv3 = this.getEffectCause();
-            for (LivingEntity lv4 : list) {
+            Entity lv4 = this.getEffectCause();
+            for (LivingEntity lv5 : list) {
                 double d;
-                if (!lv4.isAffectedBySplashPotions() || !((d = this.squaredDistanceTo(lv4)) < 16.0)) continue;
-                double e = lv4 == entityHit ? 1.0 : 1.0 - Math.sqrt(d) / 4.0;
-                for (StatusEffectInstance lv5 : iterable) {
-                    RegistryEntry<StatusEffect> lv6 = lv5.getEffectType();
-                    if (lv6.value().isInstant()) {
-                        lv6.value().applyInstantEffect(world, this, this.getOwner(), lv4, lv5.getAmplifier(), e);
+                if (!lv5.isAffectedBySplashPotions() || !((d = lv2.squaredMagnitude(lv5.getBoundingBox().expand(g))) < 16.0)) continue;
+                double e = 1.0 - Math.sqrt(d) / 4.0;
+                for (StatusEffectInstance lv6 : iterable) {
+                    RegistryEntry<StatusEffect> lv7 = lv6.getEffectType();
+                    if (lv7.value().isInstant()) {
+                        lv7.value().applyInstantEffect(world, this, this.getOwner(), lv5, lv6.getAmplifier(), e);
                         continue;
                     }
-                    int i2 = lv5.mapDuration(i -> (int)(e * (double)i * (double)f + 0.5));
-                    StatusEffectInstance lv7 = new StatusEffectInstance(lv6, i2, lv5.getAmplifier(), lv5.isAmbient(), lv5.shouldShowParticles());
-                    if (lv7.isDurationBelow(20)) continue;
-                    lv4.addStatusEffect(lv7, lv3);
+                    int i = lv6.mapDuration(baseDuration -> (int)(e * (double)baseDuration * (double)f + 0.5));
+                    StatusEffectInstance lv8 = new StatusEffectInstance(lv7, i, lv6.getAmplifier(), lv6.isAmbient(), lv6.shouldShowParticles());
+                    if (lv8.isDurationBelow(20)) continue;
+                    lv5.addStatusEffect(lv8, lv4);
                 }
             }
         }

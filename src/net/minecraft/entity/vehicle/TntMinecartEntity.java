@@ -16,13 +16,14 @@ import net.minecraft.fluid.FluidState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.BlockView;
@@ -190,22 +191,22 @@ extends AbstractMinecartEntity {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.fuseTicks = nbt.getInt(FUSE_NBT_KEY, -1);
-        this.explosionPower = MathHelper.clamp(nbt.getFloat(EXPLOSION_POWER_NBT_KEY, 4.0f), 0.0f, 128.0f);
-        this.explosionSpeedFactor = MathHelper.clamp(nbt.getFloat(EXPLOSION_SPEED_FACTOR_NBT_KEY, 1.0f), 0.0f, 128.0f);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.fuseTicks = view.getInt(FUSE_NBT_KEY, -1);
+        this.explosionPower = MathHelper.clamp(view.getFloat(EXPLOSION_POWER_NBT_KEY, 4.0f), 0.0f, 128.0f);
+        this.explosionSpeedFactor = MathHelper.clamp(view.getFloat(EXPLOSION_SPEED_FACTOR_NBT_KEY, 1.0f), 0.0f, 128.0f);
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt(FUSE_NBT_KEY, this.fuseTicks);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt(FUSE_NBT_KEY, this.fuseTicks);
         if (this.explosionPower != 4.0f) {
-            nbt.putFloat(EXPLOSION_POWER_NBT_KEY, this.explosionPower);
+            view.putFloat(EXPLOSION_POWER_NBT_KEY, this.explosionPower);
         }
         if (this.explosionSpeedFactor != 1.0f) {
-            nbt.putFloat(EXPLOSION_SPEED_FACTOR_NBT_KEY, this.explosionSpeedFactor);
+            view.putFloat(EXPLOSION_SPEED_FACTOR_NBT_KEY, this.explosionSpeedFactor);
         }
     }
 

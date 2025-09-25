@@ -9,6 +9,7 @@ package net.minecraft.client.render.item.model.special;
 
 import com.mojang.serialization.MapCodec;
 import java.util.Objects;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.VertexConsumer;
@@ -29,6 +30,7 @@ import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.DyeColor;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class ShieldModelRenderer
@@ -61,6 +63,13 @@ implements SpecialModelRenderer<ComponentMap> {
             this.model.getPlate().render(arg3, lv4, i, j);
         }
         arg3.pop();
+    }
+
+    @Override
+    public void collectVertices(Set<Vector3f> vertices) {
+        MatrixStack lv = new MatrixStack();
+        lv.scale(1.0f, -1.0f, -1.0f);
+        this.model.getRootPart().collectVertices(lv, vertices);
     }
 
     @Override

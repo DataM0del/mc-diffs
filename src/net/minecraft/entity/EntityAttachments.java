@@ -55,6 +55,18 @@ public class EntityAttachments {
         return lv;
     }
 
+    public Vec3d getPointOrDefault(EntityAttachmentType type) {
+        List<Vec3d> list = this.points.get((Object)type);
+        if (list == null || list.isEmpty()) {
+            throw new IllegalStateException("No attachment points of type: PASSENGER");
+        }
+        Vec3d lv = Vec3d.ZERO;
+        for (Vec3d lv2 : list) {
+            lv = lv.add(lv2);
+        }
+        return lv.multiply(1.0f / (float)list.size());
+    }
+
     public Vec3d getPointOrDefault(EntityAttachmentType type, int index, float yaw) {
         List<Vec3d> list = this.points.get((Object)type);
         if (list.isEmpty()) {

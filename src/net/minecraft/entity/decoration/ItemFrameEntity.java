@@ -22,18 +22,16 @@ import net.minecraft.item.FilledMapItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.map.MapState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -79,6 +77,7 @@ extends AbstractDecorationEntity {
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
+        super.initDataTracker(builder);
         builder.add(ITEM_STACK, ItemStack.EMPTY);
         builder.add(ROTATION, 0);
     }
@@ -86,10 +85,10 @@ extends AbstractDecorationEntity {
     @Override
     protected void setFacing(Direction facing) {
         Validate.notNull(facing);
-        this.facing = facing;
+        super.setFacingInternal(facing);
         if (facing.getAxis().isHorizontal()) {
             this.setPitch(0.0f);
-            this.setYaw(this.facing.getHorizontalQuarterTurns() * 90);
+            this.setYaw(facing.getHorizontalQuarterTurns() * 90);
         } else {
             this.setPitch(-90 * facing.getDirection().offset());
             this.setYaw(0.0f);
@@ -97,6 +96,12 @@ extends AbstractDecorationEntity {
         this.lastPitch = this.getPitch();
         this.lastYaw = this.getYaw();
         this.updateAttachmentPosition();
+    }
+
+    @Override
+    protected final void updateAttachmentPosition() {
+        super.updateAttachmentPosition();
+        this.updateTrackedPosition(this.getX(), this.getY(), this.getZ());
     }
 
     @Override
@@ -118,8 +123,8 @@ extends AbstractDecorationEntity {
         if (!this.getWorld().isSpaceEmpty(this)) {
             return false;
         }
-        BlockState lv = this.getWorld().getBlockState(this.attachedBlockPos.offset(this.facing.getOpposite()));
-        if (!(lv.isSolid() || this.facing.getAxis().isHorizontal() && AbstractRedstoneGateBlock.isRedstoneGate(lv))) {
+        BlockState lv = this.getWorld().getBlockState(this.attachedBlockPos.offset(this.getHorizontalFacing().getOpposite()));
+        if (!(lv.isSolid() || this.getHorizontalFacing().getAxis().isHorizontal() && AbstractRedstoneGateBlock.isRedstoneGate(lv))) {
             return false;
         }
         return this.getWorld().getOtherEntities(this, this.getBoundingBox(), PREDICATE).isEmpty();
@@ -291,6 +296,7 @@ extends AbstractDecorationEntity {
 
     @Override
     public void onTrackedDataSet(TrackedData<?> data) {
+        super.onTrackedDataSet(data);
         if (data.equals(ITEM_STACK)) {
             this.setAsStackHolder(this.getHeldItemStack());
         }
@@ -319,35 +325,33 @@ extends AbstractDecorationEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
         ItemStack lv = this.getHeldItemStack();
         if (!lv.isEmpty()) {
-            RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put("Item", ItemStack.CODEC, lv2, lv);
+            view.put("Item", ItemStack.CODEC, lv);
         }
-        nbt.putByte("ItemRotation", (byte)this.getRotation());
-        nbt.putFloat("ItemDropChance", this.itemDropChance);
-        nbt.put("Facing", Direction.INDEX_CODEC, this.facing);
-        nbt.putBoolean("Invisible", this.isInvisible());
-        nbt.putBoolean("Fixed", this.fixed);
+        view.putByte("ItemRotation", (byte)this.getRotation());
+        view.putFloat("ItemDropChance", this.itemDropChance);
+        view.put("Facing", Direction.INDEX_CODEC, this.getHorizontalFacing());
+        view.putBoolean("Invisible", this.isInvisible());
+        view.putBoolean("Fixed", this.fixed);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        ItemStack lv2 = nbt.get("Item", ItemStack.CODEC, lv).orElse(ItemStack.EMPTY);
-        ItemStack lv3 = this.getHeldItemStack();
-        if (!lv3.isEmpty() && !ItemStack.areEqual(lv2, lv3)) {
-            this.removeFromFrame(lv3);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        ItemStack lv = view.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        ItemStack lv2 = this.getHeldItemStack();
+        if (!lv2.isEmpty() && !ItemStack.areEqual(lv, lv2)) {
+            this.removeFromFrame(lv2);
         }
-        this.setHeldItemStack(lv2, false);
-        this.setRotation(nbt.getByte("ItemRotation", (byte)0), false);
-        this.itemDropChance = nbt.getFloat("ItemDropChance", 1.0f);
-        this.setFacing(nbt.get("Facing", Direction.INDEX_CODEC).orElse(Direction.DOWN));
-        this.setInvisible(nbt.getBoolean("Invisible", false));
-        this.fixed = nbt.getBoolean("Fixed", false);
+        this.setHeldItemStack(lv, false);
+        this.setRotation(view.getByte("ItemRotation", (byte)0), false);
+        this.itemDropChance = view.getFloat("ItemDropChance", 1.0f);
+        this.setFacing(view.read("Facing", Direction.INDEX_CODEC).orElse(Direction.DOWN));
+        this.setInvisible(view.getBoolean("Invisible", false));
+        this.fixed = view.getBoolean("Fixed", false);
     }
 
     @Override
@@ -394,7 +398,7 @@ extends AbstractDecorationEntity {
 
     @Override
     public Packet<ClientPlayPacketListener> createSpawnPacket(EntityTrackerEntry entityTrackerEntry) {
-        return new EntitySpawnS2CPacket((Entity)this, this.facing.getIndex(), this.getAttachedBlockPos());
+        return new EntitySpawnS2CPacket((Entity)this, this.getHorizontalFacing().getIndex(), this.getAttachedBlockPos());
     }
 
     @Override

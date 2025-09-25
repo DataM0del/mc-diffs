@@ -33,12 +33,13 @@ import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.potion.Potions;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -124,17 +125,17 @@ implements ConsumableComponent.ConsumableSoundProvider {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("DespawnDelay", this.despawnDelay);
-        nbt.putNullable("wander_target", BlockPos.CODEC, this.wanderTarget);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("DespawnDelay", this.despawnDelay);
+        view.putNullable("wander_target", BlockPos.CODEC, this.wanderTarget);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.despawnDelay = nbt.getInt("DespawnDelay", 0);
-        this.wanderTarget = nbt.get("wander_target", BlockPos.CODEC).orElse(null);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.despawnDelay = view.getInt("DespawnDelay", 0);
+        this.wanderTarget = view.read("wander_target", BlockPos.CODEC).orElse(null);
         this.setBreedingAge(Math.max(0, this.getBreedingAge()));
     }
 

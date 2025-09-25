@@ -3,12 +3,8 @@
  */
 package net.minecraft.network.packet.s2c.play;
 
-import com.google.common.collect.Queues;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
@@ -20,14 +16,14 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntMaps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.lang.runtime.SwitchBootstraps;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BiPredicate;
 import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.ArgumentTypes;
 import net.minecraft.command.argument.serialize.ArgumentSerializer;
-import net.minecraft.command.suggestion.SuggestionProviders;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.listener.ClientPlayPacketListener;
@@ -41,19 +37,20 @@ import org.jetbrains.annotations.Nullable;
 public class CommandTreeS2CPacket
 implements Packet<ClientPlayPacketListener> {
     public static final PacketCodec<PacketByteBuf, CommandTreeS2CPacket> CODEC = Packet.createCodec(CommandTreeS2CPacket::write, CommandTreeS2CPacket::new);
-    private static final byte field_33317 = 3;
-    private static final byte field_33318 = 4;
-    private static final byte field_33319 = 8;
-    private static final byte field_33320 = 16;
-    private static final byte field_33321 = 0;
-    private static final byte field_33322 = 1;
-    private static final byte field_33323 = 2;
+    private static final byte NODE_TYPE_MASK = 3;
+    private static final byte EXECUTABLE = 4;
+    private static final byte HAS_REDIRECT = 8;
+    private static final byte HAS_SUGGESTION_PROVIDER = 16;
+    private static final byte REQUIRES_LEVEL = 32;
+    private static final byte NODE_TYPE_ROOT = 0;
+    private static final byte NODE_TYPE_LITERAL = 1;
+    private static final byte NODE_TYPE_ARGUMENT = 2;
     private final int rootSize;
     private final List<CommandNodeData> nodes;
 
-    public CommandTreeS2CPacket(RootCommandNode<CommandSource> rootIndex) {
-        Object2IntMap<CommandNode<CommandSource>> object2IntMap = CommandTreeS2CPacket.traverse(rootIndex);
-        this.nodes = CommandTreeS2CPacket.collectNodes(object2IntMap);
+    public <S> CommandTreeS2CPacket(RootCommandNode<S> rootIndex, CommandNodeInspector<S> inspector) {
+        Object2IntMap<CommandNode<S>> object2IntMap = CommandTreeS2CPacket.traverse(rootIndex);
+        this.nodes = CommandTreeS2CPacket.collectNodes(object2IntMap, inspector);
         this.rootSize = object2IntMap.getInt(rootIndex);
     }
 
@@ -82,15 +79,15 @@ implements Packet<ClientPlayPacketListener> {
         CommandTreeS2CPacket.validate(nodeDatas, CommandNodeData::validateChildNodeIndices);
     }
 
-    private static Object2IntMap<CommandNode<CommandSource>> traverse(RootCommandNode<CommandSource> commandTree) {
+    private static <S> Object2IntMap<CommandNode<S>> traverse(RootCommandNode<S> commandTree) {
         CommandNode commandNode;
-        Object2IntOpenHashMap<CommandNode<CommandSource>> object2IntMap = new Object2IntOpenHashMap<CommandNode<CommandSource>>();
-        ArrayDeque queue = Queues.newArrayDeque();
+        Object2IntOpenHashMap<CommandNode<S>> object2IntMap = new Object2IntOpenHashMap<CommandNode<S>>();
+        ArrayDeque queue = new ArrayDeque();
         queue.add(commandTree);
         while ((commandNode = (CommandNode)queue.poll()) != null) {
             if (object2IntMap.containsKey(commandNode)) continue;
             int i = object2IntMap.size();
-            object2IntMap.put((CommandNode<CommandSource>)commandNode, i);
+            object2IntMap.put((CommandNode<S>)commandNode, i);
             queue.addAll(commandNode.getChildren());
             if (commandNode.getRedirect() == null) continue;
             queue.add(commandNode.getRedirect());
@@ -98,11 +95,11 @@ implements Packet<ClientPlayPacketListener> {
         return object2IntMap;
     }
 
-    private static List<CommandNodeData> collectNodes(Object2IntMap<CommandNode<CommandSource>> nodes) {
-        ObjectArrayList<CommandNodeData> objectArrayList = new ObjectArrayList<CommandNodeData>(nodes.size());
-        objectArrayList.size(nodes.size());
-        for (Object2IntMap.Entry entry : Object2IntMaps.fastIterable(nodes)) {
-            objectArrayList.set(entry.getIntValue(), CommandTreeS2CPacket.createNodeData((CommandNode)entry.getKey(), nodes));
+    private static <S> List<CommandNodeData> collectNodes(Object2IntMap<CommandNode<S>> nodeOrdinals, CommandNodeInspector<S> inspector) {
+        ObjectArrayList<CommandNodeData> objectArrayList = new ObjectArrayList<CommandNodeData>(nodeOrdinals.size());
+        objectArrayList.size(nodeOrdinals.size());
+        for (Object2IntMap.Entry entry : Object2IntMaps.fastIterable(nodeOrdinals)) {
+            objectArrayList.set(entry.getIntValue(), CommandTreeS2CPacket.createNodeData((CommandNode)entry.getKey(), inspector, nodeOrdinals));
         }
         return objectArrayList;
     }
@@ -136,38 +133,55 @@ implements Packet<ClientPlayPacketListener> {
         return null;
     }
 
-    private static CommandNodeData createNodeData(CommandNode<CommandSource> node, Object2IntMap<CommandNode<CommandSource>> nodes) {
-        SuggestableNode lv;
+    private static <S> CommandNodeData createNodeData(CommandNode<S> node, CommandNodeInspector<S> inspector, Object2IntMap<CommandNode<S>> nodeOrdinals) {
+        Record lv;
         int j;
         int i = 0;
         if (node.getRedirect() != null) {
             i |= 8;
-            j = nodes.getInt(node.getRedirect());
+            j = nodeOrdinals.getInt(node.getRedirect());
         } else {
             j = 0;
         }
-        if (node.getCommand() != null) {
+        if (inspector.isExecutable(node)) {
             i |= 4;
         }
-        if (node instanceof RootCommandNode) {
-            i |= 0;
-            lv = null;
-        } else if (node instanceof ArgumentCommandNode) {
-            ArgumentCommandNode argumentCommandNode = (ArgumentCommandNode)node;
-            lv = new ArgumentNode(argumentCommandNode);
-            i |= 2;
-            if (argumentCommandNode.getCustomSuggestions() != null) {
-                i |= 0x10;
-            }
-        } else if (node instanceof LiteralCommandNode) {
-            LiteralCommandNode literalCommandNode = (LiteralCommandNode)node;
-            lv = new LiteralNode(literalCommandNode.getLiteral());
-            i |= 1;
-        } else {
-            throw new UnsupportedOperationException("Unknown node type " + String.valueOf(node));
+        if (inspector.hasRequiredLevel(node)) {
+            i |= 0x20;
         }
-        int[] is = node.getChildren().stream().mapToInt(nodes::getInt).toArray();
-        return new CommandNodeData(lv, i, j, is);
+        CommandNode<S> commandNode = node;
+        Objects.requireNonNull(commandNode);
+        CommandNode<S> commandNode2 = commandNode;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{RootCommandNode.class, ArgumentCommandNode.class, LiteralCommandNode.class}, commandNode2, n)) {
+            case 0: {
+                RootCommandNode rootCommandNode = (RootCommandNode)commandNode2;
+                i |= 0;
+                lv = null;
+                break;
+            }
+            case 1: {
+                ArgumentCommandNode argumentCommandNode = (ArgumentCommandNode)commandNode2;
+                Identifier lv2 = inspector.getSuggestionProviderId(argumentCommandNode);
+                lv = new ArgumentNode(argumentCommandNode.getName(), ArgumentTypes.getArgumentTypeProperties(argumentCommandNode.getType()), lv2);
+                i |= 2;
+                if (lv2 != null) {
+                    i |= 0x10;
+                }
+                break;
+            }
+            case 2: {
+                LiteralCommandNode literalCommandNode = (LiteralCommandNode)commandNode2;
+                lv = new LiteralNode(literalCommandNode.getLiteral());
+                i |= 1;
+                break;
+            }
+            default: {
+                throw new UnsupportedOperationException("Unknown node type " + String.valueOf(node));
+            }
+        }
+        int[] is = node.getChildren().stream().mapToInt(nodeOrdinals::getInt).toArray();
+        return new CommandNodeData((SuggestableNode)((Object)lv), i, j, is);
     }
 
     @Override
@@ -180,24 +194,20 @@ implements Packet<ClientPlayPacketListener> {
         arg.onCommandTree(this);
     }
 
-    public RootCommandNode<CommandSource> getCommandTree(CommandRegistryAccess commandRegistryAccess) {
-        return (RootCommandNode)new CommandTree(commandRegistryAccess, this.nodes).getNode(this.rootSize);
+    public <S> RootCommandNode<S> getCommandTree(CommandRegistryAccess commandRegistryAccess, NodeFactory<S> nodeFactory) {
+        return (RootCommandNode)new CommandTree<S>(commandRegistryAccess, nodeFactory, this.nodes).getNode(this.rootSize);
     }
 
-    static class CommandNodeData {
+    public static interface CommandNodeInspector<S> {
         @Nullable
-        final SuggestableNode suggestableNode;
-        final int flags;
-        final int redirectNodeIndex;
-        final int[] childNodeIndices;
+        public Identifier getSuggestionProviderId(ArgumentCommandNode<S, ?> var1);
 
-        CommandNodeData(@Nullable SuggestableNode suggestableNode, int flags, int redirectNodeIndex, int[] childNodeIndices) {
-            this.suggestableNode = suggestableNode;
-            this.flags = flags;
-            this.redirectNodeIndex = redirectNodeIndex;
-            this.childNodeIndices = childNodeIndices;
-        }
+        public boolean isExecutable(CommandNode<S> var1);
 
+        public boolean hasRequiredLevel(CommandNode<S> var1);
+    }
+
+    record CommandNodeData(@Nullable SuggestableNode suggestableNode, int flags, int redirectNodeIndex, int[] childNodeIndices) {
         public void write(PacketByteBuf buf) {
             buf.writeByte(this.flags);
             buf.writeIntArray(this.childNodeIndices);
@@ -223,44 +233,25 @@ implements Packet<ClientPlayPacketListener> {
             }
             return true;
         }
+
+        @Nullable
+        public SuggestableNode suggestableNode() {
+            return this.suggestableNode;
+        }
     }
 
     static interface SuggestableNode {
-        public ArgumentBuilder<CommandSource, ?> createArgumentBuilder(CommandRegistryAccess var1);
+        public <S> ArgumentBuilder<S, ?> createArgumentBuilder(CommandRegistryAccess var1, NodeFactory<S> var2);
 
         public void write(PacketByteBuf var1);
     }
 
-    static class ArgumentNode
-    implements SuggestableNode {
-        private final String name;
-        private final ArgumentSerializer.ArgumentTypeProperties<?> properties;
-        @Nullable
-        private final Identifier id;
-
-        @Nullable
-        private static Identifier computeId(@Nullable SuggestionProvider<CommandSource> provider) {
-            return provider != null ? SuggestionProviders.computeId(provider) : null;
-        }
-
-        ArgumentNode(String name, ArgumentSerializer.ArgumentTypeProperties<?> properties, @Nullable Identifier id) {
-            this.name = name;
-            this.properties = properties;
-            this.id = id;
-        }
-
-        public ArgumentNode(ArgumentCommandNode<CommandSource, ?> node) {
-            this(node.getName(), ArgumentTypes.getArgumentTypeProperties(node.getType()), ArgumentNode.computeId(node.getCustomSuggestions()));
-        }
-
+    record ArgumentNode(String name, ArgumentSerializer.ArgumentTypeProperties<?> properties, @Nullable Identifier id) implements SuggestableNode
+    {
         @Override
-        public ArgumentBuilder<CommandSource, ?> createArgumentBuilder(CommandRegistryAccess commandRegistryAccess) {
+        public <S> ArgumentBuilder<S, ?> createArgumentBuilder(CommandRegistryAccess commandRegistryAccess, NodeFactory<S> nodeFactory) {
             Object argumentType = this.properties.createType(commandRegistryAccess);
-            RequiredArgumentBuilder requiredArgumentBuilder = RequiredArgumentBuilder.argument(this.name, argumentType);
-            if (this.id != null) {
-                requiredArgumentBuilder.suggests(SuggestionProviders.byId(this.id));
-            }
-            return requiredArgumentBuilder;
+            return nodeFactory.argument(this.name, (ArgumentType<?>)argumentType, this.id);
         }
 
         @Override
@@ -280,19 +271,18 @@ implements Packet<ClientPlayPacketListener> {
             buf.writeVarInt(Registries.COMMAND_ARGUMENT_TYPE.getRawId(serializer));
             serializer.writePacket(properties, buf);
         }
+
+        @Nullable
+        public Identifier id() {
+            return this.id;
+        }
     }
 
-    static class LiteralNode
-    implements SuggestableNode {
-        private final String literal;
-
-        LiteralNode(String literal) {
-            this.literal = literal;
-        }
-
+    record LiteralNode(String literal) implements SuggestableNode
+    {
         @Override
-        public ArgumentBuilder<CommandSource, ?> createArgumentBuilder(CommandRegistryAccess commandRegistryAccess) {
-            return LiteralArgumentBuilder.literal(this.literal);
+        public <S> ArgumentBuilder<S, ?> createArgumentBuilder(CommandRegistryAccess commandRegistryAccess, NodeFactory<S> nodeFactory) {
+            return nodeFactory.literal(this.literal);
         }
 
         @Override
@@ -301,46 +291,55 @@ implements Packet<ClientPlayPacketListener> {
         }
     }
 
-    static class CommandTree {
+    static class CommandTree<S> {
         private final CommandRegistryAccess commandRegistryAccess;
+        private final NodeFactory<S> nodeFactory;
         private final List<CommandNodeData> nodeDatas;
-        private final List<CommandNode<CommandSource>> nodes;
+        private final List<CommandNode<S>> nodes;
 
-        CommandTree(CommandRegistryAccess commandRegistryAccess, List<CommandNodeData> nodeDatas) {
+        CommandTree(CommandRegistryAccess commandRegistryAccess, NodeFactory<S> nodeFactory, List<CommandNodeData> nodeDatas) {
             this.commandRegistryAccess = commandRegistryAccess;
+            this.nodeFactory = nodeFactory;
             this.nodeDatas = nodeDatas;
-            ObjectArrayList<CommandNode<CommandSource>> objectArrayList = new ObjectArrayList<CommandNode<CommandSource>>();
+            ObjectArrayList<CommandNode<S>> objectArrayList = new ObjectArrayList<CommandNode<S>>();
             objectArrayList.size(nodeDatas.size());
             this.nodes = objectArrayList;
         }
 
-        public CommandNode<CommandSource> getNode(int index) {
-            RootCommandNode<CommandSource> commandNode2;
-            CommandNode<CommandSource> commandNode = this.nodes.get(index);
+        public CommandNode<S> getNode(int index) {
+            CommandNode commandNode2;
+            CommandNode<S> commandNode = this.nodes.get(index);
             if (commandNode != null) {
                 return commandNode;
             }
             CommandNodeData lv = this.nodeDatas.get(index);
             if (lv.suggestableNode == null) {
-                commandNode2 = new RootCommandNode();
+                commandNode2 = new RootCommandNode<S>();
             } else {
-                ArgumentBuilder<CommandSource, ?> argumentBuilder = lv.suggestableNode.createArgumentBuilder(this.commandRegistryAccess);
+                ArgumentBuilder<S, ?> argumentBuilder = lv.suggestableNode.createArgumentBuilder(this.commandRegistryAccess, this.nodeFactory);
                 if ((lv.flags & 8) != 0) {
                     argumentBuilder.redirect(this.getNode(lv.redirectNodeIndex));
                 }
-                if ((lv.flags & 4) != 0) {
-                    argumentBuilder.executes(context -> 0);
-                }
-                commandNode2 = argumentBuilder.build();
+                boolean bl = (lv.flags & 4) != 0;
+                boolean bl2 = (lv.flags & 0x20) != 0;
+                commandNode2 = this.nodeFactory.modifyNode(argumentBuilder, bl, bl2).build();
             }
             this.nodes.set(index, commandNode2);
             for (int j : lv.childNodeIndices) {
-                CommandNode<CommandSource> commandNode3 = this.getNode(j);
+                CommandNode<S> commandNode3 = this.getNode(j);
                 if (commandNode3 instanceof RootCommandNode) continue;
                 commandNode2.addChild(commandNode3);
             }
             return commandNode2;
         }
+    }
+
+    public static interface NodeFactory<S> {
+        public ArgumentBuilder<S, ?> literal(String var1);
+
+        public ArgumentBuilder<S, ?> argument(String var1, ArgumentType<?> var2, @Nullable Identifier var3);
+
+        public ArgumentBuilder<S, ?> modifyNode(ArgumentBuilder<S, ?> var1, boolean var2, boolean var3);
     }
 }
 

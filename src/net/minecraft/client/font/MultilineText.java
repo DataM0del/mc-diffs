@@ -13,9 +13,13 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.OrderedText;
+import net.minecraft.text.StringVisitable;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Language;
+import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -37,6 +41,18 @@ public interface MultilineText {
         @Override
         public int draw(DrawContext context, int x, int y, int lineHeight, int color) {
             return y;
+        }
+
+        @Override
+        @Nullable
+        public Style getStyleAtCentered(int x, int y, int k, double mouseX, double mouseY) {
+            return null;
+        }
+
+        @Override
+        @Nullable
+        public Style getStyleAtLeftAligned(int x, int y, int k, double mouseX, double mouseY) {
+            return null;
         }
 
         @Override
@@ -81,7 +97,7 @@ public interface MultilineText {
             public void drawCenterWithShadow(DrawContext context, int x, int y, int lineHeight, int color) {
                 int m = y;
                 for (Line lv : this.getLines()) {
-                    context.drawCenteredTextWithShadow(renderer, lv.text, x, m, color);
+                    context.drawTextWithShadow(renderer, lv.text, x - lv.width / 2, m, color);
                     m += lineHeight;
                 }
             }
@@ -105,19 +121,62 @@ public interface MultilineText {
                 return m;
             }
 
+            @Override
+            @Nullable
+            public Style getStyleAtCentered(int x, int y, int k, double mouseX, double mouseY) {
+                List<Line> list = this.getLines();
+                int l = MathHelper.floor((mouseY - (double)y) / (double)k);
+                if (l < 0 || l >= list.size()) {
+                    return null;
+                }
+                Line lv = list.get(l);
+                int m = x - lv.width / 2;
+                if (mouseX < (double)m) {
+                    return null;
+                }
+                int n = MathHelper.floor(mouseX - (double)m);
+                return renderer.getTextHandler().getStyleAt(lv.text, n);
+            }
+
+            @Override
+            @Nullable
+            public Style getStyleAtLeftAligned(int x, int y, int k, double mouseX, double mouseY) {
+                if (mouseX < (double)x) {
+                    return null;
+                }
+                List<Line> list = this.getLines();
+                int l = MathHelper.floor((mouseY - (double)y) / (double)k);
+                if (l < 0 || l >= list.size()) {
+                    return null;
+                }
+                Line lv = list.get(l);
+                int m = MathHelper.floor(mouseX - (double)x);
+                return renderer.getTextHandler().getStyleAt(lv.text, m);
+            }
+
             private List<Line> getLines() {
                 Language lv = Language.getInstance();
                 if (this.lines != null && lv == this.language) {
                     return this.lines;
                 }
                 this.language = lv;
-                ArrayList<OrderedText> list = new ArrayList<OrderedText>();
+                ArrayList<StringVisitable> list = new ArrayList<StringVisitable>();
                 for (Text lv2 : texts) {
-                    list.addAll(renderer.wrapLines(lv2, maxWidth));
+                    list.addAll(renderer.wrapLinesWithoutLanguage(lv2, maxWidth));
                 }
                 this.lines = new ArrayList<Line>();
-                for (OrderedText lv3 : list.subList(0, Math.min(list.size(), maxLines))) {
-                    this.lines.add(new Line(lv3, renderer.getWidth(lv3)));
+                int i = Math.min(list.size(), maxLines);
+                List list2 = list.subList(0, i);
+                for (int j = 0; j < list2.size(); ++j) {
+                    StringVisitable lv3 = (StringVisitable)list2.get(j);
+                    OrderedText lv4 = Language.getInstance().reorder(lv3);
+                    if (j == list2.size() - 1 && i == maxLines && i != list.size()) {
+                        StringVisitable lv5 = renderer.trimToWidth(lv3, renderer.getWidth(lv3) - renderer.getWidth(ScreenTexts.ELLIPSIS));
+                        StringVisitable lv6 = StringVisitable.concat(lv5, ScreenTexts.ELLIPSIS);
+                        this.lines.add(new Line(Language.getInstance().reorder(lv6), renderer.getWidth(lv6)));
+                        continue;
+                    }
+                    this.lines.add(new Line(lv4, renderer.getWidth(lv4)));
                 }
                 return this.lines;
             }
@@ -141,6 +200,12 @@ public interface MultilineText {
     public void drawWithShadow(DrawContext var1, int var2, int var3, int var4, int var5);
 
     public int draw(DrawContext var1, int var2, int var3, int var4, int var5);
+
+    @Nullable
+    public Style getStyleAtCentered(int var1, int var2, int var3, double var4, double var6);
+
+    @Nullable
+    public Style getStyleAtLeftAligned(int var1, int var2, int var3, double var4, double var6);
 
     public int count();
 

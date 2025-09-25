@@ -7,17 +7,19 @@
  */
 package net.minecraft.client.gui.screen.ingame;
 
+import java.lang.runtime.SwitchBootstraps;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.PageTurnWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.util.NarratorManager;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
 import net.minecraft.component.type.WrittenBookContentComponent;
@@ -25,9 +27,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -40,6 +42,7 @@ extends Screen {
     public static final int field_32330 = 30;
     private static final int field_52807 = 256;
     private static final int field_52808 = 256;
+    private static final Text TITLE_TEXT = Text.translatable("book.view.title");
     public static final Contents EMPTY_PROVIDER = new Contents(List.of());
     public static final Identifier BOOK_TEXTURE = Identifier.ofVanilla("textures/gui/book.png");
     protected static final int MAX_TEXT_WIDTH = 114;
@@ -64,7 +67,7 @@ extends Screen {
     }
 
     private BookScreen(Contents contents, boolean playPageTurnSound) {
-        super(NarratorManager.EMPTY);
+        super(TITLE_TEXT);
         this.contents = contents;
         this.pageTurnSound = playPageTurnSound;
     }
@@ -95,6 +98,15 @@ extends Screen {
     protected void init() {
         this.addCloseButton();
         this.addPageButtons();
+    }
+
+    @Override
+    public Text getNarratedTitle() {
+        return ScreenTexts.joinLines(super.getNarratedTitle(), this.getPageIndicatorText(), this.contents.getPage(this.pageIndex));
+    }
+
+    private Text getPageIndicatorText() {
+        return Text.translatable("book.pageIndicator", this.pageIndex + 1, Math.max(this.getPageCount(), 1));
     }
 
     protected void addCloseButton() {
@@ -156,17 +168,17 @@ extends Screen {
         int k = (this.width - 192) / 2;
         int l = 2;
         if (this.cachedPageIndex != this.pageIndex) {
-            StringVisitable lv = this.contents.getPage(this.pageIndex);
+            Text lv = this.contents.getPage(this.pageIndex);
             this.cachedPage = this.textRenderer.wrapLines(lv, 114);
-            this.pageIndexText = Text.translatable("book.pageIndicator", this.pageIndex + 1, Math.max(this.getPageCount(), 1));
+            this.pageIndexText = this.getPageIndicatorText();
         }
         this.cachedPageIndex = this.pageIndex;
         int m = this.textRenderer.getWidth(this.pageIndexText);
-        context.drawText(this.textRenderer, this.pageIndexText, k - m + 192 - 44, 18, 0, false);
+        context.drawText(this.textRenderer, this.pageIndexText, k - m + 192 - 44, 18, Colors.BLACK, false);
         int n = Math.min(128 / this.textRenderer.fontHeight, this.cachedPage.size());
         for (int o = 0; o < n; ++o) {
             OrderedText lv2 = this.cachedPage.get(o);
-            context.drawText(this.textRenderer, lv2, k + 36, 32 + o * this.textRenderer.fontHeight, 0, false);
+            context.drawText(this.textRenderer, lv2, k + 36, 32 + o * this.textRenderer.fontHeight, -16777216, false);
         }
         Style lv3 = this.getTextStyleAt(mouseX, mouseY);
         if (lv3 != null) {
@@ -177,7 +189,7 @@ extends Screen {
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.renderInGameBackground(context);
-        context.drawTexture(RenderLayer::getGuiTextured, BOOK_TEXTURE, (this.width - 192) / 2, 2, 0.0f, 0.0f, 192, 192, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, BOOK_TEXTURE, (this.width - 192) / 2, 2, 0.0f, 0.0f, 192, 192, 256, 256);
     }
 
     @Override
@@ -190,35 +202,46 @@ extends Screen {
     }
 
     /*
+     * WARNING - Removed back jump from a try to a catch block - possible behaviour change.
      * Enabled aggressive block sorting
      * Enabled unnecessary exception pruning
      * Enabled aggressive exception aggregation
      */
     @Override
-    public boolean handleTextClick(Style style) {
-        ClickEvent lv = style.getClickEvent();
-        if (lv == null) {
-            return false;
-        }
-        if (lv instanceof ClickEvent.ChangePage) {
-            ClickEvent.ChangePage changePage = (ClickEvent.ChangePage)lv;
-            try {
-                int n;
-                int i = n = changePage.page();
-                return this.jumpToPage(i - 1);
-            } catch (Throwable throwable) {
-                throw new MatchException(throwable.toString(), throwable);
+    protected void handleClickEvent(MinecraftClient client, ClickEvent clickEvent) {
+        ClientPlayerEntity lv = Objects.requireNonNull(client.player, "Player not available");
+        ClickEvent clickEvent2 = clickEvent;
+        Objects.requireNonNull(clickEvent2);
+        ClickEvent clickEvent3 = clickEvent2;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.ChangePage.class, ClickEvent.RunCommand.class}, (Object)clickEvent3, n)) {
+            case 0: {
+                ClickEvent.ChangePage changePage = (ClickEvent.ChangePage)clickEvent3;
+                try {
+                    int n2;
+                    int i = n2 = changePage.page();
+                    this.jumpToPage(i - 1);
+                    return;
+                } catch (Throwable throwable) {
+                    throw new MatchException(throwable.toString(), throwable);
+                }
+            }
+            case 1: {
+                String string2;
+                ClickEvent.RunCommand runCommand = (ClickEvent.RunCommand)clickEvent3;
+                {
+                    String string;
+                    string2 = string = runCommand.command();
+                    this.method_72151();
+                }
+                BookScreen.handleRunCommand(lv, string2, null);
+                return;
             }
         }
-        boolean bl = super.handleTextClick(style);
-        if (bl && lv.getAction() == ClickEvent.Action.RUN_COMMAND) {
-            this.closeScreen();
-        }
-        return bl;
+        BookScreen.handleClickEvent(clickEvent, client, this);
     }
 
-    protected void closeScreen() {
-        this.client.setScreen(null);
+    protected void method_72151() {
     }
 
     @Nullable
@@ -249,11 +272,11 @@ extends Screen {
             return this.pages.size();
         }
 
-        public StringVisitable getPage(int index) {
+        public Text getPage(int index) {
             if (index >= 0 && index < this.getPageCount()) {
                 return this.pages.get(index);
             }
-            return StringVisitable.EMPTY;
+            return ScreenTexts.EMPTY;
         }
 
         @Nullable

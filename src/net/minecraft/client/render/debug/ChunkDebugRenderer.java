@@ -64,12 +64,12 @@ implements DebugRenderer.Renderer {
                         lv6.vertex(matrix4f, (float)(8 - 16 * lv7.getOffsetX()), (float)(8 - 16 * lv7.getOffsetY()), (float)(8 - 16 * lv7.getOffsetZ())).color(j, k, l, 255).normal(lv7.getOffsetX(), lv7.getOffsetY(), lv7.getOffsetZ());
                     }
                 }
-                if (this.client.debugChunkOcclusion && lv3.getData().hasNonEmptyLayers()) {
+                if (this.client.debugChunkOcclusion && lv3.getCurrentRenderData().hasData()) {
                     lv6 = vertexConsumers.getBuffer(RenderLayer.getLines());
                     i = 0;
                     for (Direction lv8 : DIRECTIONS) {
                         for (Direction lv9 : DIRECTIONS) {
-                            boolean bl = lv3.getData().isVisibleThrough(lv8, lv9);
+                            boolean bl = lv3.getCurrentRenderData().isVisibleThrough(lv8, lv9);
                             if (bl) continue;
                             ++i;
                             lv6.vertex(matrix4f, (float)(8 + 8 * lv8.getOffsetX()), (float)(8 + 8 * lv8.getOffsetY()), (float)(8 + 8 * lv8.getOffsetZ())).color(255, 0, 0, 255).normal(lv8.getOffsetX(), lv8.getOffsetY(), lv8.getOffsetZ());

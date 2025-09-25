@@ -48,7 +48,7 @@ extends AbstractSignBlockEntityRenderer {
     private static final String CHAIN_R1 = "chainR1";
     private static final String CHAIN_R2 = "chainR2";
     private static final String BOARD = "board";
-    private static final float MODEL_SCALE = 1.0f;
+    public static final float MODEL_SCALE = 1.0f;
     private static final float TEXT_SCALE = 0.9f;
     private static final Vec3d TEXT_OFFSET = new Vec3d(0.0, -0.32f, 0.073f);
     private final Map<Variant, Model> models;
@@ -73,7 +73,7 @@ extends AbstractSignBlockEntityRenderer {
         return 0.9f;
     }
 
-    private static void setAngles(MatrixStack matrices, float blockRotationDegrees) {
+    public static void setAngles(MatrixStack matrices, float blockRotationDegrees) {
         matrices.translate(0.5, 0.9375, 0.5);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(blockRotationDegrees));
         matrices.translate(0.0f, -0.3125f, 0.0f);

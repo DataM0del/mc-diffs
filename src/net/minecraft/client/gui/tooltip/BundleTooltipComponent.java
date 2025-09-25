@@ -11,13 +11,15 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.tooltip.HoveredTooltipPositioner;
 import net.minecraft.client.gui.tooltip.TooltipComponent;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BundleContentsComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.apache.commons.lang3.math.Fraction;
@@ -147,19 +149,19 @@ implements TooltipComponent {
         boolean bl = m == this.bundleContents.getSelectedStackIndex();
         ItemStack lv = stacks.get(m);
         if (bl) {
-            drawContext.drawGuiTexture(RenderLayer::getGuiTextured, BUNDLE_SLOT_HIGHLIGHT_BACK_TEXTURE, x, y, 24, 24);
+            drawContext.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_HIGHLIGHT_BACK_TEXTURE, x, y, 24, 24);
         } else {
-            drawContext.drawGuiTexture(RenderLayer::getGuiTextured, BUNDLE_SLOT_BACKGROUND_TEXTURE, x, y, 24, 24);
+            drawContext.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_BACKGROUND_TEXTURE, x, y, 24, 24);
         }
         drawContext.drawItem(lv, x + 4, y + 4, seed);
         drawContext.drawStackOverlay(textRenderer, lv, x + 4, y + 4);
         if (bl) {
-            drawContext.drawGuiTexture(RenderLayer::getGuiTexturedOverlay, BUNDLE_SLOT_HIGHLIGHT_FRONT_TEXTURE, x, y, 24, 24);
+            drawContext.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BUNDLE_SLOT_HIGHLIGHT_FRONT_TEXTURE, x, y, 24, 24);
         }
     }
 
     private static void drawExtraItemsCount(int x, int y, int numExtra, TextRenderer textRenderer, DrawContext drawContext) {
-        drawContext.drawCenteredTextWithShadow(textRenderer, "+" + numExtra, x + 12, y + 10, 0xFFFFFF);
+        drawContext.drawCenteredTextWithShadow(textRenderer, "+" + numExtra, x + 12, y + 10, Colors.WHITE);
     }
 
     private void drawSelectedItemTooltip(TextRenderer textRenderer, DrawContext drawContext, int x, int y, int width) {
@@ -168,21 +170,22 @@ implements TooltipComponent {
             Text lv2 = lv.getFormattedName();
             int l = textRenderer.getWidth(lv2.asOrderedText());
             int m = x + width / 2 - 12;
-            drawContext.drawTooltip(textRenderer, lv2, m - l / 2, y - 15, lv.get(DataComponentTypes.TOOLTIP_STYLE));
+            TooltipComponent lv3 = TooltipComponent.of(lv2.asOrderedText());
+            drawContext.drawTooltipImmediately(textRenderer, List.of(lv3), m - l / 2, y - 15, HoveredTooltipPositioner.INSTANCE, lv.get(DataComponentTypes.TOOLTIP_STYLE));
         }
     }
 
     private void drawProgressBar(int x, int y, TextRenderer textRenderer, DrawContext drawContext) {
-        drawContext.drawGuiTexture(RenderLayer::getGuiTextured, this.getProgressBarFillTexture(), x + 1, y, this.getProgressBarFill(), 13);
-        drawContext.drawGuiTexture(RenderLayer::getGuiTextured, BUNDLE_PROGRESS_BAR_BORDER_TEXTURE, x, y, 96, 13);
+        drawContext.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.getProgressBarFillTexture(), x + 1, y, this.getProgressBarFill(), 13);
+        drawContext.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BUNDLE_PROGRESS_BAR_BORDER_TEXTURE, x, y, 96, 13);
         Text lv = this.getProgressBarLabel();
         if (lv != null) {
-            drawContext.drawCenteredTextWithShadow(textRenderer, lv, x + 48, y + 3, 0xFFFFFF);
+            drawContext.drawCenteredTextWithShadow(textRenderer, lv, x + 48, y + 3, Colors.WHITE);
         }
     }
 
     private static void drawEmptyDescription(int x, int y, TextRenderer textRenderer, DrawContext drawContext) {
-        drawContext.drawWrappedTextWithShadow(textRenderer, BUNDLE_EMPTY_DESCRIPTION, x, y, 96, 0xAAAAAA);
+        drawContext.drawWrappedTextWithShadow(textRenderer, BUNDLE_EMPTY_DESCRIPTION, x, y, 96, -5592406);
     }
 
     private static int getDescriptionHeight(TextRenderer textRenderer) {

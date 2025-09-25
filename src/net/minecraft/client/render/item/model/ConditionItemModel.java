@@ -43,6 +43,7 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         (this.property.test(stack, world, user, seed, displayContext) ? this.onTrue : this.onFalse).update(state, stack, resolver, displayContext, world, user, seed);
     }
 

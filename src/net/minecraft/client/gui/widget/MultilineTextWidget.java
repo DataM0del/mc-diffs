@@ -8,15 +8,18 @@
 package net.minecraft.client.gui.widget;
 
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.MultilineText;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.AbstractTextWidget;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.CachedMapper;
 import net.minecraft.util.Util;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class MultilineTextWidget
@@ -30,6 +33,9 @@ extends AbstractTextWidget {
         return MultilineText.create(textRenderer, cacheKey.message, cacheKey.maxWidth);
     });
     private boolean centered = false;
+    private boolean allowHoverEvents = false;
+    @Nullable
+    private Consumer<Style> onClick = null;
 
     public MultilineTextWidget(Text message, TextRenderer textRenderer) {
         this(0, 0, message, textRenderer);
@@ -61,6 +67,12 @@ extends AbstractTextWidget {
         return this;
     }
 
+    public MultilineTextWidget setStyleConfig(boolean allowHoverEvents, @Nullable Consumer<Style> onClick) {
+        this.allowHoverEvents = allowHoverEvents;
+        this.onClick = onClick;
+        return this;
+    }
+
     @Override
     public int getWidth() {
         return this.cacheKeyToText.map(this.getCacheKey()).getMaxWidth();
@@ -83,6 +95,34 @@ extends AbstractTextWidget {
         } else {
             lv.drawWithShadow(context, k, l, m, n);
         }
+        if (this.allowHoverEvents) {
+            Style lv2 = this.getStyleAt(mouseX, mouseY);
+            if (this.isHovered()) {
+                context.drawHoverEvent(this.getTextRenderer(), lv2, mouseX, mouseY);
+            }
+        }
+    }
+
+    @Nullable
+    private Style getStyleAt(double mouseX, double mouseY) {
+        MultilineText lv = this.cacheKeyToText.map(this.getCacheKey());
+        int i = this.getX();
+        int j = this.getY();
+        int k = this.getTextRenderer().fontHeight;
+        if (this.centered) {
+            return lv.getStyleAtCentered(i + this.getWidth() / 2, j, k, mouseX, mouseY);
+        }
+        return lv.getStyleAtLeftAligned(i, j, k, mouseX, mouseY);
+    }
+
+    @Override
+    public void onClick(double mouseX, double mouseY) {
+        Style lv;
+        if (this.onClick != null && (lv = this.getStyleAt(mouseX, mouseY)) != null) {
+            this.onClick.accept(lv);
+            return;
+        }
+        super.onClick(mouseX, mouseY);
     }
 
     private CacheKey getCacheKey() {

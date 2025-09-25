@@ -73,7 +73,7 @@ implements Criterion<T> {
     extends CriterionConditions {
         @Override
         default public void validate(LootContextPredicateValidator validator) {
-            validator.validateEntityPredicate(this.player(), ".player");
+            validator.validateEntityPredicate(this.player(), "player");
         }
 
         public Optional<LootContextPredicate> player();

@@ -3,6 +3,8 @@
  */
 package net.minecraft.structure;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.structure.SimpleStructurePiece;
 import net.minecraft.structure.StructureContext;
@@ -58,8 +60,21 @@ public class NetherFossilGenerator {
 
         @Override
         public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
-            chunkBox.encompass(this.template.calculateBoundingBox(this.placementData, this.pos));
+            BlockBox lv = this.template.calculateBoundingBox(this.placementData, this.pos);
+            chunkBox.encompass(lv);
             super.generate(world, structureAccessor, chunkGenerator, random, chunkBox, chunkPos, pivot);
+            this.generateDriedGhast(world, random, lv, chunkBox);
+        }
+
+        private void generateDriedGhast(StructureWorldAccess world, Random random, BlockBox box, BlockBox chunkBox) {
+            int k;
+            int j;
+            int i;
+            BlockPos lv2;
+            Random lv = Random.create(world.getSeed()).nextSplitter().split(box.getCenter());
+            if (lv.nextFloat() < 0.5f && world.getBlockState(lv2 = new BlockPos(i = box.getMinX() + lv.nextInt(box.getBlockCountX()), j = box.getMinY(), k = box.getMinZ() + lv.nextInt(box.getBlockCountZ()))).isAir() && chunkBox.contains(lv2)) {
+                world.setBlockState(lv2, Blocks.DRIED_GHAST.getDefaultState().rotate(BlockRotation.random(lv)), Block.NOTIFY_LISTENERS);
+            }
         }
     }
 }

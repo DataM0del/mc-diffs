@@ -27,13 +27,13 @@ extends LongRunningTask {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Text TITLE = Text.translatable("mco.backup.restoring");
     private final Backup backup;
-    private final long worldId;
+    private final long field_61055;
     private final RealmsConfigureWorldScreen lastScreen;
 
-    public RestoreTask(Backup backup, long worldId, RealmsConfigureWorldScreen lastScreen) {
+    public RestoreTask(Backup backup, long l, RealmsConfigureWorldScreen arg2) {
         this.backup = backup;
-        this.worldId = worldId;
-        this.lastScreen = lastScreen;
+        this.field_61055 = l;
+        this.lastScreen = arg2;
     }
 
     @Override
@@ -44,12 +44,12 @@ extends LongRunningTask {
                 if (this.aborted()) {
                     return;
                 }
-                lv.restoreWorld(this.worldId, this.backup.backupId);
+                lv.restoreWorld(this.field_61055, this.backup.backupId);
                 RestoreTask.pause(1L);
                 if (this.aborted()) {
                     return;
                 }
-                RestoreTask.setScreen(this.lastScreen.getNewScreen());
+                RestoreTask.setScreen(this.lastScreen);
                 return;
             } catch (RetryCallException lv2) {
                 if (this.aborted()) {

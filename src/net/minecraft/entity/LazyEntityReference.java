@@ -8,16 +8,17 @@ import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.server.ServerConfigHandler;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Uuids;
 import net.minecraft.world.World;
 import net.minecraft.world.entity.EntityQueriable;
 import net.minecraft.world.entity.UniquelyIdentifiable;
 import org.jetbrains.annotations.Nullable;
 
-public class LazyEntityReference<StoredEntityType extends UniquelyIdentifiable> {
+public final class LazyEntityReference<StoredEntityType extends UniquelyIdentifiable> {
     private static final Codec<? extends LazyEntityReference<?>> CODEC = Uuids.INT_STREAM_CODEC.xmap(LazyEntityReference::new, LazyEntityReference::getUuid);
     private static final PacketCodec<ByteBuf, ? extends LazyEntityReference<?>> PACKET_CODEC = Uuids.PACKET_CODEC.xmap(LazyEntityReference::new, LazyEntityReference::getUuid);
     private Either<UUID, StoredEntityType> value;
@@ -74,8 +75,14 @@ public class LazyEntityReference<StoredEntityType extends UniquelyIdentifiable> 
         return this.getUuid().equals(o.getUuid());
     }
 
-    public void writeNbt(NbtCompound nbt, String key) {
-        nbt.put(key, Uuids.INT_STREAM_CODEC, this.getUuid());
+    public void writeData(WriteView view, String key) {
+        view.put(key, Uuids.INT_STREAM_CODEC, this.getUuid());
+    }
+
+    public static void writeData(@Nullable LazyEntityReference<?> entityRef, WriteView view, String key) {
+        if (entityRef != null) {
+            entityRef.writeData(view, key);
+        }
     }
 
     @Nullable
@@ -84,17 +91,35 @@ public class LazyEntityReference<StoredEntityType extends UniquelyIdentifiable> 
     }
 
     @Nullable
-    public static <StoredEntityType extends UniquelyIdentifiable> LazyEntityReference<StoredEntityType> fromNbt(NbtCompound nbt, String key) {
-        return nbt.get(key, LazyEntityReference.createCodec()).orElse(null);
+    public static <StoredEntityType extends UniquelyIdentifiable> LazyEntityReference<StoredEntityType> fromData(ReadView view, String key) {
+        return view.read(key, LazyEntityReference.createCodec()).orElse(null);
     }
 
     @Nullable
-    public static <StoredEntityType extends UniquelyIdentifiable> LazyEntityReference<StoredEntityType> fromNbtOrPlayerName(NbtCompound nbt, String key, World world) {
-        Optional<UUID> optional = nbt.get(key, Uuids.INT_STREAM_CODEC);
+    public static <StoredEntityType extends UniquelyIdentifiable> LazyEntityReference<StoredEntityType> fromDataOrPlayerName(ReadView view, String key, World world) {
+        Optional<UUID> optional = view.read(key, Uuids.INT_STREAM_CODEC);
         if (optional.isPresent()) {
             return new LazyEntityReference<StoredEntityType>(optional.get());
         }
-        return nbt.getString(key).map(name -> ServerConfigHandler.getPlayerUuidByName(world.getServer(), name)).map(LazyEntityReference::new).orElse(null);
+        return view.getOptionalString(key).map(name -> ServerConfigHandler.getPlayerUuidByName(world.getServer(), name)).map(LazyEntityReference::new).orElse(null);
+    }
+
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    public boolean equals(Object object) {
+        if (object == this) {
+            return true;
+        }
+        if (!(object instanceof LazyEntityReference)) return false;
+        LazyEntityReference lv = (LazyEntityReference)object;
+        if (!this.getUuid().equals(lv.getUuid())) return false;
+        return true;
+    }
+
+    public int hashCode() {
+        return this.getUuid().hashCode();
     }
 }
 

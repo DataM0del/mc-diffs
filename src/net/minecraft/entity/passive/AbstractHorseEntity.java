@@ -21,6 +21,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.JumpingMount;
 import net.minecraft.entity.LazyEntityReference;
+import net.minecraft.entity.Leashable;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.RideableInventory;
 import net.minecraft.entity.SpawnReason;
@@ -51,7 +52,6 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -61,6 +61,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
@@ -114,7 +116,6 @@ JumpingMount {
     private int angryTicks;
     public int tailWagTicks;
     public int field_6958;
-    protected boolean inAir;
     protected SimpleInventory items;
     protected int temper = 0;
     protected float jumpStrength;
@@ -188,24 +189,26 @@ JumpingMount {
         this.ownerReference = entity != null ? new LazyEntityReference<LivingEntity>(entity) : null;
     }
 
-    public boolean isInAir() {
-        return this.inAir;
-    }
-
     public void setTame(boolean tame) {
         this.setHorseFlag(TAMED_FLAG, tame);
     }
 
-    public void setInAir(boolean inAir) {
-        this.inAir = inAir;
+    @Override
+    public void onLongLeashTick() {
+        super.onLongLeashTick();
+        if (this.isEatingGrass()) {
+            this.setEatingGrass(false);
+        }
     }
 
     @Override
-    public boolean beforeLeashTick(Entity leashHolder, float distance) {
-        if (distance > 6.0f && this.isEatingGrass()) {
-            this.setEatingGrass(false);
-        }
+    public boolean canUseQuadLeashAttachmentPoint() {
         return true;
+    }
+
+    @Override
+    public Vec3d[] getQuadLeashOffsets() {
+        return Leashable.createQuadLeashOffsets(this, 0.04, 0.52, 0.23, 0.87);
     }
 
     public boolean isEatingGrass() {
@@ -427,6 +430,10 @@ JumpingMount {
             f = 3.0f;
             i = 60;
             j = 3;
+        } else if (item.isOf(Items.CARROT)) {
+            f = 3.0f;
+            i = 60;
+            j = 3;
         } else if (item.isOf(Items.GOLDEN_CARROT)) {
             f = 4.0f;
             i = 60;
@@ -468,7 +475,7 @@ JumpingMount {
 
     protected void putPlayerOnBack(PlayerEntity player) {
         this.setEatingGrass(false);
-        this.setAngry(false);
+        this.setNotAngry();
         if (!this.getWorld().isClient) {
             player.setYaw(this.getYaw());
             player.setPitch(this.getPitch());
@@ -552,9 +559,8 @@ JumpingMount {
             this.eatingTicks = 0;
             this.setHorseFlag(EATING_FLAG, false);
         }
-        if (this.canActVoluntarily() && this.angryTicks > 0 && ++this.angryTicks > 20) {
-            this.angryTicks = 0;
-            this.setAngry(false);
+        if (this.angryTicks > 0 && --this.angryTicks <= 0) {
+            this.setNotAngry();
         }
         if (this.tailWagTicks > 0 && ++this.tailWagTicks > 8) {
             this.tailWagTicks = 0;
@@ -640,11 +646,15 @@ JumpingMount {
         this.setHorseFlag(EATING_GRASS_FLAG, eatingGrass);
     }
 
-    public void setAngry(boolean angry) {
-        if (angry) {
-            this.setEatingGrass(false);
-        }
-        this.setHorseFlag(ANGRY_FLAG, angry);
+    public void setAngry(int ticks) {
+        this.setEatingGrass(false);
+        this.setHorseFlag(ANGRY_FLAG, true);
+        this.angryTicks = ticks;
+    }
+
+    public void setNotAngry() {
+        this.setHorseFlag(ANGRY_FLAG, false);
+        this.angryTicks = 0;
     }
 
     @Nullable
@@ -653,14 +663,13 @@ JumpingMount {
     }
 
     public void updateAnger() {
-        if (this.shouldAmbientStand() && this.canActVoluntarily()) {
-            this.angryTicks = 1;
-            this.setAngry(true);
+        if (this.shouldAmbientStand() && (this.canActVoluntarily() || !this.getWorld().isClient)) {
+            this.setAngry(20);
         }
     }
 
     public void playAngrySound() {
-        if (!this.isAngry()) {
+        if (!this.isAngry() && !this.getWorld().isClient) {
             this.updateAnger();
             this.playSound(this.getAngrySound());
         }
@@ -688,8 +697,7 @@ JumpingMount {
                 this.soundTicks = 0;
             }
             if (this.isOnGround()) {
-                this.setInAir(false);
-                if (this.jumpStrength > 0.0f && !this.isInAir()) {
+                if (this.jumpStrength > 0.0f && !this.isJumping()) {
                     this.jump(this.jumpStrength, movementInput);
                 }
                 this.jumpStrength = 0.0f;
@@ -723,7 +731,6 @@ JumpingMount {
         double d = this.getJumpVelocity(strength);
         Vec3d lv = this.getVelocity();
         this.setVelocity(lv.x, d, lv.z);
-        this.setInAir(true);
         this.velocityDirty = true;
         if (movementInput.z > 0.0) {
             float g = MathHelper.sin(this.getYaw() * ((float)Math.PI / 180));
@@ -737,25 +744,23 @@ JumpingMount {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("EatingHaystack", this.isEatingGrass());
-        nbt.putBoolean("Bred", this.isBred());
-        nbt.putInt("Temper", this.getTemper());
-        nbt.putBoolean("Tame", this.isTame());
-        if (this.ownerReference != null) {
-            this.ownerReference.writeNbt(nbt, "Owner");
-        }
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("EatingHaystack", this.isEatingGrass());
+        view.putBoolean("Bred", this.isBred());
+        view.putInt("Temper", this.getTemper());
+        view.putBoolean("Tame", this.isTame());
+        LazyEntityReference.writeData(this.ownerReference, view, "Owner");
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setEatingGrass(nbt.getBoolean("EatingHaystack", false));
-        this.setBred(nbt.getBoolean("Bred", false));
-        this.setTemper(nbt.getInt("Temper", 0));
-        this.setTame(nbt.getBoolean("Tame", false));
-        this.ownerReference = LazyEntityReference.fromNbtOrPlayerName(nbt, "Owner", this.getWorld());
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setEatingGrass(view.getBoolean("EatingHaystack", false));
+        this.setBred(view.getBoolean("Bred", false));
+        this.setTemper(view.getInt("Temper", 0));
+        this.setTame(view.getBoolean("Tame", false));
+        this.ownerReference = LazyEntityReference.fromDataOrPlayerName(view, "Owner", this.getWorld());
     }
 
     @Override

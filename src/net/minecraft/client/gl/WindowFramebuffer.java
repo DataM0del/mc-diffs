@@ -55,13 +55,23 @@ extends Framebuffer {
                 this.colorAttachment.close();
                 this.colorAttachment = null;
             }
+            if (this.colorAttachmentView != null) {
+                this.colorAttachmentView.close();
+                this.colorAttachmentView = null;
+            }
             if (this.depthAttachment != null) {
                 this.depthAttachment.close();
                 this.depthAttachment = null;
             }
+            if (this.depthAttachmentView != null) {
+                this.depthAttachmentView.close();
+                this.depthAttachmentView = null;
+            }
             this.colorAttachment = this.createColorAttachment(lv);
             this.depthAttachment = this.createDepthAttachment(lv);
             if (this.colorAttachment == null || this.depthAttachment == null) continue;
+            this.colorAttachmentView = RenderSystem.getDevice().createTextureView(this.colorAttachment);
+            this.depthAttachmentView = RenderSystem.getDevice().createTextureView(this.depthAttachment);
             return lv;
         }
         throw new RuntimeException("Unrecoverable GL_OUT_OF_MEMORY (" + (this.colorAttachment == null ? "missing color" : "have color") + ", " + (this.depthAttachment == null ? "missing depth" : "have depth") + ")");
@@ -70,7 +80,7 @@ extends Framebuffer {
     @Nullable
     private GpuTexture createColorAttachment(Size size) {
         try {
-            return RenderSystem.getDevice().createTexture(() -> this.name + " / Color", TextureFormat.RGBA8, size.width, size.height, 1);
+            return RenderSystem.getDevice().createTexture(() -> this.name + " / Color", 15, TextureFormat.RGBA8, size.width, size.height, 1, 1);
         } catch (TextureAllocationException lv) {
             return null;
         }
@@ -79,7 +89,7 @@ extends Framebuffer {
     @Nullable
     private GpuTexture createDepthAttachment(Size size) {
         try {
-            return RenderSystem.getDevice().createTexture(() -> this.name + " / Depth", TextureFormat.DEPTH32, size.width, size.height, 1);
+            return RenderSystem.getDevice().createTexture(() -> this.name + " / Depth", 15, TextureFormat.DEPTH32, size.width, size.height, 1, 1);
         } catch (TextureAllocationException lv) {
             return null;
         }

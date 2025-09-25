@@ -12,8 +12,6 @@ import net.minecraft.entity.decoration.BlockAttachedEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.LeadItem;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
@@ -21,6 +19,8 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -62,47 +62,56 @@ extends BlockAttachedEntity {
 
     @Override
     public void onBreak(ServerWorld world, @Nullable Entity breaker) {
-        this.playSound(SoundEvents.ENTITY_LEASH_KNOT_BREAK, 1.0f, 1.0f);
+        this.playSound(SoundEvents.ITEM_LEAD_UNTIED, 1.0f, 1.0f);
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
+    protected void writeCustomData(WriteView view) {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
+    protected void readCustomData(ReadView view) {
     }
 
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
+        ActionResult.Success lv2;
+        ActionResult lv;
         if (this.getWorld().isClient) {
             return ActionResult.SUCCESS;
         }
+        if (player.getStackInHand(hand).isOf(Items.SHEARS) && (lv = super.interact(player, hand)) instanceof ActionResult.Success && (lv2 = (ActionResult.Success)lv).shouldIncrementStat()) {
+            return lv;
+        }
         boolean bl = false;
-        List<Leashable> list = LeadItem.collectLeashablesAround(this.getWorld(), this.getAttachedBlockPos(), entity -> {
-            Entity lv = entity.getLeashHolder();
-            return lv == player || lv == this;
-        });
-        for (Leashable lv : list) {
-            if (lv.getLeashHolder() != player) continue;
-            lv.attachLeash(this, true);
+        List<Leashable> list = Leashable.collectLeashablesHeldBy(player);
+        for (Leashable lv3 : list) {
+            if (!lv3.canBeLeashedTo(this)) continue;
+            lv3.attachLeash(this, true);
             bl = true;
         }
         boolean bl2 = false;
-        if (!bl) {
-            this.discard();
-            if (player.getAbilities().creativeMode) {
-                for (Leashable lv2 : list) {
-                    if (!lv2.isLeashed() || lv2.getLeashHolder() != this) continue;
-                    lv2.detachLeashWithoutDrop();
-                    bl2 = true;
-                }
+        if (!bl && !player.shouldCancelInteraction()) {
+            List<Leashable> list2 = Leashable.collectLeashablesHeldBy(this);
+            for (Leashable lv4 : list2) {
+                if (!lv4.canBeLeashedTo(player)) continue;
+                lv4.attachLeash(player, true);
+                bl2 = true;
             }
         }
         if (bl || bl2) {
             this.emitGameEvent(GameEvent.BLOCK_ATTACH, player);
+            this.playSoundIfNotSilent(SoundEvents.ITEM_LEAD_TIED);
+            return ActionResult.SUCCESS;
         }
-        return ActionResult.SUCCESS;
+        return super.interact(player, hand);
+    }
+
+    @Override
+    public void onHeldLeashUpdate(Leashable heldLeashable) {
+        if (Leashable.collectLeashablesHeldBy(this).isEmpty()) {
+            this.discard();
+        }
     }
 
     @Override
@@ -125,7 +134,7 @@ extends BlockAttachedEntity {
     }
 
     public void onPlace() {
-        this.playSound(SoundEvents.ENTITY_LEASH_KNOT_PLACE, 1.0f, 1.0f);
+        this.playSound(SoundEvents.ITEM_LEAD_TIED, 1.0f, 1.0f);
     }
 
     @Override

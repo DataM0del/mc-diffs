@@ -63,9 +63,9 @@ extends AbstractCriterion<Conditions> {
         @Override
         public void validate(LootContextPredicateValidator validator) {
             AbstractCriterion.Conditions.super.validate(validator);
-            validator.validateEntityPredicate(this.parent, ".parent");
-            validator.validateEntityPredicate(this.partner, ".partner");
-            validator.validateEntityPredicate(this.child, ".child");
+            validator.validateEntityPredicate(this.parent, "parent");
+            validator.validateEntityPredicate(this.partner, "partner");
+            validator.validateEntityPredicate(this.child, "child");
         }
     }
 }

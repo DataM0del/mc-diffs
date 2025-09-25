@@ -7,10 +7,9 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 
 public interface InventoryOwner {
     public static final String INVENTORY_KEY = "Inventory";
@@ -37,12 +36,12 @@ public interface InventoryOwner {
         }
     }
 
-    default public void readInventory(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        nbt.getList(INVENTORY_KEY).ifPresent(inventory -> this.getInventory().readNbtList((NbtList)inventory, registries));
+    default public void readInventory(ReadView view) {
+        view.getOptionalTypedListView(INVENTORY_KEY, ItemStack.CODEC).ifPresent(list -> this.getInventory().readDataList((ReadView.TypedListReadView<ItemStack>)list));
     }
 
-    default public void writeInventory(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        nbt.put(INVENTORY_KEY, this.getInventory().toNbtList(registries));
+    default public void writeInventory(WriteView view) {
+        this.getInventory().toDataList(view.getListAppender(INVENTORY_KEY, ItemStack.CODEC));
     }
 }
 

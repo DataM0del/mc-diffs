@@ -21,7 +21,10 @@ public record EnchantmentEffectEntry<T>(T effect, Optional<LootCondition> requir
             ErrorReporter.Impl lv = new ErrorReporter.Impl();
             LootTableReporter lv2 = new LootTableReporter(lv, lootContextType);
             condition.validate(lv2);
-            return lv.getErrorsAsString().map(errors -> DataResult.error(() -> "Validation error in enchantment effect condition: " + errors)).orElseGet(() -> DataResult.success(condition));
+            if (!lv.isEmpty()) {
+                return DataResult.error(() -> "Validation error in enchantment effect condition: " + lv.getErrorsAsString());
+            }
+            return DataResult.success(condition);
         });
     }
 

@@ -22,7 +22,7 @@ public record DamageSourcePredicate(List<TagPredicate<DamageType>> tags, Optiona
     public static final Codec<DamageSourcePredicate> CODEC = RecordCodecBuilder.create(instance -> instance.group(TagPredicate.createCodec(RegistryKeys.DAMAGE_TYPE).listOf().optionalFieldOf("tags", List.of()).forGetter(DamageSourcePredicate::tags), EntityPredicate.CODEC.optionalFieldOf("direct_entity").forGetter(DamageSourcePredicate::directEntity), EntityPredicate.CODEC.optionalFieldOf("source_entity").forGetter(DamageSourcePredicate::sourceEntity), Codec.BOOL.optionalFieldOf("is_direct").forGetter(DamageSourcePredicate::isDirect)).apply((Applicative<DamageSourcePredicate, ?>)instance, DamageSourcePredicate::new));
 
     public boolean test(ServerPlayerEntity player, DamageSource damageSource) {
-        return this.test(player.getServerWorld(), player.getPos(), damageSource);
+        return this.test(player.getWorld(), player.getPos(), damageSource);
     }
 
     public boolean test(ServerWorld world, Vec3d pos, DamageSource damageSource) {

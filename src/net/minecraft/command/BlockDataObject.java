@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.logging.LogUtils;
 import java.util.Locale;
 import java.util.function.Function;
 import net.minecraft.block.Block;
@@ -21,11 +22,15 @@ import net.minecraft.nbt.NbtHelper;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.DataCommand;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.storage.NbtReadView;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.math.BlockPos;
+import org.slf4j.Logger;
 
 public class BlockDataObject
 implements DataCommandObject {
+    private static final Logger LOGGER = LogUtils.getLogger();
     static final SimpleCommandExceptionType INVALID_BLOCK_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.data.block.invalid"));
     public static final Function<String, DataCommand.ObjectType> TYPE_FACTORY = argumentName -> new DataCommand.ObjectType((String)argumentName){
         final /* synthetic */ String argumentName;
@@ -59,9 +64,11 @@ implements DataCommandObject {
     @Override
     public void setNbt(NbtCompound nbt) {
         BlockState lv = this.blockEntity.getWorld().getBlockState(this.pos);
-        this.blockEntity.read(nbt, this.blockEntity.getWorld().getRegistryManager());
-        this.blockEntity.markDirty();
-        this.blockEntity.getWorld().updateListeners(this.pos, lv, lv, Block.NOTIFY_ALL);
+        try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(this.blockEntity.getReporterContext(), LOGGER);){
+            this.blockEntity.read(NbtReadView.create(lv2, this.blockEntity.getWorld().getRegistryManager(), nbt));
+            this.blockEntity.markDirty();
+            this.blockEntity.getWorld().updateListeners(this.pos, lv, lv, Block.NOTIFY_ALL);
+        }
     }
 
     @Override

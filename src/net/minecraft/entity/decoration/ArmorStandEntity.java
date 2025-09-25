@@ -3,6 +3,9 @@
  */
 package net.minecraft.entity.decoration;
 
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.block.Block;
@@ -28,13 +31,14 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
@@ -91,12 +95,6 @@ extends LivingEntity {
     private boolean invisible = false;
     public long lastHitTime;
     private int disabledSlots = 0;
-    private EulerAngle headRotation = DEFAULT_HEAD_ROTATION;
-    private EulerAngle bodyRotation = DEFAULT_BODY_ROTATION;
-    private EulerAngle leftArmRotation = DEFAULT_LEFT_ARM_ROTATION;
-    private EulerAngle rightArmRotation = DEFAULT_RIGHT_ARM_ROTATION;
-    private EulerAngle leftLegRotation = DEFAULT_LEFT_LEG_ROTATION;
-    private EulerAngle rightLegRotation = DEFAULT_RIGHT_LEG_ROTATION;
 
     public ArmorStandEntity(EntityType<? extends ArmorStandEntity> arg, World arg2) {
         super((EntityType<? extends LivingEntity>)arg, arg2);
@@ -147,62 +145,30 @@ extends LivingEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("Invisible", this.isInvisible());
-        nbt.putBoolean("Small", this.isSmall());
-        nbt.putBoolean("ShowArms", this.shouldShowArms());
-        nbt.putInt("DisabledSlots", this.disabledSlots);
-        nbt.putBoolean("NoBasePlate", !this.shouldShowBasePlate());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("Invisible", this.isInvisible());
+        view.putBoolean("Small", this.isSmall());
+        view.putBoolean("ShowArms", this.shouldShowArms());
+        view.putInt("DisabledSlots", this.disabledSlots);
+        view.putBoolean("NoBasePlate", !this.shouldShowBasePlate());
         if (this.isMarker()) {
-            nbt.putBoolean("Marker", this.isMarker());
+            view.putBoolean("Marker", this.isMarker());
         }
-        nbt.put("Pose", this.poseToNbt());
+        view.put("Pose", PackedRotation.CODEC, this.packRotation());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setInvisible(nbt.getBoolean("Invisible", false));
-        this.setSmall(nbt.getBoolean("Small", false));
-        this.setShowArms(nbt.getBoolean("ShowArms", false));
-        this.disabledSlots = nbt.getInt("DisabledSlots", 0);
-        this.setHideBasePlate(nbt.getBoolean("NoBasePlate", false));
-        this.setMarker(nbt.getBoolean("Marker", false));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setInvisible(view.getBoolean("Invisible", false));
+        this.setSmall(view.getBoolean("Small", false));
+        this.setShowArms(view.getBoolean("ShowArms", false));
+        this.disabledSlots = view.getInt("DisabledSlots", 0);
+        this.setHideBasePlate(view.getBoolean("NoBasePlate", false));
+        this.setMarker(view.getBoolean("Marker", false));
         this.noClip = !this.canClip();
-        this.readPoseNbt(nbt.getCompoundOrEmpty("Pose"));
-    }
-
-    private void readPoseNbt(NbtCompound arg) {
-        this.setHeadRotation(arg.get("Head", EulerAngle.CODEC).orElse(DEFAULT_HEAD_ROTATION));
-        this.setBodyRotation(arg.get("Body", EulerAngle.CODEC).orElse(DEFAULT_BODY_ROTATION));
-        this.setLeftArmRotation(arg.get("LeftArm", EulerAngle.CODEC).orElse(DEFAULT_LEFT_ARM_ROTATION));
-        this.setRightArmRotation(arg.get("RightArm", EulerAngle.CODEC).orElse(DEFAULT_RIGHT_ARM_ROTATION));
-        this.setLeftLegRotation(arg.get("LeftLeg", EulerAngle.CODEC).orElse(DEFAULT_LEFT_LEG_ROTATION));
-        this.setRightLegRotation(arg.get("RightLeg", EulerAngle.CODEC).orElse(DEFAULT_RIGHT_LEG_ROTATION));
-    }
-
-    private NbtCompound poseToNbt() {
-        NbtCompound lv = new NbtCompound();
-        if (!DEFAULT_HEAD_ROTATION.equals(this.headRotation)) {
-            lv.put("Head", EulerAngle.CODEC, this.headRotation);
-        }
-        if (!DEFAULT_BODY_ROTATION.equals(this.bodyRotation)) {
-            lv.put("Body", EulerAngle.CODEC, this.bodyRotation);
-        }
-        if (!DEFAULT_LEFT_ARM_ROTATION.equals(this.leftArmRotation)) {
-            lv.put("LeftArm", EulerAngle.CODEC, this.leftArmRotation);
-        }
-        if (!DEFAULT_RIGHT_ARM_ROTATION.equals(this.rightArmRotation)) {
-            lv.put("RightArm", EulerAngle.CODEC, this.rightArmRotation);
-        }
-        if (!DEFAULT_LEFT_LEG_ROTATION.equals(this.leftLegRotation)) {
-            lv.put("LeftLeg", EulerAngle.CODEC, this.leftLegRotation);
-        }
-        if (!DEFAULT_RIGHT_LEG_ROTATION.equals(this.rightLegRotation)) {
-            lv.put("RightLeg", EulerAngle.CODEC, this.rightLegRotation);
-        }
-        return lv;
+        view.read("Pose", PackedRotation.CODEC).ifPresent(this::unpackRotation);
     }
 
     @Override
@@ -470,35 +436,6 @@ extends LivingEntity {
     }
 
     @Override
-    public void tick() {
-        EulerAngle lv6;
-        EulerAngle lv5;
-        EulerAngle lv4;
-        EulerAngle lv3;
-        EulerAngle lv2;
-        super.tick();
-        EulerAngle lv = this.dataTracker.get(TRACKER_HEAD_ROTATION);
-        if (!this.headRotation.equals(lv)) {
-            this.setHeadRotation(lv);
-        }
-        if (!this.bodyRotation.equals(lv2 = this.dataTracker.get(TRACKER_BODY_ROTATION))) {
-            this.setBodyRotation(lv2);
-        }
-        if (!this.leftArmRotation.equals(lv3 = this.dataTracker.get(TRACKER_LEFT_ARM_ROTATION))) {
-            this.setLeftArmRotation(lv3);
-        }
-        if (!this.rightArmRotation.equals(lv4 = this.dataTracker.get(TRACKER_RIGHT_ARM_ROTATION))) {
-            this.setRightArmRotation(lv4);
-        }
-        if (!this.leftLegRotation.equals(lv5 = this.dataTracker.get(TRACKER_LEFT_LEG_ROTATION))) {
-            this.setLeftLegRotation(lv5);
-        }
-        if (!this.rightLegRotation.equals(lv6 = this.dataTracker.get(TRACKER_RIGHT_LEG_ROTATION))) {
-            this.setRightLegRotation(lv6);
-        }
-    }
-
-    @Override
     protected void updatePotionVisibility() {
         this.setInvisible(this.invisible);
     }
@@ -579,57 +516,51 @@ extends LivingEntity {
     }
 
     public void setHeadRotation(EulerAngle angle) {
-        this.headRotation = angle;
         this.dataTracker.set(TRACKER_HEAD_ROTATION, angle);
     }
 
     public void setBodyRotation(EulerAngle angle) {
-        this.bodyRotation = angle;
         this.dataTracker.set(TRACKER_BODY_ROTATION, angle);
     }
 
     public void setLeftArmRotation(EulerAngle angle) {
-        this.leftArmRotation = angle;
         this.dataTracker.set(TRACKER_LEFT_ARM_ROTATION, angle);
     }
 
     public void setRightArmRotation(EulerAngle angle) {
-        this.rightArmRotation = angle;
         this.dataTracker.set(TRACKER_RIGHT_ARM_ROTATION, angle);
     }
 
     public void setLeftLegRotation(EulerAngle angle) {
-        this.leftLegRotation = angle;
         this.dataTracker.set(TRACKER_LEFT_LEG_ROTATION, angle);
     }
 
     public void setRightLegRotation(EulerAngle angle) {
-        this.rightLegRotation = angle;
         this.dataTracker.set(TRACKER_RIGHT_LEG_ROTATION, angle);
     }
 
     public EulerAngle getHeadRotation() {
-        return this.headRotation;
+        return this.dataTracker.get(TRACKER_HEAD_ROTATION);
     }
 
     public EulerAngle getBodyRotation() {
-        return this.bodyRotation;
+        return this.dataTracker.get(TRACKER_BODY_ROTATION);
     }
 
     public EulerAngle getLeftArmRotation() {
-        return this.leftArmRotation;
+        return this.dataTracker.get(TRACKER_LEFT_ARM_ROTATION);
     }
 
     public EulerAngle getRightArmRotation() {
-        return this.rightArmRotation;
+        return this.dataTracker.get(TRACKER_RIGHT_ARM_ROTATION);
     }
 
     public EulerAngle getLeftLegRotation() {
-        return this.leftLegRotation;
+        return this.dataTracker.get(TRACKER_LEFT_LEG_ROTATION);
     }
 
     public EulerAngle getRightLegRotation() {
-        return this.rightLegRotation;
+        return this.dataTracker.get(TRACKER_RIGHT_LEG_ROTATION);
     }
 
     @Override
@@ -734,6 +665,24 @@ extends LivingEntity {
     @Override
     public boolean isPartOfGame() {
         return !this.isInvisible() && !this.isMarker();
+    }
+
+    public void unpackRotation(PackedRotation packedRotation) {
+        this.setHeadRotation(packedRotation.head());
+        this.setBodyRotation(packedRotation.body());
+        this.setLeftArmRotation(packedRotation.leftArm());
+        this.setRightArmRotation(packedRotation.rightArm());
+        this.setLeftLegRotation(packedRotation.leftLeg());
+        this.setRightLegRotation(packedRotation.rightLeg());
+    }
+
+    public PackedRotation packRotation() {
+        return new PackedRotation(this.getHeadRotation(), this.getBodyRotation(), this.getLeftArmRotation(), this.getRightArmRotation(), this.getLeftLegRotation(), this.getRightLegRotation());
+    }
+
+    public record PackedRotation(EulerAngle head, EulerAngle body, EulerAngle leftArm, EulerAngle rightArm, EulerAngle leftLeg, EulerAngle rightLeg) {
+        public static final PackedRotation DEFAULT = new PackedRotation(DEFAULT_HEAD_ROTATION, DEFAULT_BODY_ROTATION, DEFAULT_LEFT_ARM_ROTATION, DEFAULT_RIGHT_ARM_ROTATION, DEFAULT_LEFT_LEG_ROTATION, DEFAULT_RIGHT_LEG_ROTATION);
+        public static final Codec<PackedRotation> CODEC = RecordCodecBuilder.create(instance -> instance.group(EulerAngle.CODEC.optionalFieldOf("Head", DEFAULT_HEAD_ROTATION).forGetter(PackedRotation::head), EulerAngle.CODEC.optionalFieldOf("Body", DEFAULT_BODY_ROTATION).forGetter(PackedRotation::body), EulerAngle.CODEC.optionalFieldOf("LeftArm", DEFAULT_LEFT_ARM_ROTATION).forGetter(PackedRotation::leftArm), EulerAngle.CODEC.optionalFieldOf("RightArm", DEFAULT_RIGHT_ARM_ROTATION).forGetter(PackedRotation::rightArm), EulerAngle.CODEC.optionalFieldOf("LeftLeg", DEFAULT_LEFT_LEG_ROTATION).forGetter(PackedRotation::leftLeg), EulerAngle.CODEC.optionalFieldOf("RightLeg", DEFAULT_RIGHT_LEG_ROTATION).forGetter(PackedRotation::rightLeg)).apply((Applicative<PackedRotation, ?>)instance, PackedRotation::new));
     }
 }
 

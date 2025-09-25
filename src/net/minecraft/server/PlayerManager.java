@@ -8,7 +8,6 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Dynamic;
 import java.io.File;
 import java.net.SocketAddress;
 import java.nio.file.Path;
@@ -35,15 +34,12 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.message.MessageType;
 import net.minecraft.network.message.SentMessage;
 import net.minecraft.network.message.SignedMessage;
 import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
 import net.minecraft.network.packet.s2c.common.SynchronizeTagsS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkLoadDistanceS2CPacket;
 import net.minecraft.network.packet.s2c.play.DifficultyS2CPacket;
@@ -98,8 +94,11 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.ServerStatHandler;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.ReadView;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.UserCache;
 import net.minecraft.util.WorldSavePath;
@@ -113,7 +112,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldProperties;
 import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.border.WorldBorderListener;
-import net.minecraft.world.dimension.DimensionType;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -154,69 +152,74 @@ public abstract class PlayerManager {
     }
 
     public void onPlayerConnect(ClientConnection connection, ServerPlayerEntity player, ConnectedClientData clientData) {
-        ServerWorld lv4;
         String string;
-        Optional<Object> optional;
         GameProfile gameProfile = player.getGameProfile();
         UserCache lv = this.server.getUserCache();
         if (lv != null) {
-            optional = lv.getByUuid(gameProfile.getId());
+            Optional<GameProfile> optional = lv.getByUuid(gameProfile.getId());
             string = optional.map(GameProfile::getName).orElse(gameProfile.getName());
             lv.add(gameProfile);
         } else {
             string = gameProfile.getName();
         }
-        optional = this.loadPlayerData(player);
-        RegistryKey<World> lv2 = optional.flatMap(nbt -> DimensionType.worldFromDimensionNbt(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt.get("Dimension"))).resultOrPartial(LOGGER::error)).orElse(World.OVERWORLD);
-        ServerWorld lv3 = this.server.getWorld(lv2);
-        if (lv3 == null) {
-            LOGGER.warn("Unknown respawn dimension {}, defaulting to overworld", (Object)lv2);
-            lv4 = this.server.getOverworld();
-        } else {
-            lv4 = lv3;
+        try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(player.getErrorReporterContext(), LOGGER);){
+            ServerWorld lv5;
+            Optional<ReadView> optional2 = this.loadPlayerData(player, lv2);
+            RegistryKey<World> lv3 = optional2.flatMap(view -> view.read("Dimension", World.CODEC)).orElse(World.OVERWORLD);
+            ServerWorld lv4 = this.server.getWorld(lv3);
+            if (lv4 == null) {
+                LOGGER.warn("Unknown respawn dimension {}, defaulting to overworld", (Object)lv3);
+                lv5 = this.server.getOverworld();
+            } else {
+                lv5 = lv4;
+            }
+            player.setServerWorld(lv5);
+            if (optional2.isEmpty()) {
+                player.refreshPositionAndAngles(player.getWorldSpawnPos(lv5, lv5.getSpawnPos()).toBottomCenterPos(), lv5.getSpawnAngle(), 0.0f);
+            }
+            lv5.method_72079(player.getChunkPos(), 1);
+            String string2 = connection.getAddressAsString(this.server.shouldLogIps());
+            LOGGER.info("{}[{}] logged in with entity id {} at ({}, {}, {})", player.getName().getString(), string2, player.getId(), player.getX(), player.getY(), player.getZ());
+            WorldProperties lv6 = lv5.getLevelProperties();
+            player.readGameModeData(optional2.orElse(null));
+            ServerPlayNetworkHandler lv7 = new ServerPlayNetworkHandler(this.server, connection, player, clientData);
+            connection.transitionInbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(this.server.getRegistryManager()), lv7), lv7);
+            GameRules lv8 = lv5.getGameRules();
+            boolean bl = lv8.getBoolean(GameRules.DO_IMMEDIATE_RESPAWN);
+            boolean bl2 = lv8.getBoolean(GameRules.REDUCED_DEBUG_INFO);
+            boolean bl3 = lv8.getBoolean(GameRules.DO_LIMITED_CRAFTING);
+            lv7.sendPacket(new GameJoinS2CPacket(player.getId(), lv6.isHardcore(), this.server.getWorldRegistryKeys(), this.getMaxPlayerCount(), this.viewDistance, this.simulationDistance, bl2, !bl, bl3, player.createCommonPlayerSpawnInfo(lv5), this.server.shouldEnforceSecureProfile()));
+            lv7.sendPacket(new DifficultyS2CPacket(lv6.getDifficulty(), lv6.isDifficultyLocked()));
+            lv7.sendPacket(new PlayerAbilitiesS2CPacket(player.getAbilities()));
+            lv7.sendPacket(new UpdateSelectedSlotS2CPacket(player.getInventory().getSelectedSlot()));
+            ServerRecipeManager lv9 = this.server.getRecipeManager();
+            lv7.sendPacket(new SynchronizeRecipesS2CPacket(lv9.getPropertySets(), lv9.getStonecutterRecipeForSync()));
+            this.sendCommandTree(player);
+            player.getStatHandler().updateStatSet();
+            player.getRecipeBook().sendInitRecipesPacket(player);
+            this.sendScoreboard(lv5.getScoreboard(), player);
+            this.server.forcePlayerSampleUpdate();
+            MutableText lv10 = player.getGameProfile().getName().equalsIgnoreCase(string) ? Text.translatable("multiplayer.player.joined", player.getDisplayName()) : Text.translatable("multiplayer.player.joined.renamed", player.getDisplayName(), string);
+            this.broadcast(lv10.formatted(Formatting.YELLOW), false);
+            lv7.requestTeleport(player.getX(), player.getY(), player.getZ(), player.getYaw(), player.getPitch());
+            ServerMetadata lv11 = this.server.getServerMetadata();
+            if (lv11 != null && !clientData.transferred()) {
+                player.sendServerMetadata(lv11);
+            }
+            player.networkHandler.sendPacket(PlayerListS2CPacket.entryFromPlayer(this.players));
+            this.players.add(player);
+            this.playerMap.put(player.getUuid(), player);
+            this.sendToAll(PlayerListS2CPacket.entryFromPlayer(List.of(player)));
+            this.sendWorldInfo(player, lv5);
+            lv5.onPlayerConnected(player);
+            this.server.getBossBarManager().onPlayerConnect(player);
+            this.sendStatusEffects(player);
+            optional2.ifPresent(view -> {
+                player.readEnderPearls((ReadView)view);
+                player.readRootVehicle((ReadView)view);
+            });
+            player.onSpawn();
         }
-        player.setServerWorld(lv4);
-        String string2 = connection.getAddressAsString(this.server.shouldLogIps());
-        LOGGER.info("{}[{}] logged in with entity id {} at ({}, {}, {})", player.getName().getString(), string2, player.getId(), player.getX(), player.getY(), player.getZ());
-        WorldProperties lv5 = lv4.getLevelProperties();
-        player.readGameModeNbt(optional.orElse(null));
-        ServerPlayNetworkHandler lv6 = new ServerPlayNetworkHandler(this.server, connection, player, clientData);
-        connection.transitionInbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(this.server.getRegistryManager()), lv6), lv6);
-        GameRules lv7 = lv4.getGameRules();
-        boolean bl = lv7.getBoolean(GameRules.DO_IMMEDIATE_RESPAWN);
-        boolean bl2 = lv7.getBoolean(GameRules.REDUCED_DEBUG_INFO);
-        boolean bl3 = lv7.getBoolean(GameRules.DO_LIMITED_CRAFTING);
-        lv6.sendPacket(new GameJoinS2CPacket(player.getId(), lv5.isHardcore(), this.server.getWorldRegistryKeys(), this.getMaxPlayerCount(), this.viewDistance, this.simulationDistance, bl2, !bl, bl3, player.createCommonPlayerSpawnInfo(lv4), this.server.shouldEnforceSecureProfile()));
-        lv6.sendPacket(new DifficultyS2CPacket(lv5.getDifficulty(), lv5.isDifficultyLocked()));
-        lv6.sendPacket(new PlayerAbilitiesS2CPacket(player.getAbilities()));
-        lv6.sendPacket(new UpdateSelectedSlotS2CPacket(player.getInventory().getSelectedSlot()));
-        ServerRecipeManager lv8 = this.server.getRecipeManager();
-        lv6.sendPacket(new SynchronizeRecipesS2CPacket(lv8.getPropertySets(), lv8.getStonecutterRecipeForSync()));
-        this.sendCommandTree(player);
-        player.getStatHandler().updateStatSet();
-        player.getRecipeBook().sendInitRecipesPacket(player);
-        this.sendScoreboard(lv4.getScoreboard(), player);
-        this.server.forcePlayerSampleUpdate();
-        MutableText lv9 = player.getGameProfile().getName().equalsIgnoreCase(string) ? Text.translatable("multiplayer.player.joined", player.getDisplayName()) : Text.translatable("multiplayer.player.joined.renamed", player.getDisplayName(), string);
-        this.broadcast(lv9.formatted(Formatting.YELLOW), false);
-        lv6.requestTeleport(player.getX(), player.getY(), player.getZ(), player.getYaw(), player.getPitch());
-        ServerMetadata lv10 = this.server.getServerMetadata();
-        if (lv10 != null && !clientData.transferred()) {
-            player.sendServerMetadata(lv10);
-        }
-        player.networkHandler.sendPacket(PlayerListS2CPacket.entryFromPlayer(this.players));
-        this.players.add(player);
-        this.playerMap.put(player.getUuid(), player);
-        this.sendToAll(PlayerListS2CPacket.entryFromPlayer(List.of(player)));
-        this.sendWorldInfo(player, lv4);
-        lv4.onPlayerConnected(player);
-        this.server.getBossBarManager().onPlayerConnect(player);
-        this.sendStatusEffects(player);
-        optional.ifPresent(arg2 -> {
-            player.readEnderPearls((NbtCompound)arg2);
-            player.readRootVehicle((NbtCompound)arg2);
-        });
-        player.onSpawn();
     }
 
     protected void sendScoreboard(ServerScoreboard scoreboard, ServerPlayerEntity player) {
@@ -273,15 +276,16 @@ public abstract class PlayerManager {
         });
     }
 
-    public Optional<NbtCompound> loadPlayerData(ServerPlayerEntity player) {
-        Optional<NbtCompound> optional;
+    public Optional<ReadView> loadPlayerData(ServerPlayerEntity player, ErrorReporter errorReporter) {
+        Optional<ReadView> optional;
         NbtCompound lv = this.server.getSaveProperties().getPlayerData();
         if (this.server.isHost(player.getGameProfile()) && lv != null) {
-            optional = Optional.of(lv);
-            player.readNbt(lv);
+            ReadView lv2 = NbtReadView.create(errorReporter, player.getRegistryManager(), lv);
+            optional = Optional.of(lv2);
+            player.readData(lv2);
             LOGGER.debug("loading single player");
         } else {
-            optional = this.saveHandler.loadPlayerData(player);
+            optional = this.saveHandler.loadPlayerData((PlayerEntity)player, errorReporter);
         }
         return optional;
     }
@@ -300,7 +304,7 @@ public abstract class PlayerManager {
 
     public void remove(ServerPlayerEntity player) {
         Object lv2;
-        ServerWorld lv = player.getServerWorld();
+        ServerWorld lv = player.getWorld();
         player.incrementStat(Stats.LEAVE_GAME);
         this.savePlayerData(player);
         if (player.hasVehicle() && ((Entity)(lv2 = player.getRootVehicle())).hasPlayerRider()) {
@@ -353,10 +357,6 @@ public abstract class PlayerManager {
         return null;
     }
 
-    public ServerPlayerEntity createPlayer(GameProfile profile, SyncedClientOptions syncedOptions) {
-        return new ServerPlayerEntity(this.server, this.server.getOverworld(), profile, syncedOptions);
-    }
-
     public boolean disconnectDuplicateLogins(GameProfile profile) {
         UUID uUID = profile.getId();
         Set<ServerPlayerEntity> set = Sets.newIdentityHashSet();
@@ -379,7 +379,7 @@ public abstract class PlayerManager {
         BlockState lv10;
         ServerWorld lv8;
         this.players.remove(player);
-        player.getServerWorld().removePlayer(player, removalReason);
+        player.getWorld().removePlayer(player, removalReason);
         TeleportTarget lv = player.getRespawnTarget(!alive, TeleportTarget.NO_OP);
         ServerWorld lv2 = lv.world();
         ServerPlayerEntity lv3 = new ServerPlayerEntity(this.server, lv2, player.getGameProfile(), player.getClientOptions());
@@ -399,7 +399,7 @@ public abstract class PlayerManager {
             lv3.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.NO_RESPAWN_BLOCK, GameStateChangeS2CPacket.field_33328));
         }
         byte b = alive ? PlayerRespawnS2CPacket.KEEP_ATTRIBUTES : (byte)0;
-        ServerWorld lv5 = lv3.getServerWorld();
+        ServerWorld lv5 = lv3.getWorld();
         WorldProperties lv6 = lv5.getLevelProperties();
         lv3.networkHandler.sendPacket(new PlayerRespawnS2CPacket(lv3.createCommonPlayerSpawnInfo(lv5), b));
         lv3.networkHandler.requestTeleport(lv3.getX(), lv3.getY(), lv3.getZ(), lv3.getYaw(), lv3.getPitch());

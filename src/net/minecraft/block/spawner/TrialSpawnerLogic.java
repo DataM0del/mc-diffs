@@ -5,6 +5,7 @@ package net.minecraft.block.spawner;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -30,7 +31,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
@@ -40,6 +40,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import net.minecraft.util.ErrorReporter;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -53,58 +58,51 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.event.GameEvent;
+import org.slf4j.Logger;
 
 public final class TrialSpawnerLogic {
-    public static final String NORMAL_CONFIG_NBT_KEY = "normal_config";
-    public static final String OMINOUS_CONFIG_NBT_KEY = "ominous_config";
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int field_47358 = 40;
     private static final int DEFAULT_COOLDOWN_LENGTH = 36000;
     private static final int DEFAULT_ENTITY_DETECTION_RANGE = 14;
     private static final int MAX_ENTITY_DISTANCE = 47;
     private static final int MAX_ENTITY_DISTANCE_SQUARED = MathHelper.square(47);
     private static final float SOUND_RATE_PER_TICK = 0.02f;
-    private RegistryEntry<TrialSpawnerConfig> normalConfig;
-    private RegistryEntry<TrialSpawnerConfig> ominousConfig;
-    private final TrialSpawnerData data;
-    private final int entityDetectionRange;
-    private final int cooldownLength;
+    private final TrialSpawnerData data = new TrialSpawnerData();
+    private FullConfig fullConfig;
     private final TrialSpawner trialSpawner;
     private EntityDetector entityDetector;
     private final EntityDetector.Selector entitySelector;
     private boolean forceActivate;
     private boolean ominous;
 
-    public MapCodec<TrialSpawnerLogic> codec() {
-        return RecordCodecBuilder.mapCodec(instance -> instance.group(TrialSpawnerConfig.ENTRY_CODEC.optionalFieldOf(NORMAL_CONFIG_NBT_KEY, RegistryEntry.of(TrialSpawnerConfig.DEFAULT)).forGetter(arg -> arg.normalConfig), TrialSpawnerConfig.ENTRY_CODEC.optionalFieldOf(OMINOUS_CONFIG_NBT_KEY, RegistryEntry.of(TrialSpawnerConfig.DEFAULT)).forGetter(arg -> arg.ominousConfig), TrialSpawnerData.codec.forGetter(TrialSpawnerLogic::getData), Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("target_cooldown_length", 36000).forGetter(TrialSpawnerLogic::getCooldownLength), Codec.intRange(1, 128).optionalFieldOf("required_player_range", 14).forGetter(TrialSpawnerLogic::getDetectionRadius)).apply((Applicative<TrialSpawnerLogic, ?>)instance, (normalConfig, ominousConfig, data, cooldownLength, entityDetectionRange) -> new TrialSpawnerLogic((RegistryEntry<TrialSpawnerConfig>)normalConfig, (RegistryEntry<TrialSpawnerConfig>)ominousConfig, (TrialSpawnerData)data, (int)cooldownLength, (int)entityDetectionRange, this.trialSpawner, this.entityDetector, this.entitySelector)));
-    }
-
-    public TrialSpawnerLogic(TrialSpawner trialSpawner, EntityDetector entityDetector, EntityDetector.Selector entitySelector) {
-        this(RegistryEntry.of(TrialSpawnerConfig.DEFAULT), RegistryEntry.of(TrialSpawnerConfig.DEFAULT), new TrialSpawnerData(), 36000, 14, trialSpawner, entityDetector, entitySelector);
-    }
-
-    public TrialSpawnerLogic(RegistryEntry<TrialSpawnerConfig> normalConfig, RegistryEntry<TrialSpawnerConfig> ominousConfig, TrialSpawnerData data, int cooldownLength, int entityDetectionRange, TrialSpawner trialSpawner, EntityDetector entityDetector, EntityDetector.Selector entitySelector) {
-        this.normalConfig = normalConfig;
-        this.ominousConfig = ominousConfig;
-        this.data = data;
-        this.cooldownLength = cooldownLength;
-        this.entityDetectionRange = entityDetectionRange;
+    public TrialSpawnerLogic(FullConfig fullConfig, TrialSpawner trialSpawner, EntityDetector entityDetector, EntityDetector.Selector entitySelector) {
+        this.fullConfig = fullConfig;
         this.trialSpawner = trialSpawner;
         this.entityDetector = entityDetector;
         this.entitySelector = entitySelector;
     }
 
     public TrialSpawnerConfig getConfig() {
-        return this.ominous ? this.getOminousConfig() : this.getNormalConfig();
+        return this.ominous ? this.fullConfig.ominous().value() : this.fullConfig.normal.value();
     }
 
-    @VisibleForTesting
     public TrialSpawnerConfig getNormalConfig() {
-        return this.normalConfig.value();
+        return this.fullConfig.normal.value();
     }
 
-    @VisibleForTesting
     public TrialSpawnerConfig getOminousConfig() {
-        return this.ominousConfig.value();
+        return this.fullConfig.ominous.value();
+    }
+
+    public void readData(ReadView view) {
+        view.read(TrialSpawnerData.Packed.CODEC).ifPresent(this.data::unpack);
+        this.fullConfig = view.read(FullConfig.CODEC).orElse(FullConfig.DEFAULT);
+    }
+
+    public void writeData(WriteView view) {
+        view.put(TrialSpawnerData.Packed.CODEC, this.data.pack());
+        view.put(FullConfig.CODEC, this.fullConfig);
     }
 
     public void setOminous(ServerWorld world, BlockPos pos) {
@@ -123,20 +121,20 @@ public final class TrialSpawnerLogic {
         return this.ominous;
     }
 
-    public TrialSpawnerData getData() {
-        return this.data;
-    }
-
     public int getCooldownLength() {
-        return this.cooldownLength;
+        return this.fullConfig.targetCooldownLength;
     }
 
     public int getDetectionRadius() {
-        return this.entityDetectionRange;
+        return this.fullConfig.requiredPlayerRange;
     }
 
     public TrialSpawnerState getSpawnerState() {
         return this.trialSpawner.getSpawnerState();
+    }
+
+    public TrialSpawnerData getData() {
+        return this.data;
     }
 
     public void setSpawnerState(World world, TrialSpawnerState spawnerState) {
@@ -166,56 +164,71 @@ public final class TrialSpawnerLogic {
     }
 
     public Optional<UUID> trySpawnMob(ServerWorld world, BlockPos pos) {
-        MobSpawnerEntry.CustomSpawnRules lv6;
         Random lv = world.getRandom();
         MobSpawnerEntry lv2 = this.data.getSpawnData(this, world.getRandom());
-        NbtCompound lv3 = lv2.entity();
-        Optional<EntityType<?>> optional = EntityType.fromNbt(lv3);
-        if (optional.isEmpty()) {
-            return Optional.empty();
-        }
-        Vec3d lv4 = lv3.get("Pos", Vec3d.CODEC).orElseGet(() -> new Vec3d((double)pos.getX() + (lv.nextDouble() - lv.nextDouble()) * (double)this.getConfig().spawnRange() + 0.5, pos.getY() + lv.nextInt(3) - 1, (double)pos.getZ() + (lv.nextDouble() - lv.nextDouble()) * (double)this.getConfig().spawnRange() + 0.5));
-        if (!world.isSpaceEmpty(optional.get().getSpawnBox(lv4.x, lv4.y, lv4.z))) {
-            return Optional.empty();
-        }
-        if (!TrialSpawnerLogic.hasLineOfSight(world, pos.toCenterPos(), lv4)) {
-            return Optional.empty();
-        }
-        BlockPos lv5 = BlockPos.ofFloored(lv4);
-        if (!SpawnRestriction.canSpawn(optional.get(), world, SpawnReason.TRIAL_SPAWNER, lv5, world.getRandom())) {
-            return Optional.empty();
-        }
-        if (lv2.getCustomSpawnRules().isPresent() && !(lv6 = lv2.getCustomSpawnRules().get()).canSpawn(lv5, world)) {
-            return Optional.empty();
-        }
-        Entity lv7 = EntityType.loadEntityWithPassengers(lv3, world, SpawnReason.TRIAL_SPAWNER, arg3 -> {
-            arg3.refreshPositionAndAngles(arg.x, arg.y, arg.z, lv.nextFloat() * 360.0f, 0.0f);
-            return arg3;
-        });
-        if (lv7 == null) {
-            return Optional.empty();
-        }
-        if (lv7 instanceof MobEntity) {
-            boolean bl;
-            MobEntity lv8 = (MobEntity)lv7;
-            if (!lv8.canSpawn(world)) {
-                return Optional.empty();
+        try (ErrorReporter.Logging lv3 = new ErrorReporter.Logging(() -> "spawner@" + String.valueOf(pos), LOGGER);){
+            Object lv9;
+            MobSpawnerEntry.CustomSpawnRules lv7;
+            ReadView lv4 = NbtReadView.create(lv3, world.getRegistryManager(), lv2.entity());
+            Optional<EntityType<?>> optional = EntityType.fromData(lv4);
+            if (optional.isEmpty()) {
+                Optional<UUID> optional2 = Optional.empty();
+                return optional2;
             }
-            boolean bl2 = bl = lv2.getNbt().getSize() == 1 && lv2.getNbt().getString("id").isPresent();
-            if (bl) {
-                lv8.initialize(world, world.getLocalDifficulty(lv8.getBlockPos()), SpawnReason.TRIAL_SPAWNER, null);
+            Vec3d lv5 = lv4.read("Pos", Vec3d.CODEC).orElseGet(() -> {
+                TrialSpawnerConfig lv = this.getConfig();
+                return new Vec3d((double)pos.getX() + (lv.nextDouble() - lv.nextDouble()) * (double)lv.spawnRange() + 0.5, pos.getY() + lv.nextInt(3) - 1, (double)pos.getZ() + (lv.nextDouble() - lv.nextDouble()) * (double)lv.spawnRange() + 0.5);
+            });
+            if (!world.isSpaceEmpty(optional.get().getSpawnBox(lv5.x, lv5.y, lv5.z))) {
+                Optional<UUID> optional3 = Optional.empty();
+                return optional3;
             }
-            lv8.setPersistent();
-            lv2.getEquipment().ifPresent(lv8::setEquipmentFromTable);
+            if (!TrialSpawnerLogic.hasLineOfSight(world, pos.toCenterPos(), lv5)) {
+                Optional<UUID> optional4 = Optional.empty();
+                return optional4;
+            }
+            BlockPos lv6 = BlockPos.ofFloored(lv5);
+            if (!SpawnRestriction.canSpawn(optional.get(), world, SpawnReason.TRIAL_SPAWNER, lv6, world.getRandom())) {
+                Optional<UUID> optional5 = Optional.empty();
+                return optional5;
+            }
+            if (lv2.getCustomSpawnRules().isPresent() && !(lv7 = lv2.getCustomSpawnRules().get()).canSpawn(lv6, world)) {
+                Optional<UUID> optional6 = Optional.empty();
+                return optional6;
+            }
+            Entity lv8 = EntityType.loadEntityWithPassengers(lv4, (World)world, SpawnReason.TRIAL_SPAWNER, entity -> {
+                entity.refreshPositionAndAngles(arg.x, arg.y, arg.z, lv.nextFloat() * 360.0f, 0.0f);
+                return entity;
+            });
+            if (lv8 == null) {
+                Optional<UUID> optional7 = Optional.empty();
+                return optional7;
+            }
+            if (lv8 instanceof MobEntity) {
+                boolean bl;
+                lv9 = (MobEntity)lv8;
+                if (!((MobEntity)lv9).canSpawn(world)) {
+                    Optional<UUID> optional8 = Optional.empty();
+                    return optional8;
+                }
+                boolean bl2 = bl = lv2.getNbt().getSize() == 1 && lv2.getNbt().getString("id").isPresent();
+                if (bl) {
+                    ((MobEntity)lv9).initialize(world, world.getLocalDifficulty(((Entity)lv9).getBlockPos()), SpawnReason.TRIAL_SPAWNER, null);
+                }
+                ((MobEntity)lv9).setPersistent();
+                lv2.getEquipment().ifPresent(((MobEntity)lv9)::setEquipmentFromTable);
+            }
+            if (!world.spawnNewEntityAndPassengers(lv8)) {
+                lv9 = Optional.empty();
+                return lv9;
+            }
+            Type lv10 = this.ominous ? Type.OMINOUS : Type.NORMAL;
+            world.syncWorldEvent(WorldEvents.TRIAL_SPAWNER_SPAWNS_MOB, pos, lv10.getIndex());
+            world.syncWorldEvent(WorldEvents.TRIAL_SPAWNER_SPAWNS_MOB_AT_SPAWN_POS, lv6, lv10.getIndex());
+            world.emitGameEvent(lv8, GameEvent.ENTITY_PLACE, lv6);
+            Optional<UUID> optional9 = Optional.of(lv8.getUuid());
+            return optional9;
         }
-        if (!world.spawnNewEntityAndPassengers(lv7)) {
-            return Optional.empty();
-        }
-        Type lv9 = this.ominous ? Type.OMINOUS : Type.NORMAL;
-        world.syncWorldEvent(WorldEvents.TRIAL_SPAWNER_SPAWNS_MOB, pos, lv9.getIndex());
-        world.syncWorldEvent(WorldEvents.TRIAL_SPAWNER_SPAWNS_MOB_AT_SPAWN_POS, lv5, lv9.getIndex());
-        world.emitGameEvent(lv7, GameEvent.ENTITY_PLACE, lv5);
-        return Optional.of(lv7.getUuid());
     }
 
     public void ejectLootTable(ServerWorld world, BlockPos pos, RegistryKey<LootTable> lootTable) {
@@ -316,8 +329,7 @@ public final class TrialSpawnerLogic {
 
     public void setEntityType(EntityType<?> entityType, World world) {
         this.data.reset();
-        this.normalConfig = RegistryEntry.of(this.normalConfig.value().withSpawnPotential(entityType));
-        this.ominousConfig = RegistryEntry.of(this.ominousConfig.value().withSpawnPotential(entityType));
+        this.fullConfig = this.fullConfig.withEntityType(entityType);
         this.setSpawnerState(world, TrialSpawnerState.INACTIVE);
     }
 
@@ -331,6 +343,15 @@ public final class TrialSpawnerLogic {
     @VisibleForTesting
     public void forceActivate() {
         this.forceActivate = true;
+    }
+
+    public record FullConfig(RegistryEntry<TrialSpawnerConfig> normal, RegistryEntry<TrialSpawnerConfig> ominous, int targetCooldownLength, int requiredPlayerRange) {
+        public static final MapCodec<FullConfig> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(TrialSpawnerConfig.ENTRY_CODEC.optionalFieldOf("normal_config", RegistryEntry.of(TrialSpawnerConfig.DEFAULT)).forGetter(FullConfig::normal), TrialSpawnerConfig.ENTRY_CODEC.optionalFieldOf("ominous_config", RegistryEntry.of(TrialSpawnerConfig.DEFAULT)).forGetter(FullConfig::ominous), Codecs.NON_NEGATIVE_INT.optionalFieldOf("target_cooldown_length", 36000).forGetter(FullConfig::targetCooldownLength), Codec.intRange(1, 128).optionalFieldOf("required_player_range", 14).forGetter(FullConfig::requiredPlayerRange)).apply((Applicative<FullConfig, ?>)instance, FullConfig::new));
+        public static final FullConfig DEFAULT = new FullConfig(RegistryEntry.of(TrialSpawnerConfig.DEFAULT), RegistryEntry.of(TrialSpawnerConfig.DEFAULT), 36000, 14);
+
+        public FullConfig withEntityType(EntityType<?> entityType) {
+            return new FullConfig(RegistryEntry.of(this.normal.value().withSpawnPotential(entityType)), RegistryEntry.of(this.ominous.value().withSpawnPotential(entityType)), this.targetCooldownLength, this.requiredPlayerRange);
+        }
     }
 
     public static interface TrialSpawner {

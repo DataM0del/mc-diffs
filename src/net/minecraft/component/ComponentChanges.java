@@ -64,7 +64,7 @@ public final class ComponentChanges {
 
         public <T> PacketCodec<RegistryByteBuf, T> apply(ComponentType<T> arg) {
             PacketCodec lv = arg.getPacketCodec().cast();
-            return lv.collect(PacketCodecs.lengthPrepended(Integer.MAX_VALUE));
+            return lv.collect(PacketCodecs.lengthPrependedRegistry(Integer.MAX_VALUE));
         }
     });
     private static final String REMOVE_PREFIX = "!";

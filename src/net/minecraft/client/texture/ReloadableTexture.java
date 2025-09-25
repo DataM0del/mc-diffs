@@ -33,17 +33,17 @@ extends AbstractTexture {
     }
 
     public void reload(TextureContents contents) {
-        boolean bl2;
         boolean bl = contents.clamp();
-        this.bilinear = bl2 = contents.blur();
+        boolean bl2 = contents.blur();
         try (NativeImage lv = contents.image();){
             this.load(lv, bl2, bl);
         }
     }
 
-    private void load(NativeImage image, boolean blur, boolean clamp) {
+    protected void load(NativeImage image, boolean blur, boolean clamp) {
         GpuDevice gpuDevice = RenderSystem.getDevice();
-        this.glTexture = gpuDevice.createTexture(this.textureId::toString, TextureFormat.RGBA8, image.getWidth(), image.getHeight(), 1);
+        this.glTexture = gpuDevice.createTexture(this.textureId::toString, 5, TextureFormat.RGBA8, image.getWidth(), image.getHeight(), 1, 1);
+        this.glTextureView = gpuDevice.createTextureView(this.glTexture);
         this.setFilter(blur, false);
         this.setClamp(clamp);
         gpuDevice.createCommandEncoder().writeToTexture(this.glTexture, image);

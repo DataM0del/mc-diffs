@@ -9,9 +9,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.component.type.FoodComponent;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
@@ -67,7 +65,6 @@ import net.minecraft.item.DyeItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ItemStackParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registry;
@@ -81,6 +78,8 @@ import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Hand;
@@ -244,21 +243,21 @@ implements Angerable {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("CollarColor", DyeColor.INDEX_CODEC, this.getCollarColor());
-        Variants.writeVariantToNbt(nbt, this.getVariant());
-        this.writeAngerToNbt(nbt);
-        this.getSoundVariant().getKey().ifPresent(soundVariant -> nbt.put("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT), soundVariant));
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("CollarColor", DyeColor.INDEX_CODEC, this.getCollarColor());
+        Variants.writeVariantToNbt(view, this.getVariant());
+        this.writeAngerToData(view);
+        this.getSoundVariant().getKey().ifPresent(soundVariant -> view.put("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT), soundVariant));
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        Variants.readVariantFromNbt(nbt, this.getRegistryManager(), RegistryKeys.WOLF_VARIANT).ifPresent(this::setVariant);
-        this.setCollarColor(nbt.get("CollarColor", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLLAR_COLOR));
-        this.readAngerFromNbt(this.getWorld(), nbt);
-        nbt.get("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT)).flatMap(soundVariantKey -> this.getRegistryManager().getOrThrow(RegistryKeys.WOLF_SOUND_VARIANT).getOptional(soundVariantKey)).ifPresent(this::setSoundVariant);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        Variants.readVariantFromNbt(view, RegistryKeys.WOLF_VARIANT).ifPresent(this::setVariant);
+        this.setCollarColor(view.read("CollarColor", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLLAR_COLOR));
+        this.readAngerFromData(this.getWorld(), view);
+        view.read("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT)).flatMap(soundVariantKey -> this.getRegistryManager().getOrThrow(RegistryKeys.WOLF_SOUND_VARIANT).getOptional(soundVariantKey)).ifPresent(this::setSoundVariant);
     }
 
     @Override
@@ -268,13 +267,13 @@ implements Angerable {
             WolfData lv = (WolfData)entityData;
             this.setVariant(lv.variant);
         } else {
-            Optional<? extends RegistryEntry<WolfVariant>> optional = WolfVariants.select(this.random, this.getRegistryManager(), SpawnContext.of(world, this.getBlockPos()));
+            Optional optional = Variants.select(SpawnContext.of(world, this.getBlockPos()), RegistryKeys.WOLF_VARIANT);
             if (optional.isPresent()) {
                 this.setVariant(optional.get());
                 entityData = new WolfData(optional.get());
             }
         }
-        this.setSoundVariant(WolfSoundVariants.select(this.getRegistryManager(), this.random));
+        this.setSoundVariant(WolfSoundVariants.select(this.getRegistryManager(), world.getRandom()));
         return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
@@ -420,7 +419,7 @@ implements Angerable {
         ItemStack lv = this.getBodyArmor();
         int i = lv.getDamage();
         int j = lv.getMaxDamage();
-        lv.damage(MathHelper.ceil(amount), this, EquipmentSlot.BODY);
+        lv.damage(MathHelper.ceil(amount), (LivingEntity)this, EquipmentSlot.BODY);
         if (Cracks.WOLF_ARMOR.getCrackLevel(i, j) != Cracks.WOLF_ARMOR.getCrackLevel(this.getBodyArmor())) {
             this.playSoundIfNotSilent(SoundEvents.ITEM_WOLF_ARMOR_CRACK);
             world.spawnParticles(new ItemStackParticleEffect(ParticleTypes.ITEM, Items.ARMADILLO_SCUTE.getDefaultStack()), this.getX(), this.getY() + 1.0, this.getZ(), 20, 0.2, 0.1, 0.2, 0.1);
@@ -444,6 +443,11 @@ implements Angerable {
     @Override
     protected void damageArmor(DamageSource source, float amount) {
         this.damageEquipment(source, amount, EquipmentSlot.BODY);
+    }
+
+    @Override
+    protected boolean canRemoveSaddle(PlayerEntity player) {
+        return this.isOwner(player);
     }
 
     /*
@@ -477,17 +481,6 @@ implements Angerable {
                 lv.decrementUnlessCreative(1, player);
                 return ActionResult.SUCCESS;
             }
-            if (lv.isOf(Items.SHEARS) && this.isOwner(player) && this.isWearingBodyArmor() && (!EnchantmentHelper.hasAnyEnchantmentsWith(this.getBodyArmor(), EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE) || player.isCreative())) {
-                lv.damage(1, player, WolfEntity.getSlotForHand(hand));
-                this.playSoundIfNotSilent(SoundEvents.ITEM_ARMOR_UNEQUIP_WOLF);
-                ItemStack lv6 = this.getBodyArmor();
-                this.equipBodyArmor(ItemStack.EMPTY);
-                World world = this.getWorld();
-                if (!(world instanceof ServerWorld)) return ActionResult.SUCCESS;
-                ServerWorld lv7 = (ServerWorld)world;
-                this.dropStack(lv7, lv6);
-                return ActionResult.SUCCESS;
-            }
             if (this.isInSittingPose() && this.isWearingBodyArmor() && this.isOwner(player) && this.getBodyArmor().isDamaged() && this.getBodyArmor().canRepairWith(lv)) {
                 lv.decrement(1);
                 this.playSoundIfNotSilent(SoundEvents.ITEM_WOLF_ARMOR_REPAIR);
@@ -496,8 +489,8 @@ implements Angerable {
                 lv6.setDamage(Math.max(0, lv6.getDamage() - i));
                 return ActionResult.SUCCESS;
             }
-            ActionResult lv8 = super.interactMob(player, hand);
-            if (lv8.isAccepted() || !this.isOwner(player)) return lv8;
+            ActionResult lv7 = super.interactMob(player, hand);
+            if (lv7.isAccepted() || !this.isOwner(player)) return lv7;
             this.setSitting(!this.isSitting());
             this.jumping = false;
             this.navigation.stop();

@@ -208,7 +208,7 @@ implements AutoCloseable {
                 if (!lv4.equals(arg2)) {
                     LOGGER.warn("Chunk {} has invalid position {}", (Object)arg2, (Object)lv4);
                 }
-                boolean bl2 = bl = i < SharedConstants.getGameVersion().getSaveVersion().getId();
+                boolean bl2 = bl = i < SharedConstants.getGameVersion().dataVersion().id();
                 if (WorldUpdater.this.eraseCache) {
                     bl = bl || lv3.contains("Heightmaps");
                     lv3.remove("Heightmaps");
@@ -265,7 +265,7 @@ implements AutoCloseable {
                 boolean bl;
                 int i = VersionedChunkStorage.getDataVersion(lv);
                 NbtCompound lv2 = this.updateNbt(arg, lv);
-                boolean bl2 = bl = i < SharedConstants.getGameVersion().getSaveVersion().getId();
+                boolean bl2 = bl = i < SharedConstants.getGameVersion().dataVersion().id();
                 if (bl || WorldUpdater.this.recreateRegionFiles) {
                     if (this.pendingUpdateFuture != null) {
                         this.pendingUpdateFuture.join();

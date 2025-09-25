@@ -26,6 +26,7 @@ public class ScreenTexts {
     public static final Text OPEN_LINK = Text.translatable("chat.link.open");
     public static final Text COPY_LINK_TO_CLIPBOARD = Text.translatable("gui.copy_link_to_clipboard");
     public static final Text DISCONNECT = Text.translatable("menu.disconnect");
+    public static final Text RETURN_TO_MENU = Text.translatable("menu.returnToMenu");
     public static final Text CONNECT_FAILED_TRANSFER = Text.translatable("connect.failed.transfer");
     public static final Text CONNECT_FAILED = Text.translatable("connect.failed");
     public static final Text LINE_BREAK = Text.literal("\n");
@@ -51,6 +52,10 @@ public class ScreenTexts {
 
     public static Text onOrOff(boolean on) {
         return on ? ON : OFF;
+    }
+
+    public static Text returnToMenuOrDisconnect(boolean singleplayer) {
+        return singleplayer ? RETURN_TO_MENU : DISCONNECT;
     }
 
     public static MutableText composeToggleText(Text text, boolean value) {

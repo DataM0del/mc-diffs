@@ -33,7 +33,9 @@ import net.minecraft.client.render.BuiltChunkStorage;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.chunk.AbstractChunkRenderData;
 import net.minecraft.client.render.chunk.ChunkBuilder;
+import net.minecraft.client.render.chunk.ChunkRenderData;
 import net.minecraft.client.render.chunk.Octree;
 import net.minecraft.server.network.ChunkFilter;
 import net.minecraft.util.Util;
@@ -149,7 +151,7 @@ public class ChunkRenderingDataPreparer {
         }, Util.getMainWorkerExecutor());
     }
 
-    private void updateNow(boolean bl, Frustum frustum, List<ChunkBuilder.BuiltChunk> builtChunks, Vec3d cameraPos, LongOpenHashSet activeSections) {
+    private void updateNow(boolean cullChunks, Frustum frustum, List<ChunkBuilder.BuiltChunk> builtChunks, Vec3d cameraPos, LongOpenHashSet activeSections) {
         PreparerState lv = this.state.get();
         this.scheduleNew(lv);
         if (!lv.events.sectionsToPropagateFrom.isEmpty()) {
@@ -166,20 +168,20 @@ public class ChunkRenderingDataPreparer {
                     this.needsUpdate.set(true);
                 }
             };
-            this.update(lv.storage, cameraPos, queue, bl, consumer, activeSections);
+            this.update(lv.storage, cameraPos, queue, cullChunks, consumer, activeSections);
         }
     }
 
-    private void scheduleNew(PreparerState arg) {
-        LongIterator longIterator = arg.events.chunksWhichReceivedNeighbors.iterator();
+    private void scheduleNew(PreparerState preparerState) {
+        LongIterator longIterator = preparerState.events.chunksWhichReceivedNeighbors.iterator();
         while (longIterator.hasNext()) {
             long l = longIterator.nextLong();
-            List list = (List)arg.storage.queue.get(l);
+            List list = (List)preparerState.storage.queue.get(l);
             if (list == null || !((ChunkBuilder.BuiltChunk)list.get(0)).shouldBuild()) continue;
-            arg.events.sectionsToPropagateFrom.addAll(list);
-            arg.storage.queue.remove(l);
+            preparerState.events.sectionsToPropagateFrom.addAll(list);
+            preparerState.storage.queue.remove(l);
         }
-        arg.events.chunksWhichReceivedNeighbors.clear();
+        preparerState.events.chunksWhichReceivedNeighbors.clear();
     }
 
     private void addNeighbors(Events events, ChunkPos chunkPos) {
@@ -226,14 +228,14 @@ public class ChunkRenderingDataPreparer {
                     list.add(lv6);
                 }
             }
-            list.sort(Comparator.comparingDouble(arg2 -> lv.getSquaredDistance(ChunkSectionPos.from(arg2.chunk.getSectionPos()).getCenterPos())));
+            list.sort(Comparator.comparingDouble(chunkInfo -> lv.getSquaredDistance(ChunkSectionPos.from(chunkInfo.chunk.getSectionPos()).getCenterPos())));
             queue.addAll(list);
         } else {
             queue.add(new ChunkInfo(lv2, null, 0));
         }
     }
 
-    private void update(RenderableChunks arg, Vec3d pos, Queue<ChunkInfo> queue, boolean cullChunks, Consumer<ChunkBuilder.BuiltChunk> consumer, LongOpenHashSet longOpenHashSet) {
+    private void update(RenderableChunks renderableChunks, Vec3d pos, Queue<ChunkInfo> queue, boolean cullChunks, Consumer<ChunkBuilder.BuiltChunk> consumer, LongOpenHashSet longOpenHashSet) {
         ChunkSectionPos lv = ChunkSectionPos.from(pos);
         long l2 = lv.asLong();
         BlockPos lv2 = lv.getCenterPos();
@@ -242,11 +244,11 @@ public class ChunkRenderingDataPreparer {
             ChunkInfo lv3 = queue.poll();
             ChunkBuilder.BuiltChunk lv4 = lv3.chunk;
             if (!longOpenHashSet.contains(lv3.chunk.getSectionPos())) {
-                if (arg.octree.add(lv3.chunk)) {
+                if (renderableChunks.octree.add(lv3.chunk)) {
                     consumer.accept(lv3.chunk);
                 }
             } else {
-                lv3.chunk.data.compareAndSet(ChunkBuilder.ChunkData.UNPROCESSED, ChunkBuilder.ChunkData.EMPTY);
+                lv3.chunk.currentRenderData.compareAndSet(ChunkRenderData.HIDDEN, ChunkRenderData.READY);
             }
             boolean bl2 = Math.abs(ChunkSectionPos.unpackX(m = lv4.getSectionPos()) - lv.getSectionX()) > SECTION_DISTANCE || Math.abs(ChunkSectionPos.unpackY(m) - lv.getSectionY()) > SECTION_DISTANCE || Math.abs(ChunkSectionPos.unpackZ(m) - lv.getSectionZ()) > SECTION_DISTANCE;
             for (Direction lv5 : DIRECTIONS) {
@@ -255,7 +257,7 @@ public class ChunkRenderingDataPreparer {
                 ChunkBuilder.BuiltChunk lv6 = this.getRenderedChunk(l2, lv4, lv5);
                 if (lv6 == null || cullChunks && lv3.canCull(lv5.getOpposite())) continue;
                 if (cullChunks && lv3.hasAnyDirection()) {
-                    ChunkBuilder.ChunkData lv7 = lv4.getData();
+                    AbstractChunkRenderData lv7 = lv4.getCurrentRenderData();
                     boolean bl3 = false;
                     for (i = 0; i < DIRECTIONS.length; ++i) {
                         if (!lv3.hasDirection(i) || !lv7.isVisibleThrough(DIRECTIONS[i].getOpposite(), lv5)) continue;
@@ -281,13 +283,13 @@ public class ChunkRenderingDataPreparer {
                         HeightLimitView lv8 = this.builtChunkStorage.getWorld();
                         if (vector3d.y > (double)lv8.getTopYInclusive() || vector3d.y < (double)lv8.getBottomY()) break;
                         ChunkBuilder.BuiltChunk lv9 = this.builtChunkStorage.getRenderedChunk(BlockPos.ofFloored(vector3d.x, vector3d.y, vector3d.z));
-                        if (lv9 != null && arg.infoList.getInfo(lv9) != null) continue;
+                        if (lv9 != null && renderableChunks.infoList.getInfo(lv9) != null) continue;
                         bl7 = false;
                         break;
                     }
                     if (!bl7) continue;
                 }
-                if ((lv10 = arg.infoList.getInfo(lv6)) != null) {
+                if ((lv10 = renderableChunks.infoList.getInfo(lv6)) != null) {
                     lv10.addDirection(lv5);
                     continue;
                 }
@@ -295,13 +297,13 @@ public class ChunkRenderingDataPreparer {
                 lv11.updateCullingState(lv3.cullingState, lv5);
                 if (lv6.shouldBuild()) {
                     queue.add(lv11);
-                    arg.infoList.setInfo(lv6, lv11);
+                    renderableChunks.infoList.setInfo(lv6, lv11);
                     continue;
                 }
                 if (!this.isWithinViewDistance(l2, lv6.getSectionPos())) continue;
-                arg.infoList.setInfo(lv6, lv11);
+                renderableChunks.infoList.setInfo(lv6, lv11);
                 long n = ChunkSectionPos.toChunkPos(lv6.getSectionPos());
-                arg.queue.computeIfAbsent(n, l -> new ArrayList()).add(lv6);
+                renderableChunks.queue.computeIfAbsent(n, l -> new ArrayList()).add(lv6);
             }
         }
     }

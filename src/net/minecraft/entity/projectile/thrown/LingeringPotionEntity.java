@@ -12,8 +12,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
 
 public class LingeringPotionEntity
 extends PotionEntity {
@@ -35,7 +35,7 @@ extends PotionEntity {
     }
 
     @Override
-    public void spawnAreaEffectCloud(ServerWorld world, ItemStack stack, @Nullable Entity entityHit) {
+    public void spawnAreaEffectCloud(ServerWorld world, ItemStack stack, HitResult hitResult) {
         AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getWorld(), this.getX(), this.getY(), this.getZ());
         Entity entity = this.getOwner();
         if (entity instanceof LivingEntity) {

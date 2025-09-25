@@ -50,6 +50,7 @@ import net.minecraft.server.dedicated.EulaReader;
 import net.minecraft.server.dedicated.MinecraftDedicatedServer;
 import net.minecraft.server.dedicated.ServerPropertiesHandler;
 import net.minecraft.server.dedicated.ServerPropertiesLoader;
+import net.minecraft.test.TestManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.ApiServices;
 import net.minecraft.util.Util;
@@ -220,6 +221,7 @@ public class Main {
                 if (bl && !GraphicsEnvironment.isHeadless()) {
                     lv.createGui();
                 }
+                TestManager.INSTANCE.startTicking();
                 return lv;
             });
             Thread thread2 = new Thread("Server Shutdown Thread"){

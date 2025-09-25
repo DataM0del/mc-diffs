@@ -16,7 +16,7 @@ public class SaveAllCommand {
     private static final SimpleCommandExceptionType FAILED_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.save.failed"));
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("save-all").requires(source -> source.hasPermissionLevel(4))).executes(context -> SaveAllCommand.saveAll((ServerCommandSource)context.getSource(), false))).then(CommandManager.literal("flush").executes(context -> SaveAllCommand.saveAll((ServerCommandSource)context.getSource(), true))));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("save-all").requires(CommandManager.requirePermissionLevel(4))).executes(context -> SaveAllCommand.saveAll((ServerCommandSource)context.getSource(), false))).then(CommandManager.literal("flush").executes(context -> SaveAllCommand.saveAll((ServerCommandSource)context.getSource(), true))));
     }
 
     private static int saveAll(ServerCommandSource source, boolean flush) throws CommandSyntaxException {

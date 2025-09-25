@@ -27,8 +27,8 @@ extends SpriteBillboardParticle {
     private static final float field_56804 = 0.1f;
     private static final float field_56801 = 0.5f;
     private static final float field_56802 = 0.3f;
-    private static final int MIN_MAX_AGE = 36;
-    private static final int MAX_MAX_AGE = 180;
+    private static final int MIN_MAX_AGE = 200;
+    private static final int MAX_MAX_AGE = 300;
 
     FireflyParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i) {
         super(arg, d, e, f, g, h, i);
@@ -89,7 +89,7 @@ extends SpriteBillboardParticle {
         @Override
         public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
             FireflyParticle lv = new FireflyParticle(arg2, d, e, f, 0.5 - arg2.random.nextDouble(), arg2.random.nextBoolean() ? h : -h, 0.5 - arg2.random.nextDouble());
-            lv.setMaxAge(arg2.random.nextBetween(36, 180));
+            lv.setMaxAge(arg2.random.nextBetween(200, 300));
             lv.scale(1.5f);
             lv.setSprite(this.spriteProvider);
             lv.setAlpha(0.0f);

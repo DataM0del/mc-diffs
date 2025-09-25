@@ -9,8 +9,8 @@ package net.minecraft.client.gui.tooltip;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,16 +26,13 @@ public class TooltipBackgroundRenderer {
     public static final int field_41692 = 3;
     private static final int field_54153 = 9;
 
-    public static void render(DrawContext context, int x, int y, int width, int height, int z, @Nullable Identifier texture) {
-        int n = x - 3 - 9;
-        int o = y - 3 - 9;
-        int p = width + 3 + 3 + 18;
-        int q = height + 3 + 3 + 18;
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, z);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, TooltipBackgroundRenderer.getBackgroundTexture(texture), n, o, p, q);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, TooltipBackgroundRenderer.getFrameTexture(texture), n, o, p, q);
-        context.getMatrices().pop();
+    public static void render(DrawContext context, int x, int y, int width, int height, @Nullable Identifier texture) {
+        int m = x - 3 - 9;
+        int n = y - 3 - 9;
+        int o = width + 3 + 3 + 18;
+        int p = height + 3 + 3 + 18;
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TooltipBackgroundRenderer.getBackgroundTexture(texture), m, n, o, p);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TooltipBackgroundRenderer.getFrameTexture(texture), m, n, o, p);
     }
 
     private static Identifier getBackgroundTexture(@Nullable Identifier texture) {

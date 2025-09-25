@@ -70,9 +70,9 @@ extends MobEntity {
     }
 
     @Override
-    public boolean beforeLeashTick(Entity leashHolder, float distance) {
-        this.setPositionTarget(leashHolder.getBlockPos(), 5);
-        return true;
+    public void beforeLeashTick(Entity leashHolder) {
+        this.setPositionTarget(leashHolder.getBlockPos(), (int)this.getElasticLeashDistance() - 1);
+        super.beforeLeashTick(leashHolder);
     }
 
     protected double getFollowLeashSpeed() {

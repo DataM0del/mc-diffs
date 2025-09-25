@@ -6,6 +6,7 @@ package net.minecraft.entity.mob;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityDimensions;
@@ -23,18 +24,18 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.mob.FlyingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.passive.CatEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -46,7 +47,7 @@ import net.minecraft.world.WorldEvents;
 import org.jetbrains.annotations.Nullable;
 
 public class PhantomEntity
-extends FlyingEntity
+extends MobEntity
 implements Monster {
     public static final float field_30475 = 7.448451f;
     public static final int WING_FLAP_TICKS = MathHelper.ceil(24.166098f);
@@ -57,7 +58,7 @@ implements Monster {
     PhantomMovementType movementType = PhantomMovementType.CIRCLE;
 
     public PhantomEntity(EntityType<? extends PhantomEntity> arg, World arg2) {
-        super((EntityType<? extends FlyingEntity>)arg, arg2);
+        super((EntityType<? extends MobEntity>)arg, arg2);
         this.experiencePoints = 5;
         this.moveControl = new PhantomMoveControl(this);
         this.lookControl = new PhantomLookControl(this);
@@ -144,6 +145,20 @@ implements Monster {
     }
 
     @Override
+    protected void fall(double heightDifference, boolean onGround, BlockState state, BlockPos landedPosition) {
+    }
+
+    @Override
+    public boolean isClimbing() {
+        return false;
+    }
+
+    @Override
+    public void travel(Vec3d movementInput) {
+        this.travelFlying(movementInput, 0.2f);
+    }
+
+    @Override
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         this.circlingCenter = this.getBlockPos().up(5);
         this.setPhantomSize(0);
@@ -151,17 +166,17 @@ implements Monster {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.circlingCenter = nbt.get("anchor_pos", BlockPos.CODEC).orElse(null);
-        this.setPhantomSize(nbt.getInt("size", 0));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.circlingCenter = view.read("anchor_pos", BlockPos.CODEC).orElse(null);
+        this.setPhantomSize(view.getInt("size", 0));
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putNullable("anchor_pos", BlockPos.CODEC, this.circlingCenter);
-        nbt.putInt("size", this.getPhantomSize());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putNullable("anchor_pos", BlockPos.CODEC, this.circlingCenter);
+        view.putInt("size", this.getPhantomSize());
     }
 
     @Override

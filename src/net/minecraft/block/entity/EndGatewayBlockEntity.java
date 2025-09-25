@@ -15,6 +15,8 @@ import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
@@ -53,21 +55,21 @@ extends EndPortalBlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.putLong("Age", this.age);
-        nbt.putNullable("exit_portal", BlockPos.CODEC, this.exitPortalPos);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putLong("Age", this.age);
+        view.putNullable("exit_portal", BlockPos.CODEC, this.exitPortalPos);
         if (this.exactTeleport) {
-            nbt.putBoolean("ExactTeleport", true);
+            view.putBoolean("ExactTeleport", true);
         }
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.age = nbt.getLong("Age", 0L);
-        this.exitPortalPos = nbt.get("exit_portal", BlockPos.CODEC).filter(World::isValid).orElse(null);
-        this.exactTeleport = nbt.getBoolean("ExactTeleport", false);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.age = view.getLong("Age", 0L);
+        this.exitPortalPos = view.read("exit_portal", BlockPos.CODEC).filter(World::isValid).orElse(null);
+        this.exactTeleport = view.getBoolean("ExactTeleport", false);
     }
 
     public static void clientTick(World world, BlockPos pos, BlockState state, EndGatewayBlockEntity blockEntity) {

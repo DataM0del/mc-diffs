@@ -26,27 +26,29 @@ import org.jetbrains.annotations.Nullable;
 public class ChunkRendererRegion
 implements BlockRenderView {
     public static final int field_52160 = 1;
-    public static final int field_52161 = 3;
-    private final int chunkXOffset;
-    private final int chunkZOffset;
-    protected final RenderedChunk[] chunks;
-    protected final World world;
+    public static final int SIDE_LENGTH_CHUNKS = 3;
+    private final int baseX;
+    private final int baseY;
+    private final int baseZ;
+    private final RenderedChunk[] renderedChunks;
+    private final World world;
 
-    ChunkRendererRegion(World world, int chunkX, int chunkZ, RenderedChunk[] chunks) {
+    ChunkRendererRegion(World world, int baseX, int baseY, int baseZ, RenderedChunk[] renderedChunks) {
         this.world = world;
-        this.chunkXOffset = chunkX;
-        this.chunkZOffset = chunkZ;
-        this.chunks = chunks;
+        this.baseX = baseX;
+        this.baseY = baseY;
+        this.baseZ = baseZ;
+        this.renderedChunks = renderedChunks;
     }
 
     @Override
     public BlockState getBlockState(BlockPos pos) {
-        return this.getRenderedChunk(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getZ())).getBlockState(pos);
+        return this.getRenderedChunk(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getY()), ChunkSectionPos.getSectionCoord(pos.getZ())).getBlockState(pos);
     }
 
     @Override
     public FluidState getFluidState(BlockPos pos) {
-        return this.getRenderedChunk(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getZ())).getBlockState(pos).getFluidState();
+        return this.getRenderedChunk(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getY()), ChunkSectionPos.getSectionCoord(pos.getZ())).getBlockState(pos).getFluidState();
     }
 
     @Override
@@ -62,11 +64,11 @@ implements BlockRenderView {
     @Override
     @Nullable
     public BlockEntity getBlockEntity(BlockPos pos) {
-        return this.getRenderedChunk(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getZ())).getBlockEntity(pos);
+        return this.getRenderedChunk(ChunkSectionPos.getSectionCoord(pos.getX()), ChunkSectionPos.getSectionCoord(pos.getY()), ChunkSectionPos.getSectionCoord(pos.getZ())).getBlockEntity(pos);
     }
 
-    private RenderedChunk getRenderedChunk(int x, int z) {
-        return this.chunks[ChunkRendererRegion.getIndex(this.chunkXOffset, this.chunkZOffset, x, z)];
+    private RenderedChunk getRenderedChunk(int sectionX, int sectionY, int sectionZ) {
+        return this.renderedChunks[ChunkRendererRegion.getIndex(this.baseX, this.baseY, this.baseZ, sectionX, sectionY, sectionZ)];
     }
 
     @Override
@@ -84,8 +86,8 @@ implements BlockRenderView {
         return this.world.getHeight();
     }
 
-    public static int getIndex(int xOffset, int zOffset, int x, int z) {
-        return x - xOffset + (z - zOffset) * 3;
+    public static int getIndex(int xOffset, int yOffset, int zOffset, int sectionX, int sectionY, int sectionZ) {
+        return sectionX - xOffset + (sectionY - yOffset) * 3 + (sectionZ - zOffset) * 3 * 3;
     }
 }
 

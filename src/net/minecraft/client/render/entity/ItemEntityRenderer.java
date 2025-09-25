@@ -54,19 +54,13 @@ extends EntityRenderer<ItemEntity, ItemEntityRenderState> {
         arg2.update(arg, arg.getStack(), this.itemModelManager);
     }
 
-    private static Box getBoundingBox(ItemRenderState state) {
-        Box.Builder lv = new Box.Builder();
-        state.load(lv::encompass);
-        return lv.build();
-    }
-
     @Override
     public void render(ItemEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
         if (arg.itemRenderState.isEmpty()) {
             return;
         }
         arg2.push();
-        Box lv = ItemEntityRenderer.getBoundingBox(arg.itemRenderState);
+        Box lv = arg.itemRenderState.getModelBoundingBox();
         float f = -((float)lv.minY) + 0.0625f;
         float g = MathHelper.sin(arg.age / 10.0f + arg.uniqueOffset) * 0.1f + 0.1f;
         arg2.translate(0.0f, g + f, 0.0f);
@@ -78,7 +72,7 @@ extends EntityRenderer<ItemEntity, ItemEntityRenderState> {
     }
 
     public static void render(MatrixStack matrices, VertexConsumerProvider provider, int light, ItemStackEntityRenderState state, Random random) {
-        ItemEntityRenderer.renderStack(matrices, provider, light, state, random, ItemEntityRenderer.getBoundingBox(state.itemRenderState));
+        ItemEntityRenderer.renderStack(matrices, provider, light, state, random, state.itemRenderState.getModelBoundingBox());
     }
 
     public static void renderStack(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ItemStackEntityRenderState state, Random random, Box box) {

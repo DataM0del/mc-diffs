@@ -37,7 +37,6 @@ implements AutoCloseable {
                 lv.setColorArgb(j, i, ColorHelper.withAlpha(k, Colors.WHITE));
             }
         }
-        this.texture.setFilter(false, false);
         this.texture.setClamp(true);
         this.texture.upload();
     }
@@ -48,7 +47,7 @@ implements AutoCloseable {
     }
 
     public void setupOverlayColor() {
-        RenderSystem.setupOverlayColor(this.texture.getGlTexture());
+        RenderSystem.setupOverlayColor(this.texture.getGlTextureView());
     }
 
     public static int getU(float whiteOverlayProgress) {

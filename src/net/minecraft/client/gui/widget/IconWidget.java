@@ -9,12 +9,12 @@ package net.minecraft.client.gui.widget;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.navigation.GuiNavigation;
 import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.util.Identifier;
@@ -48,6 +48,8 @@ extends ClickableWidget {
         return false;
     }
 
+    public abstract void setTexture(Identifier var1);
+
     @Override
     @Nullable
     public GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
@@ -57,7 +59,7 @@ extends ClickableWidget {
     @Environment(value=EnvType.CLIENT)
     static class Texture
     extends IconWidget {
-        private final Identifier texture;
+        private Identifier texture;
         private final int textureWidth;
         private final int textureHeight;
 
@@ -70,14 +72,19 @@ extends ClickableWidget {
 
         @Override
         protected void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-            context.drawTexture(RenderLayer::getGuiTextured, this.texture, this.getX(), this.getY(), 0.0f, 0.0f, this.getWidth(), this.getHeight(), this.textureWidth, this.textureHeight);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, this.texture, this.getX(), this.getY(), 0.0f, 0.0f, this.getWidth(), this.getHeight(), this.textureWidth, this.textureHeight);
+        }
+
+        @Override
+        public void setTexture(Identifier texture) {
+            this.texture = texture;
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     static class Simple
     extends IconWidget {
-        private final Identifier texture;
+        private Identifier texture;
 
         public Simple(int x, int y, int width, int height, Identifier texture) {
             super(x, y, width, height);
@@ -86,7 +93,12 @@ extends ClickableWidget {
 
         @Override
         public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, this.texture, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+        }
+
+        @Override
+        public void setTexture(Identifier texture) {
+            this.texture = texture;
         }
     }
 }

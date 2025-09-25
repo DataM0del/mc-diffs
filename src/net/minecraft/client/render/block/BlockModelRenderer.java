@@ -140,19 +140,19 @@ public class BlockModelRenderer {
         }
     }
 
-    private void renderQuad(BlockRenderView world, BlockState state, BlockPos pos, VertexConsumer vertexConsumer, MatrixStack.Entry matrixEntry, BakedQuad quad, LightmapCache lightmap, int i) {
+    private void renderQuad(BlockRenderView world, BlockState state, BlockPos pos, VertexConsumer vertexConsumer, MatrixStack.Entry matrixEntry, BakedQuad quad, LightmapCache lightmap, int light) {
         float h;
         float g;
         float f;
         int j = quad.tintIndex();
         if (j != -1) {
             int k;
-            if (lightmap.field_58164 == j) {
-                k = lightmap.field_58165;
+            if (lightmap.lastTintIndex == j) {
+                k = lightmap.colorOfLastTintIndex;
             } else {
                 k = this.colors.getColor(state, world, pos, j);
-                lightmap.field_58164 = j;
-                lightmap.field_58165 = k;
+                lightmap.lastTintIndex = j;
+                lightmap.colorOfLastTintIndex = k;
             }
             f = ColorHelper.getRedFloat(k);
             g = ColorHelper.getGreenFloat(k);
@@ -162,7 +162,7 @@ public class BlockModelRenderer {
             g = 1.0f;
             h = 1.0f;
         }
-        vertexConsumer.quad(matrixEntry, quad, lightmap.fs, f, g, h, 1.0f, lightmap.is, i, true);
+        vertexConsumer.quad(matrixEntry, quad, lightmap.fs, f, g, h, 1.0f, lightmap.is, light, true);
     }
 
     private static void getQuadDimensions(BlockRenderView world, BlockState state, BlockPos pos, int[] vertexData, Direction face, LightmapCache lightmap) {
@@ -311,9 +311,9 @@ public class BlockModelRenderer {
     @Environment(value=EnvType.CLIENT)
     static class AmbientOcclusionCalculator
     extends LightmapCache {
-        final float[] field_58158 = new float[NeighborOrientation.size];
+        final float[] field_58158 = new float[NeighborOrientation.SIZE];
 
-        public void apply(BlockRenderView world, BlockState state, BlockPos pos, Direction arg4, boolean bl) {
+        public void apply(BlockRenderView world, BlockState state, BlockPos pos, Direction direction, boolean bl) {
             float x;
             int u;
             float t;
@@ -325,8 +325,8 @@ public class BlockModelRenderer {
             float n;
             BlockState lv12;
             boolean bl5;
-            BlockPos lv = this.field_58160 ? pos.offset(arg4) : pos;
-            NeighborData lv2 = NeighborData.getData(arg4);
+            BlockPos lv = this.field_58160 ? pos.offset(direction) : pos;
+            NeighborData lv2 = NeighborData.getData(direction);
             BlockPos.Mutable lv3 = this.pos;
             lv3.set((Vec3i)lv, lv2.faces[0]);
             BlockState lv4 = world.getBlockState(lv3);
@@ -344,13 +344,13 @@ public class BlockModelRenderer {
             BlockState lv7 = world.getBlockState(lv3);
             int l = this.brightnessCache.getInt(lv7, world, lv3);
             float m = this.brightnessCache.getFloat(lv7, world, lv3);
-            BlockState lv8 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[0]).move(arg4));
+            BlockState lv8 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[0]).move(direction));
             boolean bl2 = !lv8.shouldBlockVision(world, lv3) || lv8.getOpacity() == 0;
-            BlockState lv9 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[1]).move(arg4));
+            BlockState lv9 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[1]).move(direction));
             boolean bl3 = !lv9.shouldBlockVision(world, lv3) || lv9.getOpacity() == 0;
-            BlockState lv10 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[2]).move(arg4));
+            BlockState lv10 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[2]).move(direction));
             boolean bl4 = !lv10.shouldBlockVision(world, lv3) || lv10.getOpacity() == 0;
-            BlockState lv11 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[3]).move(arg4));
+            BlockState lv11 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[3]).move(direction));
             boolean bl6 = bl5 = !lv11.shouldBlockVision(world, lv3) || lv11.getOpacity() == 0;
             if (bl4 || bl2) {
                 lv3.set((Vec3i)lv, lv2.faces[0]).move(lv2.faces[2]);
@@ -389,13 +389,13 @@ public class BlockModelRenderer {
                 u = i;
             }
             int v = this.brightnessCache.getInt(state, world, pos);
-            lv3.set((Vec3i)pos, arg4);
+            lv3.set((Vec3i)pos, direction);
             BlockState lv13 = world.getBlockState(lv3);
             if (this.field_58160 || !lv13.isOpaqueFullCube()) {
                 v = this.brightnessCache.getInt(lv13, world, lv3);
             }
             float w = this.field_58160 ? this.brightnessCache.getFloat(world.getBlockState(lv), world, lv) : this.brightnessCache.getFloat(world.getBlockState(pos), world, pos);
-            Translation lv14 = Translation.getTranslations(arg4);
+            Translation lv14 = Translation.getTranslations(direction);
             if (!this.field_58161 || !lv2.nonCubicWeight) {
                 x = (m + f + p + w) * 0.25f;
                 y = (h + f + n + w) * 0.25f;
@@ -443,7 +443,7 @@ public class BlockModelRenderer {
                 this.is[lv14.thirdCorner] = AmbientOcclusionCalculator.getBrightness(ar, as, at, au, aj, ak, al, am);
                 this.is[lv14.fourthCorner] = AmbientOcclusionCalculator.getBrightness(ar, as, at, au, an, ao, ap, aq);
             }
-            x = world.getBrightness(arg4, bl);
+            x = world.getBrightness(direction, bl);
             int av = 0;
             while (av < this.fs.length) {
                 int n2 = av++;
@@ -478,8 +478,8 @@ public class BlockModelRenderer {
         public boolean field_58161;
         public final float[] fs = new float[4];
         public final int[] is = new int[4];
-        public int field_58164 = -1;
-        public int field_58165;
+        public int lastTintIndex = -1;
+        public int colorOfLastTintIndex;
         public final BrightnessCache brightnessCache = BRIGHTNESS_CACHE.get();
 
         LightmapCache() {
@@ -572,7 +572,7 @@ public class BlockModelRenderer {
         FLIP_WEST(10),
         FLIP_EAST(11);
 
-        public static final int size;
+        public static final int SIZE;
         final int index;
 
         private NeighborOrientation(int index) {
@@ -580,7 +580,7 @@ public class BlockModelRenderer {
         }
 
         static {
-            size = NeighborOrientation.values().length;
+            SIZE = NeighborOrientation.values().length;
         }
     }
 

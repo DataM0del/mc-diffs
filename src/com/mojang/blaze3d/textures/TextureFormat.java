@@ -16,6 +16,7 @@ import net.minecraft.util.annotation.DeobfuscateClass;
 public enum TextureFormat {
     RGBA8(4),
     RED8(1),
+    RED8I(1),
     DEPTH32(4);
 
     private final int pixelSize;

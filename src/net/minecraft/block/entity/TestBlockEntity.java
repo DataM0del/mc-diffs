@@ -15,6 +15,8 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -35,17 +37,17 @@ extends BlockEntity {
     }
 
     @Override
-    public void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        nbt.put("mode", TestBlockMode.CODEC, this.mode);
-        nbt.putString("message", this.message);
-        nbt.putBoolean("powered", this.powered);
+    protected void writeData(WriteView view) {
+        view.put("mode", TestBlockMode.CODEC, this.mode);
+        view.putString("message", this.message);
+        view.putBoolean("powered", this.powered);
     }
 
     @Override
-    public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        this.mode = nbt.get("mode", TestBlockMode.CODEC).orElse(TestBlockMode.FAIL);
-        this.message = nbt.getString("message", DEFAULT_MESSAGE);
-        this.powered = nbt.getBoolean("powered", false);
+    protected void readData(ReadView view) {
+        this.mode = view.read("mode", TestBlockMode.CODEC).orElse(TestBlockMode.FAIL);
+        this.message = view.getString("message", DEFAULT_MESSAGE);
+        this.powered = view.getBoolean("powered", false);
     }
 
     private void update() {

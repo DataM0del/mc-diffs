@@ -117,17 +117,17 @@ extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, Colors.WHITE);
         int k = this.width / 2 - 150;
         int l = this.width / 2 + 150;
         int m = this.height / 4 + 100;
         int n = m + 10;
-        context.drawCenteredTextWithShadow(this.textRenderer, this.updater.getStatus(), this.width / 2, m - this.textRenderer.fontHeight - 2, 0xA0A0A0);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.updater.getStatus(), this.width / 2, m - this.textRenderer.fontHeight - 2, Colors.LIGHT_GRAY);
         if (this.updater.getTotalChunkCount() > 0) {
             context.fill(k - 1, m - 1, l + 1, n + 1, Colors.BLACK);
-            context.drawTextWithShadow(this.textRenderer, Text.translatable("optimizeWorld.info.converted", this.updater.getUpgradedChunkCount()), k, 40, 0xA0A0A0);
-            context.drawTextWithShadow(this.textRenderer, Text.translatable("optimizeWorld.info.skipped", this.updater.getSkippedChunkCount()), k, 40 + this.textRenderer.fontHeight + 3, 0xA0A0A0);
-            context.drawTextWithShadow(this.textRenderer, Text.translatable("optimizeWorld.info.total", this.updater.getTotalChunkCount()), k, 40 + (this.textRenderer.fontHeight + 3) * 2, 0xA0A0A0);
+            context.drawTextWithShadow(this.textRenderer, Text.translatable("optimizeWorld.info.converted", this.updater.getUpgradedChunkCount()), k, 40, Colors.LIGHT_GRAY);
+            context.drawTextWithShadow(this.textRenderer, Text.translatable("optimizeWorld.info.skipped", this.updater.getSkippedChunkCount()), k, 40 + this.textRenderer.fontHeight + 3, Colors.LIGHT_GRAY);
+            context.drawTextWithShadow(this.textRenderer, Text.translatable("optimizeWorld.info.total", this.updater.getTotalChunkCount()), k, 40 + (this.textRenderer.fontHeight + 3) * 2, Colors.LIGHT_GRAY);
             int o = 0;
             for (RegistryKey<World> lv : this.updater.getWorlds()) {
                 int p = MathHelper.floor(this.updater.getProgress(lv) * (float)(l - k));
@@ -137,8 +137,8 @@ extends Screen {
             int q = this.updater.getUpgradedChunkCount() + this.updater.getSkippedChunkCount();
             MutableText lv2 = Text.translatable("optimizeWorld.progress.counter", q, this.updater.getTotalChunkCount());
             MutableText lv3 = Text.translatable("optimizeWorld.progress.percentage", MathHelper.floor(this.updater.getProgress() * 100.0f));
-            context.drawCenteredTextWithShadow(this.textRenderer, lv2, this.width / 2, m + 2 * this.textRenderer.fontHeight + 2, 0xA0A0A0);
-            context.drawCenteredTextWithShadow(this.textRenderer, lv3, this.width / 2, m + (n - m) / 2 - this.textRenderer.fontHeight / 2, 0xA0A0A0);
+            context.drawCenteredTextWithShadow(this.textRenderer, lv2, this.width / 2, m + 2 * this.textRenderer.fontHeight + 2, Colors.LIGHT_GRAY);
+            context.drawCenteredTextWithShadow(this.textRenderer, lv3, this.width / 2, m + (n - m) / 2 - this.textRenderer.fontHeight / 2, Colors.LIGHT_GRAY);
         }
     }
 }

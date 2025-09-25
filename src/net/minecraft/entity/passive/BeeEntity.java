@@ -68,7 +68,6 @@ import net.minecraft.fluid.Fluid;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
@@ -80,6 +79,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.property.Properties;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.TimeHelper;
@@ -207,29 +208,29 @@ Flutterer {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putNullable(HIVE_POS_KEY, BlockPos.CODEC, this.hivePos);
-        nbt.putNullable(FLOWER_POS_KEY, BlockPos.CODEC, this.flowerPos);
-        nbt.putBoolean(HAS_NECTAR_KEY, this.hasNectar());
-        nbt.putBoolean(HAS_STUNG_KEY, this.hasStung());
-        nbt.putInt(TICKS_SINCE_POLLINATION_KEY, this.ticksSincePollination);
-        nbt.putInt(CANNOT_ENTER_HIVE_TICKS_KEY, this.cannotEnterHiveTicks);
-        nbt.putInt(CROPS_GROWN_SINCE_POLLINATION_KEY, this.cropsGrownSincePollination);
-        this.writeAngerToNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putNullable(HIVE_POS_KEY, BlockPos.CODEC, this.hivePos);
+        view.putNullable(FLOWER_POS_KEY, BlockPos.CODEC, this.flowerPos);
+        view.putBoolean(HAS_NECTAR_KEY, this.hasNectar());
+        view.putBoolean(HAS_STUNG_KEY, this.hasStung());
+        view.putInt(TICKS_SINCE_POLLINATION_KEY, this.ticksSincePollination);
+        view.putInt(CANNOT_ENTER_HIVE_TICKS_KEY, this.cannotEnterHiveTicks);
+        view.putInt(CROPS_GROWN_SINCE_POLLINATION_KEY, this.cropsGrownSincePollination);
+        this.writeAngerToData(view);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setHasNectar(nbt.getBoolean(HAS_NECTAR_KEY, false));
-        this.setHasStung(nbt.getBoolean(HAS_STUNG_KEY, false));
-        this.ticksSincePollination = nbt.getInt(TICKS_SINCE_POLLINATION_KEY, 0);
-        this.cannotEnterHiveTicks = nbt.getInt(CANNOT_ENTER_HIVE_TICKS_KEY, 0);
-        this.cropsGrownSincePollination = nbt.getInt(CROPS_GROWN_SINCE_POLLINATION_KEY, 0);
-        this.hivePos = nbt.get(HIVE_POS_KEY, BlockPos.CODEC).orElse(null);
-        this.flowerPos = nbt.get(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
-        this.readAngerFromNbt(this.getWorld(), nbt);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setHasNectar(view.getBoolean(HAS_NECTAR_KEY, false));
+        this.setHasStung(view.getBoolean(HAS_STUNG_KEY, false));
+        this.ticksSincePollination = view.getInt(TICKS_SINCE_POLLINATION_KEY, 0);
+        this.cannotEnterHiveTicks = view.getInt(CANNOT_ENTER_HIVE_TICKS_KEY, 0);
+        this.cropsGrownSincePollination = view.getInt(CROPS_GROWN_SINCE_POLLINATION_KEY, 0);
+        this.hivePos = view.read(HIVE_POS_KEY, BlockPos.CODEC).orElse(null);
+        this.flowerPos = view.read(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
+        this.readAngerFromData(this.getWorld(), view);
     }
 
     @Override
@@ -556,7 +557,7 @@ Flutterer {
                 super.tick();
             }
         };
-        lv.setCanPathThroughDoors(false);
+        lv.setCanOpenDoors(false);
         lv.setCanSwim(false);
         lv.setMaxFollowRange(48.0f);
         return lv;
@@ -1036,7 +1037,6 @@ Flutterer {
         private int ticksUntilLost;
 
         MoveToHiveGoal() {
-            this.ticks = BeeEntity.this.getWorld().random.nextInt(10);
             this.possibleHives = Lists.newArrayList();
             this.setControls(EnumSet.of(Goal.Control.MOVE));
         }
@@ -1145,7 +1145,6 @@ Flutterer {
         int ticks;
 
         MoveToFlowerGoal() {
-            this.ticks = BeeEntity.this.getWorld().random.nextInt(10);
             this.setControls(EnumSet.of(Goal.Control.MOVE));
         }
 

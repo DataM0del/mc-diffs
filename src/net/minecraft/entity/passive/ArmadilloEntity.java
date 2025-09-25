@@ -29,7 +29,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTables;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.tag.BlockTags;
@@ -40,6 +39,8 @@ import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
@@ -251,17 +252,17 @@ extends AnimalEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("state", State.CODEC, this.getState());
-        nbt.putInt("scute_time", this.nextScuteShedCooldown);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("state", State.CODEC, this.getState());
+        view.putInt("scute_time", this.nextScuteShedCooldown);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setState(nbt.get("state", State.CODEC).orElse(State.IDLE));
-        nbt.getInt("scute_time").ifPresent(scuteTime -> {
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setState(view.read("state", State.CODEC).orElse(State.IDLE));
+        view.getOptionalInt("scute_time").ifPresent(scuteTime -> {
             this.nextScuteShedCooldown = scuteTime;
         });
     }
@@ -314,7 +315,7 @@ extends AnimalEntity {
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
         if (lv.isOf(Items.BRUSH) && this.brushScute()) {
-            lv.damage(16, player, ArmadilloEntity.getSlotForHand(hand));
+            lv.damage(16, (LivingEntity)player, ArmadilloEntity.getSlotForHand(hand));
             return ActionResult.SUCCESS;
         }
         if (this.isNotIdle()) {

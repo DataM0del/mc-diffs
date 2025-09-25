@@ -146,7 +146,7 @@ extends BlockWithEntity {
             if (stack.isOf(Items.SHEARS)) {
                 world.playSound((Entity)player, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_BEEHIVE_SHEAR, SoundCategory.BLOCKS, 1.0f, 1.0f);
                 BeehiveBlock.dropHoneycomb(world, pos);
-                stack.damage(1, player, LivingEntity.getSlotForHand(hand));
+                stack.damage(1, (LivingEntity)player, LivingEntity.getSlotForHand(hand));
                 bl = true;
                 world.emitGameEvent((Entity)player, GameEvent.SHEAR, pos);
             } else if (stack.isOf(Items.GLASS_BOTTLE)) {

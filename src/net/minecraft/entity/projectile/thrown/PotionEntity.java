@@ -11,7 +11,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.CampfireBlock;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -22,14 +21,12 @@ import net.minecraft.potion.Potions;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
-import org.jetbrains.annotations.Nullable;
 
 public abstract class PotionEntity
 extends ThrownItemEntity {
@@ -87,7 +84,7 @@ extends ThrownItemEntity {
         if (lv3.matches(Potions.WATER)) {
             this.explodeWaterPotion(lv);
         } else if (lv3.hasEffects()) {
-            this.spawnAreaEffectCloud(lv, lv2, hitResult.getType() == HitResult.Type.ENTITY ? ((EntityHitResult)hitResult).getEntity() : null);
+            this.spawnAreaEffectCloud(lv, lv2, hitResult);
         }
         int i = lv3.potion().isPresent() && lv3.potion().get().value().hasInstantEffect() ? WorldEvents.INSTANT_SPLASH_POTION_SPLASHED : WorldEvents.SPLASH_POTION_SPLASHED;
         lv.syncWorldEvent(i, this.getBlockPos(), lv3.getColor());
@@ -112,7 +109,7 @@ extends ThrownItemEntity {
         }
     }
 
-    protected abstract void spawnAreaEffectCloud(ServerWorld var1, ItemStack var2, @Nullable Entity var3);
+    protected abstract void spawnAreaEffectCloud(ServerWorld var1, ItemStack var2, HitResult var3);
 
     private void extinguishFire(BlockPos pos) {
         BlockState lv = this.getWorld().getBlockState(pos);

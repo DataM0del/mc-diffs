@@ -92,6 +92,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.WorldGenerationProgressListener;
 import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.network.ServerWaypointHandler;
 import net.minecraft.server.world.BlockEvent;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.server.world.ServerChunkLoadingManager;
@@ -176,6 +177,7 @@ import net.minecraft.world.storage.StorageKey;
 import net.minecraft.world.tick.QueryableTickScheduler;
 import net.minecraft.world.tick.TickManager;
 import net.minecraft.world.tick.WorldTickScheduler;
+import net.minecraft.world.waypoint.ServerWaypoint;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -198,6 +200,7 @@ StructureWorldAccess {
     private final ServerWorldProperties worldProperties;
     private int spawnChunkRadius;
     final EntityList entityList = new EntityList();
+    private final ServerWaypointHandler waypointHandler;
     private final ServerEntityManager<Entity> entityManager;
     private final GameEventDispatchManager gameEventDispatchManager;
     public boolean savingDisabled;
@@ -250,6 +253,7 @@ StructureWorldAccess {
         this.sleepManager = new SleepManager();
         this.gameEventDispatchManager = new GameEventDispatchManager(this);
         this.randomSequences = Objects.requireNonNullElseGet(randomSequencesState, () -> this.getPersistentStateManager().getOrCreate(RandomSequencesState.STATE_TYPE));
+        this.waypointHandler = new ServerWaypointHandler();
     }
 
     @Deprecated
@@ -554,6 +558,10 @@ StructureWorldAccess {
         return this.server.getScoreboard();
     }
 
+    public ServerWaypointHandler getWaypointHandler() {
+        return this.waypointHandler;
+    }
+
     private void tickWeather() {
         boolean bl = this.isRaining();
         if (this.getDimension().hasSkyLight()) {
@@ -672,6 +680,20 @@ StructureWorldAccess {
         lv.pop();
         for (Entity lv2 : passenger.getPassengerList()) {
             this.tickPassenger(passenger, lv2);
+        }
+    }
+
+    public void onStateReplacedWithCommands(BlockPos pos, BlockState oldState) {
+        boolean bl;
+        BlockState lv = this.getBlockState(pos);
+        Block lv2 = lv.getBlock();
+        boolean bl2 = bl = !oldState.isOf(lv2);
+        if (bl) {
+            oldState.onStateReplaced(this, pos, false);
+        }
+        this.updateNeighbors(pos, lv.getBlock());
+        if (lv.hasComparatorOutput()) {
+            this.updateComparators(pos, lv2);
         }
     }
 
@@ -1368,6 +1390,20 @@ StructureWorldAccess {
         return this.pathNodeTypeCache;
     }
 
+    public void method_72079(ChunkPos arg2, int i) {
+        List<ChunkPos> list = ChunkPos.stream(arg2, i).toList();
+        this.chunkManager.addTicket(ChunkTicketType.UNKNOWN, arg2, i);
+        list.forEach(arg -> this.getChunk(arg.x, arg.z));
+        this.server.runTasks(() -> {
+            this.entityManager.loadChunks();
+            for (ChunkPos lv : list) {
+                if (this.isChunkLoaded(lv.toLong())) continue;
+                return false;
+            }
+            return true;
+        });
+    }
+
     @Override
     public void close() throws IOException {
         super.close();
@@ -1476,10 +1512,18 @@ StructureWorldAccess {
 
         @Override
         public void create(Entity arg) {
+            ServerWaypoint lv;
+            if (arg instanceof ServerWaypoint && (lv = (ServerWaypoint)((Object)arg)).hasWaypoint()) {
+                ServerWorld.this.getWaypointHandler().onTrack(lv);
+            }
         }
 
         @Override
         public void destroy(Entity arg) {
+            if (arg instanceof ServerWaypoint) {
+                ServerWaypoint lv = (ServerWaypoint)((Object)arg);
+                ServerWorld.this.getWaypointHandler().onUntrack(lv);
+            }
             ServerWorld.this.getScoreboard().clearDeadEntity(arg);
         }
 
@@ -1495,24 +1539,31 @@ StructureWorldAccess {
 
         @Override
         public void startTracking(Entity arg) {
+            ServerWaypoint lv2;
             ServerWorld.this.getChunkManager().loadEntity(arg);
             if (arg instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv = (ServerPlayerEntity)arg;
                 ServerWorld.this.players.add(lv);
+                if (lv.canReceiveWaypoints()) {
+                    ServerWorld.this.getWaypointHandler().addPlayer(lv);
+                }
                 ServerWorld.this.updateSleepingPlayers();
             }
+            if (arg instanceof ServerWaypoint && (lv2 = (ServerWaypoint)((Object)arg)).hasWaypoint()) {
+                ServerWorld.this.getWaypointHandler().onTrack(lv2);
+            }
             if (arg instanceof MobEntity) {
-                MobEntity lv2 = (MobEntity)arg;
+                MobEntity lv3 = (MobEntity)arg;
                 if (ServerWorld.this.duringListenerUpdate) {
                     String string = "onTrackingStart called during navigation iteration";
                     Util.logErrorOrPause("onTrackingStart called during navigation iteration", new IllegalStateException("onTrackingStart called during navigation iteration"));
                 }
-                ServerWorld.this.loadedMobs.add(lv2);
+                ServerWorld.this.loadedMobs.add(lv3);
             }
             if (arg instanceof EnderDragonEntity) {
-                EnderDragonEntity lv3 = (EnderDragonEntity)arg;
-                for (EnderDragonPart lv4 : lv3.getBodyParts()) {
-                    ServerWorld.this.enderDragonParts.put(lv4.getId(), lv4);
+                EnderDragonEntity lv4 = (EnderDragonEntity)arg;
+                for (EnderDragonPart lv5 : lv4.getBodyParts()) {
+                    ServerWorld.this.enderDragonParts.put(lv5.getId(), lv5);
                 }
             }
             arg.updateEventHandler(EntityGameEventHandler::onEntitySetPosCallback);
@@ -1524,6 +1575,7 @@ StructureWorldAccess {
             if (arg instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv = (ServerPlayerEntity)arg;
                 ServerWorld.this.players.remove(lv);
+                ServerWorld.this.getWaypointHandler().removePlayer(lv);
                 ServerWorld.this.updateSleepingPlayers();
             }
             if (arg instanceof MobEntity) {

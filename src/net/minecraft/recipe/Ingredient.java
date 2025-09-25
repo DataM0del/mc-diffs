@@ -88,7 +88,7 @@ Predicate<ItemStack> {
         return new Ingredient(RegistryEntryList.of(stacks.map(item -> item.asItem().getRegistryEntry()).toList()));
     }
 
-    public static Ingredient fromTag(RegistryEntryList<Item> tag) {
+    public static Ingredient ofTag(RegistryEntryList<Item> tag) {
         return new Ingredient(tag);
     }
 

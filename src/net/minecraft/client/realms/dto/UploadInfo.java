@@ -9,7 +9,6 @@ package net.minecraft.client.realms.dto;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -19,6 +18,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.dto.ValueObject;
 import net.minecraft.client.realms.util.JsonUtils;
+import net.minecraft.util.LenientJsonParser;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -45,8 +45,7 @@ extends ValueObject {
         try {
             int i;
             URI uRI;
-            JsonParser jsonParser = new JsonParser();
-            JsonObject jsonObject = jsonParser.parse(json).getAsJsonObject();
+            JsonObject jsonObject = LenientJsonParser.parse(json).getAsJsonObject();
             String string2 = JsonUtils.getNullableStringOr("uploadEndpoint", jsonObject, null);
             if (string2 != null && (uRI = UploadInfo.getUrl(string2, i = JsonUtils.getIntOr("port", jsonObject, -1))) != null) {
                 boolean bl = JsonUtils.getBooleanOr("worldClosed", jsonObject, false);

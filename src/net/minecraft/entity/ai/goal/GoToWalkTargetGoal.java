@@ -25,7 +25,7 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        if (this.mob.isInWalkTargetRange()) {
+        if (this.mob.isInPositionTargetRange()) {
             return false;
         }
         Vec3d lv = NoPenaltyTargeting.findTo(this.mob, 16, 7, Vec3d.ofBottomCenter(this.mob.getPositionTarget()), 1.5707963705062866);

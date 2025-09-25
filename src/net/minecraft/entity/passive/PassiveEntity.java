@@ -13,9 +13,10 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -102,17 +103,17 @@ extends PathAwareEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Age", this.getBreedingAge());
-        nbt.putInt("ForcedAge", this.forcedAge);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("Age", this.getBreedingAge());
+        view.putInt("ForcedAge", this.forcedAge);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setBreedingAge(nbt.getInt("Age", 0));
-        this.forcedAge = nbt.getInt("ForcedAge", 0);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setBreedingAge(view.getInt("Age", 0));
+        this.forcedAge = view.getInt("ForcedAge", 0);
     }
 
     @Override

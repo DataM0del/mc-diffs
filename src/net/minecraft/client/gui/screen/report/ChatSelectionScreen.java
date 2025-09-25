@@ -17,6 +17,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.MultilineText;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.hud.MessageIndicator;
@@ -27,7 +28,6 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.EntryListWidget;
 import net.minecraft.client.input.KeyCodes;
 import net.minecraft.client.network.message.MessageTrustStatus;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.session.report.AbuseReportContext;
 import net.minecraft.client.session.report.ChatAbuseReport;
 import net.minecraft.client.session.report.MessagesListAdder;
@@ -281,7 +281,7 @@ extends Screen {
                 int q = y + 1 + (entryHeight - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight) / 2;
                 context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, Language.getInstance().reorder(this.truncatedContent), p, q, this.fromReportedPlayer ? -1 : -1593835521);
                 if (this.fullContent != null && hovered) {
-                    ChatSelectionScreen.this.setTooltip(this.fullContent);
+                    context.drawTooltip(this.fullContent, mouseX, mouseY);
                 }
                 int r = ChatSelectionScreen.this.textRenderer.getWidth(this.truncatedContent);
                 this.renderIndicator(context, p + r + 4, y, entryHeight, mouseX, mouseY);
@@ -292,7 +292,7 @@ extends Screen {
                     int n = y + (entryHeight - this.indicatorIcon.height) / 2;
                     this.indicatorIcon.draw(context, x, n);
                     if (this.originalContent != null && mouseX >= x && mouseX <= x + this.indicatorIcon.width && mouseY >= n && mouseY <= n + this.indicatorIcon.height) {
-                        ChatSelectionScreen.this.setTooltip(this.originalContent);
+                        context.drawTooltip(this.originalContent, mouseX, mouseY);
                     }
                 }
             }
@@ -300,7 +300,7 @@ extends Screen {
             private void drawCheckmark(DrawContext context, int y, int x, int entryHeight) {
                 int l = x;
                 int m = y + (entryHeight - 8) / 2;
-                context.drawGuiTexture(RenderLayer::getGuiTextured, CHECKMARK_ICON_TEXTURE, l, m, 9, 8);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, CHECKMARK_ICON_TEXTURE, l, m, 9, 8);
             }
 
             private int getTextWidth() {

@@ -9,17 +9,20 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
 public class TemptGoal
 extends Goal {
     private static final TargetPredicate TEMPTING_ENTITY_PREDICATE = TargetPredicate.createNonAttackable().ignoreVisibility();
+    private static final double DEFAULT_RANGE = 2.5;
     private final TargetPredicate predicate;
-    protected final PathAwareEntity mob;
-    private final double speed;
+    protected final MobEntity mob;
+    protected final double speed;
     private double lastPlayerX;
     private double lastPlayerY;
     private double lastPlayerZ;
@@ -29,14 +32,24 @@ extends Goal {
     protected PlayerEntity closestPlayer;
     private int cooldown;
     private boolean active;
-    private final Predicate<ItemStack> foodPredicate;
+    private final Predicate<ItemStack> temptItemPredicate;
     private final boolean canBeScared;
+    private final double range;
 
-    public TemptGoal(PathAwareEntity entity, double speed, Predicate<ItemStack> foodPredicate, boolean canBeScared) {
+    public TemptGoal(PathAwareEntity entity, double speed, Predicate<ItemStack> temptItemPredicate, boolean canBeScared) {
+        this((MobEntity)entity, speed, temptItemPredicate, canBeScared, 2.5);
+    }
+
+    public TemptGoal(PathAwareEntity entity, double speed, Predicate<ItemStack> temptItemPredicate, boolean canBeScared, double range) {
+        this((MobEntity)entity, speed, temptItemPredicate, canBeScared, range);
+    }
+
+    TemptGoal(MobEntity entity, double speed, Predicate<ItemStack> temptItemPredicate, boolean canBeScared, double range) {
         this.mob = entity;
         this.speed = speed;
-        this.foodPredicate = foodPredicate;
+        this.temptItemPredicate = temptItemPredicate;
         this.canBeScared = canBeScared;
+        this.range = range;
         this.setControls(EnumSet.of(Goal.Control.MOVE, Goal.Control.LOOK));
         this.predicate = TEMPTING_ENTITY_PREDICATE.copy().setPredicate((entityx, world) -> this.isTemptedBy(entityx));
     }
@@ -52,7 +65,7 @@ extends Goal {
     }
 
     private boolean isTemptedBy(LivingEntity entity) {
-        return this.foodPredicate.test(entity.getMainHandStack()) || this.foodPredicate.test(entity.getOffHandStack());
+        return this.temptItemPredicate.test(entity.getMainHandStack()) || this.temptItemPredicate.test(entity.getOffHandStack());
     }
 
     @Override
@@ -91,7 +104,7 @@ extends Goal {
     @Override
     public void stop() {
         this.closestPlayer = null;
-        this.mob.getNavigation().stop();
+        this.stopMoving();
         this.cooldown = TemptGoal.toGoalTicks(100);
         this.active = false;
     }
@@ -99,15 +112,41 @@ extends Goal {
     @Override
     public void tick() {
         this.mob.getLookControl().lookAt(this.closestPlayer, this.mob.getMaxHeadRotation() + 20, this.mob.getMaxLookPitchChange());
-        if (this.mob.squaredDistanceTo(this.closestPlayer) < 6.25) {
-            this.mob.getNavigation().stop();
+        if (this.mob.squaredDistanceTo(this.closestPlayer) < this.range * this.range) {
+            this.stopMoving();
         } else {
-            this.mob.getNavigation().startMovingTo(this.closestPlayer, this.speed);
+            this.startMovingTo(this.closestPlayer);
         }
+    }
+
+    protected void stopMoving() {
+        this.mob.getNavigation().stop();
+    }
+
+    protected void startMovingTo(PlayerEntity player) {
+        this.mob.getNavigation().startMovingTo(player, this.speed);
     }
 
     public boolean isActive() {
         return this.active;
+    }
+
+    public static class HappyGhastTemptGoal
+    extends TemptGoal {
+        public HappyGhastTemptGoal(MobEntity arg, double d, Predicate<ItemStack> predicate, boolean bl, double e) {
+            super(arg, d, predicate, bl, e);
+        }
+
+        @Override
+        protected void stopMoving() {
+            this.mob.getMoveControl().setWaiting();
+        }
+
+        @Override
+        protected void startMovingTo(PlayerEntity player) {
+            Vec3d lv = player.getEyePos().subtract(this.mob.getPos()).multiply(this.mob.getRandom().nextDouble()).add(this.mob.getPos());
+            this.mob.getMoveControl().moveTo(lv.x, lv.y, lv.z, this.speed);
+        }
     }
 }
 

@@ -40,6 +40,14 @@ public interface Toast {
         return TYPE;
     }
 
+    default public float getXPos(int scaledWindowWidth, float visibleWidthPortion) {
+        return (float)scaledWindowWidth - (float)this.getWidth() * visibleWidthPortion;
+    }
+
+    default public float getYPos(int topIndex) {
+        return topIndex * this.getHeight();
+    }
+
     default public int getWidth() {
         return 160;
     }
@@ -50,6 +58,9 @@ public interface Toast {
 
     default public int getRequiredSpaceCount() {
         return MathHelper.ceilDiv(this.getHeight(), 32);
+    }
+
+    default public void onFinishedRendering() {
     }
 
     @Environment(value=EnvType.CLIENT)

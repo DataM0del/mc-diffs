@@ -16,7 +16,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.recipebook.CurrentIndexProvider;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.display.SlotDisplay;
@@ -63,7 +62,7 @@ public class GhostRecipe {
             }
             ItemStack lv = item.get(this.currentIndexProvider.currentIndex());
             context.drawItemWithoutEntity(lv, i, j);
-            context.fill(RenderLayer.getGuiGhostRecipeOverlay(), i, j, i + 16, j + 16, 0x30FFFFFF);
+            context.fill(i, j, i + 16, j + 16, 0x30FFFFFF);
             if (item.isResultSlot) {
                 context.drawStackOverlay(arg2.textRenderer, lv, i, j);
             }

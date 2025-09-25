@@ -22,9 +22,10 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Uuids;
@@ -66,22 +67,22 @@ Targeter {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setInteractionWidth(nbt.getFloat(WIDTH_KEY, 1.0f));
-        this.setInteractionHeight(nbt.getFloat(HEIGHT_KEY, 1.0f));
-        this.attack = nbt.get(ATTACK_KEY, Interaction.CODEC).orElse(null);
-        this.interaction = nbt.get(INTERACTION_KEY, Interaction.CODEC).orElse(null);
-        this.setResponse(nbt.getBoolean(RESPONSE_KEY, false));
+    protected void readCustomData(ReadView view) {
+        this.setInteractionWidth(view.getFloat(WIDTH_KEY, 1.0f));
+        this.setInteractionHeight(view.getFloat(HEIGHT_KEY, 1.0f));
+        this.attack = view.read(ATTACK_KEY, Interaction.CODEC).orElse(null);
+        this.interaction = view.read(INTERACTION_KEY, Interaction.CODEC).orElse(null);
+        this.setResponse(view.getBoolean(RESPONSE_KEY, false));
         this.setBoundingBox(this.calculateBoundingBox());
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putFloat(WIDTH_KEY, this.getInteractionWidth());
-        nbt.putFloat(HEIGHT_KEY, this.getInteractionHeight());
-        nbt.putNullable(ATTACK_KEY, Interaction.CODEC, this.attack);
-        nbt.putNullable(INTERACTION_KEY, Interaction.CODEC, this.interaction);
-        nbt.putBoolean(RESPONSE_KEY, this.shouldRespond());
+    protected void writeCustomData(WriteView view) {
+        view.putFloat(WIDTH_KEY, this.getInteractionWidth());
+        view.putFloat(HEIGHT_KEY, this.getInteractionHeight());
+        view.putNullable(ATTACK_KEY, Interaction.CODEC, this.attack);
+        view.putNullable(INTERACTION_KEY, Interaction.CODEC, this.interaction);
+        view.putBoolean(RESPONSE_KEY, this.shouldRespond());
     }
 
     @Override

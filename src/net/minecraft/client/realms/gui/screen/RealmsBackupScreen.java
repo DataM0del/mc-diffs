@@ -135,7 +135,7 @@ extends RealmsScreen {
     }
 
     private void downloadClicked() {
-        this.client.setScreen(RealmsPopups.createInfoPopup(this, Text.translatable("mco.configure.world.restore.download.question.line1"), button -> this.client.setScreen(new RealmsLongRunningMcoTaskScreen(this.parent.getNewScreen(), new DownloadTask(this.serverData.id, this.slotId, Objects.requireNonNullElse(this.serverData.name, "") + " (" + this.serverData.slots.get(this.serverData.activeSlot).getSlotName(this.serverData.activeSlot) + ")", this)))));
+        this.client.setScreen(RealmsPopups.createInfoPopup(this, Text.translatable("mco.configure.world.restore.download.question.line1"), button -> this.client.setScreen(new RealmsLongRunningMcoTaskScreen(this.parent.getNewScreen(), new DownloadTask(this.serverData.id, this.slotId, Objects.requireNonNullElse(this.serverData.name, "") + " (" + this.serverData.slots.get((Object)Integer.valueOf((int)this.serverData.activeSlot)).options.getSlotName(this.serverData.activeSlot) + ")", this)))));
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -210,7 +210,10 @@ extends RealmsScreen {
         private void restore() {
             Text lv = RealmsUtil.convertToAgePresentation(this.mBackup.lastModifiedDate);
             MutableText lv2 = Text.translatable("mco.configure.world.restore.question.line1", this.getLastModifiedDate(), lv);
-            RealmsBackupScreen.this.client.setScreen(RealmsPopups.createContinuableWarningPopup(RealmsBackupScreen.this, lv2, popup -> RealmsBackupScreen.this.client.setScreen(new RealmsLongRunningMcoTaskScreen(RealmsBackupScreen.this.parent.getNewScreen(), new RestoreTask(this.mBackup, RealmsBackupScreen.this.serverData.id, RealmsBackupScreen.this.parent)))));
+            RealmsBackupScreen.this.client.setScreen(RealmsPopups.createContinuableWarningPopup(RealmsBackupScreen.this, lv2, popup -> {
+                RealmsConfigureWorldScreen lv = RealmsBackupScreen.this.parent.getNewScreen();
+                RealmsBackupScreen.this.client.setScreen(new RealmsLongRunningMcoTaskScreen(lv, new RestoreTask(this.mBackup, RealmsBackupScreen.this.serverData.id, lv)));
+            }));
         }
 
         @Override
@@ -228,9 +231,9 @@ extends RealmsScreen {
             int p = y + entryHeight / 2;
             int q = p - ((RealmsBackupScreen)RealmsBackupScreen.this).textRenderer.fontHeight - 2;
             int r = p + 2;
-            int s = this.mBackup.isUploadedVersion() ? -8388737 : Colors.WHITE;
+            int s = this.mBackup.isUploadedVersion() ? RealmsScreen.GREEN : Colors.WHITE;
             context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, Text.translatable("mco.backup.entry", RealmsUtil.convertToAgePresentation(this.mBackup.lastModifiedDate)), x, q, s);
-            context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, this.getMediumDatePresentation(this.mBackup.lastModifiedDate), x, r, 0x4C4C4C);
+            context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, this.getMediumDatePresentation(this.mBackup.lastModifiedDate), x, r, RealmsScreen.DARK_GRAY);
             int t = 0;
             int u = y + entryHeight / 2 - 10;
             if (this.restoreButton != null) {

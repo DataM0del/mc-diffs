@@ -174,159 +174,16 @@ extends AbstractRailBlock {
 
     @Override
     protected BlockState rotate(BlockState state, BlockRotation rotation) {
-        switch (rotation) {
-            case CLOCKWISE_180: {
-                switch (state.get(SHAPE)) {
-                    case ASCENDING_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_WEST);
-                    }
-                    case ASCENDING_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_EAST);
-                    }
-                    case ASCENDING_NORTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_SOUTH);
-                    }
-                    case ASCENDING_SOUTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_NORTH);
-                    }
-                    case SOUTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_WEST);
-                    }
-                    case SOUTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_EAST);
-                    }
-                    case NORTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_EAST);
-                    }
-                    case NORTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_WEST);
-                    }
-                }
-            }
-            case COUNTERCLOCKWISE_90: {
-                switch (state.get(SHAPE)) {
-                    case NORTH_SOUTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.EAST_WEST);
-                    }
-                    case EAST_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_SOUTH);
-                    }
-                    case ASCENDING_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_NORTH);
-                    }
-                    case ASCENDING_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_SOUTH);
-                    }
-                    case ASCENDING_NORTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_WEST);
-                    }
-                    case ASCENDING_SOUTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_EAST);
-                    }
-                    case SOUTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_EAST);
-                    }
-                    case SOUTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_EAST);
-                    }
-                    case NORTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_WEST);
-                    }
-                    case NORTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_WEST);
-                    }
-                }
-            }
-            case CLOCKWISE_90: {
-                switch (state.get(SHAPE)) {
-                    case NORTH_SOUTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.EAST_WEST);
-                    }
-                    case EAST_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_SOUTH);
-                    }
-                    case ASCENDING_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_SOUTH);
-                    }
-                    case ASCENDING_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_NORTH);
-                    }
-                    case ASCENDING_NORTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_EAST);
-                    }
-                    case ASCENDING_SOUTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_WEST);
-                    }
-                    case SOUTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_WEST);
-                    }
-                    case SOUTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_WEST);
-                    }
-                    case NORTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_EAST);
-                    }
-                    case NORTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_EAST);
-                    }
-                }
-            }
-        }
-        return state;
+        RailShape lv = state.get(SHAPE);
+        RailShape lv2 = this.rotateShape(lv, rotation);
+        return (BlockState)state.with(SHAPE, lv2);
     }
 
     @Override
     protected BlockState mirror(BlockState state, BlockMirror mirror) {
         RailShape lv = state.get(SHAPE);
-        switch (mirror) {
-            case LEFT_RIGHT: {
-                switch (lv) {
-                    case ASCENDING_NORTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_SOUTH);
-                    }
-                    case ASCENDING_SOUTH: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_NORTH);
-                    }
-                    case SOUTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_EAST);
-                    }
-                    case SOUTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_WEST);
-                    }
-                    case NORTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_WEST);
-                    }
-                    case NORTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_EAST);
-                    }
-                }
-                break;
-            }
-            case FRONT_BACK: {
-                switch (lv) {
-                    case ASCENDING_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_WEST);
-                    }
-                    case ASCENDING_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.ASCENDING_EAST);
-                    }
-                    case SOUTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_WEST);
-                    }
-                    case SOUTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.SOUTH_EAST);
-                    }
-                    case NORTH_WEST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_EAST);
-                    }
-                    case NORTH_EAST: {
-                        return (BlockState)state.with(SHAPE, RailShape.NORTH_WEST);
-                    }
-                }
-                break;
-            }
-        }
-        return super.mirror(state, mirror);
+        RailShape lv2 = this.mirrorShape(lv, mirror);
+        return (BlockState)state.with(SHAPE, lv2);
     }
 
     @Override

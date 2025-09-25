@@ -16,10 +16,7 @@ import com.google.common.collect.Sets;
 import com.google.common.io.Files;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
-import com.google.gson.stream.JsonReader;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
@@ -30,7 +27,6 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -64,6 +60,7 @@ import net.minecraft.client.option.SimpleOption;
 import net.minecraft.client.option.StickyKeyBinding;
 import net.minecraft.client.render.ChunkBuilderMode;
 import net.minecraft.client.resource.VideoWarningManager;
+import net.minecraft.client.sound.MusicTracker;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.client.sound.SoundSystem;
@@ -88,6 +85,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.JsonHelper;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
@@ -143,6 +141,7 @@ public class GameOptions {
         case InactivityFpsLimit.AFK -> Tooltip.of(INACTIVITY_FPS_LIMIT_AFK_TOOLTIP);
     }, SimpleOption.enumValueText(), new SimpleOption.PotentialValuesBasedCallbacks<InactivityFpsLimit>(Arrays.asList(InactivityFpsLimit.values()), InactivityFpsLimit.Codec), InactivityFpsLimit.AFK, arg -> {});
     private final SimpleOption<CloudRenderMode> cloudRenderMode = new SimpleOption<CloudRenderMode>("options.renderClouds", SimpleOption.emptyTooltip(), SimpleOption.enumValueText(), new SimpleOption.PotentialValuesBasedCallbacks<CloudRenderMode>(Arrays.asList(CloudRenderMode.values()), Codec.withAlternative(CloudRenderMode.CODEC, Codec.BOOL, value -> value != false ? CloudRenderMode.FANCY : CloudRenderMode.OFF)), CloudRenderMode.FANCY, cloudRenderMode -> {});
+    private final SimpleOption<Integer> cloudRenderDistance = new SimpleOption<Integer>("options.renderCloudsDistance", SimpleOption.emptyTooltip(), (optionText, value) -> GameOptions.getGenericValueText(optionText, Text.translatable("options.chunks", value)), new SimpleOption.ValidatingIntSliderCallbacks(2, 128, true), 128, value -> MinecraftClient.getInstance().worldRenderer.getCloudRenderer().scheduleTerrainUpdate());
     private static final Text FAST_GRAPHICS_TOOLTIP = Text.translatable("options.graphics.fast.tooltip");
     private static final Text FABULOUS_GRAPHICS_TOOLTIP = Text.translatable("options.graphics.fabulous.tooltip", Text.translatable("options.graphics.fabulous").formatted(Formatting.ITALIC));
     private static final Text FANCY_GRAPHICS_TOOLTIP = Text.translatable("options.graphics.fancy.tooltip");
@@ -208,7 +207,7 @@ public class GameOptions {
     public boolean advancedItemTooltips;
     public boolean pauseOnLostFocus = true;
     private final Set<PlayerModelPart> enabledPlayerModelParts = EnumSet.allOf(PlayerModelPart.class);
-    private final SimpleOption<Arm> mainArm = new SimpleOption<Arm>("options.mainHand", SimpleOption.emptyTooltip(), SimpleOption.enumValueText(), new SimpleOption.PotentialValuesBasedCallbacks<Arm>(Arrays.asList(Arm.values()), Arm.CODEC), Arm.RIGHT, arg -> {});
+    private final SimpleOption<Arm> mainArm = new SimpleOption<Arm>("options.mainHand", SimpleOption.emptyTooltip(), SimpleOption.enumValueText(), new SimpleOption.PotentialValuesBasedCallbacks<Arm>(Arrays.asList(Arm.values()), Arm.CODEC), Arm.RIGHT, value -> {});
     public int overrideWidth;
     public int overrideHeight;
     private final SimpleOption<Double> chatScale = new SimpleOption<Double>("options.chat.scale", SimpleOption.emptyTooltip(), (optionText, value) -> {
@@ -271,9 +270,9 @@ public class GameOptions {
     private static final Text REALMS_NOTIFICATIONS_TOOLTIP = Text.translatable("options.realmsNotifications.tooltip");
     private final SimpleOption<Boolean> realmsNotifications = SimpleOption.ofBoolean("options.realmsNotifications", SimpleOption.constantTooltip(REALMS_NOTIFICATIONS_TOOLTIP), true);
     private static final Text ALLOW_SERVER_LISTING_TOOLTIP = Text.translatable("options.allowServerListing.tooltip");
-    private final SimpleOption<Boolean> allowServerListing = SimpleOption.ofBoolean("options.allowServerListing", SimpleOption.constantTooltip(ALLOW_SERVER_LISTING_TOOLTIP), true, boolean_ -> {});
+    private final SimpleOption<Boolean> allowServerListing = SimpleOption.ofBoolean("options.allowServerListing", SimpleOption.constantTooltip(ALLOW_SERVER_LISTING_TOOLTIP), true, value -> {});
     private final SimpleOption<Boolean> reducedDebugInfo = SimpleOption.ofBoolean("options.reducedDebugInfo", false);
-    private final Map<SoundCategory, SimpleOption<Double>> soundVolumeLevels = Util.mapEnum(SoundCategory.class, arg -> this.createSoundVolumeOption("soundCategory." + arg.getName(), (SoundCategory)((Object)arg)));
+    private final Map<SoundCategory, SimpleOption<Double>> soundVolumeLevels = Util.mapEnum(SoundCategory.class, category -> this.createSoundVolumeOption("soundCategory." + category.getName(), (SoundCategory)((Object)category)));
     private final SimpleOption<Boolean> showSubtitles = SimpleOption.ofBoolean("options.showSubtitles", false);
     private static final Text DIRECTIONAL_AUDIO_ON_TOOLTIP = Text.translatable("options.directionalAudio.on.tooltip");
     private static final Text DIRECTIONAL_AUDIO_OFF_TOOLTIP = Text.translatable("options.directionalAudio.off.tooltip");
@@ -325,10 +324,11 @@ public class GameOptions {
     public final KeyBinding fullscreenKey = new KeyBinding("key.fullscreen", GLFW.GLFW_KEY_F11, KeyBinding.MISC_CATEGORY);
     public final KeyBinding spectatorOutlinesKey = new KeyBinding("key.spectatorOutlines", InputUtil.UNKNOWN_KEY.getCode(), KeyBinding.MISC_CATEGORY);
     public final KeyBinding advancementsKey = new KeyBinding("key.advancements", GLFW.GLFW_KEY_L, KeyBinding.MISC_CATEGORY);
+    public final KeyBinding quickActionsKey = new KeyBinding("key.quickActions", GLFW.GLFW_KEY_G, KeyBinding.MISC_CATEGORY);
     public final KeyBinding[] hotbarKeys = new KeyBinding[]{new KeyBinding("key.hotbar.1", GLFW.GLFW_KEY_1, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.2", GLFW.GLFW_KEY_2, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.3", GLFW.GLFW_KEY_3, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.4", GLFW.GLFW_KEY_4, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.5", GLFW.GLFW_KEY_5, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.6", GLFW.GLFW_KEY_6, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.7", GLFW.GLFW_KEY_7, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.8", GLFW.GLFW_KEY_8, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.9", GLFW.GLFW_KEY_9, KeyBinding.INVENTORY_CATEGORY)};
     public final KeyBinding saveToolbarActivatorKey = new KeyBinding("key.saveToolbarActivator", GLFW.GLFW_KEY_C, KeyBinding.CREATIVE_CATEGORY);
     public final KeyBinding loadToolbarActivatorKey = new KeyBinding("key.loadToolbarActivator", GLFW.GLFW_KEY_X, KeyBinding.CREATIVE_CATEGORY);
-    public final KeyBinding[] allKeys = ArrayUtils.addAll(new KeyBinding[]{this.attackKey, this.useKey, this.forwardKey, this.leftKey, this.backKey, this.rightKey, this.jumpKey, this.sneakKey, this.sprintKey, this.dropKey, this.inventoryKey, this.chatKey, this.playerListKey, this.pickItemKey, this.commandKey, this.socialInteractionsKey, this.screenshotKey, this.togglePerspectiveKey, this.smoothCameraKey, this.fullscreenKey, this.spectatorOutlinesKey, this.swapHandsKey, this.saveToolbarActivatorKey, this.loadToolbarActivatorKey, this.advancementsKey}, this.hotbarKeys);
+    public final KeyBinding[] allKeys = ArrayUtils.addAll(new KeyBinding[]{this.attackKey, this.useKey, this.forwardKey, this.leftKey, this.backKey, this.rightKey, this.jumpKey, this.sneakKey, this.sprintKey, this.dropKey, this.inventoryKey, this.chatKey, this.playerListKey, this.pickItemKey, this.commandKey, this.socialInteractionsKey, this.screenshotKey, this.togglePerspectiveKey, this.smoothCameraKey, this.fullscreenKey, this.spectatorOutlinesKey, this.swapHandsKey, this.saveToolbarActivatorKey, this.loadToolbarActivatorKey, this.advancementsKey, this.quickActionsKey}, this.hotbarKeys);
     protected MinecraftClient client;
     private final File optionsFile;
     public boolean hudHidden;
@@ -360,7 +360,7 @@ public class GameOptions {
     private static final Text GLINT_SPEED_TOOLTIP = Text.translatable("options.glintSpeed.tooltip");
     private final SimpleOption<Double> glintSpeed = new SimpleOption<Double>("options.glintSpeed", SimpleOption.constantTooltip(GLINT_SPEED_TOOLTIP), GameOptions::getPercentValueOrOffText, SimpleOption.DoubleSliderCallbacks.INSTANCE, 0.5, value -> {});
     private static final Text GLINT_STRENGTH_TOOLTIP = Text.translatable("options.glintStrength.tooltip");
-    private final SimpleOption<Double> glintStrength = new SimpleOption<Double>("options.glintStrength", SimpleOption.constantTooltip(GLINT_STRENGTH_TOOLTIP), GameOptions::getPercentValueOrOffText, SimpleOption.DoubleSliderCallbacks.INSTANCE, 0.75, RenderSystem::setShaderGlintAlpha);
+    private final SimpleOption<Double> glintStrength = new SimpleOption<Double>("options.glintStrength", SimpleOption.constantTooltip(GLINT_STRENGTH_TOOLTIP), GameOptions::getPercentValueOrOffText, SimpleOption.DoubleSliderCallbacks.INSTANCE, 0.75, value -> {});
     private static final Text DAMAGE_TILT_STRENGTH_TOOLTIP = Text.translatable("options.damageTiltStrength.tooltip");
     private final SimpleOption<Double> damageTiltStrength = new SimpleOption<Double>("options.damageTiltStrength", SimpleOption.constantTooltip(DAMAGE_TILT_STRENGTH_TOOLTIP), GameOptions::getPercentValueOrOffText, SimpleOption.DoubleSliderCallbacks.INSTANCE, 1.0, value -> {});
     private final SimpleOption<Double> gamma = new SimpleOption<Double>("options.gamma", SimpleOption.emptyTooltip(), (optionText, value) -> {
@@ -412,6 +412,16 @@ public class GameOptions {
         lv.play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0f));
     });
     public boolean onboardAccessibility = true;
+    private static final Text MUSIC_FREQUENCY_TOOLTIP = Text.translatable("options.music_frequency.tooltip");
+    private final SimpleOption<MusicTracker.MusicFrequency> musicFrequency = new SimpleOption<MusicTracker.MusicFrequency>("options.music_frequency", SimpleOption.constantTooltip(MUSIC_FREQUENCY_TOOLTIP), SimpleOption.enumValueText(), new SimpleOption.PotentialValuesBasedCallbacks<MusicTracker.MusicFrequency>(Arrays.asList(MusicTracker.MusicFrequency.values()), MusicTracker.MusicFrequency.CODEC), MusicTracker.MusicFrequency.DEFAULT, value -> MinecraftClient.getInstance().getMusicTracker().setMusicFrequency((MusicTracker.MusicFrequency)value));
+    private static final Text SHOW_NOW_PLAYING_TOAST_TOOLTIP = Text.translatable("options.showNowPlayingToast.tooltip");
+    private final SimpleOption<Boolean> showNowPlayingToast = SimpleOption.ofBoolean("options.showNowPlayingToast", SimpleOption.constantTooltip(SHOW_NOW_PLAYING_TOAST_TOOLTIP), false, value -> {
+        if (value.booleanValue()) {
+            this.client.getToastManager().showNowPlayingToast();
+        } else {
+            this.client.getToastManager().hideNowPlayingToast();
+        }
+    });
     public boolean syncChunkWrites;
     public boolean startedCleanly = true;
 
@@ -453,6 +463,10 @@ public class GameOptions {
 
     public SimpleOption<CloudRenderMode> getCloudRenderMode() {
         return this.cloudRenderMode;
+    }
+
+    public SimpleOption<Integer> getCloudRenderDistance() {
+        return this.cloudRenderDistance;
     }
 
     public SimpleOption<GraphicsMode> getGraphicsMode() {
@@ -657,6 +671,13 @@ public class GameOptions {
     }
 
     public final float getSoundVolume(SoundCategory category) {
+        if (category == SoundCategory.MASTER) {
+            return this.getCategorySoundVolume(category);
+        }
+        return this.getCategorySoundVolume(category) * this.getCategorySoundVolume(SoundCategory.MASTER);
+    }
+
+    public final float getCategorySoundVolume(SoundCategory category) {
         return this.getSoundVolumeOption(category).getValue().floatValue();
     }
 
@@ -769,6 +790,14 @@ public class GameOptions {
         this.write();
     }
 
+    public SimpleOption<MusicTracker.MusicFrequency> getMusicFrequency() {
+        return this.musicFrequency;
+    }
+
+    public SimpleOption<Boolean> getShowNowPlayingToast() {
+        return this.showNowPlayingToast;
+    }
+
     public GameOptions(MinecraftClient client, File optionsFile) {
         this.client = client;
         this.optionsFile = new File(optionsFile, "options.txt");
@@ -816,6 +845,7 @@ public class GameOptions {
         visitor.accept("particles", this.particles);
         visitor.accept("reducedDebugInfo", this.reducedDebugInfo);
         visitor.accept("renderClouds", this.cloudRenderMode);
+        visitor.accept("cloudRange", this.cloudRenderDistance);
         visitor.accept("renderDistance", this.viewDistance);
         visitor.accept("simulationDistance", this.simulationDistance);
         visitor.accept("screenEffectScale", this.distortionEffectScale);
@@ -887,6 +917,8 @@ public class GameOptions {
         this.onboardAccessibility = visitor.visitBoolean("onboardAccessibility", this.onboardAccessibility);
         visitor.accept("menuBackgroundBlurriness", this.menuBackgroundBlurriness);
         this.startedCleanly = visitor.visitBoolean("startedCleanly", this.startedCleanly);
+        visitor.accept("showNowPlayingToast", this.showNowPlayingToast);
+        visitor.accept("musicFrequency", this.musicFrequency);
         for (KeyBinding keyBinding : this.allKeys) {
             String string2;
             String string = keyBinding.getBoundKeyTranslationKey();
@@ -951,8 +983,7 @@ public class GameOptions {
                 public <T> void accept(String key, SimpleOption<T> option) {
                     String string2 = this.find(key);
                     if (string2 != null) {
-                        JsonReader jsonReader = new JsonReader(new StringReader(string2.isEmpty() ? "\"\"" : string2));
-                        JsonElement jsonElement = JsonParser.parseReader(jsonReader);
+                        JsonElement jsonElement = LenientJsonParser.parse(string2.isEmpty() ? "\"\"" : string2);
                         option.getCodec().parse(JsonOps.INSTANCE, jsonElement).ifError(error -> LOGGER.error("Error parsing option value {} for option {}: {}", string2, option, error.message())).ifSuccess(option::setValue);
                     }
                 }
@@ -1035,7 +1066,7 @@ public class GameOptions {
 
     public void write() {
         try (final PrintWriter printWriter = new PrintWriter(new OutputStreamWriter((OutputStream)new FileOutputStream(this.optionsFile), StandardCharsets.UTF_8));){
-            printWriter.println("version:" + SharedConstants.getGameVersion().getSaveVersion().getId());
+            printWriter.println("version:" + SharedConstants.getGameVersion().dataVersion().id());
             this.accept(new Visitor(){
 
                 public void print(String key) {
@@ -1135,10 +1166,7 @@ public class GameOptions {
     }
 
     public CloudRenderMode getCloudRenderModeValue() {
-        if (this.getClampedViewDistance() >= 4) {
-            return this.cloudRenderMode.getValue();
-        }
-        return CloudRenderMode.OFF;
+        return this.cloudRenderMode.getValue();
     }
 
     public boolean shouldUseNativeTransport() {

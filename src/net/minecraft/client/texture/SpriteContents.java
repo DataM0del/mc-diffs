@@ -137,7 +137,7 @@ AutoCloseable {
 
     void upload(int x, int y, int unpackSkipPixels, int unpackSkipRows, NativeImage[] images, GpuTexture texture) {
         for (int m = 0; m < this.mipmapLevelsImages.length; ++m) {
-            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, images[m], m, x >> m, y >> m, this.width >> m, this.height >> m, unpackSkipPixels >> m, unpackSkipRows >> m);
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, images[m], m, 0, x >> m, y >> m, this.width >> m, this.height >> m, unpackSkipPixels >> m, unpackSkipRows >> m);
         }
     }
 

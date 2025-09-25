@@ -7,6 +7,7 @@ import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.mojang.datafixers.util.Pair;
+import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -39,12 +40,15 @@ import net.minecraft.nbt.NbtInt;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.structure.StructurePlacementData;
 import net.minecraft.structure.pool.StructurePool;
 import net.minecraft.structure.pool.StructurePools;
 import net.minecraft.structure.processor.StructureProcessor;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.IdList;
 import net.minecraft.util.math.BlockBox;
@@ -61,8 +65,10 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public class StructureTemplate {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final String PALETTE_KEY = "palette";
     public static final String PALETTES_KEY = "palettes";
     public static final String ENTITIES_KEY = "entities";
@@ -91,32 +97,41 @@ public class StructureTemplate {
         return this.author;
     }
 
-    public void saveFromWorld(World world, BlockPos start, Vec3i dimensions, boolean includeEntities, @Nullable Block ignoredBlock) {
+    public void saveFromWorld(World world, BlockPos start, Vec3i dimensions, boolean includeEntities, List<Block> ignoredBlocks) {
         if (dimensions.getX() < 1 || dimensions.getY() < 1 || dimensions.getZ() < 1) {
             return;
         }
         BlockPos lv = start.add(dimensions).add(-1, -1, -1);
-        ArrayList<StructureBlockInfo> list = Lists.newArrayList();
         ArrayList<StructureBlockInfo> list2 = Lists.newArrayList();
         ArrayList<StructureBlockInfo> list3 = Lists.newArrayList();
+        ArrayList<StructureBlockInfo> list4 = Lists.newArrayList();
         BlockPos lv2 = new BlockPos(Math.min(start.getX(), lv.getX()), Math.min(start.getY(), lv.getY()), Math.min(start.getZ(), lv.getZ()));
         BlockPos lv3 = new BlockPos(Math.max(start.getX(), lv.getX()), Math.max(start.getY(), lv.getY()), Math.max(start.getZ(), lv.getZ()));
         this.size = dimensions;
-        for (BlockPos lv4 : BlockPos.iterate(lv2, lv3)) {
-            BlockPos lv5 = lv4.subtract(lv2);
-            BlockState lv6 = world.getBlockState(lv4);
-            if (ignoredBlock != null && lv6.isOf(ignoredBlock)) continue;
-            BlockEntity lv7 = world.getBlockEntity(lv4);
-            StructureBlockInfo lv8 = lv7 != null ? new StructureBlockInfo(lv5, lv6, lv7.createNbtWithId(world.getRegistryManager())) : new StructureBlockInfo(lv5, lv6, null);
-            StructureTemplate.categorize(lv8, list, list2, list3);
-        }
-        List<StructureBlockInfo> list4 = StructureTemplate.combineSorted(list, list2, list3);
-        this.blockInfoLists.clear();
-        this.blockInfoLists.add(new PalettedBlockInfoList(list4));
-        if (includeEntities) {
-            this.addEntitiesFromWorld(world, lv2, lv3);
-        } else {
-            this.entities.clear();
+        try (ErrorReporter.Logging lv4 = new ErrorReporter.Logging(LOGGER);){
+            for (BlockPos lv5 : BlockPos.iterate(lv2, lv3)) {
+                StructureBlockInfo lv10;
+                BlockPos lv6 = lv5.subtract(lv2);
+                BlockState lv7 = world.getBlockState(lv5);
+                if (ignoredBlocks.stream().anyMatch(lv7::isOf)) continue;
+                BlockEntity lv8 = world.getBlockEntity(lv5);
+                if (lv8 != null) {
+                    NbtWriteView lv9 = NbtWriteView.create(lv4, world.getRegistryManager());
+                    lv8.writeDataWithId(lv9);
+                    lv10 = new StructureBlockInfo(lv6, lv7, lv9.getNbt());
+                } else {
+                    lv10 = new StructureBlockInfo(lv6, lv7, null);
+                }
+                StructureTemplate.categorize(lv10, list2, list3, list4);
+            }
+            List<StructureBlockInfo> list5 = StructureTemplate.combineSorted(list2, list3, list4);
+            this.blockInfoLists.clear();
+            this.blockInfoLists.add(new PalettedBlockInfoList(list5));
+            if (includeEntities) {
+                this.addEntitiesFromWorld(world, lv2, lv3, lv4);
+            } else {
+                this.entities.clear();
+            }
         }
     }
 
@@ -142,15 +157,21 @@ public class StructureTemplate {
         return list4;
     }
 
-    private void addEntitiesFromWorld(World world, BlockPos firstCorner, BlockPos secondCorner) {
+    private void addEntitiesFromWorld(World world, BlockPos firstCorner, BlockPos secondCorner, ErrorReporter errorReporter) {
         List<Entity> list = world.getEntitiesByClass(Entity.class, Box.enclosing(firstCorner, secondCorner), entity -> !(entity instanceof PlayerEntity));
         this.entities.clear();
         for (Entity lv : list) {
+            BlockPos lv5;
             Vec3d lv2 = new Vec3d(lv.getX() - (double)firstCorner.getX(), lv.getY() - (double)firstCorner.getY(), lv.getZ() - (double)firstCorner.getZ());
-            NbtCompound lv3 = new NbtCompound();
-            lv.saveNbt(lv3);
-            BlockPos lv4 = lv instanceof PaintingEntity ? ((PaintingEntity)lv).getAttachedBlockPos().subtract(firstCorner) : BlockPos.ofFloored(lv2);
-            this.entities.add(new StructureEntityInfo(lv2, lv4, lv3.copy()));
+            NbtWriteView lv3 = NbtWriteView.create(errorReporter.makeChild(lv.getErrorReporterContext()), lv.getRegistryManager());
+            lv.saveData(lv3);
+            if (lv instanceof PaintingEntity) {
+                PaintingEntity lv4 = (PaintingEntity)lv;
+                lv5 = lv4.getAttachedBlockPos().subtract(firstCorner);
+            } else {
+                lv5 = BlockPos.ofFloored(lv2);
+            }
+            this.entities.add(new StructureEntityInfo(lv2, lv5, lv3.getNbt().copy()));
         }
     }
 
@@ -216,90 +237,92 @@ public class StructureTemplate {
         int n = Integer.MIN_VALUE;
         int o = Integer.MIN_VALUE;
         List<StructureBlockInfo> list5 = StructureTemplate.process(world, pos, pivot, placementData, list);
-        for (StructureBlockInfo lv2 : list5) {
-            BlockEntity lv6;
-            BlockPos lv3 = lv2.pos;
-            if (lv != null && !lv.contains(lv3)) continue;
-            FluidState fluidState = placementData.shouldApplyWaterlogging() ? world.getFluidState(lv3) : null;
-            BlockState lv5 = lv2.state.mirror(placementData.getMirror()).rotate(placementData.getRotation());
-            if (lv2.nbt != null) {
-                world.setBlockState(lv3, Blocks.BARRIER.getDefaultState(), Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS | Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
-            }
-            if (!world.setBlockState(lv3, lv5, flags)) continue;
-            j = Math.min(j, lv3.getX());
-            k = Math.min(k, lv3.getY());
-            l = Math.min(l, lv3.getZ());
-            m = Math.max(m, lv3.getX());
-            n = Math.max(n, lv3.getY());
-            o = Math.max(o, lv3.getZ());
-            list4.add(Pair.of(lv3, lv2.nbt));
-            if (lv2.nbt != null && (lv6 = world.getBlockEntity(lv3)) != null) {
-                if (lv6 instanceof LootableInventory) {
-                    lv2.nbt.putLong("LootTableSeed", random.nextLong());
+        try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(LOGGER);){
+            for (StructureBlockInfo lv3 : list5) {
+                BlockEntity lv7;
+                BlockPos lv4 = lv3.pos;
+                if (lv != null && !lv.contains(lv4)) continue;
+                FluidState fluidState = placementData.shouldApplyWaterlogging() ? world.getFluidState(lv4) : null;
+                BlockState lv6 = lv3.state.mirror(placementData.getMirror()).rotate(placementData.getRotation());
+                if (lv3.nbt != null) {
+                    world.setBlockState(lv4, Blocks.BARRIER.getDefaultState(), Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS | Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
                 }
-                lv6.read(lv2.nbt, world.getRegistryManager());
-            }
-            if (fluidState == null) continue;
-            if (lv5.getFluidState().isStill()) {
-                list3.add(lv3);
-                continue;
-            }
-            if (!(lv5.getBlock() instanceof FluidFillable)) continue;
-            ((FluidFillable)((Object)lv5.getBlock())).tryFillWithFluid(world, lv3, lv5, fluidState);
-            if (fluidState.isStill()) continue;
-            list2.add(lv3);
-        }
-        boolean bl = true;
-        Direction[] lvs = new Direction[]{Direction.UP, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
-        while (bl && !list2.isEmpty()) {
-            bl = false;
-            Iterator iterator = list2.iterator();
-            while (iterator.hasNext()) {
-                BlockState lv11;
-                Object lv12;
-                BlockPos blockPos = (BlockPos)iterator.next();
-                FluidState lv8 = world.getFluidState(blockPos);
-                for (int p = 0; p < lvs.length && !lv8.isStill(); ++p) {
-                    BlockPos lv9 = blockPos.offset(lvs[p]);
-                    FluidState fluidState = world.getFluidState(lv9);
-                    if (!fluidState.isStill() || list3.contains(lv9)) continue;
-                    lv8 = fluidState;
-                }
-                if (!lv8.isStill() || !((lv12 = (lv11 = world.getBlockState(blockPos)).getBlock()) instanceof FluidFillable)) continue;
-                ((FluidFillable)lv12).tryFillWithFluid(world, blockPos, lv11, lv8);
-                bl = true;
-                iterator.remove();
-            }
-        }
-        if (j <= m) {
-            if (!placementData.shouldUpdateNeighbors()) {
-                BitSetVoxelSet lv13 = new BitSetVoxelSet(m - j + 1, n - k + 1, o - l + 1);
-                int n2 = j;
-                int r = k;
-                int p = l;
-                for (Pair pair : list4) {
-                    BlockPos lv14 = (BlockPos)pair.getFirst();
-                    ((VoxelSet)lv13).set(lv14.getX() - n2, lv14.getY() - r, lv14.getZ() - p);
-                }
-                StructureTemplate.updateCorner(world, flags, lv13, n2, r, p);
-            }
-            for (Pair pair : list4) {
-                BlockEntity lv6;
-                BlockPos lv15 = (BlockPos)pair.getFirst();
-                if (!placementData.shouldUpdateNeighbors()) {
-                    BlockState lv16;
-                    BlockState lv11 = world.getBlockState(lv15);
-                    if (lv11 != (lv16 = Block.postProcessState(lv11, world, lv15))) {
-                        world.setBlockState(lv15, lv16, flags & ~Block.NOTIFY_NEIGHBORS | Block.FORCE_STATE);
+                if (!world.setBlockState(lv4, lv6, flags)) continue;
+                j = Math.min(j, lv4.getX());
+                k = Math.min(k, lv4.getY());
+                l = Math.min(l, lv4.getZ());
+                m = Math.max(m, lv4.getX());
+                n = Math.max(n, lv4.getY());
+                o = Math.max(o, lv4.getZ());
+                list4.add(Pair.of(lv4, lv3.nbt));
+                if (lv3.nbt != null && (lv7 = world.getBlockEntity(lv4)) != null) {
+                    if (lv7 instanceof LootableInventory) {
+                        lv3.nbt.putLong("LootTableSeed", random.nextLong());
                     }
-                    world.updateNeighbors(lv15, lv16.getBlock());
+                    lv7.read(NbtReadView.create(lv2.makeChild(lv7.getReporterContext()), world.getRegistryManager(), lv3.nbt));
                 }
-                if (pair.getSecond() == null || (lv6 = world.getBlockEntity(lv15)) == null) continue;
-                lv6.markDirty();
+                if (fluidState == null) continue;
+                if (lv6.getFluidState().isStill()) {
+                    list3.add(lv4);
+                    continue;
+                }
+                if (!(lv6.getBlock() instanceof FluidFillable)) continue;
+                ((FluidFillable)((Object)lv6.getBlock())).tryFillWithFluid(world, lv4, lv6, fluidState);
+                if (fluidState.isStill()) continue;
+                list2.add(lv4);
             }
-        }
-        if (!placementData.shouldIgnoreEntities()) {
-            this.spawnEntities(world, pos, placementData.getMirror(), placementData.getRotation(), placementData.getPosition(), lv, placementData.shouldInitializeMobs());
+            boolean bl = true;
+            Direction[] lvs = new Direction[]{Direction.UP, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+            while (bl && !list2.isEmpty()) {
+                bl = false;
+                Iterator iterator = list2.iterator();
+                while (iterator.hasNext()) {
+                    BlockState lv12;
+                    Object lv13;
+                    BlockPos blockPos = (BlockPos)iterator.next();
+                    FluidState lv9 = world.getFluidState(blockPos);
+                    for (int p = 0; p < lvs.length && !lv9.isStill(); ++p) {
+                        BlockPos lv10 = blockPos.offset(lvs[p]);
+                        FluidState fluidState = world.getFluidState(lv10);
+                        if (!fluidState.isStill() || list3.contains(lv10)) continue;
+                        lv9 = fluidState;
+                    }
+                    if (!lv9.isStill() || !((lv13 = (lv12 = world.getBlockState(blockPos)).getBlock()) instanceof FluidFillable)) continue;
+                    ((FluidFillable)lv13).tryFillWithFluid(world, blockPos, lv12, lv9);
+                    bl = true;
+                    iterator.remove();
+                }
+            }
+            if (j <= m) {
+                if (!placementData.shouldUpdateNeighbors()) {
+                    BitSetVoxelSet lv14 = new BitSetVoxelSet(m - j + 1, n - k + 1, o - l + 1);
+                    int n2 = j;
+                    int r = k;
+                    int p = l;
+                    for (Pair pair : list4) {
+                        BlockPos lv15 = (BlockPos)pair.getFirst();
+                        ((VoxelSet)lv14).set(lv15.getX() - n2, lv15.getY() - r, lv15.getZ() - p);
+                    }
+                    StructureTemplate.updateCorner(world, flags, lv14, n2, r, p);
+                }
+                for (Pair pair : list4) {
+                    BlockEntity lv7;
+                    BlockPos lv16 = (BlockPos)pair.getFirst();
+                    if (!placementData.shouldUpdateNeighbors()) {
+                        BlockState lv17;
+                        BlockState lv12 = world.getBlockState(lv16);
+                        if (lv12 != (lv17 = Block.postProcessState(lv12, world, lv16))) {
+                            world.setBlockState(lv16, lv17, flags & ~Block.NOTIFY_NEIGHBORS | Block.FORCE_STATE);
+                        }
+                        world.updateNeighbors(lv16, lv17.getBlock());
+                    }
+                    if (pair.getSecond() == null || (lv7 = world.getBlockEntity(lv16)) == null) continue;
+                    lv7.markDirty();
+                }
+            }
+            if (!placementData.shouldIgnoreEntities()) {
+                this.spawnEntities(world, pos, placementData.getMirror(), placementData.getRotation(), placementData.getPosition(), lv, placementData.shouldInitializeMobs(), lv2);
+            }
         }
         return true;
     }
@@ -347,7 +370,7 @@ public class StructureTemplate {
         return list3;
     }
 
-    private void spawnEntities(ServerWorldAccess world, BlockPos pos, BlockMirror mirror, BlockRotation rotation, BlockPos pivot, @Nullable BlockBox area, boolean initializeMobs) {
+    private void spawnEntities(ServerWorldAccess world, BlockPos pos, BlockMirror mirror, BlockRotation rotation, BlockPos pivot, @Nullable BlockBox area, boolean initializeMobs, ErrorReporter errorReporter) {
         for (StructureEntityInfo lv : this.entities) {
             BlockPos lv2 = StructureTemplate.transformAround(lv.blockPos, mirror, rotation, pivot).add(pos);
             if (area != null && !area.contains(lv2)) continue;
@@ -360,7 +383,7 @@ public class StructureTemplate {
             lv6.add(NbtDouble.of(lv5.z));
             lv3.put("Pos", lv6);
             lv3.remove("UUID");
-            StructureTemplate.getEntity(world, lv3).ifPresent(entity -> {
+            StructureTemplate.getEntity(errorReporter, world, lv3).ifPresent(entity -> {
                 float f = entity.applyRotation(rotation);
                 entity.refreshPositionAndAngles(arg3.x, arg3.y, arg3.z, f += entity.applyMirror(mirror) - entity.getYaw(), entity.getPitch());
                 if (initializeMobs && entity instanceof MobEntity) {
@@ -371,9 +394,9 @@ public class StructureTemplate {
         }
     }
 
-    private static Optional<Entity> getEntity(ServerWorldAccess world, NbtCompound nbt) {
+    private static Optional<Entity> getEntity(ErrorReporter errorReporter, ServerWorldAccess world, NbtCompound nbt) {
         try {
-            return EntityType.getEntityFromNbt(nbt, world.toServerWorld(), SpawnReason.STRUCTURE);
+            return EntityType.getEntityFromData(NbtReadView.create(errorReporter, world.getRegistryManager(), nbt), world.toServerWorld(), SpawnReason.STRUCTURE);
         } catch (Exception exception) {
             return Optional.empty();
         }
@@ -577,12 +600,12 @@ public class StructureTemplate {
         } else {
             this.loadPalettedBlockInfo(blockLookup, nbt.getListOrEmpty(PALETTE_KEY), lv2);
         }
-        nbt.getListOrEmpty(ENTITIES_KEY).streamCompounds().forEach(arg -> {
-            NbtList lv = arg.getListOrEmpty("pos");
+        nbt.getListOrEmpty(ENTITIES_KEY).streamCompounds().forEach(nbtx -> {
+            NbtList lv = nbtx.getListOrEmpty("pos");
             Vec3d lv2 = new Vec3d(lv.getDouble(0, 0.0), lv.getDouble(1, 0.0), lv.getDouble(2, 0.0));
-            NbtList lv3 = arg.getListOrEmpty(ENTITIES_BLOCK_POS_KEY);
+            NbtList lv3 = nbtx.getListOrEmpty(ENTITIES_BLOCK_POS_KEY);
             BlockPos lv4 = new BlockPos(lv3.getInt(0, 0), lv3.getInt(1, 0), lv3.getInt(2, 0));
-            arg.getCompound("nbt").ifPresent(arg3 -> this.entities.add(new StructureEntityInfo(lv2, lv4, (NbtCompound)arg3)));
+            nbtx.getCompound("nbt").ifPresent(blockEntityNbt -> this.entities.add(new StructureEntityInfo(lv2, lv4, (NbtCompound)blockEntityNbt)));
         });
     }
 
@@ -594,11 +617,11 @@ public class StructureTemplate {
         ArrayList<StructureBlockInfo> list = Lists.newArrayList();
         ArrayList<StructureBlockInfo> list2 = Lists.newArrayList();
         ArrayList<StructureBlockInfo> list3 = Lists.newArrayList();
-        blocks.streamCompounds().forEach(arg2 -> {
-            NbtList lv = arg2.getListOrEmpty("pos");
+        blocks.streamCompounds().forEach(nbt -> {
+            NbtList lv = nbt.getListOrEmpty("pos");
             BlockPos lv2 = new BlockPos(lv.getInt(0, 0), lv.getInt(1, 0), lv.getInt(2, 0));
-            BlockState lv3 = lv.getState(arg2.getInt(BLOCKS_STATE_KEY, 0));
-            NbtCompound lv4 = arg2.getCompound("nbt").orElse(null);
+            BlockState lv3 = lv.getState(nbt.getInt(BLOCKS_STATE_KEY, 0));
+            NbtCompound lv4 = nbt.getCompound("nbt").orElse(null);
             StructureBlockInfo lv5 = new StructureBlockInfo(lv2, lv3, lv4);
             StructureTemplate.categorize(lv5, list, list2, list3);
         });

@@ -7,31 +7,33 @@
  */
 package net.minecraft.client.gui.screen;
 
-import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
-import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
+import net.minecraft.client.gui.widget.MultilineTextWidget;
+import net.minecraft.client.gui.widget.SimplePositioningWidget;
+import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class ConfirmScreen
 extends Screen {
-    private static final int TITLE_BOTTOM_MARGIN = 20;
     private final Text message;
-    private MultilineText messageSplit = MultilineText.EMPTY;
+    protected DirectionalLayoutWidget layout = DirectionalLayoutWidget.vertical().spacing(8);
     protected Text yesText;
     protected Text noText;
+    @Nullable
+    protected ButtonWidget yesButton;
+    @Nullable
+    protected ButtonWidget noButton;
     private int buttonEnableTimer;
     protected final BooleanConsumer callback;
-    private final List<ButtonWidget> buttons = Lists.newArrayList();
 
     public ConfirmScreen(BooleanConsumer callback, Text title, Text message) {
         this(callback, title, message, ScreenTexts.YES, ScreenTexts.NO);
@@ -53,55 +55,43 @@ extends Screen {
     @Override
     protected void init() {
         super.init();
-        this.messageSplit = MultilineText.create(this.textRenderer, this.message, this.width - 50);
-        int i = MathHelper.clamp(this.getMessageY() + this.getMessagesHeight() + 20, this.height / 6 + 96, this.height - 24);
-        this.buttons.clear();
-        this.addButtons(i);
-    }
-
-    protected void addButtons(int y) {
-        this.addButton(ButtonWidget.builder(this.yesText, button -> this.callback.accept(true)).dimensions(this.width / 2 - 155, y, 150, 20).build());
-        this.addButton(ButtonWidget.builder(this.noText, button -> this.callback.accept(false)).dimensions(this.width / 2 - 155 + 160, y, 150, 20).build());
-    }
-
-    protected void addButton(ButtonWidget button) {
-        this.buttons.add(this.addDrawableChild(button));
+        this.layout.getMainPositioner().alignHorizontalCenter();
+        this.layout.add(new TextWidget(this.title, this.textRenderer));
+        this.layout.add(new MultilineTextWidget(this.message, this.textRenderer).setMaxWidth(this.width - 50).setMaxRows(15).setCentered(true));
+        this.initExtras();
+        DirectionalLayoutWidget lv = this.layout.add(DirectionalLayoutWidget.horizontal().spacing(4));
+        lv.getMainPositioner().marginTop(16);
+        this.addButtons(lv);
+        this.layout.forEachChild(this::addDrawableChild);
+        this.refreshWidgetPositions();
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, this.getTitleY(), 0xFFFFFF);
-        this.messageSplit.drawCenterWithShadow(context, this.width / 2, this.getMessageY());
+    protected void refreshWidgetPositions() {
+        this.layout.refreshPositions();
+        SimplePositioningWidget.setPos(this.layout, this.getNavigationFocus());
     }
 
-    private int getTitleY() {
-        int i = (this.height - this.getMessagesHeight()) / 2;
-        return MathHelper.clamp(i - 20 - this.textRenderer.fontHeight, 10, 80);
+    protected void initExtras() {
     }
 
-    private int getMessageY() {
-        return this.getTitleY() + 20;
-    }
-
-    private int getMessagesHeight() {
-        return this.messageSplit.count() * this.textRenderer.fontHeight;
+    protected void addButtons(DirectionalLayoutWidget layout) {
+        this.yesButton = layout.add(ButtonWidget.builder(this.yesText, button -> this.callback.accept(true)).build());
+        this.noButton = layout.add(ButtonWidget.builder(this.noText, button -> this.callback.accept(false)).build());
     }
 
     public void disableButtons(int ticks) {
         this.buttonEnableTimer = ticks;
-        for (ButtonWidget lv : this.buttons) {
-            lv.active = false;
-        }
+        this.yesButton.active = false;
+        this.noButton.active = false;
     }
 
     @Override
     public void tick() {
         super.tick();
         if (--this.buttonEnableTimer == 0) {
-            for (ButtonWidget lv : this.buttons) {
-                lv.active = true;
-            }
+            this.yesButton.active = true;
+            this.noButton.active = true;
         }
     }
 

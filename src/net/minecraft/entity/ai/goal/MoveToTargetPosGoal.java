@@ -118,7 +118,7 @@ extends Goal {
                     int n2 = n = m < l && m > -l ? l : 0;
                     while (n <= l) {
                         lv2.set(lv, m, k - 1, n);
-                        if (this.mob.isInWalkTargetRange(lv2) && this.isTargetPos(this.mob.getWorld(), lv2)) {
+                        if (this.mob.isInPositionTargetRange(lv2) && this.isTargetPos(this.mob.getWorld(), lv2)) {
                             this.targetPos = lv2;
                             return true;
                         }

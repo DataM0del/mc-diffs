@@ -54,11 +54,11 @@ extends ConditionalLootFunction {
     public void validate(LootTableReporter reporter) {
         super.validate(reporter);
         if (!reporter.canUseReferences()) {
-            reporter.report("Uses reference to " + String.valueOf(this.lootTable.getValue()) + ", but references are not allowed");
+            reporter.report(new LootTableReporter.ReferenceNotAllowedError(this.lootTable));
             return;
         }
         if (reporter.getDataLookup().getOptionalEntry(this.lootTable).isEmpty()) {
-            reporter.report("Missing loot table used for container: " + String.valueOf(this.lootTable.getValue()));
+            reporter.report(new LootTableReporter.MissingElementError(this.lootTable));
         }
     }
 

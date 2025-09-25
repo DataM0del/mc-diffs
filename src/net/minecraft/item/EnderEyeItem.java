@@ -27,6 +27,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
@@ -91,7 +92,7 @@ extends Item {
             }
             EyeOfEnderEntity lv5 = new EyeOfEnderEntity(world, user.getX(), user.getBodyY(0.5), user.getZ());
             lv5.setItem(lv);
-            lv5.initTargetPos(lv4);
+            lv5.initTargetPos(Vec3d.of(lv4));
             world.emitGameEvent(GameEvent.PROJECTILE_SHOOT, lv5.getPos(), GameEvent.Emitter.of(user));
             world.spawnEntity(lv5);
             if (user instanceof ServerPlayerEntity) {

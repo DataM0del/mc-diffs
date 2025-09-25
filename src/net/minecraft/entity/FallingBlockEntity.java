@@ -24,21 +24,24 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.item.AutomaticItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.predicate.entity.EntityPredicates;
+import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -184,10 +187,13 @@ extends Entity {
                                         ((Falling)((Object)lv)).onLanding(this.getWorld(), lv3, this.blockState, lv5, this);
                                     }
                                     if (this.blockEntityData != null && this.blockState.hasBlockEntity() && (lv6 = this.getWorld().getBlockEntity(lv3)) != null) {
-                                        NbtCompound lv7 = lv6.createNbt(this.getWorld().getRegistryManager());
-                                        this.blockEntityData.forEach((string, arg2) -> lv7.put((String)string, arg2.copy()));
-                                        try {
-                                            lv6.read(lv7, this.getWorld().getRegistryManager());
+                                        try (ErrorReporter.Logging lv7 = new ErrorReporter.Logging(lv6.getReporterContext(), LOGGER);){
+                                            DynamicRegistryManager lv8 = this.getWorld().getRegistryManager();
+                                            NbtWriteView lv9 = NbtWriteView.create(lv7, lv8);
+                                            lv6.writeDataWithoutId(lv9);
+                                            NbtCompound lv10 = lv9.getNbt();
+                                            this.blockEntityData.forEach((string, arg2) -> lv10.put((String)string, arg2.copy()));
+                                            lv6.read(NbtReadView.create(lv7, lv8, lv10));
                                         } catch (Exception exception) {
                                             LOGGER.error("Failed to load block entity from falling block", exception);
                                         }
@@ -261,32 +267,30 @@ extends Entity {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("BlockState", BlockState.CODEC, lv, this.blockState);
-        nbt.putInt("Time", this.timeFalling);
-        nbt.putBoolean("DropItem", this.dropItem);
-        nbt.putBoolean("HurtEntities", this.hurtEntities);
-        nbt.putFloat("FallHurtAmount", this.fallHurtAmount);
-        nbt.putInt("FallHurtMax", this.fallHurtMax);
+    protected void writeCustomData(WriteView view) {
+        view.put("BlockState", BlockState.CODEC, this.blockState);
+        view.putInt("Time", this.timeFalling);
+        view.putBoolean("DropItem", this.dropItem);
+        view.putBoolean("HurtEntities", this.hurtEntities);
+        view.putFloat("FallHurtAmount", this.fallHurtAmount);
+        view.putInt("FallHurtMax", this.fallHurtMax);
         if (this.blockEntityData != null) {
-            nbt.put("TileEntityData", this.blockEntityData);
+            view.put("TileEntityData", NbtCompound.CODEC, this.blockEntityData);
         }
-        nbt.putBoolean("CancelDrop", this.destroyedOnLanding);
+        view.putBoolean("CancelDrop", this.destroyedOnLanding);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.blockState = nbt.get("BlockState", BlockState.CODEC, lv).orElse(DEFAULT_BLOCK_STATE);
-        this.timeFalling = nbt.getInt("Time", 0);
+    protected void readCustomData(ReadView view) {
+        this.blockState = view.read("BlockState", BlockState.CODEC).orElse(DEFAULT_BLOCK_STATE);
+        this.timeFalling = view.getInt("Time", 0);
         boolean bl = this.blockState.isIn(BlockTags.ANVIL);
-        this.hurtEntities = nbt.getBoolean("HurtEntities", bl);
-        this.fallHurtAmount = nbt.getFloat("FallHurtAmount", 0.0f);
-        this.fallHurtMax = nbt.getInt("FallHurtMax", 40);
-        this.dropItem = nbt.getBoolean("DropItem", true);
-        this.blockEntityData = nbt.getCompound("TileEntityData").map(NbtCompound::copy).orElse(null);
-        this.destroyedOnLanding = nbt.getBoolean("CancelDrop", false);
+        this.hurtEntities = view.getBoolean("HurtEntities", bl);
+        this.fallHurtAmount = view.getFloat("FallHurtAmount", 0.0f);
+        this.fallHurtMax = view.getInt("FallHurtMax", 40);
+        this.dropItem = view.getBoolean("DropItem", true);
+        this.blockEntityData = view.read("TileEntityData", NbtCompound.CODEC).orElse(null);
+        this.destroyedOnLanding = view.getBoolean("CancelDrop", false);
     }
 
     public void setHurtEntities(float fallHurtAmount, int fallHurtMax) {

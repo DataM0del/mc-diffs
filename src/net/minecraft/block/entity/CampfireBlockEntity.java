@@ -3,6 +3,7 @@
  */
 package net.minecraft.block.entity;
 
+import com.mojang.logging.LogUtils;
 import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.block.Block;
@@ -28,7 +29,11 @@ import net.minecraft.recipe.ServerRecipeManager;
 import net.minecraft.recipe.input.SingleStackRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Clearable;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
@@ -38,10 +43,12 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public class CampfireBlockEntity
 extends BlockEntity
 implements Clearable {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int field_31330 = 2;
     private static final int field_31331 = 4;
     private final DefaultedList<ItemStack> itemsBeingCooked = DefaultedList.ofSize(4, ItemStack.EMPTY);
@@ -112,20 +119,20 @@ implements Clearable {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
         this.itemsBeingCooked.clear();
-        Inventories.readNbt(nbt, this.itemsBeingCooked, registries);
-        nbt.getIntArray("CookingTimes").ifPresentOrElse(is -> System.arraycopy(is, 0, this.cookingTimes, 0, Math.min(this.cookingTotalTimes.length, ((int[])is).length)), () -> Arrays.fill(this.cookingTimes, 0));
-        nbt.getIntArray("CookingTotalTimes").ifPresentOrElse(is -> System.arraycopy(is, 0, this.cookingTotalTimes, 0, Math.min(this.cookingTotalTimes.length, ((int[])is).length)), () -> Arrays.fill(this.cookingTotalTimes, 0));
+        Inventories.readData(view, this.itemsBeingCooked);
+        view.getOptionalIntArray("CookingTimes").ifPresentOrElse(is -> System.arraycopy(is, 0, this.cookingTimes, 0, Math.min(this.cookingTotalTimes.length, ((int[])is).length)), () -> Arrays.fill(this.cookingTimes, 0));
+        view.getOptionalIntArray("CookingTotalTimes").ifPresentOrElse(is -> System.arraycopy(is, 0, this.cookingTotalTimes, 0, Math.min(this.cookingTotalTimes.length, ((int[])is).length)), () -> Arrays.fill(this.cookingTotalTimes, 0));
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        Inventories.writeNbt(nbt, this.itemsBeingCooked, true, registries);
-        nbt.putIntArray("CookingTimes", this.cookingTimes);
-        nbt.putIntArray("CookingTotalTimes", this.cookingTotalTimes);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        Inventories.writeData(view, this.itemsBeingCooked, true);
+        view.putIntArray("CookingTimes", this.cookingTimes);
+        view.putIntArray("CookingTotalTimes", this.cookingTotalTimes);
     }
 
     public BlockEntityUpdateS2CPacket toUpdatePacket() {
@@ -134,9 +141,12 @@ implements Clearable {
 
     @Override
     public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        Inventories.writeNbt(lv, this.itemsBeingCooked, true, registries);
-        return lv;
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(this.getReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, registries);
+            Inventories.writeData(lv2, this.itemsBeingCooked, true);
+            NbtCompound nbtCompound = lv2.getNbt();
+            return nbtCompound;
+        }
     }
 
     public boolean addItem(ServerWorld world, @Nullable LivingEntity entity, ItemStack stack) {
@@ -187,8 +197,8 @@ implements Clearable {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        nbt.remove("Items");
+    public void removeFromCopiedStackData(WriteView view) {
+        view.remove("Items");
     }
 
     public /* synthetic */ Packet toUpdatePacket() {

@@ -73,7 +73,7 @@ implements AutoCloseable {
     private int framebufferHeight;
     private int scaledWidth;
     private int scaledHeight;
-    private double scaleFactor;
+    private int scaleFactor;
     private String phase = "";
     private boolean fullscreenVideoModeDirty;
     private boolean vsync;
@@ -400,12 +400,13 @@ implements AutoCloseable {
         return j;
     }
 
-    public void setScaleFactor(double scaleFactor) {
+    public void setScaleFactor(int scaleFactor) {
         this.scaleFactor = scaleFactor;
-        int i = (int)((double)this.framebufferWidth / scaleFactor);
-        this.scaledWidth = (double)this.framebufferWidth / scaleFactor > (double)i ? i + 1 : i;
-        int j = (int)((double)this.framebufferHeight / scaleFactor);
-        this.scaledHeight = (double)this.framebufferHeight / scaleFactor > (double)j ? j + 1 : j;
+        double d = scaleFactor;
+        int j = (int)((double)this.framebufferWidth / d);
+        this.scaledWidth = (double)this.framebufferWidth / d > (double)j ? j + 1 : j;
+        int k = (int)((double)this.framebufferHeight / d);
+        this.scaledHeight = (double)this.framebufferHeight / d > (double)k ? k + 1 : k;
     }
 
     public void setTitle(String title) {
@@ -464,7 +465,7 @@ implements AutoCloseable {
         return this.y;
     }
 
-    public double getScaleFactor() {
+    public int getScaleFactor() {
         return this.scaleFactor;
     }
 

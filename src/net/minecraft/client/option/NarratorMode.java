@@ -49,6 +49,10 @@ public enum NarratorMode {
         return this == ALL || this == SYSTEM;
     }
 
+    public boolean shouldNarrate() {
+        return this == ALL || this == SYSTEM || this == CHAT;
+    }
+
     static {
         BY_ID = ValueLists.createIndexToValueFunction(NarratorMode::getId, NarratorMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }

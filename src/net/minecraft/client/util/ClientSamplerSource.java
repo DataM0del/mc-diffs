@@ -45,7 +45,7 @@ implements SamplerSource {
         ChunkBuilder lv = this.renderer.getChunkBuilder();
         this.samplers.add(Sampler.create("toUpload", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getChunksToUpload));
         this.samplers.add(Sampler.create("freeBufferCount", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getFreeBufferCount));
-        this.samplers.add(Sampler.create("toBatchCount", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getToBatchCount));
+        this.samplers.add(Sampler.create("compileQueueSize", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getScheduledTaskCount));
         if (GlTimer.getInstance().isPresent()) {
             this.samplers.add(Sampler.create("gpuUtilization", SampleType.GPU, MinecraftClient.getInstance(), MinecraftClient::getGpuUtilizationPercentage));
         }

@@ -122,7 +122,7 @@ implements BlockEntityRenderer<T> {
     }
 
     @Override
-    public boolean rendersOutsideBoundingBox(T blockEntity) {
+    public boolean rendersOutsideBoundingBox() {
         return true;
     }
 

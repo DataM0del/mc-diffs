@@ -40,17 +40,22 @@ extends EntityModel<T> {
         this.leftFrontLeg = root.getChild(EntityModelPartNames.LEFT_FRONT_LEG);
     }
 
-    public static ModelData getModelData(int stanceWidth, Dilation dilation) {
+    public static ModelData getModelData(int stanceWidth, boolean leftMirrored, boolean rightMirrored, Dilation dilation) {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.origin(0.0f, 18 - stanceWidth, -6.0f));
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(28, 8).cuboid(-5.0f, -10.0f, -7.0f, 10.0f, 16.0f, 8.0f, dilation), ModelTransform.of(0.0f, 17 - stanceWidth, 2.0f, 1.5707964f, 0.0f, 0.0f));
-        ModelPartBuilder lv3 = ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, (float)stanceWidth, 4.0f, dilation);
-        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv3, ModelTransform.origin(-3.0f, 24 - stanceWidth, 7.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv3, ModelTransform.origin(3.0f, 24 - stanceWidth, 7.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv3, ModelTransform.origin(-3.0f, 24 - stanceWidth, -5.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv3, ModelTransform.origin(3.0f, 24 - stanceWidth, -5.0f));
+        QuadrupedEntityModel.addLegs(lv2, leftMirrored, rightMirrored, stanceWidth, dilation);
         return lv;
+    }
+
+    static void addLegs(ModelPartData root, boolean leftMirrored, boolean rightMirrored, int stanceWidth, Dilation dilation) {
+        ModelPartBuilder lv = ModelPartBuilder.create().mirrored(rightMirrored).uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, (float)stanceWidth, 4.0f, dilation);
+        ModelPartBuilder lv2 = ModelPartBuilder.create().mirrored(leftMirrored).uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, (float)stanceWidth, 4.0f, dilation);
+        root.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv, ModelTransform.origin(-3.0f, 24 - stanceWidth, 7.0f));
+        root.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv2, ModelTransform.origin(3.0f, 24 - stanceWidth, 7.0f));
+        root.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv, ModelTransform.origin(-3.0f, 24 - stanceWidth, -5.0f));
+        root.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv2, ModelTransform.origin(3.0f, 24 - stanceWidth, -5.0f));
     }
 
     @Override

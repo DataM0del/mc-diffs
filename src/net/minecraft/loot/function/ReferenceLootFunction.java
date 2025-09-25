@@ -19,6 +19,7 @@ import net.minecraft.loot.function.LootFunctionTypes;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.ErrorReporter;
 import org.slf4j.Logger;
 
 public class ReferenceLootFunction
@@ -39,15 +40,15 @@ extends ConditionalLootFunction {
     @Override
     public void validate(LootTableReporter reporter) {
         if (!reporter.canUseReferences()) {
-            reporter.report("Uses reference to " + String.valueOf(this.name.getValue()) + ", but references are not allowed");
+            reporter.report(new LootTableReporter.ReferenceNotAllowedError(this.name));
             return;
         }
         if (reporter.isInStack(this.name)) {
-            reporter.report("Function " + String.valueOf(this.name.getValue()) + " is recursively called");
+            reporter.report(new LootTableReporter.RecursionError(this.name));
             return;
         }
         super.validate(reporter);
-        reporter.getDataLookup().getOptionalEntry(this.name).ifPresentOrElse(arg2 -> ((LootFunction)arg2.value()).validate(reporter.makeChild(".{" + String.valueOf(this.name.getValue()) + "}", this.name)), () -> reporter.report("Unknown function table called " + String.valueOf(this.name.getValue())));
+        reporter.getDataLookup().getOptionalEntry(this.name).ifPresentOrElse(arg2 -> ((LootFunction)arg2.value()).validate(reporter.makeChild(new ErrorReporter.ReferenceLootTableContext(this.name), this.name)), () -> reporter.report(new LootTableReporter.MissingElementError(this.name)));
     }
 
     /*

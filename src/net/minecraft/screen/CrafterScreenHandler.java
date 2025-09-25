@@ -118,7 +118,7 @@ implements ScreenHandlerListener {
         PlayerEntity playerEntity = this.player;
         if (playerEntity instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)playerEntity;
-            ServerWorld lv2 = lv.getServerWorld();
+            ServerWorld lv2 = lv.getWorld();
             CraftingRecipeInput lv3 = this.inputInventory.createRecipeInput();
             ItemStack lv4 = CrafterBlock.getCraftingRecipe(lv2, lv3).map(arg3 -> ((CraftingRecipe)arg3.value()).craft(lv3, lv2.getRegistryManager())).orElse(ItemStack.EMPTY);
             this.resultInventory.setStack(0, lv4);

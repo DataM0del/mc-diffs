@@ -32,6 +32,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.network.ServerWaypointHandler;
 import net.minecraft.server.world.ServerWorld;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -111,6 +112,14 @@ public class GameRules {
         lv.setSpawnPos(lv.getSpawnPos(), lv.getSpawnAngle());
     }));
     public static final Key<BooleanRule> TNT_EXPLODES = GameRules.register("tntExplodes", Category.MISC, BooleanRule.create(true));
+    public static final Key<BooleanRule> LOCATOR_BAR = GameRules.register("locatorBar", Category.PLAYER, BooleanRule.create(true, (server, rule) -> server.getWorlds().forEach(world -> {
+        ServerWaypointHandler lv = world.getWaypointHandler();
+        if (rule.get()) {
+            world.getPlayers().forEach(lv::updatePlayerPos);
+        } else {
+            lv.clear();
+        }
+    })));
     private final Map<Key<?>, Rule<?>> rules;
     private final FeatureSet enabledFeatures;
 
@@ -168,7 +177,7 @@ public class GameRules {
     }
 
     public GameRules copy(FeatureSet enabledFeatures) {
-        return new GameRules((Map)GameRules.streamAllRules(enabledFeatures).collect(ImmutableMap.toImmutableMap(Map.Entry::getKey, entry -> this.rules.containsKey(entry.getKey()) ? this.rules.get(entry.getKey()) : ((Type)entry.getValue()).createRule())), enabledFeatures);
+        return new GameRules((Map)GameRules.streamAllRules(enabledFeatures).collect(ImmutableMap.toImmutableMap(Map.Entry::getKey, entry -> this.rules.containsKey(entry.getKey()) ? this.rules.get(entry.getKey()).copy() : ((Type)entry.getValue()).createRule())), enabledFeatures);
     }
 
     public void accept(Visitor visitor) {
@@ -343,6 +352,10 @@ public class GameRules {
     public static class BooleanRule
     extends Rule<BooleanRule> {
         private boolean value;
+
+        private static Type<BooleanRule> create(boolean initialValue, BiConsumer<MinecraftServer, BooleanRule> changeCallback, FeatureSet requiredFeatures) {
+            return new Type<BooleanRule>(BoolArgumentType::bool, type -> new BooleanRule((Type<BooleanRule>)type, initialValue), changeCallback, Visitor::visitBoolean, BooleanRule.class, requiredFeatures);
+        }
 
         static Type<BooleanRule> create(boolean initialValue, BiConsumer<MinecraftServer, BooleanRule> changeCallback) {
             return new Type<BooleanRule>(BoolArgumentType::bool, type -> new BooleanRule((Type<BooleanRule>)type, initialValue), changeCallback, Visitor::visitBoolean, BooleanRule.class, FeatureSet.empty());

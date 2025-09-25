@@ -21,7 +21,6 @@ public class Atlases {
     public static final Identifier DECORATED_POT = Identifier.ofVanilla("decorated_pot");
     public static final Identifier GUI = Identifier.ofVanilla("gui");
     public static final Identifier MAP_DECORATIONS = Identifier.ofVanilla("map_decorations");
-    public static final Identifier MOB_EFFECTS = Identifier.ofVanilla("mob_effects");
     public static final Identifier PAINTINGS = Identifier.ofVanilla("paintings");
     public static final Identifier PARTICLES = Identifier.ofVanilla("particles");
     public static final Identifier SHIELD_PATTERNS = Identifier.ofVanilla("shield_patterns");

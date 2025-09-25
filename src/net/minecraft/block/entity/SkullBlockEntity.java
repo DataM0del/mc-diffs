@@ -23,10 +23,11 @@ import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.ApiServices;
@@ -118,19 +119,19 @@ extends BlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.putNullable(PROFILE_NBT_KEY, ProfileComponent.CODEC, this.owner);
-        nbt.putNullable(NOTE_BLOCK_SOUND_NBT_KEY, Identifier.CODEC, this.noteBlockSound);
-        nbt.putNullable(CUSTOM_NAME_NBT_KEY, TextCodecs.CODEC, registries.getOps(NbtOps.INSTANCE), this.customName);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putNullable(PROFILE_NBT_KEY, ProfileComponent.CODEC, this.owner);
+        view.putNullable(NOTE_BLOCK_SOUND_NBT_KEY, Identifier.CODEC, this.noteBlockSound);
+        view.putNullable(CUSTOM_NAME_NBT_KEY, TextCodecs.CODEC, this.customName);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.setOwner(nbt.get(PROFILE_NBT_KEY, ProfileComponent.CODEC).orElse(null));
-        this.noteBlockSound = nbt.get(NOTE_BLOCK_SOUND_NBT_KEY, Identifier.CODEC).orElse(null);
-        this.customName = SkullBlockEntity.tryParseCustomName(nbt.get(CUSTOM_NAME_NBT_KEY), registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.setOwner(view.read(PROFILE_NBT_KEY, ProfileComponent.CODEC).orElse(null));
+        this.noteBlockSound = view.read(NOTE_BLOCK_SOUND_NBT_KEY, Identifier.CODEC).orElse(null);
+        this.customName = SkullBlockEntity.tryParseCustomName(view, CUSTOM_NAME_NBT_KEY);
     }
 
     public static void tick(World world, BlockPos pos, BlockState state, SkullBlockEntity blockEntity) {
@@ -223,11 +224,11 @@ extends BlockEntity {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        super.removeFromCopiedStackNbt(nbt);
-        nbt.remove(PROFILE_NBT_KEY);
-        nbt.remove(NOTE_BLOCK_SOUND_NBT_KEY);
-        nbt.remove(CUSTOM_NAME_NBT_KEY);
+    public void removeFromCopiedStackData(WriteView view) {
+        super.removeFromCopiedStackData(view);
+        view.remove(PROFILE_NBT_KEY);
+        view.remove(NOTE_BLOCK_SOUND_NBT_KEY);
+        view.remove(CUSTOM_NAME_NBT_KEY);
     }
 
     public /* synthetic */ Packet toUpdatePacket() {

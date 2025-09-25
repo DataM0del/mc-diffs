@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import joptsimple.ArgumentAcceptingOptionSpec;
 import joptsimple.NonOptionArgumentSpec;
 import joptsimple.OptionParser;
@@ -51,6 +52,7 @@ import net.minecraft.datafixer.Schemas;
 import net.minecraft.obfuscate.DontObfuscate;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.JsonHelper;
+import net.minecraft.util.Nullables;
 import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.WinNativeModuleUtil;
@@ -70,7 +72,7 @@ public class Main {
      */
     @DontObfuscate
     public static void main(String[] args) {
-        RunArgs lv3;
+        RunArgs lv4;
         Logger logger;
         OptionParser optionParser = new OptionParser();
         optionParser.allowsUnrecognizedOptions();
@@ -84,7 +86,7 @@ public class Main {
         OptionSpecBuilder optionSpec3 = optionParser.accepts("tracy");
         OptionSpecBuilder optionSpec4 = optionParser.accepts("tracyNoImages");
         ArgumentAcceptingOptionSpec<String> optionSpec5 = optionParser.accepts("quickPlayPath").withRequiredArg();
-        ArgumentAcceptingOptionSpec<String> optionSpec6 = optionParser.accepts("quickPlaySingleplayer").withRequiredArg();
+        ArgumentAcceptingOptionSpec<String> optionSpec6 = optionParser.accepts("quickPlaySingleplayer").withOptionalArg();
         ArgumentAcceptingOptionSpec<String> optionSpec7 = optionParser.accepts("quickPlayMultiplayer").withRequiredArg();
         ArgumentAcceptingOptionSpec<String> optionSpec8 = optionParser.accepts("quickPlayRealms").withRequiredArg();
         ArgumentAcceptingOptionSpec<File> optionSpec9 = optionParser.accepts("gameDir").withRequiredArg().ofType(File.class).defaultsTo(new File("."), (File[])new File[0]);
@@ -128,7 +130,7 @@ public class Main {
             GameLoadTimeEvent.INSTANCE.addTimer(TelemetryEventProperty.LOAD_TIME_TOTAL_TIME_MS, stopwatch);
             GameLoadTimeEvent.INSTANCE.addTimer(TelemetryEventProperty.LOAD_TIME_PRE_WINDOW_MS, stopwatch2);
             SharedConstants.createGameVersion();
-            TracyClient.reportAppInfo("Minecraft Java Edition " + SharedConstants.getGameVersion().getName());
+            TracyClient.reportAppInfo("Minecraft Java Edition " + SharedConstants.getGameVersion().name());
             CompletableFuture<?> completableFuture = Schemas.optimize(DataFixTypes.REQUIRED_TYPES);
             CrashReport.initCrashReport();
             logger = LogUtils.getLogger();
@@ -186,19 +188,17 @@ public class Main {
             String string9 = optionSet.valueOf(optionSpec18);
             String string10 = optionSet.valueOf(optionSpec19);
             String string11 = Main.getOption(optionSet, optionSpec5);
-            String string12 = Main.unescape(Main.getOption(optionSet, optionSpec6));
-            String string13 = Main.unescape(Main.getOption(optionSet, optionSpec7));
-            String string14 = Main.unescape(Main.getOption(optionSet, optionSpec8));
-            Session lv2 = new Session((String)optionSpec16.value(optionSet), uUID, (String)optionSpec20.value(optionSet), Main.toOptional(string9), Main.toOptional(string10), lv);
-            lv3 = new RunArgs(new RunArgs.Network(lv2, propertyMap, propertyMap2, proxy), new WindowSettings(i, j, optionalInt, optionalInt2, bl), new RunArgs.Directories(file, file3, file2, string8), new RunArgs.Game(bl2, string, string7, bl3, bl4, bl5, bl6), new RunArgs.QuickPlay(string11, string12, string13, string14));
+            RunArgs.QuickPlayVariant lv2 = Main.getQuickPlayVariant(optionSet, optionSpec6, optionSpec7, optionSpec8);
+            Session lv3 = new Session((String)optionSpec16.value(optionSet), uUID, (String)optionSpec20.value(optionSet), Main.toOptional(string9), Main.toOptional(string10), lv);
+            lv4 = new RunArgs(new RunArgs.Network(lv3, propertyMap, propertyMap2, proxy), new WindowSettings(i, j, optionalInt, optionalInt2, bl), new RunArgs.Directories(file, file3, file2, string8), new RunArgs.Game(bl2, string, string7, bl3, bl4, bl5, bl6), new RunArgs.QuickPlay(string11, lv2));
             Util.startTimerHack();
             completableFuture.join();
         } catch (Throwable throwable) {
-            CrashReport lv4 = CrashReport.create(throwable, string2);
-            CrashReportSection lv5 = lv4.addElement("Initialization");
-            WinNativeModuleUtil.addDetailTo(lv5);
-            MinecraftClient.addSystemDetailsToCrashReport(null, null, string, null, lv4);
-            MinecraftClient.printCrashReport(null, file, lv4);
+            CrashReport lv5 = CrashReport.create(throwable, string2);
+            CrashReportSection lv6 = lv5.addElement("Initialization");
+            WinNativeModuleUtil.addDetailTo(lv6);
+            MinecraftClient.addSystemDetailsToCrashReport(null, null, string, null, lv5);
+            MinecraftClient.printCrashReport(null, file, lv5);
             return;
         }
         Thread thread = new Thread("Client Shutdown Thread"){
@@ -217,30 +217,53 @@ public class Main {
         };
         thread.setUncaughtExceptionHandler(new UncaughtExceptionLogger(logger));
         Runtime.getRuntime().addShutdownHook(thread);
-        MinecraftClient lv6 = null;
+        MinecraftClient lv7 = null;
         try {
             Thread.currentThread().setName("Render thread");
             RenderSystem.initRenderThread();
-            lv6 = new MinecraftClient(lv3);
-        } catch (GlException lv7) {
+            lv7 = new MinecraftClient(lv4);
+        } catch (GlException lv8) {
             Util.shutdownExecutors();
-            logger.warn("Failed to create window: ", lv7);
+            logger.warn("Failed to create window: ", lv8);
             return;
         } catch (Throwable throwable2) {
-            CrashReport lv8 = CrashReport.create(throwable2, "Initializing game");
-            CrashReportSection lv9 = lv8.addElement("Initialization");
-            WinNativeModuleUtil.addDetailTo(lv9);
-            MinecraftClient.addSystemDetailsToCrashReport(lv6, null, lv3.game.version, null, lv8);
-            MinecraftClient.printCrashReport(lv6, lv3.directories.runDir, lv8);
+            CrashReport lv9 = CrashReport.create(throwable2, "Initializing game");
+            CrashReportSection lv10 = lv9.addElement("Initialization");
+            WinNativeModuleUtil.addDetailTo(lv10);
+            MinecraftClient.addSystemDetailsToCrashReport(lv7, null, lv4.game.version, null, lv9);
+            MinecraftClient.printCrashReport(lv7, lv4.directories.runDir, lv9);
             return;
         }
-        MinecraftClient lv10 = lv6;
-        lv10.run();
+        MinecraftClient lv11 = lv7;
+        lv11.run();
         try {
-            lv10.scheduleStop();
+            lv11.scheduleStop();
         } finally {
-            lv10.stop();
+            lv11.stop();
         }
+    }
+
+    private static RunArgs.QuickPlayVariant getQuickPlayVariant(OptionSet optionSet, OptionSpec<String> worldIdOption, OptionSpec<String> serverAddressOption, OptionSpec<String> realmIdOption) {
+        long l = Stream.of(worldIdOption, serverAddressOption, realmIdOption).filter(optionSet::has).count();
+        if (l == 0L) {
+            return RunArgs.QuickPlayVariant.DEFAULT;
+        }
+        if (l > 1L) {
+            throw new IllegalArgumentException("Only one quick play option can be specified");
+        }
+        if (optionSet.has(worldIdOption)) {
+            String string = Main.unescape(Main.getOption(optionSet, worldIdOption));
+            return new RunArgs.SingleplayerQuickPlay(string);
+        }
+        if (optionSet.has(serverAddressOption)) {
+            String string = Main.unescape(Main.getOption(optionSet, serverAddressOption));
+            return Nullables.mapOrElse(string, RunArgs.MultiplayerQuickPlay::new, RunArgs.QuickPlayVariant.DEFAULT);
+        }
+        if (optionSet.has(realmIdOption)) {
+            String string = Main.unescape(Main.getOption(optionSet, realmIdOption));
+            return Nullables.mapOrElse(string, RunArgs.RealmsQuickPlay::new, RunArgs.QuickPlayVariant.DEFAULT);
+        }
+        return RunArgs.QuickPlayVariant.DEFAULT;
     }
 
     @Nullable

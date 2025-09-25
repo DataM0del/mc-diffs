@@ -32,6 +32,7 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryElementCodec;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.context.ContextType;
@@ -132,10 +133,10 @@ public class LootTable {
     public void validate(LootTableReporter reporter) {
         int i;
         for (i = 0; i < this.pools.size(); ++i) {
-            this.pools.get(i).validate(reporter.makeChild(".pools[" + i + "]"));
+            this.pools.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("pools", i)));
         }
         for (i = 0; i < this.functions.size(); ++i) {
-            this.functions.get(i).validate(reporter.makeChild(".functions[" + i + "]"));
+            this.functions.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("functions", i)));
         }
     }
 

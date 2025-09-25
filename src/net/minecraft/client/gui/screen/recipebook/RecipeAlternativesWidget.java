@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
@@ -22,7 +23,6 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.recipebook.CurrentIndexProvider;
 import net.minecraft.client.gui.screen.recipebook.RecipeResultCollection;
 import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.NetworkRecipeId;
 import net.minecraft.recipe.RecipeDisplayEntry;
@@ -135,17 +135,14 @@ Element {
         if (!this.visible) {
             return;
         }
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, 1000.0f);
         int k = this.alternativeButtons.size() <= 16 ? 4 : 5;
         int l = Math.min(this.alternativeButtons.size(), k);
         int m = MathHelper.ceil((float)this.alternativeButtons.size() / (float)k);
         int n = 4;
-        context.drawGuiTexture(RenderLayer::getGuiTextured, OVERLAY_RECIPE_TEXTURE, this.buttonX, this.buttonY, l * 25 + 8, m * 25 + 8);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, OVERLAY_RECIPE_TEXTURE, this.buttonX, this.buttonY, l * 25 + 8, m * 25 + 8);
         for (AlternativeButtonWidget lv : this.alternativeButtons) {
             lv.render(context, mouseX, mouseY, deltaTicks);
         }
-        context.getMatrices().pop();
     }
 
     public void setVisible(boolean visible) {
@@ -276,17 +273,16 @@ Element {
 
         @Override
         public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, this.getOverlayTexture(this.craftable), this.getX(), this.getY(), this.width, this.height);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.getOverlayTexture(this.craftable), this.getX(), this.getY(), this.width, this.height);
             float g = this.getX() + 2;
             float h = this.getY() + 2;
-            float k = 150.0f;
             for (InputSlot lv : this.inputSlots) {
-                context.getMatrices().push();
-                context.getMatrices().translate(g + (float)lv.y, h + (float)lv.x, 150.0f);
-                context.getMatrices().scale(0.375f, 0.375f, 1.0f);
-                context.getMatrices().translate(-8.0f, -8.0f, 0.0f);
+                context.getMatrices().pushMatrix();
+                context.getMatrices().translate(g + (float)lv.y, h + (float)lv.x);
+                context.getMatrices().scale(0.375f, 0.375f);
+                context.getMatrices().translate(-8.0f, -8.0f);
                 context.drawItem(lv.get(RecipeAlternativesWidget.this.currentIndexProvider.currentIndex()), 0, 0);
-                context.getMatrices().pop();
+                context.getMatrices().popMatrix();
             }
         }
 

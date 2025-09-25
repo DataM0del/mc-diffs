@@ -135,6 +135,12 @@ public class EntityModelLayers {
     public static final EntityModelLayer GOAT = EntityModelLayers.registerMain("goat");
     public static final EntityModelLayer GOAT_BABY = EntityModelLayers.registerMain("goat_baby");
     public static final EntityModelLayer GUARDIAN = EntityModelLayers.registerMain("guardian");
+    public static final EntityModelLayer HAPPY_GHAST = EntityModelLayers.registerMain("happy_ghast");
+    public static final EntityModelLayer HAPPY_GHAST_BABY = EntityModelLayers.registerMain("happy_ghast_baby");
+    public static final EntityModelLayer HAPPY_GHAST_HARNESS = EntityModelLayers.registerMain("happy_ghast_harness");
+    public static final EntityModelLayer HAPPY_GHAST_BABY_HARNESS = EntityModelLayers.registerMain("happy_ghast_baby_harness");
+    public static final EntityModelLayer HAPPY_GHAST_ROPES = EntityModelLayers.registerMain("happy_ghast_ropes");
+    public static final EntityModelLayer HAPPY_GHAST_BABY_ROPES = EntityModelLayers.registerMain("happy_ghast_baby_ropes");
     public static final EntityModelLayer HOGLIN = EntityModelLayers.registerMain("hoglin");
     public static final EntityModelLayer HOGLIN_BABY = EntityModelLayers.registerMain("hoglin_baby");
     public static final EntityModelLayer HOPPER_MINECART = EntityModelLayers.registerMain("hopper_minecart");

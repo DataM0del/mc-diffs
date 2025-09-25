@@ -8,6 +8,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.Ownable;
@@ -16,12 +17,10 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.fluid.FluidState;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.BlockView;
@@ -62,7 +61,7 @@ implements Ownable {
         }
     };
     @Nullable
-    private LivingEntity causingEntity;
+    private LazyEntityReference<LivingEntity> causingEntity;
     private boolean teleported;
     private float explosionPower = 4.0f;
 
@@ -80,7 +79,7 @@ implements Ownable {
         this.lastX = x;
         this.lastY = y;
         this.lastZ = z;
-        this.causingEntity = igniter;
+        this.causingEntity = igniter != null ? new LazyEntityReference<LivingEntity>(igniter) : null;
     }
 
     @Override
@@ -138,27 +137,27 @@ implements Ownable {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.putShort(FUSE_NBT_KEY, (short)this.getFuse());
-        nbt.put(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv, this.getBlockState());
+    protected void writeCustomData(WriteView view) {
+        view.putShort(FUSE_NBT_KEY, (short)this.getFuse());
+        view.put(BLOCK_STATE_NBT_KEY, BlockState.CODEC, this.getBlockState());
         if (this.explosionPower != 4.0f) {
-            nbt.putFloat(EXPLOSION_POWER_NBT_KEY, this.explosionPower);
+            view.putFloat(EXPLOSION_POWER_NBT_KEY, this.explosionPower);
         }
+        LazyEntityReference.writeData(this.causingEntity, view, "owner");
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setFuse(nbt.getShort(FUSE_NBT_KEY, (short)80));
-        this.setBlockState(nbt.get(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv).orElse(DEFAULT_BLOCK_STATE));
-        this.explosionPower = MathHelper.clamp(nbt.getFloat(EXPLOSION_POWER_NBT_KEY, 4.0f), 0.0f, 128.0f);
+    protected void readCustomData(ReadView view) {
+        this.setFuse(view.getShort(FUSE_NBT_KEY, (short)80));
+        this.setBlockState(view.read(BLOCK_STATE_NBT_KEY, BlockState.CODEC).orElse(DEFAULT_BLOCK_STATE));
+        this.explosionPower = MathHelper.clamp(view.getFloat(EXPLOSION_POWER_NBT_KEY, 4.0f), 0.0f, 128.0f);
+        this.causingEntity = LazyEntityReference.fromData(view, "owner");
     }
 
     @Override
     @Nullable
     public LivingEntity getOwner() {
-        return this.causingEntity;
+        return LazyEntityReference.resolve(this.causingEntity, this.getWorld(), LivingEntity.class);
     }
 
     @Override

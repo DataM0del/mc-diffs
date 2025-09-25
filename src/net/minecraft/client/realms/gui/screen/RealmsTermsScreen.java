@@ -97,7 +97,7 @@ extends RealmsScreen {
         int n = l + this.textRenderer.getWidth(SENTENCE_TWO_TEXT) + 1;
         int o = m + 1 + this.textRenderer.fontHeight;
         this.onLink = l <= mouseX && mouseX <= n && m <= mouseY && mouseY <= o;
-        context.drawTextWithShadow(this.textRenderer, SENTENCE_TWO_TEXT, this.width / 2 - 120 + k, RealmsTermsScreen.row(5), this.onLink ? 7107012 : 0x3366BB);
+        context.drawTextWithShadow(this.textRenderer, SENTENCE_TWO_TEXT, this.width / 2 - 120 + k, RealmsTermsScreen.row(5), this.onLink ? RealmsScreen.PURPLE : RealmsScreen.BLUE);
     }
 }
 

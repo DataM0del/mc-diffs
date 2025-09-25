@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -26,7 +27,6 @@ import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.network.SocialInteractionsManager;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
@@ -66,6 +66,7 @@ extends Screen {
     private final ThreePartsLayoutWidget layout = new ThreePartsLayoutWidget(this);
     @Nullable
     private final Screen parent;
+    @Nullable
     SocialInteractionsPlayerListWidget playerList;
     TextFieldWidget searchBox;
     private String currentSearch = "";
@@ -139,11 +140,18 @@ extends Screen {
         this.addSelectableChild(this.playerList);
         this.blockingButton = this.addDrawableChild(ButtonWidget.builder(BLOCKING_TEXT, ConfirmLinkScreen.opening((Screen)this, Urls.JAVA_BLOCKING)).dimensions(this.width / 2 - 100, 64 + this.getScreenHeight(), 200, 20).build());
         this.setCurrentTab(this.currentTab);
-        this.layout.addFooter(ButtonWidget.builder(ScreenTexts.DONE, arg -> this.close()).width(200).build());
-        this.layout.forEachChild(arg2 -> {
-            ClickableWidget cfr_ignored_0 = (ClickableWidget)this.addDrawableChild(arg2);
+        this.layout.addFooter(ButtonWidget.builder(ScreenTexts.DONE, button -> this.close()).width(200).build());
+        this.layout.forEachChild(child -> {
+            ClickableWidget cfr_ignored_0 = (ClickableWidget)this.addDrawableChild(child);
         });
         this.refreshWidgetPositions();
+    }
+
+    @Override
+    public void onDisplayed() {
+        if (this.playerList != null) {
+            this.playerList.updateHasDraftReport();
+        }
     }
 
     @Override
@@ -200,12 +208,12 @@ extends Screen {
         }
         NarratorManager lv2 = this.client.getNarratorManager();
         if (!this.searchBox.getText().isEmpty() && this.playerList.isEmpty() && !this.searchBox.isFocused()) {
-            lv2.narrate(EMPTY_SEARCH_TEXT);
+            lv2.narrateSystemImmediately(EMPTY_SEARCH_TEXT);
         } else if (bl) {
             if (currentTab == Tab.HIDDEN) {
-                lv2.narrate(EMPTY_HIDDEN_TEXT);
+                lv2.narrateSystemImmediately(EMPTY_HIDDEN_TEXT);
             } else if (currentTab == Tab.BLOCKED) {
-                lv2.narrate(EMPTY_BLOCKED_TEXT);
+                lv2.narrateSystemImmediately(EMPTY_BLOCKED_TEXT);
             }
         }
     }
@@ -214,8 +222,8 @@ extends Screen {
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.renderBackground(context, mouseX, mouseY, deltaTicks);
         int k = this.getSearchBoxX() + 3;
-        context.drawGuiTexture(RenderLayer::getGuiTextured, BACKGROUND_TEXTURE, k, 64, 236, this.getScreenHeight() + 16);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, SEARCH_ICON_TEXTURE, k + 10, 76, 12, 12);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BACKGROUND_TEXTURE, k, 64, 236, this.getScreenHeight() + 16);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SEARCH_ICON_TEXTURE, k + 10, 76, 12, 12);
     }
 
     @Override

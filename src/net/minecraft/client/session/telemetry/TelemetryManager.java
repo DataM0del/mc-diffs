@@ -59,7 +59,7 @@ implements AutoCloseable {
         session.getXuid().ifPresent(xuid -> lv.put(TelemetryEventProperty.USER_ID, xuid));
         session.getClientId().ifPresent(clientId -> lv.put(TelemetryEventProperty.CLIENT_ID, clientId));
         lv.put(TelemetryEventProperty.MINECRAFT_SESSION_ID, UUID.randomUUID());
-        lv.put(TelemetryEventProperty.GAME_VERSION, SharedConstants.getGameVersion().getId());
+        lv.put(TelemetryEventProperty.GAME_VERSION, SharedConstants.getGameVersion().id());
         lv.put(TelemetryEventProperty.OPERATING_SYSTEM, Util.getOperatingSystem().getName());
         lv.put(TelemetryEventProperty.PLATFORM, System.getProperty("os.name"));
         lv.put(TelemetryEventProperty.CLIENT_MODDED, MinecraftClient.getModStatus().isModded());

@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
@@ -31,18 +30,16 @@ import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.s2c.play.GameStateChangeS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Unit;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
@@ -181,7 +178,7 @@ extends ProjectileEntity {
         if (this.shake > 0) {
             --this.shake;
         }
-        if (this.isTouchingWaterOrRain() || lv3.isOf(Blocks.POWDER_SNOW)) {
+        if (this.isTouchingWaterOrRain()) {
             this.extinguish();
         }
         if (this.isInGround() && bl) {
@@ -534,49 +531,47 @@ extends ProjectileEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.putShort("life", (short)this.life);
-        nbt.putNullable("inBlockState", BlockState.CODEC, lv, this.inBlockState);
-        nbt.putByte("shake", (byte)this.shake);
-        nbt.putBoolean("inGround", this.isInGround());
-        nbt.put("pickup", PickupPermission.CODEC, this.pickupType);
-        nbt.putDouble("damage", this.damage);
-        nbt.putBoolean("crit", this.isCritical());
-        nbt.putByte("PierceLevel", this.getPierceLevel());
-        nbt.put("SoundEvent", Registries.SOUND_EVENT.getCodec(), this.sound);
-        nbt.put("item", ItemStack.CODEC, lv, this.stack);
-        nbt.putNullable("weapon", ItemStack.CODEC, lv, this.weapon);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putShort("life", (short)this.life);
+        view.putNullable("inBlockState", BlockState.CODEC, this.inBlockState);
+        view.putByte("shake", (byte)this.shake);
+        view.putBoolean("inGround", this.isInGround());
+        view.put("pickup", PickupPermission.CODEC, this.pickupType);
+        view.putDouble("damage", this.damage);
+        view.putBoolean("crit", this.isCritical());
+        view.putByte("PierceLevel", this.getPierceLevel());
+        view.put("SoundEvent", Registries.SOUND_EVENT.getCodec(), this.sound);
+        view.put("item", ItemStack.CODEC, this.stack);
+        view.putNullable("weapon", ItemStack.CODEC, this.weapon);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.life = nbt.getShort("life", (short)0);
-        this.inBlockState = nbt.get("inBlockState", BlockState.CODEC, lv).orElse(null);
-        this.shake = nbt.getByte("shake", (byte)0) & 0xFF;
-        this.setInGround(nbt.getBoolean("inGround", false));
-        this.damage = nbt.getDouble("damage", 2.0);
-        this.pickupType = nbt.get("pickup", PickupPermission.CODEC).orElse(PickupPermission.DISALLOWED);
-        this.setCritical(nbt.getBoolean("crit", false));
-        this.setPierceLevel(nbt.getByte("PierceLevel", (byte)0));
-        this.sound = nbt.get("SoundEvent", Registries.SOUND_EVENT.getCodec()).orElse(this.getHitSound());
-        this.setStack(nbt.get("item", ItemStack.CODEC, lv).orElse(this.getDefaultItemStack()));
-        this.weapon = nbt.get("weapon", ItemStack.CODEC, lv).orElse(null);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.life = view.getShort("life", (short)0);
+        this.inBlockState = view.read("inBlockState", BlockState.CODEC).orElse(null);
+        this.shake = view.getByte("shake", (byte)0) & 0xFF;
+        this.setInGround(view.getBoolean("inGround", false));
+        this.damage = view.getDouble("damage", 2.0);
+        this.pickupType = view.read("pickup", PickupPermission.CODEC).orElse(PickupPermission.DISALLOWED);
+        this.setCritical(view.getBoolean("crit", false));
+        this.setPierceLevel(view.getByte("PierceLevel", (byte)0));
+        this.sound = view.read("SoundEvent", Registries.SOUND_EVENT.getCodec()).orElse(this.getHitSound());
+        this.setStack(view.read("item", ItemStack.CODEC).orElse(this.getDefaultItemStack()));
+        this.weapon = view.read("weapon", ItemStack.CODEC).orElse(null);
     }
 
     @Override
-    public void setOwner(@Nullable Entity entity) {
+    public void setOwner(@Nullable Entity owner) {
         PickupPermission pickupPermission;
-        super.setOwner(entity);
-        Entity entity2 = entity;
+        super.setOwner(owner);
+        Entity entity = owner;
         int n = 0;
         block4: while (true) {
-            switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{PlayerEntity.class, OminousItemSpawnerEntity.class}, (Object)entity2, n)) {
+            switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{PlayerEntity.class, OminousItemSpawnerEntity.class}, (Object)entity, n)) {
                 case 0: {
-                    PlayerEntity lv = (PlayerEntity)entity2;
+                    PlayerEntity lv = (PlayerEntity)entity;
                     if (this.pickupType != PickupPermission.DISALLOWED) {
                         n = 1;
                         continue block4;
@@ -585,7 +580,7 @@ extends ProjectileEntity {
                     break block4;
                 }
                 case 1: {
-                    OminousItemSpawnerEntity lv2 = (OminousItemSpawnerEntity)entity2;
+                    OminousItemSpawnerEntity lv2 = (OminousItemSpawnerEntity)entity;
                     pickupPermission = PickupPermission.DISALLOWED;
                     break block4;
                 }

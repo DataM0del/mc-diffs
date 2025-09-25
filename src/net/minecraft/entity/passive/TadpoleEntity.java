@@ -37,6 +37,8 @@ import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.profiler.Profiler;
@@ -109,15 +111,15 @@ extends FishEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Age", this.tadpoleAge);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("Age", this.tadpoleAge);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setTadpoleAge(nbt.getInt("Age", 0));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setTadpoleAge(view.getInt("Age", 0));
     }
 
     @Override

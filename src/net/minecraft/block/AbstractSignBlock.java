@@ -25,6 +25,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SignChangingItem;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.stat.Stats;
 import net.minecraft.state.property.BooleanProperty;
@@ -95,17 +96,18 @@ implements Waterloggable {
         Item item = stack.getItem();
         SignChangingItem lv3 = item instanceof SignChangingItem ? (lv2 = (SignChangingItem)((Object)item)) : null;
         boolean bl2 = bl = lv3 != null && player.canModifyBlocks();
-        if (world.isClient) {
+        if (!(world instanceof ServerWorld)) {
             return bl || lv.isWaxed() ? ActionResult.SUCCESS : ActionResult.CONSUME;
         }
+        ServerWorld lv4 = (ServerWorld)world;
         if (!bl || lv.isWaxed() || this.isOtherPlayerEditing(player, lv)) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
         boolean bl22 = lv.isPlayerFacingFront(player);
-        if (lv3.canUseOnSignText(lv.getText(bl22), player) && lv3.useOnSign(world, lv, bl22, player)) {
-            lv.runCommandClickEvent(player, world, pos, bl22);
+        if (lv3.canUseOnSignText(lv.getText(bl22), player) && lv3.useOnSign(lv4, lv, bl22, player)) {
+            lv.runCommandClickEvent(lv4, player, pos, bl22);
             player.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
-            world.emitGameEvent(GameEvent.BLOCK_CHANGE, lv.getPos(), GameEvent.Emitter.of(player, lv.getCachedState()));
+            lv4.emitGameEvent(GameEvent.BLOCK_CHANGE, lv.getPos(), GameEvent.Emitter.of(player, lv.getCachedState()));
             stack.decrementUnlessCreative(1, player);
             return ActionResult.SUCCESS;
         }
@@ -119,13 +121,15 @@ implements Waterloggable {
             return ActionResult.PASS;
         }
         SignBlockEntity lv = (SignBlockEntity)blockEntity;
-        if (world.isClient) {
+        if (!(world instanceof ServerWorld)) {
             Util.getFatalOrPause(new IllegalStateException("Expected to only call this on server"));
+            return ActionResult.CONSUME;
         }
+        ServerWorld lv2 = (ServerWorld)world;
         boolean bl = lv.isPlayerFacingFront(player);
-        boolean bl2 = lv.runCommandClickEvent(player, world, pos, bl);
+        boolean bl2 = lv.runCommandClickEvent(lv2, player, pos, bl);
         if (lv.isWaxed()) {
-            world.playSound(null, lv.getPos(), lv.getInteractionFailSound(), SoundCategory.BLOCKS);
+            lv2.playSound(null, lv.getPos(), lv.getInteractionFailSound(), SoundCategory.BLOCKS);
             return ActionResult.SUCCESS_SERVER;
         }
         if (bl2) {

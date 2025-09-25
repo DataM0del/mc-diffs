@@ -4,7 +4,6 @@
 package net.minecraft.registry.tag;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.datafixers.util.Either;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
@@ -38,6 +37,7 @@ import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -61,7 +61,7 @@ public class TagGroupLoader<T> {
                 try {
                     BufferedReader reader = lv4.getReader();
                     try {
-                        JsonElement jsonElement = JsonParser.parseReader(reader);
+                        JsonElement jsonElement = StrictJsonParser.parse(reader);
                         List list = map.computeIfAbsent(lv3, id -> new ArrayList());
                         TagFile lv5 = (TagFile)TagFile.CODEC.parse(new Dynamic<JsonElement>(JsonOps.INSTANCE, jsonElement)).getOrThrow();
                         if (lv5.replace()) {

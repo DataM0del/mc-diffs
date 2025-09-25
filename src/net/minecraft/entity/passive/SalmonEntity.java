@@ -21,11 +21,12 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.passive.SchoolingFishEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.collection.Pool;
 import net.minecraft.util.function.ValueLists;
@@ -89,15 +90,15 @@ extends SchoolingFishEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put(TYPE_KEY, Variant.CODEC, this.getVariant());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put(TYPE_KEY, Variant.CODEC, this.getVariant());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setVariant(nbt.get(TYPE_KEY, Variant.CODEC).orElse(Variant.DEFAULT));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setVariant(view.read(TYPE_KEY, Variant.CODEC).orElse(Variant.DEFAULT));
     }
 
     @Override

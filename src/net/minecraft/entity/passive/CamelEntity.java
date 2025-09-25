@@ -14,6 +14,7 @@ import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.Leashable;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.ai.brain.Brain;
@@ -33,7 +34,6 @@ import net.minecraft.entity.passive.CamelBrain;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
@@ -43,6 +43,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -94,15 +96,15 @@ extends AbstractHorseEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putLong("LastPoseTick", this.dataTracker.get(LAST_POSE_TICK));
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putLong("LastPoseTick", this.dataTracker.get(LAST_POSE_TICK));
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        long l = nbt.getLong("LastPoseTick", 0L);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        long l = view.getLong("LastPoseTick", 0L);
         if (l < 0L) {
             this.setPose(EntityPose.SITTING);
         }
@@ -360,11 +362,16 @@ extends AbstractHorseEntity {
     }
 
     @Override
-    public boolean beforeLeashTick(Entity leashHolder, float distance) {
-        if (distance > 6.0f && this.isSitting() && !this.isChangingPose() && this.canChangePose()) {
+    public void onLongLeashTick() {
+        super.onLongLeashTick();
+        if (this.isSitting() && !this.isChangingPose() && this.canChangePose()) {
             this.startStanding();
         }
-        return true;
+    }
+
+    @Override
+    public Vec3d[] getQuadLeashOffsets() {
+        return Leashable.createQuadLeashOffsets(this, 0.02, 0.48, 0.25, 0.82);
     }
 
     public boolean canChangePose() {

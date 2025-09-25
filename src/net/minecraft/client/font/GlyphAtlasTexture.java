@@ -8,6 +8,7 @@
 package net.minecraft.client.font;
 
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -35,8 +36,10 @@ implements DynamicTexture {
     public GlyphAtlasTexture(Supplier<String> nameSupplier, TextRenderLayerSet textRenderLayers, boolean hasColor) {
         this.hasColor = hasColor;
         this.rootSlot = new Slot(0, 0, 256, 256);
-        this.glTexture = RenderSystem.getDevice().createTexture(nameSupplier, hasColor ? TextureFormat.RGBA8 : TextureFormat.RED8, 256, 256, 1);
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.glTexture = gpuDevice.createTexture(nameSupplier, 7, hasColor ? TextureFormat.RGBA8 : TextureFormat.RED8, 256, 256, 1, 1);
         this.glTexture.setTextureFilter(FilterMode.NEAREST, false);
+        this.glTextureView = gpuDevice.createTextureView(this.glTexture);
         this.textRenderLayers = textRenderLayers;
     }
 
@@ -46,12 +49,12 @@ implements DynamicTexture {
             return null;
         }
         Slot lv = this.rootSlot.findSlotFor(glyph);
-        if (lv != null && this.glTexture != null) {
+        if (lv != null && this.glTexture != null && this.glTextureView != null) {
             glyph.upload(lv.x, lv.y, this.glTexture);
             float f = 256.0f;
             float g = 256.0f;
             float h = 0.01f;
-            return new BakedGlyph(this.textRenderLayers, ((float)lv.x + 0.01f) / 256.0f, ((float)lv.x - 0.01f + (float)glyph.getWidth()) / 256.0f, ((float)lv.y + 0.01f) / 256.0f, ((float)lv.y - 0.01f + (float)glyph.getHeight()) / 256.0f, glyph.getXMin(), glyph.getXMax(), glyph.getYMin(), glyph.getYMax());
+            return new BakedGlyph(this.textRenderLayers, this.glTextureView, ((float)lv.x + 0.01f) / 256.0f, ((float)lv.x - 0.01f + (float)glyph.getWidth()) / 256.0f, ((float)lv.y + 0.01f) / 256.0f, ((float)lv.y - 0.01f + (float)glyph.getHeight()) / 256.0f, glyph.getXMin(), glyph.getXMax(), glyph.getYMin(), glyph.getYMax());
         }
         return null;
     }

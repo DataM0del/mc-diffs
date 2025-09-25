@@ -92,30 +92,64 @@ public class RunArgs {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record QuickPlay(@Nullable String path, @Nullable String singleplayer, @Nullable String multiplayer, @Nullable String realms) {
+    public record QuickPlay(@Nullable String logPath, QuickPlayVariant variant) {
         public boolean isEnabled() {
-            return !StringHelper.isBlank(this.singleplayer) || !StringHelper.isBlank(this.multiplayer) || !StringHelper.isBlank(this.realms);
+            return this.variant.isEnabled();
         }
 
         @Nullable
-        public String path() {
-            return this.path;
+        public String logPath() {
+            return this.logPath;
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record DisabledQuickPlay() implements QuickPlayVariant
+    {
+        @Override
+        public boolean isEnabled() {
+            return false;
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record RealmsQuickPlay(String realmId) implements QuickPlayVariant
+    {
+        @Override
+        public boolean isEnabled() {
+            return !StringHelper.isBlank(this.realmId);
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record MultiplayerQuickPlay(String serverAddress) implements QuickPlayVariant
+    {
+        @Override
+        public boolean isEnabled() {
+            return !StringHelper.isBlank(this.serverAddress);
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record SingleplayerQuickPlay(@Nullable String worldId) implements QuickPlayVariant
+    {
+        @Override
+        public boolean isEnabled() {
+            return true;
         }
 
         @Nullable
-        public String singleplayer() {
-            return this.singleplayer;
+        public String worldId() {
+            return this.worldId;
         }
+    }
 
-        @Nullable
-        public String multiplayer() {
-            return this.multiplayer;
-        }
+    @Environment(value=EnvType.CLIENT)
+    public static sealed interface QuickPlayVariant
+    permits SingleplayerQuickPlay, MultiplayerQuickPlay, RealmsQuickPlay, DisabledQuickPlay {
+        public static final QuickPlayVariant DEFAULT = new DisabledQuickPlay();
 
-        @Nullable
-        public String realms() {
-            return this.realms;
-        }
+        public boolean isEnabled();
     }
 }
 

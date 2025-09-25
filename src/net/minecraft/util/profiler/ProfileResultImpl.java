@@ -188,7 +188,7 @@ implements ProfileResult {
     protected String asString(long timeSpan, int tickSpan) {
         StringBuilder stringBuilder = new StringBuilder();
         ReportType.MINECRAFT_PROFILER_RESULTS.addHeaderAndNugget(stringBuilder, List.of());
-        stringBuilder.append("Version: ").append(SharedConstants.getGameVersion().getId()).append('\n');
+        stringBuilder.append("Version: ").append(SharedConstants.getGameVersion().id()).append('\n');
         stringBuilder.append("Time span: ").append(timeSpan / 1000000L).append(" ms\n");
         stringBuilder.append("Tick span: ").append(tickSpan).append(" ticks\n");
         stringBuilder.append("// This is approximately ").append(String.format(Locale.ROOT, "%.2f", Float.valueOf((float)tickSpan / ((float)timeSpan / 1.0E9f)))).append(" ticks per second. It should be ").append(20).append(" ticks per second\n\n");

@@ -33,7 +33,7 @@ public record ServerMetadata(Text description, Optional<Players> players, Option
 
         public static Version create() {
             GameVersion lv = SharedConstants.getGameVersion();
-            return new Version(lv.getName(), lv.getProtocolVersion());
+            return new Version(lv.name(), lv.protocolVersion());
         }
     }
 

@@ -144,6 +144,7 @@ public class Models {
     public static final Model TEMPLATE_PISTON_HEAD_SHORT = Models.block("template_piston_head_short", TextureKey.PLATFORM, TextureKey.SIDE, TextureKey.UNSTICKY);
     public static final Model TEMPLATE_SEAGRASS = Models.block("template_seagrass", TextureKey.TEXTURE);
     public static final Model TEMPLATE_TURTLE_EGG = Models.block("template_turtle_egg", TextureKey.ALL);
+    public static final Model DRIED_GHAST = Models.block("dried_ghast", TextureKey.PARTICLE, TextureKey.TOP, TextureKey.BOTTOM, TextureKey.NORTH, TextureKey.SOUTH, TextureKey.EAST, TextureKey.WEST, TextureKey.TENTACLES);
     public static final Model TEMPLATE_TWO_TURTLE_EGGS = Models.block("template_two_turtle_eggs", TextureKey.ALL);
     public static final Model TEMPLATE_THREE_TURTLE_EGGS = Models.block("template_three_turtle_eggs", TextureKey.ALL);
     public static final Model TEMPLATE_FOUR_TURTLE_EGGS = Models.block("template_four_turtle_eggs", TextureKey.ALL);

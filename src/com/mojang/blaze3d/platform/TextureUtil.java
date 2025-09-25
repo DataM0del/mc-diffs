@@ -7,8 +7,6 @@
  */
 package com.mojang.blaze3d.platform;
 
-import com.mojang.blaze3d.buffers.BufferType;
-import com.mojang.blaze3d.buffers.BufferUsage;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -66,10 +64,10 @@ public class TextureUtil {
         for (int k = 0; k <= scales; ++k) {
             j += texture.getFormat().pixelSize() * texture.getWidth(k) * texture.getHeight(k);
         }
-        GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Texture output buffer", BufferType.PIXEL_PACK, BufferUsage.STATIC_READ, j);
+        GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Texture output buffer", 9, j);
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
         Runnable runnable = () -> {
-            try (GpuBuffer.ReadView readView = commandEncoder.readBuffer(gpuBuffer);){
+            try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(gpuBuffer, true, false);){
                 int j = 0;
                 for (int k = 0; k <= scales; ++k) {
                     int l = texture.getWidth(k);
@@ -77,7 +75,7 @@ public class TextureUtil {
                     try (NativeImage lv = new NativeImage(l, m, false);){
                         for (int n = 0; n < m; ++n) {
                             for (int o = 0; o < l; ++o) {
-                                int p = readView.data().getInt(j + (o + n * l) * texture.getFormat().pixelSize());
+                                int p = mappedView.data().getInt(j + (o + n * l) * texture.getFormat().pixelSize());
                                 lv.setColor(o, n, colorFunction.applyAsInt(p));
                             }
                         }

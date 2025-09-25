@@ -6,10 +6,10 @@ package net.minecraft.inventory;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.StackWithSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.collection.DefaultedList;
 
 public class Inventories {
@@ -29,32 +29,26 @@ public class Inventories {
         return stacks.set(slot, ItemStack.EMPTY);
     }
 
-    public static NbtCompound writeNbt(NbtCompound nbt, DefaultedList<ItemStack> stacks, RegistryWrapper.WrapperLookup registries) {
-        return Inventories.writeNbt(nbt, stacks, true, registries);
+    public static void writeData(WriteView view, DefaultedList<ItemStack> stacks) {
+        Inventories.writeData(view, stacks, true);
     }
 
-    public static NbtCompound writeNbt(NbtCompound nbt, DefaultedList<ItemStack> stacks, boolean setIfEmpty, RegistryWrapper.WrapperLookup registries) {
-        NbtList lv = new NbtList();
+    public static void writeData(WriteView view, DefaultedList<ItemStack> stacks, boolean setIfEmpty) {
+        WriteView.ListAppender<StackWithSlot> lv = view.getListAppender(ITEMS_NBT_KEY, StackWithSlot.CODEC);
         for (int i = 0; i < stacks.size(); ++i) {
             ItemStack lv2 = stacks.get(i);
             if (lv2.isEmpty()) continue;
-            NbtCompound lv3 = new NbtCompound();
-            lv3.putByte("Slot", (byte)i);
-            lv.add(lv2.toNbt(registries, lv3));
+            lv.add(new StackWithSlot(i, lv2));
         }
-        if (!lv.isEmpty() || setIfEmpty) {
-            nbt.put(ITEMS_NBT_KEY, lv);
+        if (lv.isEmpty() && !setIfEmpty) {
+            view.remove(ITEMS_NBT_KEY);
         }
-        return nbt;
     }
 
-    public static void readNbt(NbtCompound nbt, DefaultedList<ItemStack> stacks, RegistryWrapper.WrapperLookup registries) {
-        NbtList lv = nbt.getListOrEmpty(ITEMS_NBT_KEY);
-        for (int i = 0; i < lv.size(); ++i) {
-            NbtCompound lv2 = lv.getCompoundOrEmpty(i);
-            int j = lv2.getByte("Slot", (byte)0) & 0xFF;
-            if (j < 0 || j >= stacks.size()) continue;
-            stacks.set(j, ItemStack.fromNbt(registries, lv2).orElse(ItemStack.EMPTY));
+    public static void readData(ReadView view, DefaultedList<ItemStack> stacks) {
+        for (StackWithSlot lv : view.getTypedListView(ITEMS_NBT_KEY, StackWithSlot.CODEC)) {
+            if (!lv.isValidSlot(stacks.size())) continue;
+            stacks.set(lv.slot(), lv.stack());
         }
     }
 

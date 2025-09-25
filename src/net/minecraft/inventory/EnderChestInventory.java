@@ -6,10 +6,10 @@ package net.minecraft.inventory;
 import net.minecraft.block.entity.EnderChestBlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.inventory.StackWithSlot;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import org.jetbrains.annotations.Nullable;
 
 public class EnderChestInventory
@@ -29,31 +29,22 @@ extends SimpleInventory {
         return this.activeBlockEntity == blockEntity;
     }
 
-    @Override
-    public void readNbtList(NbtList list, RegistryWrapper.WrapperLookup registries) {
-        int i;
-        for (i = 0; i < this.size(); ++i) {
+    public void readData(ReadView.TypedListReadView<StackWithSlot> list) {
+        for (int i = 0; i < this.size(); ++i) {
             this.setStack(i, ItemStack.EMPTY);
         }
-        for (i = 0; i < list.size(); ++i) {
-            NbtCompound lv = list.getCompoundOrEmpty(i);
-            int j = lv.getByte("Slot", (byte)0) & 0xFF;
-            if (j < 0 || j >= this.size()) continue;
-            this.setStack(j, ItemStack.fromNbt(registries, lv).orElse(ItemStack.EMPTY));
+        for (StackWithSlot lv : list) {
+            if (!lv.isValidSlot(this.size())) continue;
+            this.setStack(lv.slot(), lv.stack());
         }
     }
 
-    @Override
-    public NbtList toNbtList(RegistryWrapper.WrapperLookup registries) {
-        NbtList lv = new NbtList();
+    public void writeData(WriteView.ListAppender<StackWithSlot> list) {
         for (int i = 0; i < this.size(); ++i) {
-            ItemStack lv2 = this.getStack(i);
-            if (lv2.isEmpty()) continue;
-            NbtCompound lv3 = new NbtCompound();
-            lv3.putByte("Slot", (byte)i);
-            lv.add(lv2.toNbt(registries, lv3));
+            ItemStack lv = this.getStack(i);
+            if (lv.isEmpty()) continue;
+            list.add(new StackWithSlot(i, lv));
         }
-        return lv;
     }
 
     @Override

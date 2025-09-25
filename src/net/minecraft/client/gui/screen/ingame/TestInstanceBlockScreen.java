@@ -26,6 +26,7 @@ import net.minecraft.test.TestInstance;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
@@ -41,6 +42,7 @@ extends Screen {
     private static final Text ROTATION_TEXT = Text.translatable("test_instance_block.rotation");
     private static final int field_56052 = 8;
     private static final int field_56053 = 316;
+    private static final int TEXT_COLOR = -4144960;
     private final TestInstanceBlockEntity testInstanceBlockEntity;
     @Nullable
     private TextFieldWidget testIdTextField;
@@ -94,24 +96,24 @@ extends Screen {
         this.sizeZField.setMaxLength(15);
         this.addDrawableChild(this.sizeZField);
         this.setSize(lv);
-        this.rotationButton = this.addDrawableChild(CyclingButtonWidget.builder(TestInstanceBlockScreen::rotationAsText).values((BlockRotation[])BlockRotation.values()).initially(this.testInstanceBlockEntity.getRotation()).omitKeyText().build(this.getX(l++, 5), 160, TestInstanceBlockScreen.getRoundedWidth(5), 20, ROTATION_TEXT, (arg, arg2) -> this.refresh()));
+        this.rotationButton = this.addDrawableChild(CyclingButtonWidget.builder(TestInstanceBlockScreen::rotationAsText).values((BlockRotation[])BlockRotation.values()).initially(this.testInstanceBlockEntity.getRotation()).omitKeyText().build(this.getX(l++, 5), 160, TestInstanceBlockScreen.getRoundedWidth(5), 20, ROTATION_TEXT, (button, rotation) -> this.refresh()));
         this.entitiesButton = this.addDrawableChild(CyclingButtonWidget.onOffBuilder(!this.testInstanceBlockEntity.shouldIgnoreEntities()).omitKeyText().build(this.getX(l++, 5), 160, TestInstanceBlockScreen.getRoundedWidth(5), 20, ENTITIES_TEXT));
         l = 0;
-        this.addDrawableChild(ButtonWidget.builder(Text.translatable("test_instance.action.reset"), arg -> {
+        this.addDrawableChild(ButtonWidget.builder(Text.translatable("test_instance.action.reset"), button -> {
             this.executeAction(TestInstanceBlockActionC2SPacket.Action.RESET);
             this.client.setScreen(null);
         }).dimensions(this.getX(l++, j), 185, k, 20).build());
-        this.saveButton = this.addDrawableChild(ButtonWidget.builder(Text.translatable("test_instance.action.save"), arg -> {
+        this.saveButton = this.addDrawableChild(ButtonWidget.builder(Text.translatable("test_instance.action.save"), button -> {
             this.executeAction(TestInstanceBlockActionC2SPacket.Action.SAVE);
             this.client.setScreen(null);
         }).dimensions(this.getX(l++, j), 185, k, 20).build());
         if (bl) {
-            this.exportButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("Export Structure"), arg -> {
+            this.exportButton = this.addDrawableChild(ButtonWidget.builder(Text.literal("Export Structure"), button -> {
                 this.executeAction(TestInstanceBlockActionC2SPacket.Action.EXPORT);
                 this.client.setScreen(null);
             }).dimensions(this.getX(l++, j), 185, k, 20).build());
         }
-        this.addDrawableChild(ButtonWidget.builder(Text.translatable("test_instance.action.run"), arg -> {
+        this.addDrawableChild(ButtonWidget.builder(Text.translatable("test_instance.action.run"), button -> {
             this.executeAction(TestInstanceBlockActionC2SPacket.Action.RUN);
             this.client.setScreen(null);
         }).dimensions(this.getX(0, 3), 210, TestInstanceBlockScreen.getRoundedWidth(3), 20).build());
@@ -162,11 +164,11 @@ extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         int k = this.width / 2 - 158;
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFF);
-        context.drawTextWithShadow(this.textRenderer, TEST_ID_TEXT, k, 30, 0xC0C0C0);
-        context.drawTextWithShadow(this.textRenderer, SIZE_TEXT, k, 150, 0xC0C0C0);
-        context.drawTextWithShadow(this.textRenderer, ROTATION_TEXT, this.rotationButton.getX(), 150, 0xC0C0C0);
-        context.drawTextWithShadow(this.textRenderer, ENTITIES_TEXT, this.entitiesButton.getX(), 150, 0xC0C0C0);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, Colors.WHITE);
+        context.drawTextWithShadow(this.textRenderer, TEST_ID_TEXT, k, 30, -4144960);
+        context.drawTextWithShadow(this.textRenderer, SIZE_TEXT, k, 150, -4144960);
+        context.drawTextWithShadow(this.textRenderer, ROTATION_TEXT, this.rotationButton.getX(), 150, -4144960);
+        context.drawTextWithShadow(this.textRenderer, ENTITIES_TEXT, this.entitiesButton.getX(), 150, -4144960);
     }
 
     private void refresh(boolean initial) {

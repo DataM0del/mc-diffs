@@ -47,7 +47,6 @@ import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTables;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ItemStackParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
@@ -56,6 +55,8 @@ import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
@@ -227,17 +228,17 @@ extends AnimalEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("MainGene", Gene.CODEC, this.getMainGene());
-        nbt.put("HiddenGene", Gene.CODEC, this.getHiddenGene());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("MainGene", Gene.CODEC, this.getMainGene());
+        view.put("HiddenGene", Gene.CODEC, this.getHiddenGene());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setMainGene(nbt.get("MainGene", Gene.CODEC).orElse(Gene.NORMAL));
-        this.setHiddenGene(nbt.get("HiddenGene", Gene.CODEC).orElse(Gene.NORMAL));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setMainGene(view.read("MainGene", Gene.CODEC).orElse(Gene.NORMAL));
+        this.setHiddenGene(view.read("HiddenGene", Gene.CODEC).orElse(Gene.NORMAL));
     }
 
     @Override

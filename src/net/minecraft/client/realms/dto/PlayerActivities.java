@@ -11,13 +11,13 @@ import com.google.common.collect.Lists;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.dto.PlayerActivity;
 import net.minecraft.client.realms.dto.ValueObject;
 import net.minecraft.client.realms.util.JsonUtils;
+import net.minecraft.util.LenientJsonParser;
 
 @Environment(value=EnvType.CLIENT)
 public class PlayerActivities
@@ -27,9 +27,8 @@ extends ValueObject {
 
     public static PlayerActivities parse(String json) {
         PlayerActivities lv = new PlayerActivities();
-        JsonParser jsonParser = new JsonParser();
         try {
-            JsonElement jsonElement = jsonParser.parse(json);
+            JsonElement jsonElement = LenientJsonParser.parse(json);
             JsonObject jsonObject = jsonElement.getAsJsonObject();
             lv.periodInMillis = JsonUtils.getLongOr("periodInMillis", jsonObject, -1L);
             JsonElement jsonElement2 = jsonObject.get("playerActivityDto");

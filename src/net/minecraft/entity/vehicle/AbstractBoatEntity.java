@@ -29,7 +29,6 @@ import net.minecraft.entity.vehicle.VehicleEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.c2s.play.BoatPaddleStateC2SPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
@@ -38,6 +37,8 @@ import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.function.BooleanBiFunction;
@@ -119,11 +120,11 @@ implements Leashable {
     }
 
     public static boolean canCollide(Entity entity, Entity other) {
-        return (other.isCollidable() || other.isPushable()) && !entity.isConnectedThroughVehicle(other);
+        return (other.isCollidable(entity) || other.isPushable()) && !entity.isConnectedThroughVehicle(other);
     }
 
     @Override
-    public boolean isCollidable() {
+    public boolean isCollidable(@Nullable Entity entity) {
         return true;
     }
 
@@ -326,15 +327,17 @@ implements Leashable {
 
     @Override
     public Vec3d getLeashOffset() {
-        return new Vec3d(0.0, 0.88f * this.getStandingEyeHeight(), this.getWidth() * 0.64f);
+        return new Vec3d(0.0, 0.88f * this.getHeight(), 0.64f * this.getWidth());
     }
 
     @Override
-    public void applyLeashElasticity(Entity leashHolder, float distance) {
-        Vec3d lv = leashHolder.getPos().subtract(this.getPos()).normalize().multiply((double)distance - 6.0);
-        Vec3d lv2 = this.getVelocity();
-        boolean bl = lv2.dotProduct(lv) > 0.0;
-        this.setVelocity(lv2.add(lv.multiply(bl ? (double)0.15f : (double)0.2f)));
+    public boolean canUseQuadLeashAttachmentPoint() {
+        return true;
+    }
+
+    @Override
+    public Vec3d[] getQuadLeashOffsets() {
+        return Leashable.createQuadLeashOffsets(this, 0.0, 0.64, 0.382, 0.88);
     }
 
     private Location checkLocation() {
@@ -604,13 +607,13 @@ implements Leashable {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        this.writeLeashDataToNbt(nbt, this.leashData);
+    protected void writeCustomData(WriteView view) {
+        this.writeLeashData(view, this.leashData);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.readLeashDataFromNbt(nbt);
+    protected void readCustomData(ReadView view) {
+        this.readLeashData(view);
     }
 
     @Override

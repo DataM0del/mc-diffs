@@ -9,9 +9,9 @@ package net.minecraft.client.gui.screen.ingame;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.BrewingStandScreenHandler;
 import net.minecraft.text.Text;
@@ -48,19 +48,19 @@ extends HandledScreen<BrewingStandScreenHandler> {
         int o;
         int k = (this.width - this.backgroundWidth) / 2;
         int l = (this.height - this.backgroundHeight) / 2;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         int m = ((BrewingStandScreenHandler)this.handler).getFuel();
         int n = MathHelper.clamp((18 * m + 20 - 1) / 20, 0, 18);
         if (n > 0) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, FUEL_LENGTH_TEXTURE, 18, 4, 0, 0, k + 60, l + 44, n, 4);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, FUEL_LENGTH_TEXTURE, 18, 4, 0, 0, k + 60, l + 44, n, 4);
         }
         if ((o = ((BrewingStandScreenHandler)this.handler).getBrewTime()) > 0) {
             int p = (int)(28.0f * (1.0f - (float)o / 400.0f));
             if (p > 0) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, BREW_PROGRESS_TEXTURE, 9, 28, 0, 0, k + 97, l + 16, 9, p);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BREW_PROGRESS_TEXTURE, 9, 28, 0, 0, k + 97, l + 16, 9, p);
             }
             if ((p = BUBBLE_PROGRESS[o / 2 % 7]) > 0) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, BUBBLES_TEXTURE, 12, 29, 0, 29 - p, k + 63, l + 14 + 29 - p, 12, p);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BUBBLES_TEXTURE, 12, 29, 0, 29 - p, k + 63, l + 14 + 29 - p, 12, p);
             }
         }
     }

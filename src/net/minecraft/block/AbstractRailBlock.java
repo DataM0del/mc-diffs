@@ -19,6 +19,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.state.property.Property;
+import net.minecraft.util.BlockMirror;
+import net.minecraft.util.BlockRotation;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
@@ -154,6 +156,172 @@ implements Waterloggable {
     }
 
     public abstract Property<RailShape> getShapeProperty();
+
+    protected RailShape rotateShape(RailShape shape, BlockRotation rotation) {
+        return switch (rotation) {
+            case BlockRotation.CLOCKWISE_180 -> {
+                switch (shape) {
+                    default: {
+                        throw new MatchException(null, null);
+                    }
+                    case NORTH_SOUTH: {
+                        yield RailShape.NORTH_SOUTH;
+                    }
+                    case EAST_WEST: {
+                        yield RailShape.EAST_WEST;
+                    }
+                    case ASCENDING_EAST: {
+                        yield RailShape.ASCENDING_WEST;
+                    }
+                    case ASCENDING_WEST: {
+                        yield RailShape.ASCENDING_EAST;
+                    }
+                    case ASCENDING_NORTH: {
+                        yield RailShape.ASCENDING_SOUTH;
+                    }
+                    case ASCENDING_SOUTH: {
+                        yield RailShape.ASCENDING_NORTH;
+                    }
+                    case SOUTH_EAST: {
+                        yield RailShape.NORTH_WEST;
+                    }
+                    case SOUTH_WEST: {
+                        yield RailShape.NORTH_EAST;
+                    }
+                    case NORTH_WEST: {
+                        yield RailShape.SOUTH_EAST;
+                    }
+                    case NORTH_EAST: 
+                }
+                yield RailShape.SOUTH_WEST;
+            }
+            case BlockRotation.COUNTERCLOCKWISE_90 -> {
+                switch (shape) {
+                    default: {
+                        throw new MatchException(null, null);
+                    }
+                    case NORTH_SOUTH: {
+                        yield RailShape.EAST_WEST;
+                    }
+                    case EAST_WEST: {
+                        yield RailShape.NORTH_SOUTH;
+                    }
+                    case ASCENDING_EAST: {
+                        yield RailShape.ASCENDING_NORTH;
+                    }
+                    case ASCENDING_WEST: {
+                        yield RailShape.ASCENDING_SOUTH;
+                    }
+                    case ASCENDING_NORTH: {
+                        yield RailShape.ASCENDING_WEST;
+                    }
+                    case ASCENDING_SOUTH: {
+                        yield RailShape.ASCENDING_EAST;
+                    }
+                    case SOUTH_EAST: {
+                        yield RailShape.NORTH_EAST;
+                    }
+                    case SOUTH_WEST: {
+                        yield RailShape.SOUTH_EAST;
+                    }
+                    case NORTH_WEST: {
+                        yield RailShape.SOUTH_WEST;
+                    }
+                    case NORTH_EAST: 
+                }
+                yield RailShape.NORTH_WEST;
+            }
+            case BlockRotation.CLOCKWISE_90 -> {
+                switch (shape) {
+                    default: {
+                        throw new MatchException(null, null);
+                    }
+                    case NORTH_SOUTH: {
+                        yield RailShape.EAST_WEST;
+                    }
+                    case EAST_WEST: {
+                        yield RailShape.NORTH_SOUTH;
+                    }
+                    case ASCENDING_EAST: {
+                        yield RailShape.ASCENDING_SOUTH;
+                    }
+                    case ASCENDING_WEST: {
+                        yield RailShape.ASCENDING_NORTH;
+                    }
+                    case ASCENDING_NORTH: {
+                        yield RailShape.ASCENDING_EAST;
+                    }
+                    case ASCENDING_SOUTH: {
+                        yield RailShape.ASCENDING_WEST;
+                    }
+                    case SOUTH_EAST: {
+                        yield RailShape.SOUTH_WEST;
+                    }
+                    case SOUTH_WEST: {
+                        yield RailShape.NORTH_WEST;
+                    }
+                    case NORTH_WEST: {
+                        yield RailShape.NORTH_EAST;
+                    }
+                    case NORTH_EAST: 
+                }
+                yield RailShape.SOUTH_EAST;
+            }
+            default -> shape;
+        };
+    }
+
+    protected RailShape mirrorShape(RailShape shape, BlockMirror mirror) {
+        return switch (mirror) {
+            case BlockMirror.LEFT_RIGHT -> {
+                switch (shape) {
+                    case ASCENDING_NORTH: {
+                        yield RailShape.ASCENDING_SOUTH;
+                    }
+                    case ASCENDING_SOUTH: {
+                        yield RailShape.ASCENDING_NORTH;
+                    }
+                    case SOUTH_EAST: {
+                        yield RailShape.NORTH_EAST;
+                    }
+                    case SOUTH_WEST: {
+                        yield RailShape.NORTH_WEST;
+                    }
+                    case NORTH_WEST: {
+                        yield RailShape.SOUTH_WEST;
+                    }
+                    case NORTH_EAST: {
+                        yield RailShape.SOUTH_EAST;
+                    }
+                }
+                yield shape;
+            }
+            case BlockMirror.FRONT_BACK -> {
+                switch (shape) {
+                    case ASCENDING_EAST: {
+                        yield RailShape.ASCENDING_WEST;
+                    }
+                    case ASCENDING_WEST: {
+                        yield RailShape.ASCENDING_EAST;
+                    }
+                    case SOUTH_EAST: {
+                        yield RailShape.SOUTH_WEST;
+                    }
+                    case SOUTH_WEST: {
+                        yield RailShape.SOUTH_EAST;
+                    }
+                    case NORTH_WEST: {
+                        yield RailShape.NORTH_EAST;
+                    }
+                    case NORTH_EAST: {
+                        yield RailShape.NORTH_WEST;
+                    }
+                }
+                yield shape;
+            }
+            default -> shape;
+        };
+    }
 
     @Override
     protected BlockState getStateForNeighborUpdate(BlockState state, WorldView world, ScheduledTickView tickView, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, Random random) {

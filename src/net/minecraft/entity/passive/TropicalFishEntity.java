@@ -26,13 +26,14 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.tooltip.TooltipAppender;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
@@ -86,15 +87,15 @@ extends SchoolingFishEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("Variant", Variant.CODEC, new Variant(this.getTropicalFishVariant()));
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("Variant", Variant.CODEC, new Variant(this.getTropicalFishVariant()));
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        Variant lv = nbt.get("Variant", Variant.CODEC).orElse(DEFAULT_VARIANT);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        Variant lv = view.read("Variant", Variant.CODEC).orElse(DEFAULT_VARIANT);
         this.setTropicalFishVariant(lv.getId());
     }
 

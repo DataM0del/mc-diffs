@@ -196,8 +196,8 @@ public abstract class RecipeGenerator {
         this.createShaped(RecipeCategory.DECORATIONS, output, 6).group("hanging_sign").input(Character.valueOf('#'), input).input(Character.valueOf('X'), Items.CHAIN).pattern("X X").pattern("###").pattern("###").criterion("has_stripped_logs", (AdvancementCriterion)this.conditionsFromItem(input)).offerTo(this.exporter);
     }
 
-    protected void offerDyeableRecipes(List<Item> dyes, List<Item> dyeables, String group) {
-        this.offerDyeablesRecipes(dyes, dyeables, null, group, RecipeCategory.BUILDING_BLOCKS);
+    protected void offerDyeableRecipes(List<Item> dyes, List<Item> dyeables, String group, RecipeCategory category) {
+        this.offerDyeablesRecipes(dyes, dyeables, null, group, category);
     }
 
     protected void offerDyeablesRecipes(List<Item> dyes, List<Item> dyeables, @Nullable Item undyed, String group, RecipeCategory category) {
@@ -226,6 +226,14 @@ public abstract class RecipeGenerator {
 
     protected void offerStainedGlassDyeingRecipe(ItemConvertible output, ItemConvertible input) {
         this.createShaped(RecipeCategory.BUILDING_BLOCKS, output, 8).input(Character.valueOf('#'), Blocks.GLASS).input(Character.valueOf('X'), input).pattern("###").pattern("#X#").pattern("###").group("stained_glass").criterion("has_glass", (AdvancementCriterion)this.conditionsFromItem(Blocks.GLASS)).offerTo(this.exporter);
+    }
+
+    protected void offerDriedGhast(ItemConvertible output) {
+        this.createShaped(RecipeCategory.BUILDING_BLOCKS, output, 1).input(Character.valueOf('#'), Items.GHAST_TEAR).input(Character.valueOf('X'), Items.SOUL_SAND).pattern("###").pattern("#X#").pattern("###").group("dry_ghast").criterion(RecipeGenerator.hasItem(Items.GHAST_TEAR), (AdvancementCriterion)this.conditionsFromItem(Items.GHAST_TEAR)).offerTo(this.exporter);
+    }
+
+    protected void offerHarness(ItemConvertible output, ItemConvertible wool) {
+        this.createShaped(RecipeCategory.COMBAT, output).input(Character.valueOf('#'), wool).input(Character.valueOf('G'), Items.GLASS).input(Character.valueOf('L'), Items.LEATHER).pattern("LLL").pattern("G#G").group("harness").criterion("has_dried_ghast", (AdvancementCriterion)this.conditionsFromItem(Blocks.DRIED_GHAST)).offerTo(this.exporter);
     }
 
     protected void offerStainedGlassPaneRecipe(ItemConvertible output, ItemConvertible input) {
@@ -437,7 +445,7 @@ public abstract class RecipeGenerator {
     }
 
     protected Ingredient ingredientFromTag(TagKey<Item> tag) {
-        return Ingredient.fromTag(this.itemLookup.getOrThrow(tag));
+        return Ingredient.ofTag(this.itemLookup.getOrThrow(tag));
     }
 
     protected ShapedRecipeJsonBuilder createShaped(RecipeCategory category, ItemConvertible output) {

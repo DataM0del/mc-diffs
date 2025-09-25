@@ -11,8 +11,8 @@ import java.time.Duration;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.tooltip.FocusedTooltipPositioner;
 import net.minecraft.client.gui.tooltip.Tooltip;
@@ -42,22 +42,22 @@ public class TooltipState {
         return this.tooltip;
     }
 
-    public void render(boolean hovered, boolean focused, ScreenRect focus) {
-        Screen lv;
+    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, boolean focused, ScreenRect navigationFocus) {
         boolean bl3;
         if (this.tooltip == null) {
             this.lastShouldRender = false;
             return;
         }
-        boolean bl = bl3 = hovered || focused && MinecraftClient.getInstance().getNavigationType().isKeyboard();
+        MinecraftClient lv = MinecraftClient.getInstance();
+        boolean bl = bl3 = hovered || focused && lv.getNavigationType().isKeyboard();
         if (bl3 != this.lastShouldRender) {
             if (bl3) {
                 this.renderCheckTime = Util.getMeasuringTimeMs();
             }
             this.lastShouldRender = bl3;
         }
-        if (bl3 && Util.getMeasuringTimeMs() - this.renderCheckTime > this.delay.toMillis() && (lv = MinecraftClient.getInstance().currentScreen) != null) {
-            lv.setTooltip(this.tooltip, this.createPositioner(focus, hovered, focused), focused);
+        if (bl3 && Util.getMeasuringTimeMs() - this.renderCheckTime > this.delay.toMillis()) {
+            context.drawTooltip(lv.textRenderer, this.tooltip.getLines(lv), this.createPositioner(navigationFocus, hovered, focused), mouseX, mouseY, focused);
         }
     }
 

@@ -11,7 +11,6 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -28,6 +27,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SinglePreparationResourceReloader;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.ScopedProfiler;
 import org.jetbrains.annotations.Nullable;
@@ -135,7 +135,7 @@ extends SinglePreparationResourceReloader<WarningPatternLoader> {
             block14: {
                 BufferedReader reader = resourceManager.openAsReader(GPU_WARNLIST_ID);
                 try {
-                    jsonObject = JsonParser.parseReader(reader).getAsJsonObject();
+                    jsonObject = StrictJsonParser.parse(reader).getAsJsonObject();
                     if (reader == null) break block14;
                 } catch (Throwable throwable) {
                     if (reader != null) {
@@ -151,7 +151,7 @@ extends SinglePreparationResourceReloader<WarningPatternLoader> {
             }
             return jsonObject;
         } catch (JsonSyntaxException | IOException exception) {
-            LOGGER.warn("Failed to load GPU warnlist");
+            LOGGER.warn("Failed to load GPU warnlist", exception);
             return null;
         }
     }

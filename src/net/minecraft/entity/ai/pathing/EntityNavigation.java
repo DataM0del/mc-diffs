@@ -410,5 +410,11 @@ public abstract class EntityNavigation {
     public boolean isNearPathStartPos() {
         return this.nearPathStartPos;
     }
+
+    public abstract boolean canControlOpeningDoors();
+
+    public void setCanOpenDoors(boolean canOpenDoors) {
+        this.nodeMaker.setCanOpenDoors(canOpenDoors);
+    }
 }
 

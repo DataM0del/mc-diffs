@@ -71,7 +71,7 @@ extends Item {
             lv.setBlockState(lv2, lv8);
             lv.emitGameEvent(GameEvent.BLOCK_CHANGE, lv2, GameEvent.Emitter.of(context.getPlayer(), lv8));
             if (lv6 != null) {
-                lv7.damage(1, lv6, LivingEntity.getSlotForHand(context.getHand()));
+                lv7.damage(1, (LivingEntity)lv6, LivingEntity.getSlotForHand(context.getHand()));
             }
             return ActionResult.SUCCESS;
         }

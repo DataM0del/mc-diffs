@@ -86,7 +86,7 @@ implements AutoCloseable {
         try {
             Path path = this.getFile(type.id());
             if (Files.exists(path, new LinkOption[0])) {
-                NbtCompound lv = this.readNbt(type.id(), type.dataFixType(), SharedConstants.getGameVersion().getSaveVersion().getId());
+                NbtCompound lv = this.readNbt(type.id(), type.dataFixType(), SharedConstants.getGameVersion().dataVersion().id());
                 RegistryOps<NbtElement> lv2 = this.registries.getOps(NbtOps.INSTANCE);
                 return (T)((PersistentState)type.codec().apply(this.context).parse(lv2, lv.get("data")).resultOrPartial(string -> LOGGER.error("Failed to parse saved data for '{}': {}", (Object)type, string)).orElse(null));
             }

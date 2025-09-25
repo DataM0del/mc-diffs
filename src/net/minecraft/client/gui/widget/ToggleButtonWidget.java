@@ -9,11 +9,11 @@ package net.minecraft.client.gui.widget;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,7 +51,7 @@ extends ClickableWidget {
         if (this.textures == null) {
             return;
         }
-        context.drawGuiTexture(RenderLayer::getGuiTextured, this.textures.get(this.toggled, this.isSelected()), this.getX(), this.getY(), this.width, this.height);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.textures.get(this.toggled, this.isSelected()), this.getX(), this.getY(), this.width, this.height);
     }
 }
 

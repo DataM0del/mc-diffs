@@ -24,14 +24,15 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.command.CommandSource;
+import net.minecraft.command.PermissionLevelSource;
 import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
 import net.minecraft.network.packet.s2c.play.ChatSuggestionsS2CPacket;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
@@ -44,17 +45,20 @@ import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class ClientCommandSource
-implements CommandSource {
+implements PermissionLevelSource,
+CommandSource {
     private final ClientPlayNetworkHandler networkHandler;
     private final MinecraftClient client;
     private int completionId = -1;
     @Nullable
     private CompletableFuture<Suggestions> pendingCommandCompletion;
     private final Set<String> chatSuggestions = new HashSet<String>();
+    private final boolean elevatedPermissions;
 
-    public ClientCommandSource(ClientPlayNetworkHandler networkHandler, MinecraftClient client) {
+    public ClientCommandSource(ClientPlayNetworkHandler networkHandler, MinecraftClient client, boolean elevatedPermissions) {
         this.networkHandler = networkHandler;
         this.client = client;
+        this.elevatedPermissions = elevatedPermissions;
     }
 
     @Override
@@ -96,14 +100,18 @@ implements CommandSource {
 
     @Override
     public boolean hasPermissionLevel(int level) {
-        ClientPlayerEntity lv = this.client.player;
-        return lv != null ? lv.hasPermissionLevel(level) : level == 0;
+        return this.elevatedPermissions || level == 0;
+    }
+
+    @Override
+    public boolean hasElevatedPermissions() {
+        return this.elevatedPermissions;
     }
 
     @Override
     public CompletableFuture<Suggestions> listIdSuggestions(RegistryKey<? extends Registry<?>> registryRef, CommandSource.SuggestedIdType suggestedIdType, SuggestionsBuilder builder, CommandContext<?> context) {
         return this.getRegistryManager().getOptional(registryRef).map(registry -> {
-            this.suggestIdentifiers((Registry<?>)registry, suggestedIdType, builder);
+            this.suggestIdentifiers((RegistryWrapper<?>)registry, suggestedIdType, builder);
             return builder.buildFuture();
         }).orElseGet(() -> this.getCompletions(context));
     }
@@ -185,6 +193,10 @@ implements CommandSource {
                 this.chatSuggestions.addAll(suggestions);
             }
         }
+    }
+
+    public boolean isTrusted() {
+        return this.elevatedPermissions;
     }
 }
 

@@ -9,6 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import net.minecraft.command.argument.EntityArgumentType;
@@ -20,6 +21,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.text.Text;
@@ -32,11 +34,11 @@ public class PlaySoundCommand {
     private static final SimpleCommandExceptionType FAILED_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.playsound.failed"));
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        RequiredArgumentBuilder requiredArgumentBuilder = (RequiredArgumentBuilder)CommandManager.argument("sound", IdentifierArgumentType.identifier()).suggests(SuggestionProviders.AVAILABLE_SOUNDS).executes(context -> PlaySoundCommand.execute((ServerCommandSource)context.getSource(), PlaySoundCommand.toList(((ServerCommandSource)context.getSource()).getPlayer()), IdentifierArgumentType.getIdentifier(context, "sound"), SoundCategory.MASTER, ((ServerCommandSource)context.getSource()).getPosition(), 1.0f, 1.0f, 0.0f));
+        RequiredArgumentBuilder requiredArgumentBuilder = (RequiredArgumentBuilder)CommandManager.argument("sound", IdentifierArgumentType.identifier()).suggests(SuggestionProviders.cast(SuggestionProviders.AVAILABLE_SOUNDS)).executes(context -> PlaySoundCommand.execute((ServerCommandSource)context.getSource(), PlaySoundCommand.toList(((ServerCommandSource)context.getSource()).getPlayer()), IdentifierArgumentType.getIdentifier(context, "sound"), SoundCategory.MASTER, ((ServerCommandSource)context.getSource()).getPosition(), 1.0f, 1.0f, 0.0f));
         for (SoundCategory lv : SoundCategory.values()) {
             requiredArgumentBuilder.then(PlaySoundCommand.makeArgumentsForCategory(lv));
         }
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("playsound").requires(source -> source.hasPermissionLevel(2))).then(requiredArgumentBuilder));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("playsound").requires(CommandManager.requirePermissionLevel(2))).then(requiredArgumentBuilder));
     }
 
     private static LiteralArgumentBuilder<ServerCommandSource> makeArgumentsForCategory(SoundCategory category) {
@@ -50,33 +52,36 @@ public class PlaySoundCommand {
     private static int execute(ServerCommandSource source, Collection<ServerPlayerEntity> targets, Identifier sound, SoundCategory category, Vec3d pos, float volume, float pitch, float minVolume) throws CommandSyntaxException {
         RegistryEntry<SoundEvent> lv = RegistryEntry.of(SoundEvent.of(sound));
         double d = MathHelper.square(lv.value().getDistanceToTravel(volume));
-        int i = 0;
-        long l = source.getWorld().getRandom().nextLong();
-        for (ServerPlayerEntity lv2 : targets) {
-            double e = pos.x - lv2.getX();
-            double j = pos.y - lv2.getY();
-            double k = pos.z - lv2.getZ();
-            double m = e * e + j * j + k * k;
-            Vec3d lv3 = pos;
-            float n = volume;
-            if (m > d) {
+        ServerWorld lv2 = source.getWorld();
+        long l = lv2.getRandom().nextLong();
+        ArrayList<ServerPlayerEntity> list = new ArrayList<ServerPlayerEntity>();
+        for (ServerPlayerEntity lv3 : targets) {
+            if (lv3.getWorld() != lv2) continue;
+            double e = pos.x - lv3.getX();
+            double i = pos.y - lv3.getY();
+            double j = pos.z - lv3.getZ();
+            double k = e * e + i * i + j * j;
+            Vec3d lv4 = pos;
+            float m = volume;
+            if (k > d) {
                 if (minVolume <= 0.0f) continue;
-                double o = Math.sqrt(m);
-                lv3 = new Vec3d(lv2.getX() + e / o * 2.0, lv2.getY() + j / o * 2.0, lv2.getZ() + k / o * 2.0);
-                n = minVolume;
+                double n = Math.sqrt(k);
+                lv4 = new Vec3d(lv3.getX() + e / n * 2.0, lv3.getY() + i / n * 2.0, lv3.getZ() + j / n * 2.0);
+                m = minVolume;
             }
-            lv2.networkHandler.sendPacket(new PlaySoundS2CPacket(lv, category, lv3.getX(), lv3.getY(), lv3.getZ(), n, pitch, l));
-            ++i;
+            lv3.networkHandler.sendPacket(new PlaySoundS2CPacket(lv, category, lv4.getX(), lv4.getY(), lv4.getZ(), m, pitch, l));
+            list.add(lv3);
         }
-        if (i == 0) {
+        int o = list.size();
+        if (o == 0) {
             throw FAILED_EXCEPTION.create();
         }
-        if (targets.size() == 1) {
-            source.sendFeedback(() -> Text.translatable("commands.playsound.success.single", Text.of(sound), ((ServerPlayerEntity)targets.iterator().next()).getDisplayName()), true);
+        if (o == 1) {
+            source.sendFeedback(() -> Text.translatable("commands.playsound.success.single", Text.of(sound), ((ServerPlayerEntity)list.getFirst()).getDisplayName()), true);
         } else {
-            source.sendFeedback(() -> Text.translatable("commands.playsound.success.multiple", Text.of(sound), targets.size()), true);
+            source.sendFeedback(() -> Text.translatable("commands.playsound.success.multiple", Text.of(sound), o), true);
         }
-        return i;
+        return o;
     }
 }
 

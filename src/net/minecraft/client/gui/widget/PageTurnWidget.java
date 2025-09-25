@@ -9,13 +9,13 @@ package net.minecraft.client.gui.widget;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundManager;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -25,11 +25,13 @@ extends ButtonWidget {
     private static final Identifier PAGE_FORWARD_TEXTURE = Identifier.ofVanilla("widget/page_forward");
     private static final Identifier PAGE_BACKWARD_HIGHLIGHTED_TEXTURE = Identifier.ofVanilla("widget/page_backward_highlighted");
     private static final Identifier PAGE_BACKWARD_TEXTURE = Identifier.ofVanilla("widget/page_backward");
+    private static final Text NEXT_TEXT = Text.translatable("book.page_button.next");
+    private static final Text PREVIOUS_TEXT = Text.translatable("book.page_button.previous");
     private final boolean isNextPageButton;
     private final boolean playPageTurnSound;
 
     public PageTurnWidget(int x, int y, boolean isNextPageButton, ButtonWidget.PressAction action, boolean playPageTurnSound) {
-        super(x, y, 23, 13, ScreenTexts.EMPTY, action, DEFAULT_NARRATION_SUPPLIER);
+        super(x, y, 23, 13, isNextPageButton ? NEXT_TEXT : PREVIOUS_TEXT, action, DEFAULT_NARRATION_SUPPLIER);
         this.isNextPageButton = isNextPageButton;
         this.playPageTurnSound = playPageTurnSound;
     }
@@ -37,7 +39,7 @@ extends ButtonWidget {
     @Override
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Identifier lv = this.isNextPageButton ? (this.isSelected() ? PAGE_FORWARD_HIGHLIGHTED_TEXTURE : PAGE_FORWARD_TEXTURE) : (this.isSelected() ? PAGE_BACKWARD_HIGHLIGHTED_TEXTURE : PAGE_BACKWARD_TEXTURE);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv, this.getX(), this.getY(), 23, 13);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, this.getX(), this.getY(), 23, 13);
     }
 
     @Override

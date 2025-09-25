@@ -24,6 +24,7 @@ import net.minecraft.network.packet.c2s.play.JigsawGeneratingC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateJigsawC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
@@ -211,20 +212,20 @@ extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawTextWithShadow(this.textRenderer, POOL_TEXT, this.width / 2 - 153, 10, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, POOL_TEXT, this.width / 2 - 153, 10, Colors.LIGHT_GRAY);
         this.poolField.render(context, mouseX, mouseY, deltaTicks);
-        context.drawTextWithShadow(this.textRenderer, NAME_TEXT, this.width / 2 - 153, 45, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, NAME_TEXT, this.width / 2 - 153, 45, Colors.LIGHT_GRAY);
         this.nameField.render(context, mouseX, mouseY, deltaTicks);
-        context.drawTextWithShadow(this.textRenderer, TARGET_TEXT, this.width / 2 - 153, 80, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, TARGET_TEXT, this.width / 2 - 153, 80, Colors.LIGHT_GRAY);
         this.targetField.render(context, mouseX, mouseY, deltaTicks);
-        context.drawTextWithShadow(this.textRenderer, FINAL_STATE_TEXT, this.width / 2 - 153, 115, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, FINAL_STATE_TEXT, this.width / 2 - 153, 115, Colors.LIGHT_GRAY);
         this.finalStateField.render(context, mouseX, mouseY, deltaTicks);
-        context.drawTextWithShadow(this.textRenderer, SELECTION_PRIORITY_TEXT, this.width / 2 - 153, 150, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, SELECTION_PRIORITY_TEXT, this.width / 2 - 153, 150, Colors.LIGHT_GRAY);
         this.placementPriorityField.render(context, mouseX, mouseY, deltaTicks);
-        context.drawTextWithShadow(this.textRenderer, PLACEMENT_PRIORITY_TEXT, this.width / 2 - 50, 150, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, PLACEMENT_PRIORITY_TEXT, this.width / 2 - 50, 150, Colors.LIGHT_GRAY);
         this.selectionPriorityField.render(context, mouseX, mouseY, deltaTicks);
         if (JigsawBlock.getFacing(this.jigsaw.getCachedState()).getAxis().isVertical()) {
-            context.drawTextWithShadow(this.textRenderer, JOINT_LABEL_TEXT, this.width / 2 + 53, 150, 0xA0A0A0);
+            context.drawTextWithShadow(this.textRenderer, JOINT_LABEL_TEXT, this.width / 2 + 53, 150, Colors.LIGHT_GRAY);
         }
     }
 }

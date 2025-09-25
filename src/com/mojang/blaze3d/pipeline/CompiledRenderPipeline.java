@@ -14,8 +14,6 @@ import net.minecraft.util.annotation.DeobfuscateClass;
 @Environment(value=EnvType.CLIENT)
 @DeobfuscateClass
 public interface CompiledRenderPipeline {
-    public boolean containsUniform(String var1);
-
     public boolean isValid();
 }
 

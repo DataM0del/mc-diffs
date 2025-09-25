@@ -23,6 +23,8 @@ import java.util.stream.Stream;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
@@ -60,18 +62,25 @@ public interface CommandSource {
 
     public FeatureSet getEnabledFeatures();
 
-    default public void suggestIdentifiers(Registry<?> registry, SuggestedIdType suggestedIdType, SuggestionsBuilder builder) {
+    default public void suggestIdentifiers(RegistryWrapper<?> registry, SuggestedIdType suggestedIdType, SuggestionsBuilder builder) {
         if (suggestedIdType.canSuggestTags()) {
-            CommandSource.suggestIdentifiers(registry.streamTags().map(tag -> tag.getTag().id()), builder, "#");
+            CommandSource.suggestIdentifiers(registry.streamTagKeys().map(TagKey::id), builder, "#");
         }
         if (suggestedIdType.canSuggestElements()) {
-            CommandSource.suggestIdentifiers(registry.getIds(), builder);
+            CommandSource.suggestIdentifiers(registry.streamKeys().map(RegistryKey::getValue), builder);
         }
     }
 
-    public CompletableFuture<Suggestions> listIdSuggestions(RegistryKey<? extends Registry<?>> var1, SuggestedIdType var2, SuggestionsBuilder var3, CommandContext<?> var4);
+    public static <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder, RegistryKey<? extends Registry<?>> registryRef, SuggestedIdType suggestedIdType) {
+        S s = context.getSource();
+        if (s instanceof CommandSource) {
+            CommandSource lv = (CommandSource)s;
+            return lv.listIdSuggestions(registryRef, suggestedIdType, builder, context);
+        }
+        return builder.buildFuture();
+    }
 
-    public boolean hasPermissionLevel(int var1);
+    public CompletableFuture<Suggestions> listIdSuggestions(RegistryKey<? extends Registry<?>> var1, SuggestedIdType var2, SuggestionsBuilder var3, CommandContext<?> var4);
 
     public static <T> void forEachMatching(Iterable<T> candidates, String remaining, Function<T, Identifier> identifier, Consumer<T> action) {
         boolean bl = remaining.indexOf(58) > -1;

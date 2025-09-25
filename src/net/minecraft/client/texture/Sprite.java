@@ -12,6 +12,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.SpriteTexturedVertexConsumer;
 import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.resource.metadata.AnimationResourceMetadata;
 import net.minecraft.client.texture.Animator;
 import net.minecraft.client.texture.SpriteContents;
 import net.minecraft.util.Identifier;
@@ -21,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 public class Sprite {
     private final Identifier atlasId;
     private final SpriteContents contents;
+    private final boolean animated;
     final int x;
     final int y;
     private final float minU;
@@ -31,6 +33,7 @@ public class Sprite {
     protected Sprite(Identifier atlasId, SpriteContents contents, int atlasWidth, int atlasHeight, int x, int y) {
         this.atlasId = atlasId;
         this.contents = contents;
+        this.animated = contents.getMetadata().decode(AnimationResourceMetadata.SERIALIZER).isPresent();
         this.x = x;
         this.y = y;
         this.minU = (float)x / (float)atlasWidth;
@@ -57,6 +60,10 @@ public class Sprite {
 
     public SpriteContents getContents() {
         return this.contents;
+    }
+
+    public boolean isAnimated() {
+        return this.animated;
     }
 
     @Nullable

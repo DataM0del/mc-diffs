@@ -7,7 +7,7 @@ import com.google.common.base.Splitter;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.google.gson.JsonObject;
+import com.google.gson.JsonElement;
 import com.mojang.datafixers.DataFix;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.Typed;
@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.minecraft.datafixer.TypeReferences;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
@@ -124,8 +124,8 @@ extends DataFix {
                 return levelDynamic.set(GENERATOR_OPTIONS_KEY, LevelDataGeneratorOptionsFix.fixGeneratorOptions(string, levelDynamic.getOps()));
             }
             if ("buffet".equalsIgnoreCase(levelDynamic.get("generatorName").asString("")) && optional.isPresent()) {
-                Dynamic<JsonObject> dynamic2 = new Dynamic<JsonObject>(JsonOps.INSTANCE, JsonHelper.deserialize(optional.get(), true));
-                return levelDynamic.set(GENERATOR_OPTIONS_KEY, dynamic2.convert(levelDynamic.getOps()));
+                JsonElement jsonElement = LenientJsonParser.parse(optional.get());
+                return levelDynamic.set(GENERATOR_OPTIONS_KEY, new Dynamic<JsonElement>(JsonOps.INSTANCE, jsonElement).convert(levelDynamic.getOps()));
             }
             return levelDynamic;
         }));

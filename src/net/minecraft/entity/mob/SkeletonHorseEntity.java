@@ -17,11 +17,12 @@ import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -132,17 +133,17 @@ extends AbstractHorseEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("SkeletonTrap", this.isTrapped());
-        nbt.putInt("SkeletonTrapTime", this.trapTime);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("SkeletonTrap", this.isTrapped());
+        view.putInt("SkeletonTrapTime", this.trapTime);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setTrapped(nbt.getBoolean("SkeletonTrap", false));
-        this.trapTime = nbt.getInt("SkeletonTrapTime", 0);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setTrapped(view.getBoolean("SkeletonTrap", false));
+        this.trapTime = view.getInt("SkeletonTrapTime", 0);
     }
 
     @Override

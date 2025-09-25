@@ -12,6 +12,7 @@ import net.minecraft.block.DryVegetationBlock;
 import net.minecraft.block.Fertilizable;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.AmbientDesertBlockSounds;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
@@ -39,6 +40,11 @@ implements Fertilizable {
     }
 
     @Override
+    public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
+        AmbientDesertBlockSounds.tryPlayDryGrassSounds(world, pos, random);
+    }
+
+    @Override
     public boolean isFertilizable(WorldView world, BlockPos pos, BlockState state) {
         return Fertilizable.canSpread(world, pos, Blocks.SHORT_DRY_GRASS.getDefaultState());
     }
@@ -50,7 +56,7 @@ implements Fertilizable {
 
     @Override
     public void grow(ServerWorld world, Random random, BlockPos pos, BlockState state) {
-        Fertilizable.findPosToSpreadTo(world, pos, Blocks.SHORT_DRY_GRASS.getDefaultState()).ifPresent(arg2 -> world.setBlockState((BlockPos)arg2, Blocks.SHORT_DRY_GRASS.getDefaultState()));
+        Fertilizable.findPosToSpreadTo(world, pos, Blocks.SHORT_DRY_GRASS.getDefaultState()).ifPresent(posx -> world.setBlockState((BlockPos)posx, Blocks.SHORT_DRY_GRASS.getDefaultState()));
     }
 }
 

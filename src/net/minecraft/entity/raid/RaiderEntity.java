@@ -31,10 +31,11 @@ import net.minecraft.entity.mob.IllagerEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PatrolEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.raid.Raid;
@@ -188,26 +189,26 @@ extends PatrolEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
+    protected void writeCustomData(WriteView view) {
         World world;
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Wave", this.wave);
-        nbt.putBoolean("CanJoinRaid", this.ableToJoinRaid);
+        super.writeCustomData(view);
+        view.putInt("Wave", this.wave);
+        view.putBoolean("CanJoinRaid", this.ableToJoinRaid);
         if (this.raid != null && (world = this.getWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            lv.getRaidManager().getRaidId(this.raid).ifPresent(raidId -> nbt.putInt("RaidId", raidId));
+            lv.getRaidManager().getRaidId(this.raid).ifPresent(raidId -> view.putInt("RaidId", raidId));
         }
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.wave = nbt.getInt("Wave", 0);
-        this.ableToJoinRaid = nbt.getBoolean("CanJoinRaid", false);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.wave = view.getInt("Wave", 0);
+        this.ableToJoinRaid = view.getBoolean("CanJoinRaid", false);
         World world = this.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            nbt.getInt("RaidId").ifPresent(raidId -> {
+            view.getOptionalInt("RaidId").ifPresent(raidId -> {
                 this.raid = lv.getRaidManager().getRaid((int)raidId);
                 if (this.raid != null) {
                     this.raid.addToWave(lv, this.wave, this, false);

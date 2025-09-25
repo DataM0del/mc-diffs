@@ -63,5 +63,6 @@ public class EntityStatuses {
     public static final byte INVULNERABLE_CREAKING_HIT = 66;
     public static final byte ADD_BUBBLE_PARTICLES = 67;
     public static final byte BREAK_SADDLE = 68;
+    public static final byte RAVAGER_ROAR = 69;
 }
 

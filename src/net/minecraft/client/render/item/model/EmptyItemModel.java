@@ -27,6 +27,7 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
     }
 
     @Environment(value=EnvType.CLIENT)

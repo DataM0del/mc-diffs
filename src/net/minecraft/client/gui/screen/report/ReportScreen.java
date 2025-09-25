@@ -73,7 +73,7 @@ extends Screen {
 
     protected EditBoxWidget createCommentsBox(int width, int height, Consumer<String> changeListener) {
         AbuseReportLimits abuseReportLimits = this.context.getSender().getLimits();
-        EditBoxWidget lv = new EditBoxWidget(this.textRenderer, 0, 0, width, height, DESCRIBE_TEXT, COMMENTS_TEXT);
+        EditBoxWidget lv = EditBoxWidget.builder().placeholder(DESCRIBE_TEXT).build(this.textRenderer, width, height, COMMENTS_TEXT);
         lv.setText(((AbuseReport.Builder)this.reportBuilder).getOpinionComments());
         lv.setMaxLength(abuseReportLimits.maxOpinionCommentsLength());
         lv.setChangeListener(changeListener);

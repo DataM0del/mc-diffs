@@ -648,7 +648,7 @@ AutoCloseable {
         }
     }
 
-    public void disconnect() {
+    public void loadBlockEntity(BlockEntity blockEntity) {
     }
 
     public long getTime() {
@@ -713,17 +713,21 @@ AutoCloseable {
     }
 
     public boolean hasRain(BlockPos pos) {
+        return this.getPrecipitation(pos) == Biome.Precipitation.RAIN;
+    }
+
+    public Biome.Precipitation getPrecipitation(BlockPos pos) {
         if (!this.isRaining()) {
-            return false;
+            return Biome.Precipitation.NONE;
         }
         if (!this.isSkyVisible(pos)) {
-            return false;
+            return Biome.Precipitation.NONE;
         }
         if (this.getTopPosition(Heightmap.Type.MOTION_BLOCKING, pos).getY() > pos.getY()) {
-            return false;
+            return Biome.Precipitation.NONE;
         }
         Biome lv = this.getBiome(pos).value();
-        return lv.getPrecipitation(pos, this.getSeaLevel()) == Biome.Precipitation.RAIN;
+        return lv.getPrecipitation(pos, this.getSeaLevel());
     }
 
     @Nullable

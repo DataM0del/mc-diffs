@@ -52,7 +52,7 @@ extends Screen {
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.renderPanoramaBackground(context, deltaTicks);
-        this.applyBlur();
+        this.applyBlur(context);
         this.renderDarkening(context);
     }
 }

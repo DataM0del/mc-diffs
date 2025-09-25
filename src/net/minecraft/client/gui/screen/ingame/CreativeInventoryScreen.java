@@ -20,6 +20,7 @@ import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryListener;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -30,11 +31,11 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.HotbarStorage;
 import net.minecraft.client.option.HotbarStorageEntry;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.search.SearchManager;
 import net.minecraft.client.search.SearchProvider;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
@@ -58,6 +59,7 @@ import net.minecraft.screen.slot.Slot;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
@@ -83,7 +85,6 @@ extends HandledScreen<CreativeScreenHandler> {
     private static final int SCROLLBAR_HEIGHT = 15;
     static final SimpleInventory INVENTORY = new SimpleInventory(45);
     private static final Text DELETE_ITEM_SLOT_TEXT = Text.translatable("inventory.binSlot");
-    private static final int WHITE = 0xFFFFFF;
     private static ItemGroup selectedTab = ItemGroups.getDefaultTab();
     private float scrollPosition;
     private boolean scrolling;
@@ -297,7 +298,7 @@ extends HandledScreen<CreativeScreenHandler> {
             this.searchBox.setMaxLength(50);
             this.searchBox.setDrawsBackground(false);
             this.searchBox.setVisible(false);
-            this.searchBox.setEditableColor(0xFFFFFF);
+            this.searchBox.setEditableColor(-1);
             this.addSelectableChild(this.searchBox);
             ItemGroup lv = selectedTab;
             selectedTab = ItemGroups.getDefaultTab();
@@ -429,7 +430,7 @@ extends HandledScreen<CreativeScreenHandler> {
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
         if (selectedTab.shouldRenderName()) {
-            context.drawText(this.textRenderer, selectedTab.getDisplayName(), 8, 6, 0x404040, false);
+            context.drawText(this.textRenderer, selectedTab.getDisplayName(), 8, 6, Colors.DARK_GRAY, false);
         }
     }
 
@@ -601,8 +602,9 @@ extends HandledScreen<CreativeScreenHandler> {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        this.statusEffectsDisplay.drawStatusEffects(context, mouseX, mouseY);
         super.render(context, mouseX, mouseY, deltaTicks);
-        this.statusEffectsDisplay.drawStatusEffects(context, mouseX, mouseY, deltaTicks);
+        this.statusEffectsDisplay.drawStatusEffectTooltip(context, mouseX, mouseY);
         for (ItemGroup lv : ItemGroups.getGroupsToDisplay()) {
             if (this.renderTabTooltipIfHovered(context, lv, mouseX, mouseY)) break;
         }
@@ -613,7 +615,7 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    public boolean shouldHideStatusEffectHud() {
+    public boolean showsStatusEffects() {
         return this.statusEffectsDisplay.shouldHideStatusEffectHud();
     }
 
@@ -653,18 +655,18 @@ extends HandledScreen<CreativeScreenHandler> {
             if (lv == selectedTab) continue;
             this.renderTabIcon(context, lv);
         }
-        context.drawTexture(RenderLayer::getGuiTextured, selectedTab.getTexture(), this.x, this.y, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, selectedTab.getTexture(), this.x, this.y, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         this.searchBox.render(context, mouseX, mouseY, deltaTicks);
         int k = this.x + 175;
         int l = this.y + 18;
         int m = l + 112;
         if (selectedTab.hasScrollbar()) {
             Identifier lv2 = this.hasScrollbar() ? SCROLLER_TEXTURE : SCROLLER_DISABLED_TEXTURE;
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv2, k, l + (int)((float)(m - l - 17) * this.scrollPosition), 12, 15);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv2, k, l + (int)((float)(m - l - 17) * this.scrollPosition), 12, 15);
         }
         this.renderTabIcon(context, selectedTab);
         if (selectedTab.getType() == ItemGroup.Type.INVENTORY) {
-            InventoryScreen.drawEntity(context, this.x + 73, this.y + 6, this.x + 105, this.y + 49, 20, 0.0625f, mouseX, mouseY, this.client.player);
+            InventoryScreen.drawEntity(context, this.x + 73, this.y + 6, this.x + 105, this.y + 49, 20, 0.0625f, mouseX, mouseY, (LivingEntity)this.client.player);
         }
     }
 
@@ -707,14 +709,10 @@ extends HandledScreen<CreativeScreenHandler> {
         int j = this.x + this.getTabX(group);
         int k = this.y - (bl2 ? 28 : -(this.backgroundHeight - 4));
         Identifier[] lvs = bl2 ? (bl ? TAB_TOP_SELECTED_TEXTURES : TAB_TOP_UNSELECTED_TEXTURES) : (bl ? TAB_BOTTOM_SELECTED_TEXTURES : TAB_BOTTOM_UNSELECTED_TEXTURES);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lvs[MathHelper.clamp(i, 0, lvs.length)], j, k, 26, 32);
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, 100.0f);
-        int n = bl2 ? 1 : -1;
-        ItemStack lv = group.getIcon();
-        context.drawItem(lv, j += 5, k += 8 + n);
-        context.drawStackOverlay(this.textRenderer, lv, j, k);
-        context.getMatrices().pop();
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lvs[MathHelper.clamp(i, 0, lvs.length)], j, k, 26, 32);
+        int l = j + 13 - 8;
+        int m = k + 16 - 8 + (bl2 ? 1 : -1);
+        context.drawItem(group.getIcon(), l, m);
     }
 
     public boolean isInventoryTabSelected() {
@@ -740,7 +738,7 @@ extends HandledScreen<CreativeScreenHandler> {
             Text lv7 = client.options.loadToolbarActivatorKey.getBoundKeyLocalizedText();
             MutableText lv8 = Text.translatable("inventory.hotbarSaved", lv7, lv6);
             client.inGameHud.setOverlayMessage(lv8, false);
-            client.getNarratorManager().narrate(lv8);
+            client.getNarratorManager().narrateSystemImmediately(lv8);
             lv3.save();
         }
     }

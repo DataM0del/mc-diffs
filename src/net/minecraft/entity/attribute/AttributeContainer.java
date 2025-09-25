@@ -6,7 +6,9 @@ package net.minecraft.entity.attribute;
 import com.google.common.collect.Multimap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -14,8 +16,6 @@ import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -24,10 +24,10 @@ public class AttributeContainer {
     private final Map<RegistryEntry<EntityAttribute>, EntityAttributeInstance> custom = new Object2ObjectOpenHashMap<RegistryEntry<EntityAttribute>, EntityAttributeInstance>();
     private final Set<EntityAttributeInstance> tracked = new ObjectOpenHashSet<EntityAttributeInstance>();
     private final Set<EntityAttributeInstance> pendingUpdate = new ObjectOpenHashSet<EntityAttributeInstance>();
-    private final DefaultAttributeContainer fallback;
+    private final DefaultAttributeContainer defaultAttributes;
 
     public AttributeContainer(DefaultAttributeContainer defaultAttributes) {
-        this.fallback = defaultAttributes;
+        this.defaultAttributes = defaultAttributes;
     }
 
     private void updateTrackedStatus(EntityAttributeInstance instance) {
@@ -51,31 +51,31 @@ public class AttributeContainer {
 
     @Nullable
     public EntityAttributeInstance getCustomInstance(RegistryEntry<EntityAttribute> attribute2) {
-        return this.custom.computeIfAbsent(attribute2, attribute -> this.fallback.createOverride(this::updateTrackedStatus, (RegistryEntry<EntityAttribute>)attribute));
+        return this.custom.computeIfAbsent(attribute2, attribute -> this.defaultAttributes.createOverride(this::updateTrackedStatus, (RegistryEntry<EntityAttribute>)attribute));
     }
 
     public boolean hasAttribute(RegistryEntry<EntityAttribute> attribute) {
-        return this.custom.get(attribute) != null || this.fallback.has(attribute);
+        return this.custom.get(attribute) != null || this.defaultAttributes.has(attribute);
     }
 
     public boolean hasModifierForAttribute(RegistryEntry<EntityAttribute> attribute, Identifier id) {
         EntityAttributeInstance lv = this.custom.get(attribute);
-        return lv != null ? lv.getModifier(id) != null : this.fallback.hasModifier(attribute, id);
+        return lv != null ? lv.getModifier(id) != null : this.defaultAttributes.hasModifier(attribute, id);
     }
 
     public double getValue(RegistryEntry<EntityAttribute> attribute) {
         EntityAttributeInstance lv = this.custom.get(attribute);
-        return lv != null ? lv.getValue() : this.fallback.getValue(attribute);
+        return lv != null ? lv.getValue() : this.defaultAttributes.getValue(attribute);
     }
 
     public double getBaseValue(RegistryEntry<EntityAttribute> attribute) {
         EntityAttributeInstance lv = this.custom.get(attribute);
-        return lv != null ? lv.getBaseValue() : this.fallback.getBaseValue(attribute);
+        return lv != null ? lv.getBaseValue() : this.defaultAttributes.getBaseValue(attribute);
     }
 
     public double getModifierValue(RegistryEntry<EntityAttribute> attribute, Identifier id) {
         EntityAttributeInstance lv = this.custom.get(attribute);
-        return lv != null ? lv.getModifier(id).value() : this.fallback.getModifierValue(attribute, id);
+        return lv != null ? lv.getModifier(id).value() : this.defaultAttributes.getModifierValue(attribute, id);
     }
 
     public void addTemporaryModifiers(Multimap<RegistryEntry<EntityAttribute>, EntityAttributeModifier> modifiersMap) {
@@ -125,28 +125,29 @@ public class AttributeContainer {
     }
 
     public boolean resetToBaseValue(RegistryEntry<EntityAttribute> attribute) {
-        if (!this.fallback.has(attribute)) {
+        if (!this.defaultAttributes.has(attribute)) {
             return false;
         }
         EntityAttributeInstance lv = this.custom.get(attribute);
         if (lv != null) {
-            lv.setBaseValue(this.fallback.getBaseValue(attribute));
+            lv.setBaseValue(this.defaultAttributes.getBaseValue(attribute));
         }
         return true;
     }
 
-    public NbtList toNbt() {
-        NbtList lv = new NbtList();
-        for (EntityAttributeInstance lv2 : this.custom.values()) {
-            lv.add(lv2.toNbt());
+    public List<EntityAttributeInstance.Packed> pack() {
+        ArrayList<EntityAttributeInstance.Packed> list = new ArrayList<EntityAttributeInstance.Packed>(this.custom.values().size());
+        for (EntityAttributeInstance lv : this.custom.values()) {
+            list.add(lv.pack());
         }
-        return lv;
+        return list;
     }
 
-    public void readNbt(NbtList nbt) {
-        for (int i = 0; i < nbt.size(); ++i) {
-            NbtCompound lv = nbt.getCompoundOrEmpty(i);
-            lv.get("id", EntityAttributeInstance.ENTRY_CODEC).map(this::getCustomInstance).ifPresent(instance -> instance.readNbt(lv));
+    public void unpack(List<EntityAttributeInstance.Packed> packedList) {
+        for (EntityAttributeInstance.Packed lv : packedList) {
+            EntityAttributeInstance lv2 = this.getCustomInstance(lv.attribute());
+            if (lv2 == null) continue;
+            lv2.unpack(lv);
         }
     }
 }

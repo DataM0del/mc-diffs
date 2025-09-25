@@ -87,7 +87,7 @@ extends AbstractCriterion<Conditions> {
         @Override
         public void validate(LootContextPredicateValidator validator) {
             AbstractCriterion.Conditions.super.validate(validator);
-            validator.validateEntityPredicates(this.victims, ".victims");
+            validator.validateEntityPredicates(this.victims, "victims");
         }
     }
 }

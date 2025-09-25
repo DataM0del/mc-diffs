@@ -8,6 +8,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.mob.EndermiteEntity;
@@ -49,16 +50,9 @@ extends ThrownItemEntity {
     }
 
     @Override
-    protected void setOwner(@Nullable UUID ownerUuid) {
+    protected void setOwner(@Nullable LazyEntityReference<Entity> owner) {
         this.removeFromOwner();
-        super.setOwner(ownerUuid);
-        this.addToOwner();
-    }
-
-    @Override
-    public void setOwner(@Nullable Entity entity) {
-        this.removeFromOwner();
-        super.setOwner(entity);
+        super.setOwner(owner);
         this.addToOwner();
     }
 
@@ -80,19 +74,24 @@ extends ThrownItemEntity {
 
     @Override
     @Nullable
-    protected Entity getEntity(UUID uuid) {
-        World world = this.getWorld();
-        if (!(world instanceof ServerWorld)) {
-            return null;
+    public Entity getOwner() {
+        World world;
+        if (this.owner == null || !((world = this.getWorld()) instanceof ServerWorld)) {
+            return super.getOwner();
         }
         ServerWorld lv = (ServerWorld)world;
-        Entity lv2 = super.getEntity(uuid);
-        if (lv2 != null) {
-            return lv2;
+        return this.owner.resolve(uuid -> EnderPearlEntity.resolveOwner(lv, uuid), Entity.class);
+    }
+
+    @Nullable
+    private static Entity resolveOwner(ServerWorld world, UUID uuid) {
+        Entity lv = world.getEntity(uuid);
+        if (lv != null) {
+            return lv;
         }
-        for (ServerWorld lv3 : lv.getServer().getWorlds()) {
-            if (lv3 == lv || (lv2 = lv3.getEntity(uuid)) == null) continue;
-            return lv2;
+        for (ServerWorld lv2 : world.getServer().getWorlds()) {
+            if (lv2 == world || (lv = lv2.getEntity(uuid)) == null) continue;
+            return lv;
         }
         return null;
     }
@@ -140,7 +139,7 @@ extends ThrownItemEntity {
                 if ((lv6 = lv4.teleportTo(new TeleportTarget(lv, lv3, Vec3d.ZERO, 0.0f, 0.0f, PositionFlag.combine(PositionFlag.ROT, PositionFlag.DELTA), TeleportTarget.NO_OP))) != null) {
                     lv6.onLanding();
                     lv6.clearCurrentExplosion();
-                    lv6.damage(lv4.getServerWorld(), this.getDamageSources().enderPearl(), 5.0f);
+                    lv6.damage(lv4.getWorld(), this.getDamageSources().enderPearl(), 5.0f);
                 }
                 this.playTeleportSound(lv, lv3);
             }
@@ -175,7 +174,7 @@ extends ThrownItemEntity {
         lv = this.getOwner();
         if (!(lv instanceof ServerPlayerEntity)) ** GOTO lbl-1000
         lv2 = (ServerPlayerEntity)lv;
-        if (!lv.isAlive() && lv2.getServerWorld().getGameRules().getBoolean(GameRules.ENDER_PEARLS_VANISH_ON_DEATH)) {
+        if (!lv.isAlive() && lv2.getWorld().getGameRules().getBoolean(GameRules.ENDER_PEARLS_VANISH_ON_DEATH)) {
             this.discard();
         } else lbl-1000:
         // 2 sources

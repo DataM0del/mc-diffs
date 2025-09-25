@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.block.entity;
 
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.ShulkerBoxBlock;
@@ -26,6 +27,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class ShulkerBoxBlockEntityRenderer
@@ -51,6 +53,13 @@ implements BlockEntityRenderer<ShulkerBoxBlockEntity> {
 
     public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Direction facing, float openness, SpriteIdentifier textureId) {
         matrices.push();
+        this.setTransforms(matrices, facing, openness);
+        VertexConsumer lv = textureId.getVertexConsumer(vertexConsumers, this.model::getLayer);
+        this.model.render(matrices, lv, light, overlay);
+        matrices.pop();
+    }
+
+    private void setTransforms(MatrixStack matrices, Direction facing, float openness) {
         matrices.translate(0.5f, 0.5f, 0.5f);
         float g = 0.9995f;
         matrices.scale(0.9995f, 0.9995f, 0.9995f);
@@ -58,9 +67,12 @@ implements BlockEntityRenderer<ShulkerBoxBlockEntity> {
         matrices.scale(1.0f, -1.0f, -1.0f);
         matrices.translate(0.0f, -1.0f, 0.0f);
         this.model.animateLid(openness);
-        VertexConsumer lv = textureId.getVertexConsumer(vertexConsumers, this.model::getLayer);
-        this.model.render(matrices, lv, light, overlay);
-        matrices.pop();
+    }
+
+    public void collectVertices(Direction facing, float openness, Set<Vector3f> vertices) {
+        MatrixStack lv = new MatrixStack();
+        this.setTransforms(lv, facing, openness);
+        this.model.getRootPart().collectVertices(lv, vertices);
     }
 
     @Environment(value=EnvType.CLIENT)

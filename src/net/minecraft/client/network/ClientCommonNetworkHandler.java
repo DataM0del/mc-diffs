@@ -31,6 +31,10 @@ import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.DisconnectedScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.dialog.DialogNetworkAccess;
+import net.minecraft.client.gui.screen.dialog.DialogScreen;
+import net.minecraft.client.gui.screen.dialog.DialogScreens;
+import net.minecraft.client.gui.screen.dialog.WaitingForResponseScreen;
 import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.network.ClientConnectionState;
@@ -38,9 +42,9 @@ import net.minecraft.client.network.CookieStorage;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;
-import net.minecraft.client.realms.gui.screen.DisconnectedRealmsScreen;
 import net.minecraft.client.resource.server.ServerResourcePackLoader;
 import net.minecraft.client.session.telemetry.WorldSession;
+import net.minecraft.dialog.type.Dialog;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.NetworkThreadUtils;
@@ -54,6 +58,7 @@ import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
 import net.minecraft.network.packet.c2s.common.CookieResponseC2SPacket;
 import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
 import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
+import net.minecraft.network.packet.s2c.common.ClearDialogS2CPacket;
 import net.minecraft.network.packet.s2c.common.CommonPingS2CPacket;
 import net.minecraft.network.packet.s2c.common.CookieRequestS2CPacket;
 import net.minecraft.network.packet.s2c.common.CustomPayloadS2CPacket;
@@ -64,7 +69,9 @@ import net.minecraft.network.packet.s2c.common.ResourcePackRemoveS2CPacket;
 import net.minecraft.network.packet.s2c.common.ResourcePackSendS2CPacket;
 import net.minecraft.network.packet.s2c.common.ServerLinksS2CPacket;
 import net.minecraft.network.packet.s2c.common.ServerTransferS2CPacket;
+import net.minecraft.network.packet.s2c.common.ShowDialogS2CPacket;
 import net.minecraft.network.packet.s2c.common.StoreCookieS2CPacket;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.ServerLinks;
 import net.minecraft.text.Text;
@@ -95,7 +102,7 @@ implements ClientCommonPacketListener {
     private final List<QueuedPacket> queuedPackets = new ArrayList<QueuedPacket>();
     protected final Map<Identifier, byte[]> serverCookies;
     protected Map<String, String> customReportDetails;
-    protected ServerLinks serverLinks;
+    private ServerLinks serverLinks;
 
     protected ClientCommonNetworkHandler(MinecraftClient client, ClientConnection connection, ClientConnectionState connectionState) {
         this.client = client;
@@ -107,6 +114,10 @@ implements ClientCommonPacketListener {
         this.serverCookies = connectionState.serverCookies();
         this.customReportDetails = connectionState.customReportDetails();
         this.serverLinks = connectionState.serverLinks();
+    }
+
+    public ServerLinks getServerLinks() {
+        return this.serverLinks;
     }
 
     @Override
@@ -256,6 +267,81 @@ implements ClientCommonPacketListener {
     }
 
     @Override
+    public void onShowDialog(ShowDialogS2CPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        this.showDialog(packet.dialog(), this.client.currentScreen);
+    }
+
+    protected abstract DialogNetworkAccess createDialogNetworkAccess();
+
+    public void showDialog(RegistryEntry<Dialog> dialog, @Nullable Screen previousScreen) {
+        this.showDialog(dialog, this.createDialogNetworkAccess(), previousScreen);
+    }
+
+    protected void showDialog(RegistryEntry<Dialog> dialog, DialogNetworkAccess networkAccess, @Nullable Screen previousScreen) {
+        Screen lv6;
+        if (previousScreen instanceof DialogScreen.WarningScreen) {
+            Screen screen;
+            DialogScreen<Dialog> lv3;
+            DialogScreen.WarningScreen lv = (DialogScreen.WarningScreen)previousScreen;
+            Screen lv2 = lv.getDialogScreen();
+            if (lv2 instanceof DialogScreen) {
+                lv3 = (DialogScreen<Dialog>)lv2;
+                screen = lv3.getParentScreen();
+            } else {
+                screen = lv2;
+            }
+            Screen lv4 = screen;
+            lv3 = DialogScreens.create(dialog.value(), lv4, networkAccess);
+            if (lv3 != null) {
+                lv.setDialogScreen(lv3);
+            } else {
+                LOGGER.warn("Failed to show dialog for data {}", (Object)dialog);
+            }
+            return;
+        }
+        if (previousScreen instanceof DialogScreen) {
+            DialogScreen lv5 = (DialogScreen)previousScreen;
+            lv6 = lv5.getParentScreen();
+        } else if (previousScreen instanceof WaitingForResponseScreen) {
+            WaitingForResponseScreen lv7 = (WaitingForResponseScreen)previousScreen;
+            lv6 = lv7.getParentScreen();
+        } else {
+            lv6 = previousScreen;
+        }
+        DialogScreen<Dialog> lv2 = DialogScreens.create(dialog.value(), lv6, networkAccess);
+        if (lv2 != null) {
+            this.client.setScreen(lv2);
+        } else {
+            LOGGER.warn("Failed to show dialog for data {}", (Object)dialog);
+        }
+    }
+
+    @Override
+    public void onClearDialog(ClearDialogS2CPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        this.clearDialog();
+    }
+
+    public void clearDialog() {
+        Screen screen = this.client.currentScreen;
+        if (screen instanceof DialogScreen.WarningScreen) {
+            DialogScreen.WarningScreen lv = (DialogScreen.WarningScreen)screen;
+            Screen lv2 = lv.getDialogScreen();
+            if (lv2 instanceof DialogScreen) {
+                DialogScreen lv3 = (DialogScreen)lv2;
+                lv.setDialogScreen(lv3.getParentScreen());
+            }
+        } else {
+            screen = this.client.currentScreen;
+            if (screen instanceof DialogScreen) {
+                DialogScreen lv4 = (DialogScreen)screen;
+                this.client.setScreen(lv4.getParentScreen());
+            }
+        }
+    }
+
+    @Override
     public void onServerTransfer(ServerTransferS2CPacket packet) {
         this.transferring = true;
         NetworkThreadUtils.forceMainThread(packet, this, this.client);
@@ -313,7 +399,7 @@ implements ClientCommonPacketListener {
     protected Screen createDisconnectedScreen(DisconnectionInfo info) {
         Screen lv = Objects.requireNonNullElseGet(this.postDisconnectScreen, () -> new MultiplayerScreen(new TitleScreen()));
         if (this.serverInfo != null && this.serverInfo.isRealm()) {
-            return new DisconnectedRealmsScreen(lv, LOST_CONNECTION_TEXT, info.reason());
+            return new DisconnectedScreen(lv, LOST_CONNECTION_TEXT, info, ScreenTexts.BACK);
         }
         return new DisconnectedScreen(lv, LOST_CONNECTION_TEXT, info);
     }

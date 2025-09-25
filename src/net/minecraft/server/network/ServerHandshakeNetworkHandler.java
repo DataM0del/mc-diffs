@@ -65,8 +65,8 @@ implements ServerHandshakePacketListener {
 
     private void login(HandshakeC2SPacket packet, boolean transfer) {
         this.connection.transitionOutbound(LoginStates.S2C);
-        if (packet.protocolVersion() != SharedConstants.getGameVersion().getProtocolVersion()) {
-            MutableText lv = packet.protocolVersion() < 754 ? Text.translatable("multiplayer.disconnect.outdated_client", SharedConstants.getGameVersion().getName()) : Text.translatable("multiplayer.disconnect.incompatible", SharedConstants.getGameVersion().getName());
+        if (packet.protocolVersion() != SharedConstants.getGameVersion().protocolVersion()) {
+            MutableText lv = packet.protocolVersion() < 754 ? Text.translatable("multiplayer.disconnect.outdated_client", SharedConstants.getGameVersion().name()) : Text.translatable("multiplayer.disconnect.incompatible", SharedConstants.getGameVersion().name());
             this.connection.send(new LoginDisconnectS2CPacket(lv));
             this.connection.disconnect(lv);
         } else {

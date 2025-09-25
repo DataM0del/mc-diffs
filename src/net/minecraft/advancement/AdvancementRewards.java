@@ -22,6 +22,7 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.function.CommandFunction;
 import net.minecraft.server.function.LazyContainer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
@@ -32,19 +33,21 @@ public record AdvancementRewards(int experience, List<RegistryKey<LootTable>> lo
 
     public void apply(ServerPlayerEntity player) {
         player.addExperience(this.experience);
-        LootWorldContext lv = new LootWorldContext.Builder(player.getServerWorld()).add(LootContextParameters.THIS_ENTITY, player).add(LootContextParameters.ORIGIN, player.getPos()).build(LootContextTypes.ADVANCEMENT_REWARD);
+        ServerWorld lv = player.getWorld();
+        MinecraftServer minecraftServer = lv.getServer();
+        LootWorldContext lv2 = new LootWorldContext.Builder(lv).add(LootContextParameters.THIS_ENTITY, player).add(LootContextParameters.ORIGIN, player.getPos()).build(LootContextTypes.ADVANCEMENT_REWARD);
         boolean bl = false;
-        for (RegistryKey<LootTable> lv2 : this.loot) {
-            for (ItemStack lv3 : player.server.getReloadableRegistries().getLootTable(lv2).generateLoot(lv)) {
-                if (player.giveItemStack(lv3)) {
-                    player.getWorld().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.2f, ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
+        for (RegistryKey<LootTable> lv3 : this.loot) {
+            for (ItemStack lv4 : minecraftServer.getReloadableRegistries().getLootTable(lv3).generateLoot(lv2)) {
+                if (player.giveItemStack(lv4)) {
+                    lv.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.2f, ((player.getRandom().nextFloat() - player.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
                     bl = true;
                     continue;
                 }
-                ItemEntity lv4 = player.dropItem(lv3, false);
-                if (lv4 == null) continue;
-                lv4.resetPickupDelay();
-                lv4.setOwner(player.getUuid());
+                ItemEntity lv5 = player.dropItem(lv4, false);
+                if (lv5 == null) continue;
+                lv5.resetPickupDelay();
+                lv5.setOwner(player.getUuid());
             }
         }
         if (bl) {
@@ -53,7 +56,6 @@ public record AdvancementRewards(int experience, List<RegistryKey<LootTable>> lo
         if (!this.recipes.isEmpty()) {
             player.unlockRecipes(this.recipes);
         }
-        MinecraftServer minecraftServer = player.server;
         this.function.flatMap(function -> function.get(minecraftServer.getCommandFunctionManager())).ifPresent(function -> minecraftServer.getCommandFunctionManager().execute((CommandFunction<ServerCommandSource>)function, player.getCommandSource().withSilent().withLevel(2)));
     }
 

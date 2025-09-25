@@ -12,7 +12,7 @@ import net.minecraft.text.Text;
 
 public class SetIdleTimeoutCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("setidletimeout").requires(source -> source.hasPermissionLevel(3))).then(CommandManager.argument("minutes", IntegerArgumentType.integer(0)).executes(context -> SetIdleTimeoutCommand.execute((ServerCommandSource)context.getSource(), IntegerArgumentType.getInteger(context, "minutes")))));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("setidletimeout").requires(CommandManager.requirePermissionLevel(3))).then(CommandManager.argument("minutes", IntegerArgumentType.integer(0)).executes(context -> SetIdleTimeoutCommand.execute((ServerCommandSource)context.getSource(), IntegerArgumentType.getInteger(context, "minutes")))));
     }
 
     private static int execute(ServerCommandSource source, int minutes) {

@@ -43,7 +43,6 @@ import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -52,6 +51,8 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -118,17 +119,17 @@ extends AnimalEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("home_pos", BlockPos.CODEC, this.homePos);
-        nbt.putBoolean("has_egg", this.hasEgg());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("home_pos", BlockPos.CODEC, this.homePos);
+        view.putBoolean("has_egg", this.hasEgg());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setHomePos(nbt.get("home_pos", BlockPos.CODEC).orElse(this.getBlockPos()));
-        super.readCustomDataFromNbt(nbt);
-        this.setHasEgg(nbt.getBoolean("has_egg", false));
+    protected void readCustomData(ReadView view) {
+        this.setHomePos(view.read("home_pos", BlockPos.CODEC).orElse(this.getBlockPos()));
+        super.readCustomData(view);
+        this.setHasEgg(view.getBoolean("has_egg", false));
     }
 
     @Override

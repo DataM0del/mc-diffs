@@ -11,16 +11,14 @@ import java.util.stream.IntStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.AbstractSignBlock;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.WoodType;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.block.entity.AbstractSignBlockEntityRenderer;
 import net.minecraft.client.util.SelectionManager;
 import net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket;
@@ -61,7 +59,7 @@ extends Screen {
     @Override
     protected void init() {
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> this.finishEditing()).dimensions(this.width / 2 - 100, this.height / 4 + 144, 200, 20).build());
-        this.selectionManager = new SelectionManager(() -> this.messages[this.currentRow], this::setCurrentRowMessage, SelectionManager.makeClipboardGetter(this.client), SelectionManager.makeClipboardSetter(this.client), string -> this.client.textRenderer.getWidth((String)string) <= this.blockEntity.getMaxTextWidth());
+        this.selectionManager = new SelectionManager(() -> this.messages[this.currentRow], this::setCurrentRowMessage, SelectionManager.makeClipboardGetter(this.client), SelectionManager.makeClipboardSetter(this.client), textLine -> this.client.textRenderer.getWidth((String)textLine) <= this.blockEntity.getMaxTextWidth());
     }
 
     @Override
@@ -103,12 +101,8 @@ extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.draw();
-        DiffuseLighting.disableGuiDepthLighting();
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 40, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 40, Colors.WHITE);
         this.renderSign(context);
-        context.draw();
-        DiffuseLighting.enableGuiDepthLighting();
     }
 
     @Override
@@ -138,18 +132,16 @@ extends Screen {
 
     protected abstract Vector3f getTextScale();
 
-    protected void translateForRender(DrawContext context, BlockState state) {
-        context.getMatrices().translate((float)this.width / 2.0f, 90.0f, 50.0f);
-    }
+    protected abstract float getYOffset();
 
     private void renderSign(DrawContext context) {
-        context.getMatrices().push();
-        this.translateForRender(context, this.blockEntity.getCachedState());
-        context.getMatrices().push();
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate((float)this.width / 2.0f, this.getYOffset());
+        context.getMatrices().pushMatrix();
         this.renderSignBackground(context);
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
         this.renderSignText(context);
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
     }
 
     private void renderSignText(DrawContext context) {
@@ -158,9 +150,8 @@ extends Screen {
         int o;
         String string;
         int n;
-        context.getMatrices().translate(0.0f, 0.0f, 4.0f);
         Vector3f vector3f = this.getTextScale();
-        context.getMatrices().scale(vector3f.x(), vector3f.y(), vector3f.z());
+        context.getMatrices().scale(vector3f.x(), vector3f.y());
         int i = this.text.isGlowing() ? this.text.getColor().getSignColor() : AbstractSignBlockEntityRenderer.getTextColor(this.text);
         boolean bl = this.ticksSinceOpened / 6 % 2 == 0;
         int j = this.selectionManager.getSelectionStart();
@@ -196,7 +187,7 @@ extends Screen {
             int t = this.textRenderer.getWidth(string.substring(0, r)) - this.textRenderer.getWidth(string) / 2;
             int u = Math.min(s, t);
             int v = Math.max(s, t);
-            context.fill(RenderLayer.getGuiTextHighlight(), u, m, v, m + this.blockEntity.getTextLineHeight(), Colors.BLUE);
+            context.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, u, m, v, m + this.blockEntity.getTextLineHeight(), -16776961);
         }
     }
 

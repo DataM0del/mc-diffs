@@ -13,10 +13,9 @@ import net.minecraft.client.gui.ScreenPos;
 import net.minecraft.client.gui.navigation.NavigationAxis;
 import net.minecraft.client.gui.navigation.NavigationDirection;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.MatrixUtil;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
+import org.joml.Matrix3x2f;
+import org.joml.Vector2f;
 
 @Environment(value=EnvType.CLIENT)
 public record ScreenRect(ScreenPos position, int width, int height) {
@@ -94,6 +93,14 @@ public record ScreenRect(ScreenPos position, int width, int height) {
         return new ScreenRect(i, j, k - i, l - j);
     }
 
+    public boolean intersects(ScreenRect other) {
+        return this.getLeft() < other.getRight() && this.getRight() > other.getLeft() && this.getTop() < other.getBottom() && this.getBottom() > other.getTop();
+    }
+
+    public boolean contains(ScreenRect other) {
+        return other.getLeft() >= this.getLeft() && other.getTop() >= this.getTop() && other.getRight() <= this.getRight() && other.getBottom() <= this.getBottom();
+    }
+
     public int getTop() {
         return this.position.y();
     }
@@ -114,13 +121,22 @@ public record ScreenRect(ScreenPos position, int width, int height) {
         return x >= this.getLeft() && x < this.getRight() && y >= this.getTop() && y < this.getBottom();
     }
 
-    public ScreenRect transform(Matrix4f positionMatrix) {
-        if (MatrixUtil.isIdentity(positionMatrix)) {
-            return this;
-        }
-        Vector3f vector3f = positionMatrix.transformPosition(this.getLeft(), this.getTop(), 0.0f, new Vector3f());
-        Vector3f vector3f2 = positionMatrix.transformPosition(this.getRight(), this.getBottom(), 0.0f, new Vector3f());
-        return new ScreenRect(MathHelper.floor(vector3f.x), MathHelper.floor(vector3f.y), MathHelper.floor(vector3f2.x - vector3f.x), MathHelper.floor(vector3f2.y - vector3f.y));
+    public ScreenRect transform(Matrix3x2f transformation) {
+        Vector2f vector2f = transformation.transformPosition(this.getLeft(), this.getTop(), new Vector2f());
+        Vector2f vector2f2 = transformation.transformPosition(this.getRight(), this.getBottom(), new Vector2f());
+        return new ScreenRect(MathHelper.floor(vector2f.x), MathHelper.floor(vector2f.y), MathHelper.floor(vector2f2.x - vector2f.x), MathHelper.floor(vector2f2.y - vector2f.y));
+    }
+
+    public ScreenRect transformEachVertex(Matrix3x2f transformation) {
+        Vector2f vector2f = transformation.transformPosition(this.getLeft(), this.getTop(), new Vector2f());
+        Vector2f vector2f2 = transformation.transformPosition(this.getRight(), this.getTop(), new Vector2f());
+        Vector2f vector2f3 = transformation.transformPosition(this.getLeft(), this.getBottom(), new Vector2f());
+        Vector2f vector2f4 = transformation.transformPosition(this.getRight(), this.getBottom(), new Vector2f());
+        float f = Math.min(Math.min(vector2f.x(), vector2f3.x()), Math.min(vector2f2.x(), vector2f4.x()));
+        float g = Math.max(Math.max(vector2f.x(), vector2f3.x()), Math.max(vector2f2.x(), vector2f4.x()));
+        float h = Math.min(Math.min(vector2f.y(), vector2f3.y()), Math.min(vector2f2.y(), vector2f4.y()));
+        float i = Math.max(Math.max(vector2f.y(), vector2f3.y()), Math.max(vector2f2.y(), vector2f4.y()));
+        return new ScreenRect(MathHelper.floor(f), MathHelper.floor(h), MathHelper.ceil(g - f), MathHelper.ceil(i - h));
     }
 }
 

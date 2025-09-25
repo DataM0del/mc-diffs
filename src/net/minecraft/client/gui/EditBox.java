@@ -9,6 +9,7 @@ package net.minecraft.client.gui;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Lists;
+import com.mojang.logging.LogUtils;
 import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
@@ -20,9 +21,11 @@ import net.minecraft.client.input.CursorMovement;
 import net.minecraft.text.Style;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.MathHelper;
+import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class EditBox {
+    private static final Logger field_61063 = LogUtils.getLogger();
     public static final int UNLIMITED_LENGTH = Integer.MAX_VALUE;
     private static final int CURSOR_WIDTH = 2;
     private final TextRenderer textRenderer;
@@ -32,6 +35,7 @@ public class EditBox {
     private int selectionEnd;
     private boolean selecting;
     private int maxLength = Integer.MAX_VALUE;
+    private int maxLines = Integer.MAX_VALUE;
     private final int width;
     private Consumer<String> changeListener = text -> {};
     private Runnable cursorChangeListener = () -> {};
@@ -39,7 +43,7 @@ public class EditBox {
     public EditBox(TextRenderer textRenderer, int width) {
         this.textRenderer = textRenderer;
         this.width = width;
-        this.setText("");
+        this.method_72235("");
     }
 
     public int getMaxLength() {
@@ -53,8 +57,19 @@ public class EditBox {
         this.maxLength = maxLength;
     }
 
+    public void setMaxLines(int maxLines) {
+        if (maxLines < 0) {
+            throw new IllegalArgumentException("Character limit cannot be negative");
+        }
+        this.maxLines = maxLines;
+    }
+
     public boolean hasMaxLength() {
         return this.maxLength != Integer.MAX_VALUE;
+    }
+
+    public boolean hasMaxLines() {
+        return this.maxLines != Integer.MAX_VALUE;
     }
 
     public void setChangeListener(Consumer<String> changeListener) {
@@ -65,8 +80,16 @@ public class EditBox {
         this.cursorChangeListener = cursorChangeListener;
     }
 
-    public void setText(String text) {
-        this.text = this.truncateForReplacement(text);
+    public void method_72235(String string) {
+        this.setText(string, false);
+    }
+
+    public void setText(String text, boolean bl) {
+        String string2 = this.truncateForReplacement(text);
+        if (!bl && this.exceedsMaxLines(string2)) {
+            return;
+        }
+        this.text = string2;
         this.selectionEnd = this.cursor = this.text.length();
         this.onChange();
     }
@@ -81,7 +104,11 @@ public class EditBox {
         }
         String string2 = this.truncate(StringHelper.stripInvalidChars(string, true));
         Substring lv = this.getSelection();
-        this.text = new StringBuilder(this.text).replace(lv.beginIndex, lv.endIndex, string2).toString();
+        String string3 = new StringBuilder(this.text).replace(lv.beginIndex, lv.endIndex, string2).toString();
+        if (this.exceedsMaxLines(string3)) {
+            return;
+        }
+        this.text = string3;
         this.selectionEnd = this.cursor = lv.beginIndex + string2.length();
         this.onChange();
     }
@@ -284,7 +311,8 @@ public class EditBox {
     private Substring getOffsetLine(int offsetFromCurrent) {
         int j = this.getCurrentLineIndex();
         if (j < 0) {
-            throw new IllegalStateException("Cursor is not within text (cursor = " + this.cursor + ", length = " + this.text.length() + ")");
+            field_61063.error("Cursor is not within text (cursor = {}, length = {})", (Object)this.cursor, (Object)this.text.length());
+            return this.lines.getLast();
         }
         return this.lines.get(MathHelper.clamp(j + offsetFromCurrent, 0, this.lines.size() - 1));
     }
@@ -350,11 +378,16 @@ public class EditBox {
     }
 
     private String truncate(String value) {
+        String string2 = value;
         if (this.hasMaxLength()) {
             int i = this.maxLength - this.text.length();
-            return StringHelper.truncate(value, i, false);
+            string2 = StringHelper.truncate(value, i, false);
         }
-        return value;
+        return string2;
+    }
+
+    private boolean exceedsMaxLines(String text) {
+        return this.hasMaxLines() && this.textRenderer.getTextHandler().wrapLines(text, this.width, Style.EMPTY).size() + (StringHelper.endsWithLineBreak(text) ? 1 : 0) > this.maxLines;
     }
 
     @Environment(value=EnvType.CLIENT)

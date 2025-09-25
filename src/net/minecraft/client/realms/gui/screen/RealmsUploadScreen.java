@@ -12,6 +12,7 @@ import com.google.common.util.concurrent.RateLimiter;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
@@ -24,6 +25,8 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.realms.SizeUnit;
+import net.minecraft.client.realms.dto.RealmsSettingDto;
+import net.minecraft.client.realms.dto.RealmsSlot;
 import net.minecraft.client.realms.dto.RealmsWorldOptions;
 import net.minecraft.client.realms.exception.RealmsUploadException;
 import net.minecraft.client.realms.gui.screen.RealmsConfigureWorldScreen;
@@ -208,7 +211,7 @@ implements UploadProgressTracker {
         this.uploadProgress.tick();
         if (this.narrationRateLimiter.tryAcquire(1)) {
             Text lv = this.getNarration();
-            this.client.getNarratorManager().narrate(lv);
+            this.client.getNarratorManager().narrateSystemImmediately(lv);
         }
     }
 
@@ -227,12 +230,13 @@ implements UploadProgressTracker {
 
     private void upload() {
         RealmsWorldOptions lv;
+        RealmsSlot lv2;
         Path path = this.client.runDirectory.toPath().resolve("saves").resolve(this.selectedLevel.getName());
-        RealmsUploader lv2 = new RealmsUploader(path, lv = RealmsWorldOptions.create(this.selectedLevel.getLevelInfo(), true, this.selectedLevel.getVersionInfo().getVersionName()), this.client.getSession(), this.worldId, this.slotId, this);
-        if (!this.uploader.compareAndSet(null, lv2)) {
+        RealmsUploader lv3 = new RealmsUploader(path, lv2 = new RealmsSlot(this.slotId, lv = RealmsWorldOptions.create(this.selectedLevel.getLevelInfo(), true, this.selectedLevel.getVersionInfo().getVersionName()), List.of(RealmsSettingDto.ofHardcore(this.selectedLevel.getLevelInfo().isHardcore()))), this.client.getSession(), this.worldId, this);
+        if (!this.uploader.compareAndSet(null, lv3)) {
             throw new IllegalStateException("Tried to start uploading but was already uploading");
         }
-        lv2.upload().handleAsync((v, throwable) -> {
+        lv3.upload().handleAsync((v, throwable) -> {
             if (throwable != null) {
                 if (throwable instanceof CompletionException) {
                     CompletionException completionException = (CompletionException)throwable;

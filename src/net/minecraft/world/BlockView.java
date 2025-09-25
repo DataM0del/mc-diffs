@@ -164,22 +164,27 @@ extends HeightLimitView {
         return missFactory.apply(context);
     }
 
-    public static void collectCollisionsBetween(Vec3d from, Vec3d to, Box box, CollisionVisitor visitor) {
+    public static boolean collectCollisionsBetween(Vec3d from, Vec3d to, Box box, CollisionVisitor visitor) {
         Vec3d lv = to.subtract(from);
         if (lv.lengthSquared() < (double)MathHelper.square(0.99999f)) {
             for (BlockPos lv2 : BlockPos.iterate(box)) {
-                visitor.visit(lv2, 0);
+                if (visitor.visit(lv2, 0)) continue;
+                return false;
             }
-            return;
+            return true;
         }
         LongOpenHashSet longSet = new LongOpenHashSet();
         Vec3d lv3 = box.getMinPos();
         Vec3d lv4 = lv3.subtract(lv);
         int i = BlockView.collectCollisionsBetween(longSet, lv4, lv3, box, visitor);
-        for (BlockPos lv5 : BlockPos.iterate(box)) {
-            if (longSet.contains(lv5.asLong())) continue;
-            visitor.visit(lv5, i + 1);
+        if (i < 0) {
+            return false;
         }
+        for (BlockPos lv5 : BlockPos.iterate(box)) {
+            if (longSet.contains(lv5.asLong()) || visitor.visit(lv5, i + 1)) continue;
+            return false;
+        }
+        return true;
     }
 
     private static int collectCollisionsBetween(LongSet visited, Vec3d oldPos, Vec3d newPos, Box boundingBox, CollisionVisitor visitor) {
@@ -227,8 +232,8 @@ extends HeightLimitView {
             for (int w = i; w <= t; ++w) {
                 for (int x = j; x <= u; ++x) {
                     for (int y = k; y <= v; ++y) {
-                        if (!visited.add(BlockPos.asLong(w, x, y))) continue;
-                        visitor.visit(lv2.set(w, x, y), p);
+                        if (!visited.add(BlockPos.asLong(w, x, y)) || visitor.visit(lv2.set(w, x, y), p)) continue;
+                        return -1;
                     }
                 }
             }
@@ -238,7 +243,7 @@ extends HeightLimitView {
 
     @FunctionalInterface
     public static interface CollisionVisitor {
-        public void visit(BlockPos var1, int var2);
+        public boolean visit(BlockPos var1, int var2);
     }
 }
 

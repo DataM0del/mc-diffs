@@ -11,13 +11,14 @@ import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.EditBox;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.ScrollableTextFieldWidget;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
@@ -36,11 +37,17 @@ extends ScrollableTextFieldWidget {
     private final TextRenderer textRenderer;
     private final Text placeholder;
     private final EditBox editBox;
+    private final int textColor;
+    private final boolean textShadow;
+    private final int cursorColor;
     private long lastSwitchFocusTime = Util.getMeasuringTimeMs();
 
-    public EditBoxWidget(TextRenderer textRenderer, int x, int y, int width, int height, Text placeholder, Text message) {
-        super(x, y, width, height, message);
+    EditBoxWidget(TextRenderer textRenderer, int x, int y, int width, int height, Text placeholder, Text message, int textColor, boolean textShadow, int cursorColor, boolean hasBackground, boolean hasOverlay) {
+        super(x, y, width, height, message, hasBackground, hasOverlay);
         this.textRenderer = textRenderer;
+        this.textShadow = textShadow;
+        this.textColor = textColor;
+        this.cursorColor = cursorColor;
         this.placeholder = placeholder;
         this.editBox = new EditBox(textRenderer, width - this.getPadding());
         this.editBox.setCursorChangeListener(this::onCursorChange);
@@ -50,12 +57,20 @@ extends ScrollableTextFieldWidget {
         this.editBox.setMaxLength(maxLength);
     }
 
+    public void setMaxLines(int maxLines) {
+        this.editBox.setMaxLines(maxLines);
+    }
+
     public void setChangeListener(Consumer<String> changeListener) {
         this.editBox.setChangeListener(changeListener);
     }
 
     public void setText(String text) {
-        this.editBox.setText(text);
+        this.method_72234(text, false);
+    }
+
+    public void method_72234(String string, boolean bl) {
+        this.editBox.setText(string, bl);
     }
 
     public String getText() {
@@ -109,26 +124,31 @@ extends ScrollableTextFieldWidget {
         int n = this.getTextY();
         for (EditBox.Substring lv : this.editBox.getLines()) {
             boolean bl3 = this.isVisible(n, n + this.textRenderer.fontHeight);
-            if (bl && bl2 && k >= lv.beginIndex() && k <= lv.endIndex()) {
+            int o = this.getTextX();
+            if (bl && bl2 && k >= lv.beginIndex() && k < lv.endIndex()) {
                 if (bl3) {
-                    l = context.drawTextWithShadow(this.textRenderer, string.substring(lv.beginIndex(), k), this.getTextX(), n, -2039584) - 1;
-                    context.fill(l, n - 1, l + 1, n + 1 + this.textRenderer.fontHeight, -3092272);
-                    context.drawTextWithShadow(this.textRenderer, string.substring(k, lv.endIndex()), l, n, -2039584);
+                    string2 = string.substring(lv.beginIndex(), k);
+                    context.drawText(this.textRenderer, string2, o, n, this.textColor, this.textShadow);
+                    l = o + this.textRenderer.getWidth(string2);
+                    context.fill(l, n - 1, l + 1, n + 1 + this.textRenderer.fontHeight, this.cursorColor);
+                    context.drawText(this.textRenderer, string.substring(k, lv.endIndex()), l, n, this.textColor, this.textShadow);
                 }
             } else {
                 if (bl3) {
-                    l = context.drawTextWithShadow(this.textRenderer, string.substring(lv.beginIndex(), lv.endIndex()), this.getTextX(), n, -2039584) - 1;
+                    string2 = string.substring(lv.beginIndex(), lv.endIndex());
+                    context.drawText(this.textRenderer, string2, o, n, this.textColor, this.textShadow);
+                    l = o + this.textRenderer.getWidth(string2) - 1;
                 }
                 m = n;
             }
             n += this.textRenderer.fontHeight;
         }
         if (bl && !bl2 && this.isVisible(m, m + this.textRenderer.fontHeight)) {
-            context.drawTextWithShadow(this.textRenderer, UNDERSCORE, l, m, -3092272);
+            context.drawText(this.textRenderer, UNDERSCORE, l, m, this.cursorColor, this.textShadow);
         }
         if (this.editBox.hasSelection()) {
             EditBox.Substring lv2 = this.editBox.getSelection();
-            int o = this.getTextX();
+            int p = this.getTextX();
             n = this.getTextY();
             for (EditBox.Substring lv3 : this.editBox.getLines()) {
                 if (lv2.beginIndex() > lv3.endIndex()) {
@@ -137,9 +157,9 @@ extends ScrollableTextFieldWidget {
                 }
                 if (lv3.beginIndex() > lv2.endIndex()) break;
                 if (this.isVisible(n, n + this.textRenderer.fontHeight)) {
-                    int p = this.textRenderer.getWidth(string.substring(lv3.beginIndex(), Math.max(lv2.beginIndex(), lv3.beginIndex())));
-                    int q = lv2.endIndex() > lv3.endIndex() ? this.width - this.getTextMargin() : this.textRenderer.getWidth(string.substring(lv3.beginIndex(), lv2.endIndex()));
-                    this.drawSelection(context, o + p, n, o + q, n + this.textRenderer.fontHeight);
+                    int q = this.textRenderer.getWidth(string.substring(lv3.beginIndex(), Math.max(lv2.beginIndex(), lv3.beginIndex())));
+                    int r = lv2.endIndex() > lv3.endIndex() ? this.width - this.getTextMargin() : this.textRenderer.getWidth(string.substring(lv3.beginIndex(), lv2.endIndex()));
+                    this.drawSelection(context, p + q, n, p + r, n + this.textRenderer.fontHeight);
                 }
                 n += this.textRenderer.fontHeight;
             }
@@ -152,7 +172,7 @@ extends ScrollableTextFieldWidget {
         if (this.editBox.hasMaxLength()) {
             int i = this.editBox.getMaxLength();
             MutableText lv = Text.translatable("gui.multiLineEditBox.character_limit", this.editBox.getText().length(), i);
-            context.drawTextWithShadow(this.textRenderer, lv, this.getX() + this.width - this.textRenderer.getWidth(lv), this.getY() + this.height + 4, 0xA0A0A0);
+            context.drawTextWithShadow(this.textRenderer, lv, this.getX() + this.width - this.textRenderer.getWidth(lv), this.getY() + this.height + 4, Colors.LIGHT_GRAY);
         }
     }
 
@@ -167,7 +187,7 @@ extends ScrollableTextFieldWidget {
     }
 
     private void drawSelection(DrawContext context, int left, int top, int right, int bottom) {
-        context.fill(RenderLayer.getGuiTextHighlight(), left, top, right, bottom, Colors.BLUE);
+        context.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, left, top, right, bottom, -16776961);
     }
 
     private void onCursorChange() {
@@ -195,6 +215,66 @@ extends ScrollableTextFieldWidget {
         super.setFocused(focused);
         if (focused) {
             this.lastSwitchFocusTime = Util.getMeasuringTimeMs();
+        }
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static class Builder {
+        private int x;
+        private int y;
+        private Text placeholder = ScreenTexts.EMPTY;
+        private int textColor = -2039584;
+        private boolean textShadow = true;
+        private int cursorColor = -3092272;
+        private boolean hasBackground = true;
+        private boolean hasOverlay = true;
+
+        public Builder x(int x) {
+            this.x = x;
+            return this;
+        }
+
+        public Builder y(int y) {
+            this.y = y;
+            return this;
+        }
+
+        public Builder placeholder(Text placeholder) {
+            this.placeholder = placeholder;
+            return this;
+        }
+
+        public Builder textColor(int textColor) {
+            this.textColor = textColor;
+            return this;
+        }
+
+        public Builder textShadow(boolean textShadow) {
+            this.textShadow = textShadow;
+            return this;
+        }
+
+        public Builder cursorColor(int cursorColor) {
+            this.cursorColor = cursorColor;
+            return this;
+        }
+
+        public Builder hasBackground(boolean hasBackground) {
+            this.hasBackground = hasBackground;
+            return this;
+        }
+
+        public Builder hasOverlay(boolean hasOverlay) {
+            this.hasOverlay = hasOverlay;
+            return this;
+        }
+
+        public EditBoxWidget build(TextRenderer textRenderer, int width, int height, Text message) {
+            return new EditBoxWidget(textRenderer, this.x, this.y, width, height, this.placeholder, message, this.textColor, this.textShadow, this.cursorColor, this.hasBackground, this.hasOverlay);
         }
     }
 }

@@ -66,12 +66,7 @@ implements ArgumentType<RegistryPredicate<T>> {
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        S s = context.getSource();
-        if (s instanceof CommandSource) {
-            CommandSource lv = (CommandSource)s;
-            return lv.listIdSuggestions(this.registryRef, CommandSource.SuggestedIdType.ALL, builder, context);
-        }
-        return builder.buildFuture();
+        return CommandSource.listSuggestions(context, builder, this.registryRef, CommandSource.SuggestedIdType.ALL);
     }
 
     @Override

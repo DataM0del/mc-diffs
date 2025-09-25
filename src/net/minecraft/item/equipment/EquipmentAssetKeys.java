@@ -25,6 +25,7 @@ public interface EquipmentAssetKeys {
     public static final RegistryKey<EquipmentAsset> SADDLE = EquipmentAssetKeys.register("saddle");
     public static final Map<DyeColor, RegistryKey<EquipmentAsset>> CARPET_FROM_COLOR = Util.mapEnum(DyeColor.class, color -> EquipmentAssetKeys.register(color.asString() + "_carpet"));
     public static final RegistryKey<EquipmentAsset> TRADER_LLAMA = EquipmentAssetKeys.register("trader_llama");
+    public static final Map<DyeColor, RegistryKey<EquipmentAsset>> HARNESS_FROM_COLOR = Util.mapEnum(DyeColor.class, color -> EquipmentAssetKeys.register(color.asString() + "_harness"));
 
     public static RegistryKey<EquipmentAsset> register(String name) {
         return RegistryKey.of(REGISTRY_KEY, Identifier.ofVanilla(name));

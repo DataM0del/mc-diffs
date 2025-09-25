@@ -31,7 +31,7 @@ public class ResourcePackProfile {
 
     @Nullable
     public static ResourcePackProfile create(ResourcePackInfo info, PackFactory packFactory, ResourceType type, ResourcePackPosition position) {
-        int i = SharedConstants.getGameVersion().getResourceVersion(type);
+        int i = SharedConstants.getGameVersion().packVersion(type);
         Metadata lv = ResourcePackProfile.loadMetadata(info, packFactory, i);
         return lv != null ? new ResourcePackProfile(info, packFactory, lv, position) : null;
     }

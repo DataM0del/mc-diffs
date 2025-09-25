@@ -50,6 +50,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.state.State;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.Property;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -472,13 +473,22 @@ public final class NbtHelper {
     }
 
     public static NbtCompound putDataVersion(NbtCompound nbt) {
-        int i = SharedConstants.getGameVersion().getSaveVersion().getId();
+        int i = SharedConstants.getGameVersion().dataVersion().id();
         return NbtHelper.putDataVersion(nbt, i);
     }
 
     public static NbtCompound putDataVersion(NbtCompound nbt, int dataVersion) {
         nbt.putInt("DataVersion", dataVersion);
         return nbt;
+    }
+
+    public static void writeDataVersion(WriteView view) {
+        int i = SharedConstants.getGameVersion().dataVersion().id();
+        NbtHelper.writeDataVersion(view, i);
+    }
+
+    public static void writeDataVersion(WriteView view, int dataVersion) {
+        view.putInt("DataVersion", dataVersion);
     }
 
     public static int getDataVersion(NbtCompound nbt, int fallback) {

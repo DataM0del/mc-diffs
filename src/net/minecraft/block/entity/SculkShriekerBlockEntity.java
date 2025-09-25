@@ -20,11 +20,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.mob.WardenEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.GameEventTags;
 import net.minecraft.registry.tag.TagKey;
@@ -33,6 +28,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -85,19 +82,17 @@ Vibrations {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.warningLevel = nbt.getInt("warning_level", 0);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        this.vibrationListenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.warningLevel = view.getInt("warning_level", 0);
+        this.vibrationListenerData = view.read("listener", Vibrations.ListenerData.CODEC).orElseGet(Vibrations.ListenerData::new);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.putInt("warning_level", this.warningLevel);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.vibrationListenerData);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putInt("warning_level", this.warningLevel);
+        view.put("listener", Vibrations.ListenerData.CODEC, this.vibrationListenerData);
     }
 
     @Nullable

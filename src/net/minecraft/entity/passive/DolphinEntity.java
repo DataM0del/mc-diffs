@@ -48,7 +48,6 @@ import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.WaterAnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.FluidTags;
@@ -57,6 +56,8 @@ import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -135,17 +136,17 @@ extends WaterAnimalEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("GotFish", this.hasFish());
-        nbt.putInt("Moistness", this.getMoistness());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("GotFish", this.hasFish());
+        view.putInt("Moistness", this.getMoistness());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setHasFish(nbt.getBoolean("GotFish", false));
-        this.setMoistness(nbt.getInt("Moistness", 2400));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setHasFish(view.getBoolean("GotFish", false));
+        this.setMoistness(view.getInt("Moistness", 2400));
     }
 
     @Override

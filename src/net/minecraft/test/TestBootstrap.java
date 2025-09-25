@@ -23,6 +23,7 @@ import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.resource.VanillaDataPackProvider;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.test.TestFailureLogger;
+import net.minecraft.test.TestManager;
 import net.minecraft.test.TestServer;
 import net.minecraft.test.XmlReportingTestCompletionListener;
 import net.minecraft.util.Util;
@@ -70,7 +71,11 @@ public class TestBootstrap {
         }
         LevelStorage.Session lv = LevelStorage.create(Paths.get(string, new String[0])).createSessionWithoutSymlinkCheck(DEFAULT_WORLD);
         ResourcePackManager lv2 = VanillaDataPackProvider.createManager(lv);
-        MinecraftServer.startServer(thread -> TestServer.create(thread, lv, lv2, TestBootstrap.get(optionSet, TESTS), optionSet.has(VERIFY)));
+        MinecraftServer.startServer(thread -> {
+            TestServer lv = TestServer.create(thread, lv, lv2, TestBootstrap.get(optionSet, TESTS), optionSet.has(VERIFY));
+            TestManager.INSTANCE.startTicking();
+            return lv;
+        });
     }
 
     private static Optional<String> get(OptionSet options, OptionSpec<String> option) {

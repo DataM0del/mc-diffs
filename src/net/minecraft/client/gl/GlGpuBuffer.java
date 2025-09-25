@@ -7,10 +7,7 @@
  */
 package net.minecraft.client.gl;
 
-import com.mojang.blaze3d.buffers.BufferType;
-import com.mojang.blaze3d.buffers.BufferUsage;
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.opengl.GlConst;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import com.mojang.jtracy.MemoryPool;
 import com.mojang.jtracy.TracyClient;
@@ -18,7 +15,7 @@ import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.DebugLabelManager;
+import net.minecraft.client.gl.BufferManager;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -26,29 +23,20 @@ public class GlGpuBuffer
 extends GpuBuffer {
     protected static final MemoryPool POOL = TracyClient.createMemoryPool("GPU Buffers");
     protected boolean closed;
-    protected boolean hasData = false;
     @Nullable
     protected final Supplier<String> debugLabelSupplier;
+    private final BufferManager bufferManager;
     protected final int id;
+    @Nullable
+    protected ByteBuffer backingBuffer;
 
-    protected GlGpuBuffer(DebugLabelManager labeler, @Nullable Supplier<String> debugLabelSupplier, BufferType type, BufferUsage usage, int size, int id) {
-        super(type, usage, size);
+    protected GlGpuBuffer(@Nullable Supplier<String> debugLabelSupplier, BufferManager bufferManager, int usage, int size, int id, @Nullable ByteBuffer backingBuffer) {
+        super(usage, size);
         this.debugLabelSupplier = debugLabelSupplier;
+        this.bufferManager = bufferManager;
         this.id = id;
-        if (usage.isReadable()) {
-            GlStateManager._glBindBuffer(GlConst.toGl(type), id);
-            GlStateManager._glBufferData(GlConst.toGl(type), size, GlConst.toGl(usage));
-            POOL.malloc(id, size);
-            this.hasData = true;
-            labeler.labelGlGpuBuffer(this);
-        }
-    }
-
-    protected void ensureAllocated() {
-        if (!this.hasData) {
-            GlStateManager._glBindBuffer(GlConst.toGl(this.type()), this.id);
-            GlStateManager._glBindBuffer(GlConst.toGl(this.type()), 0);
-        }
+        this.backingBuffer = backingBuffer;
+        POOL.malloc(id, size);
     }
 
     @Override
@@ -62,31 +50,40 @@ extends GpuBuffer {
             return;
         }
         this.closed = true;
-        GlStateManager._glDeleteBuffers(this.id);
-        if (this.hasData) {
-            POOL.free(this.id);
+        if (this.backingBuffer != null) {
+            this.bufferManager.unmapBuffer(this.id);
+            this.backingBuffer = null;
         }
+        GlStateManager._glDeleteBuffers(this.id);
+        POOL.free(this.id);
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class ReadResultImpl
-    implements GpuBuffer.ReadView {
-        private final int handle;
-        private final ByteBuffer buf;
+    public static class Mapped
+    implements GpuBuffer.MappedView {
+        private final Runnable closer;
+        private final GlGpuBuffer backingBuffer;
+        private final ByteBuffer data;
+        private boolean closed;
 
-        protected ReadResultImpl(int handle, ByteBuffer buf) {
-            this.handle = handle;
-            this.buf = buf;
+        protected Mapped(Runnable closer, GlGpuBuffer backingBuffer, ByteBuffer data) {
+            this.closer = closer;
+            this.backingBuffer = backingBuffer;
+            this.data = data;
         }
 
         @Override
         public ByteBuffer data() {
-            return this.buf;
+            return this.data;
         }
 
         @Override
         public void close() {
-            GlStateManager._glUnmapBuffer(this.handle);
+            if (this.closed) {
+                return;
+            }
+            this.closed = true;
+            this.closer.run();
         }
     }
 }

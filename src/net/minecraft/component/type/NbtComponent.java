@@ -28,6 +28,9 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -92,32 +95,41 @@ public final class NbtComponent {
     }
 
     public void applyToEntity(Entity entity) {
-        NbtCompound lv = entity.writeNbt(new NbtCompound());
-        UUID uUID = entity.getUuid();
-        lv.copyFrom(this.nbt);
-        entity.readNbt(lv);
-        entity.setUuid(uUID);
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(entity.getErrorReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, entity.getRegistryManager());
+            entity.writeData(lv2);
+            NbtCompound lv3 = lv2.getNbt();
+            UUID uUID = entity.getUuid();
+            lv3.copyFrom(this.nbt);
+            entity.readData(NbtReadView.create(lv, entity.getRegistryManager(), lv3));
+            entity.setUuid(uUID);
+        }
     }
 
+    /*
+     * Exception decompiling
+     */
     public boolean applyToBlockEntity(BlockEntity blockEntity, RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = blockEntity.createComponentlessNbt(registries);
-        NbtCompound lv2 = lv.copy();
-        lv.copyFrom(this.nbt);
-        if (!lv.equals(lv2)) {
-            try {
-                blockEntity.readComponentlessNbt(lv, registries);
-                blockEntity.markDirty();
-                return true;
-            } catch (Exception exception) {
-                LOGGER.warn("Failed to apply custom data to block entity at {}", (Object)blockEntity.getPos(), (Object)exception);
-                try {
-                    blockEntity.readComponentlessNbt(lv2, registries);
-                } catch (Exception exception2) {
-                    LOGGER.warn("Failed to rollback block entity at {} after failure", (Object)blockEntity.getPos(), (Object)exception2);
-                }
-            }
-        }
-        return false;
+        /*
+         * This method has failed to decompile.  When submitting a bug report, please provide this stack trace, and (if you hold appropriate legal rights) the relevant class file.
+         * 
+         * org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [5[CATCHBLOCK]], but top level block is 2[TRYBLOCK]
+         *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op04StructuredStatement.processEndingBlocks(Op04StructuredStatement.java:435)
+         *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op04StructuredStatement.buildNestedBlocks(Op04StructuredStatement.java:484)
+         *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op03SimpleStatement.createInitialStructuredBlock(Op03SimpleStatement.java:736)
+         *     at org.benf.cfr.reader.bytecode.CodeAnalyser.getAnalysisInner(CodeAnalyser.java:850)
+         *     at org.benf.cfr.reader.bytecode.CodeAnalyser.getAnalysisOrWrapFail(CodeAnalyser.java:278)
+         *     at org.benf.cfr.reader.bytecode.CodeAnalyser.getAnalysis(CodeAnalyser.java:201)
+         *     at org.benf.cfr.reader.entities.attributes.AttributeCode.analyse(AttributeCode.java:94)
+         *     at org.benf.cfr.reader.entities.Method.analyse(Method.java:540)
+         *     at org.benf.cfr.reader.entities.ClassFile.analyseMid(ClassFile.java:1055)
+         *     at org.benf.cfr.reader.entities.ClassFile.analyseTop(ClassFile.java:942)
+         *     at org.benf.cfr.reader.Driver.doJarVersionTypes(Driver.java:261)
+         *     at org.benf.cfr.reader.Driver.doJar(Driver.java:143)
+         *     at org.benf.cfr.reader.CfrDriverImpl.analyse(CfrDriverImpl.java:76)
+         *     at org.benf.cfr.reader.Main.main(Main.java:54)
+         */
+        throw new IllegalStateException("Decompilation failed");
     }
 
     public <T> DataResult<NbtComponent> with(DynamicOps<NbtElement> ops, MapEncoder<T> encoder, T value) {
@@ -171,6 +183,10 @@ public final class NbtComponent {
     @Deprecated
     public NbtCompound getNbt() {
         return this.nbt;
+    }
+
+    private static /* synthetic */ String method_71393() {
+        return "(rollback)";
     }
 }
 

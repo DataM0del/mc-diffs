@@ -33,6 +33,8 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ChunkLevelType;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -357,6 +359,7 @@ extends Chunk {
                 ServerWorld lv = (ServerWorld)world;
                 this.updateGameEventListener(blockEntity, lv);
             }
+            this.world.loadBlockEntity(blockEntity);
             this.updateTicker(blockEntity);
         }
     }
@@ -474,12 +477,14 @@ extends Chunk {
         }
         heightmaps.forEach(this::setHeightmap);
         this.refreshSurfaceY();
-        blockEntityVisitorConsumer.accept((pos, blockEntityType, nbtx) -> {
-            BlockEntity lv = this.getBlockEntity(pos, CreationType.IMMEDIATE);
-            if (lv != null && nbtx != null && lv.getType() == blockEntityType) {
-                lv.read(nbtx, this.world.getRegistryManager());
-            }
-        });
+        try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(this.getErrorReporterContext(), LOGGER);){
+            blockEntityVisitorConsumer.accept((pos, blockEntityType, nbt) -> {
+                BlockEntity lv = this.getBlockEntity(pos, CreationType.IMMEDIATE);
+                if (lv != null && nbt != null && lv.getType() == blockEntityType) {
+                    lv.read(NbtReadView.create(lv2.makeChild(lv.getReporterContext()), this.world.getRegistryManager(), nbt));
+                }
+            });
+        }
     }
 
     public void loadBiomeFromPacket(PacketByteBuf buf) {
@@ -592,6 +597,7 @@ extends Chunk {
                 ServerWorld lv2 = (ServerWorld)lv;
                 this.updateGameEventListener(blockEntity, lv2);
             }
+            this.world.loadBlockEntity((BlockEntity)blockEntity);
             this.updateTicker(blockEntity);
         });
     }

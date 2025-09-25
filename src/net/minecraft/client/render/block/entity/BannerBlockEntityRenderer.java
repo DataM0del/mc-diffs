@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.block.entity;
 
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BannerBlock;
@@ -32,6 +33,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.RotationPropertyHelper;
 import net.minecraft.util.math.Vec3d;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class BannerBlockEntityRenderer
@@ -107,6 +109,15 @@ implements BlockEntityRenderer<BannerBlockEntity> {
     private static void renderLayer(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, ModelPart canvas, SpriteIdentifier textureId, DyeColor color) {
         int k = color.getEntityColor();
         canvas.render(matrices, textureId.getVertexConsumer(vertexConsumers, RenderLayer::getEntityNoOutline), light, overlay, k);
+    }
+
+    public void collectVertices(Set<Vector3f> vertices) {
+        MatrixStack lv = new MatrixStack();
+        lv.translate(0.5f, 0.0f, 0.5f);
+        lv.scale(0.6666667f, -0.6666667f, -0.6666667f);
+        this.standingModel.getRootPart().collectVertices(lv, vertices);
+        this.standingFlagModel.sway(0.0f);
+        this.standingFlagModel.getRootPart().collectVertices(lv, vertices);
     }
 }
 

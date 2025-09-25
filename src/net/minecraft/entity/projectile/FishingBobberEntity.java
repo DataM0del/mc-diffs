@@ -15,6 +15,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.MovementType;
+import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
@@ -29,7 +30,6 @@ import net.minecraft.loot.LootTables;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
@@ -41,6 +41,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -49,6 +51,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -72,6 +75,7 @@ extends ProjectileEntity {
     private State state = State.FLYING;
     private final int luckBonus;
     private final int waitTimeReductionTicks;
+    private final PositionInterpolator positionInterpolator = new PositionInterpolator(this);
 
     private FishingBobberEntity(EntityType<? extends FishingBobberEntity> type, World world, int luckBonus, int waitTimeReductionTicks) {
         super((EntityType<? extends ProjectileEntity>)type, world);
@@ -104,6 +108,12 @@ extends ProjectileEntity {
         this.setPitch((float)(MathHelper.atan2(lv.y, lv.horizontalLength()) * 57.2957763671875));
         this.lastYaw = this.getYaw();
         this.lastPitch = this.getPitch();
+    }
+
+    @Override
+    @NotNull
+    public PositionInterpolator getInterpolator() {
+        return this.positionInterpolator;
     }
 
     @Override
@@ -142,6 +152,7 @@ extends ProjectileEntity {
     public void tick() {
         boolean bl;
         this.velocityRandom.setSeed(this.getUuid().getLeastSignificantBits() ^ this.getWorld().getTime());
+        this.getInterpolator().tick();
         super.tick();
         PlayerEntity lv = this.getPlayerOwner();
         if (lv == null) {
@@ -212,7 +223,7 @@ extends ProjectileEntity {
                 }
             }
         }
-        if (!lv3.isIn(FluidTags.WATER)) {
+        if (!lv3.isIn(FluidTags.WATER) && !this.isOnGround() && this.hookedEntity == null) {
             this.setVelocity(this.getVelocity().add(0.0, -0.03, 0.0));
         }
         this.move(MovementType.SELF, this.getVelocity());
@@ -386,11 +397,11 @@ extends ProjectileEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
+    protected void writeCustomData(WriteView view) {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
+    protected void readCustomData(ReadView view) {
     }
 
     public int use(ItemStack usedItem) {
@@ -466,8 +477,8 @@ extends ProjectileEntity {
     }
 
     @Override
-    public void setOwner(@Nullable Entity entity) {
-        super.setOwner(entity);
+    public void setOwner(@Nullable Entity owner) {
+        super.setOwner(owner);
         this.setPlayerFishHook(this);
     }
 

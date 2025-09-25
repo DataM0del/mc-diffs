@@ -10,6 +10,7 @@ import com.google.common.collect.Lists;
 import com.google.common.math.IntMath;
 import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Either;
+import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -30,6 +31,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.component.type.BlocksAttacksComponent;
 import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.dialog.type.Dialog;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAttachmentType;
@@ -70,18 +72,19 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.inventory.EnderChestInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.StackReference;
+import net.minecraft.inventory.StackWithSlot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.RangedWeaponItem;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.recipe.Recipe;
 import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.EntityTypeTags;
@@ -100,12 +103,16 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stat;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.ClickType;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
@@ -125,9 +132,11 @@ import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public abstract class PlayerEntity
 extends LivingEntity {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final Arm DEFAULT_MAIN_ARM = Arm.RIGHT;
     public static final int field_46175 = 0;
     public static final int field_30644 = 20;
@@ -204,14 +213,13 @@ extends LivingEntity {
     private boolean ignoreFallDamageFromCurrentExplosion = false;
     private int currentExplosionResetGraceTime = 0;
 
-    public PlayerEntity(World world, BlockPos pos, float yaw, GameProfile gameProfile) {
+    public PlayerEntity(World world, GameProfile profile) {
         super((EntityType<? extends LivingEntity>)EntityType.PLAYER, world);
-        this.setUuid(gameProfile.getId());
-        this.gameProfile = gameProfile;
+        this.setUuid(profile.getId());
+        this.gameProfile = profile;
         this.inventory = new PlayerInventory(this, this.equipment);
         this.playerScreenHandler = new PlayerScreenHandler(this.inventory, !world.isClient, this);
         this.currentScreenHandler = this.playerScreenHandler;
-        this.refreshPositionAndAngles((double)pos.getX() + 0.5, pos.getY() + 1, (double)pos.getZ() + 0.5, yaw, 0.0f);
     }
 
     @Override
@@ -234,7 +242,7 @@ extends LivingEntity {
     }
 
     public static DefaultAttributeContainer.Builder createPlayerAttributes() {
-        return LivingEntity.createLivingAttributes().add(EntityAttributes.ATTACK_DAMAGE, 1.0).add(EntityAttributes.MOVEMENT_SPEED, 0.1f).add(EntityAttributes.ATTACK_SPEED).add(EntityAttributes.LUCK).add(EntityAttributes.BLOCK_INTERACTION_RANGE, 4.5).add(EntityAttributes.ENTITY_INTERACTION_RANGE, 3.0).add(EntityAttributes.BLOCK_BREAK_SPEED).add(EntityAttributes.SUBMERGED_MINING_SPEED).add(EntityAttributes.SNEAKING_SPEED).add(EntityAttributes.MINING_EFFICIENCY).add(EntityAttributes.SWEEPING_DAMAGE_RATIO);
+        return LivingEntity.createLivingAttributes().add(EntityAttributes.ATTACK_DAMAGE, 1.0).add(EntityAttributes.MOVEMENT_SPEED, 0.1f).add(EntityAttributes.ATTACK_SPEED).add(EntityAttributes.LUCK).add(EntityAttributes.BLOCK_INTERACTION_RANGE, 4.5).add(EntityAttributes.ENTITY_INTERACTION_RANGE, 3.0).add(EntityAttributes.BLOCK_BREAK_SPEED).add(EntityAttributes.SUBMERGED_MINING_SPEED).add(EntityAttributes.SNEAKING_SPEED).add(EntityAttributes.MINING_EFFICIENCY).add(EntityAttributes.SWEEPING_DAMAGE_RATIO).add(EntityAttributes.WAYPOINT_TRANSMIT_RANGE, 6.0E7).add(EntityAttributes.WAYPOINT_RECEIVE_RANGE, 6.0E7);
     }
 
     @Override
@@ -686,58 +694,57 @@ extends LivingEntity {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
         this.setUuid(this.gameProfile.getId());
-        NbtList lv = nbt.getListOrEmpty("Inventory");
-        this.inventory.readNbt(lv);
-        this.inventory.setSelectedSlot(nbt.getInt("SelectedItemSlot", 0));
-        this.sleepTimer = nbt.getShort("SleepTimer", (short)0);
-        this.experienceProgress = nbt.getFloat("XpP", 0.0f);
-        this.experienceLevel = nbt.getInt("XpLevel", 0);
-        this.totalExperience = nbt.getInt("XpTotal", 0);
-        this.enchantingTableSeed = nbt.getInt("XpSeed", 0);
+        this.inventory.readData(view.getTypedListView("Inventory", StackWithSlot.CODEC));
+        this.inventory.setSelectedSlot(view.getInt("SelectedItemSlot", 0));
+        this.sleepTimer = view.getShort("SleepTimer", (short)0);
+        this.experienceProgress = view.getFloat("XpP", 0.0f);
+        this.experienceLevel = view.getInt("XpLevel", 0);
+        this.totalExperience = view.getInt("XpTotal", 0);
+        this.enchantingTableSeed = view.getInt("XpSeed", 0);
         if (this.enchantingTableSeed == 0) {
             this.enchantingTableSeed = this.random.nextInt();
         }
-        this.setScore(nbt.getInt("Score", 0));
-        this.hungerManager.readNbt(nbt);
-        this.abilities.readNbt(nbt);
+        this.setScore(view.getInt("Score", 0));
+        this.hungerManager.readData(view);
+        view.read("abilities", PlayerAbilities.Packed.CODEC).ifPresent(this.abilities::unpack);
         this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).setBaseValue(this.abilities.getWalkSpeed());
-        nbt.getList("EnderItems").ifPresent(arg -> this.enderChestInventory.readNbtList((NbtList)arg, this.getRegistryManager()));
-        this.setShoulderEntityLeft(nbt.getCompoundOrEmpty("ShoulderEntityLeft"));
-        this.setShoulderEntityRight(nbt.getCompoundOrEmpty("ShoulderEntityRight"));
-        this.setLastDeathPos(nbt.get("LastDeathLocation", GlobalPos.CODEC));
-        this.currentExplosionImpactPos = nbt.get("current_explosion_impact_pos", Vec3d.CODEC).orElse(null);
-        this.ignoreFallDamageFromCurrentExplosion = nbt.getBoolean("ignore_fall_damage_from_current_explosion", false);
-        this.currentExplosionResetGraceTime = nbt.getInt("current_impulse_context_reset_grace_time", 0);
+        this.enderChestInventory.readData(view.getTypedListView("EnderItems", StackWithSlot.CODEC));
+        this.setShoulderEntityLeft(view.read("ShoulderEntityLeft", NbtCompound.CODEC).orElseGet(NbtCompound::new));
+        this.setShoulderEntityRight(view.read("ShoulderEntityRight", NbtCompound.CODEC).orElseGet(NbtCompound::new));
+        this.setLastDeathPos(view.read("LastDeathLocation", GlobalPos.CODEC));
+        this.currentExplosionImpactPos = view.read("current_explosion_impact_pos", Vec3d.CODEC).orElse(null);
+        this.ignoreFallDamageFromCurrentExplosion = view.getBoolean("ignore_fall_damage_from_current_explosion", false);
+        this.currentExplosionResetGraceTime = view.getInt("current_impulse_context_reset_grace_time", 0);
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        NbtHelper.putDataVersion(nbt);
-        nbt.put("Inventory", this.inventory.writeNbt(new NbtList()));
-        nbt.putInt("SelectedItemSlot", this.inventory.getSelectedSlot());
-        nbt.putShort("SleepTimer", (short)this.sleepTimer);
-        nbt.putFloat("XpP", this.experienceProgress);
-        nbt.putInt("XpLevel", this.experienceLevel);
-        nbt.putInt("XpTotal", this.totalExperience);
-        nbt.putInt("XpSeed", this.enchantingTableSeed);
-        nbt.putInt("Score", this.getScore());
-        this.hungerManager.writeNbt(nbt);
-        this.abilities.writeNbt(nbt);
-        nbt.put("EnderItems", this.enderChestInventory.toNbtList(this.getRegistryManager()));
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        NbtHelper.writeDataVersion(view);
+        this.inventory.writeData(view.getListAppender("Inventory", StackWithSlot.CODEC));
+        view.putInt("SelectedItemSlot", this.inventory.getSelectedSlot());
+        view.putShort("SleepTimer", (short)this.sleepTimer);
+        view.putFloat("XpP", this.experienceProgress);
+        view.putInt("XpLevel", this.experienceLevel);
+        view.putInt("XpTotal", this.totalExperience);
+        view.putInt("XpSeed", this.enchantingTableSeed);
+        view.putInt("Score", this.getScore());
+        this.hungerManager.writeData(view);
+        view.put("abilities", PlayerAbilities.Packed.CODEC, this.abilities.pack());
+        this.enderChestInventory.writeData(view.getListAppender("EnderItems", StackWithSlot.CODEC));
         if (!this.getShoulderEntityLeft().isEmpty()) {
-            nbt.put("ShoulderEntityLeft", this.getShoulderEntityLeft());
+            view.put("ShoulderEntityLeft", NbtCompound.CODEC, this.getShoulderEntityLeft());
         }
         if (!this.getShoulderEntityRight().isEmpty()) {
-            nbt.put("ShoulderEntityRight", this.getShoulderEntityRight());
+            view.put("ShoulderEntityRight", NbtCompound.CODEC, this.getShoulderEntityRight());
         }
-        this.lastDeathPos.ifPresent(pos -> nbt.put("LastDeathLocation", GlobalPos.CODEC, pos));
-        nbt.putNullable("current_explosion_impact_pos", Vec3d.CODEC, this.currentExplosionImpactPos);
-        nbt.putBoolean("ignore_fall_damage_from_current_explosion", this.ignoreFallDamageFromCurrentExplosion);
-        nbt.putInt("current_impulse_context_reset_grace_time", this.currentExplosionResetGraceTime);
+        this.lastDeathPos.ifPresent(pos -> view.put("LastDeathLocation", GlobalPos.CODEC, pos));
+        view.putNullable("current_explosion_impact_pos", Vec3d.CODEC, this.currentExplosionImpactPos);
+        view.putBoolean("ignore_fall_damage_from_current_explosion", this.ignoreFallDamageFromCurrentExplosion);
+        view.putInt("current_impulse_context_reset_grace_time", this.currentExplosionResetGraceTime);
     }
 
     @Override
@@ -883,6 +890,9 @@ extends LivingEntity {
 
     public OptionalInt openHandledScreen(@Nullable NamedScreenHandlerFactory factory) {
         return OptionalInt.empty();
+    }
+
+    public void openDialog(RegistryEntry<Dialog> dialog) {
     }
 
     public void sendTradeOffers(int syncId, TradeOfferList offers, int levelProgress, int experience, boolean leveled, boolean refreshable) {
@@ -1579,15 +1589,21 @@ extends LivingEntity {
     }
 
     private void dropShoulderEntity(NbtCompound entityNbt) {
-        if (!this.getWorld().isClient && !entityNbt.isEmpty()) {
-            EntityType.getEntityFromNbt(entityNbt, this.getWorld(), SpawnReason.LOAD).ifPresent(entity -> {
-                if (entity instanceof TameableEntity) {
-                    TameableEntity lv = (TameableEntity)entity;
-                    lv.setOwner(this);
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            if (!entityNbt.isEmpty()) {
+                try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(this.getErrorReporterContext(), LOGGER);){
+                    EntityType.getEntityFromData(NbtReadView.create(lv2.makeChild(() -> ".shoulder"), lv.getRegistryManager(), entityNbt), lv, SpawnReason.LOAD).ifPresent(arg2 -> {
+                        if (arg2 instanceof TameableEntity) {
+                            TameableEntity lv = (TameableEntity)arg2;
+                            lv.setOwner(this);
+                        }
+                        arg2.setPosition(this.getX(), this.getY() + (double)0.7f, this.getZ());
+                        lv.tryLoadEntity((Entity)arg2);
+                    });
                 }
-                entity.setPosition(this.getX(), this.getY() + (double)0.7f, this.getZ());
-                ((ServerWorld)this.getWorld()).tryLoadEntity((Entity)entity);
-            });
+            }
         }
     }
 

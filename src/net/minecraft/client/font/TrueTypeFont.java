@@ -211,7 +211,7 @@ implements Font {
                     FT_Face fT_Face = TrueTypeFont.this.getInfo();
                     try (NativeImage lv = new NativeImage(NativeImage.Format.LUMINANCE, TtfGlyph.this.width, TtfGlyph.this.height, false);){
                         if (lv.makeGlyphBitmapSubpixel(fT_Face, TtfGlyph.this.glyphIndex)) {
-                            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, lv, 0, x, y, TtfGlyph.this.width, TtfGlyph.this.height, 0, 0);
+                            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, lv, 0, 0, x, y, TtfGlyph.this.width, TtfGlyph.this.height, 0, 0);
                         }
                     }
                 }

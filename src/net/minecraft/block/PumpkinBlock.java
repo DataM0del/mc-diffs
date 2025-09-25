@@ -53,7 +53,7 @@ extends Block {
         ItemEntity lv3 = new ItemEntity(world, (double)pos.getX() + 0.5 + (double)lv2.getOffsetX() * 0.65, (double)pos.getY() + 0.1, (double)pos.getZ() + 0.5 + (double)lv2.getOffsetZ() * 0.65, new ItemStack(Items.PUMPKIN_SEEDS, 4));
         lv3.setVelocity(0.05 * (double)lv2.getOffsetX() + world.random.nextDouble() * 0.02, 0.05, 0.05 * (double)lv2.getOffsetZ() + world.random.nextDouble() * 0.02);
         world.spawnEntity(lv3);
-        stack.damage(1, player, LivingEntity.getSlotForHand(hand));
+        stack.damage(1, (LivingEntity)player, LivingEntity.getSlotForHand(hand));
         world.emitGameEvent((Entity)player, GameEvent.SHEAR, pos);
         player.incrementStat(Stats.USED.getOrCreateStat(Items.SHEARS));
         return ActionResult.SUCCESS;

@@ -5,8 +5,6 @@ package net.minecraft.world.dimension;
 
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.nio.file.Path;
@@ -29,7 +27,7 @@ import net.minecraft.util.math.intprovider.IntProvider;
 import net.minecraft.world.World;
 import net.minecraft.world.dimension.DimensionTypes;
 
-public record DimensionType(OptionalLong fixedTime, boolean hasSkyLight, boolean hasCeiling, boolean ultrawarm, boolean natural, double coordinateScale, boolean bedWorks, boolean respawnAnchorWorks, int minY, int height, int logicalHeight, TagKey<Block> infiniburn, Identifier effects, float ambientLight, MonsterSettings monsterSettings) {
+public record DimensionType(OptionalLong fixedTime, boolean hasSkyLight, boolean hasCeiling, boolean ultrawarm, boolean natural, double coordinateScale, boolean bedWorks, boolean respawnAnchorWorks, int minY, int height, int logicalHeight, TagKey<Block> infiniburn, Identifier effects, float ambientLight, Optional<Integer> cloudHeight, MonsterSettings monsterSettings) {
     public static final int SIZE_BITS_Y = BlockPos.SIZE_BITS_Y;
     public static final int field_33411 = 16;
     public static final int MAX_HEIGHT = (1 << SIZE_BITS_Y) - 32;
@@ -37,7 +35,7 @@ public record DimensionType(OptionalLong fixedTime, boolean hasSkyLight, boolean
     public static final int MIN_HEIGHT = MAX_COLUMN_HEIGHT - MAX_HEIGHT + 1;
     public static final int field_35478 = MAX_COLUMN_HEIGHT << 4;
     public static final int field_35479 = MIN_HEIGHT << 4;
-    public static final Codec<DimensionType> CODEC = Codecs.exceptionCatching(RecordCodecBuilder.create(instance -> instance.group(Codecs.optionalLong(Codec.LONG.lenientOptionalFieldOf("fixed_time")).forGetter(DimensionType::fixedTime), ((MapCodec)Codec.BOOL.fieldOf("has_skylight")).forGetter(DimensionType::hasSkyLight), ((MapCodec)Codec.BOOL.fieldOf("has_ceiling")).forGetter(DimensionType::hasCeiling), ((MapCodec)Codec.BOOL.fieldOf("ultrawarm")).forGetter(DimensionType::ultrawarm), ((MapCodec)Codec.BOOL.fieldOf("natural")).forGetter(DimensionType::natural), ((MapCodec)Codec.doubleRange(1.0E-5f, 3.0E7).fieldOf("coordinate_scale")).forGetter(DimensionType::coordinateScale), ((MapCodec)Codec.BOOL.fieldOf("bed_works")).forGetter(DimensionType::bedWorks), ((MapCodec)Codec.BOOL.fieldOf("respawn_anchor_works")).forGetter(DimensionType::respawnAnchorWorks), ((MapCodec)Codec.intRange(MIN_HEIGHT, MAX_COLUMN_HEIGHT).fieldOf("min_y")).forGetter(DimensionType::minY), ((MapCodec)Codec.intRange(16, MAX_HEIGHT).fieldOf("height")).forGetter(DimensionType::height), ((MapCodec)Codec.intRange(0, MAX_HEIGHT).fieldOf("logical_height")).forGetter(DimensionType::logicalHeight), ((MapCodec)TagKey.codec(RegistryKeys.BLOCK).fieldOf("infiniburn")).forGetter(DimensionType::infiniburn), ((MapCodec)Identifier.CODEC.fieldOf("effects")).orElse(DimensionTypes.OVERWORLD_ID).forGetter(DimensionType::effects), ((MapCodec)Codec.FLOAT.fieldOf("ambient_light")).forGetter(DimensionType::ambientLight), MonsterSettings.CODEC.forGetter(DimensionType::monsterSettings)).apply((Applicative<DimensionType, ?>)instance, DimensionType::new)));
+    public static final Codec<DimensionType> CODEC = Codecs.exceptionCatching(RecordCodecBuilder.create(instance -> instance.group(Codecs.optionalLong(Codec.LONG.lenientOptionalFieldOf("fixed_time")).forGetter(DimensionType::fixedTime), ((MapCodec)Codec.BOOL.fieldOf("has_skylight")).forGetter(DimensionType::hasSkyLight), ((MapCodec)Codec.BOOL.fieldOf("has_ceiling")).forGetter(DimensionType::hasCeiling), ((MapCodec)Codec.BOOL.fieldOf("ultrawarm")).forGetter(DimensionType::ultrawarm), ((MapCodec)Codec.BOOL.fieldOf("natural")).forGetter(DimensionType::natural), ((MapCodec)Codec.doubleRange(1.0E-5f, 3.0E7).fieldOf("coordinate_scale")).forGetter(DimensionType::coordinateScale), ((MapCodec)Codec.BOOL.fieldOf("bed_works")).forGetter(DimensionType::bedWorks), ((MapCodec)Codec.BOOL.fieldOf("respawn_anchor_works")).forGetter(DimensionType::respawnAnchorWorks), ((MapCodec)Codec.intRange(MIN_HEIGHT, MAX_COLUMN_HEIGHT).fieldOf("min_y")).forGetter(DimensionType::minY), ((MapCodec)Codec.intRange(16, MAX_HEIGHT).fieldOf("height")).forGetter(DimensionType::height), ((MapCodec)Codec.intRange(0, MAX_HEIGHT).fieldOf("logical_height")).forGetter(DimensionType::logicalHeight), ((MapCodec)TagKey.codec(RegistryKeys.BLOCK).fieldOf("infiniburn")).forGetter(DimensionType::infiniburn), ((MapCodec)Identifier.CODEC.fieldOf("effects")).orElse(DimensionTypes.OVERWORLD_ID).forGetter(DimensionType::effects), ((MapCodec)Codec.FLOAT.fieldOf("ambient_light")).forGetter(DimensionType::ambientLight), Codec.intRange(MIN_HEIGHT, MAX_COLUMN_HEIGHT).optionalFieldOf("cloud_height").forGetter(DimensionType::cloudHeight), MonsterSettings.CODEC.forGetter(DimensionType::monsterSettings)).apply((Applicative<DimensionType, ?>)instance, DimensionType::new)));
     public static final PacketCodec<RegistryByteBuf, RegistryEntry<DimensionType>> PACKET_CODEC = PacketCodecs.registryEntry(RegistryKeys.DIMENSION_TYPE);
     public static final int field_31440 = 8;
     public static final float[] MOON_SIZES = new float[]{1.0f, 0.75f, 0.5f, 0.25f, 0.0f, 0.25f, 0.5f, 0.75f};
@@ -59,24 +57,6 @@ public record DimensionType(OptionalLong fixedTime, boolean hasSkyLight, boolean
         if (minY % 16 != 0) {
             throw new IllegalStateException("min_y has to be a multiple of 16");
         }
-    }
-
-    @Deprecated
-    public static DataResult<RegistryKey<World>> worldFromDimensionNbt(Dynamic<?> nbt) {
-        Optional<Number> optional = nbt.asNumber().result();
-        if (optional.isPresent()) {
-            int i = optional.get().intValue();
-            if (i == -1) {
-                return DataResult.success(World.NETHER);
-            }
-            if (i == 0) {
-                return DataResult.success(World.OVERWORLD);
-            }
-            if (i == 1) {
-                return DataResult.success(World.END);
-            }
-        }
-        return World.CODEC.parse(nbt);
     }
 
     public static double getCoordinateScaleFactor(DimensionType fromDimension, DimensionType toDimension) {

@@ -53,7 +53,7 @@ extends BipedEntityModel<S> {
         ModelPartData lv2 = lv.getRoot();
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(16, 16).cuboid(-4.0f, 0.0f, -2.0f, 8.0f, 12.0f, 4.0f, dilation), ModelTransform.NONE);
         ModelPartData lv3 = PiglinBaseEntityModel.getModelPartData(dilation, lv);
-        lv3.addChild("hat");
+        lv3.addChild(EntityModelPartNames.HAT);
         return lv;
     }
 

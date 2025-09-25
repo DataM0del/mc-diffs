@@ -32,7 +32,7 @@ extends AbstractCriterion<Conditions> {
     public void trigger(ServerPlayerEntity player, Vec3d startPosition, @Nullable Entity cause) {
         Vec3d lv = player.getPos();
         LootContext lv2 = cause != null ? EntityPredicate.createAdvancementEntityLootContext(player, cause) : null;
-        this.trigger(player, conditions -> conditions.matches(player.getServerWorld(), startPosition, lv, lv2));
+        this.trigger(player, conditions -> conditions.matches(player.getWorld(), startPosition, lv, lv2));
     }
 
     public record Conditions(Optional<LootContextPredicate> player, Optional<LocationPredicate> startPosition, Optional<DistancePredicate> distance, Optional<LootContextPredicate> cause) implements AbstractCriterion.Conditions
@@ -46,7 +46,7 @@ extends AbstractCriterion<Conditions> {
         @Override
         public void validate(LootContextPredicateValidator validator) {
             AbstractCriterion.Conditions.super.validate(validator);
-            validator.validateEntityPredicate(this.cause(), ".cause");
+            validator.validateEntityPredicate(this.cause(), "cause");
         }
 
         public boolean matches(ServerWorld world, Vec3d startPosition, Vec3d endPosition, @Nullable LootContext cause) {

@@ -31,6 +31,9 @@ public class NbtSizeTracker {
     }
 
     public void add(long bytes) {
+        if (bytes < 0L) {
+            throw new IllegalArgumentException("Tried to account NBT tag with negative size: " + bytes);
+        }
         if (this.allocatedBytes + bytes > this.maxBytes) {
             throw new NbtSizeValidationException("Tried to read NBT tag that was too big; tried to allocate: " + this.allocatedBytes + " + " + bytes + " bytes where max allowed: " + this.maxBytes);
         }

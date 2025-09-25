@@ -197,6 +197,7 @@ extends PressableWidget {
         }
     }
 
+    @FunctionalInterface
     @Environment(value=EnvType.CLIENT)
     public static interface UpdateCallback<T> {
         public void onValueChange(CyclingButtonWidget<T> var1, T var2);
@@ -258,9 +259,13 @@ extends PressableWidget {
             return this;
         }
 
-        public Builder<T> omitKeyText() {
-            this.optionTextOmitted = true;
+        public Builder<T> optionTextOmitted(boolean optionTextOmitted) {
+            this.optionTextOmitted = optionTextOmitted;
             return this;
+        }
+
+        public Builder<T> omitKeyText() {
+            return this.optionTextOmitted(true);
         }
 
         public CyclingButtonWidget<T> build(Text optionText, UpdateCallback<T> callback) {

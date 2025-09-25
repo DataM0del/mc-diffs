@@ -77,6 +77,7 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.GlTimer;
 import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.WindowFramebuffer;
+import net.minecraft.client.gui.LogoDrawer;
 import net.minecraft.client.gui.hud.DebugHud;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.hud.debug.PieChart;
@@ -121,7 +122,6 @@ import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.realms.RealmsClient;
 import net.minecraft.client.realms.RealmsPeriodicCheckers;
 import net.minecraft.client.render.BufferBuilderStorage;
-import net.minecraft.client.render.Fog;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.MapRenderer;
 import net.minecraft.client.render.RenderTickCounter;
@@ -149,6 +149,7 @@ import net.minecraft.client.resource.VideoWarningManager;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.resource.language.LanguageManager;
 import net.minecraft.client.resource.server.ServerResourcePackLoader;
+import net.minecraft.client.resource.waypoint.WaypointStyleAssetManager;
 import net.minecraft.client.session.Bans;
 import net.minecraft.client.session.ProfileKeys;
 import net.minecraft.client.session.Session;
@@ -166,7 +167,6 @@ import net.minecraft.client.texture.MapTextureManager;
 import net.minecraft.client.texture.PaintingManager;
 import net.minecraft.client.texture.PlayerSkinProvider;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.StatusEffectSpriteManager;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.client.toast.ToastManager;
@@ -183,6 +183,8 @@ import net.minecraft.client.util.WindowProvider;
 import net.minecraft.client.util.tracy.TracyFrameCapturer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.datafixer.Schemas;
+import net.minecraft.dialog.Dialogs;
+import net.minecraft.dialog.type.Dialog;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.item.Item;
@@ -194,8 +196,12 @@ import net.minecraft.network.packet.c2s.login.LoginHelloC2SPacket;
 import net.minecraft.network.packet.c2s.play.ClientTickEndC2SPacket;
 import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BiomeTags;
+import net.minecraft.registry.tag.DialogTags;
 import net.minecraft.resource.DefaultResourcePack;
 import net.minecraft.resource.FileResourcePackProvider;
 import net.minecraft.resource.ReloadableResourceManagerImpl;
@@ -214,6 +220,8 @@ import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.integrated.IntegratedServerLoader;
 import net.minecraft.sound.MusicSound;
 import net.minecraft.sound.MusicType;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.test.TestManager;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.KeybindTranslations;
 import net.minecraft.text.MutableText;
@@ -281,6 +289,7 @@ implements WindowEventHandler {
     private static final Identifier REGIONAL_COMPLIANCIES_ID;
     private static final CompletableFuture<Unit> COMPLETED_UNIT_FUTURE;
     private static final Text SOCIAL_INTERACTIONS_NOT_AVAILABLE;
+    private static final Text SAVING_LEVEL_TEXT;
     public static final String GL_ERROR_DIALOGUE = "Please make sure you have up-to-date drivers (see aka.ms/mcdriver for instructions).";
     private final long UNIVERSE = Double.doubleToLongBits(Math.PI);
     private final Path resourcePackDir;
@@ -341,10 +350,10 @@ implements WindowEventHandler {
     private final BakedModelManager bakedModelManager;
     private final BlockRenderManager blockRenderManager;
     private final PaintingManager paintingManager;
-    private final StatusEffectSpriteManager statusEffectSpriteManager;
     private final MapTextureManager mapTextureManager;
     private final MapDecorationsAtlasManager mapDecorationsAtlasManager;
     private final GuiAtlasManager guiAtlasManager;
+    private final WaypointStyleAssetManager waypointStyleAssetManager;
     private final ToastManager toastManager;
     private final TutorialManager tutorialManager;
     private final SocialInteractionsManager socialInteractionsManager;
@@ -455,13 +464,12 @@ implements WindowEventHandler {
         this.server = null;
         KeybindTranslations.setFactory(KeyBinding::getLocalizedName);
         this.dataFixer = Schemas.getFixer();
-        this.toastManager = new ToastManager(this);
         this.thread = Thread.currentThread();
         this.options = new GameOptions(this, this.runDirectory);
+        this.toastManager = new ToastManager(this, this.options);
         boolean bl = this.options.startedCleanly;
         this.options.startedCleanly = false;
         this.options.write();
-        RenderSystem.setShaderGlintAlpha(this.options.getGlintStrength().getValue());
         this.running = true;
         this.tutorialManager = new TutorialManager(this, this.options);
         this.creativeHotbarStorage = new HotbarStorage(path, this.dataFixer);
@@ -492,7 +500,7 @@ implements WindowEventHandler {
         });
         GameLoadTimeEvent.INSTANCE.stopTimer(TelemetryEventProperty.LOAD_TIME_PRE_WINDOW_MS);
         try {
-            this.window.setIcon(this.defaultResourcePack, SharedConstants.getGameVersion().isStable() ? Icons.RELEASE : Icons.SNAPSHOT);
+            this.window.setIcon(this.defaultResourcePack, SharedConstants.getGameVersion().stable() ? Icons.RELEASE : Icons.SNAPSHOT);
         } catch (IOException iOException) {
             LOGGER.error("Couldn't set icon", iOException);
         }
@@ -519,11 +527,11 @@ implements WindowEventHandler {
         this.skinProvider = new PlayerSkinProvider(file.toPath().resolve("skins"), this.sessionService, this);
         this.levelStorage = new LevelStorage(path.resolve("saves"), path.resolve("backups"), this.symlinkFinder, this.dataFixer);
         this.commandHistoryManager = new CommandHistoryManager(path);
-        this.soundManager = new SoundManager(this.options);
+        this.musicTracker = new MusicTracker(this);
+        this.soundManager = new SoundManager(this.options, this.musicTracker);
         this.resourceManager.registerReloader(this.soundManager);
         this.splashTextLoader = new SplashTextResourceSupplier(this.session);
         this.resourceManager.registerReloader(this.splashTextLoader);
-        this.musicTracker = new MusicTracker(this);
         this.fontManager = new FontManager(this.textureManager);
         this.textRenderer = this.fontManager.createTextRenderer();
         this.advanceValidatingTextRenderer = this.fontManager.createAdvanceValidatingTextRenderer();
@@ -565,11 +573,11 @@ implements WindowEventHandler {
         this.resourceManager.registerReloader(this.particleManager);
         this.paintingManager = new PaintingManager(this.textureManager);
         this.resourceManager.registerReloader(this.paintingManager);
-        this.statusEffectSpriteManager = new StatusEffectSpriteManager(this.textureManager);
-        this.resourceManager.registerReloader(this.statusEffectSpriteManager);
         this.guiAtlasManager = new GuiAtlasManager(this.textureManager);
         this.resourceManager.registerReloader(this.guiAtlasManager);
-        this.gameRenderer = new GameRenderer(this, this.entityRenderDispatcher.getHeldItemRenderer(), this.resourceManager, this.bufferBuilders);
+        this.waypointStyleAssetManager = new WaypointStyleAssetManager();
+        this.resourceManager.registerReloader(this.waypointStyleAssetManager);
+        this.gameRenderer = new GameRenderer(this, this.entityRenderDispatcher.getHeldItemRenderer(), this.bufferBuilders);
         this.worldRenderer = new WorldRenderer(this, this.entityRenderDispatcher, this.blockEntityRenderDispatcher, this.bufferBuilders);
         this.resourceManager.registerReloader(this.worldRenderer);
         this.resourceManager.registerReloader(this.worldRenderer.getCloudRenderer());
@@ -616,6 +624,7 @@ implements WindowEventHandler {
         this.abuseReportContext = AbuseReportContext.create(ReporterEnvironment.ofIntegratedServer(), this.userApiService);
         TitleScreen.registerTextures(this.textureManager);
         SplashOverlay.init(this.textureManager);
+        this.gameRenderer.getRotatingPanoramaRenderer().registerTextures(this.textureManager);
         this.setScreen(new MessageScreen(Text.translatable("gui.loadingMinecraft")));
         List<ResourcePack> list2 = this.resourcePackManager.createResourcePacks();
         this.resourceReloadLogger.reload(ResourceReloadLogger.ReloadReason.INITIAL, list2);
@@ -629,7 +638,7 @@ implements WindowEventHandler {
             this.resourceReloadLogger.finish();
             this.onFinishedLoading(lv7);
         }), false));
-        this.quickPlayLogger = QuickPlayLogger.create(args.quickPlay.path());
+        this.quickPlayLogger = QuickPlayLogger.create(args.quickPlay.logPath());
         this.inactivityFpsLimiter = new InactivityFpsLimiter(this.options, this);
         this.tickTimeTracker = new TickTimeTracker(Util.nanoTimeSupplier, () -> this.trackingTick, this.inactivityFpsLimiter::shouldDisableProfilerTimeout);
         this.tracyFrameCapturer = TracyClient.isAvailable() && args.game.tracyEnabled ? new TracyFrameCapturer() : null;
@@ -658,12 +667,12 @@ implements WindowEventHandler {
 
     private Runnable onInitFinished(@Nullable LoadingContext loadingContext) {
         ArrayList<Function<Runnable, Screen>> list = new ArrayList<Function<Runnable, Screen>>();
-        this.createInitScreens(list);
+        boolean bl = this.createInitScreens(list);
         Runnable runnable = () -> {
-            if (loadingContext != null && loadingContext.quickPlayData().isEnabled()) {
-                QuickPlay.startQuickPlay(this, loadingContext.quickPlayData(), loadingContext.realmsClient());
+            if (loadingContext != null && arg.quickPlayData.isEnabled()) {
+                QuickPlay.startQuickPlay(this, arg.quickPlayData.variant(), loadingContext.realmsClient());
             } else {
-                this.setScreen(new TitleScreen(true));
+                this.setScreen(new TitleScreen(true, new LogoDrawer(bl)));
             }
         };
         for (Function<Runnable, Screen> function : Lists.reverse(list)) {
@@ -673,10 +682,12 @@ implements WindowEventHandler {
         return runnable;
     }
 
-    private void createInitScreens(List<Function<Runnable, Screen>> list) {
+    private boolean createInitScreens(List<Function<Runnable, Screen>> list) {
         com.mojang.authlib.yggdrasil.ProfileResult profileResult;
+        boolean bl = false;
         if (this.options.onboardAccessibility) {
             list.add(onClose -> new AccessibilityOnboardingScreen(this.options, (Runnable)onClose));
+            bl = true;
         }
         BanDetails banDetails = this.getMultiplayerBanDetails();
         if (banDetails != null) {
@@ -697,6 +708,7 @@ implements WindowEventHandler {
                 list.add(Bans::createSkinBanScreen);
             }
         }
+        return bl;
     }
 
     private static boolean isCountrySetTo(Object country) {
@@ -717,7 +729,7 @@ implements WindowEventHandler {
             stringBuilder.append("*");
         }
         stringBuilder.append(" ");
-        stringBuilder.append(SharedConstants.getGameVersion().getName());
+        stringBuilder.append(SharedConstants.getGameVersion().name());
         ClientPlayNetworkHandler lv = this.getNetworkHandler();
         if (lv != null && lv.getConnection().isOpen()) {
             stringBuilder.append(" - ");
@@ -768,8 +780,8 @@ implements WindowEventHandler {
     private void onForcedResourceReloadFailure() {
         this.setOverlay(null);
         if (this.world != null) {
-            this.world.disconnect();
-            this.disconnect();
+            this.world.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT);
+            this.disconnectWithProgressScreen();
         }
         this.setScreen(new TitleScreen());
         this.showResourceReloadFailureToast(null);
@@ -991,7 +1003,7 @@ implements WindowEventHandler {
             } else {
                 Text lv2 = lv.getDescription();
                 this.inGameHud.setOverlayMessage(lv2, false);
-                this.narratorManager.narrate(lv2);
+                this.narratorManager.narrateSystemImmediately(lv2);
                 this.inGameHud.setCanShowChatDisabledScreen(lv == ChatRestriction.DISABLED_BY_PROFILE);
             }
         } else {
@@ -1050,9 +1062,9 @@ implements WindowEventHandler {
             }
             try {
                 if (this.world != null) {
-                    this.world.disconnect();
+                    this.world.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT);
                 }
-                this.disconnect();
+                this.disconnectWithProgressScreen();
             } catch (Throwable throwable) {
                 // empty catch block
             }
@@ -1083,7 +1095,6 @@ implements WindowEventHandler {
             this.worldRenderer.close();
             this.soundManager.close();
             this.particleManager.clearAtlas();
-            this.statusEffectSpriteManager.close();
             this.paintingManager.close();
             this.mapDecorationsAtlasManager.close();
             this.guiAtlasManager.close();
@@ -1153,7 +1164,6 @@ implements WindowEventHandler {
         }
         Framebuffer lv2 = this.getFramebuffer();
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(lv2.getColorAttachment(), 0, lv2.getDepthAttachment(), 1.0);
-        RenderSystem.setShaderFog(Fog.DUMMY);
         lv.push("mouse");
         this.mouse.tick();
         lv.pop();
@@ -1187,7 +1197,11 @@ implements WindowEventHandler {
         lv.pop();
         this.window.setPhase("Post render");
         ++this.fpsCounter;
-        this.paused = this.isIntegratedServerRunning() && (this.currentScreen != null && this.currentScreen.shouldPause() || this.overlay != null && this.overlay.pausesGame()) && !this.server.isRemote();
+        boolean bl3 = this.paused;
+        boolean bl = this.paused = this.isIntegratedServerRunning() && (this.currentScreen != null && this.currentScreen.shouldPause() || this.overlay != null && this.overlay.pausesGame()) && !this.server.isRemote();
+        if (!bl3 && this.paused) {
+            this.soundManager.pauseAllExcept(SoundCategory.MUSIC, SoundCategory.UI);
+        }
         this.renderTickCounter.tick(this.paused);
         this.renderTickCounter.setTickFrozen(!this.shouldTick());
         long m = Util.getMeasuringTimeNano();
@@ -1279,7 +1293,7 @@ implements WindowEventHandler {
             if (this.integratedServerRunning && this.server != null) {
                 this.server.stop(true);
             }
-            this.disconnect(new MessageScreen(Text.translatable("menu.savingLevel")));
+            this.disconnectWithSavingScreen();
         } catch (Throwable throwable) {
             // empty catch block
         }
@@ -1348,7 +1362,7 @@ implements WindowEventHandler {
         ServerInfo lv;
         String string = this.isInSingleplayer() ? this.getServer().getSaveProperties().getLevelName() : ((lv = this.getCurrentServerEntry()) != null ? lv.name : "unknown");
         try {
-            String string2 = String.format(Locale.ROOT, "%s-%s-%s", Util.getFormattedCurrentTime(), string, SharedConstants.getGameVersion().getId());
+            String string2 = String.format(Locale.ROOT, "%s-%s-%s", Util.getFormattedCurrentTime(), string, SharedConstants.getGameVersion().id());
             String string3 = PathUtil.getNextUniqueName(RecordDumper.DEBUG_PROFILING_DIRECTORY, string2, ".zip");
             path = RecordDumper.DEBUG_PROFILING_DIRECTORY.resolve(string3);
         } catch (IOException iOException) {
@@ -1386,7 +1400,6 @@ implements WindowEventHandler {
         boolean bl = bl2 = this.isIntegratedServerRunning() && !this.server.isRemote();
         if (bl2) {
             this.setScreen(new GameMenuScreen(!pauseOnly));
-            this.soundManager.pauseAll();
         } else {
             this.setScreen(new GameMenuScreen(true));
         }
@@ -1603,9 +1616,7 @@ implements WindowEventHandler {
         } else if (this.gameRenderer.getPostProcessorId() != null) {
             this.gameRenderer.clearPostProcessor();
         }
-        if (!this.paused) {
-            this.musicTracker.tick();
-        }
+        this.musicTracker.tick();
         this.soundManager.tick(this.paused);
         if (this.world != null) {
             ClientPlayNetworkHandler lv7;
@@ -1689,7 +1700,7 @@ implements WindowEventHandler {
         while (this.options.socialInteractionsKey.wasPressed()) {
             if (!this.isConnectedToServer()) {
                 this.player.sendMessage(SOCIAL_INTERACTIONS_NOT_AVAILABLE, true);
-                this.narratorManager.narrate(SOCIAL_INTERACTIONS_NOT_AVAILABLE);
+                this.narratorManager.narrateSystemImmediately(SOCIAL_INTERACTIONS_NOT_AVAILABLE);
                 continue;
             }
             if (this.socialInteractionsToast != null) {
@@ -1708,6 +1719,9 @@ implements WindowEventHandler {
         }
         while (this.options.advancementsKey.wasPressed()) {
             this.setScreen(new AdvancementsScreen(this.player.networkHandler.getAdvancementHandler()));
+        }
+        while (this.options.quickActionsKey.wasPressed()) {
+            this.getQuickActionsDialog().ifPresent(dialog -> this.player.networkHandler.showDialog((RegistryEntry<Dialog>)dialog, this.currentScreen));
         }
         while (this.options.swapHandsKey.wasPressed()) {
             if (this.player.isSpectator()) continue;
@@ -1751,6 +1765,19 @@ implements WindowEventHandler {
         this.handleBlockBreaking(this.currentScreen == null && !bl3 && this.options.attackKey.isPressed() && this.mouse.isCursorLocked());
     }
 
+    private Optional<RegistryEntry<Dialog>> getQuickActionsDialog() {
+        RegistryWrapper.Impl lv = this.player.networkHandler.getRegistryManager().getOrThrow(RegistryKeys.DIALOG);
+        return lv.getOptional(DialogTags.QUICK_ACTIONS).flatMap(quickActionsDialogs -> {
+            if (quickActionsDialogs.size() == 0) {
+                return Optional.empty();
+            }
+            if (quickActionsDialogs.size() == 1) {
+                return Optional.of(quickActionsDialogs.get(0));
+            }
+            return ((Registry)lv).getOptional(Dialogs.QUICK_ACTIONS);
+        });
+    }
+
     public TelemetryManager getTelemetryManager() {
         return this.telemetryManager;
     }
@@ -1768,7 +1795,7 @@ implements WindowEventHandler {
     }
 
     public void startIntegratedServer(LevelStorage.Session session, ResourcePackManager dataPackManager, SaveLoader saveLoader, boolean newWorld) {
-        this.disconnect();
+        this.disconnectWithProgressScreen();
         this.worldGenProgressTracker.set(null);
         Instant instant = Instant.now();
         try {
@@ -1809,6 +1836,7 @@ implements WindowEventHandler {
             }
             this.printCrashReport();
         }
+        TestManager.INSTANCE.startTicking();
         lv5.pop();
         Duration duration = Duration.between(instant, Instant.now());
         SocketAddress socketAddress = this.server.getNetworkIo().bindLocal();
@@ -1830,12 +1858,12 @@ implements WindowEventHandler {
         }
     }
 
-    public void disconnect() {
-        this.disconnect(new ProgressScreen(true), false);
+    public void disconnectWithSavingScreen() {
+        this.disconnect(new MessageScreen(SAVING_LEVEL_TEXT), false);
     }
 
-    public void disconnect(Screen disconnectionScreen) {
-        this.disconnect(disconnectionScreen, false);
+    public void disconnectWithProgressScreen() {
+        this.disconnect(new ProgressScreen(true), false);
     }
 
     /*
@@ -1934,6 +1962,7 @@ implements WindowEventHandler {
         this.worldRenderer.setWorld(world);
         this.particleManager.setWorld(world);
         this.blockEntityRenderDispatcher.setWorld(world);
+        this.gameRenderer.setWorld(world);
         this.updateWindowTitle();
     }
 
@@ -2240,17 +2269,18 @@ implements WindowEventHandler {
                 return new MusicInstance(MusicType.END);
             }
             RegistryEntry<Biome> lv3 = lv2.getBiome(this.player.getBlockPos());
-            float f = lv3.value().getMusicVolume();
+            Biome lv4 = lv3.value();
+            float f = lv4.getMusicVolume();
+            Optional<Pool<MusicSound>> optional = lv4.getMusic();
+            if (optional.isPresent()) {
+                Optional<MusicSound> optional2 = optional.get().getOrEmpty(lv2.random);
+                return new MusicInstance(optional2.orElse(null), f);
+            }
             if (this.musicTracker.isPlayingType(MusicType.UNDERWATER) || this.player.isSubmergedInWater() && lv3.isIn(BiomeTags.PLAYS_UNDERWATER_MUSIC)) {
                 return new MusicInstance(MusicType.UNDERWATER, f);
             }
             if (lv2.getRegistryKey() != World.NETHER && this.player.getAbilities().creativeMode && this.player.getAbilities().allowFlying) {
                 return new MusicInstance(MusicType.CREATIVE, f);
-            }
-            Optional<Pool<MusicSound>> optional = lv3.value().getMusic();
-            if (optional.isPresent()) {
-                Optional<MusicSound> optional2 = optional.get().getOrEmpty(lv2.random);
-                return new MusicInstance(optional2.orElse(null), f);
             }
             return new MusicInstance(MusicType.GAME, f);
         }
@@ -2354,10 +2384,6 @@ implements WindowEventHandler {
         return this.paintingManager;
     }
 
-    public StatusEffectSpriteManager getStatusEffectSpriteManager() {
-        return this.statusEffectSpriteManager;
-    }
-
     public MapTextureManager getMapTextureManager() {
         return this.mapTextureManager;
     }
@@ -2370,6 +2396,10 @@ implements WindowEventHandler {
         return this.guiAtlasManager;
     }
 
+    public WaypointStyleAssetManager getWaypointStyleAssetManager() {
+        return this.waypointStyleAssetManager;
+    }
+
     @Override
     public void onWindowFocusChanged(boolean focused) {
         this.windowFocused = focused;
@@ -2378,22 +2408,25 @@ implements WindowEventHandler {
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
-    public Text takePanorama(File directory, int width, int height) {
-        int k = this.window.getFramebufferWidth();
-        int l = this.window.getFramebufferHeight();
+    public Text takePanorama(File directory) {
+        int i = 4;
+        int j = 4096;
+        int k = 4096;
+        int l = this.window.getFramebufferWidth();
+        int m = this.window.getFramebufferHeight();
         Framebuffer lv = this.getFramebuffer();
         float f = this.player.getPitch();
         float g = this.player.getYaw();
         float h = this.player.lastPitch;
-        float m = this.player.lastYaw;
+        float n = this.player.lastYaw;
         this.gameRenderer.setBlockOutlineEnabled(false);
         try {
             this.gameRenderer.setRenderingPanorama(true);
-            this.window.setFramebufferWidth(width);
-            this.window.setFramebufferHeight(height);
-            lv.resize(width, height);
-            for (int n = 0; n < 6; ++n) {
-                switch (n) {
+            this.window.setFramebufferWidth(4096);
+            this.window.setFramebufferHeight(4096);
+            lv.resize(4096, 4096);
+            for (int o = 0; o < 6; ++o) {
+                switch (o) {
                     case 0: {
                         this.player.setYaw(g);
                         this.player.setPitch(0.0f);
@@ -2432,7 +2465,7 @@ implements WindowEventHandler {
                 } catch (InterruptedException interruptedException) {
                     // empty catch block
                 }
-                ScreenshotRecorder.saveScreenshot(directory, "panorama_" + n + ".png", lv, message -> {});
+                ScreenshotRecorder.saveScreenshot(directory, "panorama_" + o + ".png", lv, 4, message -> {});
             }
             MutableText lv2 = Text.literal(directory.getName()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent.OpenFile(directory.getAbsoluteFile())));
             MutableText mutableText = Text.translatable("screenshot.success", lv2);
@@ -2445,11 +2478,11 @@ implements WindowEventHandler {
             this.player.setPitch(f);
             this.player.setYaw(g);
             this.player.lastPitch = h;
-            this.player.lastYaw = m;
+            this.player.lastYaw = n;
             this.gameRenderer.setBlockOutlineEnabled(true);
-            this.window.setFramebufferWidth(k);
-            this.window.setFramebufferHeight(l);
-            lv.resize(k, l);
+            this.window.setFramebufferWidth(l);
+            this.window.setFramebufferHeight(m);
+            lv.resize(l, m);
             this.gameRenderer.setRenderingPanorama(false);
         }
     }
@@ -2576,6 +2609,7 @@ implements WindowEventHandler {
         REGIONAL_COMPLIANCIES_ID = Identifier.ofVanilla("regional_compliancies.json");
         COMPLETED_UNIT_FUTURE = CompletableFuture.completedFuture(Unit.INSTANCE);
         SOCIAL_INTERACTIONS_NOT_AVAILABLE = Text.translatable("multiplayer.socialInteractions.not_available");
+        SAVING_LEVEL_TEXT = Text.translatable("menu.savingLevel");
     }
 
     @Environment(value=EnvType.CLIENT)

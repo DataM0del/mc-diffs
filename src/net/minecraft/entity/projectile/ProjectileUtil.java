@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ArrowItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -23,20 +24,20 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public final class ProjectileUtil {
-    private static final float DEFAULT_MARGIN = 0.3f;
+    public static final float DEFAULT_MARGIN = 0.3f;
 
     public static HitResult getCollision(Entity entity, Predicate<Entity> predicate) {
         Vec3d lv = entity.getVelocity();
         World lv2 = entity.getWorld();
         Vec3d lv3 = entity.getPos();
-        return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, 0.3f, RaycastContext.ShapeType.COLLIDER);
+        return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, ProjectileUtil.getToleranceMargin(entity), RaycastContext.ShapeType.COLLIDER);
     }
 
     public static HitResult getCollision(Entity entity, Predicate<Entity> predicate, RaycastContext.ShapeType raycastShapeType) {
         Vec3d lv = entity.getVelocity();
         World lv2 = entity.getWorld();
         Vec3d lv3 = entity.getPos();
-        return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, 0.3f, raycastShapeType);
+        return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, ProjectileUtil.getToleranceMargin(entity), raycastShapeType);
     }
 
     public static HitResult getCollision(Entity entity, Predicate<Entity> predicate, double range) {
@@ -95,8 +96,12 @@ public final class ProjectileUtil {
     }
 
     @Nullable
-    public static EntityHitResult getEntityCollision(World world, Entity entity, Vec3d min, Vec3d max, Box box, Predicate<Entity> predicate) {
-        return ProjectileUtil.getEntityCollision(world, entity, min, max, box, predicate, 0.3f);
+    public static EntityHitResult getEntityCollision(World world, ProjectileEntity projectile, Vec3d min, Vec3d max, Box box, Predicate<Entity> predicate) {
+        return ProjectileUtil.getEntityCollision(world, projectile, min, max, box, predicate, ProjectileUtil.getToleranceMargin(projectile));
+    }
+
+    public static float getToleranceMargin(Entity entity) {
+        return Math.max(0.0f, Math.min(0.3f, (float)(entity.age - 2) / 20.0f));
     }
 
     @Nullable

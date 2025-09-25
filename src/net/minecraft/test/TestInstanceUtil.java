@@ -32,7 +32,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
-import net.minecraft.world.Heightmap;
+import net.minecraft.world.poi.PointOfInterestStorage;
+import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.world.tick.WorldTickScheduler;
 
 public class TestInstanceUtil {
@@ -120,13 +121,7 @@ public class TestInstanceUtil {
     }
 
     public static Stream<BlockPos> findTestInstanceBlocks(BlockPos pos, int radius, ServerWorld world) {
-        BlockBox lv = TestInstanceUtil.createBox(pos, radius, world);
-        return BlockPos.stream(lv).filter(blockPos -> world.getBlockState((BlockPos)blockPos).isOf(Blocks.TEST_INSTANCE_BLOCK)).map(BlockPos::toImmutable);
-    }
-
-    private static BlockBox createBox(BlockPos pos, int radius, ServerWorld world) {
-        BlockPos lv = BlockPos.ofFloored(pos.getX(), world.getTopPosition(Heightmap.Type.WORLD_SURFACE, pos).getY(), pos.getZ());
-        return new BlockBox(lv).expand(radius, 10, radius);
+        return world.getPointOfInterestStorage().getPositions(poiType -> poiType.matchesKey(PointOfInterestTypes.TEST_INSTANCE), poiPos -> true, pos, radius, PointOfInterestStorage.OccupationStatus.ANY).map(BlockPos::toImmutable);
     }
 
     public static Stream<BlockPos> findTargetedTestInstanceBlock(BlockPos pos, Entity entity, ServerWorld world) {

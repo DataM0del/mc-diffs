@@ -13,6 +13,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Queues;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.lang.runtime.SwitchBootstraps;
 import java.util.Arrays;
 import java.util.Collection;
@@ -26,6 +27,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.color.world.BiomeColors;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
@@ -35,6 +37,7 @@ import net.minecraft.client.network.PendingUpdateManager;
 import net.minecraft.client.particle.FireworksSparkParticle;
 import net.minecraft.client.render.DimensionEffects;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.sound.EntityTrackingSoundInstance;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.world.BiomeColorCache;
@@ -122,6 +125,7 @@ public class ClientWorld
 extends World
 implements DataCache.CacheContext<ClientWorld> {
     private static final Logger LOGGER = LogUtils.getLogger();
+    public static final Text QUITTING_MULTIPLAYER_TEXT = Text.translatable("multiplayer.status.quitting");
     private static final double PARTICLE_Y_OFFSET = 0.05;
     private static final int field_34805 = 10;
     private static final int field_34806 = 1000;
@@ -149,12 +153,25 @@ implements DataCache.CacheContext<ClientWorld> {
     private final Deque<Runnable> chunkUpdaters = Queues.newArrayDeque();
     private int simulationDistance;
     private final PendingUpdateManager pendingUpdateManager = new PendingUpdateManager();
+    private final Set<BlockEntity> blockEntities = new ReferenceOpenHashSet<BlockEntity>();
     private final int seaLevel;
     private boolean shouldTickTimeOfDay;
     private static final Set<Item> BLOCK_MARKER_ITEMS = Set.of(Items.BARRIER, Items.LIGHT);
 
     public void handlePlayerActionResponse(int sequence) {
         this.pendingUpdateManager.processPendingUpdates(sequence, this);
+    }
+
+    @Override
+    public void loadBlockEntity(BlockEntity blockEntity) {
+        BlockEntityRenderer<BlockEntity> lv = this.client.getBlockEntityRenderDispatcher().get(blockEntity);
+        if (lv != null && lv.rendersOutsideBoundingBox()) {
+            this.blockEntities.add(blockEntity);
+        }
+    }
+
+    public Set<BlockEntity> getBlockEntities() {
+        return this.blockEntities;
     }
 
     public void handleBlockUpdate(BlockPos pos, BlockState state, int flags) {
@@ -360,9 +377,8 @@ implements DataCache.CacheContext<ClientWorld> {
         return this.getEntityLookup().get(id);
     }
 
-    @Override
-    public void disconnect() {
-        this.networkHandler.getConnection().disconnect(Text.translatable("multiplayer.status.quitting"));
+    public void disconnect(Text reasonText) {
+        this.networkHandler.getConnection().disconnect(reasonText);
     }
 
     public void doRandomBlockDisplayTicks(int centerX, int centerY, int centerZ) {
@@ -1059,11 +1075,11 @@ implements DataCache.CacheContext<ClientWorld> {
             return 63.0;
         }
 
-        public float getHorizonShadingRatio() {
+        public float getVoidDarknessRange() {
             if (this.flatWorld) {
                 return 1.0f;
             }
-            return 0.03125f;
+            return 32.0f;
         }
     }
 }

@@ -8,6 +8,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.Ownable;
 import net.minecraft.entity.SpawnReason;
@@ -32,9 +33,10 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -52,7 +54,7 @@ implements Ownable {
     protected static final TrackedData<Byte> VEX_FLAGS = DataTracker.registerData(VexEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final int CHARGING_FLAG = 1;
     @Nullable
-    MobEntity owner;
+    private LazyEntityReference<MobEntity> owner;
     @Nullable
     private BlockPos bounds;
     private boolean alive;
@@ -110,12 +112,13 @@ implements Ownable {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.bounds = nbt.get("bound_pos", BlockPos.CODEC).orElse(null);
-        nbt.getInt("life_ticks").ifPresentOrElse(this::setLifeTicks, () -> {
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.bounds = view.read("bound_pos", BlockPos.CODEC).orElse(null);
+        view.getOptionalInt("life_ticks").ifPresentOrElse(this::setLifeTicks, () -> {
             this.alive = false;
         });
+        this.owner = LazyEntityReference.fromData(view, "owner");
     }
 
     @Override
@@ -123,23 +126,24 @@ implements Ownable {
         super.copyFrom(original);
         if (original instanceof VexEntity) {
             VexEntity lv = (VexEntity)original;
-            this.owner = lv.getOwner();
+            this.owner = lv.owner;
         }
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putNullable("bound_pos", BlockPos.CODEC, this.bounds);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putNullable("bound_pos", BlockPos.CODEC, this.bounds);
         if (this.alive) {
-            nbt.putInt("life_ticks", this.lifeTicks);
+            view.putInt("life_ticks", this.lifeTicks);
         }
+        LazyEntityReference.writeData(this.owner, view, "owner");
     }
 
     @Override
     @Nullable
     public MobEntity getOwner() {
-        return this.owner;
+        return LazyEntityReference.resolve(this.owner, this.getWorld(), MobEntity.class);
     }
 
     @Nullable
@@ -171,7 +175,7 @@ implements Ownable {
     }
 
     public void setOwner(MobEntity owner) {
-        this.owner = owner;
+        this.owner = new LazyEntityReference<MobEntity>(owner);
     }
 
     public void setLifeTicks(int lifeTicks) {
@@ -356,12 +360,14 @@ implements Ownable {
 
         @Override
         public boolean canStart() {
-            return VexEntity.this.owner != null && VexEntity.this.owner.getTarget() != null && this.canTrack(VexEntity.this.owner.getTarget(), this.targetPredicate);
+            MobEntity lv = VexEntity.this.getOwner();
+            return lv != null && lv.getTarget() != null && this.canTrack(lv.getTarget(), this.targetPredicate);
         }
 
         @Override
         public void start() {
-            VexEntity.this.setTarget(VexEntity.this.owner.getTarget());
+            MobEntity lv = VexEntity.this.getOwner();
+            VexEntity.this.setTarget(lv != null ? lv.getTarget() : null);
             super.start();
         }
     }

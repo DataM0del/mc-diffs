@@ -23,6 +23,7 @@ import net.minecraft.screen.Property;
 import net.minecraft.screen.ScreenHandlerContext;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.screen.slot.ForgingSlotsManager;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.BlockPos;
@@ -96,6 +97,12 @@ extends ForgingScreenHandler {
             this.input.setStack(1, ItemStack.EMPTY);
         }
         this.levelCost.set(0);
+        if (player instanceof ServerPlayerEntity) {
+            ServerPlayerEntity lv2 = (ServerPlayerEntity)player;
+            if (!StringHelper.isBlank(this.newItemName) && !this.input.getStack(0).getName().getString().equals(this.newItemName)) {
+                lv2.getTextStream().filterText(this.newItemName);
+            }
+        }
         this.input.setStack(0, ItemStack.EMPTY);
         this.context.run((world, pos) -> {
             BlockState lv = world.getBlockState((BlockPos)pos);

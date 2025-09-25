@@ -12,11 +12,12 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.IllagerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
@@ -40,15 +41,15 @@ extends IllagerEntity {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.spellTicks = nbt.getInt("SpellTicks", 0);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.spellTicks = view.getInt("SpellTicks", 0);
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("SpellTicks", this.spellTicks);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("SpellTicks", this.spellTicks);
     }
 
     @Override

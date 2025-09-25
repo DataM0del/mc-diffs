@@ -15,7 +15,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 
 public class TellRawCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess registryAccess) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("tellraw").requires(source -> source.hasPermissionLevel(2))).then(CommandManager.argument("targets", EntityArgumentType.players()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("message", TextArgumentType.text(registryAccess)).executes(context -> {
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("tellraw").requires(CommandManager.requirePermissionLevel(2))).then(CommandManager.argument("targets", EntityArgumentType.players()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("message", TextArgumentType.text(registryAccess)).executes(context -> {
             int i = 0;
             for (ServerPlayerEntity lv : EntityArgumentType.getPlayers(context, "targets")) {
                 lv.sendMessageToClient(TextArgumentType.parseTextArgument(context, "message", lv), false);

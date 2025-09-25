@@ -35,7 +35,7 @@ public class PathUtil {
     }
 
     public static String getNextUniqueName(Path path, String name, String extension) throws IOException {
-        if (RESERVED_WINDOWS_NAMES.matcher((CharSequence)(name = PathUtil.replaceInvalidChars((String)name))).matches()) {
+        if (!PathUtil.isNotReservedWindowsName((String)(name = PathUtil.replaceInvalidChars((String)name)))) {
             name = "_" + (String)name + "_";
         }
         Matcher matcher = FILE_NAME_WITH_COUNT.matcher((CharSequence)name);
@@ -78,10 +78,14 @@ public class PathUtil {
 
     public static boolean isAllowedName(Path path) {
         for (Path path2 : path) {
-            if (!RESERVED_WINDOWS_NAMES.matcher(path2.toString()).matches()) continue;
+            if (PathUtil.isNotReservedWindowsName(path2.toString())) continue;
             return false;
         }
         return true;
+    }
+
+    public static boolean isNotReservedWindowsName(String path) {
+        return !RESERVED_WINDOWS_NAMES.matcher(path).matches();
     }
 
     public static Path getResourcePath(Path path, String resourceName, String extension) {

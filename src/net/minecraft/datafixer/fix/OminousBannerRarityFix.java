@@ -45,7 +45,7 @@ extends DataFix {
         return typed.updateTyped(opticFinder, typed2 -> {
             boolean bl = typed2.getOptionalTyped(opticFinder2).flatMap(typed -> typed.getOptional(opticFinder3)).map(Pair::getSecond).flatMap(TextFixes::getTranslate).filter(string -> string.equals("block.minecraft.ominous_banner")).isPresent();
             if (bl) {
-                return typed2.updateTyped(opticFinder2, typed -> typed.set(opticFinder3, Pair.of(TypeReferences.TEXT_COMPONENT.typeName(), TextFixes.method_66041("block.minecraft.ominous_banner")))).update(DSL.remainderFinder(), dynamic -> dynamic.set("minecraft:rarity", dynamic.createString("uncommon")));
+                return typed2.updateTyped(opticFinder2, typed -> typed.set(opticFinder3, Pair.of(TypeReferences.TEXT_COMPONENT.typeName(), TextFixes.translate("block.minecraft.ominous_banner")))).update(DSL.remainderFinder(), dynamic -> dynamic.set("minecraft:rarity", dynamic.createString("uncommon")));
             }
             return typed2;
         });

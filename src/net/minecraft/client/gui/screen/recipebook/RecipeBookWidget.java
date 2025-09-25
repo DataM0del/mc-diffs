@@ -17,6 +17,7 @@ import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
@@ -38,7 +39,6 @@ import net.minecraft.client.gui.widget.ToggleButtonWidget;
 import net.minecraft.client.input.KeyCodes;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.recipebook.ClientRecipeBook;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.resource.language.LanguageDefinition;
 import net.minecraft.client.resource.language.LanguageManager;
 import net.minecraft.item.Item;
@@ -143,7 +143,7 @@ Selectable {
         this.searchField = new TextFieldWidget(this.client.textRenderer, i + 25, j + 13, 81, this.client.textRenderer.fontHeight + 5, Text.translatable("itemGroup.search"));
         this.searchField.setMaxLength(50);
         this.searchField.setVisible(true);
-        this.searchField.setEditableColor(0xFFFFFF);
+        this.searchField.setEditableColor(-1);
         this.searchField.setText(string);
         this.searchField.setPlaceholder(SEARCH_HINT_TEXT);
         this.searchFieldRect = ScreenRect.of(NavigationAxis.HORIZONTAL, i + 8, this.searchField.getY(), this.searchField.getX() - this.getLeft(), this.searchField.getHeight());
@@ -300,18 +300,15 @@ Selectable {
         if (!Screen.hasControlDown()) {
             this.displayTime += deltaTicks;
         }
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, 100.0f);
         int k = this.getLeft();
         int l = this.getTop();
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 1.0f, 1.0f, 147, 166, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 1.0f, 1.0f, 147, 166, 256, 256);
         this.searchField.render(context, mouseX, mouseY, deltaTicks);
         for (RecipeGroupButtonWidget lv : this.tabButtons) {
             lv.render(context, mouseX, mouseY, deltaTicks);
         }
         this.toggleCraftableButton.render(context, mouseX, mouseY, deltaTicks);
         this.recipesArea.draw(context, k, l, mouseX, mouseY, deltaTicks);
-        context.getMatrices().pop();
     }
 
     public void drawTooltip(DrawContext context, int x, int y, @Nullable Slot slot) {

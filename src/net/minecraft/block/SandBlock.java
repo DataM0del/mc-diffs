@@ -29,7 +29,7 @@ extends ColoredFallingBlock {
 
     @Override
     public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
-        AmbientDesertBlockSounds.tryPlayAmbientSounds(state, world, pos, random);
+        AmbientDesertBlockSounds.tryPlaySandSounds(world, pos, random);
     }
 }
 

@@ -26,6 +26,8 @@ import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -35,6 +37,7 @@ extends Screen {
     private static final Text NARRATOR_PROMPT = Text.translatable("accessibility.onboarding.screen.narrator");
     private static final int field_41838 = 4;
     private static final int field_41839 = 16;
+    private static final float field_60459 = 1000.0f;
     private final LogoDrawer logoDrawer;
     private final GameOptions gameOptions;
     private final boolean isNarratorUsable;
@@ -44,6 +47,9 @@ extends Screen {
     @Nullable
     private NarratedMultilineTextWidget textWidget;
     private final ThreePartsLayoutWidget layout = new ThreePartsLayoutWidget(this, this.yMargin(), 33);
+    private float fadeTime;
+    private boolean fading = true;
+    private float closeTime;
 
     public AccessibilityOnboardingScreen(GameOptions gameOptions, Runnable onClose) {
         super(TITLE_TEXT);
@@ -95,7 +101,7 @@ extends Screen {
 
     @Override
     public void close() {
-        this.saveAndRun(true, this.onClose);
+        this.closeTime = Util.getMeasuringTimeMs();
     }
 
     private void setScreen(Screen screen) {
@@ -112,14 +118,43 @@ extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        float h;
+        float g;
         super.render(context, mouseX, mouseY, deltaTicks);
         this.tickNarratorPrompt();
+        if (this.fadeTime == 0.0f && this.fading) {
+            this.fadeTime = Util.getMeasuringTimeMs();
+        }
+        if (this.fadeTime > 0.0f) {
+            g = ((float)Util.getMeasuringTimeMs() - this.fadeTime) / 2000.0f;
+            h = 1.0f;
+            if (g >= 1.0f) {
+                this.fading = false;
+                this.fadeTime = 0.0f;
+            } else {
+                g = MathHelper.clamp(g, 0.0f, 1.0f);
+                h = MathHelper.clampedMap(g, 0.5f, 1.0f, 0.0f, 1.0f);
+            }
+            this.setWidgetAlpha(h);
+        }
+        if (this.closeTime > 0.0f) {
+            g = 1.0f - ((float)Util.getMeasuringTimeMs() - this.closeTime) / 1000.0f;
+            h = 0.0f;
+            if (g <= 0.0f) {
+                this.closeTime = 0.0f;
+                this.saveAndRun(true, this.onClose);
+            } else {
+                g = MathHelper.clamp(g, 0.0f, 1.0f);
+                h = MathHelper.clampedMap(g, 0.5f, 1.0f, 0.0f, 1.0f);
+            }
+            this.setWidgetAlpha(h);
+        }
         this.logoDrawer.draw(context, this.width, 1.0f);
     }
 
     @Override
     protected void renderPanoramaBackground(DrawContext context, float deltaTicks) {
-        ROTATING_PANORAMA_RENDERER.render(context, this.width, this.height, 1.0f, 0.0f);
+        this.client.gameRenderer.getRotatingPanoramaRenderer().render(context, this.width, this.height, false);
     }
 
     private void tickNarratorPrompt() {

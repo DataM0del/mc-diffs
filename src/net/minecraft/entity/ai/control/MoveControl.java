@@ -147,6 +147,10 @@ implements Control {
         return this.targetZ;
     }
 
+    public void setWaiting() {
+        this.state = State.WAIT;
+    }
+
     protected static enum State {
         WAIT,
         MOVE_TO,

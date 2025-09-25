@@ -19,10 +19,10 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.event.GameEvent;
@@ -58,18 +58,18 @@ implements Inventory {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
         this.inventory.clear();
-        Inventories.readNbt(nbt, this.inventory, registries);
-        this.lastInteractedSlot = nbt.getInt("last_interacted_slot", -1);
+        Inventories.readData(view, this.inventory);
+        this.lastInteractedSlot = view.getInt("last_interacted_slot", -1);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        Inventories.writeNbt(nbt, this.inventory, true, registries);
-        nbt.putInt("last_interacted_slot", this.lastInteractedSlot);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        Inventories.writeData(view, this.inventory, true);
+        view.putInt("last_interacted_slot", this.lastInteractedSlot);
     }
 
     public int getFilledSlotCount() {
@@ -163,8 +163,8 @@ implements Inventory {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        nbt.remove("Items");
+    public void removeFromCopiedStackData(WriteView view) {
+        view.remove("Items");
     }
 }
 

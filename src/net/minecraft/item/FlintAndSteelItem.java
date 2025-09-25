@@ -42,7 +42,7 @@ extends Item {
             lv2.setBlockState(lv3, (BlockState)lv4.with(Properties.LIT, true), Block.NOTIFY_ALL_AND_REDRAW);
             lv2.emitGameEvent((Entity)lv, GameEvent.BLOCK_CHANGE, lv3);
             if (lv != null) {
-                context.getStack().damage(1, lv, LivingEntity.getSlotForHand(context.getHand()));
+                context.getStack().damage(1, (LivingEntity)lv, LivingEntity.getSlotForHand(context.getHand()));
             }
             return ActionResult.SUCCESS;
         }
@@ -55,7 +55,7 @@ extends Item {
             ItemStack lv7 = context.getStack();
             if (lv instanceof ServerPlayerEntity) {
                 Criteria.PLACED_BLOCK.trigger((ServerPlayerEntity)lv, lv5, lv7);
-                lv7.damage(1, lv, LivingEntity.getSlotForHand(context.getHand()));
+                lv7.damage(1, (LivingEntity)lv, LivingEntity.getSlotForHand(context.getHand()));
             }
             return ActionResult.SUCCESS;
         }

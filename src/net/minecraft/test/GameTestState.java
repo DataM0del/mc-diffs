@@ -278,19 +278,29 @@ public class GameTestState {
         this.listeners.add(listener);
     }
 
+    @Nullable
     public GameTestState init() {
-        this.blockEntity = this.placeTestInstance(Objects.requireNonNull(this.testBlockPos), this.rotation, this.world);
-        this.initializeImmediately();
-        return this;
+        TestInstanceBlockEntity lv = this.placeTestInstance(Objects.requireNonNull(this.testBlockPos), this.rotation, this.world);
+        if (lv != null) {
+            this.blockEntity = lv;
+            this.initializeImmediately();
+            return this;
+        }
+        return null;
     }
 
+    @Nullable
     private TestInstanceBlockEntity placeTestInstance(BlockPos pos, BlockRotation rotation, ServerWorld world) {
         world.setBlockState(pos, Blocks.TEST_INSTANCE_BLOCK.getDefaultState());
-        TestInstanceBlockEntity lv = Objects.requireNonNull((TestInstanceBlockEntity)world.getBlockEntity(pos));
-        RegistryKey<TestInstance> lv2 = this.getInstanceEntry().registryKey();
-        Vec3i lv3 = TestInstanceBlockEntity.getStructureSize(world, lv2).orElse(new Vec3i(1, 1, 1));
-        lv.setData(new TestInstanceBlockEntity.Data(Optional.of(lv2), lv3, rotation, false, TestInstanceBlockEntity.Status.CLEARED, Optional.empty()));
-        return lv;
+        BlockEntity blockEntity = world.getBlockEntity(pos);
+        if (blockEntity instanceof TestInstanceBlockEntity) {
+            TestInstanceBlockEntity lv = (TestInstanceBlockEntity)blockEntity;
+            RegistryKey<TestInstance> lv2 = this.getInstanceEntry().registryKey();
+            Vec3i lv3 = TestInstanceBlockEntity.getStructureSize(world, lv2).orElse(new Vec3i(1, 1, 1));
+            lv.setData(new TestInstanceBlockEntity.Data(Optional.of(lv2), lv3, rotation, false, TestInstanceBlockEntity.Status.CLEARED, Optional.empty()));
+            return lv;
+        }
+        return null;
     }
 
     int getTick() {

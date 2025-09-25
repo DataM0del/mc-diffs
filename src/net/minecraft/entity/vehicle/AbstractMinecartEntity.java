@@ -36,13 +36,12 @@ import net.minecraft.entity.vehicle.ExperimentalMinecartController;
 import net.minecraft.entity.vehicle.MinecartController;
 import net.minecraft.entity.vehicle.VehicleEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
+import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -306,6 +305,13 @@ extends VehicleEntity {
     }
 
     @Override
+    public void onSpawnPacket(EntitySpawnS2CPacket packet) {
+        super.onSpawnPacket(packet);
+        Vec3d lv = this.getVelocity();
+        this.controller.setLerpTargetVelocity(lv.x, lv.y, lv.z);
+    }
+
+    @Override
     public void setVelocityClient(double x, double y, double z) {
         this.controller.setLerpTargetVelocity(x, y, z);
     }
@@ -351,10 +357,11 @@ extends VehicleEntity {
 
     @Override
     public void tickBlockCollision() {
-        if (!AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
-            this.tickBlockCollision(this.getPos(), this.getPos());
-        } else {
+        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
             super.tickBlockCollision();
+        } else {
+            this.tickBlockCollision(this.getPos(), this.getPos());
+            this.clearQueuedCollisionChecks();
         }
     }
 
@@ -413,26 +420,22 @@ extends VehicleEntity {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setCustomBlockState(nbt.get("DisplayState", BlockState.CODEC, lv));
-        this.setBlockOffset(nbt.getInt("DisplayOffset", this.getDefaultBlockOffset()));
-        this.yawFlipped = nbt.getBoolean("FlippedRotation", false);
-        this.firstUpdate = nbt.getBoolean("HasTicked", false);
+    protected void readCustomData(ReadView view) {
+        this.setCustomBlockState(view.read("DisplayState", BlockState.CODEC));
+        this.setBlockOffset(view.getInt("DisplayOffset", this.getDefaultBlockOffset()));
+        this.yawFlipped = view.getBoolean("FlippedRotation", false);
+        this.firstUpdate = view.getBoolean("HasTicked", false);
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        this.getCustomBlockState().ifPresent(state -> {
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put("DisplayState", BlockState.CODEC, lv, state);
-        });
+    protected void writeCustomData(WriteView view) {
+        this.getCustomBlockState().ifPresent(state -> view.put("DisplayState", BlockState.CODEC, state));
         int i = this.getBlockOffset();
         if (i != this.getDefaultBlockOffset()) {
-            nbt.putInt("DisplayOffset", i);
+            view.putInt("DisplayOffset", i);
         }
-        nbt.putBoolean("FlippedRotation", this.yawFlipped);
-        nbt.putBoolean("HasTicked", this.firstUpdate);
+        view.putBoolean("FlippedRotation", this.yawFlipped);
+        view.putBoolean("HasTicked", this.firstUpdate);
     }
 
     @Override

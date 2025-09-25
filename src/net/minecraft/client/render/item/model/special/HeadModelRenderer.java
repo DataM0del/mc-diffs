@@ -12,6 +12,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.SkullBlock;
@@ -20,47 +21,39 @@ import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.SkullBlockEntityModel;
 import net.minecraft.client.render.block.entity.SkullBlockEntityRenderer;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class HeadModelRenderer
-implements SpecialModelRenderer<ProfileComponent> {
-    private final SkullBlock.SkullType kind;
+implements SimpleSpecialModelRenderer {
     private final SkullBlockEntityModel model;
-    @Nullable
-    private final Identifier texture;
     private final float animation;
+    private final RenderLayer renderLayer;
 
-    public HeadModelRenderer(SkullBlock.SkullType kind, SkullBlockEntityModel model, @Nullable Identifier texture, float animation) {
-        this.kind = kind;
+    public HeadModelRenderer(SkullBlockEntityModel model, float animation, RenderLayer renderLayer) {
         this.model = model;
-        this.texture = texture;
         this.animation = animation;
+        this.renderLayer = renderLayer;
     }
 
     @Override
-    @Nullable
-    public ProfileComponent getData(ItemStack arg) {
-        return arg.get(DataComponentTypes.PROFILE);
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
+        SkullBlockEntityRenderer.renderSkull(null, 180.0f, this.animation, matrices, vertexConsumers, light, this.model, this.renderLayer);
     }
 
     @Override
-    public void render(@Nullable ProfileComponent arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
-        RenderLayer lv = SkullBlockEntityRenderer.getRenderLayer(this.kind, arg, this.texture);
-        SkullBlockEntityRenderer.renderSkull(null, 180.0f, this.animation, arg3, arg4, i, this.model, lv);
-    }
-
-    @Override
-    @Nullable
-    public /* synthetic */ Object getData(ItemStack stack) {
-        return this.getData(stack);
+    public void collectVertices(Set<Vector3f> vertices) {
+        MatrixStack lv = new MatrixStack();
+        lv.translate(0.5f, 0.0f, 0.5f);
+        lv.scale(-1.0f, -1.0f, 1.0f);
+        this.model.setHeadRotation(this.animation, 180.0f, 0.0f);
+        this.model.getRootPart().collectVertices(lv, vertices);
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -81,7 +74,11 @@ implements SpecialModelRenderer<ProfileComponent> {
         public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
             SkullBlockEntityModel lv = SkullBlockEntityRenderer.getModels(entityModels, this.kind);
             Identifier lv2 = this.textureOverride.map(id -> id.withPath(texture -> "textures/entity/" + texture + ".png")).orElse(null);
-            return lv != null ? new HeadModelRenderer(this.kind, lv, lv2, this.animation) : null;
+            if (lv == null) {
+                return null;
+            }
+            RenderLayer lv3 = SkullBlockEntityRenderer.getCutoutRenderLayer(this.kind, lv2);
+            return new HeadModelRenderer(lv, this.animation, lv3);
         }
     }
 }

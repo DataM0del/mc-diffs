@@ -143,6 +143,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
 import net.minecraft.util.Unit;
 import net.minecraft.util.math.Direction;
+import net.minecraft.world.waypoint.Waypoint;
 
 public class Items {
     public static final Item AIR = Items.register(Blocks.AIR, AirBlockItem::new);
@@ -490,7 +491,7 @@ public class Items {
     public static final Item CRIMSON_FENCE = Items.register(Blocks.CRIMSON_FENCE);
     public static final Item WARPED_FENCE = Items.register(Blocks.WARPED_FENCE);
     public static final Item PUMPKIN = Items.register(Blocks.PUMPKIN);
-    public static final Item CARVED_PUMPKIN = Items.register(Blocks.CARVED_PUMPKIN, settings -> settings.component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(EquipmentSlot.HEAD).swappable(false).cameraOverlay(Identifier.ofVanilla("misc/pumpkinblur")).build()));
+    public static final Item CARVED_PUMPKIN = Items.register(Blocks.CARVED_PUMPKIN, settings -> Waypoint.disableTracking(settings).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(EquipmentSlot.HEAD).swappable(false).cameraOverlay(Identifier.ofVanilla("misc/pumpkinblur")).build()));
     public static final Item JACK_O_LANTERN = Items.register(Blocks.JACK_O_LANTERN);
     public static final Item NETHERRACK = Items.register(Blocks.NETHERRACK);
     public static final Item SOUL_SAND = Items.register(Blocks.SOUL_SAND);
@@ -763,7 +764,8 @@ public class Items {
     public static final Item RED_CONCRETE_POWDER = Items.register(Blocks.RED_CONCRETE_POWDER);
     public static final Item BLACK_CONCRETE_POWDER = Items.register(Blocks.BLACK_CONCRETE_POWDER);
     public static final Item TURTLE_EGG = Items.register(Blocks.TURTLE_EGG);
-    public static final Item SNIFFER_EGG = Items.register(Blocks.SNIFFER_EGG, settings -> settings.rarity(Rarity.UNCOMMON));
+    public static final Item SNIFFER_EGG = Items.register(Blocks.SNIFFER_EGG, arg -> arg.rarity(Rarity.UNCOMMON));
+    public static final Item DRIED_GHAST = Items.register(Blocks.DRIED_GHAST);
     public static final Item DEAD_TUBE_CORAL_BLOCK = Items.register(Blocks.DEAD_TUBE_CORAL_BLOCK);
     public static final Item DEAD_BRAIN_CORAL_BLOCK = Items.register(Blocks.DEAD_BRAIN_CORAL_BLOCK);
     public static final Item DEAD_BUBBLE_CORAL_BLOCK = Items.register(Blocks.DEAD_BUBBLE_CORAL_BLOCK);
@@ -946,6 +948,22 @@ public class Items {
     public static final Item RAIL = Items.register(Blocks.RAIL);
     public static final Item ACTIVATOR_RAIL = Items.register(Blocks.ACTIVATOR_RAIL);
     public static final Item SADDLE = Items.register("saddle", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofSaddle()));
+    public static final Item WHITE_HARNESS = Items.register("white_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.WHITE)));
+    public static final Item ORANGE_HARNESS = Items.register("orange_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.ORANGE)));
+    public static final Item MAGENTA_HARNESS = Items.register("magenta_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.MAGENTA)));
+    public static final Item LIGHT_BLUE_HARNESS = Items.register("light_blue_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.LIGHT_BLUE)));
+    public static final Item YELLOW_HARNESS = Items.register("yellow_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.YELLOW)));
+    public static final Item LIME_HARNESS = Items.register("lime_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.LIME)));
+    public static final Item PINK_HARNESS = Items.register("pink_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.PINK)));
+    public static final Item GRAY_HARNESS = Items.register("gray_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.GRAY)));
+    public static final Item LIGHT_GRAY_HARNESS = Items.register("light_gray_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.LIGHT_GRAY)));
+    public static final Item CYAN_HARNESS = Items.register("cyan_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.CYAN)));
+    public static final Item PURPLE_HARNESS = Items.register("purple_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.PURPLE)));
+    public static final Item BLUE_HARNESS = Items.register("blue_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.BLUE)));
+    public static final Item BROWN_HARNESS = Items.register("brown_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.BROWN)));
+    public static final Item GREEN_HARNESS = Items.register("green_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.GREEN)));
+    public static final Item RED_HARNESS = Items.register("red_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.RED)));
+    public static final Item BLACK_HARNESS = Items.register("black_harness", new Item.Settings().maxCount(1).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.ofHarness(DyeColor.BLACK)));
     public static final Item MINECART = Items.register("minecart", (Item.Settings settings) -> new MinecartItem((EntityType<? extends AbstractMinecartEntity>)EntityType.MINECART, (Item.Settings)settings), new Item.Settings().maxCount(1));
     public static final Item CHEST_MINECART = Items.register("chest_minecart", (Item.Settings settings) -> new MinecartItem((EntityType<? extends AbstractMinecartEntity>)EntityType.CHEST_MINECART, (Item.Settings)settings), new Item.Settings().maxCount(1));
     public static final Item FURNACE_MINECART = Items.register("furnace_minecart", (Item.Settings settings) -> new MinecartItem((EntityType<? extends AbstractMinecartEntity>)EntityType.FURNACE_MINECART, (Item.Settings)settings), new Item.Settings().maxCount(1));
@@ -1239,6 +1257,7 @@ public class Items {
     public static final Item FOX_SPAWN_EGG = Items.register("fox_spawn_egg", (Item.Settings settings) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.FOX, (Item.Settings)settings));
     public static final Item FROG_SPAWN_EGG = Items.register("frog_spawn_egg", (Item.Settings settings) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.FROG, (Item.Settings)settings));
     public static final Item GHAST_SPAWN_EGG = Items.register("ghast_spawn_egg", (Item.Settings settings) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.GHAST, (Item.Settings)settings));
+    public static final Item HAPPY_GHAST_SPAWN_EGG = Items.register("happy_ghast_spawn_egg", (Item.Settings arg) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.HAPPY_GHAST, (Item.Settings)arg));
     public static final Item GLOW_SQUID_SPAWN_EGG = Items.register("glow_squid_spawn_egg", (Item.Settings settings) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.GLOW_SQUID, (Item.Settings)settings));
     public static final Item GOAT_SPAWN_EGG = Items.register("goat_spawn_egg", (Item.Settings settings) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.GOAT, (Item.Settings)settings));
     public static final Item GUARDIAN_SPAWN_EGG = Items.register("guardian_spawn_egg", (Item.Settings settings) -> new SpawnEggItem((EntityType<? extends MobEntity>)EntityType.GUARDIAN, (Item.Settings)settings));
@@ -1310,13 +1329,13 @@ public class Items {
     public static final Item POISONOUS_POTATO = Items.register("poisonous_potato", new Item.Settings().food(FoodComponents.POISONOUS_POTATO, ConsumableComponents.POISONOUS_POTATO));
     public static final Item MAP = Items.register("map", EmptyMapItem::new);
     public static final Item GOLDEN_CARROT = Items.register("golden_carrot", new Item.Settings().food(FoodComponents.GOLDEN_CARROT));
-    public static final Item SKELETON_SKULL = Items.register(Blocks.SKELETON_SKULL, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.SKELETON_WALL_SKULL, Direction.DOWN, (Item.Settings)settings), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
-    public static final Item WITHER_SKELETON_SKULL = Items.register(Blocks.WITHER_SKELETON_SKULL, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.WITHER_SKELETON_WALL_SKULL, Direction.DOWN, (Item.Settings)settings), new Item.Settings().rarity(Rarity.RARE).equippableUnswappable(EquipmentSlot.HEAD));
-    public static final Item PLAYER_HEAD = Items.register(Blocks.PLAYER_HEAD, (Block block, Item.Settings settings) -> new PlayerHeadItem((Block)block, Blocks.PLAYER_WALL_HEAD, (Item.Settings)settings), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
-    public static final Item ZOMBIE_HEAD = Items.register(Blocks.ZOMBIE_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.ZOMBIE_WALL_HEAD, Direction.DOWN, (Item.Settings)settings), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
-    public static final Item CREEPER_HEAD = Items.register(Blocks.CREEPER_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.CREEPER_WALL_HEAD, Direction.DOWN, (Item.Settings)settings), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
-    public static final Item DRAGON_HEAD = Items.register(Blocks.DRAGON_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.DRAGON_WALL_HEAD, Direction.DOWN, (Item.Settings)settings), new Item.Settings().rarity(Rarity.EPIC).equippableUnswappable(EquipmentSlot.HEAD));
-    public static final Item PIGLIN_HEAD = Items.register(Blocks.PIGLIN_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.PIGLIN_WALL_HEAD, Direction.DOWN, (Item.Settings)settings), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item SKELETON_SKULL = Items.register(Blocks.SKELETON_SKULL, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.SKELETON_WALL_SKULL, Direction.DOWN, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item WITHER_SKELETON_SKULL = Items.register(Blocks.WITHER_SKELETON_SKULL, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.WITHER_SKELETON_WALL_SKULL, Direction.DOWN, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.RARE).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item PLAYER_HEAD = Items.register(Blocks.PLAYER_HEAD, (Block block, Item.Settings settings) -> new PlayerHeadItem((Block)block, Blocks.PLAYER_WALL_HEAD, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item ZOMBIE_HEAD = Items.register(Blocks.ZOMBIE_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.ZOMBIE_WALL_HEAD, Direction.DOWN, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item CREEPER_HEAD = Items.register(Blocks.CREEPER_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.CREEPER_WALL_HEAD, Direction.DOWN, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item DRAGON_HEAD = Items.register(Blocks.DRAGON_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.DRAGON_WALL_HEAD, Direction.DOWN, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.EPIC).equippableUnswappable(EquipmentSlot.HEAD));
+    public static final Item PIGLIN_HEAD = Items.register(Blocks.PIGLIN_HEAD, (Block block, Item.Settings settings) -> new VerticallyAttachableBlockItem((Block)block, Blocks.PIGLIN_WALL_HEAD, Direction.DOWN, Waypoint.disableTracking(settings)), new Item.Settings().rarity(Rarity.UNCOMMON).equippableUnswappable(EquipmentSlot.HEAD));
     public static final Item NETHER_STAR = Items.register("nether_star", new Item.Settings().rarity(Rarity.RARE).component(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true).component(DataComponentTypes.DAMAGE_RESISTANT, new DamageResistantComponent(DamageTypeTags.IS_EXPLOSION)));
     public static final Item PUMPKIN_PIE = Items.register("pumpkin_pie", new Item.Settings().food(FoodComponents.PUMPKIN_PIE));
     public static final Item FIREWORK_ROCKET = Items.register("firework_rocket", FireworkRocketItem::new, new Item.Settings().component(DataComponentTypes.FIREWORKS, new FireworksComponent(1, List.of())));
@@ -1395,6 +1414,7 @@ public class Items {
     public static final Item MUSIC_DISC_5 = Items.register("music_disc_5", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.FIVE));
     public static final Item MUSIC_DISC_PIGSTEP = Items.register("music_disc_pigstep", new Item.Settings().maxCount(1).rarity(Rarity.RARE).jukeboxPlayable(JukeboxSongs.PIGSTEP));
     public static final Item MUSIC_DISC_PRECIPICE = Items.register("music_disc_precipice", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.PRECIPICE));
+    public static final Item MUSIC_DISC_TEARS = Items.register("music_disc_tears", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.TEARS));
     public static final Item DISC_FRAGMENT_5 = Items.register("disc_fragment_5", DiscFragmentItem::new, new Item.Settings().rarity(Rarity.UNCOMMON));
     public static final Item TRIDENT = Items.register("trident", TridentItem::new, new Item.Settings().rarity(Rarity.RARE).maxDamage(250).attributeModifiers(TridentItem.createAttributeModifiers()).component(DataComponentTypes.TOOL, TridentItem.createToolComponent()).enchantable(1).component(DataComponentTypes.WEAPON, new WeaponComponent(1)));
     public static final Item NAUTILUS_SHELL = Items.register("nautilus_shell", new Item.Settings().rarity(Rarity.UNCOMMON));

@@ -12,18 +12,19 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.MessageScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -85,29 +86,29 @@ extends Screen {
 
     private void quitLevel() {
         if (this.client.world != null) {
-            this.client.world.disconnect();
+            this.client.world.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT);
         }
-        this.client.disconnect(new MessageScreen(Text.translatable("menu.savingLevel")));
+        this.client.disconnectWithSavingScreen();
         this.client.setScreen(new TitleScreen());
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.getMatrices().push();
-        context.getMatrices().scale(2.0f, 2.0f, 2.0f);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2 / 2, 30, 0xFFFFFF);
-        context.getMatrices().pop();
+        context.getMatrices().pushMatrix();
+        context.getMatrices().scale(2.0f, 2.0f);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2 / 2, 30, Colors.WHITE);
+        context.getMatrices().popMatrix();
         if (this.message != null) {
-            context.drawCenteredTextWithShadow(this.textRenderer, this.message, this.width / 2, 85, 0xFFFFFF);
+            context.drawCenteredTextWithShadow(this.textRenderer, this.message, this.width / 2, 85, Colors.WHITE);
         }
-        context.drawCenteredTextWithShadow(this.textRenderer, this.scoreText, this.width / 2, 100, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.scoreText, this.width / 2, 100, Colors.WHITE);
         if (this.message != null && mouseY > 85 && mouseY < 85 + this.textRenderer.fontHeight) {
             Style lv = this.getTextComponentUnderMouse(mouseX);
             context.drawHoverEvent(this.textRenderer, lv, mouseX, mouseY);
         }
         if (this.titleScreenButton != null && this.client.getAbuseReportContext().hasDraft()) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, DRAFT_REPORT_ICON_TEXTURE, this.titleScreenButton.getX() + this.titleScreenButton.getWidth() - 17, this.titleScreenButton.getY() + 3, 15, 15);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, DRAFT_REPORT_ICON_TEXTURE, this.titleScreenButton.getX() + this.titleScreenButton.getWidth() - 17, this.titleScreenButton.getY() + 3, 15, 15);
         }
     }
 
@@ -136,10 +137,11 @@ extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        ClickEvent clickEvent;
         Style lv;
-        if (this.message != null && mouseY > 85.0 && mouseY < (double)(85 + this.textRenderer.fontHeight) && (lv = this.getTextComponentUnderMouse((int)mouseX)) != null && lv.getClickEvent() != null && lv.getClickEvent().getAction() == ClickEvent.Action.OPEN_URL) {
-            this.handleTextClick(lv);
-            return false;
+        if (this.message != null && mouseY > 85.0 && mouseY < (double)(85 + this.textRenderer.fontHeight) && (lv = this.getTextComponentUnderMouse((int)mouseX)) != null && (clickEvent = lv.getClickEvent()) instanceof ClickEvent.OpenUrl) {
+            ClickEvent.OpenUrl lv2 = (ClickEvent.OpenUrl)clickEvent;
+            return DeathScreen.handleOpenUri(this.client, this, lv2.uri());
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }

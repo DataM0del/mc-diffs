@@ -59,7 +59,7 @@ extends Item {
         lv.setBlockState(lv2, optional.get(), Block.NOTIFY_ALL_AND_REDRAW);
         lv.emitGameEvent(GameEvent.BLOCK_CHANGE, lv2, GameEvent.Emitter.of(lv3, optional.get()));
         if (lv3 != null) {
-            lv4.damage(1, lv3, LivingEntity.getSlotForHand(context.getHand()));
+            lv4.damage(1, (LivingEntity)lv3, LivingEntity.getSlotForHand(context.getHand()));
         }
         return ActionResult.SUCCESS;
     }

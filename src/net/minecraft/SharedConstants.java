@@ -16,22 +16,22 @@ public class SharedConstants {
     @Deprecated
     public static final boolean IS_DEVELOPMENT_VERSION = false;
     @Deprecated
-    public static final int WORLD_VERSION = 4325;
+    public static final int WORLD_VERSION = 4435;
     @Deprecated
     public static final String CURRENT_SERIES = "main";
     @Deprecated
-    public static final String VERSION_NAME = "1.21.5";
+    public static final String VERSION_NAME = "1.21.6";
     @Deprecated
-    public static final int RELEASE_TARGET_PROTOCOL_VERSION = 770;
+    public static final int RELEASE_TARGET_PROTOCOL_VERSION = 771;
     @Deprecated
-    public static final int field_29736 = 243;
-    public static final int SNBT_TOO_OLD_THRESHOLD = 4292;
+    public static final int field_29736 = 256;
+    public static final int SNBT_TOO_OLD_THRESHOLD = 4420;
     private static final int field_29708 = 30;
     public static final boolean CRASH_ON_UNCAUGHT_THREAD_EXCEPTION = false;
     @Deprecated
-    public static final int RESOURCE_PACK_VERSION = 55;
+    public static final int RESOURCE_PACK_VERSION = 63;
     @Deprecated
-    public static final int DATA_PACK_VERSION = 71;
+    public static final int DATA_PACK_VERSION = 80;
     @Deprecated
     public static final int field_39963 = 1;
     public static final int field_39964 = 1;
@@ -44,6 +44,8 @@ public class SharedConstants {
     public static final boolean field_29748 = false;
     public static final boolean field_33753 = false;
     public static final boolean field_29749 = false;
+    public static final boolean field_59991 = false;
+    public static final boolean field_60328 = false;
     public static final boolean field_29750 = false;
     public static final boolean field_29751 = false;
     public static final boolean field_29752 = false;
@@ -89,10 +91,12 @@ public class SharedConstants {
     public static final boolean field_48778 = false;
     public static final boolean field_47178 = false;
     public static final boolean field_58199 = false;
+    public static final boolean field_60521 = false;
     public static final boolean field_34368 = false;
     public static final boolean field_29710 = false;
     public static final boolean field_34369 = false;
     public static final boolean field_34370 = false;
+    public static final boolean field_60959 = false;
     public static boolean DEBUG_BIOME_SOURCE = false;
     public static boolean DEBUG_NOISE = false;
     public static final boolean field_29711 = false;
@@ -164,7 +168,7 @@ public class SharedConstants {
     }
 
     public static int getProtocolVersion() {
-        return 770;
+        return 771;
     }
 
     public static boolean isOutsideGenerationArea(ChunkPos pos) {

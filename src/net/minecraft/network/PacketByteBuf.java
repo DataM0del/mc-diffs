@@ -7,6 +7,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
@@ -60,7 +61,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
@@ -108,9 +109,9 @@ extends ByteBuf {
     }
 
     public <T> T decodeAsJson(Codec<T> codec) {
-        JsonElement jsonElement = JsonHelper.deserialize(GSON, this.readString(), JsonElement.class);
+        JsonElement jsonElement = LenientJsonParser.parse(this.readString());
         DataResult dataResult = codec.parse(JsonOps.INSTANCE, jsonElement);
-        return (T)dataResult.getOrThrow(error -> new DecoderException("Failed to decode json: " + error));
+        return (T)dataResult.getOrThrow(error -> new DecoderException("Failed to decode JSON: " + error));
     }
 
     public <T> void encodeAsJson(Codec<T> codec, T value) {
@@ -225,6 +226,23 @@ extends ByteBuf {
             return Optional.of(reader.decode(this));
         }
         return Optional.empty();
+    }
+
+    public <L, R> void writeEither(Either<L, R> either, PacketEncoder<? super PacketByteBuf, L> leftEncoder, PacketEncoder<? super PacketByteBuf, R> rightEncoder) {
+        either.ifLeft(object -> {
+            this.writeBoolean(true);
+            leftEncoder.encode(this, object);
+        }).ifRight(object -> {
+            this.writeBoolean(false);
+            rightEncoder.encode(this, object);
+        });
+    }
+
+    public <L, R> Either<L, R> readEither(PacketDecoder<? super PacketByteBuf, L> leftDecoder, PacketDecoder<? super PacketByteBuf, R> rightDecoder) {
+        if (this.readBoolean()) {
+            return Either.left(leftDecoder.decode(this));
+        }
+        return Either.right(rightDecoder.decode(this));
     }
 
     @Nullable

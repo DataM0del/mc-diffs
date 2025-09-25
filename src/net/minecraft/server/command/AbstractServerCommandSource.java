@@ -8,13 +8,13 @@ import com.mojang.brigadier.Message;
 import com.mojang.brigadier.ResultConsumer;
 import com.mojang.brigadier.exceptions.CommandExceptionType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.command.PermissionLevelSource;
 import net.minecraft.command.ReturnValueConsumer;
 import net.minecraft.server.function.Tracer;
 import org.jetbrains.annotations.Nullable;
 
-public interface AbstractServerCommandSource<T extends AbstractServerCommandSource<T>> {
-    public boolean hasPermissionLevel(int var1);
-
+public interface AbstractServerCommandSource<T extends AbstractServerCommandSource<T>>
+extends PermissionLevelSource {
     public T withReturnValueConsumer(ReturnValueConsumer var1);
 
     public ReturnValueConsumer getReturnValueConsumer();

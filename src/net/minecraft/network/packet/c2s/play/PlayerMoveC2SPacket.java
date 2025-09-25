@@ -28,20 +28,20 @@ implements Packet<ServerPlayPacketListener> {
     static int toFlag(boolean changePosition, boolean changeLook) {
         int i = 0;
         if (changePosition) {
-            i |= 1;
+            i |= CHANGE_POSITION_FLAG;
         }
         if (changeLook) {
-            i |= 2;
+            i |= CHANGE_LOOK_FLAG;
         }
         return i;
     }
 
     static boolean changePosition(int flag) {
-        return (flag & 1) != 0;
+        return (flag & CHANGE_POSITION_FLAG) != 0;
     }
 
     static boolean changeLook(int flag) {
-        return (flag & 2) != 0;
+        return (flag & CHANGE_LOOK_FLAG) != 0;
     }
 
     protected PlayerMoveC2SPacket(double x, double y, double z, float yaw, float pitch, boolean onGround, boolean horizontalCollision, boolean changePosition, boolean changeLook) {

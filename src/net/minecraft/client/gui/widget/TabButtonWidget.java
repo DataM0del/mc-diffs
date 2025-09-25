@@ -11,6 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.Screen;
@@ -19,7 +20,6 @@ import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.tab.Tab;
 import net.minecraft.client.gui.tab.TabManager;
 import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -44,14 +44,15 @@ extends ClickableWidget {
 
     @Override
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        context.drawGuiTexture(RenderLayer::getGuiTextured, TAB_BUTTON_TEXTURES.get(this.isCurrentTab(), this.isSelected()), this.getX(), this.getY(), this.width, this.height);
+        int k;
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TAB_BUTTON_TEXTURES.get(this.isCurrentTab(), this.isSelected()), this.getX(), this.getY(), this.width, this.height);
         TextRenderer lv = MinecraftClient.getInstance().textRenderer;
-        int k = this.active ? -1 : -6250336;
-        this.drawMessage(context, lv, k);
+        int n = k = this.active ? -1 : -6250336;
         if (this.isCurrentTab()) {
             this.renderBackgroundTexture(context, this.getX() + 2, this.getY() + 2, this.getRight() - 2, this.getBottom());
             this.drawCurrentTabLine(context, lv, k);
         }
+        this.drawMessage(context, lv, k);
     }
 
     protected void renderBackgroundTexture(DrawContext context, int left, int top, int right, int bottom) {
@@ -76,6 +77,7 @@ extends ClickableWidget {
     @Override
     protected void appendClickableNarrations(NarrationMessageBuilder builder) {
         builder.put(NarrationPart.TITLE, (Text)Text.translatable("gui.narrate.tab", this.tab.getTitle()));
+        builder.put(NarrationPart.HINT, this.tab.getNarratedHint());
     }
 
     @Override

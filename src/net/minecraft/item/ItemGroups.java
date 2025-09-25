@@ -875,6 +875,7 @@ public class ItemGroups {
             entries.add(Items.FROGSPAWN);
             entries.add(Items.TURTLE_EGG);
             entries.add(Items.SNIFFER_EGG);
+            entries.add(Items.DRIED_GHAST);
             entries.add(Items.WHEAT_SEEDS);
             entries.add(Items.COCOA_BEANS);
             entries.add(Items.PUMPKIN_SEEDS);
@@ -1279,6 +1280,22 @@ public class ItemGroups {
             entries.add(Items.ELYTRA);
             ItemGroups.addFireworkRockets(entries, ItemGroup.StackVisibility.PARENT_AND_SEARCH_TABS);
             entries.add(Items.SADDLE);
+            entries.add(Items.WHITE_HARNESS);
+            entries.add(Items.LIGHT_GRAY_HARNESS);
+            entries.add(Items.GRAY_HARNESS);
+            entries.add(Items.BLACK_HARNESS);
+            entries.add(Items.BROWN_HARNESS);
+            entries.add(Items.RED_HARNESS);
+            entries.add(Items.ORANGE_HARNESS);
+            entries.add(Items.YELLOW_HARNESS);
+            entries.add(Items.LIME_HARNESS);
+            entries.add(Items.GREEN_HARNESS);
+            entries.add(Items.CYAN_HARNESS);
+            entries.add(Items.LIGHT_BLUE_HARNESS);
+            entries.add(Items.BLUE_HARNESS);
+            entries.add(Items.PURPLE_HARNESS);
+            entries.add(Items.MAGENTA_HARNESS);
+            entries.add(Items.PINK_HARNESS);
             entries.add(Items.CARROT_ON_A_STICK);
             entries.add(Items.WARPED_FUNGUS_ON_A_STICK);
             entries.add(Items.OAK_BOAT);
@@ -1330,6 +1347,7 @@ public class ItemGroups {
             entries.add(Items.MUSIC_DISC_RELIC);
             entries.add(Items.MUSIC_DISC_5);
             entries.add(Items.MUSIC_DISC_PIGSTEP);
+            entries.add(Items.MUSIC_DISC_TEARS);
         }).build());
         Registry.register(registry, COMBAT, ItemGroup.create(ItemGroup.Row.BOTTOM, 1).displayName(Text.translatable("itemGroup.combat")).icon(() -> new ItemStack(Items.NETHERITE_SWORD)).entries((displayContext, entries) -> {
             entries.add(Items.WOODEN_SWORD);
@@ -1631,6 +1649,7 @@ public class ItemGroups {
             entries.add(Items.GLOW_SQUID_SPAWN_EGG);
             entries.add(Items.GOAT_SPAWN_EGG);
             entries.add(Items.GUARDIAN_SPAWN_EGG);
+            entries.add(Items.HAPPY_GHAST_SPAWN_EGG);
             entries.add(Items.HOGLIN_SPAWN_EGG);
             entries.add(Items.HORSE_SPAWN_EGG);
             entries.add(Items.HUSK_SPAWN_EGG);

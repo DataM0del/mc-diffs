@@ -19,6 +19,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.LoadingDisplay;
 import net.minecraft.client.gui.screen.Screen;
@@ -28,7 +29,6 @@ import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.network.LanServerInfo;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
@@ -205,7 +205,7 @@ extends AlwaysSelectedEntryListWidget<Entry> {
                 SERVER_PINGER_THREAD_POOL.submit(() -> {
                     try {
                         this.screen.getServerListPinger().add(this.server, () -> this.client.execute(this::saveFile), () -> {
-                            this.server.setStatus(this.server.protocolVersion == SharedConstants.getGameVersion().getProtocolVersion() ? ServerInfo.Status.SUCCESSFUL : ServerInfo.Status.INCOMPATIBLE);
+                            this.server.setStatus(this.server.protocolVersion == SharedConstants.getGameVersion().protocolVersion() ? ServerInfo.Status.SUCCESSFUL : ServerInfo.Status.INCOMPATIBLE);
                             this.client.execute(this::update);
                         });
                     } catch (UnknownHostException unknownHostException) {
@@ -240,7 +240,7 @@ extends AlwaysSelectedEntryListWidget<Entry> {
             }
             p = x + entryWidth - 10 - 5;
             if (this.statusIconTexture != null) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, this.statusIconTexture, p, y, 10, 8);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.statusIconTexture, p, y, 10, 8);
             }
             if (!Arrays.equals(bs = this.server.getFavicon(), this.favicon)) {
                 if (this.uploadFavicon(bs)) {
@@ -255,9 +255,9 @@ extends AlwaysSelectedEntryListWidget<Entry> {
             int r = p - q - 5;
             context.drawTextWithShadow(this.client.textRenderer, lv, r, y + 1, Colors.GRAY);
             if (this.statusTooltipText != null && mouseX >= p && mouseX <= p + 10 && mouseY >= y && mouseY <= y + 8) {
-                this.screen.setTooltip(this.statusTooltipText);
+                context.drawTooltip(this.statusTooltipText, mouseX, mouseY);
             } else if (this.playerListSummary != null && mouseX >= r && mouseX <= r + q && mouseY >= y && mouseY <= y - 1 + this.client.textRenderer.fontHeight) {
-                this.screen.setTooltip(Lists.transform(this.playerListSummary, Text::asOrderedText));
+                context.drawTooltip(Lists.transform(this.playerListSummary, Text::asOrderedText), mouseX, mouseY);
             }
             if (this.client.options.getTouchscreen().getValue().booleanValue() || hovered) {
                 context.fill(x, y, x + 32, y + 32, -1601138544);
@@ -265,23 +265,23 @@ extends AlwaysSelectedEntryListWidget<Entry> {
                 int t = mouseY - y;
                 if (this.canConnect()) {
                     if (s < 32 && s > 16) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, JOIN_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, JOIN_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                     } else {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, JOIN_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, JOIN_TEXTURE, x, y, 32, 32);
                     }
                 }
                 if (index > 0) {
                     if (s < 16 && t < 16) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_UP_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_UP_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                     } else {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_UP_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_UP_TEXTURE, x, y, 32, 32);
                     }
                 }
                 if (index < this.screen.getServerList().size() - 1) {
                     if (s < 16 && t > 16) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_DOWN_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                     } else {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_DOWN_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_TEXTURE, x, y, 32, 32);
                     }
                 }
             }
@@ -320,7 +320,7 @@ extends AlwaysSelectedEntryListWidget<Entry> {
         }
 
         protected void draw(DrawContext context, int x, int y, Identifier textureId) {
-            context.drawTexture(RenderLayer::getGuiTextured, textureId, x, y, 0.0f, 0.0f, 32, 32, 32, 32);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, textureId, x, y, 0.0f, 0.0f, 32, 32, 32, 32);
         }
 
         private boolean canConnect() {
@@ -463,9 +463,9 @@ extends AlwaysSelectedEntryListWidget<Entry> {
             context.drawTextWithShadow(this.client.textRenderer, TITLE_TEXT, x + 32 + 3, y + 1, Colors.WHITE);
             context.drawTextWithShadow(this.client.textRenderer, this.server.getMotd(), x + 32 + 3, y + 12, Colors.GRAY);
             if (this.client.options.hideServerAddress) {
-                context.drawTextWithShadow(this.client.textRenderer, HIDDEN_ADDRESS_TEXT, x + 32 + 3, y + 12 + 11, 0x303030);
+                context.drawTextWithShadow(this.client.textRenderer, HIDDEN_ADDRESS_TEXT, x + 32 + 3, y + 12 + 11, -13619152);
             } else {
-                context.drawTextWithShadow(this.client.textRenderer, this.server.getAddressPort(), x + 32 + 3, y + 12 + 11, 0x303030);
+                context.drawTextWithShadow(this.client.textRenderer, this.server.getAddressPort(), x + 32 + 3, y + 12 + 11, -13619152);
             }
         }
 

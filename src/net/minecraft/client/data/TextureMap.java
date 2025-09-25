@@ -285,6 +285,10 @@ public class TextureMap {
         return new TextureMap().put(TextureKey.PARTICLE, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_north")).put(TextureKey.BOTTOM, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_bottom")).put(TextureKey.TOP, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_top")).put(TextureKey.NORTH, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_north")).put(TextureKey.SOUTH, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_south")).put(TextureKey.EAST, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_east")).put(TextureKey.WEST, TextureMap.getSubId(Blocks.SNIFFER_EGG, age + "_west"));
     }
 
+    public static TextureMap driedGhast(String hydration) {
+        return new TextureMap().put(TextureKey.PARTICLE, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_north")).put(TextureKey.BOTTOM, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_bottom")).put(TextureKey.TOP, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_top")).put(TextureKey.NORTH, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_north")).put(TextureKey.SOUTH, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_south")).put(TextureKey.EAST, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_east")).put(TextureKey.WEST, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_west")).put(TextureKey.TENTACLES, TextureMap.getSubId(Blocks.DRIED_GHAST, hydration + "_tentacles"));
+    }
+
     public static TextureMap campfire(Block block) {
         return new TextureMap().put(TextureKey.LIT_LOG, TextureMap.getSubId(block, "_log_lit")).put(TextureKey.FIRE, TextureMap.getSubId(block, "_fire"));
     }

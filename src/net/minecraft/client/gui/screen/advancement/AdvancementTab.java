@@ -16,11 +16,11 @@ import net.minecraft.advancement.AdvancementDisplay;
 import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.advancement.PlacedAdvancement;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.advancement.AdvancementTabType;
 import net.minecraft.client.gui.screen.advancement.AdvancementWidget;
 import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -98,8 +98,8 @@ public class AdvancementTab {
             this.initialized = true;
         }
         context.enableScissor(x, y, x + 234, y + 113);
-        context.getMatrices().push();
-        context.getMatrices().translate(x, y, 0.0f);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(x, y);
         Identifier lv = this.display.getBackground().map(AssetInfo::texturePath).orElse(TextureManager.MISSING_IDENTIFIER);
         int k = MathHelper.floor(this.originX);
         int l = MathHelper.floor(this.originY);
@@ -107,19 +107,17 @@ public class AdvancementTab {
         int n = l % 16;
         for (int o = -1; o <= 15; ++o) {
             for (int p = -1; p <= 8; ++p) {
-                context.drawTexture(RenderLayer::getGuiTextured, lv, m + 16 * o, n + 16 * p, 0.0f, 0.0f, 16, 16, 16, 16);
+                context.drawTexture(RenderPipelines.GUI_TEXTURED, lv, m + 16 * o, n + 16 * p, 0.0f, 0.0f, 16, 16, 16, 16);
             }
         }
         this.rootWidget.renderLines(context, k, l, true);
         this.rootWidget.renderLines(context, k, l, false);
         this.rootWidget.renderWidgets(context, k, l);
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
         context.disableScissor();
     }
 
     public void drawWidgetTooltip(DrawContext context, int mouseX, int mouseY, int x, int y) {
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, -200.0f);
         context.fill(0, 0, 234, 113, MathHelper.floor(this.alpha * 255.0f) << 24);
         boolean bl = false;
         int m = MathHelper.floor(this.originX);
@@ -132,7 +130,6 @@ public class AdvancementTab {
                 break;
             }
         }
-        context.getMatrices().pop();
         this.alpha = bl ? MathHelper.clamp(this.alpha + 0.02f, 0.0f, 0.3f) : MathHelper.clamp(this.alpha - 0.04f, 0.0f, 1.0f);
     }
 

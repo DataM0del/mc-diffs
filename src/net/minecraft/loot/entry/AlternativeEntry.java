@@ -15,10 +15,18 @@ import net.minecraft.loot.entry.EntryCombiner;
 import net.minecraft.loot.entry.LootPoolEntry;
 import net.minecraft.loot.entry.LootPoolEntryType;
 import net.minecraft.loot.entry.LootPoolEntryTypes;
+import net.minecraft.util.ErrorReporter;
 
 public class AlternativeEntry
 extends CombinedEntry {
     public static final MapCodec<AlternativeEntry> CODEC = AlternativeEntry.createCodec(AlternativeEntry::new);
+    public static final ErrorReporter.Error UNREACHABLE_ENTRY_ERROR = new ErrorReporter.Error(){
+
+        @Override
+        public String getMessage() {
+            return "Unreachable entry!";
+        }
+    };
 
     AlternativeEntry(List<LootPoolEntry> list, List<LootCondition> list2) {
         super(list, list2);
@@ -50,7 +58,7 @@ extends CombinedEntry {
         super.validate(reporter);
         for (int i = 0; i < this.children.size() - 1; ++i) {
             if (!((LootPoolEntry)this.children.get((int)i)).conditions.isEmpty()) continue;
-            reporter.report("Unreachable entry!");
+            reporter.report(UNREACHABLE_ENTRY_ERROR);
         }
     }
 

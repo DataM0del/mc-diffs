@@ -11,30 +11,28 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
+import org.jetbrains.annotations.Nullable;
 
 public class EyeOfEnderEntity
 extends Entity
 implements FlyingItemEntity {
     private static final float field_52507 = 12.25f;
+    private static final float field_60555 = 8.0f;
+    private static final float field_60556 = 12.0f;
     private static final TrackedData<ItemStack> ITEM = DataTracker.registerData(EyeOfEnderEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
-    private double targetX;
-    private double targetY;
-    private double targetZ;
+    @Nullable
+    private Vec3d targetPos;
     private int lifespan;
     private boolean dropsItem;
 
@@ -77,73 +75,27 @@ implements FlyingItemEntity {
         return distance < (e *= 64.0) * e;
     }
 
-    public void initTargetPos(BlockPos pos) {
-        double g;
-        double d = pos.getX();
-        int i = pos.getY();
-        double e = pos.getZ();
-        double f = d - this.getX();
-        double h = Math.sqrt(f * f + (g = e - this.getZ()) * g);
-        if (h > 12.0) {
-            this.targetX = this.getX() + f / h * 12.0;
-            this.targetZ = this.getZ() + g / h * 12.0;
-            this.targetY = this.getY() + 8.0;
-        } else {
-            this.targetX = d;
-            this.targetY = i;
-            this.targetZ = e;
-        }
+    public void initTargetPos(Vec3d pos) {
+        Vec3d lv = pos.subtract(this.getPos());
+        double d = lv.horizontalLength();
+        this.targetPos = d > 12.0 ? this.getPos().add(lv.x / d * 12.0, 8.0, lv.z / d * 12.0) : pos;
         this.lifespan = 0;
         this.dropsItem = this.random.nextInt(5) > 0;
     }
 
     @Override
-    public void setVelocityClient(double x, double y, double z) {
-        this.setVelocity(x, y, z);
-        if (this.lastPitch == 0.0f && this.lastYaw == 0.0f) {
-            double g = Math.sqrt(x * x + z * z);
-            this.setYaw((float)(MathHelper.atan2(x, z) * 57.2957763671875));
-            this.setPitch((float)(MathHelper.atan2(y, g) * 57.2957763671875));
-            this.lastYaw = this.getYaw();
-            this.lastPitch = this.getPitch();
-        }
-    }
-
-    @Override
     public void tick() {
         super.tick();
-        Vec3d lv = this.getVelocity();
-        double d = this.getX() + lv.x;
-        double e = this.getY() + lv.y;
-        double f = this.getZ() + lv.z;
-        double g = lv.horizontalLength();
-        this.setPitch(ProjectileEntity.updateRotation(this.lastPitch, (float)(MathHelper.atan2(lv.y, g) * 57.2957763671875)));
-        this.setYaw(ProjectileEntity.updateRotation(this.lastYaw, (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875)));
-        if (!this.getWorld().isClient) {
-            double h = this.targetX - d;
-            double i = this.targetZ - f;
-            float j = (float)Math.sqrt(h * h + i * i);
-            float k = (float)MathHelper.atan2(i, h);
-            double l = MathHelper.lerp(0.0025, g, (double)j);
-            double m = lv.y;
-            if (j < 1.0f) {
-                l *= 0.8;
-                m *= 0.8;
-            }
-            int n = this.getY() < this.targetY ? 1 : -1;
-            lv = new Vec3d(Math.cos(k) * l, m + ((double)n - m) * (double)0.015f, Math.sin(k) * l);
-            this.setVelocity(lv);
+        Vec3d lv = this.getPos().add(this.getVelocity());
+        if (!this.getWorld().isClient() && this.targetPos != null) {
+            this.setVelocity(EyeOfEnderEntity.updateVelocity(this.getVelocity(), lv, this.targetPos));
         }
-        float o = 0.25f;
-        if (this.isTouchingWater()) {
-            for (int p = 0; p < 4; ++p) {
-                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, d - lv.x * 0.25, e - lv.y * 0.25, f - lv.z * 0.25, lv.x, lv.y, lv.z);
-            }
-        } else {
-            this.getWorld().addParticleClient(ParticleTypes.PORTAL, d - lv.x * 0.25 + this.random.nextDouble() * 0.6 - 0.3, e - lv.y * 0.25 - 0.5, f - lv.z * 0.25 + this.random.nextDouble() * 0.6 - 0.3, lv.x, lv.y, lv.z);
+        if (this.getWorld().isClient()) {
+            Vec3d lv2 = lv.subtract(this.getVelocity().multiply(0.25));
+            this.addParticles(lv2, this.getVelocity());
         }
-        if (!this.getWorld().isClient) {
-            this.setPosition(d, e, f);
+        this.setPosition(lv);
+        if (!this.getWorld().isClient()) {
             ++this.lifespan;
             if (this.lifespan > 80 && !this.getWorld().isClient) {
                 this.playSound(SoundEvents.ENTITY_ENDER_EYE_DEATH, 1.0f, 1.0f);
@@ -154,21 +106,40 @@ implements FlyingItemEntity {
                     this.getWorld().syncWorldEvent(WorldEvents.EYE_OF_ENDER_BREAKS, this.getBlockPos(), 0);
                 }
             }
-        } else {
-            this.setPosition(d, e, f);
         }
     }
 
-    @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("Item", ItemStack.CODEC, lv, this.getStack());
+    private void addParticles(Vec3d pos, Vec3d velocity) {
+        if (this.isTouchingWater()) {
+            for (int i = 0; i < 4; ++i) {
+                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
+            }
+        } else {
+            this.getWorld().addParticleClient(ParticleTypes.PORTAL, pos.x + this.random.nextDouble() * 0.6 - 0.3, pos.y - 0.5, pos.z + this.random.nextDouble() * 0.6 - 0.3, velocity.x, velocity.y, velocity.z);
+        }
+    }
+
+    private static Vec3d updateVelocity(Vec3d velocity, Vec3d currentPos, Vec3d targetPos) {
+        Vec3d lv = new Vec3d(targetPos.x - currentPos.x, 0.0, targetPos.z - currentPos.z);
+        double d = lv.length();
+        double e = MathHelper.lerp(0.0025, velocity.horizontalLength(), d);
+        double f = velocity.y;
+        if (d < 1.0) {
+            e *= 0.8;
+            f *= 0.8;
+        }
+        double g = currentPos.y - velocity.y < targetPos.y ? 1.0 : -1.0;
+        return lv.multiply(e / d).add(0.0, f + (g - f) * 0.015, 0.0);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setItem(nbt.get("Item", ItemStack.CODEC, lv).orElse(this.getItem()));
+    protected void writeCustomData(WriteView view) {
+        view.put("Item", ItemStack.CODEC, this.getStack());
+    }
+
+    @Override
+    protected void readCustomData(ReadView view) {
+        this.setItem(view.read("Item", ItemStack.CODEC).orElse(this.getItem()));
     }
 
     private ItemStack getItem() {

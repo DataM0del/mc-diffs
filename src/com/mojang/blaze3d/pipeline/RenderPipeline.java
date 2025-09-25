@@ -11,6 +11,7 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.LogicOp;
 import com.mojang.blaze3d.platform.PolygonMode;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -24,6 +25,7 @@ import net.minecraft.client.gl.Defines;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.annotation.DeobfuscateClass;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 @DeobfuscateClass
@@ -46,8 +48,10 @@ public class RenderPipeline {
     private final VertexFormat.DrawMode vertexFormatMode;
     private final float depthBiasScaleFactor;
     private final float depthBiasConstant;
+    private final int sortKey;
+    private static int sortKeySeed;
 
-    protected RenderPipeline(Identifier location, Identifier vertexShader, Identifier fragmentShader, Defines shaderDefines, List<String> samplers, List<UniformDescription> uniforms, Optional<BlendFunction> blendFunction, DepthTestFunction depthTestFunction, PolygonMode polygonMode, boolean cull, boolean writeColor, boolean writeAlpha, boolean writeDepth, LogicOp colorLogic, VertexFormat vertexFormat, VertexFormat.DrawMode vertexFormatMode, float depthBiasScaleFactor, float depthBiasConstant) {
+    protected RenderPipeline(Identifier location, Identifier vertexShader, Identifier fragmentShader, Defines shaderDefines, List<String> samplers, List<UniformDescription> uniforms, Optional<BlendFunction> blendFunction, DepthTestFunction depthTestFunction, PolygonMode polygonMode, boolean cull, boolean writeColor, boolean writeAlpha, boolean writeDepth, LogicOp colorLogic, VertexFormat vertexFormat, VertexFormat.DrawMode vertexFormatMode, float depthBiasScaleFactor, float depthBiasConstant, int sortKey) {
         this.location = location;
         this.vertexShader = vertexShader;
         this.fragmentShader = fragmentShader;
@@ -66,6 +70,15 @@ public class RenderPipeline {
         this.vertexFormatMode = vertexFormatMode;
         this.depthBiasScaleFactor = depthBiasScaleFactor;
         this.depthBiasConstant = depthBiasConstant;
+        this.sortKey = sortKey;
+    }
+
+    public int getSortKey() {
+        return this.sortKey;
+    }
+
+    public static void updateSortKeySeed() {
+        sortKeySeed = Math.round(100000.0f * (float)Math.random());
     }
 
     public String toString() {
@@ -159,6 +172,7 @@ public class RenderPipeline {
     @Environment(value=EnvType.CLIENT)
     @DeobfuscateClass
     public static class Builder {
+        private static int nextPipelineSortKey;
         private Optional<Identifier> location = Optional.empty();
         private Optional<Identifier> fragmentShader = Optional.empty();
         private Optional<Identifier> vertexShader = Optional.empty();
@@ -247,7 +261,21 @@ public class RenderPipeline {
             if (this.uniforms.isEmpty()) {
                 this.uniforms = Optional.of(new ArrayList());
             }
+            if (type == UniformType.TEXEL_BUFFER) {
+                throw new IllegalArgumentException("Cannot use texel buffer without specifying texture format");
+            }
             this.uniforms.get().add(new UniformDescription(name, type));
+            return this;
+        }
+
+        public Builder withUniform(String name, UniformType type, TextureFormat format) {
+            if (this.uniforms.isEmpty()) {
+                this.uniforms = Optional.of(new ArrayList());
+            }
+            if (type != UniformType.TEXEL_BUFFER) {
+                throw new IllegalArgumentException("Only texel buffer can specify texture format");
+            }
+            this.uniforms.get().add(new UniformDescription(name, format));
             return this;
         }
 
@@ -392,7 +420,7 @@ public class RenderPipeline {
             if (this.vertexFormatMode.isEmpty()) {
                 throw new IllegalStateException("Missing vertex mode");
             }
-            return new RenderPipeline(this.location.get(), this.vertexShader.get(), this.fragmentShader.get(), this.definesBuilder.orElse(Defines.builder()).build(), List.copyOf(this.samplers.orElse(new ArrayList())), this.uniforms.orElse(Collections.emptyList()), this.blendFunction, this.depthTestFunction.orElse(DepthTestFunction.LEQUAL_DEPTH_TEST), this.polygonMode.orElse(PolygonMode.FILL), this.cull.orElse(true), this.writeColor.orElse(true), this.writeAlpha.orElse(true), this.writeDepth.orElse(true), this.colorLogic.orElse(LogicOp.NONE), this.vertexFormat.get(), this.vertexFormatMode.get(), this.depthBiasScaleFactor, this.depthBiasConstant);
+            return new RenderPipeline(this.location.get(), this.vertexShader.get(), this.fragmentShader.get(), this.definesBuilder.orElse(Defines.builder()).build(), List.copyOf(this.samplers.orElse(new ArrayList())), this.uniforms.orElse(Collections.emptyList()), this.blendFunction, this.depthTestFunction.orElse(DepthTestFunction.LEQUAL_DEPTH_TEST), this.polygonMode.orElse(PolygonMode.FILL), this.cull.orElse(true), this.writeColor.orElse(true), this.writeAlpha.orElse(true), this.writeDepth.orElse(true), this.colorLogic.orElse(LogicOp.NONE), this.vertexFormat.get(), this.vertexFormatMode.get(), this.depthBiasScaleFactor, this.depthBiasConstant, nextPipelineSortKey++);
         }
     }
 
@@ -403,7 +431,22 @@ public class RenderPipeline {
 
     @Environment(value=EnvType.CLIENT)
     @DeobfuscateClass
-    public record UniformDescription(String name, UniformType type) {
+    public record UniformDescription(String name, UniformType type, @Nullable TextureFormat textureFormat) {
+        public UniformDescription(String name, UniformType type) {
+            this(name, type, null);
+            if (type == UniformType.TEXEL_BUFFER) {
+                throw new IllegalArgumentException("Texel buffer needs a texture format");
+            }
+        }
+
+        public UniformDescription(String name, TextureFormat format) {
+            this(name, UniformType.TEXEL_BUFFER, format);
+        }
+
+        @Nullable
+        public TextureFormat textureFormat() {
+            return this.textureFormat;
+        }
     }
 }
 

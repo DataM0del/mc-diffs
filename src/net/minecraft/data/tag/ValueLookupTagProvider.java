@@ -5,8 +5,8 @@ package net.minecraft.data.tag;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import net.minecraft.data.DataOutput;
+import net.minecraft.data.tag.ProvidedTagBuilder;
 import net.minecraft.data.tag.TagProvider;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -28,47 +28,9 @@ extends TagProvider<T> {
         this.valueToKey = valueToKey;
     }
 
-    @Override
-    protected ObjectBuilder<T> getOrCreateTagBuilder(TagKey<T> arg) {
-        TagBuilder lv = this.getTagBuilder(arg);
-        return new ObjectBuilder<T>(lv, this.valueToKey);
-    }
-
-    @Override
-    protected /* synthetic */ TagProvider.ProvidedTagBuilder getOrCreateTagBuilder(TagKey tag) {
-        return this.getOrCreateTagBuilder(tag);
-    }
-
-    protected static class ObjectBuilder<T>
-    extends TagProvider.ProvidedTagBuilder<T> {
-        private final Function<T, RegistryKey<T>> valueToKey;
-
-        ObjectBuilder(TagBuilder builder, Function<T, RegistryKey<T>> valueToKey) {
-            super(builder);
-            this.valueToKey = valueToKey;
-        }
-
-        @Override
-        public ObjectBuilder<T> addTag(TagKey<T> arg) {
-            super.addTag(arg);
-            return this;
-        }
-
-        public final ObjectBuilder<T> add(T value) {
-            ((TagProvider.ProvidedTagBuilder)this).add(this.valueToKey.apply(value));
-            return this;
-        }
-
-        @SafeVarargs
-        public final ObjectBuilder<T> add(T ... values) {
-            Stream.of(values).map(this.valueToKey).forEach(this::add);
-            return this;
-        }
-
-        @Override
-        public /* synthetic */ TagProvider.ProvidedTagBuilder addTag(TagKey identifiedTag) {
-            return this.addTag(identifiedTag);
-        }
+    protected ProvidedTagBuilder<T, T> builder(TagKey<T> tag) {
+        TagBuilder lv = this.getTagBuilder(tag);
+        return ProvidedTagBuilder.of(lv).mapped(this.valueToKey);
     }
 }
 

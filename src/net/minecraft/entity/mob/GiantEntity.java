@@ -18,7 +18,7 @@ extends HostileEntity {
     }
 
     public static DefaultAttributeContainer.Builder createGiantAttributes() {
-        return HostileEntity.createHostileAttributes().add(EntityAttributes.MAX_HEALTH, 100.0).add(EntityAttributes.MOVEMENT_SPEED, 0.5).add(EntityAttributes.ATTACK_DAMAGE, 50.0);
+        return HostileEntity.createHostileAttributes().add(EntityAttributes.MAX_HEALTH, 100.0).add(EntityAttributes.MOVEMENT_SPEED, 0.5).add(EntityAttributes.ATTACK_DAMAGE, 50.0).add(EntityAttributes.CAMERA_DISTANCE, 16.0);
     }
 
     @Override

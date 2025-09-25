@@ -13,6 +13,7 @@ import net.minecraft.network.packet.c2s.play.BoatPaddleStateC2SPacket;
 import net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket;
 import net.minecraft.network.packet.c2s.play.BundleItemSelectedC2SPacket;
 import net.minecraft.network.packet.c2s.play.ButtonClickC2SPacket;
+import net.minecraft.network.packet.c2s.play.ChangeGameModeC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatCommandSignedC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
 import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
@@ -164,6 +165,8 @@ ServerQueryPingPacketListener {
     public void onJigsawGenerating(JigsawGeneratingC2SPacket var1);
 
     public void onUpdateDifficulty(UpdateDifficultyC2SPacket var1);
+
+    public void onChangeGameMode(ChangeGameModeC2SPacket var1);
 
     public void onUpdateDifficultyLock(UpdateDifficultyLockC2SPacket var1);
 

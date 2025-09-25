@@ -8,6 +8,7 @@
 package net.minecraft.server.integrated;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
 import java.net.SocketAddress;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -18,13 +19,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.world.PlayerSaveHandler;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class IntegratedPlayerManager
 extends PlayerManager {
+    private static final Logger LOGGER = LogUtils.getLogger();
     @Nullable
     private NbtCompound userData;
 
@@ -36,7 +41,11 @@ extends PlayerManager {
     @Override
     protected void savePlayerData(ServerPlayerEntity player) {
         if (this.getServer().isHost(player.getGameProfile())) {
-            this.userData = player.writeNbt(new NbtCompound());
+            try (ErrorReporter.Logging lv = new ErrorReporter.Logging(player.getErrorReporterContext(), LOGGER);){
+                NbtWriteView lv2 = NbtWriteView.create(lv, player.getRegistryManager());
+                player.writeData(lv2);
+                this.userData = lv2.getNbt();
+            }
         }
         super.savePlayerData(player);
     }

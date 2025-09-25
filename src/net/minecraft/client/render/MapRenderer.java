@@ -32,8 +32,8 @@ import org.joml.Matrix4f;
 public class MapRenderer {
     private static final float field_53102 = -0.01f;
     private static final float field_53103 = -0.001f;
-    private static final int DEFAULT_IMAGE_WIDTH = 128;
-    private static final int DEFAULT_IMAGE_HEIGHT = 128;
+    public static final int DEFAULT_IMAGE_WIDTH = 128;
+    public static final int DEFAULT_IMAGE_HEIGHT = 128;
     private final MapTextureManager textureManager;
     private final MapDecorationsAtlasManager decorationsAtlasManager;
 
@@ -75,9 +75,9 @@ public class MapRenderer {
                 float g = MathHelper.clamp(f2, 0.0f, 6.0f / 9.0f);
                 matrices.push();
                 matrices.translate((float)lv2.x / 2.0f + 64.0f - f * g / 2.0f, (float)lv2.z / 2.0f + 64.0f + 4.0f, -0.025f);
-                matrices.scale(g, g, 1.0f);
-                matrices.translate(0.0f, 0.0f, -0.1f);
-                lv5.draw(lv2.name, 0.0f, 0.0f, -1, false, matrices.peek().getPositionMatrix(), vertexConsumers, TextRenderer.TextLayerType.NORMAL, Integer.MIN_VALUE, light, false);
+                matrices.scale(g, g, -1.0f);
+                matrices.translate(0.0f, 0.0f, 0.1f);
+                lv5.draw(lv2.name, 0.0f, 0.0f, -1, false, matrices.peek().getPositionMatrix(), vertexConsumers, TextRenderer.TextLayerType.NORMAL, Integer.MIN_VALUE, light);
                 matrices.pop();
             }
             ++j;

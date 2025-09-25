@@ -29,7 +29,7 @@ extends DataFix {
 
     @Override
     protected TypeRewriteRule makeRule() {
-        return this.fixTypeEverywhereTyped(this.name, this.getInputSchema().getType(TypeReferences.LEVEL), levelTyped -> levelTyped.update(DSL.remainderFinder(), this::removeFeatureToggles));
+        return this.fixTypeEverywhereTyped(this.name, this.getInputSchema().getType(TypeReferences.LIGHTWEIGHT_LEVEL), levelTyped -> levelTyped.update(DSL.remainderFinder(), this::removeFeatureToggles));
     }
 
     private <T> Dynamic<T> removeFeatureToggles(Dynamic<T> dynamic) {

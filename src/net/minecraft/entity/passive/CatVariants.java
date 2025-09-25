@@ -4,24 +4,19 @@
 package net.minecraft.entity.passive;
 
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.entity.VariantSelectorProvider;
 import net.minecraft.entity.passive.CatVariant;
 import net.minecraft.entity.spawn.MoonBrightnessSpawnCondition;
 import net.minecraft.entity.spawn.SpawnConditionSelectors;
-import net.minecraft.entity.spawn.SpawnContext;
 import net.minecraft.entity.spawn.StructureSpawnCondition;
 import net.minecraft.predicate.NumberRange;
-import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registerable;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.StructureTags;
 import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.world.gen.structure.Structure;
 
 public interface CatVariants {
@@ -62,10 +57,6 @@ public interface CatVariants {
 
     private static void register(Registerable<CatVariant> registry, RegistryKey<CatVariant> key, String assetId, SpawnConditionSelectors spawnConditions) {
         registry.register(key, new CatVariant(new AssetInfo(Identifier.ofVanilla(assetId)), spawnConditions));
-    }
-
-    public static Optional<RegistryEntry.Reference<CatVariant>> select(Random random, DynamicRegistryManager registries, SpawnContext context) {
-        return VariantSelectorProvider.select(registries.getOrThrow(RegistryKeys.CAT_VARIANT).streamEntries(), RegistryEntry::value, random, context);
     }
 }
 

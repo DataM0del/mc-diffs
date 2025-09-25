@@ -9,7 +9,6 @@ package net.minecraft.client.realms;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.util.UndashedUuid;
 import java.net.URI;
@@ -35,15 +34,23 @@ import net.minecraft.client.realms.dto.PendingInvitesList;
 import net.minecraft.client.realms.dto.PingResult;
 import net.minecraft.client.realms.dto.PlayerActivities;
 import net.minecraft.client.realms.dto.PlayerInfo;
+import net.minecraft.client.realms.dto.RealmsConfigurationDto;
 import net.minecraft.client.realms.dto.RealmsDescriptionDto;
 import net.minecraft.client.realms.dto.RealmsNews;
 import net.minecraft.client.realms.dto.RealmsNotification;
+import net.minecraft.client.realms.dto.RealmsOptionsDto;
+import net.minecraft.client.realms.dto.RealmsRegion;
+import net.minecraft.client.realms.dto.RealmsRegionDataList;
+import net.minecraft.client.realms.dto.RealmsRegionSelectionPreference;
 import net.minecraft.client.realms.dto.RealmsServer;
 import net.minecraft.client.realms.dto.RealmsServerAddress;
 import net.minecraft.client.realms.dto.RealmsServerList;
 import net.minecraft.client.realms.dto.RealmsServerPlayerList;
+import net.minecraft.client.realms.dto.RealmsSettingDto;
 import net.minecraft.client.realms.dto.RealmsWorldOptions;
 import net.minecraft.client.realms.dto.RealmsWorldResetDto;
+import net.minecraft.client.realms.dto.RegionData;
+import net.minecraft.client.realms.dto.RegionSelectionMethod;
 import net.minecraft.client.realms.dto.Subscription;
 import net.minecraft.client.realms.dto.UploadInfo;
 import net.minecraft.client.realms.dto.WorldDownload;
@@ -53,6 +60,8 @@ import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.exception.RetryCallException;
 import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.realms.util.UploadTokenCache;
+import net.minecraft.client.session.Session;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -74,6 +83,7 @@ public class RealmsClient {
     private static final String ACTIVITIES_ENDPOINT = "activities";
     private static final String OPS_ENDPOINT = "ops";
     private static final String PING_STAT_ENDPOINT = "regions/ping/stat";
+    private static final String PREFERRED_REGIONS_ENDPOINT = "regions/preferredRegions";
     private static final String TRIAL_ENDPOINT = "trial";
     private static final String NOTIFICATIONS_ENDPOINT = "notifications";
     private static final String FEATURE_ENDPOINT = "feature/v1";
@@ -97,7 +107,7 @@ public class RealmsClient {
     private static final String ACCEPT_INVITATION_ENDPOINT = "/accept/$INVITATION_ID";
     private static final String REJECT_INVITATION_ENDPOINT = "/reject/$INVITATION_ID";
     private static final String WORLD_ENDPOINT_4 = "/$WORLD_ID";
-    private static final String WORLD_ENDPOINT_5 = "/$WORLD_ID";
+    private static final String WORLD_CONFIGURATION_ENDPOINT = "/$WORLD_ID/configuration";
     private static final String WORLD_SLOT_ENDPOINT = "/$WORLD_ID/slot/$SLOT_ID";
     private static final String WORLD_OPEN_ENDPOINT = "/$WORLD_ID/open";
     private static final String WORLD_CLOSE_ENDPOINT = "/$WORLD_ID/close";
@@ -154,15 +164,19 @@ public class RealmsClient {
     }
 
     private Set<String> fetchFeatureFlags() {
+        Session lv = MinecraftClient.getInstance().getSession();
+        if (lv.getAccountType() != Session.AccountType.MSA) {
+            return Set.of();
+        }
         String string = RealmsClient.url(FEATURE_ENDPOINT, null, false);
         try {
             String string2 = this.execute(Request.get(string, 5000, 10000));
-            JsonArray jsonArray = JsonParser.parseString(string2).getAsJsonArray();
+            JsonArray jsonArray = LenientJsonParser.parse(string2).getAsJsonArray();
             Set<String> set = jsonArray.asList().stream().map(JsonElement::getAsString).collect(Collectors.toSet());
             LOGGER.debug("Fetched Realms feature flags: {}", (Object)set);
             return set;
-        } catch (RealmsServiceException lv) {
-            LOGGER.error("Failed to fetch Realms feature flags", lv);
+        } catch (RealmsServiceException lv2) {
+            LOGGER.error("Failed to fetch Realms feature flags", lv2);
         } catch (Exception exception) {
             LOGGER.error("Could not parse Realms feature flags", exception);
         }
@@ -175,19 +189,19 @@ public class RealmsClient {
             string = (String)string + LIST_USER_WORLDS_OF_TYPE_ANY_ENDPOINT;
         }
         String string2 = this.execute(Request.get((String)string));
-        return RealmsServerList.parse(string2);
+        return RealmsServerList.parse(JSON, string2);
     }
 
     public List<RealmsServer> getPrereleaseEligibleServers() throws RealmsServiceException {
         String string = this.url("worlds/listPrereleaseEligibleWorlds");
         String string2 = this.execute(Request.get(string));
-        return RealmsServerList.parse((String)string2).servers;
+        return RealmsServerList.parse((CheckedGson)RealmsClient.JSON, (String)string2).servers;
     }
 
     public RealmsServer createPrereleaseServer(Long parentWorldId) throws RealmsServiceException {
         String string = String.valueOf(parentWorldId);
         String string2 = this.url(WORLDS_ENDPOINT + CREATE_PRERELEASE_REALM_ENDPOINT.replace("$PARENT_WORLD_ID", string));
-        return RealmsServer.parse(this.execute(Request.post(string2, string)));
+        return RealmsServer.parse(JSON, this.execute(Request.post(string2, string)));
     }
 
     public List<RealmsNotification> listNotifications() throws RealmsServiceException {
@@ -218,7 +232,27 @@ public class RealmsClient {
     public RealmsServer getOwnWorld(long worldId) throws RealmsServiceException {
         String string = this.url(WORLDS_ENDPOINT + ID_ENDPOINT.replace("$ID", String.valueOf(worldId)));
         String string2 = this.execute(Request.get(string));
-        return RealmsServer.parse(string2);
+        return RealmsServer.parse(JSON, string2);
+    }
+
+    public RealmsRegionDataList getRegionDataList() throws RealmsServiceException {
+        String string = this.url(PREFERRED_REGIONS_ENDPOINT);
+        String string2 = this.execute(Request.get(string));
+        try {
+            RealmsRegionDataList lv = JSON.fromJson(string2, RealmsRegionDataList.class);
+            if (lv == null) {
+                return RealmsRegionDataList.empty();
+            }
+            Set set = lv.regionData().stream().map(RegionData::region).collect(Collectors.toSet());
+            for (RealmsRegion lv2 : RealmsRegion.values()) {
+                if (lv2 == RealmsRegion.INVALID_REGION || set.contains((Object)lv2)) continue;
+                LOGGER.debug("No realms region matching {} in server response", (Object)lv2);
+            }
+            return lv;
+        } catch (Exception exception) {
+            LOGGER.error("Could not parse PreferredRegionSelections: {}", (Object)exception.getMessage());
+            return RealmsRegionDataList.empty();
+        }
     }
 
     public PlayerActivities getPlayerActivities(long worldId) throws RealmsServiceException {
@@ -236,7 +270,7 @@ public class RealmsClient {
     public RealmsServerAddress join(long worldId) throws RealmsServiceException {
         String string = this.url(WORLDS_ENDPOINT + JOIN_PC_ENDPOINT.replace("$ID", "" + worldId));
         String string2 = this.execute(Request.get(string, 5000, 30000));
-        return RealmsServerAddress.parse(string2);
+        return RealmsServerAddress.parse(JSON, string2);
     }
 
     public void initializeWorld(long worldId, String name, String motd) throws RealmsServiceException {
@@ -274,12 +308,12 @@ public class RealmsClient {
         this.execute(Request.delete(string));
     }
 
-    public RealmsServer invite(long worldId, String profileName) throws RealmsServiceException {
+    public List<PlayerInfo> invite(long worldId, String profileName) throws RealmsServiceException {
         PlayerInfo lv = new PlayerInfo();
         lv.setName(profileName);
         String string2 = this.url(INVITES_ENDPOINT + "/$WORLD_ID".replace("$WORLD_ID", String.valueOf(worldId)));
         String string3 = this.execute(Request.post(string2, JSON.toJson(lv)));
-        return RealmsServer.parse(string3);
+        return RealmsServer.parse((CheckedGson)RealmsClient.JSON, (String)string3).players;
     }
 
     public BackupList backupsFor(long worldId) throws RealmsServiceException {
@@ -288,15 +322,18 @@ public class RealmsClient {
         return BackupList.parse(string2);
     }
 
-    public void update(long worldId, String name, String motd) throws RealmsServiceException {
-        RealmsDescriptionDto lv = new RealmsDescriptionDto(name, motd);
-        String string3 = this.url(WORLDS_ENDPOINT + "/$WORLD_ID".replace("$WORLD_ID", String.valueOf(worldId)));
-        this.execute(Request.post(string3, JSON.toJson(lv)));
+    public void configure(long worldId, String name, String description, @Nullable RealmsRegionSelectionPreference regionSelectionPreference, int slotId, RealmsWorldOptions options, List<RealmsSettingDto> settings) throws RealmsServiceException {
+        RealmsRegionSelectionPreference lv = regionSelectionPreference != null ? regionSelectionPreference : new RealmsRegionSelectionPreference(RegionSelectionMethod.DEFAULT, null);
+        RealmsDescriptionDto lv2 = new RealmsDescriptionDto(name, description);
+        RealmsOptionsDto lv3 = new RealmsOptionsDto(slotId, options, RealmsSettingDto.isHardcore(settings));
+        RealmsConfigurationDto lv4 = new RealmsConfigurationDto(lv3, settings, lv, lv2);
+        String string3 = this.url(WORLDS_ENDPOINT + WORLD_CONFIGURATION_ENDPOINT.replace("$WORLD_ID", String.valueOf(worldId)));
+        this.execute(Request.post(string3, JSON.toJson(lv4)));
     }
 
-    public void updateSlot(long worldId, int slot, RealmsWorldOptions options) throws RealmsServiceException {
+    public void updateSlot(long worldId, int slot, RealmsWorldOptions options, List<RealmsSettingDto> settings) throws RealmsServiceException {
         String string = this.url(WORLDS_ENDPOINT + WORLD_SLOT_ENDPOINT.replace("$WORLD_ID", String.valueOf(worldId)).replace("$SLOT_ID", String.valueOf(slot)));
-        String string2 = options.toJson();
+        String string2 = JSON.toJson(new RealmsOptionsDto(slot, options, RealmsSettingDto.isHardcore(settings)));
         this.execute(Request.post(string, string2));
     }
 
@@ -449,7 +486,7 @@ public class RealmsClient {
     private String execute(Request<?> r) throws RealmsServiceException {
         r.cookie("sid", this.sessionId);
         r.cookie("user", this.username);
-        r.cookie("version", SharedConstants.getGameVersion().getName());
+        r.cookie("version", SharedConstants.getGameVersion().name());
         r.prerelease(RealmsMainScreen.isSnapshotRealmsEligible());
         try {
             int i = r.responseCode();
@@ -463,6 +500,10 @@ public class RealmsClient {
                     String string2 = r.getHeader("WWW-Authenticate");
                     LOGGER.info("Could not authorize you against Realms server: {}", (Object)string2);
                     throw new RealmsServiceException(new RealmsError.AuthenticationError(string2));
+                }
+                String string2 = r.connection.getContentType();
+                if (string2 != null && string2.startsWith("text/html")) {
+                    throw new RealmsServiceException(RealmsError.SimpleHttpError.unreadableHtmlBody(i, string));
                 }
                 RealmsError lv = RealmsError.ofHttp(i, string);
                 throw new RealmsServiceException(lv);

@@ -100,6 +100,7 @@ import net.minecraft.network.packet.c2s.play.BoatPaddleStateC2SPacket;
 import net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket;
 import net.minecraft.network.packet.c2s.play.BundleItemSelectedC2SPacket;
 import net.minecraft.network.packet.c2s.play.ButtonClickC2SPacket;
+import net.minecraft.network.packet.c2s.play.ChangeGameModeC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatCommandSignedC2SPacket;
 import net.minecraft.network.packet.c2s.play.ChatMessageC2SPacket;
 import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
@@ -182,6 +183,7 @@ import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.sync.ItemStackHash;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
+import net.minecraft.server.command.GameModeCommand;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.filter.FilteredMessage;
 import net.minecraft.server.filter.TextStream;
@@ -192,12 +194,14 @@ import net.minecraft.server.network.ServerCommonNetworkHandler;
 import net.minecraft.server.network.ServerConfigurationNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.test.TestInstance;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Cooldown;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
@@ -394,8 +398,12 @@ TickablePacketListener {
 
     @Override
     public void onPlayerInput(PlayerInputC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.setPlayerInput(packet.input());
+        if (this.player.isLoaded()) {
+            this.player.updateLastActionTime();
+            this.player.setSneaking(packet.input().sneak());
+        }
     }
 
     private static boolean isMovementInvalid(double x, double y, double z, float yaw, float pitch) {
@@ -412,7 +420,7 @@ TickablePacketListener {
 
     @Override
     public void onVehicleMove(VehicleMoveC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (ServerPlayNetworkHandler.isMovementInvalid(packet.position().getX(), packet.position().getY(), packet.position().getZ(), packet.yaw(), packet.pitch())) {
             this.disconnect(Text.translatable("multiplayer.disconnect.invalid_vehicle_movement"));
             return;
@@ -422,8 +430,8 @@ TickablePacketListener {
         }
         Entity lv = this.player.getRootVehicle();
         if (lv != this.player && lv.getControllingPassenger() == this.player && lv == this.topmostRiddenEntity) {
-            LivingEntity lv3;
-            ServerWorld lv2 = this.player.getServerWorld();
+            LivingEntity lv4;
+            ServerWorld lv2 = this.player.getWorld();
             double d = lv.getX();
             double e = lv.getY();
             double f = lv.getZ();
@@ -442,13 +450,13 @@ TickablePacketListener {
                 this.sendPacket(VehicleMoveS2CPacket.fromVehicle(lv));
                 return;
             }
-            boolean bl = lv2.isSpaceEmpty(lv, lv.getBoundingBox().contract(0.0625));
+            Box lv3 = lv.getBoundingBox();
             l = g - this.updatedRiddenX;
             m = h - this.updatedRiddenY;
             n = i - this.updatedRiddenZ;
-            boolean bl2 = lv.groundCollision;
-            if (lv instanceof LivingEntity && (lv3 = (LivingEntity)lv).isClimbing()) {
-                lv3.onLanding();
+            boolean bl = lv.groundCollision;
+            if (lv instanceof LivingEntity && (lv4 = (LivingEntity)lv).isClimbing()) {
+                lv4.onLanding();
             }
             lv.move(MovementType.PLAYER, new Vec3d(l, m, n));
             double q = m;
@@ -459,26 +467,25 @@ TickablePacketListener {
             }
             n = i - lv.getZ();
             p = l * l + m * m + n * n;
-            boolean bl3 = false;
+            boolean bl2 = false;
             if (p > 0.0625) {
-                bl3 = true;
+                bl2 = true;
                 LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", lv.getName().getString(), this.player.getName().getString(), Math.sqrt(p));
             }
-            lv.updatePositionAndAngles(g, h, i, j, k);
-            boolean bl4 = lv2.isSpaceEmpty(lv, lv.getBoundingBox().contract(0.0625));
-            if (bl && (bl3 || !bl4)) {
+            if (bl2 && lv2.isSpaceEmpty(lv, lv3) || this.isEntityNotCollidingWithBlocks(lv2, lv, lv3, g, h, i)) {
                 lv.updatePositionAndAngles(d, e, f, j, k);
                 this.sendPacket(VehicleMoveS2CPacket.fromVehicle(lv));
                 lv.popQueuedCollisionCheck();
                 return;
             }
-            this.player.getServerWorld().getChunkManager().updatePosition(this.player);
-            Vec3d lv4 = new Vec3d(lv.getX() - d, lv.getY() - e, lv.getZ() - f);
-            this.handleMovement(lv4);
-            lv.setMovement(packet.onGround(), lv4);
-            lv.handleFall(lv4.x, lv4.y, lv4.z, packet.onGround());
-            this.player.increaseTravelMotionStats(lv4.x, lv4.y, lv4.z);
-            this.vehicleFloating = q >= -0.03125 && !bl2 && !this.server.isFlightEnabled() && !lv.hasNoGravity() && this.isEntityOnAir(lv);
+            lv.updatePositionAndAngles(g, h, i, j, k);
+            this.player.getWorld().getChunkManager().updatePosition(this.player);
+            Vec3d lv5 = new Vec3d(lv.getX() - d, lv.getY() - e, lv.getZ() - f);
+            this.handleMovement(lv5);
+            lv.setMovement(packet.onGround(), lv5);
+            lv.handleFall(lv5.x, lv5.y, lv5.z, packet.onGround());
+            this.player.increaseTravelMotionStats(lv5.x, lv5.y, lv5.z);
+            this.vehicleFloating = q >= -0.03125 && !bl && !this.server.isFlightEnabled() && !lv.isFlyingVehicle() && !lv.hasNoGravity() && this.isEntityOnAir(lv);
             this.updatedRiddenX = lv.getX();
             this.updatedRiddenY = lv.getY();
             this.updatedRiddenZ = lv.getZ();
@@ -491,7 +498,7 @@ TickablePacketListener {
 
     @Override
     public void onTeleportConfirm(TeleportConfirmC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (packet.getTeleportId() == this.requestedTeleportId) {
             if (this.requestedTeleportPos == null) {
                 this.disconnect(Text.translatable("multiplayer.disconnect.invalid_player_movement"));
@@ -508,13 +515,13 @@ TickablePacketListener {
 
     @Override
     public void onPlayerLoaded(PlayerLoadedC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.setLoaded(true);
     }
 
     @Override
     public void onRecipeBookData(RecipeBookDataC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         ServerRecipeManager.ServerRecipe lv = this.server.getRecipeManager().get(packet.recipeId());
         if (lv != null) {
             this.player.getRecipeBook().unmarkHighlighted(lv.parent().id());
@@ -523,19 +530,19 @@ TickablePacketListener {
 
     @Override
     public void onBundleItemSelected(BundleItemSelectedC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.currentScreenHandler.selectBundleStack(packet.slotId(), packet.selectedItemIndex());
     }
 
     @Override
     public void onRecipeCategoryOptions(RecipeCategoryOptionsC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.getRecipeBook().setCategoryOptions(packet.getCategory(), packet.isGuiOpen(), packet.isFilteringCraftable());
     }
 
     @Override
     public void onAdvancementTab(AdvancementTabC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (packet.getAction() == AdvancementTabC2SPacket.Action.OPENED_TAB) {
             Identifier lv = Objects.requireNonNull(packet.getTabToOpen());
             AdvancementEntry lv2 = this.server.getAdvancementLoader().get(lv);
@@ -547,7 +554,7 @@ TickablePacketListener {
 
     @Override
     public void onRequestCommandCompletions(RequestCommandCompletionsC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         StringReader stringReader = new StringReader(packet.getPartialCommand());
         if (stringReader.canRead() && stringReader.peek() == '/') {
             stringReader.skip();
@@ -561,7 +568,7 @@ TickablePacketListener {
 
     @Override
     public void onUpdateCommandBlock(UpdateCommandBlockC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.server.areCommandBlocksEnabled()) {
             this.player.sendMessage(Text.translatable("advMode.notEnabled"));
             return;
@@ -613,7 +620,7 @@ TickablePacketListener {
 
     @Override
     public void onUpdateCommandBlockMinecart(UpdateCommandBlockMinecartC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.server.areCommandBlocksEnabled()) {
             this.player.sendMessage(Text.translatable("advMode.notEnabled"));
             return;
@@ -637,7 +644,7 @@ TickablePacketListener {
     @Override
     public void onPickItemFromBlock(PickItemFromBlockC2SPacket packet) {
         boolean bl;
-        ServerWorld lv = this.player.getServerWorld();
+        ServerWorld lv = this.player.getWorld();
         NetworkThreadUtils.forceMainThread(packet, this, lv);
         BlockPos lv2 = packet.pos();
         if (!this.player.canInteractWithBlockAt(lv2, 1.0)) {
@@ -661,16 +668,19 @@ TickablePacketListener {
         BlockEntity lv;
         BlockEntity blockEntity = lv = state.hasBlockEntity() ? world.getBlockEntity(pos) : null;
         if (lv != null) {
-            NbtCompound lv2 = lv.createComponentlessNbt(world.getRegistryManager());
-            lv.removeFromCopiedStackNbt(lv2);
-            BlockItem.setBlockEntityData(stack, lv.getType(), lv2);
-            stack.applyComponentsFrom(lv.createComponentMap());
+            try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(lv.getReporterContext(), LOGGER);){
+                NbtWriteView lv3 = NbtWriteView.create(lv2, world.getRegistryManager());
+                lv.writeComponentlessData(lv3);
+                lv.removeFromCopiedStackData(lv3);
+                BlockItem.setBlockEntityData(stack, lv.getType(), lv3);
+                stack.applyComponentsFrom(lv.createComponentMap());
+            }
         }
     }
 
     @Override
     public void onPickItemFromEntity(PickItemFromEntityC2SPacket packet) {
-        ServerWorld lv = this.player.getServerWorld();
+        ServerWorld lv = this.player.getWorld();
         NetworkThreadUtils.forceMainThread(packet, this, lv);
         Entity lv2 = lv.getEntityOrDragonPart(packet.id());
         if (lv2 == null || !this.player.canInteractWithEntity(lv2, 3.0)) {
@@ -697,13 +707,13 @@ TickablePacketListener {
         } else if (this.player.isInCreativeMode()) {
             lv.swapStackWithHotbar(stack);
         }
-        this.player.networkHandler.sendPacket(new UpdateSelectedSlotS2CPacket(lv.getSelectedSlot()));
+        this.sendPacket(new UpdateSelectedSlotS2CPacket(lv.getSelectedSlot()));
         this.player.playerScreenHandler.sendContentUpdates();
     }
 
     @Override
     public void onRenameItem(RenameItemC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         ScreenHandler screenHandler = this.player.currentScreenHandler;
         if (screenHandler instanceof AnvilScreenHandler) {
             AnvilScreenHandler lv = (AnvilScreenHandler)screenHandler;
@@ -717,7 +727,7 @@ TickablePacketListener {
 
     @Override
     public void onUpdateBeacon(UpdateBeaconC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         ScreenHandler screenHandler = this.player.currentScreenHandler;
         if (screenHandler instanceof BeaconScreenHandler) {
             BeaconScreenHandler lv = (BeaconScreenHandler)screenHandler;
@@ -731,7 +741,7 @@ TickablePacketListener {
 
     @Override
     public void onUpdateStructureBlock(UpdateStructureBlockC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isCreativeLevelTwoOp()) {
             return;
         }
@@ -764,7 +774,7 @@ TickablePacketListener {
                 } else if (packet.getAction() == StructureBlockBlockEntity.Action.LOAD_AREA) {
                     if (!lv4.isStructureAvailable()) {
                         this.player.sendMessage(Text.translatable("structure_block.load_not_found", string), false);
-                    } else if (lv4.loadAndTryPlaceStructure(this.player.getServerWorld())) {
+                    } else if (lv4.loadAndTryPlaceStructure(this.player.getWorld())) {
                         this.player.sendMessage(Text.translatable("structure_block.load_success", string), false);
                     } else {
                         this.player.sendMessage(Text.translatable("structure_block.load_prepare", string), false);
@@ -786,7 +796,7 @@ TickablePacketListener {
 
     @Override
     public void onSetTestBlock(SetTestBlockC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isCreativeLevelTwoOp()) {
             return;
         }
@@ -805,7 +815,7 @@ TickablePacketListener {
     @Override
     public void onTestInstanceBlockAction(TestInstanceBlockActionC2SPacket packet) {
         BlockEntity blockEntity;
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         BlockPos lv = packet.pos();
         if (!this.player.isCreativeLevelTwoOp() || !((blockEntity = this.player.getWorld().getBlockEntity(lv)) instanceof TestInstanceBlockEntity)) {
             return;
@@ -815,7 +825,7 @@ TickablePacketListener {
             RegistryWrapper.Impl lv3 = this.player.getRegistryManager().getOrThrow(RegistryKeys.TEST_INSTANCE);
             Optional optional = packet.data().test().flatMap(((Registry)lv3)::getOptional);
             Text lv4 = optional.isPresent() ? ((TestInstance)((RegistryEntry.Reference)optional.get()).value()).getDescription() : Text.translatable("test_instance.description.no_test").formatted(Formatting.RED);
-            Optional<Object> optional2 = packet.action() == TestInstanceBlockActionC2SPacket.Action.QUERY ? packet.data().test().flatMap(arg -> TestInstanceBlockEntity.getStructureSize(this.player.getServerWorld(), arg)) : Optional.empty();
+            Optional<Object> optional2 = packet.action() == TestInstanceBlockActionC2SPacket.Action.QUERY ? packet.data().test().flatMap(arg -> TestInstanceBlockEntity.getStructureSize(this.player.getWorld(), arg)) : Optional.empty();
             this.connection.send(new TestInstanceBlockStatusS2CPacket(lv4, optional2));
         } else {
             lv2.setData(packet.data());
@@ -835,7 +845,7 @@ TickablePacketListener {
 
     @Override
     public void onUpdateJigsaw(UpdateJigsawC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isCreativeLevelTwoOp()) {
             return;
         }
@@ -858,7 +868,7 @@ TickablePacketListener {
 
     @Override
     public void onJigsawGenerating(JigsawGeneratingC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isCreativeLevelTwoOp()) {
             return;
         }
@@ -866,13 +876,13 @@ TickablePacketListener {
         BlockEntity lv2 = this.player.getWorld().getBlockEntity(lv);
         if (lv2 instanceof JigsawBlockEntity) {
             JigsawBlockEntity lv3 = (JigsawBlockEntity)lv2;
-            lv3.generate(this.player.getServerWorld(), packet.getMaxDepth(), packet.shouldKeepJigsaws());
+            lv3.generate(this.player.getWorld(), packet.getMaxDepth(), packet.shouldKeepJigsaws());
         }
     }
 
     @Override
     public void onSelectMerchantTrade(SelectMerchantTradeC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         int i = packet.getTradeId();
         ScreenHandler screenHandler = this.player.currentScreenHandler;
         if (screenHandler instanceof MerchantScreenHandler) {
@@ -930,21 +940,25 @@ TickablePacketListener {
 
     @Override
     public void onQueryEntityNbt(QueryEntityNbtC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.hasPermissionLevel(2)) {
             return;
         }
         Entity lv = this.player.getWorld().getEntityById(packet.getEntityId());
         if (lv != null) {
-            NbtCompound lv2 = lv.writeNbt(new NbtCompound());
-            this.player.networkHandler.sendPacket(new NbtQueryResponseS2CPacket(packet.getTransactionId(), lv2));
+            try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(lv.getErrorReporterContext(), LOGGER);){
+                NbtWriteView lv3 = NbtWriteView.create(lv2, lv.getRegistryManager());
+                lv.writeData(lv3);
+                NbtCompound lv4 = lv3.getNbt();
+                this.sendPacket(new NbtQueryResponseS2CPacket(packet.getTransactionId(), lv4));
+            }
         }
     }
 
     @Override
     public void onSlotChangedState(SlotChangedStateC2SPacket packet) {
         CrafterScreenHandler lv;
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (this.player.isSpectator() || packet.screenHandlerId() != this.player.currentScreenHandler.syncId) {
             return;
         }
@@ -957,24 +971,24 @@ TickablePacketListener {
 
     @Override
     public void onQueryBlockNbt(QueryBlockNbtC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.hasPermissionLevel(2)) {
             return;
         }
         BlockEntity lv = this.player.getWorld().getBlockEntity(packet.getPos());
         NbtCompound lv2 = lv != null ? lv.createNbt(this.player.getRegistryManager()) : null;
-        this.player.networkHandler.sendPacket(new NbtQueryResponseS2CPacket(packet.getTransactionId(), lv2));
+        this.sendPacket(new NbtQueryResponseS2CPacket(packet.getTransactionId(), lv2));
     }
 
     @Override
     public void onPlayerMove(PlayerMoveC2SPacket packet) {
         boolean bl2;
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (ServerPlayNetworkHandler.isMovementInvalid(packet.getX(0.0), packet.getY(0.0), packet.getZ(0.0), packet.getYaw(0.0f), packet.getPitch(0.0f))) {
             this.disconnect(Text.translatable("multiplayer.disconnect.invalid_player_movement"));
             return;
         }
-        ServerWorld lv = this.player.getServerWorld();
+        ServerWorld lv = this.player.getWorld();
         if (this.player.notInAnyWorld) {
             return;
         }
@@ -995,7 +1009,7 @@ TickablePacketListener {
         double h = ServerPlayNetworkHandler.clampHorizontal(packet.getZ(this.player.getZ()));
         if (this.player.hasVehicle()) {
             this.player.updatePositionAndAngles(this.player.getX(), this.player.getY(), this.player.getZ(), f, g);
-            this.player.getServerWorld().getChunkManager().updatePosition(this.player);
+            this.player.getWorld().getChunkManager().updatePosition(this.player);
             return;
         }
         double i = this.player.getX();
@@ -1053,7 +1067,7 @@ TickablePacketListener {
             bl4 = true;
             LOGGER.warn("{} moved wrongly!", (Object)this.player.getName().getString());
         }
-        if (!this.player.noClip && !this.player.isSleeping() && (bl4 && lv.isSpaceEmpty(this.player, lv2) || this.isPlayerNotCollidingWithBlocks(lv, lv2, d, e, h))) {
+        if (!this.player.noClip && !this.player.isSleeping() && (bl4 && lv.isSpaceEmpty(this.player, lv2) || this.isEntityNotCollidingWithBlocks(lv, this.player, lv2, d, e, h))) {
             this.requestTeleport(i, j, k, f, g);
             this.player.handleFall(this.player.getX() - i, this.player.getY() - j, this.player.getZ() - k, packet.isOnGround());
             this.player.popQueuedCollisionCheck();
@@ -1062,7 +1076,7 @@ TickablePacketListener {
         this.player.updatePositionAndAngles(d, e, h, f, g);
         boolean bl5 = this.player.isUsingRiptide();
         this.floating = s >= -0.03125 && !bl32 && !this.player.isSpectator() && !this.server.isFlightEnabled() && !this.player.getAbilities().allowFlying && !this.player.hasStatusEffect(StatusEffects.LEVITATION) && !bl && !bl5 && this.isEntityOnAir(this.player);
-        this.player.getServerWorld().getChunkManager().updatePosition(this.player);
+        this.player.getWorld().getChunkManager().updatePosition(this.player);
         Vec3d lv3 = new Vec3d(this.player.getX() - i, this.player.getY() - j, this.player.getZ() - k);
         this.player.setMovement(packet.isOnGround(), packet.horizontalCollision(), lv3);
         this.player.handleFall(lv3.x, lv3.y, lv3.z, packet.isOnGround());
@@ -1086,7 +1100,7 @@ TickablePacketListener {
         if (this.player.isInTeleportationState()) {
             return false;
         }
-        GameRules lv = this.player.getServerWorld().getGameRules();
+        GameRules lv = this.player.getWorld().getGameRules();
         if (lv.getBoolean(GameRules.DISABLE_PLAYER_MOVEMENT_CHECK)) {
             return false;
         }
@@ -1105,9 +1119,9 @@ TickablePacketListener {
         return false;
     }
 
-    private boolean isPlayerNotCollidingWithBlocks(WorldView world, Box box, double newX, double newY, double newZ) {
-        Box lv = this.player.getBoundingBox().offset(newX - this.player.getX(), newY - this.player.getY(), newZ - this.player.getZ());
-        Iterable<VoxelShape> iterable = world.getCollisions(this.player, lv.contract(1.0E-5f));
+    private boolean isEntityNotCollidingWithBlocks(WorldView world, Entity entity, Box box, double newX, double newY, double newZ) {
+        Box lv = entity.getBoundingBox().offset(newX - entity.getX(), newY - entity.getY(), newZ - entity.getZ());
+        Iterable<VoxelShape> iterable = world.getCollisions(entity, lv.contract(1.0E-5f), box.getHorizontalCenter());
         VoxelShape lv2 = VoxelShapes.cuboid(box.contract(1.0E-5f));
         for (VoxelShape lv3 : iterable) {
             if (VoxelShapes.matchesAnywhere(lv3, lv2, BooleanBiFunction.AND)) continue;
@@ -1127,12 +1141,12 @@ TickablePacketListener {
         }
         this.player.setPosition(pos, flags);
         this.requestedTeleportPos = this.player.getPos();
-        this.player.networkHandler.sendPacket(PlayerPositionLookS2CPacket.of(this.requestedTeleportId, pos, flags));
+        this.sendPacket(PlayerPositionLookS2CPacket.of(this.requestedTeleportId, pos, flags));
     }
 
     @Override
     public void onPlayerAction(PlayerActionC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isLoaded()) {
             return;
         }
@@ -1169,7 +1183,7 @@ TickablePacketListener {
             case ABORT_DESTROY_BLOCK: 
             case STOP_DESTROY_BLOCK: {
                 this.player.interactionManager.processBlockBreakingAction(lv, lv2, packet.getDirection(), this.player.getWorld().getTopYInclusive(), packet.getSequence());
-                this.player.networkHandler.updateSequence(packet.getSequence());
+                this.updateSequence(packet.getSequence());
                 return;
             }
         }
@@ -1186,12 +1200,12 @@ TickablePacketListener {
 
     @Override
     public void onPlayerInteractBlock(PlayerInteractBlockC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isLoaded()) {
             return;
         }
-        this.player.networkHandler.updateSequence(packet.getSequence());
-        ServerWorld lv = this.player.getServerWorld();
+        this.updateSequence(packet.getSequence());
+        ServerWorld lv = this.player.getWorld();
         Hand lv2 = packet.getHand();
         ItemStack lv3 = this.player.getStackInHand(lv2);
         if (!lv3.isItemEnabled(lv.getEnabledFeatures())) {
@@ -1230,20 +1244,20 @@ TickablePacketListener {
             MutableText lv12 = Text.translatable("build.tooHigh", i).formatted(Formatting.RED);
             this.player.sendMessageToClient(lv12, true);
         }
-        this.player.networkHandler.sendPacket(new BlockUpdateS2CPacket(lv, lv6));
-        this.player.networkHandler.sendPacket(new BlockUpdateS2CPacket(lv, lv6.offset(lv8)));
+        this.sendPacket(new BlockUpdateS2CPacket(lv, lv6));
+        this.sendPacket(new BlockUpdateS2CPacket(lv, lv6.offset(lv8)));
     }
 
     @Override
     public void onPlayerInteractItem(PlayerInteractItemC2SPacket packet) {
         ActionResult.Success lv5;
         ActionResult lv4;
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isLoaded()) {
             return;
         }
         this.updateSequence(packet.getSequence());
-        ServerWorld lv = this.player.getServerWorld();
+        ServerWorld lv = this.player.getWorld();
         Hand lv2 = packet.getHand();
         ItemStack lv3 = this.player.getStackInHand(lv2);
         this.player.updateLastActionTime();
@@ -1262,7 +1276,7 @@ TickablePacketListener {
 
     @Override
     public void onSpectatorTeleport(SpectatorTeleportC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (this.player.isSpectator()) {
             for (ServerWorld lv : this.server.getWorlds()) {
                 Entity lv2 = packet.getTarget(lv);
@@ -1275,7 +1289,7 @@ TickablePacketListener {
 
     @Override
     public void onBoatPaddleState(BoatPaddleStateC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         Entity lv = this.player.getControllingVehicle();
         if (lv instanceof AbstractBoatEntity) {
             AbstractBoatEntity lv2 = (AbstractBoatEntity)lv;
@@ -1308,7 +1322,7 @@ TickablePacketListener {
 
     @Override
     public void onUpdateSelectedSlot(UpdateSelectedSlotC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (packet.getSelectedSlot() < 0 || packet.getSelectedSlot() >= PlayerInventory.getHotbarSize()) {
             LOGGER.warn("{} tried to set an invalid carried item", (Object)this.player.getName().getString());
             return;
@@ -1509,27 +1523,19 @@ TickablePacketListener {
 
     @Override
     public void onHandSwing(HandSwingC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.updateLastActionTime();
         this.player.swingHand(packet.getHand());
     }
 
     @Override
     public void onClientCommand(ClientCommandC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isLoaded()) {
             return;
         }
         this.player.updateLastActionTime();
         switch (packet.getMode()) {
-            case PRESS_SHIFT_KEY: {
-                this.player.setSneaking(true);
-                break;
-            }
-            case RELEASE_SHIFT_KEY: {
-                this.player.setSneaking(false);
-                break;
-            }
             case START_SPRINTING: {
                 this.player.setSprinting(true);
                 break;
@@ -1621,11 +1627,11 @@ TickablePacketListener {
 
     @Override
     public void onPlayerInteractEntity(PlayerInteractEntityC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.isLoaded()) {
             return;
         }
-        final ServerWorld lv = this.player.getServerWorld();
+        final ServerWorld lv = this.player.getWorld();
         final Entity lv2 = packet.getEntity(lv);
         this.player.updateLastActionTime();
         this.player.setSneaking(packet.isPlayerSneaking());
@@ -1685,7 +1691,7 @@ TickablePacketListener {
 
     @Override
     public void onClientStatus(ClientStatusC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.updateLastActionTime();
         ClientStatusC2SPacket.Mode lv = packet.getMode();
         switch (lv) {
@@ -1704,7 +1710,7 @@ TickablePacketListener {
                 this.syncWithPlayerPosition();
                 if (!this.server.isHardcore()) break;
                 this.player.changeGameMode(GameMode.SPECTATOR);
-                this.player.getServerWorld().getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS).set(false, this.server);
+                this.player.getWorld().getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS).set(false, this.server);
                 break;
             }
             case REQUEST_STATS: {
@@ -1715,13 +1721,13 @@ TickablePacketListener {
 
     @Override
     public void onCloseHandledScreen(CloseHandledScreenC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.onHandledScreenClosed();
     }
 
     @Override
     public void onClickSlot(ClickSlotC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.updateLastActionTime();
         if (this.player.currentScreenHandler.syncId != packet.syncId()) {
             return;
@@ -1756,7 +1762,7 @@ TickablePacketListener {
 
     @Override
     public void onCraftRequest(CraftRequestC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.updateLastActionTime();
         if (this.player.isSpectator() || this.player.currentScreenHandler.syncId != packet.syncId()) {
             return;
@@ -1780,16 +1786,16 @@ TickablePacketListener {
                 LOGGER.debug("Player {} tried to place impossible recipe {}", (Object)this.player, (Object)lv2.id().getValue());
                 return;
             }
-            AbstractRecipeScreenHandler.PostFillAction lv4 = lv3.fillInputSlots(packet.craftAll(), this.player.isCreative(), lv2, this.player.getServerWorld(), this.player.getInventory());
+            AbstractRecipeScreenHandler.PostFillAction lv4 = lv3.fillInputSlots(packet.craftAll(), this.player.isCreative(), lv2, this.player.getWorld(), this.player.getInventory());
             if (lv4 == AbstractRecipeScreenHandler.PostFillAction.PLACE_GHOST_RECIPE) {
-                this.player.networkHandler.sendPacket(new CraftFailedResponseS2CPacket(this.player.currentScreenHandler.syncId, lv.display().display()));
+                this.sendPacket(new CraftFailedResponseS2CPacket(this.player.currentScreenHandler.syncId, lv.display().display()));
             }
         }
     }
 
     @Override
     public void onButtonClick(ButtonClickC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.updateLastActionTime();
         if (this.player.currentScreenHandler.syncId != packet.syncId() || this.player.isSpectator()) {
             return;
@@ -1806,7 +1812,7 @@ TickablePacketListener {
 
     @Override
     public void onCreativeInventoryAction(CreativeInventoryActionC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (this.player.isInCreativeMode()) {
             boolean bl3;
             boolean bl = packet.slot() < 0;
@@ -1839,7 +1845,7 @@ TickablePacketListener {
 
     private void onSignUpdate(UpdateSignC2SPacket packet, List<FilteredMessage> signText) {
         this.player.updateLastActionTime();
-        ServerWorld lv = this.player.getServerWorld();
+        ServerWorld lv = this.player.getWorld();
         BlockPos lv2 = packet.getPos();
         if (lv.isChunkLoaded(lv2)) {
             BlockEntity lv3 = lv.getBlockEntity(lv2);
@@ -1853,13 +1859,13 @@ TickablePacketListener {
 
     @Override
     public void onUpdatePlayerAbilities(UpdatePlayerAbilitiesC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.player.getAbilities().flying = packet.isFlying() && this.player.getAbilities().allowFlying;
     }
 
     @Override
     public void onClientOptions(ClientOptionsC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         boolean bl = this.player.isPartVisible(PlayerModelPart.HAT);
         this.player.setClientOptions(packet.options());
         if (this.player.isPartVisible(PlayerModelPart.HAT) != bl) {
@@ -1869,16 +1875,27 @@ TickablePacketListener {
 
     @Override
     public void onUpdateDifficulty(UpdateDifficultyC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.hasPermissionLevel(2) && !this.isHost()) {
+            LOGGER.warn("Player {} tried to change difficulty to {} without required permissions", (Object)this.player.getGameProfile().getName(), (Object)packet.difficulty().getTranslatableName());
             return;
         }
-        this.server.setDifficulty(packet.getDifficulty(), false);
+        this.server.setDifficulty(packet.difficulty(), false);
+    }
+
+    @Override
+    public void onChangeGameMode(ChangeGameModeC2SPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
+        if (!this.player.hasPermissionLevel(2)) {
+            LOGGER.warn("Player {} tried to change game mode to {} without required permissions", (Object)this.player.getGameProfile().getName(), (Object)packet.mode().getSimpleTranslatableName());
+            return;
+        }
+        GameModeCommand.execute(this.player, packet.mode());
     }
 
     @Override
     public void onUpdateDifficultyLock(UpdateDifficultyLockC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.player.hasPermissionLevel(2) && !this.isHost()) {
             return;
         }
@@ -1887,7 +1904,7 @@ TickablePacketListener {
 
     @Override
     public void onPlayerSession(PlayerSessionC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         PublicPlayerSession.Serialized lv = packet.chatSession();
         PlayerPublicKey.PublicKeyData lv2 = this.session != null ? this.session.publicKeyData().data() : null;
         PlayerPublicKey.PublicKeyData lv3 = lv.publicKeyData();
@@ -1921,13 +1938,13 @@ TickablePacketListener {
 
     @Override
     public void onAcknowledgeChunks(AcknowledgeChunksC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.chunkDataSender.onAcknowledgeChunks(packet.desiredChunksPerTick());
     }
 
     @Override
     public void onDebugSampleSubscription(DebugSampleSubscriptionC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         this.server.subscribeToDebugSample(this.player, packet.sampleType());
     }
 
@@ -1946,7 +1963,7 @@ TickablePacketListener {
 
     @Override
     public void onClientTickEnd(ClientTickEndC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.player.getServerWorld());
+        NetworkThreadUtils.forceMainThread(packet, this, this.player.getWorld());
         if (!this.movedThisTick) {
             this.player.setMovement(Vec3d.ZERO);
         }

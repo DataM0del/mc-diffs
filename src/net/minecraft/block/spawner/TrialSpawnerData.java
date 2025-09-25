@@ -3,14 +3,12 @@
  */
 package net.minecraft.block.spawner;
 
-import com.google.common.collect.Sets;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -48,37 +46,38 @@ import net.minecraft.world.WorldEvents;
 import org.jetbrains.annotations.Nullable;
 
 public class TrialSpawnerData {
-    public static final String SPAWN_DATA_KEY = "spawn_data";
+    private static final String SPAWN_DATA_KEY = "spawn_data";
     private static final String NEXT_MOB_SPAWNS_AT_KEY = "next_mob_spawns_at";
     private static final int field_50190 = 20;
     private static final int field_50191 = 18000;
-    public static MapCodec<TrialSpawnerData> codec = RecordCodecBuilder.mapCodec(instance -> instance.group(Uuids.SET_CODEC.lenientOptionalFieldOf("registered_players", Sets.newHashSet()).forGetter(data -> data.players), Uuids.SET_CODEC.lenientOptionalFieldOf("current_mobs", Sets.newHashSet()).forGetter(data -> data.spawnedMobsAlive), Codec.LONG.lenientOptionalFieldOf("cooldown_ends_at", 0L).forGetter(data -> data.cooldownEnd), Codec.LONG.lenientOptionalFieldOf(NEXT_MOB_SPAWNS_AT_KEY, 0L).forGetter(data -> data.nextMobSpawnsAt), Codec.intRange(0, Integer.MAX_VALUE).lenientOptionalFieldOf("total_mobs_spawned", 0).forGetter(data -> data.totalSpawnedMobs), MobSpawnerEntry.CODEC.lenientOptionalFieldOf(SPAWN_DATA_KEY).forGetter(data -> data.spawnData), LootTable.TABLE_KEY.lenientOptionalFieldOf("ejecting_loot_table").forGetter(data -> data.rewardLootTable)).apply((Applicative<TrialSpawnerData, ?>)instance, TrialSpawnerData::new));
-    protected final Set<UUID> players = new HashSet<UUID>();
-    protected final Set<UUID> spawnedMobsAlive = new HashSet<UUID>();
-    protected long cooldownEnd;
-    protected long nextMobSpawnsAt;
-    protected int totalSpawnedMobs;
-    protected Optional<MobSpawnerEntry> spawnData;
-    protected Optional<RegistryKey<LootTable>> rewardLootTable;
+    final Set<UUID> players = new HashSet<UUID>();
+    final Set<UUID> spawnedMobsAlive = new HashSet<UUID>();
+    long cooldownEnd;
+    long nextMobSpawnsAt;
+    int totalSpawnedMobs;
+    Optional<MobSpawnerEntry> spawnData = Optional.empty();
+    Optional<RegistryKey<LootTable>> rewardLootTable = Optional.empty();
     @Nullable
-    protected Entity displayEntity;
+    private Entity displayEntity;
     @Nullable
     private Pool<ItemStack> itemsToDropWhenOminous;
-    protected double displayEntityRotation;
-    protected double lastDisplayEntityRotation;
+    double displayEntityRotation;
+    double lastDisplayEntityRotation;
 
-    public TrialSpawnerData() {
-        this(Collections.emptySet(), Collections.emptySet(), 0L, 0L, 0, Optional.empty(), Optional.empty());
+    public Packed pack() {
+        return new Packed(Set.copyOf(this.players), Set.copyOf(this.spawnedMobsAlive), this.cooldownEnd, this.nextMobSpawnsAt, this.totalSpawnedMobs, this.spawnData, this.rewardLootTable);
     }
 
-    public TrialSpawnerData(Set<UUID> players, Set<UUID> spawnedMobsAlive, long cooldownEnd, long nextMobSpawnsAt, int totalSpawnedMobs, Optional<MobSpawnerEntry> spawnData, Optional<RegistryKey<LootTable>> rewardLootTable) {
-        this.players.addAll(players);
-        this.spawnedMobsAlive.addAll(spawnedMobsAlive);
-        this.cooldownEnd = cooldownEnd;
-        this.nextMobSpawnsAt = nextMobSpawnsAt;
-        this.totalSpawnedMobs = totalSpawnedMobs;
-        this.spawnData = spawnData;
-        this.rewardLootTable = rewardLootTable;
+    public void unpack(Packed packed) {
+        this.players.clear();
+        this.players.addAll(packed.detectedPlayers);
+        this.spawnedMobsAlive.clear();
+        this.spawnedMobsAlive.addAll(packed.currentMobs);
+        this.cooldownEnd = packed.cooldownEndsAt;
+        this.nextMobSpawnsAt = packed.nextMobSpawnsAt;
+        this.totalSpawnedMobs = packed.totalMobsSpawned;
+        this.spawnData = packed.nextSpawnData;
+        this.rewardLootTable = packed.ejectingLootTable;
     }
 
     public void reset() {
@@ -282,6 +281,10 @@ public class TrialSpawnerData {
     private static long getLootSeed(ServerWorld world, BlockPos pos) {
         BlockPos lv = new BlockPos(MathHelper.floor((float)pos.getX() / 30.0f), MathHelper.floor((float)pos.getY() / 20.0f), MathHelper.floor((float)pos.getZ() / 30.0f));
         return world.getSeed() + lv.asLong();
+    }
+
+    public record Packed(Set<UUID> detectedPlayers, Set<UUID> currentMobs, long cooldownEndsAt, long nextMobSpawnsAt, int totalMobsSpawned, Optional<MobSpawnerEntry> nextSpawnData, Optional<RegistryKey<LootTable>> ejectingLootTable) {
+        public static final MapCodec<Packed> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Uuids.SET_CODEC.lenientOptionalFieldOf("registered_players", Set.of()).forGetter(Packed::detectedPlayers), Uuids.SET_CODEC.lenientOptionalFieldOf("current_mobs", Set.of()).forGetter(Packed::currentMobs), Codec.LONG.lenientOptionalFieldOf("cooldown_ends_at", 0L).forGetter(Packed::cooldownEndsAt), Codec.LONG.lenientOptionalFieldOf(TrialSpawnerData.NEXT_MOB_SPAWNS_AT_KEY, 0L).forGetter(Packed::nextMobSpawnsAt), Codec.intRange(0, Integer.MAX_VALUE).lenientOptionalFieldOf("total_mobs_spawned", 0).forGetter(Packed::totalMobsSpawned), MobSpawnerEntry.CODEC.lenientOptionalFieldOf(TrialSpawnerData.SPAWN_DATA_KEY).forGetter(Packed::nextSpawnData), LootTable.TABLE_KEY.lenientOptionalFieldOf("ejecting_loot_table").forGetter(Packed::ejectingLootTable)).apply((Applicative<Packed, ?>)instance, Packed::new));
     }
 }
 

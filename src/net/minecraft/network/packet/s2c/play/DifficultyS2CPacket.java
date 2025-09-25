@@ -3,34 +3,18 @@
  */
 package net.minecraft.network.packet.s2c.play;
 
-import net.minecraft.network.PacketByteBuf;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.world.Difficulty;
 
-public class DifficultyS2CPacket
-implements Packet<ClientPlayPacketListener> {
-    public static final PacketCodec<PacketByteBuf, DifficultyS2CPacket> CODEC = Packet.createCodec(DifficultyS2CPacket::write, DifficultyS2CPacket::new);
-    private final Difficulty difficulty;
-    private final boolean difficultyLocked;
-
-    public DifficultyS2CPacket(Difficulty difficulty, boolean difficultyLocked) {
-        this.difficulty = difficulty;
-        this.difficultyLocked = difficultyLocked;
-    }
-
-    private DifficultyS2CPacket(PacketByteBuf buf) {
-        this.difficulty = Difficulty.byId(buf.readUnsignedByte());
-        this.difficultyLocked = buf.readBoolean();
-    }
-
-    private void write(PacketByteBuf buf) {
-        buf.writeByte(this.difficulty.getId());
-        buf.writeBoolean(this.difficultyLocked);
-    }
+public record DifficultyS2CPacket(Difficulty difficulty, boolean difficultyLocked) implements Packet<ClientPlayPacketListener>
+{
+    public static final PacketCodec<ByteBuf, DifficultyS2CPacket> CODEC = PacketCodec.tuple(Difficulty.PACKET_CODEC, DifficultyS2CPacket::difficulty, PacketCodecs.BOOLEAN, DifficultyS2CPacket::difficultyLocked, DifficultyS2CPacket::new);
 
     @Override
     public PacketType<DifficultyS2CPacket> getPacketType() {
@@ -40,14 +24,6 @@ implements Packet<ClientPlayPacketListener> {
     @Override
     public void apply(ClientPlayPacketListener arg) {
         arg.onDifficulty(this);
-    }
-
-    public boolean isDifficultyLocked() {
-        return this.difficultyLocked;
-    }
-
-    public Difficulty getDifficulty() {
-        return this.difficulty;
     }
 }
 

@@ -14,10 +14,11 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.AbstractSkeletonEntity;
 import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 
@@ -77,15 +78,15 @@ extends AbstractSkeletonEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt(STRAY_CONVERSION_TIME_KEY, this.isConverting() ? this.conversionTime : -1);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt(STRAY_CONVERSION_TIME_KEY, this.isConverting() ? this.conversionTime : -1);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        int i = nbt.getInt(STRAY_CONVERSION_TIME_KEY, -1);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        int i = view.getInt(STRAY_CONVERSION_TIME_KEY, -1);
         if (i != -1) {
             this.setConversionTime(i);
         } else {

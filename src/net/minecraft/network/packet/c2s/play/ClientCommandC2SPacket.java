@@ -63,8 +63,6 @@ implements Packet<ServerPlayPacketListener> {
     }
 
     public static enum Mode {
-        PRESS_SHIFT_KEY,
-        RELEASE_SHIFT_KEY,
         STOP_SLEEPING,
         START_SPRINTING,
         STOP_SPRINTING,

@@ -10,11 +10,11 @@ package net.minecraft.client.gui;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.CubeMapRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.texture.TextureManager;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ColorHelper;
 
 @Environment(value=EnvType.CLIENT)
 public class RotatingCubeMapRenderer {
@@ -28,18 +28,22 @@ public class RotatingCubeMapRenderer {
         this.client = MinecraftClient.getInstance();
     }
 
-    public void render(DrawContext context, int width, int height, float alpha, float tickProgress) {
-        float h = this.client.getRenderTickCounter().getFixedDeltaTicks();
-        float k = (float)((double)h * this.client.options.getPanoramaSpeed().getValue());
-        this.pitch = RotatingCubeMapRenderer.wrapOnce(this.pitch + k * 0.1f, 360.0f);
-        context.draw();
-        this.cubeMap.draw(this.client, 10.0f, -this.pitch, alpha);
-        context.draw();
-        context.drawTexture(RenderLayer::getGuiTextured, OVERLAY_TEXTURE, 0, 0, 0.0f, 0.0f, width, height, 16, 128, 16, 128, ColorHelper.getWhite(alpha));
+    public void render(DrawContext context, int width, int height, boolean rotate) {
+        if (rotate) {
+            float f = this.client.getRenderTickCounter().getFixedDeltaTicks();
+            float g = (float)((double)f * this.client.options.getPanoramaSpeed().getValue());
+            this.pitch = RotatingCubeMapRenderer.wrapOnce(this.pitch + g * 0.1f, 360.0f);
+        }
+        this.cubeMap.draw(this.client, 10.0f, -this.pitch);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, OVERLAY_TEXTURE, 0, 0, 0.0f, 0.0f, width, height, 16, 128, 16, 128);
     }
 
     private static float wrapOnce(float a, float b) {
         return a > b ? a - b : a;
+    }
+
+    public void registerTextures(TextureManager textureManager) {
+        this.cubeMap.registerTextures(textureManager);
     }
 }
 

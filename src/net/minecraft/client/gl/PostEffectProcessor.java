@@ -9,18 +9,16 @@ package net.minecraft.client.gl;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Sets;
-import com.mojang.blaze3d.pipeline.CompiledRenderPipeline;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.RenderPass;
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.lang.runtime.SwitchBootstraps;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
@@ -33,28 +31,32 @@ import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.SimpleFramebufferFactory;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.render.FrameGraphBuilder;
+import net.minecraft.client.render.ProjectionMatrix2;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.util.Handle;
 import net.minecraft.client.util.ObjectAllocator;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 
 @Environment(value=EnvType.CLIENT)
-public class PostEffectProcessor {
+public class PostEffectProcessor
+implements AutoCloseable {
     public static final Identifier MAIN = Identifier.ofVanilla("main");
     private final List<PostEffectPass> passes;
     private final Map<Identifier, PostEffectPipeline.Targets> internalTargets;
     private final Set<Identifier> externalTargets;
+    private final Map<Identifier, Framebuffer> framebuffers = new HashMap<Identifier, Framebuffer>();
+    private final ProjectionMatrix2 projectionMatrix;
 
-    private PostEffectProcessor(List<PostEffectPass> passes, Map<Identifier, PostEffectPipeline.Targets> internalTargets, Set<Identifier> externalTargets) {
+    private PostEffectProcessor(List<PostEffectPass> passes, Map<Identifier, PostEffectPipeline.Targets> internalTargets, Set<Identifier> externalTargets, ProjectionMatrix2 projectionMatrix) {
         this.passes = passes;
         this.internalTargets = internalTargets;
         this.externalTargets = externalTargets;
+        this.projectionMatrix = projectionMatrix;
     }
 
-    public static PostEffectProcessor parseEffect(PostEffectPipeline pipeline, TextureManager textureManager, Set<Identifier> availableExternalTargets, Identifier id) throws ShaderLoader.LoadException {
+    public static PostEffectProcessor parseEffect(PostEffectPipeline pipeline, TextureManager textureManager, Set<Identifier> availableExternalTargets, Identifier id, ProjectionMatrix2 projectionMatrix) throws ShaderLoader.LoadException {
         Stream stream = pipeline.passes().stream().flatMap(PostEffectPipeline.Pass::streamTargets);
         Set<Identifier> set2 = stream.filter(target -> !pipeline.internalTargets().containsKey(target)).collect(Collectors.toSet());
         Sets.SetView set3 = Sets.difference(set2, availableExternalTargets);
@@ -66,11 +68,10 @@ public class PostEffectProcessor {
             PostEffectPipeline.Pass lv = pipeline.passes().get(i);
             builder.add(PostEffectProcessor.parsePass(textureManager, lv, id.withSuffixedPath("/" + i)));
         }
-        return new PostEffectProcessor((List<PostEffectPass>)((Object)builder.build()), pipeline.internalTargets(), set2);
+        return new PostEffectProcessor((List<PostEffectPass>)((Object)builder.build()), pipeline.internalTargets(), set2, projectionMatrix);
     }
 
     /*
-     * WARNING - Removed back jump from a try to a catch block - possible behaviour change.
      * Enabled aggressive block sorting
      * Enabled unnecessary exception pruning
      * Enabled aggressive exception aggregation
@@ -79,116 +80,111 @@ public class PostEffectProcessor {
         RenderPipeline.Builder builder = RenderPipeline.builder(RenderPipelines.POST_EFFECT_PROCESSOR_SNIPPET).withFragmentShader(pass.fragmentShaderId()).withVertexShader(pass.vertexShaderId()).withLocation(id);
         for (PostEffectPipeline.Input lv : pass.inputs()) {
             builder.withSampler(lv.samplerName() + "Sampler");
-            builder.withUniform(lv.samplerName() + "Size", UniformType.VEC2);
         }
-        for (PostEffectPipeline.Uniform lv2 : pass.uniforms()) {
-            builder.withUniform(lv2.name(), Objects.requireNonNull(UniformType.CODEC.byId(lv2.type())));
+        builder.withUniform("SamplerInfo", UniformType.UNIFORM_BUFFER);
+        for (String string : pass.uniforms().keySet()) {
+            builder.withUniform(string, UniformType.UNIFORM_BUFFER);
         }
         RenderPipeline renderPipeline = builder.build();
-        CompiledRenderPipeline compiledRenderPipeline = RenderSystem.getDevice().precompilePipeline(renderPipeline);
-        for (PostEffectPipeline.Uniform lv3 : pass.uniforms()) {
-            String string = lv3.name();
-            if (compiledRenderPipeline.containsUniform(string)) continue;
-            throw new ShaderLoader.LoadException("Uniform '" + string + "' does not exist for " + String.valueOf(id));
-        }
-        PostEffectPass lv4 = new PostEffectPass(renderPipeline, pass.outputTarget(), pass.uniforms());
+        ArrayList<PostEffectPass.Sampler> list = new ArrayList<PostEffectPass.Sampler>();
         Iterator<PostEffectPipeline.Input> iterator = pass.inputs().iterator();
-        block10: while (iterator.hasNext()) {
-            Object object;
+        block9: while (true) {
             PostEffectPipeline.Input input;
-            PostEffectPipeline.Input lv5 = iterator.next();
-            Objects.requireNonNull(lv5);
+            if (!iterator.hasNext()) {
+                return new PostEffectPass(renderPipeline, pass.outputTarget(), pass.uniforms(), list);
+            }
+            PostEffectPipeline.Input lv2 = iterator.next();
+            Objects.requireNonNull(lv2);
             int n = 0;
             switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{PostEffectPipeline.TextureSampler.class, PostEffectPipeline.TargetSampler.class}, (Object)input, n)) {
-                default: {
-                    throw new MatchException(null, null);
-                }
                 case 0: {
+                    int n2;
+                    Object object;
                     PostEffectPipeline.TextureSampler textureSampler = (PostEffectPipeline.TextureSampler)input;
+                    Object string2 = object = textureSampler.samplerName();
+                    Object lv3 = object = textureSampler.location();
+                    int i = n2 = textureSampler.width();
+                    int j = n2 = textureSampler.height();
+                    int bl2 = n2 = (int)(textureSampler.bilinear() ? 1 : 0);
+                    AbstractTexture lv4 = textureManager.getTexture(((Identifier)lv3).withPath(name -> "textures/effect/" + name + ".png"));
+                    lv4.setFilter(bl2 != 0, false);
+                    list.add(new PostEffectPass.TextureSampler((String)string2, lv4, i, j));
+                    continue block9;
+                }
+                case 1: {
+                    Object object = (PostEffectPipeline.TargetSampler)input;
                     try {
-                        int n2;
-                        Object string2 = object = textureSampler.samplerName();
-                        Object lv6 = object = textureSampler.location();
-                        int i = n2 = textureSampler.width();
-                        int j = n2 = textureSampler.height();
-                        int bl2 = n2 = (int)(textureSampler.bilinear() ? 1 : 0);
-                        AbstractTexture lv7 = textureManager.getTexture(((Identifier)lv6).withPath(name -> "textures/effect/" + name + ".png"));
-                        lv7.setFilter(bl2 != 0, false);
-                        lv4.addSampler(new PostEffectPass.TextureSampler((String)string2, lv7, i, j));
-                        continue block10;
+                        boolean bl;
+                        Object object2 = ((PostEffectPipeline.TargetSampler)object).samplerName();
+                        String string3 = object2;
+                        Object lv5 = object2 = ((PostEffectPipeline.TargetSampler)object).targetId();
+                        boolean bl2 = bl = ((PostEffectPipeline.TargetSampler)object).useDepthBuffer();
+                        boolean bl3 = bl = ((PostEffectPipeline.TargetSampler)object).bilinear();
+                        list.add(new PostEffectPass.TargetSampler(string3, (Identifier)lv5, bl2, bl3));
                     } catch (Throwable throwable) {
                         throw new MatchException(throwable.toString(), throwable);
                     }
+                    continue block9;
                 }
-                case 1: 
-            }
-            object = (PostEffectPipeline.TargetSampler)input;
-            {
-                boolean bl;
-                Object object2 = ((PostEffectPipeline.TargetSampler)object).samplerName();
-                String string3 = object2;
-                Object lv8 = object2 = ((PostEffectPipeline.TargetSampler)object).targetId();
-                boolean bl2 = bl = ((PostEffectPipeline.TargetSampler)object).useDepthBuffer();
-                boolean bl3 = bl = ((PostEffectPipeline.TargetSampler)object).bilinear();
-                lv4.addSampler(new PostEffectPass.TargetSampler(string3, (Identifier)lv8, bl2, bl3));
-                continue;
             }
             break;
         }
-        return lv4;
+        throw new MatchException(null, null);
     }
 
-    /*
-     * Could not resolve type clashes
-     * Loose catch block
-     */
-    public void render(FrameGraphBuilder builder, int textureWidth, int textureHeight, FramebufferSet framebufferSet, @Nullable Consumer<RenderPass> additionalUniformsSetter) {
-        block11: {
-            Matrix4f matrix4f = new Matrix4f().setOrtho(0.0f, textureWidth, 0.0f, textureHeight, 0.1f, 1000.0f);
-            HashMap<Identifier, Handle<Framebuffer>> map = new HashMap<Identifier, Handle<Framebuffer>>(this.internalTargets.size() + this.externalTargets.size());
-            for (Identifier lv : this.externalTargets) {
-                map.put(lv, framebufferSet.getOrThrow(lv));
+    public void render(FrameGraphBuilder builder, int textureWidth, int textureHeight, FramebufferSet framebufferSet) {
+        GpuBufferSlice gpuBufferSlice = this.projectionMatrix.set(textureWidth, textureHeight);
+        HashMap<Identifier, Handle<Framebuffer>> map = new HashMap<Identifier, Handle<Framebuffer>>(this.internalTargets.size() + this.externalTargets.size());
+        for (Identifier identifier : this.externalTargets) {
+            map.put(identifier, framebufferSet.getOrThrow(identifier));
+        }
+        for (Map.Entry entry : this.internalTargets.entrySet()) {
+            Identifier lv2 = (Identifier)entry.getKey();
+            PostEffectPipeline.Targets lv3 = (PostEffectPipeline.Targets)entry.getValue();
+            SimpleFramebufferFactory lv4 = new SimpleFramebufferFactory(lv3.width().orElse(textureWidth), lv3.height().orElse(textureHeight), true, lv3.clearColor());
+            if (lv3.persistent()) {
+                Framebuffer lv5 = this.createFramebuffer(lv2, lv4);
+                map.put(lv2, builder.createObjectNode(lv2.toString(), lv5));
+                continue;
             }
-            for (Map.Entry entry : this.internalTargets.entrySet()) {
-                PostEffectPipeline.Targets targets;
-                Identifier lv2 = (Identifier)entry.getKey();
-                Objects.requireNonNull((PostEffectPipeline.Targets)entry.getValue());
-                int n = 0;
-                SimpleFramebufferFactory lv3 = switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{PostEffectPipeline.CustomSized.class, PostEffectPipeline.ScreenSized.class}, (Object)targets, n)) {
-                    default -> throw new MatchException(null, null);
-                    case 0 -> {
-                        int var17_18;
-                        PostEffectPipeline.CustomSized var14_15 = (PostEffectPipeline.CustomSized)targets;
-                        int k = var17_18 = var14_15.width();
-                        int l = var17_18 = var14_15.height();
-                        yield new SimpleFramebufferFactory(k, l, true, 0);
-                    }
-                    case 1 -> {
-                        PostEffectPipeline.ScreenSized var17_19 = (PostEffectPipeline.ScreenSized)targets;
-                        yield new SimpleFramebufferFactory(textureWidth, textureHeight, true, 0);
-                    }
-                };
-                map.put(lv2, builder.createResourceHandle(lv2.toString(), lv3));
-            }
-            for (PostEffectPass lv4 : this.passes) {
-                lv4.render(builder, map, matrix4f, additionalUniformsSetter);
-            }
-            for (Identifier lv : this.externalTargets) {
-                framebufferSet.set(lv, (Handle)map.get(lv));
-            }
-            break block11;
-            catch (Throwable throwable) {
-                throw new MatchException(throwable.toString(), throwable);
-            }
+            map.put(lv2, builder.createResourceHandle(lv2.toString(), lv4));
+        }
+        for (PostEffectPass postEffectPass : this.passes) {
+            postEffectPass.render(builder, map, gpuBufferSlice);
+        }
+        for (Identifier identifier : this.externalTargets) {
+            framebufferSet.set(identifier, (Handle)map.get(identifier));
         }
     }
 
     @Deprecated
-    public void render(Framebuffer framebuffer, ObjectAllocator objectAllocator, @Nullable Consumer<RenderPass> additionalUniformsSetter) {
+    public void render(Framebuffer framebuffer, ObjectAllocator objectAllocator) {
         FrameGraphBuilder lv = new FrameGraphBuilder();
         FramebufferSet lv2 = FramebufferSet.singleton(MAIN, lv.createObjectNode("main", framebuffer));
-        this.render(lv, framebuffer.textureWidth, framebuffer.textureHeight, lv2, additionalUniformsSetter);
+        this.render(lv, framebuffer.textureWidth, framebuffer.textureHeight, lv2);
         lv.run(objectAllocator);
+    }
+
+    private Framebuffer createFramebuffer(Identifier id, SimpleFramebufferFactory factory) {
+        Framebuffer lv = this.framebuffers.get(id);
+        if (lv == null || lv.textureWidth != factory.width() || lv.textureHeight != factory.height()) {
+            if (lv != null) {
+                lv.delete();
+            }
+            lv = factory.create();
+            factory.prepare(lv);
+            this.framebuffers.put(id, lv);
+        }
+        return lv;
+    }
+
+    @Override
+    public void close() {
+        this.framebuffers.values().forEach(Framebuffer::delete);
+        this.framebuffers.clear();
+        for (PostEffectPass lv : this.passes) {
+            lv.close();
+        }
     }
 
     @Environment(value=EnvType.CLIENT)

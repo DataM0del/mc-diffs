@@ -60,7 +60,6 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
@@ -73,6 +72,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -153,7 +154,7 @@ VillagerDataContainer {
 
     public VillagerEntity(EntityType<? extends VillagerEntity> entityType, World world, RegistryEntry<VillagerType> type) {
         super((EntityType<? extends MerchantEntity>)entityType, world);
-        ((MobNavigation)this.getNavigation()).setCanPathThroughDoors(true);
+        ((MobNavigation)this.getNavigation()).setCanOpenDoors(true);
         this.getNavigation().setCanSwim(true);
         this.getNavigation().setMaxFollowRange(48.0f);
         this.setCanPickUpLoot(true);
@@ -428,35 +429,35 @@ VillagerDataContainer {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("VillagerData", VillagerData.CODEC, this.getVillagerData());
-        nbt.putByte("FoodLevel", (byte)this.foodLevel);
-        nbt.put("Gossips", VillagerGossips.CODEC, this.gossip);
-        nbt.putInt("Xp", this.experience);
-        nbt.putLong("LastRestock", this.lastRestockTime);
-        nbt.putLong("LastGossipDecay", this.lastGossipDecayTime);
-        nbt.putInt("RestocksToday", this.restocksToday);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("VillagerData", VillagerData.CODEC, this.getVillagerData());
+        view.putByte("FoodLevel", (byte)this.foodLevel);
+        view.put("Gossips", VillagerGossips.CODEC, this.gossip);
+        view.putInt("Xp", this.experience);
+        view.putLong("LastRestock", this.lastRestockTime);
+        view.putLong("LastGossipDecay", this.lastGossipDecayTime);
+        view.putInt("RestocksToday", this.restocksToday);
         if (this.natural) {
-            nbt.putBoolean("AssignProfessionWhenSpawned", true);
+            view.putBoolean("AssignProfessionWhenSpawned", true);
         }
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.dataTracker.set(VILLAGER_DATA, nbt.get("VillagerData", VillagerData.CODEC).orElseGet(VillagerEntity::createVillagerData));
-        this.foodLevel = nbt.getByte("FoodLevel", (byte)0);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.dataTracker.set(VILLAGER_DATA, view.read("VillagerData", VillagerData.CODEC).orElseGet(VillagerEntity::createVillagerData));
+        this.foodLevel = view.getByte("FoodLevel", (byte)0);
         this.gossip.clear();
-        nbt.get("Gossips", VillagerGossips.CODEC).ifPresent(this.gossip::add);
-        this.experience = nbt.getInt("Xp", 0);
-        this.lastRestockTime = nbt.getLong("LastRestock", 0L);
-        this.lastGossipDecayTime = nbt.getLong("LastGossipDecay", 0L);
+        view.read("Gossips", VillagerGossips.CODEC).ifPresent(this.gossip::add);
+        this.experience = view.getInt("Xp", 0);
+        this.lastRestockTime = view.getLong("LastRestock", 0L);
+        this.lastGossipDecayTime = view.getLong("LastGossipDecay", 0L);
         if (this.getWorld() instanceof ServerWorld) {
             this.reinitializeBrain((ServerWorld)this.getWorld());
         }
-        this.restocksToday = nbt.getInt("RestocksToday", 0);
-        this.natural = nbt.getBoolean("AssignProfessionWhenSpawned", false);
+        this.restocksToday = view.getInt("RestocksToday", 0);
+        this.natural = view.getBoolean("AssignProfessionWhenSpawned", false);
     }
 
     @Override

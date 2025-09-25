@@ -29,7 +29,7 @@ extends AbstractCriterion<Conditions> {
     }
 
     public void trigger(ServerPlayerEntity player, BlockPos pos, ItemStack stack) {
-        ServerWorld lv = player.getServerWorld();
+        ServerWorld lv = player.getWorld();
         BlockState lv2 = lv.getBlockState(pos);
         LootWorldContext lv3 = new LootWorldContext.Builder(lv).add(LootContextParameters.ORIGIN, pos.toCenterPos()).add(LootContextParameters.THIS_ENTITY, player).add(LootContextParameters.BLOCK_STATE, lv2).add(LootContextParameters.TOOL, stack).build(LootContextTypes.ADVANCEMENT_LOCATION);
         LootContext lv4 = new LootContext.Builder(lv3).build(Optional.empty());
@@ -47,7 +47,7 @@ extends AbstractCriterion<Conditions> {
         @Override
         public void validate(LootContextPredicateValidator validator) {
             AbstractCriterion.Conditions.super.validate(validator);
-            this.location.ifPresent(location -> validator.validate((LootContextPredicate)location, LootContextTypes.ADVANCEMENT_LOCATION, ".location"));
+            this.location.ifPresent(location -> validator.validate((LootContextPredicate)location, LootContextTypes.ADVANCEMENT_LOCATION, "location"));
         }
     }
 }

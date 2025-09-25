@@ -35,6 +35,7 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         state.addLayers(this.models.size());
         for (ItemModel lv : this.models) {
             lv.update(state, stack, resolver, displayContext, world, user, seed);

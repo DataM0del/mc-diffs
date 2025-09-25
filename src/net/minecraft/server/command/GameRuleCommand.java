@@ -14,7 +14,7 @@ import net.minecraft.world.GameRules;
 
 public class GameRuleCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess commandRegistryAccess) {
-        final LiteralArgumentBuilder literalArgumentBuilder = (LiteralArgumentBuilder)CommandManager.literal("gamerule").requires(source -> source.hasPermissionLevel(2));
+        final LiteralArgumentBuilder literalArgumentBuilder = (LiteralArgumentBuilder)CommandManager.literal("gamerule").requires(CommandManager.requirePermissionLevel(2));
         new GameRules(commandRegistryAccess.getEnabledFeatures()).accept(new GameRules.Visitor(){
 
             @Override

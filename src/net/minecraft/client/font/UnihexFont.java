@@ -347,7 +347,7 @@ implements Font {
                     IntBuffer intBuffer = MemoryUtil.memAllocInt(this.width() * 16);
                     UnihexFont.addGlyphPixels(intBuffer, contents, left, right);
                     intBuffer.rewind();
-                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, intBuffer, NativeImage.Format.RGBA, 0, x, y, this.width(), 16);
+                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, intBuffer, NativeImage.Format.RGBA, 0, 0, x, y, this.width(), 16);
                     MemoryUtil.memFree(intBuffer);
                 }
 
@@ -362,7 +362,7 @@ implements Font {
     @Environment(value=EnvType.CLIENT)
     public static class Loader
     implements FontLoader {
-        public static final MapCodec<Loader> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("hex_file")).forGetter(loader -> loader.sizes), ((MapCodec)DimensionOverride.CODEC.listOf().fieldOf("size_overrides")).forGetter(loader -> loader.overrides)).apply((Applicative<Loader, ?>)instance, Loader::new));
+        public static final MapCodec<Loader> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("hex_file")).forGetter(loader -> loader.sizes), DimensionOverride.CODEC.listOf().optionalFieldOf("size_overrides", List.of()).forGetter(loader -> loader.overrides)).apply((Applicative<Loader, ?>)instance, Loader::new));
         private final Identifier sizes;
         private final List<DimensionOverride> overrides;
 

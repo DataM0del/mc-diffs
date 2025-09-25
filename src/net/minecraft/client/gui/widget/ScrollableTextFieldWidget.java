@@ -9,10 +9,10 @@ package net.minecraft.client.gui.widget;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.widget.ScrollableWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -23,9 +23,18 @@ public abstract class ScrollableTextFieldWidget
 extends ScrollableWidget {
     private static final ButtonTextures TEXTURES = new ButtonTextures(Identifier.ofVanilla("widget/text_field"), Identifier.ofVanilla("widget/text_field_highlighted"));
     private static final int field_55261 = 4;
+    public static final int field_60867 = 8;
+    private boolean hasBackground = true;
+    private boolean hasOverlay = true;
 
     public ScrollableTextFieldWidget(int i, int j, int k, int l, Text arg) {
         super(i, j, k, l, arg);
+    }
+
+    public ScrollableTextFieldWidget(int x, int y, int width, int height, Text message, boolean hasBackground, boolean hasOverlay) {
+        this(x, y, width, height, message);
+        this.hasBackground = hasBackground;
+        this.hasOverlay = hasOverlay;
     }
 
     @Override
@@ -54,18 +63,22 @@ extends ScrollableWidget {
         if (!this.visible) {
             return;
         }
-        this.drawBox(context);
+        if (this.hasBackground) {
+            this.drawBox(context);
+        }
         context.enableScissor(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + this.height - 1);
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0, -this.getScrollY(), 0.0);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(0.0f, (float)(-this.getScrollY()));
         this.renderContents(context, mouseX, mouseY, deltaTicks);
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
         context.disableScissor();
-        this.renderOverlay(context);
+        this.drawScrollbar(context);
+        if (this.hasOverlay) {
+            this.renderOverlay(context);
+        }
     }
 
     protected void renderOverlay(DrawContext context) {
-        this.drawScrollbar(context);
     }
 
     protected int getTextMargin() {
@@ -97,7 +110,7 @@ extends ScrollableWidget {
 
     protected void draw(DrawContext context, int x, int y, int width, int height) {
         Identifier lv = TEXTURES.get(this.isNarratable(), this.isFocused());
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv, x, y, width, height);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, x, y, width, height);
     }
 
     protected boolean isVisible(int textTop, int textBottom) {

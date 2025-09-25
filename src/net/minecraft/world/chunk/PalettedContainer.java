@@ -18,7 +18,6 @@ import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
 import java.util.stream.LongStream;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.encoding.VarInts;
 import net.minecraft.util.collection.EmptyPaletteStorage;
 import net.minecraft.util.collection.IndexedIterable;
 import net.minecraft.util.collection.PackedIntegerArray;
@@ -356,7 +355,7 @@ ReadableContainer<T> {
         }
 
         public int getPacketSize() {
-            return 1 + this.palette.getPacketSize() + VarInts.getSizeInBytes(this.storage.getData().length) + this.storage.getData().length * 8;
+            return 1 + this.palette.getPacketSize() + this.storage.getData().length * 8;
         }
 
         public void writePacket(PacketByteBuf buf) {

@@ -7,11 +7,14 @@
  */
 package net.minecraft.client.model;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.ModelTransform;
@@ -140,6 +143,20 @@ public final class ModelPart {
         this.setAngles(vector3f.x, vector3f.y, vector3f.z);
     }
 
+    public void collectVertices(MatrixStack matrices, Set<Vector3f> vertices) {
+        this.forEachCuboid(matrices, (matrix, path, index, cuboid) -> {
+            for (Quad lv : cuboid.sides) {
+                for (Vertex lv2 : lv.vertices()) {
+                    float f = lv2.pos().x() / 16.0f;
+                    float g = lv2.pos().y() / 16.0f;
+                    float h = lv2.pos().z() / 16.0f;
+                    Vector3f vector3f = matrix.getPositionMatrix().transformPosition(f, g, h, new Vector3f());
+                    vertices.add(vector3f);
+                }
+            }
+        });
+    }
+
     public void forEachCuboid(MatrixStack matrices, CuboidConsumer consumer) {
         this.forEachCuboid(matrices, consumer, "");
     }
@@ -201,8 +218,27 @@ public final class ModelPart {
         this.zScale += vec3f.z();
     }
 
-    public Stream<ModelPart> traverse() {
-        return Stream.concat(Stream.of(this), this.children.values().stream().flatMap(ModelPart::traverse));
+    public List<ModelPart> traverse() {
+        ArrayList<ModelPart> list = new ArrayList<ModelPart>();
+        list.add(this);
+        this.forEachChild((key, part) -> list.add((ModelPart)part));
+        return List.copyOf(list);
+    }
+
+    public Function<String, ModelPart> createPartGetter() {
+        HashMap<String, ModelPart> map = new HashMap<String, ModelPart>();
+        map.put("root", this);
+        this.forEachChild(map::putIfAbsent);
+        return map::get;
+    }
+
+    private void forEachChild(BiConsumer<String, ModelPart> partBiConsumer) {
+        for (Map.Entry<String, ModelPart> entry : this.children.entrySet()) {
+            partBiConsumer.accept(entry.getKey(), entry.getValue());
+        }
+        for (ModelPart lv : this.children.values()) {
+            lv.forEachChild(partBiConsumer);
+        }
     }
 
     @FunctionalInterface
@@ -221,14 +257,14 @@ public final class ModelPart {
         public final float maxY;
         public final float maxZ;
 
-        public Cuboid(int u, int v, float x, float y, float z, float sizeX, float sizeY, float sizeZ, float extraX, float extraY, float extraZ, boolean mirror, float textureWidth, float textureHeight, Set<Direction> set) {
+        public Cuboid(int u, int v, float x, float y, float z, float sizeX, float sizeY, float sizeZ, float extraX, float extraY, float extraZ, boolean mirror, float textureWidth, float textureHeight, Set<Direction> sides) {
             this.minX = x;
             this.minY = y;
             this.minZ = z;
             this.maxX = x + sizeX;
             this.maxY = y + sizeY;
             this.maxZ = z + sizeZ;
-            this.sides = new Quad[set.size()];
+            this.sides = new Quad[sides.size()];
             float s = x + sizeX;
             float t = y + sizeY;
             float u2 = z + sizeZ;
@@ -261,22 +297,22 @@ public final class ModelPart {
             float ad = (float)v + sizeZ;
             float ae = (float)v + sizeZ + sizeY;
             int af = 0;
-            if (set.contains(Direction.DOWN)) {
+            if (sides.contains(Direction.DOWN)) {
                 this.sides[af++] = new Quad(new Vertex[]{lv6, lv5, lv, lv2}, x2, ac, y2, ad, textureWidth, textureHeight, mirror, Direction.DOWN);
             }
-            if (set.contains(Direction.UP)) {
+            if (sides.contains(Direction.UP)) {
                 this.sides[af++] = new Quad(new Vertex[]{lv3, lv4, lv8, lv7}, y2, ad, z2, ac, textureWidth, textureHeight, mirror, Direction.UP);
             }
-            if (set.contains(Direction.WEST)) {
+            if (sides.contains(Direction.WEST)) {
                 this.sides[af++] = new Quad(new Vertex[]{lv, lv5, lv8, lv4}, w, ad, x2, ae, textureWidth, textureHeight, mirror, Direction.WEST);
             }
-            if (set.contains(Direction.NORTH)) {
+            if (sides.contains(Direction.NORTH)) {
                 this.sides[af++] = new Quad(new Vertex[]{lv2, lv, lv4, lv3}, x2, ad, y2, ae, textureWidth, textureHeight, mirror, Direction.NORTH);
             }
-            if (set.contains(Direction.EAST)) {
+            if (sides.contains(Direction.EAST)) {
                 this.sides[af++] = new Quad(new Vertex[]{lv6, lv2, lv3, lv7}, y2, ad, aa, ae, textureWidth, textureHeight, mirror, Direction.EAST);
             }
-            if (set.contains(Direction.SOUTH)) {
+            if (sides.contains(Direction.SOUTH)) {
                 this.sides[af] = new Quad(new Vertex[]{lv5, lv6, lv7, lv8}, aa, ad, ab, ae, textureWidth, textureHeight, mirror, Direction.SOUTH);
             }
         }
@@ -301,17 +337,6 @@ public final class ModelPart {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record Vertex(Vector3f pos, float u, float v) {
-        public Vertex(float x, float y, float z, float u, float v) {
-            this(new Vector3f(x, y, z), u, v);
-        }
-
-        public Vertex remap(float u, float v) {
-            return new Vertex(this.pos, u, v);
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
     public record Quad(Vertex[] vertices, Vector3f direction) {
         public Quad(Vertex[] vertices, float u1, float v1, float u2, float v2, float squishU, float squishV, boolean flip, Direction direction) {
             this(vertices, direction.getUnitVector());
@@ -332,6 +357,17 @@ public final class ModelPart {
             if (flip) {
                 this.direction.mul(-1.0f, 1.0f, 1.0f);
             }
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record Vertex(Vector3f pos, float u, float v) {
+        public Vertex(float x, float y, float z, float u, float v) {
+            this(new Vector3f(x, y, z), u, v);
+        }
+
+        public Vertex remap(float u, float v) {
+            return new Vertex(this.pos, u, v);
         }
     }
 }

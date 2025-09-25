@@ -22,6 +22,10 @@ public class RealmsPopups {
     private static final Text INFO_TEXT = Text.translatable("mco.info").withColor(8226750);
     private static final Text WARNING_TEXT = Text.translatable("mco.warning").withColor(Colors.RED);
 
+    public static PopupScreen createCustomPopup(Screen parent, Text title, Text message, Consumer<PopupScreen> onContinuePressed) {
+        return new PopupScreen.Builder(parent, title).message(message).button(ScreenTexts.CONTINUE, onContinuePressed).button(ScreenTexts.CANCEL, PopupScreen::close).build();
+    }
+
     public static PopupScreen createInfoPopup(Screen parent, Text message, Consumer<PopupScreen> onContinuePressed) {
         return new PopupScreen.Builder(parent, INFO_TEXT).message(message).button(ScreenTexts.CONTINUE, onContinuePressed).button(ScreenTexts.CANCEL, PopupScreen::close).build();
     }

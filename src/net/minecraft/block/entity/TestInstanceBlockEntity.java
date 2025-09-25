@@ -5,7 +5,6 @@ package net.minecraft.block.entity;
 
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
@@ -28,8 +27,6 @@ import net.minecraft.data.dev.NbtProvider;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -41,6 +38,8 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.command.TestCommand;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.structure.StructurePlacementData;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.test.GameTestState;
@@ -160,24 +159,17 @@ StructureBoxRendering {
 
     @Override
     public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        this.writeNbt(lv, registries);
-        return lv;
+        return this.createComponentlessNbt(registries);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        NbtElement lv = nbt.get("data");
-        if (lv == null) {
-            return;
-        }
-        Data.CODEC.parse(NbtOps.INSTANCE, lv).ifSuccess(this::setData);
+    protected void readData(ReadView view) {
+        view.read("data", Data.CODEC).ifPresent(this::setData);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        DataResult<NbtCompound> dataResult = Data.CODEC.encode(this.data, NbtOps.INSTANCE, new NbtCompound());
-        dataResult.ifSuccess(dataNbt -> nbt.put("data", (NbtElement)dataNbt));
+    protected void writeData(WriteView view) {
+        view.put("data", Data.CODEC, this.data);
     }
 
     @Override
@@ -237,7 +229,7 @@ StructureBoxRendering {
         World world = this.world;
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
-            StructureBlockBlockEntity.saveStructure(lv2, optional2.get(), this.getStructurePos(), this.getSize(), this.shouldIgnoreEntities(), "", true);
+            StructureBlockBlockEntity.saveStructure(lv2, optional2.get(), this.getStructurePos(), this.getSize(), this.shouldIgnoreEntities(), "", true, List.of(Blocks.AIR));
         }
         return optional2;
     }

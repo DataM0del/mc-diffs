@@ -16,9 +16,9 @@ import java.util.function.IntSupplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Overlay;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.resource.metadata.TextureResourceMetadata;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.ReloadableTexture;
@@ -85,17 +85,19 @@ extends Overlay {
         float f = h = this.reloadStartTime > -1L ? (float)(m - this.reloadStartTime) / 500.0f : -1.0f;
         if (g >= 1.0f) {
             if (this.client.currentScreen != null) {
-                this.client.currentScreen.render(context, 0, 0, deltaTicks);
+                this.client.currentScreen.renderWithTooltip(context, 0, 0, deltaTicks);
             }
             n = MathHelper.ceil((1.0f - MathHelper.clamp(g - 1.0f, 0.0f, 1.0f)) * 255.0f);
-            context.fill(RenderLayer.getGuiOverlay(), 0, 0, k, l, SplashOverlay.withAlpha(BRAND_ARGB.getAsInt(), n));
+            context.createNewRootLayer();
+            context.fill(0, 0, k, l, SplashOverlay.withAlpha(BRAND_ARGB.getAsInt(), n));
             o = 1.0f - MathHelper.clamp(g - 1.0f, 0.0f, 1.0f);
         } else if (this.reloading) {
             if (this.client.currentScreen != null && h < 1.0f) {
-                this.client.currentScreen.render(context, mouseX, mouseY, deltaTicks);
+                this.client.currentScreen.renderWithTooltip(context, mouseX, mouseY, deltaTicks);
             }
             n = MathHelper.ceil(MathHelper.clamp((double)h, 0.15, 1.0) * 255.0);
-            context.fill(RenderLayer.getGuiOverlay(), 0, 0, k, l, SplashOverlay.withAlpha(BRAND_ARGB.getAsInt(), n));
+            context.createNewRootLayer();
+            context.fill(0, 0, k, l, SplashOverlay.withAlpha(BRAND_ARGB.getAsInt(), n));
             o = MathHelper.clamp(h, 0.0f, 1.0f);
         } else {
             n = BRAND_ARGB.getAsInt();
@@ -109,8 +111,8 @@ extends Overlay {
         double e = d * 4.0;
         int r = (int)(e * 0.5);
         int s = ColorHelper.getWhite(o);
-        context.drawTexture(arg -> RenderLayer.getMojangLogo(), LOGO, n - r, p - q, -0.0625f, 0.0f, r, (int)d, 120, 60, 120, 120, s);
-        context.drawTexture(arg -> RenderLayer.getMojangLogo(), LOGO, n, p - q, 0.0625f, 60.0f, r, (int)d, 120, 60, 120, 120, s);
+        context.drawTexture(RenderPipelines.MOJANG_LOGO, LOGO, n - r, p - q, -0.0625f, 0.0f, r, (int)d, 120, 60, 120, 120, s);
+        context.drawTexture(RenderPipelines.MOJANG_LOGO, LOGO, n, p - q, 0.0625f, 60.0f, r, (int)d, 120, 60, 120, 120, s);
         int t = (int)((double)context.getScaledWindowHeight() * 0.8325);
         float u = this.reload.getProgress();
         this.progress = MathHelper.clamp(this.progress * 0.95f + u * 0.050000012f, 0.0f, 1.0f);

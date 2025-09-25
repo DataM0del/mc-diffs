@@ -10,16 +10,21 @@ package net.minecraft.client.network;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.ChatHud;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.dialog.DialogNetworkAccess;
 import net.minecraft.client.network.ClientCommonNetworkHandler;
 import net.minecraft.client.network.ClientConnectionState;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientRegistries;
 import net.minecraft.client.resource.ClientDataPackManager;
+import net.minecraft.dialog.type.Dialog;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.NetworkThreadUtils;
@@ -27,6 +32,7 @@ import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.listener.ClientConfigurationPacketListener;
 import net.minecraft.network.listener.TickablePacketListener;
 import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.network.packet.c2s.common.CustomClickActionC2SPacket;
 import net.minecraft.network.packet.c2s.config.ReadyC2SPacket;
 import net.minecraft.network.packet.c2s.config.SelectKnownPacksC2SPacket;
 import net.minecraft.network.packet.s2c.common.SynchronizeTagsS2CPacket;
@@ -38,10 +44,14 @@ import net.minecraft.network.packet.s2c.config.SelectKnownPacksS2CPacket;
 import net.minecraft.network.state.PlayStateFactories;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.VersionedIdentifier;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.resource.LifecycledResourceManager;
 import net.minecraft.resource.ResourceFactory;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.resource.featuretoggle.FeatureSet;
+import net.minecraft.server.ServerLinks;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -50,7 +60,7 @@ public class ClientConfigurationNetworkHandler
 extends ClientCommonNetworkHandler
 implements ClientConfigurationPacketListener,
 TickablePacketListener {
-    private static final Logger LOGGER = LogUtils.getLogger();
+    static final Logger LOGGER = LogUtils.getLogger();
     private final GameProfile profile;
     private FeatureSet enabledFeatures;
     private final DynamicRegistryManager.Immutable registryManager;
@@ -128,7 +138,7 @@ TickablePacketListener {
     public void onReady(ReadyS2CPacket packet) {
         NetworkThreadUtils.forceMainThread(packet, this, this.client);
         DynamicRegistryManager.Immutable lv = this.openClientDataPack(factory -> this.clientRegistries.createRegistryManager((ResourceFactory)factory, this.registryManager, this.connection.isLocal()));
-        this.connection.transitionInbound(PlayStateFactories.S2C.bind(RegistryByteBuf.makeFactory(lv)), new ClientPlayNetworkHandler(this.client, this.connection, new ClientConnectionState(this.profile, this.worldSession, lv, this.enabledFeatures, this.brand, this.serverInfo, this.postDisconnectScreen, this.serverCookies, this.chatState, this.customReportDetails, this.serverLinks)));
+        this.connection.transitionInbound(PlayStateFactories.S2C.bind(RegistryByteBuf.makeFactory(lv)), new ClientPlayNetworkHandler(this.client, this.connection, new ClientConnectionState(this.profile, this.worldSession, lv, this.enabledFeatures, this.brand, this.serverInfo, this.postDisconnectScreen, this.serverCookies, this.chatState, this.customReportDetails, this.getServerLinks())));
         this.connection.send(ReadyC2SPacket.INSTANCE);
         this.connection.transitionOutbound(PlayStateFactories.C2S.bind(RegistryByteBuf.makeFactory(lv), new PlayStateFactories.PacketCodecModifierContext(this){
 
@@ -148,6 +158,37 @@ TickablePacketListener {
     public void onDisconnected(DisconnectionInfo info) {
         super.onDisconnected(info);
         this.client.onDisconnected();
+    }
+
+    @Override
+    protected DialogNetworkAccess createDialogNetworkAccess() {
+        return new DialogNetworkAccess(){
+
+            @Override
+            public void disconnect(Text reason) {
+                ClientConfigurationNetworkHandler.this.connection.disconnect(reason);
+            }
+
+            @Override
+            public void runClickEventCommand(String command, @Nullable Screen afterActionScreen) {
+                LOGGER.warn("Commands are not supported in configuration phase, trying to run '{}'", (Object)command);
+            }
+
+            @Override
+            public void showDialog(RegistryEntry<Dialog> dialog, @Nullable Screen afterActionScreen) {
+                ClientConfigurationNetworkHandler.this.showDialog(dialog, this, afterActionScreen);
+            }
+
+            @Override
+            public void sendCustomClickActionPacket(Identifier id, Optional<NbtElement> payload) {
+                ClientConfigurationNetworkHandler.this.sendPacket(new CustomClickActionC2SPacket(id, payload));
+            }
+
+            @Override
+            public ServerLinks getServerLinks() {
+                return ClientConfigurationNetworkHandler.this.getServerLinks();
+            }
+        };
     }
 }
 

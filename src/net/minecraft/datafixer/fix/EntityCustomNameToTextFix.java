@@ -12,6 +12,8 @@ import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.DynamicOps;
+import java.util.Optional;
+import net.minecraft.datafixer.FixUtil;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.fix.TextFixes;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
@@ -30,15 +32,20 @@ extends DataFix {
         OpticFinder<String> opticFinder = DSL.fieldFinder("id", IdentifierNormalizingSchema.getIdentifierType());
         OpticFinder<?> opticFinder2 = type.findField("CustomName");
         Type<?> type3 = type2.findFieldType("CustomName");
-        return this.fixTypeEverywhereTyped("EntityCustomNameToComponentFix", type, type2, (Typed<?> typed) -> EntityCustomNameToTextFix.method_66064(typed, opticFinder, opticFinder2, type3));
+        return this.fixTypeEverywhereTyped("EntityCustomNameToComponentFix", type, type2, (Typed<?> typed) -> EntityCustomNameToTextFix.method_66064(typed, type2, opticFinder, opticFinder2, type3));
     }
 
-    private static <T> Typed<?> method_66064(Typed<?> typed, OpticFinder<String> opticFinder, OpticFinder<String> opticFinder2, Type<T> type) {
-        return typed.update(opticFinder2, type, string -> {
-            String string2 = typed.getOptional(opticFinder).orElse("");
-            Dynamic<?> dynamic = EntityCustomNameToTextFix.method_66066(typed.getOps(), string, string2);
-            return Util.readTyped(type, dynamic).getValue();
-        });
+    private static <T> Typed<?> method_66064(Typed<?> typed, Type<?> type, OpticFinder<String> opticFinder, OpticFinder<String> opticFinder2, Type<T> type2) {
+        Optional<String> optional = typed.getOptional(opticFinder2);
+        if (optional.isEmpty()) {
+            return FixUtil.withType(type, typed);
+        }
+        if (optional.get().isEmpty()) {
+            return Util.apply(typed, type, dynamic -> dynamic.remove("CustomName"));
+        }
+        String string = typed.getOptional(opticFinder).orElse("");
+        Dynamic<?> dynamic2 = EntityCustomNameToTextFix.method_66066(typed.getOps(), optional.get(), string);
+        return typed.set(opticFinder2, Util.readTyped(type2, dynamic2));
     }
 
     private static <T> Dynamic<T> method_66066(DynamicOps<T> dynamicOps, String string, String string2) {

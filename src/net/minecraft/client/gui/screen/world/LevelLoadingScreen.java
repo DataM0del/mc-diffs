@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.server.WorldGenerationProgressTracker;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
@@ -92,7 +93,7 @@ extends Screen {
         int m = this.height / 2;
         LevelLoadingScreen.drawChunkMap(context, this.progressProvider, k, m, 2, 0);
         int n = this.progressProvider.getSize() + this.textRenderer.fontHeight + 2;
-        context.drawCenteredTextWithShadow(this.textRenderer, this.getPercentage(), k, m - n, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.getPercentage(), k, m - n, Colors.WHITE);
     }
 
     public static void drawChunkMap(DrawContext context, WorldGenerationProgressTracker progressProvider, int centerX, int centerY, int pixelSize, int pixelMargin) {

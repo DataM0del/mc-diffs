@@ -22,10 +22,6 @@ public class SoundOptionsScreen
 extends GameOptionsScreen {
     private static final Text TITLE_TEXT = Text.translatable("options.sounds.title");
 
-    private static SimpleOption<?>[] getOptions(GameOptions gameOptions) {
-        return new SimpleOption[]{gameOptions.getShowSubtitles(), gameOptions.getDirectionalAudio()};
-    }
-
     public SoundOptionsScreen(Screen parent, GameOptions options) {
         super(parent, options, TITLE_TEXT);
     }
@@ -35,11 +31,12 @@ extends GameOptionsScreen {
         this.body.addSingleOptionEntry(this.gameOptions.getSoundVolumeOption(SoundCategory.MASTER));
         this.body.addAll(this.getVolumeOptions());
         this.body.addSingleOptionEntry(this.gameOptions.getSoundDevice());
-        this.body.addAll(SoundOptionsScreen.getOptions(this.gameOptions));
+        this.body.addAll(this.gameOptions.getShowSubtitles(), this.gameOptions.getDirectionalAudio());
+        this.body.addAll(this.gameOptions.getMusicFrequency(), this.gameOptions.getShowNowPlayingToast());
     }
 
     private SimpleOption<?>[] getVolumeOptions() {
-        return (SimpleOption[])Arrays.stream(SoundCategory.values()).filter(category -> category != SoundCategory.MASTER).map(category -> this.gameOptions.getSoundVolumeOption((SoundCategory)((Object)category))).toArray(SimpleOption[]::new);
+        return (SimpleOption[])Arrays.stream(SoundCategory.values()).filter(category -> category != SoundCategory.MASTER).map(this.gameOptions::getSoundVolumeOption).toArray(SimpleOption[]::new);
     }
 }
 

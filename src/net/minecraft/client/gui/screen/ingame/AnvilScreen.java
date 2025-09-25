@@ -10,10 +10,10 @@ package net.minecraft.client.gui.screen.ingame;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.ForgingScreen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
@@ -55,8 +55,14 @@ extends ForgingScreen<AnvilScreenHandler> {
         this.nameField.setMaxLength(50);
         this.nameField.setChangedListener(this::onRenamed);
         this.nameField.setText("");
-        this.addSelectableChild(this.nameField);
+        this.addDrawableChild(this.nameField);
         this.nameField.setEditable(((AnvilScreenHandler)this.handler).getSlot(0).hasStack());
+    }
+
+    @Override
+    protected void handledScreenTick() {
+        super.handledScreenTick();
+        this.client.player.experienceBarDisplayStartTime = this.client.player.age;
     }
 
     @Override
@@ -102,16 +108,16 @@ extends ForgingScreen<AnvilScreenHandler> {
         int k = ((AnvilScreenHandler)this.handler).getLevelCost();
         if (k > 0) {
             Text lv;
-            int l = 8453920;
+            int l = -8323296;
             if (k >= 40 && !this.client.player.isInCreativeMode()) {
                 lv = TOO_EXPENSIVE_TEXT;
-                l = 0xFF6060;
+                l = -40864;
             } else if (!((AnvilScreenHandler)this.handler).getSlot(2).hasStack()) {
                 lv = null;
             } else {
                 lv = Text.translatable("container.repair.cost", k);
                 if (!((AnvilScreenHandler)this.handler).getSlot(2).canTakeItems(this.player)) {
-                    l = 0xFF6060;
+                    l = -40864;
                 }
             }
             if (lv != null) {
@@ -126,18 +132,13 @@ extends ForgingScreen<AnvilScreenHandler> {
     @Override
     protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         super.drawBackground(context, deltaTicks, mouseX, mouseY);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, ((AnvilScreenHandler)this.handler).getSlot(0).hasStack() ? TEXT_FIELD_TEXTURE : TEXT_FIELD_DISABLED_TEXTURE, this.x + 59, this.y + 20, 110, 16);
-    }
-
-    @Override
-    public void renderForeground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.nameField.render(context, mouseX, mouseY, deltaTicks);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ((AnvilScreenHandler)this.handler).getSlot(0).hasStack() ? TEXT_FIELD_TEXTURE : TEXT_FIELD_DISABLED_TEXTURE, this.x + 59, this.y + 20, 110, 16);
     }
 
     @Override
     protected void drawInvalidRecipeArrow(DrawContext context, int x, int y) {
         if ((((AnvilScreenHandler)this.handler).getSlot(0).hasStack() || ((AnvilScreenHandler)this.handler).getSlot(1).hasStack()) && !((AnvilScreenHandler)this.handler).getSlot(((AnvilScreenHandler)this.handler).getResultSlotIndex()).hasStack()) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, ERROR_TEXTURE, x + 99, y + 45, 28, 21);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ERROR_TEXTURE, x + 99, y + 45, 28, 21);
         }
     }
 

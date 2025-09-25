@@ -5,7 +5,6 @@ package net.minecraft.resource;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
@@ -23,6 +22,7 @@ import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SinglePreparationResourceReloader;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.profiler.Profiler;
 import org.slf4j.Logger;
 
@@ -65,7 +65,7 @@ extends SinglePreparationResourceReloader<Map<Identifier, T>> {
             try {
                 BufferedReader reader = entry.getValue().getReader();
                 try {
-                    codec.parse(ops, JsonParser.parseReader(reader)).ifSuccess(value -> {
+                    codec.parse(ops, StrictJsonParser.parse(reader)).ifSuccess(value -> {
                         if (results.putIfAbsent(lv2, value) != null) {
                             throw new IllegalStateException("Duplicate data file ignored with ID " + String.valueOf(lv2));
                         }

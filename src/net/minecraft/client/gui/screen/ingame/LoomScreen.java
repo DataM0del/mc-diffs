@@ -12,17 +12,15 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.BannerPattern;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.block.entity.BannerBlockEntityRenderer;
+import net.minecraft.client.render.TexturedRenderLayers;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.model.ModelBaker;
 import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.entity.player.PlayerInventory;
@@ -59,6 +57,9 @@ extends HandledScreen<LoomScreenHandler> {
     private static final int SCROLLBAR_AREA_HEIGHT = 56;
     private static final int PATTERN_LIST_OFFSET_X = 60;
     private static final int PATTERN_LIST_OFFSET_Y = 13;
+    private static final float field_59943 = 64.0f;
+    private static final float field_59944 = 21.0f;
+    private static final float field_59945 = 40.0f;
     private ModelPart bannerField;
     @Nullable
     private BannerPatternsComponent bannerPatterns;
@@ -95,76 +96,70 @@ extends HandledScreen<LoomScreenHandler> {
 
     @Override
     protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
+        int n;
         int k = this.x;
         int l = this.y;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         Slot lv = ((LoomScreenHandler)this.handler).getBannerSlot();
         Slot lv2 = ((LoomScreenHandler)this.handler).getDyeSlot();
         Slot lv3 = ((LoomScreenHandler)this.handler).getPatternSlot();
         Slot lv4 = ((LoomScreenHandler)this.handler).getOutputSlot();
         if (!lv.hasStack()) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, BANNER_SLOT_TEXTURE, k + lv.x, l + lv.y, 16, 16);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, BANNER_SLOT_TEXTURE, k + lv.x, l + lv.y, 16, 16);
         }
         if (!lv2.hasStack()) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, DYE_SLOT_TEXTURE, k + lv2.x, l + lv2.y, 16, 16);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, DYE_SLOT_TEXTURE, k + lv2.x, l + lv2.y, 16, 16);
         }
         if (!lv3.hasStack()) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, PATTERN_SLOT_TEXTURE, k + lv3.x, l + lv3.y, 16, 16);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, PATTERN_SLOT_TEXTURE, k + lv3.x, l + lv3.y, 16, 16);
         }
         int m = (int)(41.0f * this.scrollPosition);
         Identifier lv5 = this.canApplyDyePattern ? SCROLLER_TEXTURE : SCROLLER_DISABLED_TEXTURE;
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv5, k + 119, l + 13 + m, 12, 15);
-        context.draw();
-        DiffuseLighting.disableGuiDepthLighting();
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv5, k + 119, l + 13 + m, 12, 15);
         if (this.bannerPatterns != null && !this.hasTooManyPatterns) {
-            context.getMatrices().push();
-            context.getMatrices().translate(k + 139, l + 52, 0.0f);
-            context.getMatrices().scale(24.0f, 24.0f, 1.0f);
-            context.getMatrices().translate(0.5f, 0.0f, 0.5f);
-            float g = 0.6666667f;
-            context.getMatrices().scale(0.6666667f, 0.6666667f, -0.6666667f);
             DyeColor lv6 = ((BannerItem)lv4.getStack().getItem()).getColor();
-            context.draw(vertexConsumers -> BannerBlockEntityRenderer.renderCanvas(context.getMatrices(), vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV, this.bannerField, ModelBaker.BANNER_BASE, true, lv6, this.bannerPatterns));
-            context.getMatrices().pop();
+            n = k + 141;
+            int o = l + 8;
+            context.addBannerResult(this.bannerField, lv6, this.bannerPatterns, n, o, n + 20, o + 40);
         } else if (this.hasTooManyPatterns) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, ERROR_TEXTURE, k + lv4.x - 5, l + lv4.y - 5, 26, 26);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ERROR_TEXTURE, k + lv4.x - 5, l + lv4.y - 5, 26, 26);
         }
         if (this.canApplyDyePattern) {
-            int n = k + 60;
-            int o = l + 13;
+            int p = k + 60;
+            n = l + 13;
             List<RegistryEntry<BannerPattern>> list = ((LoomScreenHandler)this.handler).getBannerPatterns();
-            block0: for (int p = 0; p < 4; ++p) {
-                for (int q = 0; q < 4; ++q) {
+            block0: for (int q = 0; q < 4; ++q) {
+                for (int r = 0; r < 4; ++r) {
                     boolean bl;
-                    int r = p + this.visibleTopRow;
-                    int s = r * 4 + q;
-                    if (s >= list.size()) break block0;
-                    int t = n + q * 14;
-                    int u = o + p * 14;
-                    boolean bl2 = bl = mouseX >= t && mouseY >= u && mouseX < t + 14 && mouseY < u + 14;
-                    Identifier lv7 = s == ((LoomScreenHandler)this.handler).getSelectedPattern() ? PATTERN_SELECTED_TEXTURE : (bl ? PATTERN_HIGHLIGHTED_TEXTURE : PATTERN_TEXTURE);
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv7, t, u, 14, 14);
-                    this.drawBanner(context, list.get(s), t, u);
+                    int s = q + this.visibleTopRow;
+                    int t = s * 4 + r;
+                    if (t >= list.size()) break block0;
+                    int u = p + r * 14;
+                    int v = n + q * 14;
+                    boolean bl2 = bl = mouseX >= u && mouseY >= v && mouseX < u + 14 && mouseY < v + 14;
+                    Identifier lv7 = t == ((LoomScreenHandler)this.handler).getSelectedPattern() ? PATTERN_SELECTED_TEXTURE : (bl ? PATTERN_HIGHLIGHTED_TEXTURE : PATTERN_TEXTURE);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv7, u, v, 14, 14);
+                    Sprite lv8 = TexturedRenderLayers.getBannerPatternTextureId(list.get(t)).getSprite();
+                    this.drawBanner(context, u, v, lv8);
                 }
             }
         }
-        context.draw();
-        DiffuseLighting.enableGuiDepthLighting();
+        MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_3D);
     }
 
-    private void drawBanner(DrawContext context, RegistryEntry<BannerPattern> pattern, int x, int y) {
-        MatrixStack lv = new MatrixStack();
-        lv.push();
-        lv.translate((float)x + 0.5f, y + 16, 0.0f);
-        lv.scale(6.0f, -6.0f, 1.0f);
-        lv.translate(0.5f, 0.0f, 0.0f);
-        lv.translate(0.5f, 0.5f, 0.5f);
-        float f = 0.6666667f;
-        lv.scale(0.6666667f, -0.6666667f, -0.6666667f);
-        BannerPatternsComponent lv2 = new BannerPatternsComponent.Builder().add(pattern, DyeColor.WHITE).build();
-        context.draw(vertexConsumers -> BannerBlockEntityRenderer.renderCanvas(lv, vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV, this.bannerField, ModelBaker.BANNER_BASE, true, DyeColor.GRAY, lv2));
-        lv.pop();
-        context.draw();
+    private void drawBanner(DrawContext context, int x, int y, Sprite sprite) {
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(x + 4, y + 2);
+        float f = sprite.getMinU();
+        float g = f + (sprite.getMaxU() - sprite.getMinU()) * 21.0f / 64.0f;
+        float h = sprite.getMaxV() - sprite.getMinV();
+        float k = sprite.getMinV() + h / 64.0f;
+        float l = k + h * 40.0f / 64.0f;
+        int m = 5;
+        int n = 10;
+        context.fill(0, 0, 5, 10, DyeColor.GRAY.getEntityColor());
+        context.drawTexturedQuad(sprite.getAtlasId(), 0, 0, 5, 10, f, g, k, l);
+        context.getMatrices().popMatrix();
     }
 
     @Override

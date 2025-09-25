@@ -13,6 +13,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CauldronBlock;
 import net.minecraft.block.cauldron.CauldronBehavior;
+import net.minecraft.entity.CollisionEvent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.fluid.Fluid;
@@ -21,7 +22,11 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.biome.Biome;
@@ -35,6 +40,7 @@ extends AbstractCauldronBlock {
     public static final IntProperty LEVEL = Properties.LEVEL_3;
     private static final int BASE_FLUID_HEIGHT = 6;
     private static final double FLUID_HEIGHT_PER_LEVEL = 3.0;
+    private static final VoxelShape[] INSIDE_COLLISION_SHAPE_BY_LEVEL = Util.make(() -> Block.createShapeArray(2, level -> VoxelShapes.union(AbstractCauldronBlock.OUTLINE_SHAPE, Block.createColumnShape(12.0, 4.0, LeveledCauldronBlock.getFluidHeight(level + 1)))));
     private final Biome.Precipitation precipitation;
 
     public MapCodec<LeveledCauldronBlock> getCodec() {
@@ -59,20 +65,30 @@ extends AbstractCauldronBlock {
 
     @Override
     protected double getFluidHeight(BlockState state) {
-        return (6.0 + (double)state.get(LEVEL).intValue() * 3.0) / 16.0;
+        return LeveledCauldronBlock.getFluidHeight(state.get(LEVEL)) / 16.0;
+    }
+
+    private static double getFluidHeight(int level) {
+        return 6.0 + (double)level * 3.0;
+    }
+
+    @Override
+    protected VoxelShape getInsideCollisionShape(BlockState state, BlockView world, BlockPos pos, Entity entity) {
+        return INSIDE_COLLISION_SHAPE_BY_LEVEL[state.get(LEVEL) - 1];
     }
 
     @Override
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            if (entity.isOnFire() && this.isEntityTouchingFluid(state, pos, entity)) {
-                entity.extinguish();
-                if (entity.canModifyAt(lv, pos)) {
-                    this.onFireCollision(state, world, pos);
+            BlockPos lv2 = pos.toImmutable();
+            handler.addPreCallback(CollisionEvent.EXTINGUISH, collidedEntity -> {
+                if (collidedEntity.isOnFire() && collidedEntity.canModifyAt(lv, lv2)) {
+                    this.onFireCollision(state, world, lv2);
                 }
-            }
+            });
         }
+        handler.addEvent(CollisionEvent.EXTINGUISH);
     }
 
     private void onFireCollision(BlockState state, World world, BlockPos pos) {

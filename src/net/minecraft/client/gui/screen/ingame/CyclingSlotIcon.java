@@ -10,8 +10,8 @@ package net.minecraft.client.gui.screen.ingame;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.Identifier;
@@ -57,7 +57,7 @@ public class CyclingSlotIcon {
     }
 
     private void drawIcon(Slot slot, Identifier texture, float alpha, DrawContext context, int x, int y) {
-        context.drawGuiTexture(RenderLayer::getGuiTextured, texture, x + slot.x, y + slot.y, 16, 16, ColorHelper.getWhite(alpha));
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, texture, x + slot.x, y + slot.y, 16, 16, ColorHelper.getWhite(alpha));
     }
 
     private float computeAlpha(float deltaTicks) {

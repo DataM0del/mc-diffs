@@ -37,7 +37,6 @@ import net.minecraft.client.network.ClientConnectionState;
 import net.minecraft.client.network.ClientDynamicRegistryType;
 import net.minecraft.client.network.CookieStorage;
 import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.realms.gui.screen.DisconnectedRealmsScreen;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.PacketCallbacks;
@@ -189,7 +188,7 @@ implements ClientLoginPacketListener {
         Text lv;
         Text text = lv = this.hasCookies ? ScreenTexts.CONNECT_FAILED_TRANSFER : ScreenTexts.CONNECT_FAILED;
         if (this.serverInfo != null && this.serverInfo.isRealm()) {
-            this.client.setScreen(new DisconnectedRealmsScreen(this.parentScreen, lv, info.reason()));
+            this.client.setScreen(new DisconnectedScreen(this.parentScreen, lv, info.reason(), ScreenTexts.BACK));
         } else {
             this.client.setScreen(new DisconnectedScreen(this.parentScreen, lv, info));
         }
@@ -202,7 +201,7 @@ implements ClientLoginPacketListener {
 
     @Override
     public void onDisconnect(LoginDisconnectS2CPacket packet) {
-        this.connection.disconnect(packet.getReason());
+        this.connection.disconnect(packet.reason());
     }
 
     @Override

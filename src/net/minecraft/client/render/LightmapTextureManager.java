@@ -8,17 +8,22 @@
 package net.minecraft.client.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.buffers.Std140SizeCalculator;
+import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.world.ClientWorld;
@@ -37,28 +42,35 @@ implements AutoCloseable {
     public static final int MAX_SKY_LIGHT_COORDINATE = 0xF00000;
     public static final int MAX_BLOCK_LIGHT_COORDINATE = 240;
     private static final int field_53098 = 16;
+    private static final int UBO_SIZE = new Std140SizeCalculator().putFloat().putFloat().putFloat().putInt().putFloat().putFloat().putFloat().putFloat().putVec3().get();
     private final GpuTexture glTexture;
+    private final GpuTextureView glTextureView;
     private boolean dirty;
     private float flickerIntensity;
     private final GameRenderer renderer;
     private final MinecraftClient client;
+    private final MappableRingBuffer buffer;
 
     public LightmapTextureManager(GameRenderer renderer, MinecraftClient client) {
         this.renderer = renderer;
         this.client = client;
         GpuDevice gpuDevice = RenderSystem.getDevice();
-        this.glTexture = gpuDevice.createTexture("Light Texture", TextureFormat.RGBA8, 16, 16, 1);
+        this.glTexture = gpuDevice.createTexture("Light Texture", 12, TextureFormat.RGBA8, 16, 16, 1, 1);
         this.glTexture.setTextureFilter(FilterMode.LINEAR, false);
+        this.glTextureView = gpuDevice.createTextureView(this.glTexture);
         gpuDevice.createCommandEncoder().clearColorTexture(this.glTexture, -1);
+        this.buffer = new MappableRingBuffer(() -> "Lightmap UBO", 130, UBO_SIZE);
     }
 
-    public GpuTexture getGlTexture() {
-        return this.glTexture;
+    public GpuTextureView getGlTextureView() {
+        return this.glTextureView;
     }
 
     @Override
     public void close() {
         this.glTexture.close();
+        this.glTextureView.close();
+        this.buffer.close();
     }
 
     public void tick() {
@@ -72,7 +84,7 @@ implements AutoCloseable {
     }
 
     public void enable() {
-        RenderSystem.setShaderTexture(2, this.glTexture);
+        RenderSystem.setShaderTexture(2, this.glTextureView);
     }
 
     private float getDarkness(LivingEntity entity, float factor, float tickProgress) {
@@ -105,21 +117,19 @@ implements AutoCloseable {
         float p = this.client.options.getGamma().getValue().floatValue();
         RenderSystem.ShapeIndexBuffer lv3 = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
         GpuBuffer gpuBuffer = lv3.getIndexBuffer(6);
-        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(this.glTexture, OptionalInt.empty());){
+        CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
+        try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(this.buffer.getBlocking(), false, true);){
+            Std140Builder.intoBuffer(mappedView.data()).putFloat(o).putFloat(h).putFloat(n).putInt(bl ? 1 : 0).putFloat(m).putFloat(k).putFloat(this.renderer.getSkyDarkness(tickProgress)).putFloat(Math.max(0.0f, p - j)).putVec3(vector3f);
+        }
+        try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "Update light", this.glTextureView, OptionalInt.empty());){
             renderPass.setPipeline(RenderPipelines.BILT_SCREEN_LIGHTMAP);
-            renderPass.setUniform("AmbientLightFactor", o);
-            renderPass.setUniform("SkyFactor", h);
-            renderPass.setUniform("BlockFactor", n);
-            renderPass.setUniform("UseBrightLightmap", bl ? 1 : 0);
-            renderPass.setUniform("SkyLightColor", vector3f.x, vector3f.y, vector3f.z);
-            renderPass.setUniform("NightVisionFactor", m);
-            renderPass.setUniform("DarknessScale", k);
-            renderPass.setUniform("DarkenWorldFactor", this.renderer.getSkyDarkness(tickProgress));
-            renderPass.setUniform("BrightnessFactor", Math.max(0.0f, p - j));
+            RenderSystem.bindDefaultUniforms(renderPass);
+            renderPass.setUniform("LightmapInfo", this.buffer.getBlocking());
             renderPass.setVertexBuffer(0, RenderSystem.getQuadVertexBuffer());
             renderPass.setIndexBuffer(gpuBuffer, lv3.getIndexType());
-            renderPass.drawIndexed(0, 6);
+            renderPass.drawIndexed(0, 0, 6, 1);
         }
+        this.buffer.rotate();
         lv.pop();
     }
 

@@ -5,13 +5,14 @@ package net.minecraft.block.entity;
 
 import com.google.common.collect.Lists;
 import java.util.List;
-import java.util.UUID;
+import java.util.Objects;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -22,10 +23,13 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Uuids;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -49,9 +53,7 @@ extends BlockEntity {
     private boolean eyeOpen;
     private final List<BlockPos> activatingBlocks = Lists.newArrayList();
     @Nullable
-    private LivingEntity targetEntity;
-    @Nullable
-    private UUID targetUuid;
+    private LazyEntityReference<LivingEntity> targetEntity;
     private long nextAmbientSoundTime;
 
     public ConduitBlockEntity(BlockPos pos, BlockState state) {
@@ -59,17 +61,15 @@ extends BlockEntity {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.targetUuid = nbt.get("Target", Uuids.INT_STREAM_CODEC).orElse(null);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.targetEntity = LazyEntityReference.fromData(view, "Target");
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        if (this.targetEntity != null) {
-            nbt.put("Target", Uuids.INT_STREAM_CODEC, this.targetEntity.getUuid());
-        }
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        LazyEntityReference.writeData(this.targetEntity, view, "Target");
     }
 
     public BlockEntityUpdateS2CPacket toUpdatePacket() {
@@ -89,8 +89,8 @@ extends BlockEntity {
             blockEntity.active = ConduitBlockEntity.updateActivatingBlocks(world, pos, list);
             ConduitBlockEntity.openEye(blockEntity, list);
         }
-        ConduitBlockEntity.updateTargetEntity(world, pos, blockEntity);
-        ConduitBlockEntity.spawnNautilusParticles(world, pos, list, blockEntity.targetEntity, blockEntity.ticks);
+        LivingEntity lv = LazyEntityReference.resolve(blockEntity.targetEntity, world, LivingEntity.class);
+        ConduitBlockEntity.spawnNautilusParticles(world, pos, list, lv, blockEntity.ticks);
         if (blockEntity.isActive()) {
             blockEntity.ticksActive += 1.0f;
         }
@@ -110,7 +110,7 @@ extends BlockEntity {
             ConduitBlockEntity.openEye(blockEntity, list);
             if (bl) {
                 ConduitBlockEntity.givePlayersEffects(world, pos, list);
-                ConduitBlockEntity.attackHostileEntity(world, pos, state, list, blockEntity);
+                ConduitBlockEntity.tryAttack((ServerWorld)world, pos, state, blockEntity, list.size() >= 42);
             }
         }
         if (blockEntity.isActive()) {
@@ -178,56 +178,45 @@ extends BlockEntity {
         }
     }
 
-    private static void attackHostileEntity(World world, BlockPos pos, BlockState state, List<BlockPos> activatingBlocks, ConduitBlockEntity blockEntity) {
-        LivingEntity lv = blockEntity.targetEntity;
-        int i = activatingBlocks.size();
-        if (i < 42) {
-            blockEntity.targetEntity = null;
-        } else if (blockEntity.targetEntity == null && blockEntity.targetUuid != null) {
-            blockEntity.targetEntity = ConduitBlockEntity.findTargetEntity(world, pos, blockEntity.targetUuid);
-            blockEntity.targetUuid = null;
-        } else if (blockEntity.targetEntity == null) {
-            List<LivingEntity> list2 = world.getEntitiesByClass(LivingEntity.class, ConduitBlockEntity.getAttackZone(pos), entity -> entity instanceof Monster && entity.isTouchingWaterOrRain());
-            if (!list2.isEmpty()) {
-                blockEntity.targetEntity = list2.get(world.random.nextInt(list2.size()));
-            }
-        } else if (!blockEntity.targetEntity.isAlive() || !pos.isWithinDistance(blockEntity.targetEntity.getBlockPos(), 8.0)) {
-            blockEntity.targetEntity = null;
+    private static void tryAttack(ServerWorld world, BlockPos pos, BlockState state, ConduitBlockEntity blockEntity, boolean canAttack) {
+        LazyEntityReference<LivingEntity> lv = ConduitBlockEntity.getValidTarget(blockEntity.targetEntity, world, pos, canAttack);
+        LivingEntity lv2 = LazyEntityReference.resolve(lv, world, LivingEntity.class);
+        if (lv2 != null) {
+            world.playSound(null, lv2.getX(), lv2.getY(), lv2.getZ(), SoundEvents.BLOCK_CONDUIT_ATTACK_TARGET, SoundCategory.BLOCKS, 1.0f, 1.0f);
+            lv2.damage(world, world.getDamageSources().magic(), 4.0f);
         }
-        if (blockEntity.targetEntity != null) {
-            world.playSound(null, blockEntity.targetEntity.getX(), blockEntity.targetEntity.getY(), blockEntity.targetEntity.getZ(), SoundEvents.BLOCK_CONDUIT_ATTACK_TARGET, SoundCategory.BLOCKS, 1.0f, 1.0f);
-            blockEntity.targetEntity.serverDamage(world.getDamageSources().magic(), 4.0f);
-        }
-        if (lv != blockEntity.targetEntity) {
+        if (!Objects.equals(lv, blockEntity.targetEntity)) {
+            blockEntity.targetEntity = lv;
             world.updateListeners(pos, state, state, Block.NOTIFY_LISTENERS);
         }
     }
 
-    private static void updateTargetEntity(World world, BlockPos pos, ConduitBlockEntity blockEntity) {
-        if (blockEntity.targetUuid == null) {
-            blockEntity.targetEntity = null;
-        } else if (blockEntity.targetEntity == null || !blockEntity.targetEntity.getUuid().equals(blockEntity.targetUuid)) {
-            blockEntity.targetEntity = ConduitBlockEntity.findTargetEntity(world, pos, blockEntity.targetUuid);
-            if (blockEntity.targetEntity == null) {
-                blockEntity.targetUuid = null;
-            }
+    @Nullable
+    private static LazyEntityReference<LivingEntity> getValidTarget(@Nullable LazyEntityReference<LivingEntity> currentTarget, ServerWorld world, BlockPos pos, boolean canAttack) {
+        if (!canAttack) {
+            return null;
         }
-    }
-
-    private static Box getAttackZone(BlockPos pos) {
-        int i = pos.getX();
-        int j = pos.getY();
-        int k = pos.getZ();
-        return new Box(i, j, k, i + 1, j + 1, k + 1).expand(8.0);
+        if (currentTarget == null) {
+            return ConduitBlockEntity.findAttackTarget(world, pos);
+        }
+        LivingEntity lv = LazyEntityReference.resolve(currentTarget, world, LivingEntity.class);
+        if (lv == null || !lv.isAlive() || !pos.isWithinDistance(lv.getBlockPos(), 8.0)) {
+            return null;
+        }
+        return currentTarget;
     }
 
     @Nullable
-    private static LivingEntity findTargetEntity(World world, BlockPos pos, UUID uuid) {
-        List<LivingEntity> list = world.getEntitiesByClass(LivingEntity.class, ConduitBlockEntity.getAttackZone(pos), entity -> entity.getUuid().equals(uuid));
-        if (list.size() == 1) {
-            return list.get(0);
+    private static LazyEntityReference<LivingEntity> findAttackTarget(ServerWorld world, BlockPos pos) {
+        List<LivingEntity> list = world.getEntitiesByClass(LivingEntity.class, ConduitBlockEntity.getAttackZone(pos), entity -> entity instanceof Monster && entity.isTouchingWaterOrRain());
+        if (list.isEmpty()) {
+            return null;
         }
-        return null;
+        return new LazyEntityReference<LivingEntity>(Util.getRandom(list, world.random));
+    }
+
+    private static Box getAttackZone(BlockPos pos) {
+        return new Box(pos).expand(8.0);
     }
 
     private static void spawnNautilusParticles(World world, BlockPos pos, List<BlockPos> activatingBlocks, @Nullable Entity entity, int ticks) {

@@ -8,7 +8,6 @@
 package net.minecraft.client.session;
 
 import com.google.common.base.Strings;
-import com.google.gson.JsonParser;
 import com.mojang.authlib.exceptions.MinecraftClientException;
 import com.mojang.authlib.minecraft.InsecurePublicKeyException;
 import com.mojang.authlib.minecraft.UserApiService;
@@ -38,6 +37,7 @@ import net.minecraft.network.encryption.NetworkEncryptionException;
 import net.minecraft.network.encryption.NetworkEncryptionUtils;
 import net.minecraft.network.encryption.PlayerKeyPair;
 import net.minecraft.network.encryption.PlayerPublicKey;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -101,7 +101,7 @@ implements ProfileKeys {
             }
             BufferedReader bufferedReader = Files.newBufferedReader(this.jsonPath);
             try {
-                optional = PlayerKeyPair.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(bufferedReader)).result();
+                optional = PlayerKeyPair.CODEC.parse(JsonOps.INSTANCE, StrictJsonParser.parse(bufferedReader)).result();
                 if (bufferedReader == null) break block9;
             } catch (Throwable throwable) {
                 try {

@@ -21,10 +21,10 @@ import net.minecraft.entity.ai.goal.ProjectileAttackGoal;
 import net.minecraft.entity.ai.goal.RevengeGoal;
 import net.minecraft.entity.ai.goal.WanderAroundGoal;
 import net.minecraft.entity.ai.goal.ZombieAttackGoal;
-import net.minecraft.entity.ai.pathing.MobNavigation;
+import net.minecraft.entity.ai.pathing.AmphibiousSwimNavigation;
+import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.PathNodeType;
-import net.minecraft.entity.ai.pathing.SwimNavigation;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
@@ -69,19 +69,20 @@ extends ZombieEntity
 implements RangedAttackMob {
     public static final float field_30460 = 0.03f;
     boolean targetingUnderwater;
-    protected final SwimNavigation waterNavigation;
-    protected final MobNavigation landNavigation;
 
     public DrownedEntity(EntityType<? extends DrownedEntity> arg, World arg2) {
         super((EntityType<? extends ZombieEntity>)arg, arg2);
         this.moveControl = new DrownedMoveControl(this);
         this.setPathfindingPenalty(PathNodeType.WATER, 0.0f);
-        this.waterNavigation = new SwimNavigation(this, arg2);
-        this.landNavigation = new MobNavigation(this, arg2);
     }
 
     public static DefaultAttributeContainer.Builder createDrownedAttributes() {
         return ZombieEntity.createZombieAttributes().add(EntityAttributes.STEP_HEIGHT, 1.0);
+    }
+
+    @Override
+    protected EntityNavigation createNavigation(World world) {
+        return new AmphibiousSwimNavigation(this, world);
     }
 
     @Override
@@ -238,13 +239,7 @@ implements RangedAttackMob {
     @Override
     public void updateSwimming() {
         if (!this.getWorld().isClient) {
-            if (this.canActVoluntarily() && this.isSubmergedInWater() && this.isTargetingUnderwater()) {
-                this.navigation = this.waterNavigation;
-                this.setSwimming(true);
-            } else {
-                this.navigation = this.landNavigation;
-                this.setSwimming(false);
-            }
+            this.setSwimming(this.canActVoluntarily() && this.isSubmergedInWater() && this.isTargetingUnderwater());
         }
     }
 
@@ -464,7 +459,6 @@ implements RangedAttackMob {
         @Override
         public void start() {
             this.drowned.setTargetingUnderwater(false);
-            this.drowned.navigation = this.drowned.landNavigation;
             super.start();
         }
 

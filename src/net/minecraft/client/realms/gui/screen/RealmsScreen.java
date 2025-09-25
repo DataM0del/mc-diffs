@@ -13,9 +13,11 @@ import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.IconWidget;
 import net.minecraft.client.realms.RealmsLabel;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class RealmsScreen
@@ -23,13 +25,18 @@ extends Screen {
     protected static final int field_33055 = 17;
     protected static final int field_33057 = 7;
     protected static final long MAX_FILE_SIZE = 0x140000000L;
-    protected static final int field_33061 = 0x4C4C4C;
-    protected static final int field_33062 = 0x6C6C6C;
-    protected static final int field_33063 = 0x7FFF7F;
-    protected static final int field_33040 = 0x3366BB;
-    protected static final int field_33041 = 7107012;
+    protected static final int DARK_GRAY = -11776948;
+    protected static final int GRAY = -9671572;
+    protected static final int GREEN = -8388737;
+    protected static final int BLUE = -13408581;
+    protected static final int PURPLE = -9670204;
     protected static final int field_39676 = 32;
     protected static final int field_54866 = 8;
+    protected static final Identifier REALMS_LOGO_TEXTURE = Identifier.ofVanilla("textures/gui/title/realms.png");
+    protected static final int REALMS_LOGO_WIDGET_WIDTH = 128;
+    protected static final int REALMS_LOGO_WIDGET_HEIGHT = 34;
+    protected static final int REALMS_LOGO_TEXTURE_WIDTH = 128;
+    protected static final int REALMS_LOGO_TEXTURE_HEIGHT = 64;
     private final List<RealmsLabel> labels = Lists.newArrayList();
 
     public RealmsScreen(Text arg) {
@@ -47,6 +54,10 @@ extends Screen {
 
     public Text narrateLabels() {
         return ScreenTexts.joinLines(this.labels.stream().map(RealmsLabel::getText).collect(Collectors.toList()));
+    }
+
+    protected static IconWidget createRealmsLogoIconWidget() {
+        return IconWidget.create(128, 34, REALMS_LOGO_TEXTURE, 128, 64);
     }
 }
 

@@ -9,7 +9,6 @@ package net.minecraft.client.render.model;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import java.io.BufferedReader;
@@ -33,6 +32,7 @@ import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.state.StateManager;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.Util;
 import org.slf4j.Logger;
 
@@ -59,7 +59,7 @@ public class BlockStatesLoader {
                         try {
                             BufferedReader reader = lv3.getReader();
                             try {
-                                JsonElement jsonElement = JsonParser.parseReader(reader);
+                                JsonElement jsonElement = StrictJsonParser.parse(reader);
                                 BlockModelDefinition lv4 = (BlockModelDefinition)BlockModelDefinition.CODEC.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonParseException::new);
                                 list2.add(new LoadedBlockStateDefinition(lv3.getPackId(), lv4));
                             } finally {

@@ -15,21 +15,16 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Colors;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.ProfileResult;
 import net.minecraft.util.profiler.ProfilerTiming;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class PieChart {
-    private static final int field_52773 = 105;
+    public static final int field_52773 = 105;
+    public static final int field_59836 = 10;
     private static final int field_52774 = 5;
-    private static final int field_52775 = 10;
     private final TextRenderer textRenderer;
     @Nullable
     private ProfileResult profileResult;
@@ -63,42 +58,7 @@ public class PieChart {
         int o = 62;
         int p = n - 62 - 5;
         context.fill(j - 5, p - 62 - 5, k + 5, m + 5, -1873784752);
-        context.draw(vertexConsumers -> {
-            double d = 0.0;
-            for (ProfilerTiming lv : list) {
-                float h;
-                float g;
-                float f;
-                int n;
-                int k = MathHelper.floor(lv.parentSectionUsagePercentage / 4.0) + 1;
-                VertexConsumer lv2 = vertexConsumers.getBuffer(RenderLayer.getDebugTriangleFan());
-                int l = ColorHelper.fullAlpha(lv.getColor());
-                int m = ColorHelper.mix(l, Colors.GRAY);
-                MatrixStack.Entry lv3 = context.getMatrices().peek();
-                lv2.vertex(lv3, (float)i, (float)p, 10.0f).color(l);
-                for (n = k; n >= 0; --n) {
-                    f = (float)((d + lv.parentSectionUsagePercentage * (double)n / (double)k) * 6.2831854820251465 / 100.0);
-                    g = MathHelper.sin(f) * 105.0f;
-                    h = MathHelper.cos(f) * 105.0f * 0.5f;
-                    lv2.vertex(lv3, (float)i + g, (float)p - h, 10.0f).color(l);
-                }
-                lv2 = vertexConsumers.getBuffer(RenderLayer.getDebugQuads());
-                for (n = k; n > 0; --n) {
-                    f = (float)((d + lv.parentSectionUsagePercentage * (double)n / (double)k) * 6.2831854820251465 / 100.0);
-                    g = MathHelper.sin(f) * 105.0f;
-                    h = MathHelper.cos(f) * 105.0f * 0.5f;
-                    float o = (float)((d + lv.parentSectionUsagePercentage * (double)(n - 1) / (double)k) * 6.2831854820251465 / 100.0);
-                    float p = MathHelper.sin(o) * 105.0f;
-                    float q = MathHelper.cos(o) * 105.0f * 0.5f;
-                    if ((h + q) / 2.0f > 0.0f) continue;
-                    lv2.vertex(lv3, (float)i + g, (float)p - h, 10.0f).color(m);
-                    lv2.vertex(lv3, (float)i + g, (float)p - h + 10.0f, 10.0f).color(m);
-                    lv2.vertex(lv3, (float)i + p, (float)p - q + 10.0f, 10.0f).color(m);
-                    lv2.vertex(lv3, (float)i + p, (float)p - q, 10.0f).color(m);
-                }
-                d += lv.parentSectionUsagePercentage;
-            }
-        });
+        context.addProfilerChart(list, j, p - 62 + 10, k, p + 62);
         DecimalFormat decimalFormat = new DecimalFormat("##0.00");
         decimalFormat.setDecimalFormatSymbols(DecimalFormatSymbols.getInstance(Locale.ROOT));
         String string = ProfileResult.getHumanReadableName(lv.name);
@@ -107,11 +67,11 @@ public class PieChart {
             string2 = (String)string2 + "[0] ";
         }
         string2 = string.isEmpty() ? (String)string2 + "ROOT " : (String)string2 + string + " ";
-        int q = 0xFFFFFF;
+        int q = -1;
         int r = p - 62;
-        context.drawTextWithShadow(this.textRenderer, (String)string2, j, r, 0xFFFFFF);
+        context.drawTextWithShadow(this.textRenderer, (String)string2, j, r, Colors.WHITE);
         string2 = decimalFormat.format(lv.totalUsagePercentage) + "%";
-        context.drawTextWithShadow(this.textRenderer, (String)string2, k - this.textRenderer.getWidth((String)string2), r, 0xFFFFFF);
+        context.drawTextWithShadow(this.textRenderer, (String)string2, k - this.textRenderer.getWidth((String)string2), r, Colors.WHITE);
         for (int s = 0; s < list.size(); ++s) {
             ProfilerTiming lv2 = list.get(s);
             StringBuilder stringBuilder = new StringBuilder();

@@ -11,7 +11,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.Colors;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
@@ -19,7 +18,7 @@ import net.minecraft.util.profiler.log.MultiValueDebugSampleLog;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class DebugChart {
-    protected static final int TEXT_COLOR = 0xE0E0E0;
+    protected static final int TEXT_COLOR = -2039584;
     protected static final int field_45916 = 60;
     protected static final int field_45917 = 1;
     protected final TextRenderer textRenderer;
@@ -40,7 +39,7 @@ public abstract class DebugChart {
 
     public void render(DrawContext context, int x, int width) {
         int k = context.getScaledWindowHeight();
-        context.fill(RenderLayer.getGuiOverlay(), x, k - 60, x + width, k, -1873784752);
+        context.fill(x, k - 60, x + width, k, -1873784752);
         long l = 0L;
         long m = Integer.MAX_VALUE;
         long n = Integer.MIN_VALUE;
@@ -55,17 +54,17 @@ public abstract class DebugChart {
             l += t;
             this.drawBar(context, k, r, s);
         }
-        context.drawHorizontalLine(RenderLayer.getGuiOverlay(), x, x + width - 1, k - 60, Colors.WHITE);
-        context.drawHorizontalLine(RenderLayer.getGuiOverlay(), x, x + width - 1, k - 1, Colors.WHITE);
-        context.drawVerticalLine(RenderLayer.getGuiOverlay(), x, k - 60, k, Colors.WHITE);
-        context.drawVerticalLine(RenderLayer.getGuiOverlay(), x + width - 1, k - 60, k, Colors.WHITE);
+        context.drawHorizontalLine(x, x + width - 1, k - 60, Colors.WHITE);
+        context.drawHorizontalLine(x, x + width - 1, k - 1, Colors.WHITE);
+        context.drawVerticalLine(x, k - 60, k, Colors.WHITE);
+        context.drawVerticalLine(x + width - 1, k - 60, k, Colors.WHITE);
         if (p > 0) {
             String string = this.format(m) + " min";
             String string2 = this.format((double)l / (double)p) + " avg";
             String string3 = this.format(n) + " max";
-            context.drawTextWithShadow(this.textRenderer, string, x + 2, k - 60 - this.textRenderer.fontHeight, 0xE0E0E0);
-            context.drawCenteredTextWithShadow(this.textRenderer, string2, x + width / 2, k - 60 - this.textRenderer.fontHeight, 0xE0E0E0);
-            context.drawTextWithShadow(this.textRenderer, string3, x + width - this.textRenderer.getWidth(string3) - 2, k - 60 - this.textRenderer.fontHeight, 0xE0E0E0);
+            context.drawTextWithShadow(this.textRenderer, string, x + 2, k - 60 - this.textRenderer.fontHeight, -2039584);
+            context.drawCenteredTextWithShadow(this.textRenderer, string2, x + width / 2, k - 60 - this.textRenderer.fontHeight, -2039584);
+            context.drawTextWithShadow(this.textRenderer, string3, x + width - this.textRenderer.getWidth(string3) - 2, k - 60 - this.textRenderer.fontHeight, -2039584);
         }
         this.renderThresholds(context, x, width, k);
     }
@@ -79,7 +78,7 @@ public abstract class DebugChart {
         long l = this.log.get(index);
         int m = this.getHeight(l);
         int n = this.getColor(l);
-        context.fill(RenderLayer.getGuiOverlay(), x, y - m, x + 1, y, n);
+        context.fill(x, y - m, x + 1, y, n);
     }
 
     protected void drawOverlayBar(DrawContext context, int y, int x, int index) {
@@ -93,8 +92,8 @@ public abstract class DebugChart {
     }
 
     protected void drawBorderedText(DrawContext context, String string, int x, int y) {
-        context.fill(RenderLayer.getGuiOverlay(), x, y, x + this.textRenderer.getWidth(string) + 1, y + this.textRenderer.fontHeight, -1873784752);
-        context.drawText(this.textRenderer, string, x + 1, y + 1, 0xE0E0E0, false);
+        context.fill(x, y, x + this.textRenderer.getWidth(string) + 1, y + this.textRenderer.fontHeight, -1873784752);
+        context.drawText(this.textRenderer, string, x + 1, y + 1, -2039584, false);
     }
 
     protected abstract String format(double var1);

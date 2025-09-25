@@ -12,13 +12,13 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.MultilineText;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.pack.PackScreen;
 import net.minecraft.client.gui.screen.pack.ResourcePackOrganizer;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.resource.ResourcePackCompatibility;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
@@ -159,7 +159,7 @@ extends AlwaysSelectedEntryListWidget<ResourcePackEntry> {
                 int p = x + entryWidth - 3 - (this.widget.overflows() ? 7 : 0);
                 context.fill(x - 1, y - 1, p, y + entryHeight + 1, -8978432);
             }
-            context.drawTexture(RenderLayer::getGuiTextured, this.pack.getIconId(), x, y, 0.0f, 0.0f, 32, 32, 32, 32);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, this.pack.getIconId(), x, y, 0.0f, 0.0f, 32, 32, 32, 32);
             OrderedText lv2 = this.displayName;
             MultilineText lv3 = this.description;
             if (this.isSelectable() && (this.client.options.getTouchscreen().getValue().booleanValue() || hovered || this.widget.getSelectedOrNull() == this && this.widget.isFocused())) {
@@ -172,35 +172,35 @@ extends AlwaysSelectedEntryListWidget<ResourcePackEntry> {
                 }
                 if (this.pack.canBeEnabled()) {
                     if (q < 32) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, SELECT_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SELECT_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                     } else {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, SELECT_TEXTURE, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SELECT_TEXTURE, x, y, 32, 32);
                     }
                 } else {
                     if (this.pack.canBeDisabled()) {
                         if (q < 16) {
-                            context.drawGuiTexture(RenderLayer::getGuiTextured, UNSELECT_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, UNSELECT_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                         } else {
-                            context.drawGuiTexture(RenderLayer::getGuiTextured, UNSELECT_TEXTURE, x, y, 32, 32);
+                            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, UNSELECT_TEXTURE, x, y, 32, 32);
                         }
                     }
                     if (this.pack.canMoveTowardStart()) {
                         if (q < 32 && q > 16 && r < 16) {
-                            context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_UP_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_UP_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                         } else {
-                            context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_UP_TEXTURE, x, y, 32, 32);
+                            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_UP_TEXTURE, x, y, 32, 32);
                         }
                     }
                     if (this.pack.canMoveTowardEnd()) {
                         if (q < 32 && q > 16 && r > 16) {
-                            context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_DOWN_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
+                            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_HIGHLIGHTED_TEXTURE, x, y, 32, 32);
                         } else {
-                            context.drawGuiTexture(RenderLayer::getGuiTextured, MOVE_DOWN_TEXTURE, x, y, 32, 32);
+                            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MOVE_DOWN_TEXTURE, x, y, 32, 32);
                         }
                     }
                 }
             }
-            context.drawTextWithShadow(this.client.textRenderer, lv2, x + 32 + 2, y + 1, 0xFFFFFF);
+            context.drawTextWithShadow(this.client.textRenderer, lv2, x + 32 + 2, y + 1, -1);
             lv3.drawWithShadow(context, x + 32 + 2, y + 12, 10, -8355712);
         }
 

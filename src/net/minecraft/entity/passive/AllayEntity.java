@@ -21,7 +21,6 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.InventoryOwner;
 import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.MovementType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.ai.brain.Brain;
 import net.minecraft.entity.ai.brain.MemoryModuleState;
@@ -44,11 +43,7 @@ import net.minecraft.entity.passive.AllayBrain;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.GameEventTags;
 import net.minecraft.registry.tag.ItemTags;
@@ -58,6 +53,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -138,7 +135,7 @@ Vibrations {
     @Override
     protected EntityNavigation createNavigation(World world) {
         BirdNavigation lv = new BirdNavigation(this, world);
-        lv.setCanPathThroughDoors(false);
+        lv.setCanOpenDoors(false);
         lv.setCanSwim(true);
         lv.setMaxFollowRange(48.0f);
         return lv;
@@ -153,19 +150,7 @@ Vibrations {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isTouchingWater()) {
-            this.updateVelocity(0.02f, movementInput);
-            this.move(MovementType.SELF, this.getVelocity());
-            this.setVelocity(this.getVelocity().multiply(0.8f));
-        } else if (this.isInLava()) {
-            this.updateVelocity(0.02f, movementInput);
-            this.move(MovementType.SELF, this.getVelocity());
-            this.setVelocity(this.getVelocity().multiply(0.5));
-        } else {
-            this.updateVelocity(this.getMovementSpeed(), movementInput);
-            this.move(MovementType.SELF, this.getVelocity());
-            this.setVelocity(this.getVelocity().multiply(0.91f));
-        }
+        this.travelFlying(movementInput, this.getMovementSpeed());
     }
 
     @Override
@@ -432,21 +417,19 @@ Vibrations {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        this.writeInventory(nbt, this.getRegistryManager());
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.vibrationListenerData);
-        nbt.putLong("DuplicationCooldown", this.duplicationCooldown);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        this.writeInventory(view);
+        view.put("listener", Vibrations.ListenerData.CODEC, this.vibrationListenerData);
+        view.putLong("DuplicationCooldown", this.duplicationCooldown);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.readInventory(nbt, this.getRegistryManager());
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.vibrationListenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
-        this.setDuplicationCooldown(nbt.getInt("DuplicationCooldown", 0));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.readInventory(view);
+        this.vibrationListenerData = view.read("listener", Vibrations.ListenerData.CODEC).orElseGet(Vibrations.ListenerData::new);
+        this.setDuplicationCooldown(view.getInt("DuplicationCooldown", 0));
     }
 
     @Override
