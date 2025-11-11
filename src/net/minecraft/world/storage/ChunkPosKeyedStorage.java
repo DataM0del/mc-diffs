@@ -40,7 +40,8 @@ implements AutoCloseable {
 
     public NbtCompound update(NbtCompound nbt, int oldVersion) {
         int j = NbtHelper.getDataVersion(nbt, oldVersion);
-        return this.dataFixTypes.update(this.dataFixer, nbt, j);
+        NbtCompound lv = this.dataFixTypes.update(this.dataFixer, nbt, j);
+        return NbtHelper.putDataVersion(lv);
     }
 
     public Dynamic<NbtElement> update(Dynamic<NbtElement> nbt, int oldVersion) {

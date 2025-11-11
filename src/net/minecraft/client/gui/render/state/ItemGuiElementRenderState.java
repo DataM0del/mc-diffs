@@ -11,7 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.render.state.GuiElementRenderState;
-import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -22,7 +22,7 @@ public final class ItemGuiElementRenderState
 implements GuiElementRenderState {
     private final String name;
     private final Matrix3x2f pose;
-    private final ItemRenderState state;
+    private final KeyedItemRenderState state;
     private final int x;
     private final int y;
     @Nullable
@@ -32,7 +32,7 @@ implements GuiElementRenderState {
     @Nullable
     private final ScreenRect bounds;
 
-    public ItemGuiElementRenderState(String name, Matrix3x2f pose, ItemRenderState state, int x, int y, @Nullable ScreenRect scissor) {
+    public ItemGuiElementRenderState(String name, Matrix3x2f pose, KeyedItemRenderState state, int x, int y, @Nullable ScreenRect scissor) {
         this.name = name;
         this.pose = pose;
         this.state = state;
@@ -74,7 +74,7 @@ implements GuiElementRenderState {
         return this.pose;
     }
 
-    public ItemRenderState state() {
+    public KeyedItemRenderState state() {
         return this.state;
     }
 

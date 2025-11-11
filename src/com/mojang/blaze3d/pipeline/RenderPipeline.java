@@ -321,6 +321,7 @@ public class RenderPipeline {
             return this;
         }
 
+        @Deprecated
         public Builder withColorLogic(LogicOp colorLogic) {
             this.colorLogic = Optional.of(colorLogic);
             return this;

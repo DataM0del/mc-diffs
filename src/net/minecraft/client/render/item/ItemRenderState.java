@@ -36,7 +36,6 @@ public class ItemRenderState {
     private int layerCount;
     private boolean animated;
     private boolean oversizedInGui;
-    private final List<Object> modelKey = new ArrayList<Object>();
     @Nullable
     private Box cachedModelBoundingBox;
     private LayerRenderState[] layers = new LayerRenderState[]{new LayerRenderState()};
@@ -77,15 +76,6 @@ public class ItemRenderState {
     }
 
     public void addModelKey(Object modelKey) {
-        this.modelKey.add(modelKey);
-    }
-
-    public Object getModelKey() {
-        return this.modelKey;
-    }
-
-    public void clearModelKey() {
-        this.modelKey.clear();
     }
 
     private LayerRenderState getFirstLayer() {

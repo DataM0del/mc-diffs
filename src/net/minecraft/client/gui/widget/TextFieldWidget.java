@@ -415,7 +415,7 @@ extends ClickableWidget {
         }
         if (n != l) {
             int p = this.textX + this.textRenderer.getWidth(string.substring(0, n));
-            this.drawSelectionHighlight(context, o, this.textY - 1, p - 1, this.textY + 1 + this.textRenderer.fontHeight);
+            context.drawSelection(Math.min(o, this.getX() + this.width), this.textY - 1, Math.min(p - 1, this.getX() + this.width), this.textY + 1 + this.textRenderer.fontHeight);
         }
         if (bl2) {
             if (bl3) {
@@ -433,27 +433,6 @@ extends ClickableWidget {
         String string = this.textRenderer.trimToWidth(this.text.substring(this.firstCharacterIndex), this.getInnerWidth());
         this.textX = this.getX() + (this.isCentered() ? (this.getWidth() - this.textRenderer.getWidth(string)) / 2 : (this.drawsBackground ? 4 : 0));
         this.textY = this.drawsBackground ? this.getY() + (this.height - 8) / 2 : this.getY();
-    }
-
-    private void drawSelectionHighlight(DrawContext context, int x1, int y1, int x2, int y2) {
-        int m;
-        if (x1 < x2) {
-            m = x1;
-            x1 = x2;
-            x2 = m;
-        }
-        if (y1 < y2) {
-            m = y1;
-            y1 = y2;
-            y2 = m;
-        }
-        if (x2 > this.getX() + this.width) {
-            x2 = this.getX() + this.width;
-        }
-        if (x1 > this.getX() + this.width) {
-            x1 = this.getX() + this.width;
-        }
-        context.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, x1, y1, x2, y2, -16776961);
     }
 
     public void setMaxLength(int maxLength) {

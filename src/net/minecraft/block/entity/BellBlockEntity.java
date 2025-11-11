@@ -11,8 +11,8 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -137,7 +137,7 @@ extends BlockEntity {
             int j = MathHelper.clamp((i - 21) / -2, 3, 15);
             for (int k = 0; k < j; ++k) {
                 int l = mutableInt.addAndGet(5);
-                world.addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, l), e, (float)pos.getY() + 0.5f, g, 0.0, 0.0, 0.0);
+                world.addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, l), e, (float)pos.getY() + 0.5f, g, 0.0, 0.0, 0.0);
             }
         });
     }

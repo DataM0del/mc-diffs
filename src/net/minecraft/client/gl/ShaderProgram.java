@@ -47,23 +47,26 @@ implements AutoCloseable {
     }
 
     public static ShaderProgram create(CompiledShader vertexShader, CompiledShader fragmentShader, VertexFormat format, String name) throws ShaderLoader.LoadException {
+        String string22;
         int i = GlStateManager.glCreateProgram();
         if (i <= 0) {
             throw new ShaderLoader.LoadException("Could not create shader program (returned program ID " + i + ")");
         }
         int j = 0;
-        for (String string2 : format.getElementAttributeNames()) {
-            GlStateManager._glBindAttribLocation(i, j, string2);
+        for (String string22 : format.getElementAttributeNames()) {
+            GlStateManager._glBindAttribLocation(i, j, string22);
             ++j;
         }
         GlStateManager.glAttachShader(i, vertexShader.getHandle());
         GlStateManager.glAttachShader(i, fragmentShader.getHandle());
         GlStateManager.glLinkProgram(i);
         int k = GlStateManager.glGetProgrami(i, GlConst.GL_LINK_STATUS);
-        if (k == 0) {
-            String string2;
-            string2 = GlStateManager.glGetProgramInfoLog(i, 32768);
-            throw new ShaderLoader.LoadException("Error encountered when linking program containing VS " + String.valueOf(vertexShader.getId()) + " and FS " + String.valueOf(fragmentShader.getId()) + ". Log output: " + string2);
+        string22 = GlStateManager.glGetProgramInfoLog(i, 32768);
+        if (k == 0 || string22.contains("Failed for unknown reason")) {
+            throw new ShaderLoader.LoadException("Error encountered when linking program containing VS " + String.valueOf(vertexShader.getId()) + " and FS " + String.valueOf(fragmentShader.getId()) + ". Log output: " + string22);
+        }
+        if (!string22.isEmpty()) {
+            LOGGER.info("Info log when linking program containing VS {} and FS {}. Log output: {}", vertexShader.getId(), fragmentShader.getId(), string22);
         }
         return new ShaderProgram(i, name);
     }

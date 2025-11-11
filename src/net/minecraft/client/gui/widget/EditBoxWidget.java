@@ -11,7 +11,6 @@ import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.EditBox;
 import net.minecraft.client.gui.screen.Screen;
@@ -66,11 +65,11 @@ extends ScrollableTextFieldWidget {
     }
 
     public void setText(String text) {
-        this.method_72234(text, false);
+        this.setText(text, false);
     }
 
-    public void method_72234(String string, boolean bl) {
-        this.editBox.setText(string, bl);
+    public void setText(String text, boolean allowOverflow) {
+        this.editBox.setText(text, allowOverflow);
     }
 
     public String getText() {
@@ -159,7 +158,7 @@ extends ScrollableTextFieldWidget {
                 if (this.isVisible(n, n + this.textRenderer.fontHeight)) {
                     int q = this.textRenderer.getWidth(string.substring(lv3.beginIndex(), Math.max(lv2.beginIndex(), lv3.beginIndex())));
                     int r = lv2.endIndex() > lv3.endIndex() ? this.width - this.getTextMargin() : this.textRenderer.getWidth(string.substring(lv3.beginIndex(), lv2.endIndex()));
-                    this.drawSelection(context, p + q, n, p + r, n + this.textRenderer.fontHeight);
+                    context.drawSelection(p + q, n, p + r, n + this.textRenderer.fontHeight);
                 }
                 n += this.textRenderer.fontHeight;
             }
@@ -184,10 +183,6 @@ extends ScrollableTextFieldWidget {
     @Override
     protected double getDeltaYPerScroll() {
         return (double)this.textRenderer.fontHeight / 2.0;
-    }
-
-    private void drawSelection(DrawContext context, int left, int top, int right, int bottom) {
-        context.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, left, top, right, bottom, -16776961);
     }
 
     private void onCursorChange() {

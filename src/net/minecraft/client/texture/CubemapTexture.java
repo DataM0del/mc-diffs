@@ -56,6 +56,7 @@ extends ReloadableTexture {
         GpuDevice gpuDevice = RenderSystem.getDevice();
         int i = image.getWidth();
         int j = image.getHeight() / 6;
+        this.close();
         this.glTexture = gpuDevice.createTexture(this.getId()::toString, 21, TextureFormat.RGBA8, i, j, 6, 1);
         this.glTextureView = gpuDevice.createTextureView(this.glTexture);
         this.setFilter(blur, false);

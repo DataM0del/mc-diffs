@@ -14,7 +14,7 @@ import net.minecraft.entity.ai.FuzzyTargeting;
 import net.minecraft.entity.ai.NavigationConditions;
 import net.minecraft.entity.ai.NoPenaltyTargeting;
 import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.ai.pathing.MobNavigation;
+import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.PathNode;
 import net.minecraft.entity.mob.PathAwareEntity;
@@ -78,7 +78,7 @@ extends Goal {
             return false;
         }
         this.target = optional.get().toImmutable();
-        MobNavigation lv4 = (MobNavigation)this.mob.getNavigation();
+        EntityNavigation lv4 = this.mob.getNavigation();
         lv4.setCanOpenDoors(this.doorPassingThroughGetter.getAsBoolean());
         this.targetPath = lv4.findPathTo(this.target, 0);
         lv4.setCanOpenDoors(true);

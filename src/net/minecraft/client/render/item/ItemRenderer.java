@@ -123,7 +123,6 @@ public class ItemRenderer {
     public void renderItem(@Nullable LivingEntity entity, ItemStack stack, ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, @Nullable World world, int light, int overlay, int seed) {
         this.itemModelManager.clearAndUpdate(this.itemRenderState, stack, displayContext, world, entity, seed);
         this.itemRenderState.render(matrices, vertexConsumers, light, overlay);
-        this.itemRenderState.clearModelKey();
     }
 }
 

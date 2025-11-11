@@ -60,7 +60,7 @@ import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.ProjectionMatrix2;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.Window;
@@ -80,7 +80,7 @@ public class GuiRenderer
 implements AutoCloseable {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float field_59906 = 10000.0f;
-    public static final float field_59901 = 0.0f;
+    private static final float field_59901 = 0.0f;
     private static final float field_59907 = 1000.0f;
     public static final int field_59902 = 1000;
     public static final int field_59903 = -1000;
@@ -241,7 +241,7 @@ implements AutoCloseable {
             this.textureSetup = lv;
             this.scissorArea = lv2;
         }
-        state.setupVertices(this.buffer, 0.0f + (float)depth * 0.01f);
+        state.setupVertices(this.buffer, 0.0f + (float)depth);
     }
 
     private void prepareTextElements() {
@@ -284,17 +284,17 @@ implements AutoCloseable {
         MatrixStack lv = new MatrixStack();
         MutableBoolean mutableBoolean = new MutableBoolean(false);
         MutableBoolean mutableBoolean2 = new MutableBoolean(false);
-        this.state.forEachItemElement(arg2 -> {
+        this.state.forEachItemElement(elem -> {
             int l;
             boolean bl;
-            if (arg2.oversizedBounds() != null) {
+            if (elem.oversizedBounds() != null) {
                 mutableBoolean2.setTrue();
                 return;
             }
-            ItemRenderState lv = arg2.state();
+            KeyedItemRenderState lv = elem.state();
             RenderedItem lv2 = this.renderedItems.get(lv.getModelKey());
             if (!(lv2 == null || lv.isAnimated() && lv2.frame != this.frame)) {
-                this.prepareItem((ItemGuiElementRenderState)arg2, lv2.u, lv2.v, j, k);
+                this.prepareItem((ItemGuiElementRenderState)elem, lv2.u, lv2.v, j, k);
                 return;
             }
             if (this.itemAtlasX + j > k) {
@@ -317,23 +317,23 @@ implements AutoCloseable {
             this.prepareItemInitially(lv, lv, k, l, j);
             float f = (float)k / (float)k;
             float g = (float)(k - l) / (float)k;
-            this.prepareItem((ItemGuiElementRenderState)arg2, f, g, j, k);
+            this.prepareItem((ItemGuiElementRenderState)elem, f, g, j, k);
             if (bl) {
                 lv2.frame = this.frame;
             } else {
-                this.renderedItems.put(arg2.state().getModelKey(), new RenderedItem(this.itemAtlasX, this.itemAtlasY, f, g, this.frame));
+                this.renderedItems.put(elem.state().getModelKey(), new RenderedItem(this.itemAtlasX, this.itemAtlasY, f, g, this.frame));
                 this.itemAtlasX += j;
             }
         });
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
         if (mutableBoolean2.getValue().booleanValue()) {
-            this.state.forEachItemElement(arg -> {
-                if (arg.oversizedBounds() != null) {
-                    ItemRenderState lv = arg.state();
+            this.state.forEachItemElement(elem -> {
+                if (elem.oversizedBounds() != null) {
+                    KeyedItemRenderState lv = elem.state();
                     OversizedItemGuiElementRenderer lv2 = this.oversizedItems.computeIfAbsent(lv.getModelKey(), object -> new OversizedItemGuiElementRenderer(this.vertexConsumers));
-                    ScreenRect lv3 = arg.oversizedBounds();
-                    OversizedItemGuiElementRenderState lv4 = new OversizedItemGuiElementRenderState((ItemGuiElementRenderState)arg, lv3.getLeft(), lv3.getTop(), lv3.getRight(), lv3.getBottom());
+                    ScreenRect lv3 = elem.oversizedBounds();
+                    OversizedItemGuiElementRenderState lv4 = new OversizedItemGuiElementRenderState((ItemGuiElementRenderState)elem, lv3.getLeft(), lv3.getTop(), lv3.getRight(), lv3.getBottom());
                     lv2.render(lv4, this.state, i);
                 }
             });
@@ -352,19 +352,19 @@ implements AutoCloseable {
         }
     }
 
-    private void prepareItemInitially(ItemRenderState arg, MatrixStack matrices, int x, int y, int scale) {
+    private void prepareItemInitially(KeyedItemRenderState state, MatrixStack matrices, int x, int y, int scale) {
         boolean bl;
         matrices.push();
         matrices.translate((float)x + (float)scale / 2.0f, (float)y + (float)scale / 2.0f, 0.0f);
         matrices.scale(scale, -scale, scale);
-        boolean bl2 = bl = !arg.isSideLit();
+        boolean bl2 = bl = !state.isSideLit();
         if (bl) {
             MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_FLAT);
         } else {
             MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_3D);
         }
         RenderSystem.enableScissorForRenderTypeDraws(x, this.itemAtlasTexture.getHeight(0) - y - scale, scale, scale);
-        arg.render(matrices, this.vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
+        state.render(matrices, this.vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
         this.vertexConsumers.draw();
         RenderSystem.disableScissorForRenderTypeDraws();
         matrices.pop();
@@ -528,7 +528,7 @@ implements AutoCloseable {
         return new BufferBuilder(this.allocator, pipeline.getVertexFormatMode(), pipeline.getVertexFormat());
     }
 
-    private boolean scissorChanged(ScreenRect oldScissorArea, @Nullable ScreenRect newScissorArea) {
+    private boolean scissorChanged(@Nullable ScreenRect oldScissorArea, @Nullable ScreenRect newScissorArea) {
         if (oldScissorArea == newScissorArea) {
             return false;
         }

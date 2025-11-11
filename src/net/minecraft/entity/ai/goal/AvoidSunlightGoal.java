@@ -6,6 +6,7 @@ package net.minecraft.entity.ai.goal;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ai.NavigationConditions;
 import net.minecraft.entity.ai.goal.Goal;
+import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.mob.PathAwareEntity;
 
@@ -24,13 +25,19 @@ extends Goal {
 
     @Override
     public void start() {
-        ((MobNavigation)this.mob.getNavigation()).setAvoidSunlight(true);
+        EntityNavigation entityNavigation = this.mob.getNavigation();
+        if (entityNavigation instanceof MobNavigation) {
+            MobNavigation lv = (MobNavigation)entityNavigation;
+            lv.setAvoidSunlight(true);
+        }
     }
 
     @Override
     public void stop() {
-        if (NavigationConditions.hasMobNavigation(this.mob)) {
-            ((MobNavigation)this.mob.getNavigation()).setAvoidSunlight(false);
+        EntityNavigation entityNavigation;
+        if (NavigationConditions.hasMobNavigation(this.mob) && (entityNavigation = this.mob.getNavigation()) instanceof MobNavigation) {
+            MobNavigation lv = (MobNavigation)entityNavigation;
+            lv.setAvoidSunlight(false);
         }
     }
 }

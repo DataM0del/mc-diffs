@@ -14,7 +14,6 @@ import net.minecraft.block.AbstractSignBlock;
 import net.minecraft.block.WoodType;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.SignText;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -187,7 +186,7 @@ extends Screen {
             int t = this.textRenderer.getWidth(string.substring(0, r)) - this.textRenderer.getWidth(string) / 2;
             int u = Math.min(s, t);
             int v = Math.max(s, t);
-            context.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, u, m, v, m + this.blockEntity.getTextLineHeight(), -16776961);
+            context.drawSelection(u, m, v, m + this.blockEntity.getTextLineHeight());
         }
     }
 

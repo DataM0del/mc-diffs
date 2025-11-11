@@ -1,4 +1,4 @@
-Summary for /home/catloaf/Documents/mc/yarn/build/1.21.6-named.jar
+Summary for /home/catloaf/Documents/mc/yarn/build/1.21.8-named.jar
 Decompiled with CFR 0.2.2 (FabricMC 7c48b8c4)
 
 
@@ -77,7 +77,7 @@ net.minecraft.nbt.NbtList
 ----------------------------
 
 scanList(java.io.DataInput net.minecraft.nbt.scanner.NbtScanner net.minecraft.nbt.NbtSizeTracker )
-  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [4[SWITCH], 8[CASE]], but top level block is 9[SWITCH]
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [8[CASE], 4[SWITCH]], but top level block is 9[SWITCH]
 
 
 net.minecraft.predicate.entity.EntityFlagsPredicate

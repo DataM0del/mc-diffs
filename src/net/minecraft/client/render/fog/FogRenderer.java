@@ -46,7 +46,7 @@ import org.lwjgl.system.MemoryStack;
 public class FogRenderer
 implements AutoCloseable {
     public static final int FOG_UBO_SIZE = new Std140SizeCalculator().putVec4().putFloat().putFloat().putFloat().putFloat().putFloat().putFloat().get();
-    private static final List<FogModifier> FOG_MODIFIERS = Lists.newArrayList(new LavaFogModifier(), new PowderSnowFogModifier(), new WaterFogModifier(), new BlindnessEffectFogModifier(), new DarknessEffectFogModifier(), new DimensionOrBossFogModifier(), new AtmosphericFogModifier());
+    private static final List<FogModifier> FOG_MODIFIERS = Lists.newArrayList(new LavaFogModifier(), new PowderSnowFogModifier(), new BlindnessEffectFogModifier(), new DarknessEffectFogModifier(), new WaterFogModifier(), new DimensionOrBossFogModifier(), new AtmosphericFogModifier());
     private static boolean fogEnabled = true;
     private final GpuBuffer emptyBuffer;
     private final MappableRingBuffer fogBuffer;

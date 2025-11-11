@@ -902,9 +902,9 @@ public class TestContext {
         }
     }
 
-    public <N> void assertEquals(N value, N expected, Text message) {
-        if (!value.equals(expected)) {
-            throw this.createError("test.error.value_not_equal", message, value, expected);
+    public <N> void assertEquals(N expected, N value, Text message) {
+        if (!expected.equals(value)) {
+            throw this.createError("test.error.value_not_equal", message, expected, value);
         }
     }
 

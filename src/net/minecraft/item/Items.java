@@ -1402,6 +1402,7 @@ public class Items {
     public static final Item MUSIC_DISC_CREATOR = Items.register("music_disc_creator", new Item.Settings().maxCount(1).rarity(Rarity.RARE).jukeboxPlayable(JukeboxSongs.CREATOR));
     public static final Item MUSIC_DISC_CREATOR_MUSIC_BOX = Items.register("music_disc_creator_music_box", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.CREATOR_MUSIC_BOX));
     public static final Item MUSIC_DISC_FAR = Items.register("music_disc_far", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.FAR));
+    public static final Item MUSIC_DISC_LAVA_CHICKEN = Items.register("music_disc_lava_chicken", new Item.Settings().maxCount(1).rarity(Rarity.RARE).jukeboxPlayable(JukeboxSongs.LAVA_CHICKEN));
     public static final Item MUSIC_DISC_MALL = Items.register("music_disc_mall", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.MALL));
     public static final Item MUSIC_DISC_MELLOHI = Items.register("music_disc_mellohi", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.MELLOHI));
     public static final Item MUSIC_DISC_STAL = Items.register("music_disc_stal", new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON).jukeboxPlayable(JukeboxSongs.STAL));

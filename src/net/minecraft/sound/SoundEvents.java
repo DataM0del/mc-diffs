@@ -950,6 +950,7 @@ public class SoundEvents {
     public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_CAT = SoundEvents.registerReference("music_disc.cat");
     public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_CHIRP = SoundEvents.registerReference("music_disc.chirp");
     public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_FAR = SoundEvents.registerReference("music_disc.far");
+    public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_LAVA_CHICKEN = SoundEvents.registerReference("music_disc.lava_chicken");
     public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_MALL = SoundEvents.registerReference("music_disc.mall");
     public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_MELLOHI = SoundEvents.registerReference("music_disc.mellohi");
     public static final RegistryEntry.Reference<SoundEvent> MUSIC_DISC_PIGSTEP = SoundEvents.registerReference("music_disc.pigstep");

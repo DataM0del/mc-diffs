@@ -33,6 +33,7 @@ import net.minecraft.entity.passive.HappyGhastBrain;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
@@ -82,6 +83,12 @@ extends AnimalEntity {
     }
 
     private void setStillTimeout(int stillTimeout) {
+        World world;
+        if (this.stillTimeout <= 0 && stillTimeout > 0 && (world = this.getWorld()) instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            this.updateTrackedPosition(this.getX(), this.getY(), this.getZ());
+            lv.getChunkManager().chunkLoadingManager.sendToOtherNearbyPlayers(this, EntityPositionSyncS2CPacket.create(this));
+        }
         this.stillTimeout = stillTimeout;
         this.syncStayingStill();
     }
@@ -531,7 +538,7 @@ extends AnimalEntity {
 
     private boolean hasPlayerOnTop() {
         Box lv = this.getBoundingBox();
-        Box lv2 = new Box(lv.minX - 1.0, lv.maxY, lv.minZ - 1.0, lv.maxX + 1.0, lv.maxY + lv.getLengthY() / 2.0, lv.maxZ + 1.0);
+        Box lv2 = new Box(lv.minX - 1.0, lv.maxY - (double)1.0E-5f, lv.minZ - 1.0, lv.maxX + 1.0, lv.maxY + lv.getLengthY() / 2.0, lv.maxZ + 1.0);
         for (PlayerEntity playerEntity : this.getWorld().getPlayers()) {
             Entity lv4;
             if (playerEntity.isSpectator() || (lv4 = playerEntity.getRootVehicle()) instanceof HappyGhastEntity || !lv2.contains(lv4.getPos())) continue;

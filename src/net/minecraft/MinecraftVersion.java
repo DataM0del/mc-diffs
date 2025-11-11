@@ -23,7 +23,7 @@ public class MinecraftVersion {
     public static final GameVersion CURRENT = MinecraftVersion.createCurrent();
 
     private static GameVersion createCurrent() {
-        return new GameVersion.Impl(UUID.randomUUID().toString().replaceAll("-", ""), "1.21.6", new SaveVersion(4435, "main"), SharedConstants.getProtocolVersion(), 63, 80, new Date(), true);
+        return new GameVersion.Impl(UUID.randomUUID().toString().replaceAll("-", ""), "1.21.8", new SaveVersion(4440, "main"), SharedConstants.getProtocolVersion(), 64, 81, new Date(), true);
     }
 
     private static GameVersion fromJson(JsonObject json) {

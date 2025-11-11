@@ -63,6 +63,7 @@ public class PaintingVariants {
     public static final RegistryKey<PaintingVariant> POND = PaintingVariants.of("pond");
     public static final RegistryKey<PaintingVariant> SUNFLOWERS = PaintingVariants.of("sunflowers");
     public static final RegistryKey<PaintingVariant> TIDES = PaintingVariants.of("tides");
+    public static final RegistryKey<PaintingVariant> DENNIS = PaintingVariants.of("dennis");
 
     public static void bootstrap(Registerable<PaintingVariant> registry) {
         PaintingVariants.register(registry, KEBAB, 1, 1);
@@ -115,6 +116,7 @@ public class PaintingVariants {
         PaintingVariants.register(registry, POND, 3, 4);
         PaintingVariants.register(registry, SUNFLOWERS, 3, 3);
         PaintingVariants.register(registry, TIDES, 3, 3);
+        PaintingVariants.register(registry, DENNIS, 3, 3);
     }
 
     private static void register(Registerable<PaintingVariant> registry, RegistryKey<PaintingVariant> key, int width, int height) {

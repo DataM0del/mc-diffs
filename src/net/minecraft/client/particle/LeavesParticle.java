@@ -15,9 +15,9 @@ import net.minecraft.client.particle.ParticleTextureSheet;
 import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.particle.TintedParticleEffect;
 
 @Environment(value=EnvType.CLIENT)
 public class LeavesParticle
@@ -104,7 +104,7 @@ extends SpriteBillboardParticle {
 
     @Environment(value=EnvType.CLIENT)
     public static class TintedLeavesFactory
-    implements ParticleFactory<EntityEffectParticleEffect> {
+    implements ParticleFactory<TintedParticleEffect> {
         private final SpriteProvider spriteProvider;
 
         public TintedLeavesFactory(SpriteProvider spriteProvider) {
@@ -112,7 +112,7 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(EntityEffectParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(TintedParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
             LeavesParticle lv = new LeavesParticle(arg2, d, e, f, this.spriteProvider, 0.07f, 10.0f, true, false, 2.0f, 0.021f);
             lv.setColor(arg.getRed(), arg.getGreen(), arg.getBlue());
             return lv;
@@ -120,7 +120,7 @@ extends SpriteBillboardParticle {
 
         @Override
         public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((EntityEffectParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+            return this.createParticle((TintedParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 

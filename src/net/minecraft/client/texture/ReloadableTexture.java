@@ -42,6 +42,7 @@ extends AbstractTexture {
 
     protected void load(NativeImage image, boolean blur, boolean clamp) {
         GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.close();
         this.glTexture = gpuDevice.createTexture(this.textureId::toString, 5, TextureFormat.RGBA8, image.getWidth(), image.getHeight(), 1, 1);
         this.glTextureView = gpuDevice.createTextureView(this.glTexture);
         this.setFilter(blur, false);

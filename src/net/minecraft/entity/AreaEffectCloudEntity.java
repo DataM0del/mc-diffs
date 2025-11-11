@@ -24,9 +24,9 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
@@ -56,7 +56,7 @@ implements Ownable {
     public static final int field_57565 = 600;
     private static final int DEFAULT_WAIT_TIME = 20;
     private static final int DEFAULT_REAPPLICATION_DELAY = 20;
-    private static final EntityEffectParticleEffect DEFAULT_PARTICLE_EFFECT = EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1);
+    private static final TintedParticleEffect DEFAULT_PARTICLE_EFFECT = TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1);
     @Nullable
     private ParticleEffect customParticle;
     private PotionContentsComponent potionContentsComponent = PotionContentsComponent.DEFAULT;
@@ -126,7 +126,7 @@ implements Ownable {
             this.dataTracker.set(PARTICLE, this.customParticle);
         } else {
             int i = ColorHelper.fullAlpha(this.potionContentsComponent.getColor());
-            this.dataTracker.set(PARTICLE, EntityEffectParticleEffect.create(DEFAULT_PARTICLE_EFFECT.getType(), i));
+            this.dataTracker.set(PARTICLE, TintedParticleEffect.create(DEFAULT_PARTICLE_EFFECT.getType(), i));
         }
     }
 

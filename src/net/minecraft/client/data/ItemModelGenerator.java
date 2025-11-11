@@ -452,6 +452,7 @@ public class ItemModelGenerator {
         this.register(Items.MUSIC_DISC_CREATOR, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_CREATOR_MUSIC_BOX, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_FAR, Models.TEMPLATE_MUSIC_DISC);
+        this.register(Items.MUSIC_DISC_LAVA_CHICKEN, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_MALL, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_MELLOHI, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_PIGSTEP, Models.TEMPLATE_MUSIC_DISC);

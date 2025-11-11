@@ -63,14 +63,19 @@ TextureTickListener {
         this.maxTextureSize = RenderSystem.getDevice().getMaxTextureSize();
     }
 
-    public void upload(SpriteLoader.StitchResult stitchResult) {
-        LOGGER.info("Created: {}x{}x{} {}-atlas", stitchResult.width(), stitchResult.height(), stitchResult.mipLevel(), this.id);
+    private void method_72240(int i, int j, int k) {
+        LOGGER.info("Created: {}x{}x{} {}-atlas", i, j, k, this.id);
         GpuDevice gpuDevice = RenderSystem.getDevice();
-        this.glTexture = gpuDevice.createTexture(this.id::toString, 7, TextureFormat.RGBA8, stitchResult.width(), stitchResult.height(), 1, stitchResult.mipLevel() + 1);
+        this.close();
+        this.glTexture = gpuDevice.createTexture(this.id::toString, 7, TextureFormat.RGBA8, i, j, 1, k + 1);
         this.glTextureView = gpuDevice.createTextureView(this.glTexture);
-        this.width = stitchResult.width();
-        this.height = stitchResult.height();
-        this.mipLevel = stitchResult.mipLevel();
+        this.width = i;
+        this.height = j;
+        this.mipLevel = k;
+    }
+
+    public void upload(SpriteLoader.StitchResult stitchResult) {
+        this.method_72240(stitchResult.width(), stitchResult.height(), stitchResult.mipLevel());
         this.clear();
         this.setFilter(false, this.mipLevel > 1);
         this.sprites = Map.copyOf(stitchResult.regions());

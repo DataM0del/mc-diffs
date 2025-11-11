@@ -40,10 +40,10 @@ import org.joml.Matrix4f;
 
 @Environment(value=EnvType.CLIENT)
 public class TextRenderer {
-    private static final float Z_INDEX = 0.001f;
-    private static final float field_60693 = 0.001f;
-    private static final float field_60694 = -0.001f;
-    public static final float FORWARD_SHIFT = 0.003f;
+    private static final float Z_INDEX = 0.01f;
+    private static final float field_60693 = 0.01f;
+    private static final float field_60694 = -0.01f;
+    public static final float FORWARD_SHIFT = 0.03f;
     public static final int field_55090 = 0;
     public final int fontHeight = 9;
     public final Random random = Random.create();
@@ -301,10 +301,10 @@ public class TextRenderer {
             }
             this.updateBackgroundBounds(this.x, this.y, f);
             if (arg.isStrikethrough()) {
-                this.addRectangle(new BakedGlyph.Rectangle(g, this.y + 4.5f - 1.0f, this.x + f, this.y + 4.5f, 0.001f, k, l, h));
+                this.addRectangle(new BakedGlyph.Rectangle(g, this.y + 4.5f - 1.0f, this.x + f, this.y + 4.5f, 0.01f, k, l, h));
             }
             if (arg.isUnderlined()) {
-                this.addRectangle(new BakedGlyph.Rectangle(g, this.y + 9.0f - 1.0f, this.x + f, this.y + 9.0f, 0.001f, k, l, h));
+                this.addRectangle(new BakedGlyph.Rectangle(g, this.y + 9.0f - 1.0f, this.x + f, this.y + 9.0f, 0.01f, k, l, h));
             }
             this.x += f;
             return true;
@@ -314,7 +314,7 @@ public class TextRenderer {
         public void draw(GlyphDrawer glyphDrawer) {
             BakedGlyph lv = null;
             if (ColorHelper.getAlpha(this.backgroundColor) != 0) {
-                BakedGlyph.Rectangle lv2 = new BakedGlyph.Rectangle(this.minBackgroundX, this.minBackgroundY, this.maxBackgroundX, this.maxBackgroundY, -0.001f, this.backgroundColor);
+                BakedGlyph.Rectangle lv2 = new BakedGlyph.Rectangle(this.minBackgroundX, this.minBackgroundY, this.maxBackgroundX, this.maxBackgroundY, -0.01f, this.backgroundColor);
                 lv = TextRenderer.this.getFontStorage(Style.DEFAULT_FONT_ID).getRectangleBakedGlyph();
                 glyphDrawer.drawRectangle(lv, lv2);
             }

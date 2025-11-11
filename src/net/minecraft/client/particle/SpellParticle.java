@@ -17,9 +17,9 @@ import net.minecraft.client.particle.ParticleTextureSheet;
 import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 
@@ -119,7 +119,7 @@ extends SpriteBillboardParticle {
 
     @Environment(value=EnvType.CLIENT)
     public static class EntityFactory
-    implements ParticleFactory<EntityEffectParticleEffect> {
+    implements ParticleFactory<TintedParticleEffect> {
         private final SpriteProvider spriteProvider;
 
         public EntityFactory(SpriteProvider spriteProvider) {
@@ -127,7 +127,7 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(EntityEffectParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(TintedParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
             SpellParticle lv = new SpellParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
             lv.setColor(arg.getRed(), arg.getGreen(), arg.getBlue());
             ((Particle)lv).setAlpha(arg.getAlpha());
@@ -136,7 +136,7 @@ extends SpriteBillboardParticle {
 
         @Override
         public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((EntityEffectParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+            return this.createParticle((TintedParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 

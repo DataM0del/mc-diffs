@@ -41,7 +41,6 @@ import net.minecraft.entity.ai.brain.sensor.GolemLastSeenSensor;
 import net.minecraft.entity.ai.brain.sensor.Sensor;
 import net.minecraft.entity.ai.brain.sensor.SensorType;
 import net.minecraft.entity.ai.brain.task.VillagerTaskListProvider;
-import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.conversion.EntityConversionContext;
@@ -154,7 +153,7 @@ VillagerDataContainer {
 
     public VillagerEntity(EntityType<? extends VillagerEntity> entityType, World world, RegistryEntry<VillagerType> type) {
         super((EntityType<? extends MerchantEntity>)entityType, world);
-        ((MobNavigation)this.getNavigation()).setCanOpenDoors(true);
+        this.getNavigation().setCanOpenDoors(true);
         this.getNavigation().setCanSwim(true);
         this.getNavigation().setMaxFollowRange(48.0f);
         this.setCanPickUpLoot(true);

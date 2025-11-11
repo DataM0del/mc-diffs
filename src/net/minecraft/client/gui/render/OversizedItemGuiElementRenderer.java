@@ -19,7 +19,7 @@ import net.minecraft.client.gui.render.state.special.OversizedItemGuiElementRend
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -63,7 +63,7 @@ extends SpecialGuiElementRenderer<OversizedItemGuiElementRenderState> {
         float h = (float)lv.x() + 8.0f;
         float i = (float)lv.y() + 8.0f;
         arg2.translate((h - f) / 16.0f, (g - i) / 16.0f, 0.0f);
-        ItemRenderState lv3 = lv.state();
+        KeyedItemRenderState lv3 = lv.state();
         boolean bl2 = bl = !lv3.isSideLit();
         if (bl) {
             MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_FLAT);
@@ -82,7 +82,7 @@ extends SpecialGuiElementRenderer<OversizedItemGuiElementRenderState> {
 
     @Override
     public boolean shouldBypassScaling(OversizedItemGuiElementRenderState arg) {
-        ItemRenderState lv = arg.guiItemRenderState().state();
+        KeyedItemRenderState lv = arg.guiItemRenderState().state();
         return !lv.isAnimated() && lv.getModelKey().equals(this.modelKey);
     }
 

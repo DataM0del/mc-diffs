@@ -46,7 +46,7 @@ import net.minecraft.client.render.MapRenderState;
 import net.minecraft.client.render.entity.model.BookModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.client.texture.GuiAtlasManager;
 import net.minecraft.client.texture.Scaling;
 import net.minecraft.client.texture.Sprite;
@@ -159,7 +159,7 @@ public class DrawContext {
         this.fill(RenderPipelines.GUI, x1, y1, x2, y2, color);
     }
 
-    public void fill(RenderPipeline pipeline, int x1, int y1, int x2, int y2, int z) {
+    public void fill(RenderPipeline pipeline, int x1, int y1, int x2, int y2, int color) {
         int n;
         if (x1 < x2) {
             n = x1;
@@ -171,7 +171,7 @@ public class DrawContext {
             y1 = y2;
             y2 = n;
         }
-        this.fill(pipeline, TextureSetup.empty(), x1, y1, x2, y2, z, null);
+        this.fill(pipeline, TextureSetup.empty(), x1, y1, x2, y2, color, null);
     }
 
     public void fillGradient(int startX, int startY, int endX, int endY, int colorStart, int colorEnd) {
@@ -184,6 +184,11 @@ public class DrawContext {
 
     private void fill(RenderPipeline pipeline, TextureSetup textureSetup, int x1, int y1, int x2, int y2, int color, @Nullable Integer color2) {
         this.state.addSimpleElement(new ColoredQuadGuiElementRenderState(pipeline, textureSetup, new Matrix3x2f(this.matrices), x1, y1, x2, y2, color, color2 != null ? color2 : color, this.scissorStack.peekLast()));
+    }
+
+    public void drawSelection(int x1, int y1, int x2, int y2) {
+        this.fill(RenderPipelines.GUI_INVERT, x1, y1, x2, y2, -1);
+        this.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, x1, y1, x2, y2, -16776961);
     }
 
     public void drawCenteredTextWithShadow(TextRenderer textRenderer, String text, int centerX, int y, int color) {
@@ -425,7 +430,7 @@ public class DrawContext {
         if (stack.isEmpty()) {
             return;
         }
-        ItemRenderState lv = new ItemRenderState();
+        KeyedItemRenderState lv = new KeyedItemRenderState();
         this.client.getItemModelManager().clearAndUpdate(lv, stack, ItemDisplayContext.GUI, world, entity, seed);
         try {
             this.state.addItem(new ItemGuiElementRenderState(stack.getItem().getName().toString(), new Matrix3x2f(this.matrices), lv, x, y, this.scissorStack.peekLast()));

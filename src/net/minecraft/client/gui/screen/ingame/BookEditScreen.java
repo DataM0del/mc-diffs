@@ -128,7 +128,7 @@ extends Screen {
     }
 
     private void updatePage() {
-        this.editBox.method_72234(this.pages.get(this.currentPage), true);
+        this.editBox.setText(this.pages.get(this.currentPage), true);
         this.pageIndicatorText = this.getPageIndicatorText();
     }
 

@@ -1348,6 +1348,7 @@ public class ItemGroups {
             entries.add(Items.MUSIC_DISC_5);
             entries.add(Items.MUSIC_DISC_PIGSTEP);
             entries.add(Items.MUSIC_DISC_TEARS);
+            entries.add(Items.MUSIC_DISC_LAVA_CHICKEN);
         }).build());
         Registry.register(registry, COMBAT, ItemGroup.create(ItemGroup.Row.BOTTOM, 1).displayName(Text.translatable("itemGroup.combat")).icon(() -> new ItemStack(Items.NETHERITE_SWORD)).entries((displayContext, entries) -> {
             entries.add(Items.WOODEN_SWORD);

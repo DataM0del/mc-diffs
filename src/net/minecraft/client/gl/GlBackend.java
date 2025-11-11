@@ -306,6 +306,27 @@ implements GpuDevice {
             lv2.close();
         }
         this.shaderCompileCache.clear();
+        String string = GlStateManager._getString(GL11.GL_RENDERER);
+        if (string.contains("AMD")) {
+            GlBackend.applyAmdCleanupHack();
+        }
+    }
+
+    private static void applyAmdCleanupHack() {
+        int i = GlStateManager.glCreateShader(35633);
+        GlStateManager.glShaderSource(i, "#version 150\nvoid main() {\n    gl_Position = vec4(0.0);\n}\n");
+        GlStateManager.glCompileShader(i);
+        int j = GlStateManager.glCreateShader(35632);
+        GlStateManager.glShaderSource(j, "#version 150\nlayout(std140) uniform Dummy {\n    float Value;\n};\nout vec4 fragColor;\nvoid main() {\n    fragColor = vec4(0.0);\n}\n");
+        GlStateManager.glCompileShader(j);
+        int k = GlStateManager.glCreateProgram();
+        GlStateManager.glAttachShader(k, i);
+        GlStateManager.glAttachShader(k, j);
+        GlStateManager.glLinkProgram(k);
+        GL31.glGetUniformBlockIndex(k, "Dummy");
+        GlStateManager.glDeleteShader(i);
+        GlStateManager.glDeleteShader(j);
+        GlStateManager.glDeleteProgram(k);
     }
 
     @Override

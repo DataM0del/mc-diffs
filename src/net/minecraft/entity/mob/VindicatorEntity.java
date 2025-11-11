@@ -22,7 +22,6 @@ import net.minecraft.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.entity.ai.goal.RevengeGoal;
 import net.minecraft.entity.ai.goal.SwimGoal;
 import net.minecraft.entity.ai.goal.WanderAroundGoal;
-import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
@@ -85,7 +84,7 @@ extends IllagerEntity {
     protected void mobTick(ServerWorld world) {
         if (!this.isAiDisabled() && NavigationConditions.hasMobNavigation(this)) {
             boolean bl = world.hasRaidAt(this.getBlockPos());
-            ((MobNavigation)this.getNavigation()).setCanOpenDoors(bl);
+            this.getNavigation().setCanOpenDoors(bl);
         }
         super.mobTick(world);
     }
@@ -128,7 +127,7 @@ extends IllagerEntity {
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         EntityData lv = super.initialize(world, difficulty, spawnReason, entityData);
-        ((MobNavigation)this.getNavigation()).setCanOpenDoors(true);
+        this.getNavigation().setCanOpenDoors(true);
         Random lv2 = world.getRandom();
         this.initEquipment(lv2, difficulty);
         this.updateEnchantments(world, lv2, difficulty);

@@ -108,7 +108,7 @@ public class Util {
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss", Locale.ROOT);
     public static final int field_46220 = 8;
     private static final Set<String> SUPPORTED_URI_PROTOCOLS = Set.of("http", "https");
-    public static final long field_45714 = 1000000L;
+    public static final long NANOS_PER_MILLI = 1000000L;
     public static TimeSupplier.Nanoseconds nanoTimeSupplier = System::nanoTime;
     public static final Ticker TICKER = new Ticker(){
 
@@ -453,6 +453,11 @@ public class Util {
             return OperatingSystem.LINUX;
         }
         return OperatingSystem.UNKNOWN;
+    }
+
+    public static boolean isOnAarch64() {
+        String string = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
+        return string.equals("aarch64");
     }
 
     public static URI validateUri(String uri) throws URISyntaxException {

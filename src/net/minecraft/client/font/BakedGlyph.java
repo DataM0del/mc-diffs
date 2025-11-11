@@ -79,7 +79,7 @@ public class BakedGlyph {
             if (bl3) {
                 this.draw(bl2, f + glyph.boldOffset() + glyph.shadowOffset(), g + glyph.shadowOffset(), h, matrix, vertexConsumer, k, true, light);
             }
-            l = fixedZ ? 0.0f : 0.003f;
+            l = fixedZ ? 0.0f : 0.03f;
         } else {
             l = 0.0f;
         }
@@ -120,7 +120,7 @@ public class BakedGlyph {
         float f2 = f = fixedZ ? 0.0f : rectangle.zIndex;
         if (rectangle.hasShadow()) {
             this.drawRectangle(rectangle, rectangle.shadowOffset(), f, rectangle.shadowColor(), vertexConsumer, light, matrix);
-            f += fixedZ ? 0.0f : 0.003f;
+            f += fixedZ ? 0.0f : 0.03f;
         }
         this.drawRectangle(rectangle, 0.0f, f, rectangle.color, vertexConsumer, light, matrix);
     }

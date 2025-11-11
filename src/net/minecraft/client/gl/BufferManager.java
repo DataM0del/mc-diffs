@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBBufferStorage;
 import org.lwjgl.opengl.ARBDirectStateAccess;
 import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GLCapabilities;
 
 @Environment(value=EnvType.CLIENT)
@@ -54,6 +55,8 @@ public abstract class BufferManager {
     abstract void setupBlitFramebuffer(int var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8, int var9, int var10, int var11, int var12);
 
     abstract void flushMappedBufferRange(int var1, int var2, int var3);
+
+    abstract void method_72237(int var1, int var2, int var3, int var4, int var5);
 
     @Environment(value=EnvType.CLIENT)
     static class ARBBufferManager
@@ -125,6 +128,11 @@ public abstract class BufferManager {
         void flushMappedBufferRange(int buffer, int offset, int length) {
             ARBDirectStateAccess.glFlushMappedNamedBufferRange(buffer, offset, length);
         }
+
+        @Override
+        void method_72237(int i, int j, int k, int l, int m) {
+            ARBDirectStateAccess.glCopyNamedBufferSubData(i, j, k, l, m);
+        }
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -193,6 +201,15 @@ public abstract class BufferManager {
         void flushMappedBufferRange(int buffer, int offset, int length) {
             GlStateManager._glBindBuffer(GlConst.GL_COPY_WRITE_BUFFER, buffer);
             GL30.glFlushMappedBufferRange(GlConst.GL_COPY_WRITE_BUFFER, offset, length);
+            GlStateManager._glBindBuffer(GlConst.GL_COPY_WRITE_BUFFER, 0);
+        }
+
+        @Override
+        void method_72237(int i, int j, int k, int l, int m) {
+            GlStateManager._glBindBuffer(GlConst.GL_COPY_READ_BUFFER, i);
+            GlStateManager._glBindBuffer(GlConst.GL_COPY_WRITE_BUFFER, j);
+            GL31.glCopyBufferSubData(36662, 36663, k, l, m);
+            GlStateManager._glBindBuffer(GlConst.GL_COPY_READ_BUFFER, 0);
             GlStateManager._glBindBuffer(GlConst.GL_COPY_WRITE_BUFFER, 0);
         }
 

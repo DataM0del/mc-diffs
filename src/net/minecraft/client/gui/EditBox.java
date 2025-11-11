@@ -25,7 +25,7 @@ import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class EditBox {
-    private static final Logger field_61063 = LogUtils.getLogger();
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int UNLIMITED_LENGTH = Integer.MAX_VALUE;
     private static final int CURSOR_WIDTH = 2;
     private final TextRenderer textRenderer;
@@ -43,7 +43,7 @@ public class EditBox {
     public EditBox(TextRenderer textRenderer, int width) {
         this.textRenderer = textRenderer;
         this.width = width;
-        this.method_72235("");
+        this.setText("");
     }
 
     public int getMaxLength() {
@@ -80,13 +80,13 @@ public class EditBox {
         this.cursorChangeListener = cursorChangeListener;
     }
 
-    public void method_72235(String string) {
-        this.setText(string, false);
+    public void setText(String setText) {
+        this.setText(setText, false);
     }
 
-    public void setText(String text, boolean bl) {
+    public void setText(String text, boolean allowOverflow) {
         String string2 = this.truncateForReplacement(text);
-        if (!bl && this.exceedsMaxLines(string2)) {
+        if (!allowOverflow && this.exceedsMaxLines(string2)) {
             return;
         }
         this.text = string2;
@@ -311,7 +311,7 @@ public class EditBox {
     private Substring getOffsetLine(int offsetFromCurrent) {
         int j = this.getCurrentLineIndex();
         if (j < 0) {
-            field_61063.error("Cursor is not within text (cursor = {}, length = {})", (Object)this.cursor, (Object)this.text.length());
+            LOGGER.error("Cursor is not within text (cursor = {}, length = {})", (Object)this.cursor, (Object)this.text.length());
             return this.lines.getLast();
         }
         return this.lines.get(MathHelper.clamp(j + offsetFromCurrent, 0, this.lines.size() - 1));

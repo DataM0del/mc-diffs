@@ -8,7 +8,6 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.NavigationConditions;
-import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.conversion.EntityConversionContext;
 import net.minecraft.entity.data.DataTracker;
@@ -45,7 +44,7 @@ extends HostileEntity {
 
     private void setCanPathThroughDoors() {
         if (NavigationConditions.hasMobNavigation(this)) {
-            ((MobNavigation)this.getNavigation()).setCanOpenDoors(true);
+            this.getNavigation().setCanOpenDoors(true);
         }
     }
 
