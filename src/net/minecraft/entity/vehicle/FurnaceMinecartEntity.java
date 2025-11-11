@@ -15,10 +15,11 @@ import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Direction;
@@ -120,20 +121,20 @@ extends AbstractMinecartEntity {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putDouble("PushX", this.pushVec.x);
-        nbt.putDouble("PushZ", this.pushVec.z);
-        nbt.putShort("Fuel", (short)this.fuel);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putDouble("PushX", this.pushVec.x);
+        view.putDouble("PushZ", this.pushVec.z);
+        view.putShort("Fuel", (short)this.fuel);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        double d = nbt.getDouble("PushX", FurnaceMinecartEntity.DEFAULT_PUSH_VEC.x);
-        double e = nbt.getDouble("PushZ", FurnaceMinecartEntity.DEFAULT_PUSH_VEC.z);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        double d = view.getDouble("PushX", FurnaceMinecartEntity.DEFAULT_PUSH_VEC.x);
+        double e = view.getDouble("PushZ", FurnaceMinecartEntity.DEFAULT_PUSH_VEC.z);
         this.pushVec = new Vec3d(d, 0.0, e);
-        this.fuel = nbt.getShort("Fuel", (short)0);
+        this.fuel = view.getShort("Fuel", (short)0);
     }
 
     protected boolean isLit() {

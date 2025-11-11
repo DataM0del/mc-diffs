@@ -10,9 +10,8 @@ import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Nameable;
@@ -44,17 +43,15 @@ implements Nameable {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        if (this.hasCustomName()) {
-            nbt.put("CustomName", TextCodecs.CODEC, registries.getOps(NbtOps.INSTANCE), this.customName);
-        }
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.putNullable("CustomName", TextCodecs.CODEC, this.customName);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.customName = EnchantingTableBlockEntity.tryParseCustomName(nbt.get("CustomName"), registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.customName = EnchantingTableBlockEntity.tryParseCustomName(view, "CustomName");
     }
 
     public static void tick(World world, BlockPos pos, BlockState state, EnchantingTableBlockEntity blockEntity) {
@@ -136,8 +133,8 @@ implements Nameable {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        nbt.remove("CustomName");
+    public void removeFromCopiedStackData(WriteView view) {
+        view.remove("CustomName");
     }
 }
 

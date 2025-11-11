@@ -111,7 +111,7 @@ extends Block {
             world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL_AND_REDRAW);
             Item lv = stack.getItem();
             if (stack.isOf(Items.FLINT_AND_STEEL)) {
-                stack.damage(1, player, LivingEntity.getSlotForHand(hand));
+                stack.damage(1, (LivingEntity)player, LivingEntity.getSlotForHand(hand));
             } else {
                 stack.decrementUnlessCreative(1, player);
             }

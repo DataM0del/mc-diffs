@@ -26,18 +26,23 @@ extends MultiTickTask<PathAwareEntity> {
     public static final double LARGE_ENTITY_STOP_DISTANCE = 3.5;
     private final Function<LivingEntity, Float> speed;
     private final Function<LivingEntity, Double> stopDistanceGetter;
+    private final boolean useEyeHeight;
 
     public TemptTask(Function<LivingEntity, Float> speed) {
         this(speed, entity -> 2.5);
     }
 
     public TemptTask(Function<LivingEntity, Float> speed, Function<LivingEntity, Double> stopDistanceGetter) {
+        this(speed, stopDistanceGetter, false);
+    }
+
+    public TemptTask(Function<LivingEntity, Float> speed, Function<LivingEntity, Double> stopDistanceGetter, boolean useEyeHeight) {
         super(Util.make(() -> {
             ImmutableMap.Builder<MemoryModuleType<Object>, MemoryModuleState> builder = ImmutableMap.builder();
             builder.put(MemoryModuleType.LOOK_TARGET, MemoryModuleState.REGISTERED);
             builder.put(MemoryModuleType.WALK_TARGET, MemoryModuleState.REGISTERED);
             builder.put(MemoryModuleType.TEMPTATION_COOLDOWN_TICKS, MemoryModuleState.VALUE_ABSENT);
-            builder.put(MemoryModuleType.IS_TEMPTED, MemoryModuleState.REGISTERED);
+            builder.put(MemoryModuleType.IS_TEMPTED, MemoryModuleState.VALUE_ABSENT);
             builder.put(MemoryModuleType.TEMPTING_PLAYER, MemoryModuleState.VALUE_PRESENT);
             builder.put(MemoryModuleType.BREED_TARGET, MemoryModuleState.VALUE_ABSENT);
             builder.put(MemoryModuleType.IS_PANICKING, MemoryModuleState.VALUE_ABSENT);
@@ -45,6 +50,7 @@ extends MultiTickTask<PathAwareEntity> {
         }));
         this.speed = speed;
         this.stopDistanceGetter = stopDistanceGetter;
+        this.useEyeHeight = useEyeHeight;
     }
 
     protected float getSpeed(PathAwareEntity entity) {
@@ -74,7 +80,7 @@ extends MultiTickTask<PathAwareEntity> {
     protected void finishRunning(ServerWorld arg, PathAwareEntity arg2, long l) {
         Brain<?> lv = arg2.getBrain();
         lv.remember(MemoryModuleType.TEMPTATION_COOLDOWN_TICKS, 100);
-        lv.remember(MemoryModuleType.IS_TEMPTED, false);
+        lv.forget(MemoryModuleType.IS_TEMPTED);
         lv.forget(MemoryModuleType.WALK_TARGET);
         lv.forget(MemoryModuleType.LOOK_TARGET);
     }
@@ -88,7 +94,7 @@ extends MultiTickTask<PathAwareEntity> {
         if (arg2.squaredDistanceTo(lv) < MathHelper.square(d)) {
             lv2.forget(MemoryModuleType.WALK_TARGET);
         } else {
-            lv2.remember(MemoryModuleType.WALK_TARGET, new WalkTarget(new EntityLookTarget(lv, false), this.getSpeed(arg2), 2));
+            lv2.remember(MemoryModuleType.WALK_TARGET, new WalkTarget(new EntityLookTarget(lv, this.useEyeHeight, this.useEyeHeight), this.getSpeed(arg2), 2));
         }
     }
 

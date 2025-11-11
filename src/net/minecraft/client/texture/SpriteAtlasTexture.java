@@ -8,6 +8,7 @@
 package net.minecraft.client.texture;
 
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.logging.LogUtils;
@@ -64,7 +65,9 @@ TextureTickListener {
 
     public void upload(SpriteLoader.StitchResult stitchResult) {
         LOGGER.info("Created: {}x{}x{} {}-atlas", stitchResult.width(), stitchResult.height(), stitchResult.mipLevel(), this.id);
-        this.glTexture = RenderSystem.getDevice().createTexture(this.id::toString, TextureFormat.RGBA8, stitchResult.width(), stitchResult.height(), stitchResult.mipLevel() + 1);
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.glTexture = gpuDevice.createTexture(this.id::toString, 7, TextureFormat.RGBA8, stitchResult.width(), stitchResult.height(), 1, stitchResult.mipLevel() + 1);
+        this.glTextureView = gpuDevice.createTextureView(this.glTexture);
         this.width = stitchResult.width();
         this.height = stitchResult.height();
         this.mipLevel = stitchResult.mipLevel();

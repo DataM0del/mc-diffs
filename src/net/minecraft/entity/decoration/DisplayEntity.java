@@ -23,12 +23,10 @@ import net.minecraft.entity.decoration.Brightness;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
@@ -191,20 +189,20 @@ extends Entity {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setTransformation(nbt.get(TRANSFORMATION_NBT_KEY, AffineTransformation.ANY_CODEC).orElse(AffineTransformation.identity()));
-        this.setInterpolationDuration(nbt.getInt(INTERPOLATION_DURATION_KEY, 0));
-        this.setStartInterpolation(nbt.getInt(START_INTERPOLATION_KEY, 0));
-        int i = nbt.getInt(TELEPORT_DURATION_KEY, 0);
+    protected void readCustomData(ReadView view) {
+        this.setTransformation(view.read(TRANSFORMATION_NBT_KEY, AffineTransformation.ANY_CODEC).orElse(AffineTransformation.identity()));
+        this.setInterpolationDuration(view.getInt(INTERPOLATION_DURATION_KEY, 0));
+        this.setStartInterpolation(view.getInt(START_INTERPOLATION_KEY, 0));
+        int i = view.getInt(TELEPORT_DURATION_KEY, 0);
         this.setTeleportDuration(MathHelper.clamp(i, 0, 59));
-        this.setBillboardMode(nbt.get(BILLBOARD_NBT_KEY, BillboardMode.CODEC).orElse(BillboardMode.FIXED));
-        this.setViewRange(nbt.getFloat(VIEW_RANGE_NBT_KEY, 1.0f));
-        this.setShadowRadius(nbt.getFloat(SHADOW_RADIUS_NBT_KEY, 0.0f));
-        this.setShadowStrength(nbt.getFloat(SHADOW_STRENGTH_NBT_KEY, 1.0f));
-        this.setDisplayWidth(nbt.getFloat(WIDTH_NBT_KEY, 0.0f));
-        this.setDisplayHeight(nbt.getFloat(HEIGHT_NBT_KEY, 0.0f));
-        this.setGlowColorOverride(nbt.getInt(GLOW_COLOR_OVERRIDE_NBT_KEY, -1));
-        this.setBrightness(nbt.get(BRIGHTNESS_NBT_KEY, Brightness.CODEC).orElse(null));
+        this.setBillboardMode(view.read(BILLBOARD_NBT_KEY, BillboardMode.CODEC).orElse(BillboardMode.FIXED));
+        this.setViewRange(view.getFloat(VIEW_RANGE_NBT_KEY, 1.0f));
+        this.setShadowRadius(view.getFloat(SHADOW_RADIUS_NBT_KEY, 0.0f));
+        this.setShadowStrength(view.getFloat(SHADOW_STRENGTH_NBT_KEY, 1.0f));
+        this.setDisplayWidth(view.getFloat(WIDTH_NBT_KEY, 0.0f));
+        this.setDisplayHeight(view.getFloat(HEIGHT_NBT_KEY, 0.0f));
+        this.setGlowColorOverride(view.getInt(GLOW_COLOR_OVERRIDE_NBT_KEY, -1));
+        this.setBrightness(view.read(BRIGHTNESS_NBT_KEY, Brightness.CODEC).orElse(null));
     }
 
     private void setTransformation(AffineTransformation transformation) {
@@ -215,18 +213,18 @@ extends Entity {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.put(TRANSFORMATION_NBT_KEY, AffineTransformation.ANY_CODEC, DisplayEntity.getTransformation(this.dataTracker));
-        nbt.put(BILLBOARD_NBT_KEY, BillboardMode.CODEC, this.getBillboardMode());
-        nbt.putInt(INTERPOLATION_DURATION_KEY, this.getInterpolationDuration());
-        nbt.putInt(TELEPORT_DURATION_KEY, this.getTeleportDuration());
-        nbt.putFloat(VIEW_RANGE_NBT_KEY, this.getViewRange());
-        nbt.putFloat(SHADOW_RADIUS_NBT_KEY, this.getShadowRadius());
-        nbt.putFloat(SHADOW_STRENGTH_NBT_KEY, this.getShadowStrength());
-        nbt.putFloat(WIDTH_NBT_KEY, this.getDisplayWidth());
-        nbt.putFloat(HEIGHT_NBT_KEY, this.getDisplayHeight());
-        nbt.putInt(GLOW_COLOR_OVERRIDE_NBT_KEY, this.getGlowColorOverride());
-        nbt.putNullable(BRIGHTNESS_NBT_KEY, Brightness.CODEC, this.getBrightnessUnpacked());
+    protected void writeCustomData(WriteView view) {
+        view.put(TRANSFORMATION_NBT_KEY, AffineTransformation.ANY_CODEC, DisplayEntity.getTransformation(this.dataTracker));
+        view.put(BILLBOARD_NBT_KEY, BillboardMode.CODEC, this.getBillboardMode());
+        view.putInt(INTERPOLATION_DURATION_KEY, this.getInterpolationDuration());
+        view.putInt(TELEPORT_DURATION_KEY, this.getTeleportDuration());
+        view.putFloat(VIEW_RANGE_NBT_KEY, this.getViewRange());
+        view.putFloat(SHADOW_RADIUS_NBT_KEY, this.getShadowRadius());
+        view.putFloat(SHADOW_STRENGTH_NBT_KEY, this.getShadowStrength());
+        view.putFloat(WIDTH_NBT_KEY, this.getDisplayWidth());
+        view.putFloat(HEIGHT_NBT_KEY, this.getDisplayHeight());
+        view.putInt(GLOW_COLOR_OVERRIDE_NBT_KEY, this.getGlowColorOverride());
+        view.putNullable(BRIGHTNESS_NBT_KEY, Brightness.CODEC, this.getBrightnessUnpacked());
     }
 
     public Box getVisibilityBoundingBox() {
@@ -590,23 +588,23 @@ extends Entity {
             this.dataTracker.set(TEXT_DISPLAY_FLAGS, flags);
         }
 
-        private static byte readFlag(byte flags, NbtCompound nbt, String nbtKey, byte flag) {
-            if (nbt.getBoolean(nbtKey, false)) {
+        private static byte readFlag(byte flags, ReadView view, String nbtKey, byte flag) {
+            if (view.getBoolean(nbtKey, false)) {
                 return (byte)(flags | flag);
             }
             return flags;
         }
 
         @Override
-        protected void readCustomDataFromNbt(NbtCompound nbt) {
-            super.readCustomDataFromNbt(nbt);
-            this.setLineWidth(nbt.getInt(LINE_WIDTH_NBT_KEY, 200));
-            this.setTextOpacity(nbt.getByte(TEXT_OPACITY_NBT_KEY, (byte)-1));
-            this.setBackground(nbt.getInt(BACKGROUND_NBT_KEY, 0x40000000));
-            byte b = TextDisplayEntity.readFlag((byte)0, nbt, SHADOW_NBT_KEY, SHADOW_FLAG);
-            b = TextDisplayEntity.readFlag(b, nbt, SEE_THROUGH_NBT_KEY, SEE_THROUGH_FLAG);
-            b = TextDisplayEntity.readFlag(b, nbt, DEFAULT_BACKGROUND_NBT_KEY, DEFAULT_BACKGROUND_FLAG);
-            Optional<TextAlignment> optional = nbt.get(ALIGNMENT_NBT_KEY, TextAlignment.CODEC);
+        protected void readCustomData(ReadView view) {
+            super.readCustomData(view);
+            this.setLineWidth(view.getInt(LINE_WIDTH_NBT_KEY, 200));
+            this.setTextOpacity(view.getByte(TEXT_OPACITY_NBT_KEY, (byte)-1));
+            this.setBackground(view.getInt(BACKGROUND_NBT_KEY, 0x40000000));
+            byte b = TextDisplayEntity.readFlag((byte)0, view, SHADOW_NBT_KEY, (byte)1);
+            b = TextDisplayEntity.readFlag(b, view, SEE_THROUGH_NBT_KEY, (byte)2);
+            b = TextDisplayEntity.readFlag(b, view, DEFAULT_BACKGROUND_NBT_KEY, (byte)4);
+            Optional<TextAlignment> optional = view.read(ALIGNMENT_NBT_KEY, TextAlignment.CODEC);
             if (optional.isPresent()) {
                 b = switch (optional.get().ordinal()) {
                     default -> throw new MatchException(null, null);
@@ -616,43 +614,40 @@ extends Entity {
                 };
             }
             this.setDisplayFlags(b);
-            NbtElement lv = nbt.get(TEXT_NBT_KEY);
-            if (lv != null) {
-                RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            Optional<Text> optional2 = view.read(TEXT_NBT_KEY, TextCodecs.CODEC);
+            if (optional2.isPresent()) {
                 try {
-                    World world;
-                    Text lv3 = (Text)TextCodecs.CODEC.parse(lv2, lv).getOrThrow();
-                    if (lv3 != null && (world = this.getWorld()) instanceof ServerWorld) {
-                        ServerWorld lv4 = (ServerWorld)world;
-                        ServerCommandSource lv5 = this.getCommandSource(lv4).withLevel(2);
-                        MutableText lv6 = Texts.parse(lv5, lv3, (Entity)this, 0);
-                        this.setText(lv6);
+                    World world = this.getWorld();
+                    if (world instanceof ServerWorld) {
+                        ServerWorld lv = (ServerWorld)world;
+                        ServerCommandSource lv2 = this.getCommandSource(lv).withLevel(2);
+                        MutableText lv3 = Texts.parse(lv2, optional2.get(), (Entity)this, 0);
+                        this.setText(lv3);
                     } else {
                         this.setText(Text.empty());
                     }
                 } catch (Exception exception) {
-                    LOGGER.warn("Failed to parse display entity text {}", (Object)lv, (Object)exception);
+                    LOGGER.warn("Failed to parse display entity text {}", (Object)optional2, (Object)exception);
                 }
             }
         }
 
-        private static void writeFlag(byte flags, NbtCompound nbt, String nbtKey, byte flag) {
-            nbt.putBoolean(nbtKey, (flags & flag) != 0);
+        private static void writeFlag(byte flags, WriteView view, String nbtKey, byte flag) {
+            view.putBoolean(nbtKey, (flags & flag) != 0);
         }
 
         @Override
-        protected void writeCustomDataToNbt(NbtCompound nbt) {
-            super.writeCustomDataToNbt(nbt);
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put(TEXT_NBT_KEY, TextCodecs.CODEC, lv, this.getText());
-            nbt.putInt(LINE_WIDTH_NBT_KEY, this.getLineWidth());
-            nbt.putInt(BACKGROUND_NBT_KEY, this.getBackground());
-            nbt.putByte(TEXT_OPACITY_NBT_KEY, this.getTextOpacity());
+        protected void writeCustomData(WriteView view) {
+            super.writeCustomData(view);
+            view.put(TEXT_NBT_KEY, TextCodecs.CODEC, this.getText());
+            view.putInt(LINE_WIDTH_NBT_KEY, this.getLineWidth());
+            view.putInt(BACKGROUND_NBT_KEY, this.getBackground());
+            view.putByte(TEXT_OPACITY_NBT_KEY, this.getTextOpacity());
             byte b = this.getDisplayFlags();
-            TextDisplayEntity.writeFlag(b, nbt, SHADOW_NBT_KEY, SHADOW_FLAG);
-            TextDisplayEntity.writeFlag(b, nbt, SEE_THROUGH_NBT_KEY, SEE_THROUGH_FLAG);
-            TextDisplayEntity.writeFlag(b, nbt, DEFAULT_BACKGROUND_NBT_KEY, DEFAULT_BACKGROUND_FLAG);
-            nbt.put(ALIGNMENT_NBT_KEY, TextAlignment.CODEC, TextDisplayEntity.getAlignment(b));
+            TextDisplayEntity.writeFlag(b, view, SHADOW_NBT_KEY, (byte)1);
+            TextDisplayEntity.writeFlag(b, view, SEE_THROUGH_NBT_KEY, (byte)2);
+            TextDisplayEntity.writeFlag(b, view, DEFAULT_BACKGROUND_NBT_KEY, (byte)4);
+            view.put(ALIGNMENT_NBT_KEY, TextAlignment.CODEC, TextDisplayEntity.getAlignment(b));
         }
 
         @Override
@@ -765,17 +760,15 @@ extends Entity {
         }
 
         @Override
-        protected void readCustomDataFromNbt(NbtCompound nbt) {
-            super.readCustomDataFromNbt(nbt);
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            this.setBlockState(nbt.get(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv).orElse(Blocks.AIR.getDefaultState()));
+        protected void readCustomData(ReadView view) {
+            super.readCustomData(view);
+            this.setBlockState(view.read(BLOCK_STATE_NBT_KEY, BlockState.CODEC).orElse(Blocks.AIR.getDefaultState()));
         }
 
         @Override
-        protected void writeCustomDataToNbt(NbtCompound nbt) {
-            super.writeCustomDataToNbt(nbt);
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv, this.getBlockState());
+        protected void writeCustomData(WriteView view) {
+            super.writeCustomData(view);
+            view.put(BLOCK_STATE_NBT_KEY, BlockState.CODEC, this.getBlockState());
         }
 
         @Nullable
@@ -838,20 +831,20 @@ extends Entity {
         }
 
         @Override
-        protected void readCustomDataFromNbt(NbtCompound nbt) {
-            super.readCustomDataFromNbt(nbt);
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            this.setItemStack(nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY));
-            this.setItemDisplayContext(nbt.get(ITEM_DISPLAY_NBT_KEY, ItemDisplayContext.CODEC).orElse(ItemDisplayContext.NONE));
+        protected void readCustomData(ReadView view) {
+            super.readCustomData(view);
+            this.setItemStack(view.read(ITEM_NBT_KEY, ItemStack.CODEC).orElse(ItemStack.EMPTY));
+            this.setItemDisplayContext(view.read(ITEM_DISPLAY_NBT_KEY, ItemDisplayContext.CODEC).orElse(ItemDisplayContext.NONE));
         }
 
         @Override
-        protected void writeCustomDataToNbt(NbtCompound nbt) {
-            super.writeCustomDataToNbt(nbt);
-            if (!this.getItemStack().isEmpty()) {
-                nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE), this.getItemStack());
+        protected void writeCustomData(WriteView view) {
+            super.writeCustomData(view);
+            ItemStack lv = this.getItemStack();
+            if (!lv.isEmpty()) {
+                view.put(ITEM_NBT_KEY, ItemStack.CODEC, lv);
             }
-            nbt.put(ITEM_DISPLAY_NBT_KEY, ItemDisplayContext.CODEC, this.getItemDisplayContext());
+            view.put(ITEM_DISPLAY_NBT_KEY, ItemDisplayContext.CODEC, this.getItemDisplayContext());
         }
 
         @Override

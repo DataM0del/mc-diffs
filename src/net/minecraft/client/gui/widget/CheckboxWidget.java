@@ -11,6 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
@@ -18,7 +19,6 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.MultilineTextWidget;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.option.SimpleOption;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
@@ -31,7 +31,7 @@ extends PressableWidget {
     private static final Identifier SELECTED_TEXTURE = Identifier.ofVanilla("widget/checkbox_selected");
     private static final Identifier HIGHLIGHTED_TEXTURE = Identifier.ofVanilla("widget/checkbox_highlighted");
     private static final Identifier TEXTURE = Identifier.ofVanilla("widget/checkbox");
-    private static final int TEXT_COLOR = 0xE0E0E0;
+    private static final int TEXT_COLOR = -2039584;
     private static final int field_47105 = 4;
     private static final int field_47106 = 8;
     private boolean checked;
@@ -41,7 +41,7 @@ extends PressableWidget {
     CheckboxWidget(int x, int y, int maxWidth, Text message, TextRenderer textRenderer, boolean checked, Callback callback) {
         super(x, y, 0, 0, message);
         this.width = this.calculateWidth(maxWidth, message, textRenderer);
-        this.textWidget = new MultilineTextWidget(message, textRenderer).setMaxWidth(this.width).setTextColor(0xE0E0E0);
+        this.textWidget = new MultilineTextWidget(message, textRenderer).setMaxWidth(this.width).setTextColor(-2039584);
         this.height = this.calculateHeight(textRenderer);
         this.checked = checked;
         this.callback = callback;
@@ -95,7 +95,7 @@ extends PressableWidget {
         TextRenderer lv2 = lv.textRenderer;
         Identifier lv3 = this.checked ? (this.isFocused() ? SELECTED_HIGHLIGHTED_TEXTURE : SELECTED_TEXTURE) : (this.isFocused() ? HIGHLIGHTED_TEXTURE : TEXTURE);
         int k = CheckboxWidget.getCheckboxSize(lv2);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv3, this.getX(), this.getY(), k, k, ColorHelper.getWhite(this.alpha));
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv3, this.getX(), this.getY(), k, k, ColorHelper.getWhite(this.alpha));
         int l = this.getX() + k + 4;
         int m = this.getY() + k / 2 - this.textWidget.getHeight() / 2;
         this.textWidget.setPosition(l, m);

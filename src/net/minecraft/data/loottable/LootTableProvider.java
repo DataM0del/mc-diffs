@@ -3,7 +3,6 @@
  */
 package net.minecraft.data.loottable;
 
-import com.google.common.collect.Multimap;
 import com.google.common.collect.Sets;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Lifecycle;
@@ -72,12 +71,11 @@ implements DataProvider {
         LootTableReporter lv4 = new LootTableReporter(lv2, LootContextTypes.GENERIC, lv3);
         Sets.SetView<RegistryKey<LootTable>> set = Sets.difference(this.lootTableIds, lv.getKeys());
         for (RegistryKey registryKey : set) {
-            lv2.report("Missing built-in table: " + String.valueOf(registryKey.getValue()));
+            lv2.report(new MissingTableError(registryKey));
         }
-        lv.streamEntries().forEach(entry -> ((LootTable)entry.value()).validate(lv4.withContextType(((LootTable)entry.value()).getType()).makeChild("{" + String.valueOf(entry.registryKey().getValue()) + "}", entry.registryKey())));
-        Multimap<String, String> multimap = lv2.getErrors();
-        if (!multimap.isEmpty()) {
-            multimap.forEach((name, message) -> LOGGER.warn("Found validation problem in {}: {}", name, message));
+        lv.streamEntries().forEach(entry -> ((LootTable)entry.value()).validate(lv4.withContextType(((LootTable)entry.value()).getType()).makeChild(new ErrorReporter.LootTableContext(entry.registryKey()), entry.registryKey())));
+        if (!lv2.isEmpty()) {
+            lv2.apply((name, error) -> LOGGER.warn("Found validation problem in {}: {}", name, (Object)error.getMessage()));
             throw new IllegalStateException("Failed to validate loot tables, see logs");
         }
         return CompletableFuture.allOf((CompletableFuture[])lv.getEntrySet().stream().map(entry -> {
@@ -95,6 +93,14 @@ implements DataProvider {
     @Override
     public final String getName() {
         return "Loot Tables";
+    }
+
+    public record MissingTableError(RegistryKey<LootTable> id) implements ErrorReporter.Error
+    {
+        @Override
+        public String getMessage() {
+            return "Missing built-in table: " + String.valueOf(this.id.getValue());
+        }
     }
 
     public record LootTypeGenerator(Function<RegistryWrapper.WrapperLookup, LootTableGenerator> provider, ContextType paramSet) {

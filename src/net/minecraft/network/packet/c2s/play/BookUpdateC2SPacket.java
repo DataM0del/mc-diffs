@@ -18,7 +18,7 @@ public record BookUpdateC2SPacket(int slot, List<String> pages, Optional<String>
     public static final PacketCodec<PacketByteBuf, BookUpdateC2SPacket> CODEC = PacketCodec.tuple(PacketCodecs.VAR_INT, BookUpdateC2SPacket::slot, PacketCodecs.string(1024).collect(PacketCodecs.toList(100)), BookUpdateC2SPacket::pages, PacketCodecs.string(32).collect(PacketCodecs::optional), BookUpdateC2SPacket::title, BookUpdateC2SPacket::new);
 
     public BookUpdateC2SPacket {
-        list = List.copyOf(list);
+        pages = List.copyOf(pages);
     }
 
     @Override

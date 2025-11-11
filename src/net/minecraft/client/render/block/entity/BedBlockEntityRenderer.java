@@ -8,6 +8,7 @@
 package net.minecraft.client.render.block.entity;
 
 import it.unimi.dsi.fastutil.ints.Int2IntFunction;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BedBlock;
@@ -39,6 +40,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class BedBlockEntityRenderer
@@ -92,14 +94,27 @@ implements BlockEntityRenderer<BedBlockEntity> {
 
     private void renderPart(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Model model, Direction direction, SpriteIdentifier sprite, int light, int overlay, boolean isFoot) {
         matrices.push();
+        BedBlockEntityRenderer.setTransforms(matrices, isFoot, direction);
+        VertexConsumer lv = sprite.getVertexConsumer(vertexConsumers, RenderLayer::getEntitySolid);
+        model.render(matrices, lv, light, overlay);
+        matrices.pop();
+    }
+
+    private static void setTransforms(MatrixStack matrices, boolean isFoot, Direction direction) {
         matrices.translate(0.0f, 0.5625f, isFoot ? -1.0f : 0.0f);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90.0f));
         matrices.translate(0.5f, 0.5f, 0.5f);
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f + direction.getPositiveHorizontalDegrees()));
         matrices.translate(-0.5f, -0.5f, -0.5f);
-        VertexConsumer lv = sprite.getVertexConsumer(vertexConsumers, RenderLayer::getEntitySolid);
-        model.render(matrices, lv, light, overlay);
-        matrices.pop();
+    }
+
+    public void collectVertices(Set<Vector3f> vertices) {
+        MatrixStack lv = new MatrixStack();
+        BedBlockEntityRenderer.setTransforms(lv, false, Direction.SOUTH);
+        this.bedHead.getRootPart().collectVertices(lv, vertices);
+        lv.loadIdentity();
+        BedBlockEntityRenderer.setTransforms(lv, true, Direction.SOUTH);
+        this.bedFoot.getRootPart().collectVertices(lv, vertices);
     }
 }
 

@@ -23,6 +23,7 @@ import net.minecraft.client.ClientBootstrap;
 import net.minecraft.client.data.AtlasDefinitionProvider;
 import net.minecraft.client.data.EquipmentAssetProvider;
 import net.minecraft.client.data.ModelProvider;
+import net.minecraft.client.data.WaypointStyleProvider;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.obfuscate.DontObfuscate;
 import net.minecraft.util.annotation.UsesSystemOut;
@@ -57,6 +58,7 @@ public class Main {
         DataGenerator.Pack lv = dataGenerator.createVanillaPack(includeClient);
         lv.addProvider(ModelProvider::new);
         lv.addProvider(EquipmentAssetProvider::new);
+        lv.addProvider(WaypointStyleProvider::new);
         lv.addProvider(AtlasDefinitionProvider::new);
     }
 }

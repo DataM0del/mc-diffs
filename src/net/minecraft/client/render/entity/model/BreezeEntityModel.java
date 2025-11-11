@@ -17,6 +17,7 @@ import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.entity.animation.Animation;
 import net.minecraft.client.render.entity.animation.BreezeAnimations;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
@@ -35,6 +36,12 @@ extends EntityModel<BreezeEntityRenderState> {
     private final ModelPart windMid;
     private final ModelPart windBottom;
     private final ModelPart rods;
+    private final Animation idlingAnimation;
+    private final Animation shootingAnimation;
+    private final Animation slidingAnimation;
+    private final Animation slidingBackAnimation;
+    private final Animation inhalingAnimation;
+    private final Animation longJumpingAnimation;
 
     public BreezeEntityModel(ModelPart arg) {
         super(arg, RenderLayer::getEntityTranslucent);
@@ -45,6 +52,12 @@ extends EntityModel<BreezeEntityRenderState> {
         this.head = arg.getChild(EntityModelPartNames.BODY).getChild(EntityModelPartNames.HEAD);
         this.eyes = this.head.getChild(EntityModelPartNames.EYES);
         this.rods = arg.getChild(EntityModelPartNames.BODY).getChild(EntityModelPartNames.RODS);
+        this.idlingAnimation = BreezeAnimations.IDLING.createAnimation(arg);
+        this.shootingAnimation = BreezeAnimations.SHOOTING.createAnimation(arg);
+        this.slidingAnimation = BreezeAnimations.SLIDING.createAnimation(arg);
+        this.slidingBackAnimation = BreezeAnimations.SLIDING_BACK.createAnimation(arg);
+        this.inhalingAnimation = BreezeAnimations.INHALING.createAnimation(arg);
+        this.longJumpingAnimation = BreezeAnimations.LONG_JUMPING.createAnimation(arg);
     }
 
     public static TexturedModelData getTexturedModelData(int textureWidth, int textureHeight) {
@@ -67,12 +80,12 @@ extends EntityModel<BreezeEntityRenderState> {
     @Override
     public void setAngles(BreezeEntityRenderState arg) {
         super.setAngles(arg);
-        this.animate(arg.idleAnimationState, BreezeAnimations.IDLE, arg.age);
-        this.animate(arg.shootingAnimationState, BreezeAnimations.SHOOTING, arg.age);
-        this.animate(arg.slidingAnimationState, BreezeAnimations.SLIDING, arg.age);
-        this.animate(arg.slidingBackAnimationState, BreezeAnimations.SLIDING_BACK, arg.age);
-        this.animate(arg.inhalingAnimationState, BreezeAnimations.INHALING, arg.age);
-        this.animate(arg.longJumpingAnimationState, BreezeAnimations.LONG_JUMPING, arg.age);
+        this.idlingAnimation.apply(arg.idleAnimationState, arg.age);
+        this.shootingAnimation.apply(arg.shootingAnimationState, arg.age);
+        this.slidingAnimation.apply(arg.slidingAnimationState, arg.age);
+        this.slidingBackAnimation.apply(arg.slidingBackAnimationState, arg.age);
+        this.inhalingAnimation.apply(arg.inhalingAnimationState, arg.age);
+        this.longJumpingAnimation.apply(arg.longJumpingAnimationState, arg.age);
     }
 
     public ModelPart getHead() {

@@ -33,6 +33,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.structure.StructureStart;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -257,10 +258,6 @@ StructureHolder {
         return true;
     }
 
-    public boolean isSectionEmpty(int sectionCoord) {
-        return this.getSection(this.sectionCoordToIndex(sectionCoord)).isEmpty();
-    }
-
     public void markNeedsSaving() {
         this.needsSaving = true;
     }
@@ -469,6 +466,22 @@ StructureHolder {
     @Override
     public ChunkSkyLight getChunkSkyLight() {
         return this.chunkSkyLight;
+    }
+
+    public static ErrorReporter.Context createErrorReporterContext(ChunkPos pos) {
+        return new ErrorReporterContext(pos);
+    }
+
+    public ErrorReporter.Context getErrorReporterContext() {
+        return Chunk.createErrorReporterContext(this.getPos());
+    }
+
+    record ErrorReporterContext(ChunkPos pos) implements ErrorReporter.Context
+    {
+        @Override
+        public String getName() {
+            return "chunk@" + String.valueOf(this.pos);
+        }
     }
 
     public record TickSchedulers(List<Tick<Block>> blocks, List<Tick<Fluid>> fluids) {

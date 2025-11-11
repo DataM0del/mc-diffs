@@ -49,12 +49,14 @@ import net.minecraft.client.sound.AmbientSoundPlayer;
 import net.minecraft.client.sound.BiomeEffectSoundPlayer;
 import net.minecraft.client.sound.BubbleColumnSoundPlayer;
 import net.minecraft.client.sound.ElytraSoundInstance;
+import net.minecraft.client.sound.HappyGhastRidingSoundInstance;
 import net.minecraft.client.sound.MinecartInsideSoundInstance;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.util.ClientPlayerTickable;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
+import net.minecraft.dialog.type.Dialog;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityStatuses;
@@ -63,6 +65,7 @@ import net.minecraft.entity.MovementType;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.passive.HappyGhastEntity;
 import net.minecraft.entity.player.PlayerAbilities;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
@@ -79,6 +82,7 @@ import net.minecraft.network.packet.c2s.play.UpdatePlayerAbilitiesC2SPacket;
 import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.recipe.NetworkRecipeId;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -127,14 +131,14 @@ extends AbstractClientPlayerEntity {
     private boolean lastOnGround;
     private boolean lastHorizontalCollision;
     private boolean inSneakingPose;
-    private boolean lastSneaking;
     private boolean lastSprinting;
     private int ticksSinceLastPositionPacketSent;
     private boolean healthInitialized;
     public Input input = new Input();
-    private PlayerInput lastPlayerInput = PlayerInput.DEFAULT;
+    private PlayerInput lastPlayerInput;
     protected final MinecraftClient client;
     protected int ticksLeftToDoubleTapSprint;
+    public int experienceBarDisplayStartTime;
     public float renderYaw;
     public float renderPitch;
     public float lastRenderYaw;
@@ -154,13 +158,13 @@ extends AbstractClientPlayerEntity {
     private boolean showsDeathScreen = true;
     private boolean limitedCraftingEnabled = false;
 
-    public ClientPlayerEntity(MinecraftClient client, ClientWorld world, ClientPlayNetworkHandler networkHandler, StatHandler stats, ClientRecipeBook recipeBook, boolean lastSneaking, boolean lastSprinting) {
+    public ClientPlayerEntity(MinecraftClient client, ClientWorld world, ClientPlayNetworkHandler networkHandler, StatHandler stats, ClientRecipeBook recipeBook, PlayerInput lastPlayerInput, boolean lastSprinting) {
         super(world, networkHandler.getProfile());
         this.client = client;
         this.networkHandler = networkHandler;
         this.statHandler = stats;
         this.recipeBook = recipeBook;
-        this.lastSneaking = lastSneaking;
+        this.lastPlayerInput = lastPlayerInput;
         this.lastSprinting = lastSprinting;
         this.tickables.add(new AmbientSoundPlayer(this, client.getSoundManager()));
         this.tickables.add(new BubbleColumnSoundPlayer(this));
@@ -179,6 +183,8 @@ extends AbstractClientPlayerEntity {
         if (entity instanceof AbstractMinecartEntity) {
             this.client.getSoundManager().play(new MinecartInsideSoundInstance(this, (AbstractMinecartEntity)entity, true));
             this.client.getSoundManager().play(new MinecartInsideSoundInstance(this, (AbstractMinecartEntity)entity, false));
+        } else if (entity instanceof HappyGhastEntity) {
+            this.client.getSoundManager().play(new HappyGhastRidingSoundInstance(this, (HappyGhastEntity)entity));
         }
         return true;
     }
@@ -210,7 +216,6 @@ extends AbstractClientPlayerEntity {
         }
         this.itemDropCooldown.tick();
         super.tick();
-        this.sendSneakingPacket();
         if (!this.lastPlayerInput.equals(this.input.playerInput)) {
             this.networkHandler.sendPacket(new PlayerInputC2SPacket(this.input.playerInput));
             this.lastPlayerInput = this.input.playerInput;
@@ -272,15 +277,6 @@ extends AbstractClientPlayerEntity {
             this.lastOnGround = this.isOnGround();
             this.lastHorizontalCollision = this.horizontalCollision;
             this.autoJumpEnabled = this.client.options.getAutoJump().getValue();
-        }
-    }
-
-    private void sendSneakingPacket() {
-        boolean bl = this.isSneaking();
-        if (bl != this.lastSneaking) {
-            ClientCommandC2SPacket.Mode lv = bl ? ClientCommandC2SPacket.Mode.PRESS_SHIFT_KEY : ClientCommandC2SPacket.Mode.RELEASE_SHIFT_KEY;
-            this.networkHandler.sendPacket(new ClientCommandC2SPacket(this, lv));
-            this.lastSneaking = bl;
         }
     }
 
@@ -438,6 +434,7 @@ extends AbstractClientPlayerEntity {
         this.experienceProgress = progress;
         this.totalExperience = total;
         this.experienceLevel = level;
+        this.experienceBarDisplayStartTime = this.age;
     }
 
     @Override
@@ -574,6 +571,11 @@ extends AbstractClientPlayerEntity {
     @Override
     public void openJigsawScreen(JigsawBlockEntity jigsaw) {
         this.client.setScreen(new JigsawBlockScreen(jigsaw));
+    }
+
+    @Override
+    public void openDialog(RegistryEntry<Dialog> dialog) {
+        this.networkHandler.showDialog(dialog, this.client.currentScreen);
     }
 
     @Override
@@ -1096,6 +1098,10 @@ extends AbstractClientPlayerEntity {
 
     public Cooldown getItemDropCooldown() {
         return this.itemDropCooldown;
+    }
+
+    public PlayerInput getLastPlayerInput() {
+        return this.lastPlayerInput;
     }
 }
 

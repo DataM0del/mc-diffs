@@ -22,6 +22,7 @@ import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.network.packet.c2s.play.SetTestBlockC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,7 +53,7 @@ extends Screen {
         this.addDrawableChild(this.textField);
         this.setInitialFocus(this.textField);
         this.setMode(this.mode);
-        this.addDrawableChild(CyclingButtonWidget.builder(TestBlockMode::getName).values((Collection<TestBlockMode>)MODES).omitKeyText().initially(this.mode).build(this.width / 2 - 4 - 150, 185, 50, 20, TITLE_TEXT, (arg, arg2) -> this.setMode((TestBlockMode)arg2)));
+        this.addDrawableChild(CyclingButtonWidget.builder(TestBlockMode::getName).values((Collection<TestBlockMode>)MODES).omitKeyText().initially(this.mode).build(this.width / 2 - 4 - 150, 185, 50, 20, TITLE_TEXT, (button, mode) -> this.setMode((TestBlockMode)mode)));
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> this.onDone()).dimensions(this.width / 2 - 4 - 150, 210, 150, 20).build());
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> this.onCancel()).dimensions(this.width / 2 + 4, 210, 150, 20).build());
     }
@@ -60,11 +61,11 @@ extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, Colors.WHITE);
         if (this.mode != TestBlockMode.START) {
-            context.drawTextWithShadow(this.textRenderer, MESSAGE_TEXT, this.width / 2 - 153, 70, 0xA0A0A0);
+            context.drawTextWithShadow(this.textRenderer, MESSAGE_TEXT, this.width / 2 - 153, 70, Colors.LIGHT_GRAY);
         }
-        context.drawTextWithShadow(this.textRenderer, this.mode.getInfo(), this.width / 2 - 153, 174, 0xA0A0A0);
+        context.drawTextWithShadow(this.textRenderer, this.mode.getInfo(), this.width / 2 - 153, 174, Colors.LIGHT_GRAY);
     }
 
     @Override

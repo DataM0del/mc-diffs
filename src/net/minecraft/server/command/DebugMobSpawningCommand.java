@@ -15,7 +15,7 @@ import net.minecraft.world.SpawnHelper;
 
 public class DebugMobSpawningCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        LiteralArgumentBuilder literalArgumentBuilder = (LiteralArgumentBuilder)CommandManager.literal("debugmobspawning").requires(source -> source.hasPermissionLevel(2));
+        LiteralArgumentBuilder literalArgumentBuilder = (LiteralArgumentBuilder)CommandManager.literal("debugmobspawning").requires(CommandManager.requirePermissionLevel(2));
         for (SpawnGroup lv : SpawnGroup.values()) {
             literalArgumentBuilder.then(CommandManager.literal(lv.getName()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("at", BlockPosArgumentType.blockPos()).executes(context -> DebugMobSpawningCommand.execute((ServerCommandSource)context.getSource(), lv, BlockPosArgumentType.getLoadedBlockPos(context, "at")))));
         }

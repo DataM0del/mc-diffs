@@ -106,7 +106,7 @@ extends PersistentState {
         if (player.isSpectator()) {
             return null;
         }
-        ServerWorld lv = player.getServerWorld();
+        ServerWorld lv = player.getWorld();
         if (lv.getGameRules().getBoolean(GameRules.DISABLE_RAIDS)) {
             return null;
         }

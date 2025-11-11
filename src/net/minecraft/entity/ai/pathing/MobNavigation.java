@@ -54,10 +54,10 @@ extends EntityNavigation {
         }
         if (lv.getBlockState(target).isAir()) {
             lv2 = target.mutableCopy().move(Direction.DOWN);
-            while (lv2.getY() > this.world.getBottomY() && lv.getBlockState(lv2).isAir()) {
+            while (lv2.getY() >= this.world.getBottomY() && lv.getBlockState(lv2).isAir()) {
                 lv2.move(Direction.DOWN);
             }
-            if (lv2.getY() > this.world.getBottomY()) {
+            if (lv2.getY() >= this.world.getBottomY()) {
                 return super.findPathTo((BlockPos)lv2.up(), distance);
             }
             lv2.setY(target.getY() + 1);
@@ -112,6 +112,11 @@ extends EntityNavigation {
         }
     }
 
+    @Override
+    public boolean canControlOpeningDoors() {
+        return true;
+    }
+
     protected boolean canWalkOnPath(PathNodeType pathType) {
         if (pathType == PathNodeType.WATER) {
             return false;
@@ -120,10 +125,6 @@ extends EntityNavigation {
             return false;
         }
         return pathType != PathNodeType.OPEN;
-    }
-
-    public void setCanPathThroughDoors(boolean canPathThroughDoors) {
-        this.nodeMaker.setCanOpenDoors(canPathThroughDoors);
     }
 
     public void setAvoidSunlight(boolean avoidSunlight) {

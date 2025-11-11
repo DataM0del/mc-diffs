@@ -13,6 +13,7 @@ import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.Heightmap;
 import net.minecraft.world.gen.feature.TreeFeature;
 import net.minecraft.world.gen.stateprovider.BlockStateProvider;
 import net.minecraft.world.gen.treedecorator.TreeDecorator;
@@ -68,7 +69,7 @@ extends TreeDecorator {
 
     private void generate(TreeDecorator.Generator generator, BlockPos pos) {
         BlockPos lv = pos.up();
-        if (generator.getWorld().testBlockState(lv, state -> state.isAir() || state.isOf(Blocks.VINE)) && generator.matches(pos, AbstractBlock.AbstractBlockState::isOpaqueFullCube)) {
+        if (generator.getWorld().testBlockState(lv, state -> state.isAir() || state.isOf(Blocks.VINE)) && generator.matches(pos, AbstractBlock.AbstractBlockState::isOpaqueFullCube) && generator.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, pos).getY() <= lv.getY()) {
             generator.replace(lv, this.blockStateProvider.get(generator.getRandom(), lv));
         }
     }

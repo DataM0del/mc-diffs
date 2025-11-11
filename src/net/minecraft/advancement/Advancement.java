@@ -82,7 +82,7 @@ public record Advancement(Optional<Identifier> parent, Optional<AdvancementDispl
 
     public void validate(ErrorReporter errorReporter, RegistryEntryLookup.RegistryLookup lookup) {
         this.criteria.forEach((name, criterion) -> {
-            LootContextPredicateValidator lv = new LootContextPredicateValidator(errorReporter.makeChild((String)name), lookup);
+            LootContextPredicateValidator lv = new LootContextPredicateValidator(errorReporter.makeChild(new ErrorReporter.CriterionContext((String)name)), lookup);
             criterion.conditions().validate(lv);
         });
     }

@@ -15,14 +15,12 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ProjectileItem;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -118,19 +116,17 @@ extends Entity {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setItem(nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY));
-        this.spawnItemAfterTicks = nbt.getLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY, 0L);
+    protected void readCustomData(ReadView view) {
+        this.setItem(view.read(ITEM_NBT_KEY, ItemStack.CODEC).orElse(ItemStack.EMPTY));
+        this.spawnItemAfterTicks = view.getLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY, 0L);
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
+    protected void writeCustomData(WriteView view) {
         if (!this.getItem().isEmpty()) {
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, lv, this.getItem());
+            view.put(ITEM_NBT_KEY, ItemStack.CODEC, this.getItem());
         }
-        nbt.putLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY, this.spawnItemAfterTicks);
+        view.putLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY, this.spawnItemAfterTicks);
     }
 
     @Override

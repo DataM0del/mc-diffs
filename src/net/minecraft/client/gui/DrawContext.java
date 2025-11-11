@@ -7,39 +7,53 @@
  */
 package net.minecraft.client.gui;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import java.lang.runtime.SwitchBootstraps;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.block.WoodType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.ColoredQuadGuiElementRenderState;
+import net.minecraft.client.gui.render.state.GuiRenderState;
+import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
+import net.minecraft.client.gui.render.state.TextGuiElementRenderState;
+import net.minecraft.client.gui.render.state.TexturedQuadGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.BannerResultGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.BookModelGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.EntityGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.PlayerSkinGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.ProfilerChartGuiElementRenderState;
+import net.minecraft.client.gui.render.state.special.SignGuiElementRenderState;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.HoveredTooltipPositioner;
 import net.minecraft.client.gui.tooltip.TooltipBackgroundRenderer;
 import net.minecraft.client.gui.tooltip.TooltipComponent;
 import net.minecraft.client.gui.tooltip.TooltipPositioner;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.MapRenderState;
+import net.minecraft.client.render.entity.model.BookModel;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.texture.GuiAtlasManager;
 import net.minecraft.client.texture.Scaling;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.util.Window;
-import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
@@ -50,39 +64,44 @@ import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
+import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Language;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.profiler.ProfilerTiming;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
+import org.joml.Matrix3x2f;
+import org.joml.Matrix3x2fStack;
+import org.joml.Quaternionf;
 import org.joml.Vector2ic;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class DrawContext {
-    public static final float field_44931 = 10000.0f;
-    public static final float field_44932 = -10000.0f;
-    private static final int field_44655 = 2;
+    private static final int BACKGROUND_MARGIN = 2;
     private final MinecraftClient client;
-    private final MatrixStack matrices;
-    private final VertexConsumerProvider.Immediate vertexConsumers;
+    private final Matrix3x2fStack matrices;
     private final ScissorStack scissorStack = new ScissorStack();
     private final GuiAtlasManager guiAtlasManager;
-    private final ItemRenderState itemRenderState = new ItemRenderState();
+    private final GuiRenderState state;
+    @Nullable
+    private Runnable tooltipDrawer;
 
-    private DrawContext(MinecraftClient client, MatrixStack matrices, VertexConsumerProvider.Immediate vertexConsumers) {
+    private DrawContext(MinecraftClient client, Matrix3x2fStack matrices, GuiRenderState state) {
         this.client = client;
         this.matrices = matrices;
-        this.vertexConsumers = vertexConsumers;
         this.guiAtlasManager = client.getGuiAtlasManager();
+        this.state = state;
     }
 
-    public DrawContext(MinecraftClient client, VertexConsumerProvider.Immediate vertexConsumers) {
-        this(client, new MatrixStack(), vertexConsumers);
+    public DrawContext(MinecraftClient client, GuiRenderState state) {
+        this(client, new Matrix3x2fStack(16), state);
     }
 
     public int getScaledWindowWidth() {
@@ -93,129 +112,78 @@ public class DrawContext {
         return this.client.getWindow().getScaledHeight();
     }
 
-    public MatrixStack getMatrices() {
+    public void createNewRootLayer() {
+        this.state.createNewRootLayer();
+    }
+
+    public void applyBlur() {
+        this.state.applyBlur();
+    }
+
+    public Matrix3x2fStack getMatrices() {
         return this.matrices;
     }
 
-    public void draw() {
-        this.vertexConsumers.draw();
-    }
-
     public void drawHorizontalLine(int x1, int x2, int y, int color) {
-        this.drawHorizontalLine(RenderLayer.getGui(), x1, x2, y, color);
-    }
-
-    public void drawHorizontalLine(RenderLayer layer, int x1, int x2, int y, int color) {
         if (x2 < x1) {
             int m = x1;
             x1 = x2;
             x2 = m;
         }
-        this.fill(layer, x1, y, x2 + 1, y + 1, color);
+        this.fill(x1, y, x2 + 1, y + 1, color);
     }
 
     public void drawVerticalLine(int x, int y1, int y2, int color) {
-        this.drawVerticalLine(RenderLayer.getGui(), x, y1, y2, color);
-    }
-
-    public void drawVerticalLine(RenderLayer layer, int x, int y1, int y2, int color) {
         if (y2 < y1) {
             int m = y1;
             y1 = y2;
             y2 = m;
         }
-        this.fill(layer, x, y1 + 1, x + 1, y2, color);
+        this.fill(x, y1 + 1, x + 1, y2, color);
     }
 
     public void enableScissor(int x1, int y1, int x2, int y2) {
-        ScreenRect lv = new ScreenRect(x1, y1, x2 - x1, y2 - y1).transform(this.matrices.peek().getPositionMatrix());
-        this.setScissor(this.scissorStack.push(lv));
+        ScreenRect lv = new ScreenRect(x1, y1, x2 - x1, y2 - y1).transform(this.matrices);
+        this.scissorStack.push(lv);
     }
 
     public void disableScissor() {
-        this.setScissor(this.scissorStack.pop());
+        this.scissorStack.pop();
     }
 
     public boolean scissorContains(int x, int y) {
         return this.scissorStack.contains(x, y);
     }
 
-    private void setScissor(@Nullable ScreenRect rect) {
-        this.draw();
-        if (rect != null) {
-            Window lv = MinecraftClient.getInstance().getWindow();
-            int i = lv.getFramebufferHeight();
-            double d = lv.getScaleFactor();
-            double e = (double)rect.getLeft() * d;
-            double f = (double)i - (double)rect.getBottom() * d;
-            double g = (double)rect.width() * d;
-            double h = (double)rect.height() * d;
-            RenderSystem.enableScissor((int)e, (int)f, Math.max(0, (int)g), Math.max(0, (int)h));
-        } else {
-            RenderSystem.disableScissor();
-        }
-    }
-
     public void fill(int x1, int y1, int x2, int y2, int color) {
-        this.fill(x1, y1, x2, y2, 0, color);
+        this.fill(RenderPipelines.GUI, x1, y1, x2, y2, color);
     }
 
-    public void fill(int x1, int y1, int x2, int y2, int z, int color) {
-        this.fill(RenderLayer.getGui(), x1, y1, x2, y2, z, color);
-    }
-
-    public void fill(RenderLayer layer, int x1, int y1, int x2, int y2, int color) {
-        this.fill(layer, x1, y1, x2, y2, 0, color);
-    }
-
-    public void fill(RenderLayer layer, int x1, int y1, int x2, int y2, int z, int color) {
-        int o;
-        Matrix4f matrix4f = this.matrices.peek().getPositionMatrix();
+    public void fill(RenderPipeline pipeline, int x1, int y1, int x2, int y2, int z) {
+        int n;
         if (x1 < x2) {
-            o = x1;
+            n = x1;
             x1 = x2;
-            x2 = o;
+            x2 = n;
         }
         if (y1 < y2) {
-            o = y1;
+            n = y1;
             y1 = y2;
-            y2 = o;
+            y2 = n;
         }
-        VertexConsumer lv = this.vertexConsumers.getBuffer(layer);
-        lv.vertex(matrix4f, (float)x1, (float)y1, (float)z).color(color);
-        lv.vertex(matrix4f, (float)x1, (float)y2, (float)z).color(color);
-        lv.vertex(matrix4f, (float)x2, (float)y2, (float)z).color(color);
-        lv.vertex(matrix4f, (float)x2, (float)y1, (float)z).color(color);
+        this.fill(pipeline, TextureSetup.empty(), x1, y1, x2, y2, z, null);
     }
 
     public void fillGradient(int startX, int startY, int endX, int endY, int colorStart, int colorEnd) {
-        this.fillGradient(startX, startY, endX, endY, 0, colorStart, colorEnd);
+        this.fill(RenderPipelines.GUI, TextureSetup.empty(), startX, startY, endX, endY, colorStart, colorEnd);
     }
 
-    public void fillGradient(int startX, int startY, int endX, int endY, int z, int colorStart, int colorEnd) {
-        this.fillGradient(RenderLayer.getGui(), startX, startY, endX, endY, colorStart, colorEnd, z);
+    public void fill(RenderPipeline pipeline, TextureSetup textureSetup, int x1, int y1, int x2, int y2) {
+        this.fill(pipeline, textureSetup, x1, y1, x2, y2, -1, null);
     }
 
-    public void fillGradient(RenderLayer layer, int startX, int startY, int endX, int endY, int colorStart, int colorEnd, int z) {
-        VertexConsumer lv = this.vertexConsumers.getBuffer(layer);
-        this.fillGradient(lv, startX, startY, endX, endY, z, colorStart, colorEnd);
-    }
-
-    private void fillGradient(VertexConsumer vertexConsumer, int startX, int startY, int endX, int endY, int z, int colorStart, int colorEnd) {
-        Matrix4f matrix4f = this.matrices.peek().getPositionMatrix();
-        vertexConsumer.vertex(matrix4f, (float)startX, (float)startY, (float)z).color(colorStart);
-        vertexConsumer.vertex(matrix4f, (float)startX, (float)endY, (float)z).color(colorEnd);
-        vertexConsumer.vertex(matrix4f, (float)endX, (float)endY, (float)z).color(colorEnd);
-        vertexConsumer.vertex(matrix4f, (float)endX, (float)startY, (float)z).color(colorStart);
-    }
-
-    public void fillWithLayer(RenderLayer layer, int startX, int startY, int endX, int endY, int z) {
-        Matrix4f matrix4f = this.matrices.peek().getPositionMatrix();
-        VertexConsumer lv = this.vertexConsumers.getBuffer(layer);
-        lv.vertex(matrix4f, (float)startX, (float)startY, (float)z);
-        lv.vertex(matrix4f, (float)startX, (float)endY, (float)z);
-        lv.vertex(matrix4f, (float)endX, (float)endY, (float)z);
-        lv.vertex(matrix4f, (float)endX, (float)startY, (float)z);
+    private void fill(RenderPipeline pipeline, TextureSetup textureSetup, int x1, int y1, int x2, int y2, int color, @Nullable Integer color2) {
+        this.state.addSimpleElement(new ColoredQuadGuiElementRenderState(pipeline, textureSetup, new Matrix3x2f(this.matrices), x1, y1, x2, y2, color, color2 != null ? color2 : color, this.scissorStack.peekLast()));
     }
 
     public void drawCenteredTextWithShadow(TextRenderer textRenderer, String text, int centerX, int y, int color) {
@@ -231,33 +199,34 @@ public class DrawContext {
         this.drawTextWithShadow(textRenderer, text, centerX - textRenderer.getWidth(text) / 2, y, color);
     }
 
-    public int drawTextWithShadow(TextRenderer textRenderer, @Nullable String text, int x, int y, int color) {
-        return this.drawText(textRenderer, text, x, y, color, true);
+    public void drawTextWithShadow(TextRenderer textRenderer, @Nullable String text, int x, int y, int color) {
+        this.drawText(textRenderer, text, x, y, color, true);
     }
 
-    public int drawText(TextRenderer textRenderer, @Nullable String text, int x, int y, int color, boolean shadow) {
+    public void drawText(TextRenderer textRenderer, @Nullable String text, int x, int y, int color, boolean shadow) {
         if (text == null) {
-            return 0;
+            return;
         }
-        int l = textRenderer.draw(text, (float)x, (float)y, color, shadow, this.matrices.peek().getPositionMatrix(), (VertexConsumerProvider)this.vertexConsumers, TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
-        return l;
+        this.drawText(textRenderer, Language.getInstance().reorder(StringVisitable.plain(text)), x, y, color, shadow);
     }
 
-    public int drawTextWithShadow(TextRenderer textRenderer, OrderedText text, int x, int y, int color) {
-        return this.drawText(textRenderer, text, x, y, color, true);
+    public void drawTextWithShadow(TextRenderer textRenderer, OrderedText text, int x, int y, int color) {
+        this.drawText(textRenderer, text, x, y, color, true);
     }
 
-    public int drawText(TextRenderer textRenderer, OrderedText text, int x, int y, int color, boolean shadow) {
-        int l = textRenderer.draw(text, (float)x, (float)y, color, shadow, this.matrices.peek().getPositionMatrix(), (VertexConsumerProvider)this.vertexConsumers, TextRenderer.TextLayerType.NORMAL, 0, 0xF000F0);
-        return l;
+    public void drawText(TextRenderer textRenderer, OrderedText text, int x, int y, int color, boolean shadow) {
+        if (ColorHelper.getAlpha(color) == 0) {
+            return;
+        }
+        this.state.addText(new TextGuiElementRenderState(textRenderer, text, new Matrix3x2f(this.matrices), x, y, color, 0, shadow, this.scissorStack.peekLast()));
     }
 
-    public int drawTextWithShadow(TextRenderer textRenderer, Text text, int x, int y, int color) {
-        return this.drawText(textRenderer, text, x, y, color, true);
+    public void drawTextWithShadow(TextRenderer textRenderer, Text text, int x, int y, int color) {
+        this.drawText(textRenderer, text, x, y, color, true);
     }
 
-    public int drawText(TextRenderer textRenderer, Text text, int x, int y, int color, boolean shadow) {
-        return this.drawText(textRenderer, text.asOrderedText(), x, y, color, shadow);
+    public void drawText(TextRenderer textRenderer, Text text, int x, int y, int color, boolean shadow) {
+        this.drawText(textRenderer, text.asOrderedText(), x, y, color, shadow);
     }
 
     public void drawWrappedTextWithShadow(TextRenderer textRenderer, StringVisitable text, int x, int y, int width, int color) {
@@ -271,13 +240,13 @@ public class DrawContext {
         }
     }
 
-    public int drawTextWithBackground(TextRenderer textRenderer, Text text, int x, int y, int width, int color) {
+    public void drawTextWithBackground(TextRenderer textRenderer, Text text, int x, int y, int width, int color) {
         int m = this.client.options.getTextBackgroundColor(0.0f);
         if (m != 0) {
             int n = 2;
             this.fill(x - 2, y - 2, x + width + 2, y + textRenderer.fontHeight + 2, ColorHelper.mix(m, color));
         }
-        return this.drawText(textRenderer, text, x, y, color, true);
+        this.drawText(textRenderer, text, x, y, color, true);
     }
 
     public void drawBorder(int x, int y, int width, int height, int color) {
@@ -287,99 +256,107 @@ public class DrawContext {
         this.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
     }
 
-    public void drawGuiTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x, int y, int width, int height) {
-        this.drawGuiTexture(renderLayers, sprite, x, y, width, height, -1);
+    public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
+        this.drawGuiTexture(pipeline, sprite, x, y, width, height, -1);
     }
 
-    public void drawGuiTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x, int y, int width, int height, int color) {
+    public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, float alpha) {
+        this.drawGuiTexture(pipeline, sprite, x, y, width, height, ColorHelper.withAlpha(alpha, Colors.WHITE));
+    }
+
+    public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color) {
         Sprite lv = this.guiAtlasManager.getSprite(sprite);
         Scaling lv2 = this.guiAtlasManager.getScaling(lv);
         if (lv2 instanceof Scaling.Stretch) {
-            this.drawSpriteStretched(renderLayers, lv, x, y, width, height, color);
+            this.drawSpriteStretched(pipeline, lv, x, y, width, height, color);
         } else if (lv2 instanceof Scaling.Tile) {
             Scaling.Tile lv3 = (Scaling.Tile)lv2;
-            this.drawSpriteTiled(renderLayers, lv, x, y, width, height, 0, 0, lv3.width(), lv3.height(), lv3.width(), lv3.height(), color);
+            this.drawSpriteTiled(pipeline, lv, x, y, width, height, 0, 0, lv3.width(), lv3.height(), lv3.width(), lv3.height(), color);
         } else if (lv2 instanceof Scaling.NineSlice) {
             Scaling.NineSlice lv4 = (Scaling.NineSlice)lv2;
-            this.drawSpriteNineSliced(renderLayers, lv, lv4, x, y, width, height, color);
+            this.drawSpriteNineSliced(pipeline, lv, lv4, x, y, width, height, color);
         }
     }
 
-    public void drawGuiTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height) {
+    public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height) {
+        this.drawGuiTexture(pipeline, sprite, textureWidth, textureHeight, u, v, x, y, width, height, -1);
+    }
+
+    public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height, int color) {
         Sprite lv = this.guiAtlasManager.getSprite(sprite);
         Scaling lv2 = this.guiAtlasManager.getScaling(lv);
         if (lv2 instanceof Scaling.Stretch) {
-            this.drawSpriteRegion(renderLayers, lv, textureWidth, textureHeight, u, v, x, y, width, height, -1);
+            this.drawSpriteRegion(pipeline, lv, textureWidth, textureHeight, u, v, x, y, width, height, color);
         } else {
             this.enableScissor(x, y, x + width, y + height);
-            this.drawGuiTexture(renderLayers, sprite, x - u, y - v, textureWidth, textureHeight, -1);
+            this.drawGuiTexture(pipeline, sprite, x - u, y - v, textureWidth, textureHeight, color);
             this.disableScissor();
         }
     }
 
-    public void drawSpriteStretched(Function<Identifier, RenderLayer> renderLayers, Sprite sprite, int x, int y, int width, int height) {
-        this.drawSpriteStretched(renderLayers, sprite, x, y, width, height, -1);
+    public void drawSpriteStretched(RenderPipeline pipeline, Sprite sprite, int x, int y, int width, int height) {
+        this.drawSpriteStretched(pipeline, sprite, x, y, width, height, -1);
     }
 
-    public void drawSpriteStretched(Function<Identifier, RenderLayer> renderLayers, Sprite sprite, int x, int y, int width, int height, int color) {
+    public void drawSpriteStretched(RenderPipeline pipeline, Sprite sprite, int x, int y, int width, int height, int color) {
         if (width == 0 || height == 0) {
             return;
         }
-        this.drawTexturedQuad(renderLayers, sprite.getAtlasId(), x, x + width, y, y + height, sprite.getMinU(), sprite.getMaxU(), sprite.getMinV(), sprite.getMaxV(), color);
+        this.drawTexturedQuad(pipeline, sprite.getAtlasId(), x, x + width, y, y + height, sprite.getMinU(), sprite.getMaxU(), sprite.getMinV(), sprite.getMaxV(), color);
     }
 
-    private void drawSpriteRegion(Function<Identifier, RenderLayer> renderLayers, Sprite sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height, int color) {
+    private void drawSpriteRegion(RenderPipeline pipeline, Sprite sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height, int color) {
         if (width == 0 || height == 0) {
             return;
         }
-        this.drawTexturedQuad(renderLayers, sprite.getAtlasId(), x, x + width, y, y + height, sprite.getFrameU((float)u / (float)textureWidth), sprite.getFrameU((float)(u + width) / (float)textureWidth), sprite.getFrameV((float)v / (float)textureHeight), sprite.getFrameV((float)(v + height) / (float)textureHeight), color);
+        this.drawTexturedQuad(pipeline, sprite.getAtlasId(), x, x + width, y, y + height, sprite.getFrameU((float)u / (float)textureWidth), sprite.getFrameU((float)(u + width) / (float)textureWidth), sprite.getFrameV((float)v / (float)textureHeight), sprite.getFrameV((float)(v + height) / (float)textureHeight), color);
     }
 
-    private void drawSpriteNineSliced(Function<Identifier, RenderLayer> renderLayers, Sprite sprite, Scaling.NineSlice nineSlice, int x, int y, int width, int height, int color) {
+    private void drawSpriteNineSliced(RenderPipeline pipeline, Sprite sprite, Scaling.NineSlice nineSlice, int x, int y, int width, int height, int color) {
         Scaling.NineSlice.Border lv = nineSlice.border();
         int n = Math.min(lv.left(), width / 2);
         int o = Math.min(lv.right(), width / 2);
         int p = Math.min(lv.top(), height / 2);
         int q = Math.min(lv.bottom(), height / 2);
         if (width == nineSlice.width() && height == nineSlice.height()) {
-            this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, width, height, color);
+            this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, width, height, color);
             return;
         }
         if (height == nineSlice.height()) {
-            this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, n, height, color);
-            this.drawInnerSprite(renderLayers, nineSlice, sprite, x + n, y, width - o - n, height, n, 0, nineSlice.width() - o - n, nineSlice.height(), nineSlice.width(), nineSlice.height(), color);
-            this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), nineSlice.width() - o, 0, x + width - o, y, o, height, color);
+            this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, n, height, color);
+            this.drawInnerSprite(pipeline, nineSlice, sprite, x + n, y, width - o - n, height, n, 0, nineSlice.width() - o - n, nineSlice.height(), nineSlice.width(), nineSlice.height(), color);
+            this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), nineSlice.width() - o, 0, x + width - o, y, o, height, color);
             return;
         }
         if (width == nineSlice.width()) {
-            this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, width, p, color);
-            this.drawInnerSprite(renderLayers, nineSlice, sprite, x, y + p, width, height - q - p, 0, p, nineSlice.width(), nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
-            this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), 0, nineSlice.height() - q, x, y + height - q, width, q, color);
+            this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, width, p, color);
+            this.drawInnerSprite(pipeline, nineSlice, sprite, x, y + p, width, height - q - p, 0, p, nineSlice.width(), nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
+            this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), 0, nineSlice.height() - q, x, y + height - q, width, q, color);
             return;
         }
-        this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, n, p, color);
-        this.drawInnerSprite(renderLayers, nineSlice, sprite, x + n, y, width - o - n, p, n, 0, nineSlice.width() - o - n, p, nineSlice.width(), nineSlice.height(), color);
-        this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), nineSlice.width() - o, 0, x + width - o, y, o, p, color);
-        this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), 0, nineSlice.height() - q, x, y + height - q, n, q, color);
-        this.drawInnerSprite(renderLayers, nineSlice, sprite, x + n, y + height - q, width - o - n, q, n, nineSlice.height() - q, nineSlice.width() - o - n, q, nineSlice.width(), nineSlice.height(), color);
-        this.drawSpriteRegion(renderLayers, sprite, nineSlice.width(), nineSlice.height(), nineSlice.width() - o, nineSlice.height() - q, x + width - o, y + height - q, o, q, color);
-        this.drawInnerSprite(renderLayers, nineSlice, sprite, x, y + p, n, height - q - p, 0, p, n, nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
-        this.drawInnerSprite(renderLayers, nineSlice, sprite, x + n, y + p, width - o - n, height - q - p, n, p, nineSlice.width() - o - n, nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
-        this.drawInnerSprite(renderLayers, nineSlice, sprite, x + width - o, y + p, o, height - q - p, nineSlice.width() - o, p, o, nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
+        this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), 0, 0, x, y, n, p, color);
+        this.drawInnerSprite(pipeline, nineSlice, sprite, x + n, y, width - o - n, p, n, 0, nineSlice.width() - o - n, p, nineSlice.width(), nineSlice.height(), color);
+        this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), nineSlice.width() - o, 0, x + width - o, y, o, p, color);
+        this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), 0, nineSlice.height() - q, x, y + height - q, n, q, color);
+        this.drawInnerSprite(pipeline, nineSlice, sprite, x + n, y + height - q, width - o - n, q, n, nineSlice.height() - q, nineSlice.width() - o - n, q, nineSlice.width(), nineSlice.height(), color);
+        this.drawSpriteRegion(pipeline, sprite, nineSlice.width(), nineSlice.height(), nineSlice.width() - o, nineSlice.height() - q, x + width - o, y + height - q, o, q, color);
+        this.drawInnerSprite(pipeline, nineSlice, sprite, x, y + p, n, height - q - p, 0, p, n, nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
+        this.drawInnerSprite(pipeline, nineSlice, sprite, x + n, y + p, width - o - n, height - q - p, n, p, nineSlice.width() - o - n, nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
+        this.drawInnerSprite(pipeline, nineSlice, sprite, x + width - o, y + p, o, height - q - p, nineSlice.width() - o, p, o, nineSlice.height() - q - p, nineSlice.width(), nineSlice.height(), color);
     }
 
-    private void drawInnerSprite(Function<Identifier, RenderLayer> renderLayers, Scaling.NineSlice nineSlice, Sprite sprite, int x, int y, int width, int height, int u, int v, int tileWidth, int tileHeight, int textureWidth, int textureHeight, int color) {
+    private void drawInnerSprite(RenderPipeline pipeline, Scaling.NineSlice nineSlice, Sprite sprite, int x, int y, int width, int height, int u, int v, int tileWidth, int tileHeight, int textureWidth, int textureHeight, int color) {
         if (width <= 0 || height <= 0) {
             return;
         }
         if (nineSlice.stretchInner()) {
-            this.drawTexturedQuad(renderLayers, sprite.getAtlasId(), x, x + width, y, y + height, sprite.getFrameU((float)u / (float)textureWidth), sprite.getFrameU((float)(u + tileWidth) / (float)textureWidth), sprite.getFrameV((float)v / (float)textureHeight), sprite.getFrameV((float)(v + tileHeight) / (float)textureHeight), color);
+            this.drawTexturedQuad(pipeline, sprite.getAtlasId(), x, x + width, y, y + height, sprite.getFrameU((float)u / (float)textureWidth), sprite.getFrameU((float)(u + tileWidth) / (float)textureWidth), sprite.getFrameV((float)v / (float)textureHeight), sprite.getFrameV((float)(v + tileHeight) / (float)textureHeight), color);
         } else {
-            this.drawSpriteTiled(renderLayers, sprite, x, y, width, height, u, v, tileWidth, tileHeight, textureWidth, textureHeight, color);
+            this.drawSpriteTiled(pipeline, sprite, x, y, width, height, u, v, tileWidth, tileHeight, textureWidth, textureHeight, color);
         }
     }
 
-    private void drawSpriteTiled(Function<Identifier, RenderLayer> renderLayers, Sprite sprite, int x, int y, int width, int height, int u, int v, int tileWidth, int tileHeight, int textureWidth, int textureHeight, int color) {
+    private void drawSpriteTiled(RenderPipeline pipeline, Sprite sprite, int x, int y, int width, int height, int u, int v, int tileWidth, int tileHeight, int textureWidth, int textureHeight, int color) {
         if (width <= 0 || height <= 0) {
             return;
         }
@@ -390,35 +367,38 @@ public class DrawContext {
             int u2 = Math.min(tileWidth, width - t);
             for (int v2 = 0; v2 < height; v2 += tileHeight) {
                 int w = Math.min(tileHeight, height - v2);
-                this.drawSpriteRegion(renderLayers, sprite, textureWidth, textureHeight, u, v, x + t, y + v2, u2, w, color);
+                this.drawSpriteRegion(pipeline, sprite, textureWidth, textureHeight, u, v, x + t, y + v2, u2, w, color);
             }
         }
     }
 
-    public void drawTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
-        this.drawTexture(renderLayers, sprite, x, y, u, v, width, height, width, height, textureWidth, textureHeight, color);
+    public void drawTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
+        this.drawTexture(pipeline, sprite, x, y, u, v, width, height, width, height, textureWidth, textureHeight, color);
     }
 
-    public void drawTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
-        this.drawTexture(renderLayers, sprite, x, y, u, v, width, height, width, height, textureWidth, textureHeight);
+    public void drawTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight) {
+        this.drawTexture(pipeline, sprite, x, y, u, v, width, height, width, height, textureWidth, textureHeight);
     }
 
-    public void drawTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x, int y, float u, float v, int width, int height, int regionWith, int regionHeight, int textureWidth, int textureHeight) {
-        this.drawTexture(renderLayers, sprite, x, y, u, v, width, height, regionWith, regionHeight, textureWidth, textureHeight, -1);
+    public void drawTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, float u, float v, int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight) {
+        this.drawTexture(pipeline, sprite, x, y, u, v, width, height, regionWidth, regionHeight, textureWidth, textureHeight, -1);
     }
 
-    public void drawTexture(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x, int y, float u, float v, int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight, int color) {
-        this.drawTexturedQuad(renderLayers, sprite, x, x + width, y, y + height, (u + 0.0f) / (float)textureWidth, (u + (float)regionWidth) / (float)textureWidth, (v + 0.0f) / (float)textureHeight, (v + (float)regionHeight) / (float)textureHeight, color);
+    public void drawTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, float u, float v, int width, int height, int regionWidth, int regionHeight, int textureWidth, int textureHeight, int color) {
+        this.drawTexturedQuad(pipeline, sprite, x, x + width, y, y + height, (u + 0.0f) / (float)textureWidth, (u + (float)regionWidth) / (float)textureWidth, (v + 0.0f) / (float)textureHeight, (v + (float)regionHeight) / (float)textureHeight, color);
     }
 
-    private void drawTexturedQuad(Function<Identifier, RenderLayer> renderLayers, Identifier sprite, int x1, int x2, int y1, int y2, float u1, float u2, float v1, float v2, int color) {
-        RenderLayer lv = renderLayers.apply(sprite);
-        Matrix4f matrix4f = this.matrices.peek().getPositionMatrix();
-        VertexConsumer lv2 = this.vertexConsumers.getBuffer(lv);
-        lv2.vertex(matrix4f, (float)x1, (float)y1, 0.0f).texture(u1, v1).color(color);
-        lv2.vertex(matrix4f, (float)x1, (float)y2, 0.0f).texture(u1, v2).color(color);
-        lv2.vertex(matrix4f, (float)x2, (float)y2, 0.0f).texture(u2, v2).color(color);
-        lv2.vertex(matrix4f, (float)x2, (float)y1, 0.0f).texture(u2, v1).color(color);
+    public void drawTexturedQuad(Identifier sprite, int x1, int y1, int x2, int y2, float u1, float u2, float v1, float v2) {
+        this.drawTexturedQuad(RenderPipelines.GUI_TEXTURED, sprite, x1, x2, y1, y2, u1, u2, v1, v2, -1);
+    }
+
+    private void drawTexturedQuad(RenderPipeline pipeline, Identifier sprite, int x1, int x2, int y1, int y2, float u1, float u2, float v1, float v2, int color) {
+        GpuTextureView gpuTextureView = this.client.getTextureManager().getTexture(sprite).getGlTextureView();
+        this.drawTexturedQuad(pipeline, gpuTextureView, x1, y1, x2, y2, u1, u2, v1, v2, color);
+    }
+
+    private void drawTexturedQuad(RenderPipeline pipeline, GpuTextureView texture, int x1, int y1, int x2, int y2, float u1, float u2, float v1, float v2, int color) {
+        this.state.addSimpleElement(new TexturedQuadGuiElementRenderState(pipeline, TextureSetup.withoutGlTexture(texture), new Matrix3x2f(this.matrices), x1, y1, x2, y2, u1, u2, v1, v2, color, this.scissorStack.peekLast()));
     }
 
     public void drawItem(ItemStack item, int x, int y) {
@@ -427,10 +407,6 @@ public class DrawContext {
 
     public void drawItem(ItemStack stack, int x, int y, int seed) {
         this.drawItem(this.client.player, this.client.world, stack, x, y, seed);
-    }
-
-    public void drawItem(ItemStack stack, int x, int y, int seed, int z) {
-        this.drawItem(this.client.player, this.client.world, stack, x, y, seed, z);
     }
 
     public void drawItemWithoutEntity(ItemStack stack, int x, int y) {
@@ -446,38 +422,21 @@ public class DrawContext {
     }
 
     private void drawItem(@Nullable LivingEntity entity, @Nullable World world, ItemStack stack, int x, int y, int seed) {
-        this.drawItem(entity, world, stack, x, y, seed, 0);
-    }
-
-    private void drawItem(@Nullable LivingEntity entity, @Nullable World world, ItemStack stack, int x, int y, int seed, int z) {
         if (stack.isEmpty()) {
             return;
         }
-        this.client.getItemModelManager().clearAndUpdate(this.itemRenderState, stack, ItemDisplayContext.GUI, world, entity, seed);
-        this.matrices.push();
-        this.matrices.translate(x + 8, y + 8, 150 + z);
+        ItemRenderState lv = new ItemRenderState();
+        this.client.getItemModelManager().clearAndUpdate(lv, stack, ItemDisplayContext.GUI, world, entity, seed);
         try {
-            boolean bl;
-            this.matrices.scale(16.0f, -16.0f, 16.0f);
-            boolean bl2 = bl = !this.itemRenderState.isSideLit();
-            if (bl) {
-                this.draw();
-                DiffuseLighting.disableGuiDepthLighting();
-            }
-            this.itemRenderState.render(this.matrices, this.vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
-            this.draw();
-            if (bl) {
-                DiffuseLighting.enableGuiDepthLighting();
-            }
+            this.state.addItem(new ItemGuiElementRenderState(stack.getItem().getName().toString(), new Matrix3x2f(this.matrices), lv, x, y, this.scissorStack.peekLast()));
         } catch (Throwable throwable) {
-            CrashReport lv = CrashReport.create(throwable, "Rendering item");
-            CrashReportSection lv2 = lv.addElement("Item being rendered");
-            lv2.add("Item Type", () -> String.valueOf(stack.getItem()));
-            lv2.add("Item Components", () -> String.valueOf(stack.getComponents()));
-            lv2.add("Item Foil", () -> String.valueOf(stack.hasGlint()));
-            throw new CrashException(lv);
+            CrashReport lv2 = CrashReport.create(throwable, "Rendering item");
+            CrashReportSection lv3 = lv2.addElement("Item being rendered");
+            lv3.add("Item Type", () -> String.valueOf(stack.getItem()));
+            lv3.add("Item Components", () -> String.valueOf(stack.getComponents()));
+            lv3.add("Item Foil", () -> String.valueOf(stack.hasGlint()));
+            throw new CrashException(lv2);
         }
-        this.matrices.pop();
     }
 
     public void drawStackOverlay(TextRenderer textRenderer, ItemStack stack, int x, int y) {
@@ -488,11 +447,19 @@ public class DrawContext {
         if (stack.isEmpty()) {
             return;
         }
-        this.matrices.push();
+        this.matrices.pushMatrix();
         this.drawItemBar(stack, x, y);
-        this.drawStackCount(textRenderer, stack, x, y, stackCountText);
         this.drawCooldownProgress(stack, x, y);
-        this.matrices.pop();
+        this.drawStackCount(textRenderer, stack, x, y, stackCountText);
+        this.matrices.popMatrix();
+    }
+
+    public void drawTooltip(Text text, int x, int y) {
+        this.drawTooltip(List.of(text.asOrderedText()), x, y);
+    }
+
+    public void drawTooltip(List<OrderedText> text, int x, int y) {
+        this.drawTooltip(this.client.textRenderer, text, HoveredTooltipPositioner.INSTANCE, x, y, false);
     }
 
     public void drawItemTooltip(TextRenderer textRenderer, ItemStack stack, int x, int y) {
@@ -503,10 +470,10 @@ public class DrawContext {
         this.drawTooltip(textRenderer, text, data, x, y, null);
     }
 
-    public void drawTooltip(TextRenderer textRenderer, List<Text> text, Optional<TooltipData> data2, int x, int y, @Nullable Identifier texture) {
+    public void drawTooltip(TextRenderer textRenderer, List<Text> text, Optional<TooltipData> data, int x, int y, @Nullable Identifier texture) {
         List<TooltipComponent> list2 = text.stream().map(Text::asOrderedText).map(TooltipComponent::of).collect(Util.toArrayList());
-        data2.ifPresent(data -> list2.add(list2.isEmpty() ? 0 : 1, TooltipComponent.of(data)));
-        this.drawTooltip(textRenderer, list2, x, y, HoveredTooltipPositioner.INSTANCE, texture);
+        data.ifPresent(datax -> list2.add(list2.isEmpty() ? 0 : 1, TooltipComponent.of(datax)));
+        this.drawTooltip(textRenderer, list2, x, y, HoveredTooltipPositioner.INSTANCE, texture, false);
     }
 
     public void drawTooltip(TextRenderer textRenderer, Text text, int x, int y) {
@@ -522,7 +489,7 @@ public class DrawContext {
     }
 
     public void drawTooltip(TextRenderer textRenderer, List<Text> text, int x, int y, @Nullable Identifier texture) {
-        this.drawTooltip(textRenderer, text.stream().map(Text::asOrderedText).map(TooltipComponent::of).toList(), x, y, HoveredTooltipPositioner.INSTANCE, texture);
+        this.drawTooltip(textRenderer, text.stream().map(Text::asOrderedText).map(TooltipComponent::of).toList(), x, y, HoveredTooltipPositioner.INSTANCE, texture, false);
     }
 
     public void drawOrderedTooltip(TextRenderer textRenderer, List<? extends OrderedText> text, int x, int y) {
@@ -530,19 +497,25 @@ public class DrawContext {
     }
 
     public void drawOrderedTooltip(TextRenderer textRenderer, List<? extends OrderedText> text, int x, int y, @Nullable Identifier texture) {
-        this.drawTooltip(textRenderer, text.stream().map(TooltipComponent::of).collect(Collectors.toList()), x, y, HoveredTooltipPositioner.INSTANCE, texture);
+        this.drawTooltip(textRenderer, text.stream().map(TooltipComponent::of).collect(Collectors.toList()), x, y, HoveredTooltipPositioner.INSTANCE, texture, false);
     }
 
-    public void drawTooltip(TextRenderer textRenderer, List<OrderedText> text, TooltipPositioner positioner, int x, int y) {
-        this.drawTooltip(textRenderer, text.stream().map(TooltipComponent::of).collect(Collectors.toList()), x, y, positioner, null);
+    public void drawTooltip(TextRenderer textRenderer, List<OrderedText> text, TooltipPositioner positioner, int x, int y, boolean focused) {
+        this.drawTooltip(textRenderer, text.stream().map(TooltipComponent::of).collect(Collectors.toList()), x, y, positioner, null, focused);
     }
 
-    private void drawTooltip(TextRenderer textRenderer, List<TooltipComponent> components, int x, int y, TooltipPositioner positioner, @Nullable Identifier texture) {
-        TooltipComponent lv2;
-        int t;
+    private void drawTooltip(TextRenderer textRenderer, List<TooltipComponent> components, int x, int y, TooltipPositioner positioner, @Nullable Identifier texture, boolean focused) {
         if (components.isEmpty()) {
             return;
         }
+        if (this.tooltipDrawer == null || focused) {
+            this.tooltipDrawer = () -> this.drawTooltipImmediately(textRenderer, components, x, y, positioner, texture);
+        }
+    }
+
+    public void drawTooltipImmediately(TextRenderer textRenderer, List<TooltipComponent> components, int x, int y, TooltipPositioner positioner, @Nullable Identifier texture) {
+        TooltipComponent lv2;
+        int s;
         int k = 0;
         int l = components.size() == 1 ? -2 : 0;
         for (TooltipComponent lv : components) {
@@ -557,41 +530,44 @@ public class DrawContext {
         Vector2ic vector2ic = positioner.getPosition(this.getScaledWindowWidth(), this.getScaledWindowHeight(), x, y, n, o);
         int p = vector2ic.x();
         int q = vector2ic.y();
-        this.matrices.push();
-        int r = 400;
-        TooltipBackgroundRenderer.render(this, p, q, n, o, 400, texture);
-        this.matrices.translate(0.0f, 0.0f, 400.0f);
-        int s = q;
-        for (t = 0; t < components.size(); ++t) {
-            lv2 = components.get(t);
-            lv2.drawText(textRenderer, p, s, this.matrices.peek().getPositionMatrix(), this.vertexConsumers);
-            s += lv2.getHeight(textRenderer) + (t == 0 ? 2 : 0);
+        this.matrices.pushMatrix();
+        TooltipBackgroundRenderer.render(this, p, q, n, o, texture);
+        int r = q;
+        for (s = 0; s < components.size(); ++s) {
+            lv2 = components.get(s);
+            lv2.drawText(this, textRenderer, p, r);
+            r += lv2.getHeight(textRenderer) + (s == 0 ? 2 : 0);
         }
-        s = q;
-        for (t = 0; t < components.size(); ++t) {
-            lv2 = components.get(t);
-            lv2.drawItems(textRenderer, p, s, n, o, this);
-            s += lv2.getHeight(textRenderer) + (t == 0 ? 2 : 0);
+        r = q;
+        for (s = 0; s < components.size(); ++s) {
+            lv2 = components.get(s);
+            lv2.drawItems(textRenderer, p, r, n, o, this);
+            r += lv2.getHeight(textRenderer) + (s == 0 ? 2 : 0);
         }
-        this.matrices.pop();
+        this.matrices.popMatrix();
+    }
+
+    public void renderTooltip() {
+        if (this.tooltipDrawer != null) {
+            this.createNewRootLayer();
+            this.tooltipDrawer.run();
+            this.tooltipDrawer = null;
+        }
     }
 
     private void drawItemBar(ItemStack stack, int x, int y) {
         if (stack.isItemBarVisible()) {
             int k = x + 2;
             int l = y + 13;
-            this.fill(RenderLayer.getGui(), k, l, k + 13, l + 2, 200, Colors.BLACK);
-            this.fill(RenderLayer.getGui(), k, l, k + stack.getItemBarStep(), l + 1, 200, ColorHelper.fullAlpha(stack.getItemBarColor()));
+            this.fill(RenderPipelines.GUI, k, l, k + 13, l + 2, -16777216);
+            this.fill(RenderPipelines.GUI, k, l, k + stack.getItemBarStep(), l + 1, ColorHelper.fullAlpha(stack.getItemBarColor()));
         }
     }
 
     private void drawStackCount(TextRenderer textRenderer, ItemStack stack, int x, int y, @Nullable String stackCountText) {
         if (stack.getCount() != 1 || stackCountText != null) {
             String string2 = stackCountText == null ? String.valueOf(stack.getCount()) : stackCountText;
-            this.matrices.push();
-            this.matrices.translate(0.0f, 0.0f, 200.0f);
             this.drawText(textRenderer, string2, x + 19 - 2 - textRenderer.getWidth(string2), y + 6 + 3, Colors.WHITE, true);
-            this.matrices.pop();
         }
     }
 
@@ -602,7 +578,7 @@ public class DrawContext {
         if (f > 0.0f) {
             int k = y + MathHelper.floor(16.0f * (1.0f - f));
             int l = k + MathHelper.ceil(16.0f * f);
-            this.fill(RenderLayer.getGui(), x, k, x + 16, l, 200, Integer.MAX_VALUE);
+            this.fill(RenderPipelines.GUI, x, k, x + 16, l, Integer.MAX_VALUE);
         }
     }
 
@@ -655,9 +631,60 @@ public class DrawContext {
         }
     }
 
-    public void draw(Consumer<VertexConsumerProvider> drawer) {
-        drawer.accept(this.vertexConsumers);
-        this.vertexConsumers.draw();
+    public void drawMap(MapRenderState mapState) {
+        MinecraftClient lv = MinecraftClient.getInstance();
+        TextureManager lv2 = lv.getTextureManager();
+        GpuTextureView gpuTextureView = lv2.getTexture(mapState.texture).getGlTextureView();
+        this.drawTexturedQuad(RenderPipelines.GUI_TEXTURED, gpuTextureView, 0, 0, 128, 128, 0.0f, 1.0f, 0.0f, 1.0f, -1);
+        for (MapRenderState.Decoration lv3 : mapState.decorations) {
+            if (!lv3.alwaysRendered) continue;
+            this.matrices.pushMatrix();
+            this.matrices.translate((float)lv3.x / 2.0f + 64.0f, (float)lv3.z / 2.0f + 64.0f);
+            this.matrices.rotate((float)Math.PI / 180 * (float)lv3.rotation * 360.0f / 16.0f);
+            this.matrices.scale(4.0f, 4.0f);
+            this.matrices.translate(-0.125f, 0.125f);
+            Sprite lv4 = lv3.sprite;
+            if (lv4 != null) {
+                GpuTextureView gpuTextureView2 = lv2.getTexture(lv4.getAtlasId()).getGlTextureView();
+                this.drawTexturedQuad(RenderPipelines.GUI_TEXTURED, gpuTextureView2, -1, -1, 1, 1, lv4.getMinU(), lv4.getMaxU(), lv4.getMaxV(), lv4.getMinV(), -1);
+            }
+            this.matrices.popMatrix();
+            if (lv3.name == null) continue;
+            TextRenderer lv5 = lv.textRenderer;
+            float f = lv5.getWidth(lv3.name);
+            float f2 = 25.0f / f;
+            Objects.requireNonNull(lv5);
+            float g = MathHelper.clamp(f2, 0.0f, 6.0f / 9.0f);
+            this.matrices.pushMatrix();
+            this.matrices.translate((float)lv3.x / 2.0f + 64.0f - f * g / 2.0f, (float)lv3.z / 2.0f + 64.0f + 4.0f);
+            this.matrices.scale(g, g);
+            this.state.addText(new TextGuiElementRenderState(lv5, lv3.name.asOrderedText(), new Matrix3x2f(this.matrices), 0, 0, -1, Integer.MIN_VALUE, false, this.scissorStack.peekLast()));
+            this.matrices.popMatrix();
+        }
+    }
+
+    public void addEntity(EntityRenderState entityState, float scale, Vector3f translation, Quaternionf rotation, @Nullable Quaternionf overrideCameraAngle, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new EntityGuiElementRenderState(entityState, translation, rotation, overrideCameraAngle, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
+    }
+
+    public void addPlayerSkin(PlayerEntityModel playerModel, Identifier texture, float scale, float xRotation, float yRotation, float yPivot, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new PlayerSkinGuiElementRenderState(playerModel, texture, xRotation, yRotation, yPivot, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
+    }
+
+    public void addBookModel(BookModel bookModel, Identifier texture, float scale, float open, float flip, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new BookModelGuiElementRenderState(bookModel, texture, open, flip, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
+    }
+
+    public void addBannerResult(ModelPart flag, DyeColor baseColor, BannerPatternsComponent resultBannerPatterns, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new BannerResultGuiElementRenderState(flag, baseColor, resultBannerPatterns, x1, y1, x2, y2, this.scissorStack.peekLast()));
+    }
+
+    public void addSign(Model signModel, float scale, WoodType woodType, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new SignGuiElementRenderState(signModel, woodType, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
+    }
+
+    public void addProfilerChart(List<ProfilerTiming> chartData, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new ProfilerChartGuiElementRenderState(chartData, x1, y1, x2, y2, this.scissorStack.peekLast()));
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -684,6 +711,11 @@ public class DrawContext {
                 throw new IllegalStateException("Scissor stack underflow");
             }
             this.stack.removeLast();
+            return this.stack.peekLast();
+        }
+
+        @Nullable
+        public ScreenRect peekLast() {
             return this.stack.peekLast();
         }
 

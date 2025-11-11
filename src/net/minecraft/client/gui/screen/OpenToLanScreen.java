@@ -20,6 +20,7 @@ import net.minecraft.server.command.PublishCommand;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.NetworkUtils;
 import net.minecraft.world.GameMode;
@@ -36,7 +37,7 @@ extends Screen {
     private static final Text PORT_TEXT = Text.translatable("lanServer.port");
     private static final Text UNAVAILABLE_PORT_TEXT = Text.translatable("lanServer.port.unavailable", 1024, 65535);
     private static final Text INVALID_PORT_TEXT = Text.translatable("lanServer.port.invalid", 1024, 65535);
-    private static final int ERROR_TEXT_COLOR = 0xFF5555;
+    private static final int ERROR_TEXT_COLOR = -43691;
     private final Screen parent;
     private GameMode gameMode = GameMode.SURVIVAL;
     private boolean allowCommands;
@@ -64,6 +65,7 @@ extends Screen {
             this.client.setScreen(null);
             MutableText lv = lv.openToLan(this.gameMode, this.allowCommands, this.port) ? PublishCommand.getStartedText(this.port) : Text.translatable("commands.publish.failed");
             this.client.inGameHud.getChatHud().addMessage(lv);
+            this.client.getNarratorManager().narrateSystemMessage(lv);
             this.client.updateWindowTitle();
         }).dimensions(this.width / 2 - 155, this.height - 28, 150, 20).build();
         this.portField = new TextFieldWidget(this.textRenderer, this.width / 2 - 75, 160, 150, 20, Text.translatable("lanServer.port"));
@@ -71,11 +73,11 @@ extends Screen {
             Text lv = this.updatePort((String)portText);
             this.portField.setPlaceholder(Text.literal("" + this.port).formatted(Formatting.DARK_GRAY));
             if (lv == null) {
-                this.portField.setEditableColor(0xE0E0E0);
+                this.portField.setEditableColor(-2039584);
                 this.portField.setTooltip(null);
                 arg.active = true;
             } else {
-                this.portField.setEditableColor(0xFF5555);
+                this.portField.setEditableColor(-43691);
                 this.portField.setTooltip(Tooltip.of(lv));
                 arg.active = false;
             }
@@ -115,9 +117,9 @@ extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 50, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, OTHER_PLAYERS_TEXT, this.width / 2, 82, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, PORT_TEXT, this.width / 2, 142, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 50, Colors.WHITE);
+        context.drawCenteredTextWithShadow(this.textRenderer, OTHER_PLAYERS_TEXT, this.width / 2, 82, Colors.WHITE);
+        context.drawCenteredTextWithShadow(this.textRenderer, PORT_TEXT, this.width / 2, 142, Colors.WHITE);
     }
 }
 

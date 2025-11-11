@@ -61,7 +61,7 @@ public enum DyeColor implements StringIdentifiable
         this.index = index;
         this.id = id;
         this.mapColor = mapColor;
-        this.signColor = signColor;
+        this.signColor = ColorHelper.fullAlpha(signColor);
         this.entityColor = ColorHelper.fullAlpha(entityColor);
         this.fireworkColor = fireworkColor;
     }

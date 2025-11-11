@@ -53,7 +53,7 @@ extends Item {
             if (!lv.isClient) {
                 consumer.accept(context);
                 if (lv3 != null) {
-                    context.getStack().damage(1, lv3, LivingEntity.getSlotForHand(context.getHand()));
+                    context.getStack().damage(1, (LivingEntity)lv3, LivingEntity.getSlotForHand(context.getHand()));
                 }
             }
             return ActionResult.SUCCESS;

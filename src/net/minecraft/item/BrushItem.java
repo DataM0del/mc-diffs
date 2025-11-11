@@ -109,7 +109,7 @@ extends Item {
                 BlockEntity blockEntity = world.getBlockEntity(lv4);
                 if (blockEntity instanceof BrushableBlockEntity && (bl22 = (lv10 = (BrushableBlockEntity)blockEntity).brush(world.getTime(), lv9, lv, lv3.getSide(), stack))) {
                     EquipmentSlot lv11 = stack.equals(lv.getEquippedStack(EquipmentSlot.OFFHAND)) ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
-                    stack.damage(1, lv, lv11);
+                    stack.damage(1, (LivingEntity)lv, lv11);
                 }
             }
         }

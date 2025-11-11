@@ -81,18 +81,13 @@ implements ArgumentType<Collection<RegistryEntry.Reference<T>>> {
         return new RegistrySelectorArgumentType<T>(registries, registryRef);
     }
 
-    public static <T> Collection<RegistryEntry.Reference<T>> getEntries(CommandContext<ServerCommandSource> context, String name, RegistryKey<? extends Registry<T>> registryRef) {
+    public static <T> Collection<RegistryEntry.Reference<T>> getEntries(CommandContext<ServerCommandSource> context, String name) {
         return context.getArgument(name, Collection.class);
     }
 
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        S s = context.getSource();
-        if (s instanceof CommandSource) {
-            CommandSource lv = (CommandSource)s;
-            return lv.listIdSuggestions(this.registryRef, CommandSource.SuggestedIdType.ELEMENTS, builder, context);
-        }
-        return CommandSource.suggestMatching(this.registry.streamKeys().map(RegistryKey::getValue).map(Identifier::toString), builder);
+        return CommandSource.listSuggestions(context, builder, this.registryRef, CommandSource.SuggestedIdType.ELEMENTS);
     }
 
     @Override

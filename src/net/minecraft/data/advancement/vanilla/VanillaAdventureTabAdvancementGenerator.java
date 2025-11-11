@@ -3,12 +3,20 @@
  */
 package net.minecraft.data.advancement.vanilla;
 
+import com.google.common.collect.Sets;
 import com.mojang.datafixers.util.Pair;
+import com.mojang.logging.LogUtils;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.advancement.Advancement;
 import net.minecraft.advancement.AdvancementCriterion;
 import net.minecraft.advancement.AdvancementEntry;
@@ -39,13 +47,16 @@ import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.BulbBlock;
 import net.minecraft.block.ComparatorBlock;
+import net.minecraft.block.CreakingHeartBlock;
 import net.minecraft.block.VaultBlock;
 import net.minecraft.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.block.entity.Sherds;
+import net.minecraft.block.enums.CreakingHeartState;
 import net.minecraft.data.advancement.AdvancementTabGenerator;
 import net.minecraft.data.advancement.vanilla.VanillaHusbandryTabAdvancementGenerator;
 import net.minecraft.data.recipe.VanillaRecipeGenerator;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnGroup;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -76,26 +87,35 @@ import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.registry.tag.TagKey;
+import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3i;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeKeys;
 import net.minecraft.world.biome.source.MultiNoiseBiomeSourceParameterList;
 import net.minecraft.world.gen.structure.StructureKeys;
+import org.slf4j.Logger;
 
 public class VanillaAdventureTabAdvancementGenerator
 implements AdvancementTabGenerator {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int OVERWORLD_HEIGHT = 384;
     private static final int OVERWORLD_MAX_Y = 320;
     private static final int OVERWORLD_MIN_Y = -64;
     private static final int OVERWORLD_BEDROCK_LAYER_HEIGHT = 5;
-    protected static final List<EntityType<?>> MONSTERS = Arrays.asList(EntityType.BLAZE, EntityType.BOGGED, EntityType.BREEZE, EntityType.CAVE_SPIDER, EntityType.CREAKING, EntityType.CREEPER, EntityType.DROWNED, EntityType.ELDER_GUARDIAN, EntityType.ENDER_DRAGON, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER, EntityType.GHAST, EntityType.GUARDIAN, EntityType.HOGLIN, EntityType.HUSK, EntityType.MAGMA_CUBE, EntityType.PHANTOM, EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.PILLAGER, EntityType.RAVAGER, EntityType.SHULKER, EntityType.SILVERFISH, EntityType.SKELETON, EntityType.SLIME, EntityType.SPIDER, EntityType.STRAY, EntityType.VEX, EntityType.VINDICATOR, EntityType.WITCH, EntityType.WITHER_SKELETON, EntityType.WITHER, EntityType.ZOGLIN, EntityType.ZOMBIE_VILLAGER, EntityType.ZOMBIE, EntityType.ZOMBIFIED_PIGLIN);
+    private static final Map<SpawnGroup, Set<EntityType<?>>> EXCEPTIONS = Map.of(SpawnGroup.MONSTER, Set.of(EntityType.GIANT, EntityType.ILLUSIONER, EntityType.WARDEN));
+    private static final List<EntityType<?>> MONSTERS = Arrays.asList(EntityType.BLAZE, EntityType.BOGGED, EntityType.BREEZE, EntityType.CAVE_SPIDER, EntityType.CREAKING, EntityType.CREEPER, EntityType.DROWNED, EntityType.ELDER_GUARDIAN, EntityType.ENDER_DRAGON, EntityType.ENDERMAN, EntityType.ENDERMITE, EntityType.EVOKER, EntityType.GHAST, EntityType.GUARDIAN, EntityType.HOGLIN, EntityType.HUSK, EntityType.MAGMA_CUBE, EntityType.PHANTOM, EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.PILLAGER, EntityType.RAVAGER, EntityType.SHULKER, EntityType.SILVERFISH, EntityType.SKELETON, EntityType.SLIME, EntityType.SPIDER, EntityType.STRAY, EntityType.VEX, EntityType.VINDICATOR, EntityType.WITCH, EntityType.WITHER_SKELETON, EntityType.WITHER, EntityType.ZOGLIN, EntityType.ZOMBIE_VILLAGER, EntityType.ZOMBIE, EntityType.ZOMBIFIED_PIGLIN);
 
     private static AdvancementCriterion<LightningStrikeCriterion.Conditions> createLightningStrike(NumberRange.IntRange range, Optional<EntityPredicate> entity) {
         return LightningStrikeCriterion.Conditions.create(Optional.of(EntityPredicate.Builder.create().distance(DistancePredicate.absolute(NumberRange.DoubleRange.atMost(30.0))).typeSpecific(LightningBoltPredicate.of(range)).build()), entity);
@@ -115,7 +135,7 @@ implements AdvancementTabGenerator {
         VanillaAdventureTabAdvancementGenerator.buildAdventuringTime(registries, exporter, lv5, MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD);
         AdvancementEntry lv6 = Advancement.Builder.create().parent(lv4).display(Items.EMERALD, (Text)Text.translatable("advancements.adventure.trade.title"), (Text)Text.translatable("advancements.adventure.trade.description"), null, AdvancementFrame.TASK, true, true, false).criterion("traded", VillagerTradeCriterion.Conditions.any()).build(exporter, "adventure/trade");
         Advancement.Builder.create().parent(lv6).display(Items.EMERALD, (Text)Text.translatable("advancements.adventure.trade_at_world_height.title"), (Text)Text.translatable("advancements.adventure.trade_at_world_height.description"), null, AdvancementFrame.TASK, true, true, false).criterion("trade_at_world_height", VillagerTradeCriterion.Conditions.create(EntityPredicate.Builder.create().location(LocationPredicate.Builder.createY(NumberRange.DoubleRange.atLeast(319.0))))).build(exporter, "adventure/trade_at_world_height");
-        AdvancementEntry lv7 = VanillaAdventureTabAdvancementGenerator.createKillMobAdvancements(lv4, exporter, lv, MONSTERS);
+        AdvancementEntry lv7 = VanillaAdventureTabAdvancementGenerator.createKillMobAdvancements(lv4, exporter, lv, VanillaAdventureTabAdvancementGenerator.validateKillAllMobsTypeList(MONSTERS, lv));
         AdvancementEntry lv8 = Advancement.Builder.create().parent(lv7).display(Items.BOW, (Text)Text.translatable("advancements.adventure.shoot_arrow.title"), (Text)Text.translatable("advancements.adventure.shoot_arrow.description"), null, AdvancementFrame.TASK, true, true, false).criterion("shot_arrow", PlayerHurtEntityCriterion.Conditions.create(DamagePredicate.Builder.create().type(DamageSourcePredicate.Builder.create().tag(TagPredicate.expected(DamageTypeTags.IS_PROJECTILE)).directEntity(EntityPredicate.Builder.create().type(lv, EntityTypeTags.ARROWS))))).build(exporter, "adventure/shoot_arrow");
         AdvancementEntry lv9 = Advancement.Builder.create().parent(lv7).display(Items.TRIDENT, (Text)Text.translatable("advancements.adventure.throw_trident.title"), (Text)Text.translatable("advancements.adventure.throw_trident.description"), null, AdvancementFrame.TASK, true, true, false).criterion("shot_trident", PlayerHurtEntityCriterion.Conditions.create(DamagePredicate.Builder.create().type(DamageSourcePredicate.Builder.create().tag(TagPredicate.expected(DamageTypeTags.IS_PROJECTILE)).directEntity(EntityPredicate.Builder.create().type(lv, EntityType.TRIDENT))))).build(exporter, "adventure/throw_trident");
         Advancement.Builder.create().parent(lv9).display(Items.TRIDENT, (Text)Text.translatable("advancements.adventure.very_very_frightening.title"), (Text)Text.translatable("advancements.adventure.very_very_frightening.description"), null, AdvancementFrame.TASK, true, true, false).criterion("struck_villager", ChanneledLightningCriterion.Conditions.create(EntityPredicate.Builder.create().type(lv, EntityType.VILLAGER))).build(exporter, "adventure/very_very_frightening");
@@ -155,6 +175,7 @@ implements AdvancementTabGenerator {
         Advancement.Builder.create().parent(lv4).display(Items.LODESTONE, (Text)Text.translatable("advancements.adventure.use_lodestone.title"), (Text)Text.translatable("advancements.adventure.use_lodestone.description"), null, AdvancementFrame.TASK, true, true, false).criterion("use_lodestone", ItemCriterion.Conditions.createItemUsedOnBlock(LocationPredicate.Builder.create().block(BlockPredicate.Builder.create().blocks((RegistryEntryLookup<Block>)lv3, Blocks.LODESTONE)), ItemPredicate.Builder.create().items(lv2, Items.COMPASS))).build(exporter, "adventure/use_lodestone");
         Advancement.Builder.create().parent(lv17).display(Items.WIND_CHARGE, (Text)Text.translatable("advancements.adventure.who_needs_rockets.title"), (Text)Text.translatable("advancements.adventure.who_needs_rockets.description"), null, AdvancementFrame.TASK, true, true, false).criterion("who_needs_rockets", FallAfterExplosionCriterion.Conditions.create(DistancePredicate.y(NumberRange.DoubleRange.atLeast(7.0)), EntityPredicate.Builder.create().type(lv, EntityType.WIND_CHARGE))).build(exporter, "adventure/who_needs_rockets");
         Advancement.Builder.create().parent(lv17).display(Items.MACE, (Text)Text.translatable("advancements.adventure.overoverkill.title"), (Text)Text.translatable("advancements.adventure.overoverkill.description"), null, AdvancementFrame.CHALLENGE, true, true, false).rewards(AdvancementRewards.Builder.experience(50)).criterion("overoverkill", PlayerHurtEntityCriterion.Conditions.create(DamagePredicate.Builder.create().dealt(NumberRange.DoubleRange.atLeast(100.0)).type(DamageSourcePredicate.Builder.create().tag(TagPredicate.expected(DamageTypeTags.MACE_SMASH)).directEntity(EntityPredicate.Builder.create().type(lv, EntityType.PLAYER).equipment(EntityEquipmentPredicate.Builder.create().mainhand(ItemPredicate.Builder.create().items(lv2, Items.MACE))))))).build(exporter, "adventure/overoverkill");
+        Advancement.Builder.create().parent(lv4).display(Blocks.CREAKING_HEART, (Text)Text.translatable("advancements.adventure.heart_transplanter.title"), (Text)Text.translatable("advancements.adventure.heart_transplanter.description"), null, AdvancementFrame.TASK, true, true, false).criteriaMerger(AdvancementRequirements.CriterionMerger.OR).criterion("place_creaking_heart_dormant", ItemCriterion.Conditions.createPlacedWithState(Blocks.CREAKING_HEART, Properties.CREAKING_HEART_STATE, CreakingHeartState.DORMANT)).criterion("place_creaking_heart_awake", ItemCriterion.Conditions.createPlacedWithState(Blocks.CREAKING_HEART, Properties.CREAKING_HEART_STATE, CreakingHeartState.AWAKE)).criterion("place_pale_oak_log", VanillaAdventureTabAdvancementGenerator.requirePlacedPaleOakLog(lv3, BlockTags.PALE_OAK_LOGS)).build(exporter, "adventure/heart_transplanter");
     }
 
     public static AdvancementEntry createKillMobAdvancements(AdvancementEntry parent, Consumer<AdvancementEntry> exporter, RegistryEntryLookup<EntityType<?>> entityTypeRegistry, List<EntityType<?>> entityTypes) {
@@ -178,6 +199,19 @@ implements AdvancementTabGenerator {
             BlockStatePropertyLootCondition.Builder lv2 = new BlockStatePropertyLootCondition.Builder(Blocks.COMPARATOR).properties(lv);
             LootCondition.Builder lv3 = LocationCheckLootCondition.builder(LocationPredicate.Builder.create().block(BlockPredicate.Builder.create().blocks(blockRegistry, block)), new BlockPos(facing.getVector()));
             return AllOfLootCondition.builder(lv2, lv3);
+        }).toArray(LootCondition.Builder[]::new);
+        return ItemCriterion.Conditions.createPlacedBlock(AnyOfLootCondition.builder(lvs));
+    }
+
+    private static AdvancementCriterion<ItemCriterion.Conditions> requirePlacedPaleOakLog(RegistryEntryLookup<Block> blockRegistry, TagKey<Block> paleOakLogBlocks) {
+        LootCondition.Builder[] lvs = (LootCondition.Builder[])Stream.of(Direction.values()).map(direction -> {
+            StatePredicate.Builder lv = StatePredicate.Builder.create().exactMatch(CreakingHeartBlock.AXIS, direction.getAxis());
+            BlockPredicate.Builder lv2 = BlockPredicate.Builder.create().tag(blockRegistry, paleOakLogBlocks).state(lv);
+            Vec3i lv3 = direction.getVector();
+            LootCondition.Builder lv4 = LocationCheckLootCondition.builder(LocationPredicate.Builder.create().block(lv2));
+            LootCondition.Builder lv5 = LocationCheckLootCondition.builder(LocationPredicate.Builder.create().block(BlockPredicate.Builder.create().blocks(blockRegistry, Blocks.CREAKING_HEART).state(lv)), new BlockPos(lv3));
+            LootCondition.Builder lv6 = LocationCheckLootCondition.builder(LocationPredicate.Builder.create().block(lv2), new BlockPos(lv3.multiply(2)));
+            return AllOfLootCondition.builder(lv4, lv5, lv6);
         }).toArray(LootCondition.Builder[]::new);
         return ItemCriterion.Conditions.createPlacedBlock(AnyOfLootCondition.builder(lvs));
     }
@@ -219,6 +253,32 @@ implements AdvancementTabGenerator {
             builder.criterion(lv2.getValue().toString(), TickCriterion.Conditions.createLocation(LocationPredicate.Builder.createBiome(lv.getOrThrow(lv2))));
         }
         return builder;
+    }
+
+    private static List<EntityType<?>> validateKillAllMobsTypeList(List<EntityType<?>> mobTypes, RegistryWrapper<EntityType<?>> entityTypeRegistry) {
+        Sets.SetView set4;
+        ArrayList<String> list2 = new ArrayList<String>();
+        Set<EntityType<?>> set = Set.copyOf(mobTypes);
+        Set set2 = set.stream().map(EntityType::getSpawnGroup).collect(Collectors.toSet());
+        Sets.SetView<SpawnGroup> set3 = Sets.symmetricDifference(EXCEPTIONS.keySet(), set2);
+        if (!set3.isEmpty()) {
+            list2.add("Found EntityType with MobCategory only in either expected exceptions or kill_all_mobs advancement: %s".formatted(set3.stream().map(Object::toString).sorted().collect(Collectors.joining(", "))));
+        }
+        if (!(set4 = Sets.intersection(EXCEPTIONS.values().stream().flatMap(Collection::stream).collect(Collectors.toSet()), set)).isEmpty()) {
+            list2.add("Found EntityType in both expected exceptions and kill_all_mobs advancement: %s".formatted(set4.stream().map(Object::toString).sorted().collect(Collectors.joining(", "))));
+        }
+        Map map = entityTypeRegistry.streamEntries().map(RegistryEntry.Reference::value).filter(Predicate.not(set::contains)).collect(Collectors.groupingBy(EntityType::getSpawnGroup, Collectors.toSet()));
+        EXCEPTIONS.forEach((group, types) -> {
+            Sets.SetView set2 = Sets.difference(map.getOrDefault(group, Set.of()), types);
+            if (!set2.isEmpty()) {
+                list2.add("Found (new?) EntityType with MobCategory %s which are in neither expected exceptions nor kill_all_mobs advancement: %s".formatted(group, set2.stream().map(Object::toString).sorted().collect(Collectors.joining(", "))));
+            }
+        });
+        if (!list2.isEmpty()) {
+            list2.forEach(LOGGER::error);
+            throw new IllegalStateException("Found inconsistencies with kill_all_mobs advancement");
+        }
+        return mobTypes;
     }
 }
 

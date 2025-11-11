@@ -5,6 +5,7 @@ package net.minecraft.block.entity;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
+import java.lang.runtime.SwitchBootstraps;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -16,11 +17,8 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.SignText;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
@@ -28,6 +26,8 @@ import net.minecraft.server.filter.FilteredMessage;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
@@ -99,21 +99,19 @@ extends BlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        RegistryOps<NbtElement> dynamicOps = registries.getOps(NbtOps.INSTANCE);
-        nbt.put("front_text", SignText.CODEC, dynamicOps, this.frontText);
-        nbt.put("back_text", SignText.CODEC, dynamicOps, this.backText);
-        nbt.putBoolean("is_waxed", this.waxed);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.put("front_text", SignText.CODEC, this.frontText);
+        view.put("back_text", SignText.CODEC, this.backText);
+        view.putBoolean("is_waxed", this.waxed);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        RegistryOps<NbtElement> dynamicOps = registries.getOps(NbtOps.INSTANCE);
-        this.frontText = nbt.get("front_text", SignText.CODEC, dynamicOps).map(this::parseLines).orElseGet(SignText::new);
-        this.backText = nbt.get("back_text", SignText.CODEC, dynamicOps).map(this::parseLines).orElseGet(SignText::new);
-        this.waxed = nbt.getBoolean("is_waxed", false);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.frontText = view.read("front_text", SignText.CODEC).map(this::parseLines).orElseGet(SignText::new);
+        this.backText = view.read("back_text", SignText.CODEC).map(this::parseLines).orElseGet(SignText::new);
+        this.waxed = view.getBoolean("is_waxed", false);
     }
 
     private SignText parseLines(SignText signText) {
@@ -188,40 +186,41 @@ extends BlockEntity {
         return this.isWaxed() && this.getText(front).hasRunCommandClickEvent(player);
     }
 
-    /*
-     * Enabled aggressive block sorting
-     * Enabled unnecessary exception pruning
-     * Enabled aggressive exception aggregation
-     */
-    public boolean runCommandClickEvent(PlayerEntity player, World world, BlockPos pos, boolean front) {
+    public boolean runCommandClickEvent(ServerWorld world, PlayerEntity player, BlockPos pos, boolean front) {
         boolean bl2 = false;
-        Text[] textArray = this.getText(front).getMessages(player.shouldFilterText());
-        int n = textArray.length;
-        int n2 = 0;
-        while (n2 < n) {
-            Text lv = textArray[n2];
+        block5: for (Text lv : this.getText(front).getMessages(player.shouldFilterText())) {
+            ClickEvent lv3;
             Style lv2 = lv.getStyle();
-            ClickEvent lv3 = lv2.getClickEvent();
-            if (lv3 instanceof ClickEvent.RunCommand) {
-                ClickEvent.RunCommand runCommand = (ClickEvent.RunCommand)lv3;
-                try {
-                    String string;
-                    String string2 = string = runCommand.command();
-                    player.getServer().getCommandManager().executeWithPrefix(SignBlockEntity.createCommandSource(player, world, pos), string2);
+            ClickEvent clickEvent = lv3 = lv2.getClickEvent();
+            int n = 0;
+            switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.RunCommand.class, ClickEvent.ShowDialog.class, ClickEvent.Custom.class}, (Object)clickEvent, n)) {
+                case 0: {
+                    ClickEvent.RunCommand lv4 = (ClickEvent.RunCommand)clickEvent;
+                    world.getServer().getCommandManager().executeWithPrefix(SignBlockEntity.createCommandSource(player, world, pos), lv4.command());
                     bl2 = true;
-                } catch (Throwable throwable) {
-                    throw new MatchException(throwable.toString(), throwable);
+                    continue block5;
+                }
+                case 1: {
+                    ClickEvent.ShowDialog lv5 = (ClickEvent.ShowDialog)clickEvent;
+                    player.openDialog(lv5.dialog());
+                    bl2 = true;
+                    continue block5;
+                }
+                case 2: {
+                    ClickEvent.Custom lv6 = (ClickEvent.Custom)clickEvent;
+                    world.getServer().handleCustomClickAction(lv6.id(), lv6.payload());
+                    bl2 = true;
+                    continue block5;
                 }
             }
-            ++n2;
         }
         return bl2;
     }
 
-    private static ServerCommandSource createCommandSource(@Nullable PlayerEntity player, World world, BlockPos pos) {
+    private static ServerCommandSource createCommandSource(@Nullable PlayerEntity player, ServerWorld world, BlockPos pos) {
         String string = player == null ? "Sign" : player.getName().getString();
         Text lv = player == null ? Text.literal("Sign") : player.getDisplayName();
-        return new ServerCommandSource(CommandOutput.DUMMY, Vec3d.ofCenter(pos), Vec2f.ZERO, (ServerWorld)world, 2, string, lv, world.getServer(), player);
+        return new ServerCommandSource(CommandOutput.DUMMY, Vec3d.ofCenter(pos), Vec2f.ZERO, world, 2, string, lv, world.getServer(), player);
     }
 
     public BlockEntityUpdateS2CPacket toUpdatePacket() {

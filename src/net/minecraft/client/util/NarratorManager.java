@@ -34,27 +34,37 @@ public class NarratorManager {
         this.client = client;
     }
 
-    public void narrateChatMessage(Text text) {
+    public void narrateChatMessage(Text message) {
         if (this.getNarratorMode().shouldNarrateChat()) {
-            String string = text.getString();
+            this.narrateText(message);
+        }
+    }
+
+    public void narrate(Text message) {
+        if (this.getNarratorMode().shouldNarrate()) {
+            this.narrateText(message);
+        }
+    }
+
+    public void narrateSystemMessage(Text message) {
+        if (this.getNarratorMode().shouldNarrateSystem()) {
+            this.narrateText(message);
+        }
+    }
+
+    private void narrateText(Text message) {
+        String string = message.getString();
+        if (!string.isEmpty()) {
             this.debugPrintMessage(string);
             this.say(string, false);
         }
     }
 
-    public void narrateSystemMessage(Text text) {
-        String string = text.getString();
-        if (this.getNarratorMode().shouldNarrateSystem() && !string.isEmpty()) {
-            this.debugPrintMessage(string);
-            this.say(string, false);
-        }
+    public void narrateSystemImmediately(Text text) {
+        this.narrateSystemImmediately(text.getString());
     }
 
-    public void narrate(Text text) {
-        this.narrate(text.getString());
-    }
-
-    public void narrate(String text) {
+    public void narrateSystemImmediately(String text) {
         if (this.getNarratorMode().shouldNarrateSystem() && !text.isEmpty()) {
             this.debugPrintMessage(text);
             if (this.narrator.active()) {
@@ -65,7 +75,7 @@ public class NarratorManager {
     }
 
     private void say(String text, boolean interrupt) {
-        this.narrator.say(text, interrupt, this.client.options.getSoundVolume(SoundCategory.VOICE) * this.client.options.getSoundVolume(SoundCategory.MASTER));
+        this.narrator.say(text, interrupt, this.client.options.getCategorySoundVolume(SoundCategory.VOICE) * this.client.options.getCategorySoundVolume(SoundCategory.MASTER));
     }
 
     private NarratorMode getNarratorMode() {

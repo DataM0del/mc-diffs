@@ -13,15 +13,14 @@ import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.BeaconBlockEntity;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.texture.Sprite;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
@@ -128,23 +127,20 @@ extends HandledScreen<BeaconScreenHandler> {
 
     @Override
     protected void drawForeground(DrawContext context, int mouseX, int mouseY) {
-        context.drawCenteredTextWithShadow(this.textRenderer, PRIMARY_POWER_TEXT, 62, 10, 0xE0E0E0);
-        context.drawCenteredTextWithShadow(this.textRenderer, SECONDARY_POWER_TEXT, 169, 10, 0xE0E0E0);
+        context.drawCenteredTextWithShadow(this.textRenderer, PRIMARY_POWER_TEXT, 62, 10, -2039584);
+        context.drawCenteredTextWithShadow(this.textRenderer, SECONDARY_POWER_TEXT, 169, 10, -2039584);
     }
 
     @Override
     protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int k = (this.width - this.backgroundWidth) / 2;
         int l = (this.height - this.backgroundHeight) / 2;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, 100.0f);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         context.drawItem(new ItemStack(Items.NETHERITE_INGOT), k + 20, l + 109);
         context.drawItem(new ItemStack(Items.EMERALD), k + 41, l + 109);
         context.drawItem(new ItemStack(Items.DIAMOND), k + 41 + 22, l + 109);
         context.drawItem(new ItemStack(Items.GOLD_INGOT), k + 42 + 44, l + 109);
         context.drawItem(new ItemStack(Items.IRON_INGOT), k + 42 + 66, l + 109);
-        context.getMatrices().pop();
     }
 
     @Override
@@ -200,7 +196,7 @@ extends HandledScreen<BeaconScreenHandler> {
         private final boolean primary;
         protected final int level;
         private RegistryEntry<StatusEffect> effect;
-        private Sprite sprite;
+        private Identifier sprite;
 
         public EffectButtonWidget(int x, int y, RegistryEntry<StatusEffect> effect, boolean primary, int level) {
             super(x, y);
@@ -211,7 +207,7 @@ extends HandledScreen<BeaconScreenHandler> {
 
         protected void init(RegistryEntry<StatusEffect> effect) {
             this.effect = effect;
-            this.sprite = MinecraftClient.getInstance().getStatusEffectSpriteManager().getSprite(effect);
+            this.sprite = InGameHud.getEffectTexture(effect);
             this.setTooltip(Tooltip.of(this.getEffectName(effect), null));
         }
 
@@ -234,7 +230,7 @@ extends HandledScreen<BeaconScreenHandler> {
 
         @Override
         protected void renderExtra(DrawContext context) {
-            context.drawSpriteStretched(RenderLayer::getGuiTextured, this.sprite, this.getX() + 2, this.getY() + 2, 18, 18);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.sprite, this.getX() + 2, this.getY() + 2, 18, 18);
         }
 
         @Override
@@ -285,7 +281,7 @@ extends HandledScreen<BeaconScreenHandler> {
 
         @Override
         protected void renderExtra(DrawContext context) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, this.texture, this.getX() + 2, this.getY() + 2, 18, 18);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture, this.getX() + 2, this.getY() + 2, 18, 18);
         }
     }
 
@@ -306,7 +302,7 @@ extends HandledScreen<BeaconScreenHandler> {
         @Override
         public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
             Identifier lv = !this.active ? BUTTON_DISABLED_TEXTURE : (this.disabled ? BUTTON_SELECTED_TEXTURE : (this.isSelected() ? BUTTON_HIGHLIGHTED_TEXTURE : BUTTON_TEXTURE));
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv, this.getX(), this.getY(), this.width, this.height);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, this.getX(), this.getY(), this.width, this.height);
             this.renderExtra(context);
         }
 

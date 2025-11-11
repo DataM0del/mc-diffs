@@ -31,13 +31,14 @@ import net.minecraft.entity.passive.MerchantEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -103,19 +104,19 @@ extends RaiderEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("AttackTick", this.attackTick);
-        nbt.putInt("StunTick", this.stunTick);
-        nbt.putInt("RoarTick", this.roarTick);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("AttackTick", this.attackTick);
+        view.putInt("StunTick", this.stunTick);
+        view.putInt("RoarTick", this.roarTick);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.attackTick = nbt.getInt("AttackTick", 0);
-        this.stunTick = nbt.getInt("StunTick", 0);
-        this.roarTick = nbt.getInt("RoarTick", 0);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.attackTick = view.getInt("AttackTick", 0);
+        this.stunTick = view.getInt("StunTick", 0);
+        this.roarTick = view.getInt("RoarTick", 0);
     }
 
     @Override
@@ -215,33 +216,27 @@ extends RaiderEntity {
     }
 
     private void roar() {
-        if (this.isAlive()) {
-            World world = this.getWorld();
-            if (world instanceof ServerWorld) {
-                ServerWorld lv = (ServerWorld)world;
-                Predicate<Entity> predicate = lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING) ? CAN_KNOCK_BACK_WITH_ROAR : CAN_KNOCK_BACK_WITH_ROAR_NO_MOB_GRIEFING;
-                List<Entity> list = this.getWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(4.0), predicate);
-                for (LivingEntity livingEntity : list) {
-                    if (!(livingEntity instanceof IllagerEntity)) {
-                        livingEntity.damage(lv, this.getDamageSources().mobAttack(this), 6.0f);
-                    }
-                    if (livingEntity instanceof PlayerEntity) continue;
-                    this.knockBack(livingEntity);
+        World world;
+        if (this.isAlive() && (world = this.getWorld()) instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            Predicate<Entity> predicate = lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING) ? CAN_KNOCK_BACK_WITH_ROAR : CAN_KNOCK_BACK_WITH_ROAR_NO_MOB_GRIEFING;
+            List<Entity> list = this.getWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(4.0), predicate);
+            for (LivingEntity livingEntity : list) {
+                if (!(livingEntity instanceof IllagerEntity)) {
+                    livingEntity.damage(lv, this.getDamageSources().mobAttack(this), 6.0f);
                 }
-                this.emitGameEvent(GameEvent.ENTITY_ACTION);
-            } else {
-                List<LivingEntity> list2 = this.getWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(4.0), CAN_KNOCK_BACK_WITH_ROAR_ON_CLIENT);
-                for (LivingEntity lv3 : list2) {
-                    this.knockBack(lv3);
-                }
-                Vec3d lv4 = this.getBoundingBox().getCenter();
-                for (int i = 0; i < 40; ++i) {
-                    double d = this.random.nextGaussian() * 0.2;
-                    double e = this.random.nextGaussian() * 0.2;
-                    double f = this.random.nextGaussian() * 0.2;
-                    this.getWorld().addParticleClient(ParticleTypes.POOF, lv4.x, lv4.y, lv4.z, d, e, f);
-                }
+                if (livingEntity instanceof PlayerEntity) continue;
+                this.knockBack(livingEntity);
             }
+            this.emitGameEvent(GameEvent.ENTITY_ACTION);
+            lv.sendEntityStatus(this, EntityStatuses.RAVAGER_ROAR);
+        }
+    }
+
+    private void roarKnockBackOnClient() {
+        List<LivingEntity> list = this.getWorld().getEntitiesByClass(LivingEntity.class, this.getBoundingBox().expand(4.0), CAN_KNOCK_BACK_WITH_ROAR_ON_CLIENT);
+        for (LivingEntity lv : list) {
+            this.knockBack(lv);
         }
     }
 
@@ -259,8 +254,21 @@ extends RaiderEntity {
             this.playSound(SoundEvents.ENTITY_RAVAGER_ATTACK, 1.0f, 1.0f);
         } else if (status == EntityStatuses.STUN_RAVAGER) {
             this.stunTick = 40;
+        } else if (status == EntityStatuses.RAVAGER_ROAR) {
+            this.addRoarParticlesOnClient();
+            this.roarKnockBackOnClient();
         }
         super.handleStatus(status);
+    }
+
+    private void addRoarParticlesOnClient() {
+        Vec3d lv = this.getBoundingBox().getCenter();
+        for (int i = 0; i < 40; ++i) {
+            double d = this.random.nextGaussian() * 0.2;
+            double e = this.random.nextGaussian() * 0.2;
+            double f = this.random.nextGaussian() * 0.2;
+            this.getWorld().addParticleClient(ParticleTypes.POOF, lv.x, lv.y, lv.z, d, e, f);
+        }
     }
 
     public int getAttackTick() {

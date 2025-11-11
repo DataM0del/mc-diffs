@@ -34,7 +34,7 @@ import net.minecraft.world.BlockRenderView;
 
 @Environment(value=EnvType.CLIENT)
 public class FluidRenderer {
-    private static final float field_32781 = 0.8888889f;
+    private static final float FLUID_HEIGHT = 0.8888889f;
     private final Sprite[] lavaSprites = new Sprite[2];
     private final Sprite[] waterSprites = new Sprite[2];
     private Sprite waterOverlaySprite;

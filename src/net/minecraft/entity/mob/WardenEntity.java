@@ -42,16 +42,12 @@ import net.minecraft.entity.mob.Angriness;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.WardenBrain;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.GameEventTags;
@@ -61,6 +57,8 @@ import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Unit;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -422,20 +420,18 @@ implements Vibrations {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("anger", WardenAngerManager.createCodec(this::isValidTarget), lv, this.angerManager);
-        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.vibrationListenerData);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("anger", WardenAngerManager.createCodec(this::isValidTarget), this.angerManager);
+        view.put("listener", Vibrations.ListenerData.CODEC, this.vibrationListenerData);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.angerManager = nbt.get("anger", WardenAngerManager.createCodec(this::isValidTarget), lv).orElseGet(() -> new WardenAngerManager(this::isValidTarget, Collections.emptyList()));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.angerManager = view.read("anger", WardenAngerManager.createCodec(this::isValidTarget)).orElseGet(() -> new WardenAngerManager(this::isValidTarget, Collections.emptyList()));
         this.updateAnger();
-        this.vibrationListenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
+        this.vibrationListenerData = view.read("listener", Vibrations.ListenerData.CODEC).orElseGet(Vibrations.ListenerData::new);
     }
 
     private void playListeningSound() {

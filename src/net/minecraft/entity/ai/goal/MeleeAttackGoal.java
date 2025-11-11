@@ -68,7 +68,7 @@ extends Goal {
         if (!this.pauseWhenMobIdle) {
             return !this.mob.getNavigation().isIdle();
         }
-        if (!this.mob.isInWalkTargetRange(lv.getBlockPos())) {
+        if (!this.mob.isInPositionTargetRange(lv.getBlockPos())) {
             return false;
         }
         return !(lv instanceof PlayerEntity) || !(lv2 = (PlayerEntity)lv).isSpectator() && !lv2.isCreative();

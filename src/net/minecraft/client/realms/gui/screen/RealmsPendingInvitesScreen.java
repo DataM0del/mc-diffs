@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
@@ -26,7 +27,6 @@ import net.minecraft.client.realms.gui.screen.RealmsAcceptRejectButton;
 import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.realms.gui.screen.RealmsScreen;
 import net.minecraft.client.realms.util.RealmsUtil;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
@@ -126,11 +126,11 @@ extends RealmsScreen {
         this.tooltip = null;
         super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, Colors.WHITE);
-        if (this.tooltip != null) {
-            context.drawTooltip(this.textRenderer, this.tooltip, mouseX, mouseY);
-        }
         if (this.pendingInvites.isDone() && this.pendingInvitationSelectionList.isEmpty()) {
             context.drawCenteredTextWithShadow(this.textRenderer, NO_PENDING_TEXT, this.width / 2, this.height / 2 - 20, Colors.WHITE);
+        }
+        if (this.tooltip != null) {
+            context.drawTooltip(this.textRenderer, this.tooltip, mouseX, mouseY);
         }
     }
 
@@ -192,8 +192,8 @@ extends RealmsScreen {
 
         private void renderPendingInvitationItem(DrawContext context, PendingInvite invite, int x, int y, int mouseX, int mouseY) {
             context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, invite.worldName, x + 38, y + 1, Colors.WHITE);
-            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, invite.worldOwnerName, x + 38, y + 12, 0x6C6C6C);
-            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, RealmsUtil.convertToAgePresentation(invite.date), x + 38, y + 24, 0x6C6C6C);
+            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, invite.worldOwnerName, x + 38, y + 12, RealmsScreen.GRAY);
+            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, RealmsUtil.convertToAgePresentation(invite.date), x + 38, y + 24, RealmsScreen.GRAY);
             RealmsAcceptRejectButton.render(context, this.buttons, RealmsPendingInvitesScreen.this.pendingInvitationSelectionList, x, y, mouseX, mouseY);
             RealmsUtil.drawPlayerHead(context, x, y, 32, invite.worldOwnerUuid);
         }
@@ -213,7 +213,7 @@ extends RealmsScreen {
 
             @Override
             protected void render(DrawContext context, int x, int y, boolean showTooltip) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, showTooltip ? ACCEPT_HIGHLIGHTED_ICON_TEXTURE : ACCEPT_ICON_TEXTURE, x, y, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, showTooltip ? ACCEPT_HIGHLIGHTED_ICON_TEXTURE : ACCEPT_ICON_TEXTURE, x, y, 18, 18);
                 if (showTooltip) {
                     RealmsPendingInvitesScreen.this.tooltip = ACCEPT_TEXT;
                 }
@@ -234,7 +234,7 @@ extends RealmsScreen {
 
             @Override
             protected void render(DrawContext context, int x, int y, boolean showTooltip) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, showTooltip ? REJECT_HIGHLIGHTED_ICON_TEXTURE : REJECT_ICON_TEXTURE, x, y, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, showTooltip ? REJECT_HIGHLIGHTED_ICON_TEXTURE : REJECT_ICON_TEXTURE, x, y, 18, 18);
                 if (showTooltip) {
                     RealmsPendingInvitesScreen.this.tooltip = REJECT_TEXT;
                 }

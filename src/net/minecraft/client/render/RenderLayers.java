@@ -15,6 +15,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LeavesBlock;
+import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
 import net.minecraft.fluid.Fluid;
@@ -27,10 +28,10 @@ import net.minecraft.util.Util;
 
 @Environment(value=EnvType.CLIENT)
 public class RenderLayers {
-    private static final Map<Block, RenderLayer> BLOCKS = Util.make(Maps.newHashMap(), map -> {
-        RenderLayer lv = RenderLayer.getTripwire();
+    private static final Map<Block, BlockRenderLayer> BLOCKS = Util.make(Maps.newHashMap(), map -> {
+        BlockRenderLayer lv = BlockRenderLayer.TRIPWIRE;
         map.put(Blocks.TRIPWIRE, lv);
-        RenderLayer lv2 = RenderLayer.getCutoutMipped();
+        BlockRenderLayer lv2 = BlockRenderLayer.CUTOUT_MIPPED;
         map.put(Blocks.GRASS_BLOCK, lv2);
         map.put(Blocks.IRON_BARS, lv2);
         map.put(Blocks.GLASS_PANE, lv2);
@@ -49,7 +50,7 @@ public class RenderLayers {
         map.put(Blocks.FLOWERING_AZALEA_LEAVES, lv2);
         map.put(Blocks.MANGROVE_ROOTS, lv2);
         map.put(Blocks.MANGROVE_LEAVES, lv2);
-        RenderLayer lv3 = RenderLayer.getCutout();
+        BlockRenderLayer lv3 = BlockRenderLayer.CUTOUT;
         map.put(Blocks.OAK_SAPLING, lv3);
         map.put(Blocks.SPRUCE_SAPLING, lv3);
         map.put(Blocks.BIRCH_SAPLING, lv3);
@@ -320,7 +321,7 @@ public class RenderLayers {
         map.put(Blocks.WAXED_OXIDIZED_COPPER_GRATE, lv3);
         map.put(Blocks.FIREFLY_BUSH, lv3);
         map.put(Blocks.CACTUS_FLOWER, lv3);
-        RenderLayer lv4 = RenderLayer.getTranslucent();
+        BlockRenderLayer lv4 = BlockRenderLayer.TRANSLUCENT;
         map.put(Blocks.ICE, lv4);
         map.put(Blocks.NETHER_PORTAL, lv4);
         map.put(Blocks.WHITE_STAINED_GLASS, lv4);
@@ -361,23 +362,22 @@ public class RenderLayers {
         map.put(Blocks.BUBBLE_COLUMN, lv4);
         map.put(Blocks.TINTED_GLASS, lv4);
     });
-    private static final Map<Fluid, RenderLayer> FLUIDS = Util.make(Maps.newHashMap(), map -> {
-        RenderLayer lv = RenderLayer.getTranslucent();
-        map.put(Fluids.FLOWING_WATER, lv);
-        map.put(Fluids.WATER, lv);
+    private static final Map<Fluid, BlockRenderLayer> FLUIDS = Util.make(Maps.newHashMap(), map -> {
+        map.put(Fluids.FLOWING_WATER, BlockRenderLayer.TRANSLUCENT);
+        map.put(Fluids.WATER, BlockRenderLayer.TRANSLUCENT);
     });
     private static boolean fancyGraphicsOrBetter;
 
-    public static RenderLayer getBlockLayer(BlockState state) {
+    public static BlockRenderLayer getBlockLayer(BlockState state) {
         Block lv = state.getBlock();
         if (lv instanceof LeavesBlock) {
-            return fancyGraphicsOrBetter ? RenderLayer.getCutoutMipped() : RenderLayer.getSolid();
+            return fancyGraphicsOrBetter ? BlockRenderLayer.CUTOUT_MIPPED : BlockRenderLayer.SOLID;
         }
-        RenderLayer lv2 = BLOCKS.get(lv);
+        BlockRenderLayer lv2 = BLOCKS.get(lv);
         if (lv2 != null) {
             return lv2;
         }
-        return RenderLayer.getSolid();
+        return BlockRenderLayer.SOLID;
     }
 
     public static RenderLayer getMovingBlockLayer(BlockState state) {
@@ -385,19 +385,23 @@ public class RenderLayers {
         if (lv instanceof LeavesBlock) {
             return fancyGraphicsOrBetter ? RenderLayer.getCutoutMipped() : RenderLayer.getSolid();
         }
-        RenderLayer lv2 = BLOCKS.get(lv);
+        BlockRenderLayer lv2 = BLOCKS.get(lv);
         if (lv2 != null) {
-            if (lv2 == RenderLayer.getTranslucent()) {
-                return RenderLayer.getTranslucentMovingBlock();
-            }
-            return lv2;
+            return switch (lv2) {
+                default -> throw new MatchException(null, null);
+                case BlockRenderLayer.SOLID -> RenderLayer.getSolid();
+                case BlockRenderLayer.CUTOUT_MIPPED -> RenderLayer.getCutoutMipped();
+                case BlockRenderLayer.CUTOUT -> RenderLayer.getCutout();
+                case BlockRenderLayer.TRANSLUCENT -> RenderLayer.getTranslucentMovingBlock();
+                case BlockRenderLayer.TRIPWIRE -> RenderLayer.getTripwire();
+            };
         }
         return RenderLayer.getSolid();
     }
 
     public static RenderLayer getEntityBlockLayer(BlockState state) {
-        RenderLayer lv = RenderLayers.getBlockLayer(state);
-        if (lv == RenderLayer.getTranslucent()) {
+        BlockRenderLayer lv = RenderLayers.getBlockLayer(state);
+        if (lv == BlockRenderLayer.TRANSLUCENT) {
             return TexturedRenderLayers.getItemEntityTranslucentCull();
         }
         return TexturedRenderLayers.getEntityCutout();
@@ -413,12 +417,12 @@ public class RenderLayers {
         return TexturedRenderLayers.getItemEntityTranslucentCull();
     }
 
-    public static RenderLayer getFluidLayer(FluidState state) {
-        RenderLayer lv = FLUIDS.get(state.getFluid());
+    public static BlockRenderLayer getFluidLayer(FluidState state) {
+        BlockRenderLayer lv = FLUIDS.get(state.getFluid());
         if (lv != null) {
             return lv;
         }
-        return RenderLayer.getSolid();
+        return BlockRenderLayer.SOLID;
     }
 
     public static void setFancyGraphicsOrBetter(boolean fancyGraphicsOrBetter) {

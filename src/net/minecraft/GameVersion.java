@@ -8,18 +8,30 @@ import net.minecraft.SaveVersion;
 import net.minecraft.resource.ResourceType;
 
 public interface GameVersion {
-    public SaveVersion getSaveVersion();
+    public SaveVersion dataVersion();
 
-    public String getId();
+    public String id();
 
-    public String getName();
+    public String name();
 
-    public int getProtocolVersion();
+    public int protocolVersion();
 
-    public int getResourceVersion(ResourceType var1);
+    public int packVersion(ResourceType var1);
 
-    public Date getBuildTime();
+    public Date buildTime();
 
-    public boolean isStable();
+    public boolean stable();
+
+    public record Impl(String id, String name, SaveVersion dataVersion, int protocolVersion, int resourcePackVersion, int datapackVersion, Date buildTime, boolean stable) implements GameVersion
+    {
+        @Override
+        public int packVersion(ResourceType type) {
+            return switch (type) {
+                default -> throw new MatchException(null, null);
+                case ResourceType.CLIENT_RESOURCES -> this.resourcePackVersion;
+                case ResourceType.SERVER_DATA -> this.datapackVersion;
+            };
+        }
+    }
 }
 

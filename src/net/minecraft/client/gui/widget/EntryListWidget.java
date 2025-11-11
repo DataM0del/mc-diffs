@@ -17,6 +17,7 @@ import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ParentElement;
@@ -27,7 +28,6 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.ContainerWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -187,13 +187,13 @@ extends ContainerWidget {
     protected void drawHeaderAndFooterSeparators(DrawContext context) {
         Identifier lv = this.client.world == null ? Screen.HEADER_SEPARATOR_TEXTURE : Screen.INWORLD_HEADER_SEPARATOR_TEXTURE;
         Identifier lv2 = this.client.world == null ? Screen.FOOTER_SEPARATOR_TEXTURE : Screen.INWORLD_FOOTER_SEPARATOR_TEXTURE;
-        context.drawTexture(RenderLayer::getGuiTextured, lv, this.getX(), this.getY() - 2, 0.0f, 0.0f, this.getWidth(), 2, 32, 2);
-        context.drawTexture(RenderLayer::getGuiTextured, lv2, this.getX(), this.getBottom(), 0.0f, 0.0f, this.getWidth(), 2, 32, 2);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, lv, this.getX(), this.getY() - 2, 0.0f, 0.0f, this.getWidth(), 2, 32, 2);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, lv2, this.getX(), this.getBottom(), 0.0f, 0.0f, this.getWidth(), 2, 32, 2);
     }
 
     protected void drawMenuListBackground(DrawContext context) {
         Identifier lv = this.client.world == null ? MENU_LIST_BACKGROUND_TEXTURE : INWORLD_MENU_LIST_BACKGROUND_TEXTURE;
-        context.drawTexture(RenderLayer::getGuiTextured, lv, this.getX(), this.getY(), this.getRight(), this.getBottom() + (int)this.getScrollY(), this.getWidth(), this.getHeight(), 32, 32);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, lv, this.getX(), this.getY(), this.getRight(), this.getBottom() + (int)this.getScrollY(), this.getWidth(), this.getHeight(), 32, 32);
     }
 
     protected void enableScissor(DrawContext context) {

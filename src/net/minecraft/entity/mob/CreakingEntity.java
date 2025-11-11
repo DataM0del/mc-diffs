@@ -39,7 +39,6 @@ import net.minecraft.entity.mob.CreakingBrain;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -47,6 +46,8 @@ import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -361,15 +362,15 @@ extends HostileEntity {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        nbt.get("home_pos", BlockPos.CODEC).ifPresent(this::initHomePos);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        view.read("home_pos", BlockPos.CODEC).ifPresent(this::initHomePos);
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putNullable("home_pos", BlockPos.CODEC, this.getHomePos());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putNullable("home_pos", BlockPos.CODEC, this.getHomePos());
     }
 
     public void setHomePos(BlockPos pos) {

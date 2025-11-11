@@ -28,6 +28,7 @@ import net.minecraft.loot.function.LootFunctionTypes;
 import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.loot.provider.number.LootNumberProvider;
 import net.minecraft.loot.provider.number.LootNumberProviderTypes;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
@@ -96,16 +97,16 @@ public class LootPool {
     public void validate(LootTableReporter reporter) {
         int i;
         for (i = 0; i < this.conditions.size(); ++i) {
-            this.conditions.get(i).validate(reporter.makeChild(".condition[" + i + "]"));
+            this.conditions.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("conditions", i)));
         }
         for (i = 0; i < this.functions.size(); ++i) {
-            this.functions.get(i).validate(reporter.makeChild(".functions[" + i + "]"));
+            this.functions.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("functions", i)));
         }
         for (i = 0; i < this.entries.size(); ++i) {
-            this.entries.get(i).validate(reporter.makeChild(".entries[" + i + "]"));
+            this.entries.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("entries", i)));
         }
-        this.rolls.validate(reporter.makeChild(".rolls"));
-        this.bonusRolls.validate(reporter.makeChild(".bonusRolls"));
+        this.rolls.validate(reporter.makeChild(new ErrorReporter.MapElementContext("rolls")));
+        this.bonusRolls.validate(reporter.makeChild(new ErrorReporter.MapElementContext("bonus_rolls")));
     }
 
     public static Builder builder() {

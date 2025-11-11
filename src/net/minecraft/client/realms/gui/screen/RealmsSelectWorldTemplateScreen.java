@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
@@ -38,7 +39,6 @@ import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.gui.screen.RealmsScreen;
 import net.minecraft.client.realms.util.RealmsTextureManager;
 import net.minecraft.client.realms.util.TextRenderingUtils;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
@@ -224,10 +224,12 @@ extends RealmsScreen {
             int m = lv.segments.stream().mapToInt(segment -> this.textRenderer.getWidth(segment.renderedText())).sum();
             int n = this.width / 2 - m / 2;
             for (TextRenderingUtils.LineSegment lv2 : lv.segments) {
-                int o = lv2.isLink() ? 0x3366BB : Colors.WHITE;
-                int p = context.drawTextWithShadow(this.textRenderer, lv2.renderedText(), n, l, o);
+                int o = lv2.isLink() ? RealmsScreen.BLUE : Colors.WHITE;
+                String string = lv2.renderedText();
+                context.drawTextWithShadow(this.textRenderer, string, n, l, o);
+                int p = n + this.textRenderer.getWidth(string);
                 if (lv2.isLink() && x > n && x < p && y > l - 3 && y < l + 8) {
-                    this.setTooltip(Text.literal(lv2.getLinkUrl()));
+                    context.drawTooltip(Text.literal(lv2.getLinkUrl()), x, y);
                     this.currentLink = lv2.getLinkUrl();
                 }
                 n = p;
@@ -330,8 +332,8 @@ extends RealmsScreen {
 
         @Override
         public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            context.drawTexture(RenderLayer::getGuiTextured, RealmsTextureManager.getTextureId(this.mTemplate.id, this.mTemplate.image), x + 1, y + 1 + 1, 0.0f, 0.0f, 38, 38, 38, 38);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_FRAME_TEXTURE, x, y + 1, 40, 40);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, RealmsTextureManager.getTextureId(this.mTemplate.id, this.mTemplate.image), x + 1, y + 1 + 1, 0.0f, 0.0f, 38, 38, 38, 38);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SLOT_FRAME_TEXTURE, x, y + 1, 40, 40);
             int p = 5;
             int q = RealmsSelectWorldTemplateScreen.this.textRenderer.getWidth(this.mTemplate.version);
             if (this.infoButton != null) {
@@ -345,10 +347,10 @@ extends RealmsScreen {
             int r = x + 45 + 20;
             int s = y + 5;
             context.drawTextWithShadow(RealmsSelectWorldTemplateScreen.this.textRenderer, this.mTemplate.name, r, s, Colors.WHITE);
-            context.drawTextWithShadow(RealmsSelectWorldTemplateScreen.this.textRenderer, this.mTemplate.version, x + entryWidth - q - 5, s, 0x6C6C6C);
+            context.drawTextWithShadow(RealmsSelectWorldTemplateScreen.this.textRenderer, this.mTemplate.version, x + entryWidth - q - 5, s, RealmsScreen.GRAY);
             context.drawTextWithShadow(RealmsSelectWorldTemplateScreen.this.textRenderer, this.mTemplate.author, r, s + ((RealmsSelectWorldTemplateScreen)RealmsSelectWorldTemplateScreen.this).textRenderer.fontHeight + 5, Colors.LIGHT_GRAY);
             if (!this.mTemplate.recommendedPlayers.isBlank()) {
-                context.drawTextWithShadow(RealmsSelectWorldTemplateScreen.this.textRenderer, this.mTemplate.recommendedPlayers, r, y + entryHeight - ((RealmsSelectWorldTemplateScreen)RealmsSelectWorldTemplateScreen.this).textRenderer.fontHeight / 2 - 5, 0x4C4C4C);
+                context.drawTextWithShadow(RealmsSelectWorldTemplateScreen.this.textRenderer, this.mTemplate.recommendedPlayers, r, y + entryHeight - ((RealmsSelectWorldTemplateScreen)RealmsSelectWorldTemplateScreen.this).textRenderer.fontHeight / 2 - 5, RealmsScreen.DARK_GRAY);
             }
         }
 

@@ -7,6 +7,8 @@ public enum CameraSubmersionType {
     LAVA,
     WATER,
     POWDER_SNOW,
+    DIMENSION_OR_BOSS,
+    ATMOSPHERIC,
     NONE;
 
 }

@@ -81,11 +81,6 @@ implements DataProvider {
         });
     }
 
-    protected ProvidedTagBuilder<T> getOrCreateTagBuilder(TagKey<T> tag) {
-        TagBuilder lv = this.getTagBuilder(tag);
-        return new ProvidedTagBuilder(lv);
-    }
-
     protected TagBuilder getTagBuilder(TagKey<T> tag) {
         return this.tagBuilders.computeIfAbsent(tag.id(), id -> TagBuilder.create());
     }
@@ -111,49 +106,6 @@ implements DataProvider {
 
         default public boolean contains(TagKey<T> tag) {
             return ((Optional)this.apply(tag)).isPresent();
-        }
-    }
-
-    protected static class ProvidedTagBuilder<T> {
-        private final TagBuilder builder;
-
-        protected ProvidedTagBuilder(TagBuilder builder) {
-            this.builder = builder;
-        }
-
-        public final ProvidedTagBuilder<T> add(RegistryKey<T> key) {
-            this.builder.add(key.getValue());
-            return this;
-        }
-
-        @SafeVarargs
-        public final ProvidedTagBuilder<T> add(RegistryKey<T> ... keys) {
-            for (RegistryKey<T> lv : keys) {
-                this.builder.add(lv.getValue());
-            }
-            return this;
-        }
-
-        public final ProvidedTagBuilder<T> add(List<RegistryKey<T>> keys) {
-            for (RegistryKey<T> lv : keys) {
-                this.builder.add(lv.getValue());
-            }
-            return this;
-        }
-
-        public ProvidedTagBuilder<T> addOptional(Identifier id) {
-            this.builder.addOptional(id);
-            return this;
-        }
-
-        public ProvidedTagBuilder<T> addTag(TagKey<T> identifiedTag) {
-            this.builder.addTag(identifiedTag.id());
-            return this;
-        }
-
-        public ProvidedTagBuilder<T> addOptionalTag(Identifier id) {
-            this.builder.addOptionalTag(id);
-            return this;
         }
     }
 }

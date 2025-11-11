@@ -13,12 +13,13 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.SquidEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.ServerWorldAccess;
@@ -72,15 +73,15 @@ extends SquidEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("DarkTicksRemaining", this.getDarkTicksRemaining());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("DarkTicksRemaining", this.getDarkTicksRemaining());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setDarkTicksRemaining(nbt.getInt("DarkTicksRemaining", 0));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setDarkTicksRemaining(view.getInt("DarkTicksRemaining", 0));
     }
 
     @Override

@@ -3,7 +3,10 @@
  */
 package net.minecraft.entity.conversion;
 
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ai.brain.Brain;
@@ -78,6 +81,7 @@ public enum EntityConversionType {
         }
     };
 
+    private static final Set<ComponentType<?>> CUSTOM_COMPONENTS;
     private final boolean discardOldEntity;
 
     EntityConversionType(boolean discardOldEntity) {
@@ -91,7 +95,7 @@ public enum EntityConversionType {
     abstract void setUpNewEntity(MobEntity var1, MobEntity var2, EntityConversionContext var3);
 
     void copyData(MobEntity oldEntity, MobEntity newEntity, EntityConversionContext context) {
-        ZombieEntity lv7;
+        ZombieEntity lv8;
         newEntity.setAbsorptionAmount(oldEntity.getAbsorptionAmount());
         for (StatusEffectInstance lv : oldEntity.getStatusEffects()) {
             newEntity.addStatusEffect(new StatusEffectInstance(lv));
@@ -121,27 +125,38 @@ public enum EntityConversionType {
         if (oldEntity.isPersistent()) {
             newEntity.setPersistent();
         }
-        if (oldEntity.hasCustomName()) {
-            newEntity.setCustomName(oldEntity.getCustomName());
-            newEntity.setCustomNameVisible(oldEntity.isCustomNameVisible());
-        }
+        newEntity.setCustomNameVisible(oldEntity.isCustomNameVisible());
         newEntity.setOnFire(oldEntity.isOnFire());
         newEntity.setInvulnerable(oldEntity.isInvulnerable());
         newEntity.setNoGravity(oldEntity.hasNoGravity());
         newEntity.setPortalCooldown(oldEntity.getPortalCooldown());
         newEntity.setSilent(oldEntity.isSilent());
         oldEntity.getCommandTags().forEach(newEntity::addCommandTag);
+        for (ComponentType<?> lv6 : CUSTOM_COMPONENTS) {
+            EntityConversionType.copyComponent(oldEntity, newEntity, lv6);
+        }
         if (context.team() != null) {
-            Scoreboard lv6 = newEntity.getWorld().getScoreboard();
-            lv6.addScoreHolderToTeam(newEntity.getUuidAsString(), context.team());
+            Scoreboard lv7 = newEntity.getWorld().getScoreboard();
+            lv7.addScoreHolderToTeam(newEntity.getUuidAsString(), context.team());
             if (oldEntity.getScoreboardTeam() != null && oldEntity.getScoreboardTeam() == context.team()) {
-                lv6.removeScoreHolderFromTeam(oldEntity.getUuidAsString(), oldEntity.getScoreboardTeam());
+                lv7.removeScoreHolderFromTeam(oldEntity.getUuidAsString(), oldEntity.getScoreboardTeam());
             }
         }
-        if (oldEntity instanceof ZombieEntity && (lv7 = (ZombieEntity)oldEntity).canBreakDoors() && newEntity instanceof ZombieEntity) {
-            ZombieEntity lv8 = (ZombieEntity)newEntity;
-            lv8.setCanBreakDoors(true);
+        if (oldEntity instanceof ZombieEntity && (lv8 = (ZombieEntity)oldEntity).canBreakDoors() && newEntity instanceof ZombieEntity) {
+            ZombieEntity lv9 = (ZombieEntity)newEntity;
+            lv9.setCanBreakDoors(true);
         }
+    }
+
+    private static <T> void copyComponent(MobEntity oldEntity, MobEntity newEntity, ComponentType<T> type) {
+        T object = oldEntity.get(type);
+        if (object != null) {
+            newEntity.setComponent(type, object);
+        }
+    }
+
+    static {
+        CUSTOM_COMPONENTS = Set.of(DataComponentTypes.CUSTOM_NAME, DataComponentTypes.CUSTOM_DATA);
     }
 }
 

@@ -32,7 +32,7 @@ public class RepeatedNarrator {
             return parameters;
         });
         if (lv.rateLimiter.tryAcquire(1)) {
-            narratorManager.narrate(text);
+            narratorManager.narrateSystemImmediately(text);
         }
     }
 

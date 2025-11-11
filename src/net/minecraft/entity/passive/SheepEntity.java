@@ -3,7 +3,6 @@
  */
 package net.minecraft.entity.passive;
 
-import java.util.Map;
 import net.minecraft.block.BlockState;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.ComponentsAccess;
@@ -12,6 +11,7 @@ import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.Shearable;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.ai.goal.AnimalMateGoal;
@@ -36,19 +36,18 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTables;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Hand;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
@@ -62,24 +61,10 @@ extends AnimalEntity
 implements Shearable {
     private static final int MAX_GRASS_TIMER = 40;
     private static final TrackedData<Byte> COLOR = DataTracker.registerData(SheepEntity.class, TrackedDataHandlerRegistry.BYTE);
-    private static final Map<DyeColor, Integer> COLORS = Util.mapEnum(DyeColor.class, SheepEntity::getDyedColor);
     private static final DyeColor DEFAULT_COLOR = DyeColor.WHITE;
     private static final boolean DEFAULT_SHEARED = false;
     private int eatGrassTimer;
     private EatGrassGoal eatGrassGoal;
-
-    private static int getDyedColor(DyeColor color) {
-        if (color == DyeColor.WHITE) {
-            return -1644826;
-        }
-        int i = color.getEntityColor();
-        float f = 0.75f;
-        return ColorHelper.getArgb(255, MathHelper.floor((float)ColorHelper.getRed(i) * 0.75f), MathHelper.floor((float)ColorHelper.getGreen(i) * 0.75f), MathHelper.floor((float)ColorHelper.getBlue(i) * 0.75f));
-    }
-
-    public static int getRgbColor(DyeColor dyeColor) {
-        return COLORS.get(dyeColor);
-    }
 
     public SheepEntity(EntityType<? extends SheepEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
@@ -171,7 +156,7 @@ implements Shearable {
                 if (this.isShearable()) {
                     this.sheared(lv2, SoundCategory.PLAYERS, lv);
                     this.emitGameEvent(GameEvent.SHEAR, player);
-                    lv.damage(1, player, SheepEntity.getSlotForHand(hand));
+                    lv.damage(1, (LivingEntity)player, SheepEntity.getSlotForHand(hand));
                     return ActionResult.SUCCESS_SERVER;
                 }
             }
@@ -199,17 +184,17 @@ implements Shearable {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("Sheared", this.isSheared());
-        nbt.put("Color", DyeColor.INDEX_CODEC, this.getColor());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("Sheared", this.isSheared());
+        view.put("Color", DyeColor.INDEX_CODEC, this.getColor());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setSheared(nbt.getBoolean("Sheared", false));
-        this.setColor(nbt.get("Color", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLOR));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setSheared(view.getBoolean("Sheared", false));
+        this.setColor(view.read("Color", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLOR));
     }
 
     @Override

@@ -33,6 +33,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.FatalErrorScreen;
@@ -48,7 +49,6 @@ import net.minecraft.client.gui.screen.world.SymlinkWarningScreen;
 import net.minecraft.client.gui.screen.world.WorldIcon;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.input.KeyCodes;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.texture.NativeImage;
@@ -361,7 +361,7 @@ extends AlwaysSelectedEntryListWidget<Entry> {
             context.drawTextWithShadow(this.client.textRenderer, (String)string, x + 32 + 3, y + 1, Colors.WHITE);
             context.drawTextWithShadow(this.client.textRenderer, (String)string2, x + 32 + 3, y + this.client.textRenderer.fontHeight + 3, Colors.GRAY);
             context.drawTextWithShadow(this.client.textRenderer, lv, x + 32 + 3, y + this.client.textRenderer.fontHeight + this.client.textRenderer.fontHeight + 3, Colors.GRAY);
-            context.drawTexture(RenderLayer::getGuiTextured, this.icon.getTextureId(), x, y, 0.0f, 0.0f, 32, 32, 32, 32);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, this.icon.getTextureId(), x, y, 0.0f, 0.0f, 32, 32, 32, 32);
             if (this.client.options.getTouchscreen().getValue().booleanValue() || hovered) {
                 Identifier lv5;
                 context.fill(x, y, x + 32, y + 32, -1601138544);
@@ -372,40 +372,40 @@ extends AlwaysSelectedEntryListWidget<Entry> {
                 Identifier lv4 = bl2 ? ERROR_HIGHLIGHTED_TEXTURE : ERROR_TEXTURE;
                 Identifier identifier = lv5 = bl2 ? MARKED_JOIN_HIGHLIGHTED_TEXTURE : MARKED_JOIN_TEXTURE;
                 if (this.level instanceof LevelSummary.SymlinkLevelSummary || this.level instanceof LevelSummary.RecoveryWarning) {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv4, x, y, 32, 32);
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv5, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv4, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv5, x, y, 32, 32);
                     return;
                 }
                 if (this.level.isLocked()) {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv4, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv4, x, y, 32, 32);
                     if (bl2) {
-                        this.screen.setTooltip(this.client.textRenderer.wrapLines(LOCKED_TEXT, 175));
+                        context.drawTooltip(this.client.textRenderer.wrapLines(LOCKED_TEXT, 175), mouseX, mouseY);
                     }
                 } else if (this.level.requiresConversion()) {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv4, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv4, x, y, 32, 32);
                     if (bl2) {
-                        this.screen.setTooltip(this.client.textRenderer.wrapLines(CONVERSION_TOOLTIP, 175));
+                        context.drawTooltip(this.client.textRenderer.wrapLines(CONVERSION_TOOLTIP, 175), mouseX, mouseY);
                     }
                 } else if (!this.level.isVersionAvailable()) {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv4, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv4, x, y, 32, 32);
                     if (bl2) {
-                        this.screen.setTooltip(this.client.textRenderer.wrapLines(INCOMPATIBLE_TOOLTIP, 175));
+                        context.drawTooltip(this.client.textRenderer.wrapLines(INCOMPATIBLE_TOOLTIP, 175), mouseX, mouseY);
                     }
                 } else if (this.level.shouldPromptBackup()) {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv5, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv5, x, y, 32, 32);
                     if (this.level.wouldBeDowngraded()) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, lv4, x, y, 32, 32);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv4, x, y, 32, 32);
                         if (bl2) {
-                            this.screen.setTooltip(ImmutableList.of(FROM_NEWER_VERSION_FIRST_LINE.asOrderedText(), FROM_NEWER_VERSION_SECOND_LINE.asOrderedText()));
+                            context.drawTooltip(ImmutableList.of(FROM_NEWER_VERSION_FIRST_LINE.asOrderedText(), FROM_NEWER_VERSION_SECOND_LINE.asOrderedText()), mouseX, mouseY);
                         }
-                    } else if (!SharedConstants.getGameVersion().isStable()) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, lv3, x, y, 32, 32);
+                    } else if (!SharedConstants.getGameVersion().stable()) {
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv3, x, y, 32, 32);
                         if (bl2) {
-                            this.screen.setTooltip(ImmutableList.of(SNAPSHOT_FIRST_LINE.asOrderedText(), SNAPSHOT_SECOND_LINE.asOrderedText()));
+                            context.drawTooltip(ImmutableList.of(SNAPSHOT_FIRST_LINE.asOrderedText(), SNAPSHOT_SECOND_LINE.asOrderedText()), mouseX, mouseY);
                         }
                     }
                 } else {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, lv2, x, y, 32, 32);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv2, x, y, 32, 32);
                 }
             }
         }

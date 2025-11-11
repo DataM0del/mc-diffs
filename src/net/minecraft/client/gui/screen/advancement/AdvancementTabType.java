@@ -9,8 +9,8 @@ package net.minecraft.client.gui.screen.advancement;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 
@@ -43,7 +43,7 @@ enum AdvancementTabType {
         Textures lv;
         Textures textures = lv = selected ? this.selectedTextures : this.unselectedTextures;
         Identifier lv2 = index == 0 ? lv.first() : (index == this.tabCount - 1 ? lv.last() : lv.middle());
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv2, x + this.getTabX(index), y + this.getTabY(index), this.width, this.height);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv2, x + this.getTabX(index), y + this.getTabY(index), this.width, this.height);
     }
 
     public void drawIcon(DrawContext context, int x, int y, int index, ItemStack stack) {

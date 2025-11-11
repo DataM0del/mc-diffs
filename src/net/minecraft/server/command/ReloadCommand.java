@@ -41,7 +41,7 @@ public class ReloadCommand {
     }
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("reload").requires(source -> source.hasPermissionLevel(2))).executes(context -> {
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("reload").requires(CommandManager.requirePermissionLevel(2))).executes(context -> {
             ServerCommandSource lv = (ServerCommandSource)context.getSource();
             MinecraftServer minecraftServer = lv.getServer();
             ResourcePackManager lv2 = minecraftServer.getDataPackManager();

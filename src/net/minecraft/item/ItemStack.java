@@ -35,6 +35,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.MergedComponentMap;
 import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.component.type.AttributeModifiersComponent;
+import net.minecraft.component.type.BlockPredicatesComponent;
 import net.minecraft.component.type.ConsumableComponent;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.component.type.DamageResistantComponent;
@@ -55,12 +56,10 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.decoration.ItemFrameEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.StackReference;
-import net.minecraft.item.BlockPredicatesChecker;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemUsageContext;
@@ -69,14 +68,11 @@ import net.minecraft.item.consume.UseAction;
 import net.minecraft.item.tooltip.TooltipAppender;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.TagKey;
@@ -103,6 +99,7 @@ import net.minecraft.util.dynamic.NullOps;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
+import org.apache.commons.lang3.function.TriConsumer;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -311,10 +308,6 @@ implements ComponentHolder {
         return DataResult.success(Unit.INSTANCE);
     }
 
-    public static Optional<ItemStack> fromNbt(RegistryWrapper.WrapperLookup registries, NbtElement nbt) {
-        return CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt).resultOrPartial(error -> LOGGER.error("Tried to load invalid item: '{}'", error));
-    }
-
     public boolean isEmpty() {
         return this == EMPTY || this.item == Items.AIR || this.count <= 0;
     }
@@ -421,20 +414,6 @@ implements ComponentHolder {
         return lv3;
     }
 
-    public NbtElement toNbt(RegistryWrapper.WrapperLookup registries, NbtElement prefix) {
-        if (this.isEmpty()) {
-            throw new IllegalStateException("Cannot encode empty ItemStack");
-        }
-        return CODEC.encode(this, registries.getOps(NbtOps.INSTANCE), prefix).getOrThrow();
-    }
-
-    public NbtElement toNbt(RegistryWrapper.WrapperLookup registries) {
-        if (this.isEmpty()) {
-            throw new IllegalStateException("Cannot encode empty ItemStack");
-        }
-        return CODEC.encodeStart(registries.getOps(NbtOps.INSTANCE), this).getOrThrow();
-    }
-
     public int getMaxCount() {
         return this.getOrDefault(DataComponentTypes.MAX_STACK_SIZE, 1);
     }
@@ -506,13 +485,17 @@ implements ComponentHolder {
     public void damage(int amount, PlayerEntity player) {
         if (player instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)player;
-            int j = this.calculateDamage(amount, lv.getServerWorld(), lv);
+            int j = this.calculateDamage(amount, lv.getWorld(), lv);
             if (j == 0) {
                 return;
             }
             int k = Math.min(this.getDamage() + j, this.getMaxDamage() - 1);
             this.onDurabilityChange(k, lv, item -> {});
         }
+    }
+
+    public void damage(int amount, LivingEntity entity, Hand hand) {
+        this.damage(amount, entity, LivingEntity.getSlotForHand(hand));
     }
 
     public void damage(int amount, LivingEntity entity, EquipmentSlot slot) {
@@ -832,8 +815,8 @@ implements ComponentHolder {
 
     public void appendTooltip(Item.TooltipContext context, TooltipDisplayComponent displayComponent, @Nullable PlayerEntity player, TooltipType type, Consumer<Text> textConsumer) {
         boolean bl;
-        BlockPredicatesChecker lv3;
-        BlockPredicatesChecker lv2;
+        BlockPredicatesComponent lv3;
+        BlockPredicatesComponent lv2;
         this.getItem().appendTooltip(this, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.TROPICAL_FISH_PATTERN, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.INSTRUMENT, context, displayComponent, textConsumer, type);
@@ -867,12 +850,12 @@ implements ComponentHolder {
         }
         if ((lv2 = this.get(DataComponentTypes.CAN_BREAK)) != null && displayComponent.shouldDisplay(DataComponentTypes.CAN_BREAK)) {
             textConsumer.accept(ScreenTexts.EMPTY);
-            textConsumer.accept(BlockPredicatesChecker.CAN_BREAK_TEXT);
+            textConsumer.accept(BlockPredicatesComponent.CAN_BREAK_TEXT);
             lv2.addTooltips(textConsumer);
         }
         if ((lv3 = this.get(DataComponentTypes.CAN_PLACE_ON)) != null && displayComponent.shouldDisplay(DataComponentTypes.CAN_PLACE_ON)) {
             textConsumer.accept(ScreenTexts.EMPTY);
-            textConsumer.accept(BlockPredicatesChecker.CAN_PLACE_TEXT);
+            textConsumer.accept(BlockPredicatesComponent.CAN_PLACE_TEXT);
             lv3.addTooltips(textConsumer);
         }
         if (type.isAdvanced()) {
@@ -899,36 +882,17 @@ implements ComponentHolder {
         }
         for (AttributeModifierSlot lv : AttributeModifierSlot.values()) {
             MutableBoolean mutableBoolean = new MutableBoolean(true);
-            this.applyAttributeModifier(lv, (attribute, modifier) -> {
+            this.applyAttributeModifier(lv, (attribute, modifier, display) -> {
+                if (display == AttributeModifiersComponent.Display.getHidden()) {
+                    return;
+                }
                 if (mutableBoolean.isTrue()) {
                     textConsumer.accept(ScreenTexts.EMPTY);
                     textConsumer.accept(Text.translatable("item.modifiers." + lv.asString()).formatted(Formatting.GRAY));
                     mutableBoolean.setFalse();
                 }
-                this.appendAttributeModifierTooltip(textConsumer, player, (RegistryEntry<EntityAttribute>)attribute, (EntityAttributeModifier)modifier);
+                display.addTooltip(textConsumer, player, (RegistryEntry<EntityAttribute>)attribute, (EntityAttributeModifier)modifier);
             });
-        }
-    }
-
-    private void appendAttributeModifierTooltip(Consumer<Text> textConsumer, @Nullable PlayerEntity player, RegistryEntry<EntityAttribute> attribute, EntityAttributeModifier modifier) {
-        double d = modifier.value();
-        boolean bl = false;
-        if (player != null) {
-            if (modifier.idMatches(Item.BASE_ATTACK_DAMAGE_MODIFIER_ID)) {
-                d += player.getAttributeBaseValue(EntityAttributes.ATTACK_DAMAGE);
-                bl = true;
-            } else if (modifier.idMatches(Item.BASE_ATTACK_SPEED_MODIFIER_ID)) {
-                d += player.getAttributeBaseValue(EntityAttributes.ATTACK_SPEED);
-                bl = true;
-            }
-        }
-        double e = modifier.operation() == EntityAttributeModifier.Operation.ADD_MULTIPLIED_BASE || modifier.operation() == EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL ? d * 100.0 : (attribute.matches(EntityAttributes.KNOCKBACK_RESISTANCE) ? d * 10.0 : d);
-        if (bl) {
-            textConsumer.accept(ScreenTexts.space().append(Text.translatable("attribute.modifier.equals." + modifier.operation().getId(), AttributeModifiersComponent.DECIMAL_FORMAT.format(e), Text.translatable(attribute.value().getTranslationKey()))).formatted(Formatting.DARK_GREEN));
-        } else if (d > 0.0) {
-            textConsumer.accept(Text.translatable("attribute.modifier.plus." + modifier.operation().getId(), AttributeModifiersComponent.DECIMAL_FORMAT.format(e), Text.translatable(attribute.value().getTranslationKey())).formatted(attribute.value().getFormatting(true)));
-        } else if (d < 0.0) {
-            textConsumer.accept(Text.translatable("attribute.modifier.take." + modifier.operation().getId(), AttributeModifiersComponent.DECIMAL_FORMAT.format(-e), Text.translatable(attribute.value().getTranslationKey())).formatted(attribute.value().getFormatting(false)));
         }
     }
 
@@ -992,10 +956,10 @@ implements ComponentHolder {
         return !this.isEmpty() ? this.holder : null;
     }
 
-    public void applyAttributeModifier(AttributeModifierSlot slot, BiConsumer<RegistryEntry<EntityAttribute>, EntityAttributeModifier> attributeModifierConsumer) {
+    public void applyAttributeModifier(AttributeModifierSlot slot, TriConsumer<RegistryEntry<EntityAttribute>, EntityAttributeModifier, AttributeModifiersComponent.Display> attributeModifierConsumer) {
         AttributeModifiersComponent lv = this.getOrDefault(DataComponentTypes.ATTRIBUTE_MODIFIERS, AttributeModifiersComponent.DEFAULT);
         lv.applyModifiers(slot, attributeModifierConsumer);
-        EnchantmentHelper.applyAttributeModifiers(this, slot, attributeModifierConsumer);
+        EnchantmentHelper.applyAttributeModifiers(this, slot, (attribute, modifier) -> attributeModifierConsumer.accept((RegistryEntry<EntityAttribute>)attribute, (EntityAttributeModifier)modifier, AttributeModifiersComponent.Display.getDefault()));
     }
 
     public void applyAttributeModifiers(EquipmentSlot slot, BiConsumer<RegistryEntry<EntityAttribute>, EntityAttributeModifier> attributeModifierConsumer) {
@@ -1017,12 +981,12 @@ implements ComponentHolder {
     }
 
     public boolean canPlaceOn(CachedBlockPosition pos) {
-        BlockPredicatesChecker lv = this.get(DataComponentTypes.CAN_PLACE_ON);
+        BlockPredicatesComponent lv = this.get(DataComponentTypes.CAN_PLACE_ON);
         return lv != null && lv.check(pos);
     }
 
     public boolean canBreak(CachedBlockPosition pos) {
-        BlockPredicatesChecker lv = this.get(DataComponentTypes.CAN_BREAK);
+        BlockPredicatesComponent lv = this.get(DataComponentTypes.CAN_BREAK);
         return lv != null && lv.check(pos);
     }
 

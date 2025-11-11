@@ -292,7 +292,7 @@ public class TestContext {
     }
 
     public PlayerEntity createMockPlayer(final GameMode gameMode) {
-        return new PlayerEntity(this, this.getWorld(), BlockPos.ORIGIN, 0.0f, new GameProfile(UUID.randomUUID(), "test-mock-player")){
+        return new PlayerEntity(this, this.getWorld(), new GameProfile(UUID.randomUUID(), "test-mock-player")){
 
             @Override
             @NotNull
@@ -386,7 +386,7 @@ public class TestContext {
     }
 
     public void expectBlockIn(TagKey<Block> tag, BlockPos pos) {
-        this.checkBlockState(pos, state -> state.isIn(tag), state -> Text.translatable("test.error.expected_block_tag", tag.id(), state.getBlock().getName()));
+        this.checkBlockState(pos, state -> state.isIn(tag), state -> Text.translatable("test.error.expected_block_tag", Text.of(tag.id()), state.getBlock().getName()));
     }
 
     public void expectBlockAtEnd(Block block, int x, int y, int z) {

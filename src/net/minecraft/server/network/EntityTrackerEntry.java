@@ -159,7 +159,7 @@ public class EntityTrackerEntry {
                     long m = this.trackedPos.getDeltaY(vec3d);
                     long n = this.trackedPos.getDeltaZ(vec3d);
                     boolean bl7 = bl6 = l < -32768L || l > 32767L || m < -32768L || m > 32767L || n < -32768L || n > 32767L;
-                    if (bl6 || this.updatesWithoutVehicle > 400 || this.hadVehicle || this.lastOnGround != this.entity.isOnGround()) {
+                    if (this.entity.shouldAlwaysSyncAbsolute() || bl6 || this.updatesWithoutVehicle > 400 || this.hadVehicle || this.lastOnGround != this.entity.isOnGround()) {
                         this.lastOnGround = this.entity.isOnGround();
                         this.updatesWithoutVehicle = 0;
                         lv10 = EntityPositionSyncS2CPacket.create(this.entity);
@@ -253,6 +253,8 @@ public class EntityTrackerEntry {
 
     public void sendPackets(ServerPlayerEntity player, Consumer<Packet<ClientPlayPacketListener>> sender) {
         Leashable lv5;
+        LivingEntity lv2;
+        Object collection;
         Entity entity;
         if (this.entity.isRemoved()) {
             LOGGER.warn("Fetching packet for removed entity {}", (Object)this.entity);
@@ -262,21 +264,11 @@ public class EntityTrackerEntry {
         if (this.changedEntries != null) {
             sender.accept(new EntityTrackerUpdateS2CPacket(this.entity.getId(), this.changedEntries));
         }
-        boolean bl = this.alwaysUpdateVelocity;
-        if (this.entity instanceof LivingEntity) {
-            Collection<EntityAttributeInstance> collection = ((LivingEntity)this.entity).getAttributes().getAttributesToSend();
-            if (!collection.isEmpty()) {
-                sender.accept(new EntityAttributesS2CPacket(this.entity.getId(), collection));
-            }
-            if (((LivingEntity)this.entity).isGliding()) {
-                bl = true;
-            }
+        if ((entity = this.entity) instanceof LivingEntity && !(collection = (lv2 = (LivingEntity)entity).getAttributes().getAttributesToSend()).isEmpty()) {
+            sender.accept(new EntityAttributesS2CPacket(this.entity.getId(), (Collection<EntityAttributeInstance>)collection));
         }
-        if (bl && !(this.entity instanceof LivingEntity)) {
-            sender.accept(new EntityVelocityUpdateS2CPacket(this.entity.getId(), this.velocity));
-        }
-        if ((entity = this.entity) instanceof LivingEntity) {
-            LivingEntity lv2 = (LivingEntity)entity;
+        if ((collection = this.entity) instanceof LivingEntity) {
+            lv2 = (LivingEntity)collection;
             ArrayList<Pair<EquipmentSlot, ItemStack>> list = Lists.newArrayList();
             for (EquipmentSlot lv3 : EquipmentSlot.VALUES) {
                 ItemStack lv4 = lv2.getEquippedStack(lv3);

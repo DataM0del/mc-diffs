@@ -19,7 +19,6 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.SpawnRestriction;
-import net.minecraft.entity.ai.NavigationConditions;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.ai.goal.BreakDoorGoal;
 import net.minecraft.entity.ai.goal.LookAroundGoal;
@@ -29,7 +28,6 @@ import net.minecraft.entity.ai.goal.RevengeGoal;
 import net.minecraft.entity.ai.goal.StepAndDestroyBlockGoal;
 import net.minecraft.entity.ai.goal.WanderAroundFarGoal;
 import net.minecraft.entity.ai.goal.ZombieAttackGoal;
-import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -54,7 +52,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.ItemTags;
@@ -62,6 +59,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
@@ -150,10 +149,10 @@ extends HostileEntity {
     }
 
     public void setCanBreakDoors(boolean canBreakDoors) {
-        if (NavigationConditions.hasMobNavigation(this)) {
+        if (this.navigation.canControlOpeningDoors()) {
             if (this.canBreakDoors != canBreakDoors) {
                 this.canBreakDoors = canBreakDoors;
-                ((MobNavigation)this.getNavigation()).setCanPathThroughDoors(canBreakDoors);
+                this.navigation.setCanOpenDoors(canBreakDoors);
                 if (canBreakDoors) {
                     this.goalSelector.add(1, this.breakDoorsGoal);
                 } else {
@@ -387,21 +386,21 @@ extends HostileEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("IsBaby", this.isBaby());
-        nbt.putBoolean("CanBreakDoors", this.canBreakDoors());
-        nbt.putInt("InWaterTime", this.isTouchingWater() ? this.inWaterTime : -1);
-        nbt.putInt("DrownedConversionTime", this.isConvertingInWater() ? this.ticksUntilWaterConversion : -1);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("IsBaby", this.isBaby());
+        view.putBoolean("CanBreakDoors", this.canBreakDoors());
+        view.putInt("InWaterTime", this.isTouchingWater() ? this.inWaterTime : -1);
+        view.putInt("DrownedConversionTime", this.isConvertingInWater() ? this.ticksUntilWaterConversion : -1);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setBaby(nbt.getBoolean("IsBaby", false));
-        this.setCanBreakDoors(nbt.getBoolean("CanBreakDoors", false));
-        this.inWaterTime = nbt.getInt("InWaterTime", 0);
-        int i = nbt.getInt("DrownedConversionTime", -1);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setBaby(view.getBoolean("IsBaby", false));
+        this.setCanBreakDoors(view.getBoolean("CanBreakDoors", false));
+        this.inWaterTime = view.getInt("InWaterTime", 0);
+        int i = view.getInt("DrownedConversionTime", -1);
         if (i != -1) {
             this.setTicksUntilWaterConversion(i);
         } else {

@@ -11,6 +11,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.SequencedMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.client.render.OutlineVertexConsumerProvider;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
@@ -32,10 +33,10 @@ public class BufferBuilderStorage {
     public BufferBuilderStorage(int maxBlockBuildersPoolSize) {
         this.blockBufferBuildersPool = BlockBufferBuilderPool.allocate(maxBlockBuildersPoolSize);
         SequencedMap sequencedMap = Util.make(new Object2ObjectLinkedOpenHashMap(), map -> {
-            map.put(TexturedRenderLayers.getEntitySolid(), this.blockBufferBuilders.get(RenderLayer.getSolid()));
-            map.put(TexturedRenderLayers.getEntityCutout(), this.blockBufferBuilders.get(RenderLayer.getCutout()));
-            map.put(TexturedRenderLayers.getBannerPatterns(), this.blockBufferBuilders.get(RenderLayer.getCutoutMipped()));
-            map.put(TexturedRenderLayers.getItemEntityTranslucentCull(), this.blockBufferBuilders.get(RenderLayer.getTranslucent()));
+            map.put(TexturedRenderLayers.getEntitySolid(), this.blockBufferBuilders.get(BlockRenderLayer.SOLID));
+            map.put(TexturedRenderLayers.getEntityCutout(), this.blockBufferBuilders.get(BlockRenderLayer.CUTOUT));
+            map.put(TexturedRenderLayers.getBannerPatterns(), this.blockBufferBuilders.get(BlockRenderLayer.CUTOUT_MIPPED));
+            map.put(TexturedRenderLayers.getItemEntityTranslucentCull(), this.blockBufferBuilders.get(BlockRenderLayer.TRANSLUCENT));
             BufferBuilderStorage.assignBufferBuilder(map, TexturedRenderLayers.getShieldPatterns());
             BufferBuilderStorage.assignBufferBuilder(map, TexturedRenderLayers.getBeds());
             BufferBuilderStorage.assignBufferBuilder(map, TexturedRenderLayers.getShulkerBoxes());

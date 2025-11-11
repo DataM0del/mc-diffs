@@ -28,17 +28,13 @@ public abstract class DimensionEffects {
         map.put(DimensionTypes.THE_NETHER_ID, new Nether());
         map.put(DimensionTypes.THE_END_ID, new End());
     });
-    private final float cloudsHeight;
-    private final boolean alternateSkyColor;
     private final SkyType skyType;
     private final boolean brightenLighting;
     private final boolean darkened;
 
-    public DimensionEffects(float cloudsHeight, boolean alternateSkyColor, SkyType skyType, boolean brightenLighting, boolean darkened) {
-        this.cloudsHeight = cloudsHeight;
-        this.alternateSkyColor = alternateSkyColor;
+    public DimensionEffects(SkyType skyType, boolean alternateSkyColor, boolean darkened) {
         this.skyType = skyType;
-        this.brightenLighting = brightenLighting;
+        this.brightenLighting = alternateSkyColor;
         this.darkened = darkened;
     }
 
@@ -52,14 +48,6 @@ public abstract class DimensionEffects {
 
     public int getSkyColor(float skyAngle) {
         return 0;
-    }
-
-    public float getCloudsHeight() {
-        return this.cloudsHeight;
-    }
-
-    public boolean isAlternateSkyColor() {
-        return this.alternateSkyColor;
     }
 
     public abstract Vec3d adjustFogColor(Vec3d var1, float var2);
@@ -89,11 +77,10 @@ public abstract class DimensionEffects {
     @Environment(value=EnvType.CLIENT)
     public static class Overworld
     extends DimensionEffects {
-        public static final int CLOUDS_HEIGHT = 192;
-        private static final float field_53064 = 0.4f;
+        private static final float SUN_RISE_SET_THRESHOLD = 0.4f;
 
         public Overworld() {
-            super(192.0f, true, SkyType.NORMAL, false, false);
+            super(SkyType.NORMAL, false, false);
         }
 
         @Override
@@ -125,7 +112,7 @@ public abstract class DimensionEffects {
     public static class Nether
     extends DimensionEffects {
         public Nether() {
-            super(Float.NaN, true, SkyType.NONE, false, true);
+            super(SkyType.NONE, false, true);
         }
 
         @Override
@@ -143,7 +130,7 @@ public abstract class DimensionEffects {
     public static class End
     extends DimensionEffects {
         public End() {
-            super(Float.NaN, false, SkyType.END, true, false);
+            super(SkyType.END, true, false);
         }
 
         @Override

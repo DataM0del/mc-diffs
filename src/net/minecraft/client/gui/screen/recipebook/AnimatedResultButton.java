@@ -13,6 +13,7 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
@@ -21,7 +22,6 @@ import net.minecraft.client.gui.screen.recipebook.CurrentIndexProvider;
 import net.minecraft.client.gui.screen.recipebook.RecipeBookResults;
 import net.minecraft.client.gui.screen.recipebook.RecipeResultCollection;
 import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.NetworkRecipeId;
 import net.minecraft.recipe.RecipeDisplayEntry;
@@ -88,22 +88,22 @@ extends ClickableWidget {
         boolean bl2 = bl = this.bounce > 0.0f;
         if (bl) {
             float g = 1.0f + 0.1f * (float)Math.sin(this.bounce / 15.0f * (float)Math.PI);
-            context.getMatrices().push();
-            context.getMatrices().translate(this.getX() + 8, this.getY() + 12, 0.0f);
-            context.getMatrices().scale(g, g, 1.0f);
-            context.getMatrices().translate(-(this.getX() + 8), -(this.getY() + 12), 0.0f);
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(this.getX() + 8, this.getY() + 12);
+            context.getMatrices().scale(g, g);
+            context.getMatrices().translate(-(this.getX() + 8), -(this.getY() + 12));
             this.bounce -= deltaTicks;
         }
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv, this.getX(), this.getY(), this.width, this.height);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, this.getX(), this.getY(), this.width, this.height);
         ItemStack lv2 = this.getDisplayStack();
         int k = 4;
         if (this.hasMultipleResults() && this.allResultsEqual) {
-            context.drawItem(lv2, this.getX() + k + 1, this.getY() + k + 1, 0, 10);
+            context.drawItem(lv2, this.getX() + k + 1, this.getY() + k + 1, 0);
             --k;
         }
         context.drawItemWithoutEntity(lv2, this.getX() + k, this.getY() + k);
         if (bl) {
-            context.getMatrices().pop();
+            context.getMatrices().popMatrix();
         }
     }
 

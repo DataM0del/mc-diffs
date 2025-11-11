@@ -8,32 +8,44 @@
 package net.minecraft.client.gui.screen;
 
 import java.net.URI;
+import java.util.Optional;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
-import net.minecraft.client.gui.screen.MessageScreen;
 import net.minecraft.client.gui.screen.OpenToLanScreen;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ServerLinksScreen;
 import net.minecraft.client.gui.screen.StatsScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.multiplayer.SocialInteractionsScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.GridWidget;
 import net.minecraft.client.gui.widget.SimplePositioningWidget;
 import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.toast.NowPlayingToast;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.dialog.Dialogs;
+import net.minecraft.dialog.type.Dialog;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.entry.RegistryEntryList;
+import net.minecraft.registry.tag.DialogTags;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.ServerLinks;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Urls;
@@ -54,14 +66,12 @@ extends Screen {
     private static final Text SEND_FEEDBACK_TEXT = Text.translatable("menu.sendFeedback");
     private static final Text REPORT_BUGS_TEXT = Text.translatable("menu.reportBugs");
     private static final Text FEEDBACK_TEXT = Text.translatable("menu.feedback");
-    private static final Text SERVER_LINKS_TEXT = Text.translatable("menu.server_links");
     private static final Text OPTIONS_TEXT = Text.translatable("menu.options");
     private static final Text SHARE_TO_LAN_TEXT = Text.translatable("menu.shareToLan");
     private static final Text PLAYER_REPORTING_TEXT = Text.translatable("menu.playerReporting");
-    private static final Text RETURN_TO_MENU_TEXT = Text.translatable("menu.returnToMenu");
-    private static final Text SAVING_LEVEL_TEXT = Text.translatable("menu.savingLevel");
     private static final Text GAME_TEXT = Text.translatable("menu.game");
     private static final Text PAUSED_TEXT = Text.translatable("menu.paused");
+    private static final Tooltip CUSTOM_OPTIONS_TOOLTIP = Tooltip.of(Text.translatable("menu.custom_options.tooltip"));
     private final boolean showMenu;
     @Nullable
     private ButtonWidget exitButton;
@@ -93,12 +103,11 @@ extends Screen {
         }).width(204).build(), 2, lv.copyPositioner().marginTop(50));
         lv2.add(this.createButton(ADVANCEMENTS_TEXT, () -> new AdvancementsScreen(this.client.player.networkHandler.getAdvancementHandler(), this)));
         lv2.add(this.createButton(STATS_TEXT, () -> new StatsScreen(this, this.client.player.getStatHandler())));
-        ServerLinks lv3 = this.client.player.networkHandler.getServerLinks();
-        if (lv3.isEmpty()) {
+        Optional<? extends RegistryEntry<Dialog>> optional = this.getCustomOptionsDialog();
+        if (optional.isEmpty()) {
             GameMenuScreen.addFeedbackAndBugsButtons(this, lv2);
         } else {
-            lv2.add(this.createButton(FEEDBACK_TEXT, () -> new FeedbackScreen(this)));
-            lv2.add(this.createButton(SERVER_LINKS_TEXT, () -> new ServerLinksScreen(this, lv3)));
+            this.addFeedbackAndCustomOptionsButtons(this.client, optional.get(), lv2);
         }
         lv2.add(this.createButton(OPTIONS_TEXT, () -> new OptionsScreen(this, this.client.options)));
         if (this.client.isIntegratedServerRunning() && !this.client.getServer().isRemote()) {
@@ -106,50 +115,78 @@ extends Screen {
         } else {
             lv2.add(this.createButton(PLAYER_REPORTING_TEXT, () -> new SocialInteractionsScreen(this)));
         }
-        Text lv4 = this.client.isInSingleplayer() ? RETURN_TO_MENU_TEXT : ScreenTexts.DISCONNECT;
-        this.exitButton = lv2.add(ButtonWidget.builder(lv4, button -> {
+        this.exitButton = lv2.add(ButtonWidget.builder(ScreenTexts.returnToMenuOrDisconnect(this.client.isInSingleplayer()), button -> {
             button.active = false;
-            this.client.getAbuseReportContext().tryShowDraftScreen(this.client, this, this::disconnect, true);
+            this.client.getAbuseReportContext().tryShowDraftScreen(this.client, this, () -> GameMenuScreen.disconnect(this.client, ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
         }).width(204).build(), 2);
         lv.refreshPositions();
         SimplePositioningWidget.setPos(lv, 0, 0, this.width, this.height, 0.5f, 0.25f);
         lv.forEachChild(this::addDrawableChild);
     }
 
-    static void addFeedbackAndBugsButtons(Screen parentScreen, GridWidget.Adder gridAdder) {
-        gridAdder.add(GameMenuScreen.createUrlButton(parentScreen, SEND_FEEDBACK_TEXT, SharedConstants.getGameVersion().isStable() ? Urls.JAVA_FEEDBACK : Urls.SNAPSHOT_FEEDBACK));
-        gridAdder.add(GameMenuScreen.createUrlButton((Screen)parentScreen, (Text)GameMenuScreen.REPORT_BUGS_TEXT, (URI)Urls.SNAPSHOT_BUGS)).active = !SharedConstants.getGameVersion().getSaveVersion().isNotMainSeries();
+    private Optional<? extends RegistryEntry<Dialog>> getCustomOptionsDialog() {
+        RegistryEntryList lv2;
+        RegistryWrapper.Impl lv = this.client.player.networkHandler.getRegistryManager().getOrThrow(RegistryKeys.DIALOG);
+        Optional<RegistryEntryList.Named<Dialog>> optional = lv.getOptional(DialogTags.PAUSE_SCREEN_ADDITIONS);
+        if (optional.isPresent() && (lv2 = (RegistryEntryList)optional.get()).size() > 0) {
+            if (lv2.size() == 1) {
+                return Optional.of(lv2.get(0));
+            }
+            return lv.getOptional(Dialogs.CUSTOM_OPTIONS);
+        }
+        ServerLinks lv3 = this.client.player.networkHandler.getServerLinks();
+        if (!lv3.isEmpty()) {
+            return lv.getOptional(Dialogs.SERVER_LINKS);
+        }
+        return Optional.empty();
     }
 
-    private void disconnect() {
-        boolean bl = this.client.isInSingleplayer();
-        ServerInfo lv = this.client.getCurrentServerEntry();
-        this.client.world.disconnect();
+    static void addFeedbackAndBugsButtons(Screen parentScreen, GridWidget.Adder gridAdder) {
+        gridAdder.add(GameMenuScreen.createUrlButton(parentScreen, SEND_FEEDBACK_TEXT, SharedConstants.getGameVersion().stable() ? Urls.JAVA_FEEDBACK : Urls.SNAPSHOT_FEEDBACK));
+        gridAdder.add(GameMenuScreen.createUrlButton((Screen)parentScreen, (Text)GameMenuScreen.REPORT_BUGS_TEXT, (URI)Urls.SNAPSHOT_BUGS)).active = !SharedConstants.getGameVersion().dataVersion().isNotMainSeries();
+    }
+
+    private void addFeedbackAndCustomOptionsButtons(MinecraftClient client, RegistryEntry<Dialog> dialog, GridWidget.Adder gridAdder) {
+        gridAdder.add(this.createButton(FEEDBACK_TEXT, () -> new FeedbackScreen(this)));
+        gridAdder.add(ButtonWidget.builder(dialog.value().common().getExternalTitle(), button -> arg.player.networkHandler.showDialog(dialog, this)).width(98).tooltip(CUSTOM_OPTIONS_TOOLTIP).build());
+    }
+
+    public static void disconnect(MinecraftClient client, Text disconnectReason) {
+        boolean bl = client.isInSingleplayer();
+        ServerInfo lv = client.getCurrentServerEntry();
+        if (client.world != null) {
+            client.world.disconnect(disconnectReason);
+        }
         if (bl) {
-            this.client.disconnect(new MessageScreen(SAVING_LEVEL_TEXT));
+            client.disconnectWithSavingScreen();
         } else {
-            this.client.disconnect();
+            client.disconnectWithProgressScreen();
         }
         TitleScreen lv2 = new TitleScreen();
         if (bl) {
-            this.client.setScreen(lv2);
+            client.setScreen(lv2);
         } else if (lv != null && lv.isRealm()) {
-            this.client.setScreen(new RealmsMainScreen(lv2));
+            client.setScreen(new RealmsMainScreen(lv2));
         } else {
-            this.client.setScreen(new MultiplayerScreen(lv2));
+            client.setScreen(new MultiplayerScreen(lv2));
         }
     }
 
     @Override
     public void tick() {
-        super.tick();
+        if (this.shouldShowNowPlayingToast()) {
+            NowPlayingToast.tick();
+        }
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
+        if (this.shouldShowNowPlayingToast()) {
+            NowPlayingToast.draw(context, this.textRenderer);
+        }
         if (this.showMenu && this.client != null && this.client.getAbuseReportContext().hasDraft() && this.exitButton != null) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, DRAFT_REPORT_ICON_TEXTURE, this.exitButton.getX() + this.exitButton.getWidth() - 17, this.exitButton.getY() + 3, 15, 15);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, DRAFT_REPORT_ICON_TEXTURE, this.exitButton.getX() + this.exitButton.getWidth() - 17, this.exitButton.getY() + 3, 15, 15);
         }
     }
 
@@ -158,6 +195,11 @@ extends Screen {
         if (this.showMenu) {
             super.renderBackground(context, mouseX, mouseY, deltaTicks);
         }
+    }
+
+    public boolean shouldShowNowPlayingToast() {
+        GameOptions lv = this.client.options;
+        return lv.getShowNowPlayingToast().getValue() != false && lv.getSoundVolume(SoundCategory.MUSIC) > 0.0f && this.showMenu;
     }
 
     private ButtonWidget createButton(Text text, Supplier<Screen> screenSupplier) {

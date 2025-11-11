@@ -21,7 +21,8 @@ import net.minecraft.entity.passive.LlamaEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -48,15 +49,15 @@ extends LlamaEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("DespawnDelay", this.despawnDelay);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("DespawnDelay", this.despawnDelay);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.despawnDelay = nbt.getInt("DespawnDelay", 47999);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.despawnDelay = view.getInt("DespawnDelay", 47999);
     }
 
     @Override

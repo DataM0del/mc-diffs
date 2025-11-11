@@ -247,7 +247,7 @@ implements AutoCloseable {
             String string = Integer.toString(i);
             dataResult.resultOrPartial(LOGGER::error).ifPresent(value -> map.put(ops.createString(string), value));
         }
-        return new Dynamic<T>(ops, ops.createMap(ImmutableMap.of(ops.createString(SECTIONS_KEY), ops.createMap(map), ops.createString("DataVersion"), ops.createInt(SharedConstants.getGameVersion().getSaveVersion().getId()))));
+        return new Dynamic<T>(ops, ops.createMap(ImmutableMap.of(ops.createString(SECTIONS_KEY), ops.createMap(map), ops.createString("DataVersion"), ops.createInt(SharedConstants.getGameVersion().dataVersion().id()))));
     }
 
     private static long chunkSectionPosAsLong(ChunkPos chunkPos, int y) {
@@ -286,7 +286,7 @@ implements AutoCloseable {
             int j;
             Dynamic<NbtElement> dynamic = new Dynamic<NbtElement>(ops, nbt);
             int i = SerializingRegionBasedStorage.getDataVersion(dynamic);
-            boolean bl = i != (j = SharedConstants.getGameVersion().getSaveVersion().getId());
+            boolean bl = i != (j = SharedConstants.getGameVersion().dataVersion().id());
             Dynamic<NbtElement> dynamic2 = storage.update(dynamic, i);
             OptionalDynamic<NbtElement> optionalDynamic = dynamic2.get(SerializingRegionBasedStorage.SECTIONS_KEY);
             Int2ObjectOpenHashMap int2ObjectMap = new Int2ObjectOpenHashMap();

@@ -22,12 +22,12 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.Merchant;
@@ -161,20 +161,20 @@ Merchant {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
+    protected void writeCustomData(WriteView view) {
         TradeOfferList lv;
-        super.writeCustomDataToNbt(nbt);
+        super.writeCustomData(view);
         if (!this.getWorld().isClient && !(lv = this.getOffers()).isEmpty()) {
-            nbt.put("Offers", TradeOfferList.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE), lv);
+            view.put("Offers", TradeOfferList.CODEC, lv);
         }
-        this.writeInventory(nbt, this.getRegistryManager());
+        this.writeInventory(view);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.offers = nbt.get("Offers", TradeOfferList.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE)).orElse(null);
-        this.readInventory(nbt, this.getRegistryManager());
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.offers = view.read("Offers", TradeOfferList.CODEC).orElse(null);
+        this.readInventory(view);
     }
 
     @Override

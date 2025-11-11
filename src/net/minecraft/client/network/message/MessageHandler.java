@@ -120,6 +120,7 @@ public class MessageHandler {
             }
             Text lv2 = parameters.applyChatDecoration(VALIDATION_ERROR_TEXT);
             this.client.inGameHud.getChatHud().addMessage(lv2, null, MessageIndicator.chatError());
+            this.client.getNarratorManager().narrate(parameters.applyNarrationDecoration(VALIDATION_ERROR_TEXT));
             this.lastProcessTime = Util.getMeasuringTimeMs();
             return true;
         });
@@ -190,11 +191,12 @@ public class MessageHandler {
         }
         if (overlay) {
             this.client.inGameHud.setOverlayMessage(message, false);
+            this.client.getNarratorManager().narrateSystemMessage(message);
         } else {
             this.client.inGameHud.getChatHud().addMessage(message);
             this.addToChatLog(message, Instant.now());
+            this.client.getNarratorManager().narrate(message);
         }
-        this.client.getNarratorManager().narrateSystemMessage(message);
     }
 
     private UUID extractSender(Text text) {

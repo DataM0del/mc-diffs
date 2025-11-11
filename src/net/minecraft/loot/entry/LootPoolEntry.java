@@ -17,6 +17,7 @@ import net.minecraft.loot.entry.EntryCombiner;
 import net.minecraft.loot.entry.GroupEntry;
 import net.minecraft.loot.entry.LootPoolEntryType;
 import net.minecraft.loot.entry.SequenceEntry;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Util;
 
 public abstract class LootPoolEntry
@@ -35,7 +36,7 @@ implements EntryCombiner {
 
     public void validate(LootTableReporter reporter) {
         for (int i = 0; i < this.conditions.size(); ++i) {
-            this.conditions.get(i).validate(reporter.makeChild(".condition[" + i + "]"));
+            this.conditions.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("conditions", i)));
         }
     }
 

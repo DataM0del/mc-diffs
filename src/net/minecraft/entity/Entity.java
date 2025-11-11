@@ -6,6 +6,7 @@ package net.minecraft.entity;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.doubles.DoubleList;
 import it.unimi.dsi.fastutil.doubles.DoubleListIterator;
@@ -16,9 +17,11 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.Object2DoubleArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2DoubleMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -43,13 +46,17 @@ import net.minecraft.command.argument.EntityAnchorArgumentType;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.component.type.NbtComponent;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityAttachmentType;
 import net.minecraft.entity.EntityAttachments;
 import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.Leashable;
 import net.minecraft.entity.LightningEntity;
@@ -65,6 +72,7 @@ import net.minecraft.entity.data.DataTracked;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerPosition;
 import net.minecraft.entity.projectile.ProjectileEntity;
@@ -77,10 +85,6 @@ import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntityPositionS2CPacket;
@@ -90,7 +94,6 @@ import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -111,6 +114,10 @@ import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -119,6 +126,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Nameable;
@@ -159,8 +167,10 @@ import net.minecraft.world.entity.EntityLike;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.event.listener.EntityGameEventHandler;
 import net.minecraft.world.explosion.Explosion;
+import net.minecraft.world.waypoint.ServerWaypoint;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public abstract class Entity
 implements DataTracked,
@@ -168,9 +178,23 @@ Nameable,
 EntityLike,
 ScoreHolder,
 ComponentsAccess {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final String ID_KEY = "id";
+    public static final String UUID_KEY = "UUID";
     public static final String PASSENGERS_KEY = "Passengers";
-    private static final String CUSTOM_DATA_NBT_KEY = "data";
+    public static final String CUSTOM_DATA_KEY = "data";
+    public static final String POS_KEY = "Pos";
+    public static final String MOTION_KEY = "Motion";
+    public static final String ROTATION_KEY = "Rotation";
+    public static final String PORTAL_COOLDOWN_KEY = "PortalCooldown";
+    public static final String NO_GRAVITY_KEY = "NoGravity";
+    public static final String AIR_KEY = "Air";
+    public static final String ON_GROUND_KEY = "OnGround";
+    public static final String FALL_DISTANCE_KEY = "fall_distance";
+    public static final String FIRE_KEY = "Fire";
+    public static final String SILENT_KEY = "Silent";
+    public static final String GLOWING_KEY = "Glowing";
+    public static final String INVULNERABLE_KEY = "Invulnerable";
     private static final AtomicInteger CURRENT_ID = new AtomicInteger();
     public static final int field_49791 = 0;
     public static final int MAX_RIDING_COOLDOWN = 60;
@@ -189,9 +213,9 @@ ComponentsAccess {
     private static final double SPEED_IN_WATER = 0.014;
     private static final double SPEED_IN_LAVA_IN_NETHER = 0.007;
     private static final double SPEED_IN_LAVA = 0.0023333333333333335;
-    public static final String UUID_KEY = "UUID";
     private static double renderDistanceMultiplier = 1.0;
     private final EntityType<?> type;
+    private boolean alwaysSyncAbsolute;
     private int id = CURRENT_ID.incrementAndGet();
     public boolean intersectionChecked;
     private ImmutableList<Entity> passengerList = ImmutableList.of();
@@ -232,7 +256,7 @@ ComponentsAccess {
     public boolean noClip;
     protected final Random random = Random.create();
     public int age;
-    private int fireTicks = -this.getBurningDuration();
+    private int fireTicks;
     protected boolean touchingWater;
     protected Object2DoubleMap<TagKey<Fluid>> fluidHeight = new Object2DoubleArrayMap<TagKey<Fluid>>(2);
     protected boolean submergedInWater;
@@ -279,7 +303,8 @@ ComponentsAccess {
     private boolean hasVisualFire;
     @Nullable
     private BlockState stateAtPos = null;
-    private final List<List<QueuedCollisionCheck>> queuedCollisionChecks = new ObjectArrayList<List<QueuedCollisionCheck>>();
+    public static final int MAX_QUEUED_COLLISION_CHECKS = 100;
+    private final ArrayDeque<QueuedCollisionCheck> queuedCollisionChecks = new ArrayDeque(100);
     private final List<QueuedCollisionCheck> currentlyCheckedCollisions = new ObjectArrayList<QueuedCollisionCheck>();
     private final LongSet collidedBlockPositions = new LongOpenHashSet();
     private final EntityCollisionHandler.Impl collisionHandler = new EntityCollisionHandler.Impl();
@@ -343,6 +368,14 @@ ComponentsAccess {
 
     public EntityType<?> getType() {
         return this.type;
+    }
+
+    public boolean shouldAlwaysSyncAbsolute() {
+        return this.alwaysSyncAbsolute;
+    }
+
+    public void setAlwaysSyncAbsolute(boolean alwaysSyncAbsolute) {
+        this.alwaysSyncAbsolute = alwaysSyncAbsolute;
     }
 
     @Override
@@ -498,9 +531,6 @@ ComponentsAccess {
             if (this.fireTicks > 0) {
                 if (this.isFireImmune()) {
                     this.setFireTicks(this.fireTicks - 4);
-                    if (this.fireTicks < 0) {
-                        this.extinguish();
-                    }
                 } else {
                     if (this.fireTicks % 20 == 0 && !this.isInLava()) {
                         this.damage(lv2, this.getDamageSources().onFire(), 1.0f);
@@ -663,7 +693,7 @@ ComponentsAccess {
     }
 
     public void move(MovementType type, Vec3d movement) {
-        MoveEffect lv11;
+        MoveEffect lv10;
         Vec3d lv2;
         double d;
         if (this.noClip) {
@@ -686,16 +716,9 @@ ComponentsAccess {
                 this.onLanding();
             }
             Vec3d lv4 = this.getPos();
-            ObjectArrayList list = new ObjectArrayList();
-            for (Direction.Axis lv5 : Entity.getAxisCheckOrder(lv2)) {
-                double e = lv2.getComponentAlongAxis(lv5);
-                if (e == 0.0) continue;
-                Vec3d lv6 = lv4.offset(lv5.getPositiveDirection(), e);
-                list.add(new QueuedCollisionCheck(lv4, lv6));
-                lv4 = lv6;
-            }
-            this.queuedCollisionChecks.add(list);
-            this.setPosition(lv4);
+            Vec3d lv5 = lv4.add(lv2);
+            this.addQueuedCollisionChecks(new QueuedCollisionCheck(lv4, lv5, true));
+            this.setPosition(lv5);
         }
         lv.pop();
         lv.push("rest");
@@ -708,27 +731,27 @@ ComponentsAccess {
             this.setMovement(this.groundCollision, this.horizontalCollision, lv2);
         }
         this.collidedSoftly = this.horizontalCollision ? this.hasCollidedSoftly(lv2) : false;
-        BlockPos lv7 = this.getLandingPos();
-        BlockState lv8 = this.getWorld().getBlockState(lv7);
+        BlockPos lv6 = this.getLandingPos();
+        BlockState lv7 = this.getWorld().getBlockState(lv6);
         if (this.isLogicalSideForUpdatingMovement()) {
-            this.fall(lv2.y, this.isOnGround(), lv8, lv7);
+            this.fall(lv2.y, this.isOnGround(), lv7, lv6);
         }
         if (this.isRemoved()) {
             lv.pop();
             return;
         }
         if (this.horizontalCollision) {
-            Vec3d lv9 = this.getVelocity();
-            this.setVelocity(bl ? 0.0 : lv9.x, lv9.y, bl2 ? 0.0 : lv9.z);
+            Vec3d lv8 = this.getVelocity();
+            this.setVelocity(bl ? 0.0 : lv8.x, lv8.y, bl2 ? 0.0 : lv8.z);
         }
         if (this.canMoveVoluntarily()) {
-            Block lv10 = lv8.getBlock();
+            Block lv9 = lv7.getBlock();
             if (movement.y != lv2.y) {
-                lv10.onEntityLand(this.getWorld(), this);
+                lv9.onEntityLand(this.getWorld(), this);
             }
         }
-        if ((!this.getWorld().isClient() || this.isLogicalSideForUpdatingMovement()) && (lv11 = this.getMoveEffect()).hasAny() && !this.hasVehicle()) {
-            this.applyMoveEffect(lv11, lv2, lv7, lv8);
+        if ((!this.getWorld().isClient() || this.isLogicalSideForUpdatingMovement()) && (lv10 = this.getMoveEffect()).hasAny() && !this.hasVehicle()) {
+            this.applyMoveEffect(lv10, lv2, lv6, lv7);
         }
         float f = this.getVelocityMultiplier();
         this.setVelocity(this.getVelocity().multiply(f, 1.0, f));
@@ -768,14 +791,24 @@ ComponentsAccess {
 
     protected void tickBlockCollision() {
         this.currentlyCheckedCollisions.clear();
-        this.queuedCollisionChecks.forEach(this.currentlyCheckedCollisions::addAll);
+        this.currentlyCheckedCollisions.addAll(this.queuedCollisionChecks);
         this.queuedCollisionChecks.clear();
         if (this.currentlyCheckedCollisions.isEmpty()) {
-            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.getLastRenderPos(), this.getPos()));
+            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.getLastRenderPos(), this.getPos(), false));
         } else if (this.currentlyCheckedCollisions.getLast().to.squaredDistanceTo(this.getPos()) > 9.999999439624929E-11) {
-            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.currentlyCheckedCollisions.getLast().to, this.getPos()));
+            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.currentlyCheckedCollisions.getLast().to, this.getPos(), false));
         }
         this.tickBlockCollisions(this.currentlyCheckedCollisions);
+    }
+
+    private void addQueuedCollisionChecks(QueuedCollisionCheck queuedCollisionCheck) {
+        if (this.queuedCollisionChecks.size() >= 100) {
+            QueuedCollisionCheck lv = this.queuedCollisionChecks.removeFirst();
+            QueuedCollisionCheck lv2 = this.queuedCollisionChecks.removeFirst();
+            QueuedCollisionCheck lv3 = new QueuedCollisionCheck(lv.from(), lv2.to(), false);
+            this.queuedCollisionChecks.addFirst(lv3);
+        }
+        this.queuedCollisionChecks.add(queuedCollisionCheck);
     }
 
     public void popQueuedCollisionCheck() {
@@ -784,11 +817,16 @@ ComponentsAccess {
         }
     }
 
+    protected void clearQueuedCollisionChecks() {
+        this.queuedCollisionChecks.clear();
+    }
+
     public void tickBlockCollision(Vec3d lastRenderPos, Vec3d pos) {
-        this.tickBlockCollisions(List.of(new QueuedCollisionCheck(lastRenderPos, pos)));
+        this.tickBlockCollisions(List.of(new QueuedCollisionCheck(lastRenderPos, pos, false)));
     }
 
     private void tickBlockCollisions(List<QueuedCollisionCheck> checks) {
+        boolean bl3;
         if (!this.shouldTickBlockCollision()) {
             return;
         }
@@ -799,7 +837,8 @@ ComponentsAccess {
         }
         boolean bl = this.isOnFire();
         boolean bl2 = this.shouldEscapePowderSnow();
-        this.checkBlockCollision(checks, this.collisionHandler);
+        int i = this.getFireTicks();
+        this.checkBlockCollisions(checks, this.collisionHandler);
         this.collisionHandler.runCallbacks(this);
         if (this.isBeingRainedOn()) {
             this.extinguish();
@@ -807,7 +846,8 @@ ComponentsAccess {
         if (bl && !this.isOnFire() || bl2 && !this.shouldEscapePowderSnow()) {
             this.playExtinguishSound();
         }
-        if (bl && !this.isOnFire() && this.fireTicks <= 0) {
+        boolean bl4 = bl3 = this.getFireTicks() > i;
+        if (!(this.world.isClient || this.isOnFire() || bl3)) {
             this.setFireTicks(-this.getBurningDuration());
         }
     }
@@ -1048,59 +1088,79 @@ ComponentsAccess {
         return SoundEvents.ENTITY_GENERIC_SPLASH;
     }
 
-    private void checkBlockCollision(List<QueuedCollisionCheck> queuedCollisionChecks, EntityCollisionHandler.Impl collisionHandler) {
+    private void checkBlockCollisions(List<QueuedCollisionCheck> queuedCollisionChecks, EntityCollisionHandler.Impl collisionHandler) {
         if (!this.shouldTickBlockCollision()) {
             return;
         }
         LongSet longSet = this.collidedBlockPositions;
         for (QueuedCollisionCheck lv : queuedCollisionChecks) {
-            Vec3d lv2 = lv.from();
-            Vec3d lv3 = lv.to();
-            Box lv4 = this.calculateDefaultBoundingBox(lv3).contract(1.0E-5f);
-            BlockView.collectCollisionsBetween(lv2, lv3, lv4, (pos, version) -> {
-                boolean bl2;
-                boolean bl;
-                if (!this.isAlive()) {
-                    return;
+            Vec3d lv2 = lv.from;
+            Vec3d lv3 = lv.to().subtract(lv.from());
+            if (lv.axisIndependant && lv3.lengthSquared() > 0.0) {
+                for (Direction.Axis lv4 : Entity.getAxisCheckOrder(lv3)) {
+                    double d = lv3.getComponentAlongAxis(lv4);
+                    if (d == 0.0) continue;
+                    Vec3d lv5 = lv2.offset(lv4.getPositiveDirection(), d);
+                    this.checkBlockCollision(lv2, lv5, collisionHandler, longSet);
+                    lv2 = lv5;
                 }
-                BlockState lv = this.getWorld().getBlockState(pos);
-                if (lv.isAir()) {
-                    return;
-                }
-                if (!longSet.add(pos.asLong())) {
-                    return;
-                }
-                VoxelShape lv2 = lv.getInsideCollisionShape(this.getWorld(), pos, this);
-                boolean bl3 = bl = lv2 == VoxelShapes.fullCube() || this.collides(lv2, lv3, lv2.offset(new Vec3d(pos)).getBoundingBoxes());
-                if (bl) {
-                    try {
-                        collisionHandler.updateIfNecessary(version);
-                        lv.onEntityCollision(this.getWorld(), pos, this, collisionHandler);
-                        this.onBlockCollision(lv);
-                    } catch (Throwable throwable) {
-                        CrashReport lv3 = CrashReport.create(throwable, "Colliding entity with block");
-                        CrashReportSection lv4 = lv3.addElement("Block being collided with");
-                        CrashReportSection.addBlockInfo(lv4, this.getWorld(), pos, lv);
-                        CrashReportSection lv5 = lv3.addElement("Entity being checked for collision");
-                        this.populateCrashReport(lv5);
-                        throw new CrashException(lv3);
-                    }
-                }
-                if (bl2 = this.collidesWithFluid(lv.getFluidState(), pos, lv2, lv3)) {
-                    collisionHandler.updateIfNecessary(version);
-                    lv.getFluidState().onEntityCollision(this.getWorld(), pos, this, collisionHandler);
-                }
-            });
+                continue;
+            }
+            this.checkBlockCollision(lv.from(), lv.to(), collisionHandler, longSet);
         }
         longSet.clear();
     }
 
-    private boolean collidesWithFluid(FluidState state, BlockPos fluidPos, Vec3d oldPos, Vec3d newPos) {
+    private void checkBlockCollision(Vec3d from, Vec3d to, EntityCollisionHandler.Impl collisionHandler, LongSet collidedBlockPositions) {
+        Box lv = this.calculateDefaultBoundingBox(to).contract(1.0E-5f);
+        BlockView.collectCollisionsBetween(from, to, lv, (pos, version) -> {
+            boolean bl2;
+            boolean bl;
+            if (!this.isAlive()) {
+                return false;
+            }
+            BlockState lv = this.getWorld().getBlockState(pos);
+            if (lv.isAir()) {
+                this.afterCollisionCheck(pos, false, false);
+                return true;
+            }
+            if (!collidedBlockPositions.add(pos.asLong())) {
+                return true;
+            }
+            VoxelShape lv2 = lv.getInsideCollisionShape(this.getWorld(), pos, this);
+            boolean bl3 = bl = lv2 == VoxelShapes.fullCube() || this.collides(from, to, lv2.offset(new Vec3d(pos)).getBoundingBoxes());
+            if (bl) {
+                try {
+                    collisionHandler.updateIfNecessary(version);
+                    lv.onEntityCollision(this.getWorld(), pos, this, collisionHandler);
+                    this.onBlockCollision(lv);
+                } catch (Throwable throwable) {
+                    CrashReport lv3 = CrashReport.create(throwable, "Colliding entity with block");
+                    CrashReportSection lv4 = lv3.addElement("Block being collided with");
+                    CrashReportSection.addBlockInfo(lv4, this.getWorld(), pos, lv);
+                    CrashReportSection lv5 = lv3.addElement("Entity being checked for collision");
+                    this.populateCrashReport(lv5);
+                    throw new CrashException(lv3);
+                }
+            }
+            if (bl2 = this.collidesWithFluid(lv.getFluidState(), pos, from, to)) {
+                collisionHandler.updateIfNecessary(version);
+                lv.getFluidState().onEntityCollision(this.getWorld(), pos, this, collisionHandler);
+            }
+            this.afterCollisionCheck(pos, bl, bl2);
+            return true;
+        });
+    }
+
+    private void afterCollisionCheck(BlockPos pos, boolean blockCollision, boolean fluidCollision) {
+    }
+
+    public boolean collidesWithFluid(FluidState state, BlockPos fluidPos, Vec3d oldPos, Vec3d newPos) {
         Box lv = state.getCollisionBox(this.getWorld(), fluidPos);
         return lv != null && this.collides(oldPos, newPos, List.of(lv));
     }
 
-    private boolean collides(Vec3d oldPos, Vec3d newPos, List<Box> boxes) {
+    public boolean collides(Vec3d oldPos, Vec3d newPos, List<Box> boxes) {
         Box lv = this.calculateDefaultBoundingBox(oldPos);
         Vec3d lv2 = newPos.subtract(oldPos);
         return lv.collides(lv2, boxes);
@@ -1301,6 +1361,19 @@ ComponentsAccess {
 
     public boolean isSubmergedInWater() {
         return this.submergedInWater && this.isTouchingWater();
+    }
+
+    public boolean isAtCloudHeight() {
+        Optional<Integer> optional = this.world.getDimension().cloudHeight();
+        if (optional.isEmpty()) {
+            return false;
+        }
+        int i = optional.get();
+        if (this.getY() + (double)this.getHeight() < (double)i) {
+            return false;
+        }
+        int j = i + 4;
+        return this.getY() <= (double)j;
     }
 
     public void updateSwimming() {
@@ -1731,7 +1804,7 @@ ComponentsAccess {
         return distance < (e *= 64.0 * renderDistanceMultiplier) * e;
     }
 
-    public boolean saveSelfNbt(NbtCompound nbt) {
+    public boolean saveSelfData(WriteView view) {
         if (this.removalReason != null && !this.removalReason.shouldSave()) {
             return false;
         }
@@ -1739,90 +1812,85 @@ ComponentsAccess {
         if (string == null) {
             return false;
         }
-        nbt.putString(ID_KEY, string);
-        this.writeNbt(nbt);
+        view.putString(ID_KEY, string);
+        this.writeData(view);
         return true;
     }
 
-    public boolean saveNbt(NbtCompound nbt) {
+    public boolean saveData(WriteView view) {
         if (this.hasVehicle()) {
             return false;
         }
-        return this.saveSelfNbt(nbt);
+        return this.saveSelfData(view);
     }
 
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public void writeData(WriteView view) {
         try {
             int i;
             if (this.vehicle != null) {
-                nbt.put("Pos", Vec3d.CODEC, new Vec3d(this.vehicle.getX(), this.getY(), this.vehicle.getZ()));
+                view.put(POS_KEY, Vec3d.CODEC, new Vec3d(this.vehicle.getX(), this.getY(), this.vehicle.getZ()));
             } else {
-                nbt.put("Pos", Vec3d.CODEC, this.getPos());
+                view.put(POS_KEY, Vec3d.CODEC, this.getPos());
             }
-            nbt.put("Motion", Vec3d.CODEC, this.getVelocity());
-            nbt.put("Rotation", Vec2f.CODEC, new Vec2f(this.getYaw(), this.getPitch()));
-            nbt.putDouble("fall_distance", this.fallDistance);
-            nbt.putShort("Fire", (short)this.fireTicks);
-            nbt.putShort("Air", (short)this.getAir());
-            nbt.putBoolean("OnGround", this.isOnGround());
-            nbt.putBoolean("Invulnerable", this.invulnerable);
-            nbt.putInt("PortalCooldown", this.portalCooldown);
-            nbt.put(UUID_KEY, Uuids.INT_STREAM_CODEC, this.getUuid());
-            Text lv = this.getCustomName();
-            if (lv != null) {
-                RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-                nbt.put("CustomName", TextCodecs.CODEC, lv2, lv);
-            }
+            view.put(MOTION_KEY, Vec3d.CODEC, this.getVelocity());
+            view.put(ROTATION_KEY, Vec2f.CODEC, new Vec2f(this.getYaw(), this.getPitch()));
+            view.putDouble(FALL_DISTANCE_KEY, this.fallDistance);
+            view.putShort(FIRE_KEY, (short)this.fireTicks);
+            view.putShort(AIR_KEY, (short)this.getAir());
+            view.putBoolean(ON_GROUND_KEY, this.isOnGround());
+            view.putBoolean(INVULNERABLE_KEY, this.invulnerable);
+            view.putInt(PORTAL_COOLDOWN_KEY, this.portalCooldown);
+            view.put(UUID_KEY, Uuids.INT_STREAM_CODEC, this.getUuid());
+            view.putNullable("CustomName", TextCodecs.CODEC, this.getCustomName());
             if (this.isCustomNameVisible()) {
-                nbt.putBoolean("CustomNameVisible", this.isCustomNameVisible());
+                view.putBoolean("CustomNameVisible", this.isCustomNameVisible());
             }
             if (this.isSilent()) {
-                nbt.putBoolean("Silent", this.isSilent());
+                view.putBoolean(SILENT_KEY, this.isSilent());
             }
             if (this.hasNoGravity()) {
-                nbt.putBoolean("NoGravity", this.hasNoGravity());
+                view.putBoolean(NO_GRAVITY_KEY, this.hasNoGravity());
             }
             if (this.glowing) {
-                nbt.putBoolean("Glowing", true);
+                view.putBoolean(GLOWING_KEY, true);
             }
             if ((i = this.getFrozenTicks()) > 0) {
-                nbt.putInt("TicksFrozen", this.getFrozenTicks());
+                view.putInt("TicksFrozen", this.getFrozenTicks());
             }
             if (this.hasVisualFire) {
-                nbt.putBoolean("HasVisualFire", this.hasVisualFire);
+                view.putBoolean("HasVisualFire", this.hasVisualFire);
             }
             if (!this.commandTags.isEmpty()) {
-                nbt.put("Tags", TAG_LIST_CODEC, List.copyOf(this.commandTags));
+                view.put("Tags", TAG_LIST_CODEC, List.copyOf(this.commandTags));
             }
             if (!this.customData.isEmpty()) {
-                nbt.put(CUSTOM_DATA_NBT_KEY, NbtComponent.CODEC, this.customData);
+                view.put(CUSTOM_DATA_KEY, NbtComponent.CODEC, this.customData);
             }
-            this.writeCustomDataToNbt(nbt);
+            this.writeCustomData(view);
             if (this.hasPassengers()) {
-                NbtList lv3 = new NbtList();
-                for (Entity lv4 : this.getPassengerList()) {
-                    NbtCompound lv5;
-                    if (!lv4.saveSelfNbt(lv5 = new NbtCompound())) continue;
-                    lv3.add(lv5);
+                WriteView.ListView lv = view.getList(PASSENGERS_KEY);
+                for (Entity lv2 : this.getPassengerList()) {
+                    WriteView lv3;
+                    if (lv2.saveSelfData(lv3 = lv.add())) continue;
+                    lv.removeLast();
                 }
-                if (!lv3.isEmpty()) {
-                    nbt.put(PASSENGERS_KEY, lv3);
+                if (lv.isEmpty()) {
+                    view.remove(PASSENGERS_KEY);
                 }
             }
         } catch (Throwable throwable) {
-            CrashReport lv6 = CrashReport.create(throwable, "Saving entity NBT");
-            CrashReportSection lv7 = lv6.addElement("Entity being saved");
-            this.populateCrashReport(lv7);
-            throw new CrashException(lv6);
+            CrashReport lv4 = CrashReport.create(throwable, "Saving entity NBT");
+            CrashReportSection lv5 = lv4.addElement("Entity being saved");
+            this.populateCrashReport(lv5);
+            throw new CrashException(lv4);
         }
-        return nbt;
     }
 
-    public void readNbt(NbtCompound nbt) {
+    public void readData(ReadView view) {
         try {
-            Vec3d lv = nbt.get("Pos", Vec3d.CODEC).orElse(Vec3d.ZERO);
-            Vec3d lv2 = nbt.get("Motion", Vec3d.CODEC).orElse(Vec3d.ZERO);
-            Vec2f lv3 = nbt.get("Rotation", Vec2f.CODEC).orElse(Vec2f.ZERO);
+            Vec3d lv = view.read(POS_KEY, Vec3d.CODEC).orElse(Vec3d.ZERO);
+            Vec3d lv2 = view.read(MOTION_KEY, Vec3d.CODEC).orElse(Vec3d.ZERO);
+            Vec2f lv3 = view.read(ROTATION_KEY, Vec2f.CODEC).orElse(Vec2f.ZERO);
             this.setVelocity(Math.abs(lv2.x) > 10.0 ? 0.0 : lv2.x, Math.abs(lv2.y) > 10.0 ? 0.0 : lv2.y, Math.abs(lv2.z) > 10.0 ? 0.0 : lv2.z);
             this.velocityDirty = true;
             double d = 3.0000512E7;
@@ -1832,13 +1900,13 @@ ComponentsAccess {
             this.resetPosition();
             this.setHeadYaw(this.getYaw());
             this.setBodyYaw(this.getYaw());
-            this.fallDistance = nbt.getDouble("fall_distance", 0.0);
-            this.fireTicks = nbt.getShort("Fire", (short)0);
-            this.setAir(nbt.getInt("Air", this.getMaxAir()));
-            this.onGround = nbt.getBoolean("OnGround", false);
-            this.invulnerable = nbt.getBoolean("Invulnerable", false);
-            this.portalCooldown = nbt.getInt("PortalCooldown", 0);
-            nbt.get(UUID_KEY, Uuids.INT_STREAM_CODEC).ifPresent(uuid -> {
+            this.fallDistance = view.getDouble(FALL_DISTANCE_KEY, 0.0);
+            this.fireTicks = view.getShort(FIRE_KEY, (short)0);
+            this.setAir(view.getInt(AIR_KEY, this.getMaxAir()));
+            this.onGround = view.getBoolean(ON_GROUND_KEY, false);
+            this.invulnerable = view.getBoolean(INVULNERABLE_KEY, false);
+            this.portalCooldown = view.getInt(PORTAL_COOLDOWN_KEY, 0);
+            view.read(UUID_KEY, Uuids.INT_STREAM_CODEC).ifPresent(uuid -> {
                 this.uuid = uuid;
                 this.uuidString = this.uuid.toString();
             });
@@ -1850,26 +1918,25 @@ ComponentsAccess {
             }
             this.refreshPosition();
             this.setRotation(this.getYaw(), this.getPitch());
-            RegistryOps<NbtElement> lv4 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            this.setCustomName(nbt.get("CustomName", TextCodecs.CODEC, lv4).orElse(null));
-            this.setCustomNameVisible(nbt.getBoolean("CustomNameVisible", false));
-            this.setSilent(nbt.getBoolean("Silent", false));
-            this.setNoGravity(nbt.getBoolean("NoGravity", false));
-            this.setGlowing(nbt.getBoolean("Glowing", false));
-            this.setFrozenTicks(nbt.getInt("TicksFrozen", 0));
-            this.hasVisualFire = nbt.getBoolean("HasVisualFire", false);
-            this.customData = nbt.get(CUSTOM_DATA_NBT_KEY, NbtComponent.CODEC).orElse(NbtComponent.DEFAULT);
+            this.setCustomName(view.read("CustomName", TextCodecs.CODEC).orElse(null));
+            this.setCustomNameVisible(view.getBoolean("CustomNameVisible", false));
+            this.setSilent(view.getBoolean(SILENT_KEY, false));
+            this.setNoGravity(view.getBoolean(NO_GRAVITY_KEY, false));
+            this.setGlowing(view.getBoolean(GLOWING_KEY, false));
+            this.setFrozenTicks(view.getInt("TicksFrozen", 0));
+            this.hasVisualFire = view.getBoolean("HasVisualFire", false);
+            this.customData = view.read(CUSTOM_DATA_KEY, NbtComponent.CODEC).orElse(NbtComponent.DEFAULT);
             this.commandTags.clear();
-            nbt.get("Tags", TAG_LIST_CODEC).ifPresent(this.commandTags::addAll);
-            this.readCustomDataFromNbt(nbt);
+            view.read("Tags", TAG_LIST_CODEC).ifPresent(this.commandTags::addAll);
+            this.readCustomData(view);
             if (this.shouldSetPositionOnLoad()) {
                 this.refreshPosition();
             }
         } catch (Throwable throwable) {
-            CrashReport lv5 = CrashReport.create(throwable, "Loading entity NBT");
-            CrashReportSection lv6 = lv5.addElement("Entity being loaded");
-            this.populateCrashReport(lv6);
-            throw new CrashException(lv5);
+            CrashReport lv4 = CrashReport.create(throwable, "Loading entity NBT");
+            CrashReportSection lv5 = lv4.addElement("Entity being loaded");
+            this.populateCrashReport(lv5);
+            throw new CrashException(lv4);
         }
     }
 
@@ -1884,9 +1951,9 @@ ComponentsAccess {
         return !lv.isSaveable() || lv2 == null ? null : lv2.toString();
     }
 
-    protected abstract void readCustomDataFromNbt(NbtCompound var1);
+    protected abstract void readCustomData(ReadView var1);
 
-    protected abstract void writeCustomDataToNbt(NbtCompound var1);
+    protected abstract void writeCustomData(WriteView var1);
 
     @Nullable
     public ItemEntity dropItem(ServerWorld world, ItemConvertible item) {
@@ -1904,14 +1971,19 @@ ComponentsAccess {
     }
 
     @Nullable
-    public ItemEntity dropStack(ServerWorld world, ItemStack stack, float yOffset) {
+    public ItemEntity dropStack(ServerWorld world, ItemStack stack, Vec3d offset) {
         if (stack.isEmpty()) {
             return null;
         }
-        ItemEntity lv = new ItemEntity(world, this.getX(), this.getY() + (double)yOffset, this.getZ(), stack);
+        ItemEntity lv = new ItemEntity(world, this.getX() + offset.x, this.getY() + offset.y, this.getZ() + offset.z, stack);
         lv.setToDefaultPickupDelay();
         world.spawnEntity(lv);
         return lv;
+    }
+
+    @Nullable
+    public ItemEntity dropStack(ServerWorld world, ItemStack stack, float yOffset) {
+        return this.dropStack(world, stack, new Vec3d(0.0, yOffset, 0.0));
     }
 
     public boolean isAlive() {
@@ -1931,37 +2003,123 @@ ComponentsAccess {
     }
 
     public ActionResult interact(PlayerEntity player, Hand hand) {
+        ItemStack lv4;
+        Object list;
+        LivingEntity lv2;
         Entity entity;
-        if (this.isAlive() && (entity = this) instanceof Leashable) {
-            Leashable lv = (Leashable)((Object)entity);
-            if (lv.getLeashHolder() == player) {
+        Leashable lv;
+        Entity entity2;
+        if (!this.getWorld().isClient && player.shouldCancelInteraction() && (entity2 = this) instanceof Leashable && (lv = (Leashable)((Object)entity2)).canBeLeashed() && this.isAlive() && (!((entity = this) instanceof LivingEntity) || !(lv2 = (LivingEntity)entity).isBaby()) && !(list = Leashable.collectLeashablesAround(this, leashable -> leashable.getLeashHolder() == player)).isEmpty()) {
+            boolean bl = false;
+            Iterator iterator = list.iterator();
+            while (iterator.hasNext()) {
+                Leashable lv3 = (Leashable)iterator.next();
+                if (!lv3.canBeLeashedTo(this)) continue;
+                lv3.attachLeash(this, true);
+                bl = true;
+            }
+            if (bl) {
+                this.getWorld().emitGameEvent(GameEvent.ENTITY_ACTION, this.getBlockPos(), GameEvent.Emitter.of(player));
+                this.playSoundIfNotSilent(SoundEvents.ITEM_LEAD_TIED);
+                return ActionResult.SUCCESS_SERVER.noIncrementStat();
+            }
+        }
+        if ((lv4 = player.getStackInHand(hand)).isOf(Items.SHEARS) && this.snipAllHeldLeashes(player)) {
+            lv4.damage(1, (LivingEntity)player, hand);
+            return ActionResult.SUCCESS;
+        }
+        list = this;
+        if (list instanceof MobEntity) {
+            MobEntity lv5 = (MobEntity)list;
+            if (lv4.isOf(Items.SHEARS) && lv5.canRemoveSaddle(player) && !player.shouldCancelInteraction() && this.shearEquipment(player, hand, lv4, lv5)) {
+                return ActionResult.SUCCESS;
+            }
+        }
+        if (this.isAlive() && (list = this) instanceof Leashable) {
+            Leashable lv6 = (Leashable)list;
+            if (lv6.getLeashHolder() == player) {
                 if (!this.getWorld().isClient()) {
                     if (player.isInCreativeMode()) {
-                        lv.detachLeashWithoutDrop();
+                        lv6.detachLeashWithoutDrop();
                     } else {
-                        lv.detachLeash();
+                        lv6.detachLeash();
                     }
                     this.emitGameEvent(GameEvent.ENTITY_INTERACT, player);
+                    this.playSoundIfNotSilent(SoundEvents.ITEM_LEAD_UNTIED);
                 }
                 return ActionResult.SUCCESS.noIncrementStat();
             }
-            ItemStack lv2 = player.getStackInHand(hand);
-            if (lv2.isOf(Items.LEAD) && lv.canLeashAttachTo()) {
-                if (!this.getWorld().isClient()) {
-                    lv.attachLeash(player, true);
+            ItemStack lv7 = player.getStackInHand(hand);
+            if (lv7.isOf(Items.LEAD) && !(lv6.getLeashHolder() instanceof PlayerEntity)) {
+                if (!this.getWorld().isClient() && lv6.canBeLeashedTo(player)) {
+                    if (lv6.isLeashed()) {
+                        lv6.detachLeash();
+                    }
+                    lv6.attachLeash(player, true);
+                    this.playSoundIfNotSilent(SoundEvents.ITEM_LEAD_TIED);
+                    lv7.decrement(1);
                 }
-                lv2.decrement(1);
                 return ActionResult.SUCCESS;
             }
         }
         return ActionResult.PASS;
     }
 
-    public boolean collidesWith(Entity other) {
-        return other.isCollidable() && !this.isConnectedThroughVehicle(other);
+    public boolean snipAllHeldLeashes(@Nullable PlayerEntity player) {
+        World world;
+        boolean bl = this.detachAllHeldLeashes(player);
+        if (bl && (world = this.getWorld()) instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            lv.playSound(null, this.getBlockPos(), SoundEvents.ITEM_SHEARS_SNIP, player != null ? player.getSoundCategory() : this.getSoundCategory());
+        }
+        return bl;
     }
 
-    public boolean isCollidable() {
+    public boolean detachAllHeldLeashes(@Nullable PlayerEntity player) {
+        Leashable lv;
+        List<Leashable> list = Leashable.collectLeashablesHeldBy(this);
+        boolean bl = !list.isEmpty();
+        Entity entity = this;
+        if (entity instanceof Leashable && (lv = (Leashable)((Object)entity)).isLeashed()) {
+            lv.detachLeash();
+            bl = true;
+        }
+        for (Leashable lv2 : list) {
+            lv2.detachLeash();
+        }
+        if (bl) {
+            this.emitGameEvent(GameEvent.SHEAR, player);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean shearEquipment(PlayerEntity player, Hand hand, ItemStack shears, MobEntity entity) {
+        for (EquipmentSlot lv : EquipmentSlot.VALUES) {
+            ItemStack lv2 = entity.getEquippedStack(lv);
+            EquippableComponent lv3 = lv2.get(DataComponentTypes.EQUIPPABLE);
+            if (lv3 == null || !lv3.canBeSheared() || EnchantmentHelper.hasAnyEnchantmentsWith(lv2, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE) && !player.isCreative()) continue;
+            shears.damage(1, (LivingEntity)player, LivingEntity.getSlotForHand(hand));
+            Vec3d lv4 = this.dimensions.attachments().getPointOrDefault(EntityAttachmentType.PASSENGER);
+            entity.equipLootStack(lv, ItemStack.EMPTY);
+            this.emitGameEvent(GameEvent.SHEAR, player);
+            this.playSoundIfNotSilent(lv3.shearingSound().value());
+            World world = this.getWorld();
+            if (world instanceof ServerWorld) {
+                ServerWorld lv5 = (ServerWorld)world;
+                this.dropStack(lv5, lv2, lv4);
+                Criteria.PLAYER_SHEARED_EQUIPMENT.trigger((ServerPlayerEntity)player, lv2, entity);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    public boolean collidesWith(Entity other) {
+        return other.isCollidable(this) && !this.isConnectedThroughVehicle(other);
+    }
+
+    public boolean isCollidable(@Nullable Entity entity) {
         return false;
     }
 
@@ -2559,9 +2717,11 @@ ComponentsAccess {
     }
 
     public void copyFrom(Entity original) {
-        NbtCompound lv = original.writeNbt(new NbtCompound());
-        lv.remove("Dimension");
-        this.readNbt(lv);
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(this.getErrorReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, original.getRegistryManager());
+            original.writeData(lv2);
+            this.readData(NbtReadView.create(lv, this.getRegistryManager(), lv2.getNbt()));
+        }
         this.portalCooldown = original.portalCooldown;
         this.portalManager = original.portalManager;
     }
@@ -2585,7 +2745,7 @@ ComponentsAccess {
             this.stopRiding();
         }
         if (bl) {
-            return this.teleportCrossDimension(lv2, teleportTarget);
+            return this.teleportCrossDimension(lv, lv2, teleportTarget);
         }
         return this.teleportSameDimension(lv, teleportTarget);
     }
@@ -2605,7 +2765,7 @@ ComponentsAccess {
         return this;
     }
 
-    private Entity teleportCrossDimension(ServerWorld world, TeleportTarget teleportTarget) {
+    private Entity teleportCrossDimension(ServerWorld from, ServerWorld to, TeleportTarget teleportTarget) {
         Entity lv2;
         List<Entity> list = this.getPassengerList();
         ArrayList<Entity> list2 = new ArrayList<Entity>(list.size());
@@ -2617,7 +2777,7 @@ ComponentsAccess {
         }
         Profiler lv3 = Profilers.get();
         lv3.push("teleportCrossDimension");
-        lv2 = this.getType().create(world, SpawnReason.DIMENSION_TRAVEL);
+        lv2 = this.getType().create(to, SpawnReason.DIMENSION_TRAVEL);
         if (lv2 == null) {
             lv3.pop();
             return null;
@@ -2625,14 +2785,24 @@ ComponentsAccess {
         lv2.copyFrom(this);
         this.removeFromDimension();
         lv2.setPosition(PlayerPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives());
-        world.onDimensionChanged(lv2);
+        to.onDimensionChanged(lv2);
         for (Entity lv4 : list2) {
             lv4.startRiding(lv2, true);
         }
-        world.resetIdleTimeout();
+        to.resetIdleTimeout();
         teleportTarget.postTeleportTransition().onTransition(lv2);
+        this.teleportSpectatingPlayers(teleportTarget, from);
         lv3.pop();
         return lv2;
+    }
+
+    protected void teleportSpectatingPlayers(TeleportTarget teleportTarget, ServerWorld from) {
+        List<ServerPlayerEntity> list = List.copyOf(from.getPlayers());
+        for (ServerPlayerEntity lv : list) {
+            if (lv.getCameraEntity() != this) continue;
+            lv.teleportTo(teleportTarget);
+            lv.setCameraEntity(null);
+        }
     }
 
     private TeleportTarget getPassengerTeleportTarget(TeleportTarget teleportTarget, Entity passenger) {
@@ -2666,7 +2836,7 @@ ComponentsAccess {
         this.refreshPosition();
         this.resetPosition();
         this.setVelocity(lv2.deltaMovement());
-        this.queuedCollisionChecks.clear();
+        this.clearQueuedCollisionChecks();
     }
 
     public void rotate(float yaw, float pitch) {
@@ -2685,11 +2855,20 @@ ComponentsAccess {
     }
 
     protected void removeFromDimension() {
+        Object object;
         this.setRemoved(RemovalReason.CHANGED_DIMENSION);
         Entity entity = this;
         if (entity instanceof Leashable) {
             Leashable lv = (Leashable)((Object)entity);
             lv.detachLeashWithoutDrop();
+        }
+        if ((object = this) instanceof ServerWaypoint) {
+            ServerWaypoint lv2 = (ServerWaypoint)object;
+            object = this.world;
+            if (object instanceof ServerWorld) {
+                ServerWorld lv3 = (ServerWorld)object;
+                lv3.getWaypointHandler().onUntrack(lv2);
+            }
         }
     }
 
@@ -2923,20 +3102,8 @@ ComponentsAccess {
         return this.standingEyeHeight;
     }
 
-    public Vec3d getLeashOffset(float tickProgress) {
-        return this.getLeashOffset();
-    }
-
-    protected Vec3d getLeashOffset() {
-        return new Vec3d(0.0, this.getStandingEyeHeight(), this.getWidth() * 0.4f);
-    }
-
     public StackReference getStackReference(int mappedIndex) {
         return StackReference.EMPTY;
-    }
-
-    public World getEntityWorld() {
-        return this.getWorld();
     }
 
     @Nullable
@@ -3124,7 +3291,7 @@ ComponentsAccess {
     }
 
     protected int getBurningDuration() {
-        return 1;
+        return 0;
     }
 
     public ServerCommandSource getCommandSource(ServerWorld world) {
@@ -3334,6 +3501,7 @@ ComponentsAccess {
 
     public final void setPos(double x, double y, double z) {
         if (this.pos.x != x || this.pos.y != y || this.pos.z != z) {
+            World world;
             this.pos = new Vec3d(x, y, z);
             int i = MathHelper.floor(x);
             int j = MathHelper.floor(y);
@@ -3346,10 +3514,38 @@ ComponentsAccess {
                 }
             }
             this.changeListener.updateEntityPosition();
+            if (!this.firstUpdate && (world = this.world) instanceof ServerWorld) {
+                ServerWorld lv = (ServerWorld)world;
+                if (!this.isRemoved()) {
+                    ServerPlayerEntity lv3;
+                    ServerWaypoint lv2;
+                    Entity entity = this;
+                    if (entity instanceof ServerWaypoint && (lv2 = (ServerWaypoint)((Object)entity)).hasWaypoint()) {
+                        lv.getWaypointHandler().onUpdate(lv2);
+                    }
+                    if ((entity = this) instanceof ServerPlayerEntity && (lv3 = (ServerPlayerEntity)entity).canReceiveWaypoints() && lv3.networkHandler != null) {
+                        lv.getWaypointHandler().updatePlayerPos(lv3);
+                    }
+                }
+            }
         }
     }
 
     public void checkDespawn() {
+    }
+
+    public Vec3d[] getHeldQuadLeashOffsets() {
+        return Leashable.createQuadLeashOffsets(this, 0.0, 0.5, 0.5, 0.0);
+    }
+
+    public boolean hasQuadLeashAttachmentPoints() {
+        return false;
+    }
+
+    public void tickHeldLeash(Leashable leashedEntity) {
+    }
+
+    public void onHeldLeashUpdate(Leashable heldLeashable) {
     }
 
     public Vec3d getLeashPos(float tickProgress) {
@@ -3477,6 +3673,10 @@ ComponentsAccess {
         return true;
     }
 
+    public boolean isFlyingVehicle() {
+        return false;
+    }
+
     public World getWorld() {
         return this.world;
     }
@@ -3579,6 +3779,10 @@ ComponentsAccess {
         return false;
     }
 
+    public ErrorReporter.Context getErrorReporterContext() {
+        return new ErrorReporterContext(this);
+    }
+
     public static enum RemovalReason {
         KILLED(true, false),
         DISCARDED(true, false),
@@ -3603,7 +3807,7 @@ ComponentsAccess {
         }
     }
 
-    record QueuedCollisionCheck(Vec3d from, Vec3d to) {
+    record QueuedCollisionCheck(Vec3d from, Vec3d to, boolean axisIndependant) {
     }
 
     public static enum MoveEffect {
@@ -3636,6 +3840,14 @@ ComponentsAccess {
     @FunctionalInterface
     public static interface PositionUpdater {
         public void accept(Entity var1, double var2, double var4, double var6);
+    }
+
+    record ErrorReporterContext(Entity entity) implements ErrorReporter.Context
+    {
+        @Override
+        public String getName() {
+            return this.entity.toString();
+        }
     }
 }
 

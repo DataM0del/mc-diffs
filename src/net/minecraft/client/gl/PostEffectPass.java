@@ -8,51 +8,75 @@
 package net.minecraft.client.gl;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.ProjectionType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import java.util.ArrayList;
+import com.mojang.datafixers.util.Pair;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.PostEffectPipeline;
+import net.minecraft.client.gl.MappableRingBuffer;
+import net.minecraft.client.gl.UniformValue;
 import net.minecraft.client.render.FrameGraphBuilder;
 import net.minecraft.client.render.FramePass;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.util.Handle;
 import net.minecraft.util.Identifier;
-import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
+import org.lwjgl.system.MemoryStack;
 
 @Environment(value=EnvType.CLIENT)
-public class PostEffectPass {
+public class PostEffectPass
+implements AutoCloseable {
+    private static final int SIZE = new Std140SizeCalculator().putVec2().get();
     private final String id;
     private final RenderPipeline pipeline;
     private final Identifier outputTargetId;
-    private final List<PostEffectPipeline.Uniform> uniforms;
-    private final List<Sampler> samplers = new ArrayList<Sampler>();
+    private final Map<String, GpuBuffer> uniformBuffers = new HashMap<String, GpuBuffer>();
+    private final MappableRingBuffer samplerInfoBuffer;
+    private final List<Sampler> samplers;
 
-    public PostEffectPass(RenderPipeline pipeline, Identifier outputTargetId, List<PostEffectPipeline.Uniform> uniforms) {
+    public PostEffectPass(RenderPipeline pipeline, Identifier outputTargetId, Map<String, List<UniformValue>> uniforms, List<Sampler> samplers) {
         this.pipeline = pipeline;
         this.id = pipeline.getLocation().toString();
         this.outputTargetId = outputTargetId;
-        this.uniforms = uniforms;
+        this.samplers = samplers;
+        for (Map.Entry<String, List<UniformValue>> entry : uniforms.entrySet()) {
+            List<UniformValue> list2 = entry.getValue();
+            if (list2.isEmpty()) continue;
+            Std140SizeCalculator std140SizeCalculator = new Std140SizeCalculator();
+            for (UniformValue lv : list2) {
+                lv.addSize(std140SizeCalculator);
+            }
+            int i = std140SizeCalculator.get();
+            MemoryStack memoryStack = MemoryStack.stackPush();
+            try {
+                Std140Builder std140Builder = Std140Builder.onStack(memoryStack, i);
+                for (UniformValue lv2 : list2) {
+                    lv2.write(std140Builder);
+                }
+                this.uniformBuffers.put(entry.getKey(), RenderSystem.getDevice().createBuffer(() -> this.id + " / " + (String)entry.getKey(), 128, std140Builder.get()));
+            } finally {
+                if (memoryStack == null) continue;
+                memoryStack.close();
+            }
+        }
+        this.samplerInfoBuffer = new MappableRingBuffer(() -> this.id + " SamplerInfo", 130, (samplers.size() + 1) * SIZE);
     }
 
-    public void addSampler(Sampler sampler) {
-        this.samplers.add(sampler);
-    }
-
-    public void render(FrameGraphBuilder builder, Map<Identifier, Handle<Framebuffer>> handles, Matrix4f viewMatrix, @Nullable Consumer<RenderPass> additionalUniformsSetter) {
+    public void render(FrameGraphBuilder builder, Map<Identifier, Handle<Framebuffer>> handles, GpuBufferSlice gpuBufferSlice) {
         FramePass lv = builder.createPass(this.id);
         for (Sampler lv2 : this.samplers) {
             lv2.preRender(lv, handles);
@@ -64,41 +88,59 @@ public class PostEffectPass {
         lv.setRenderer(() -> {
             Framebuffer lv = (Framebuffer)lv3.get();
             RenderSystem.backupProjectionMatrix();
-            RenderSystem.setProjectionMatrix(viewMatrix, ProjectionType.ORTHOGRAPHIC);
+            RenderSystem.setProjectionMatrix(gpuBufferSlice, ProjectionType.ORTHOGRAPHIC);
+            CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
+            List<Pair> list = this.samplers.stream().map(sampler -> Pair.of(sampler.samplerName(), sampler.getTexture(handles))).toList();
+            try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(this.samplerInfoBuffer.getBlocking(), false, true);){
+                Std140Builder std140Builder = Std140Builder.intoBuffer(mappedView.data());
+                std140Builder.putVec2(lv.textureWidth, lv.textureHeight);
+                for (Pair pair : list) {
+                    std140Builder.putVec2(((GpuTextureView)pair.getSecond()).getWidth(0), ((GpuTextureView)pair.getSecond()).getHeight(0));
+                }
+            }
             GpuBuffer gpuBuffer = RenderSystem.getQuadVertexBuffer();
             RenderSystem.ShapeIndexBuffer lv2 = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
             GpuBuffer gpuBuffer2 = lv2.getIndexBuffer(6);
-            try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(lv.getColorAttachment(), OptionalInt.empty(), lv.useDepthAttachment ? lv.getDepthAttachment() : null, OptionalDouble.empty());){
+            try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "Post pass " + this.id, lv.getColorAttachmentView(), OptionalInt.empty(), lv.useDepthAttachment ? lv.getDepthAttachmentView() : null, OptionalDouble.empty());){
                 renderPass.setPipeline(this.pipeline);
-                renderPass.setUniform("OutSize", new float[]{lv.textureWidth, lv.textureHeight});
+                RenderSystem.bindDefaultUniforms(renderPass);
+                renderPass.setUniform("SamplerInfo", this.samplerInfoBuffer.getBlocking());
+                for (Map.Entry<String, GpuBuffer> entry : this.uniformBuffers.entrySet()) {
+                    renderPass.setUniform(entry.getKey(), entry.getValue());
+                }
                 renderPass.setVertexBuffer(0, gpuBuffer);
                 renderPass.setIndexBuffer(gpuBuffer2, lv2.getIndexType());
-                for (Sampler lv3 : this.samplers) {
-                    lv3.bindSampler(renderPass, handles);
+                for (Pair pair2 : list) {
+                    renderPass.bindSampler((String)pair2.getFirst() + "Sampler", (GpuTextureView)pair2.getSecond());
                 }
-                if (additionalUniformsSetter != null) {
-                    additionalUniformsSetter.accept(renderPass);
-                }
-                for (PostEffectPipeline.Uniform lv4 : this.uniforms) {
-                    lv4.apply(renderPass);
-                }
-                renderPass.drawIndexed(0, 6);
+                renderPass.drawIndexed(0, 0, 6, 1);
             }
+            this.samplerInfoBuffer.rotate();
             RenderSystem.restoreProjectionMatrix();
-            for (Sampler lv5 : this.samplers) {
-                lv5.postRender(handles);
+            for (Sampler lv3 : this.samplers) {
+                lv3.postRender(handles);
             }
         });
+    }
+
+    @Override
+    public void close() {
+        for (GpuBuffer gpuBuffer : this.uniformBuffers.values()) {
+            gpuBuffer.close();
+        }
+        this.samplerInfoBuffer.close();
     }
 
     @Environment(value=EnvType.CLIENT)
     public static interface Sampler {
         public void preRender(FramePass var1, Map<Identifier, Handle<Framebuffer>> var2);
 
-        public void bindSampler(RenderPass var1, Map<Identifier, Handle<Framebuffer>> var2);
-
         default public void postRender(Map<Identifier, Handle<Framebuffer>> internalTargets) {
         }
+
+        public GpuTextureView getTexture(Map<Identifier, Handle<Framebuffer>> var1);
+
+        public String samplerName();
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -118,24 +160,23 @@ public class PostEffectPass {
         }
 
         @Override
-        public void bindSampler(RenderPass pass, Map<Identifier, Handle<Framebuffer>> internalTargets) {
-            GpuTexture gpuTexture;
-            Handle<Framebuffer> lv = this.getTarget(internalTargets);
-            Framebuffer lv2 = lv.get();
-            lv2.setFilter(this.bilinear ? FilterMode.LINEAR : FilterMode.NEAREST);
-            GpuTexture gpuTexture2 = gpuTexture = this.depthBuffer ? lv2.getDepthAttachment() : lv2.getColorAttachment();
-            if (gpuTexture == null) {
-                throw new IllegalStateException("Missing " + (this.depthBuffer ? "depth" : "color") + "texture for target " + String.valueOf(this.targetId));
-            }
-            pass.bindSampler(this.samplerName + "Sampler", gpuTexture);
-            pass.setUniform(this.samplerName + "Size", new float[]{lv2.textureWidth, lv2.textureHeight});
-        }
-
-        @Override
         public void postRender(Map<Identifier, Handle<Framebuffer>> internalTargets) {
             if (this.bilinear) {
                 this.getTarget(internalTargets).get().setFilter(FilterMode.NEAREST);
             }
+        }
+
+        @Override
+        public GpuTextureView getTexture(Map<Identifier, Handle<Framebuffer>> internalTargets) {
+            GpuTextureView gpuTextureView;
+            Handle<Framebuffer> lv = this.getTarget(internalTargets);
+            Framebuffer lv2 = lv.get();
+            lv2.setFilter(this.bilinear ? FilterMode.LINEAR : FilterMode.NEAREST);
+            GpuTextureView gpuTextureView2 = gpuTextureView = this.depthBuffer ? lv2.getDepthAttachmentView() : lv2.getColorAttachmentView();
+            if (gpuTextureView == null) {
+                throw new IllegalStateException("Missing " + (this.depthBuffer ? "depth" : "color") + "texture for target " + String.valueOf(this.targetId));
+            }
+            return gpuTextureView;
         }
     }
 
@@ -147,9 +188,8 @@ public class PostEffectPass {
         }
 
         @Override
-        public void bindSampler(RenderPass pass, Map<Identifier, Handle<Framebuffer>> internalTargets) {
-            pass.bindSampler(this.samplerName + "Sampler", this.texture.getGlTexture());
-            pass.setUniform(this.samplerName + "Size", new float[]{this.width, this.height});
+        public GpuTextureView getTexture(Map<Identifier, Handle<Framebuffer>> internalTargets) {
+            return this.texture.getGlTextureView();
         }
     }
 }

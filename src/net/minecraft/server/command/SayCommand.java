@@ -14,7 +14,7 @@ import net.minecraft.server.command.ServerCommandSource;
 
 public class SayCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("say").requires(source -> source.hasPermissionLevel(2))).then(CommandManager.argument("message", MessageArgumentType.message()).executes(context -> {
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("say").requires(CommandManager.requirePermissionLevel(2))).then(CommandManager.argument("message", MessageArgumentType.message()).executes(context -> {
             MessageArgumentType.getSignedMessage(context, "message", message -> {
                 ServerCommandSource lv = (ServerCommandSource)context.getSource();
                 PlayerManager lv2 = lv.getServer().getPlayerManager();

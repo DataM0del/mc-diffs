@@ -11,7 +11,6 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.registry.tag.TagKey;
 
 public class VanillaFluidTagProvider
 extends ValueLookupTagProvider<Fluid> {
@@ -21,8 +20,8 @@ extends ValueLookupTagProvider<Fluid> {
 
     @Override
     protected void configure(RegistryWrapper.WrapperLookup registries) {
-        ((ValueLookupTagProvider.ObjectBuilder)this.getOrCreateTagBuilder((TagKey)FluidTags.WATER)).add(Fluids.WATER, Fluids.FLOWING_WATER);
-        ((ValueLookupTagProvider.ObjectBuilder)this.getOrCreateTagBuilder((TagKey)FluidTags.LAVA)).add(Fluids.LAVA, Fluids.FLOWING_LAVA);
+        this.builder(FluidTags.WATER).add((Fluid[])new Fluid[]{Fluids.WATER, Fluids.FLOWING_WATER});
+        this.builder(FluidTags.LAVA).add((Fluid[])new Fluid[]{Fluids.LAVA, Fluids.FLOWING_LAVA});
     }
 }
 

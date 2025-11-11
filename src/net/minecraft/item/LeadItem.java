@@ -4,9 +4,7 @@
 package net.minecraft.item;
 
 import java.util.List;
-import java.util.function.Predicate;
 import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.Leashable;
 import net.minecraft.entity.decoration.LeashKnotEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -15,7 +13,7 @@ import net.minecraft.item.ItemUsageContext;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 
@@ -41,31 +39,22 @@ extends Item {
 
     public static ActionResult attachHeldMobsToBlock(PlayerEntity player, World world, BlockPos pos) {
         LeashKnotEntity lv = null;
-        List<Leashable> list = LeadItem.collectLeashablesAround(world, pos, entity -> entity.getLeashHolder() == player);
+        List<Leashable> list = Leashable.collectLeashablesAround(world, Vec3d.ofCenter(pos), entity -> entity.getLeashHolder() == player);
+        boolean bl = false;
         for (Leashable lv2 : list) {
             if (lv == null) {
                 lv = LeashKnotEntity.getOrCreate(world, pos);
                 lv.onPlace();
             }
+            if (!lv2.canBeLeashedTo(lv)) continue;
             lv2.attachLeash(lv, true);
+            bl = true;
         }
-        if (!list.isEmpty()) {
+        if (bl) {
             world.emitGameEvent(GameEvent.BLOCK_ATTACH, pos, GameEvent.Emitter.of(player));
             return ActionResult.SUCCESS_SERVER;
         }
         return ActionResult.PASS;
-    }
-
-    public static List<Leashable> collectLeashablesAround(World world, BlockPos pos, Predicate<Leashable> predicate) {
-        double d = 7.0;
-        int i = pos.getX();
-        int j = pos.getY();
-        int k = pos.getZ();
-        Box lv = new Box((double)i - 7.0, (double)j - 7.0, (double)k - 7.0, (double)i + 7.0, (double)j + 7.0, (double)k + 7.0);
-        return world.getEntitiesByClass(Entity.class, lv, entity -> {
-            Leashable lv;
-            return entity instanceof Leashable && predicate.test(lv = (Leashable)((Object)entity));
-        }).stream().map(Leashable.class::cast).toList();
     }
 }
 

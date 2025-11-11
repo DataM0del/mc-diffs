@@ -12,8 +12,8 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.toast.Toast;
 import net.minecraft.client.toast.ToastManager;
 import net.minecraft.text.OrderedText;
@@ -45,7 +45,7 @@ implements Toast {
     private final boolean hasProgressBar;
     private final int displayDuration;
 
-    public TutorialToast(TextRenderer textRenderer, Type type, Text title, @Nullable Text description, boolean hasProgressBar, int i) {
+    public TutorialToast(TextRenderer textRenderer, Type type, Text title, @Nullable Text description, boolean hasProgressBar, int displayDuration) {
         this.type = type;
         this.text = new ArrayList<OrderedText>(2);
         this.text.addAll(textRenderer.wrapLines(title.copy().withColor(Colors.PURPLE), 126));
@@ -53,7 +53,7 @@ implements Toast {
             this.text.addAll(textRenderer.wrapLines(description, 126));
         }
         this.hasProgressBar = hasProgressBar;
-        this.displayDuration = i;
+        this.displayDuration = displayDuration;
     }
 
     public TutorialToast(TextRenderer textRenderer, Type type, Text title, @Nullable Text description, boolean hasProgressBar) {
@@ -92,7 +92,7 @@ implements Toast {
     public void draw(DrawContext context, TextRenderer textRenderer, long startTime) {
         int m;
         int i = this.getHeight();
-        context.drawGuiTexture(RenderLayer::getGuiTextured, TEXTURE, 0, 0, this.getWidth(), i);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, this.getWidth(), i);
         this.type.drawIcon(context, 6, 6);
         int j = this.text.size() * 11;
         int k = 7 + (this.getTextHeight() - j) / 2;
@@ -132,7 +132,7 @@ implements Toast {
         }
 
         public void drawIcon(DrawContext context, int x, int y) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, this.texture, x, y, 20, 20);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture, x, y, 20, 20);
         }
     }
 }

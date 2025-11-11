@@ -24,14 +24,12 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -253,23 +251,21 @@ implements FlyingItemEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Life", this.life);
-        nbt.putInt("LifeTime", this.lifeTime);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("FireworksItem", ItemStack.CODEC, lv, this.getStack());
-        nbt.putBoolean("ShotAtAngle", this.dataTracker.get(SHOT_AT_ANGLE));
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("Life", this.life);
+        view.putInt("LifeTime", this.lifeTime);
+        view.put("FireworksItem", ItemStack.CODEC, this.getStack());
+        view.putBoolean("ShotAtAngle", this.dataTracker.get(SHOT_AT_ANGLE));
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.life = nbt.getInt("Life", 0);
-        this.lifeTime = nbt.getInt("LifeTime", 0);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.dataTracker.set(ITEM, nbt.get("FireworksItem", ItemStack.CODEC, lv).orElse(FireworkRocketEntity.getDefaultStack()));
-        this.dataTracker.set(SHOT_AT_ANGLE, nbt.getBoolean("ShotAtAngle", false));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.life = view.getInt("Life", 0);
+        this.lifeTime = view.getInt("LifeTime", 0);
+        this.dataTracker.set(ITEM, view.read("FireworksItem", ItemStack.CODEC).orElse(FireworkRocketEntity.getDefaultStack()));
+        this.dataTracker.set(SHOT_AT_ANGLE, view.getBoolean("ShotAtAngle", false));
     }
 
     private List<FireworkExplosionComponent> getExplosions() {

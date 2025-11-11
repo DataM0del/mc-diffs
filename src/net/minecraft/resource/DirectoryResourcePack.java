@@ -15,12 +15,14 @@ import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
 import net.minecraft.resource.AbstractFileResourcePack;
 import net.minecraft.resource.InputSupplier;
 import net.minecraft.resource.OverlayResourcePack;
@@ -31,6 +33,7 @@ import net.minecraft.resource.ResourceType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.path.PathUtil;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -95,8 +98,8 @@ extends AbstractFileResourcePack {
     }
 
     public static void findResources(String namespace, Path path, List<String> prefixSegments, ResourcePack.ResultConsumer consumer) {
-        Path path22 = PathUtil.getPath(path, prefixSegments);
-        try (Stream<Path> stream2 = Files.find(path22, Integer.MAX_VALUE, (path2, attributes) -> attributes.isRegularFile(), new FileVisitOption[0]);){
+        Path path2 = PathUtil.getPath(path, prefixSegments);
+        try (Stream<Path> stream2 = Files.find(path2, Integer.MAX_VALUE, DirectoryResourcePack::isRegularFile, new FileVisitOption[0]);){
             stream2.forEach(foundPath -> {
                 String string2 = SEPARATOR_JOINER.join(path.relativize((Path)foundPath));
                 Identifier lv = Identifier.tryParse(namespace, string2);
@@ -108,8 +111,15 @@ extends AbstractFileResourcePack {
             });
         } catch (NoSuchFileException | NotDirectoryException stream2) {
         } catch (IOException iOException) {
-            LOGGER.error("Failed to list path {}", (Object)path22, (Object)iOException);
+            LOGGER.error("Failed to list path {}", (Object)path2, (Object)iOException);
         }
+    }
+
+    private static boolean isRegularFile(Path path, BasicFileAttributes fileAttributes) {
+        if (SharedConstants.isDevelopment) {
+            return fileAttributes.isRegularFile() && !StringUtils.equalsIgnoreCase(path.getFileName().toString(), ".ds_store");
+        }
+        return fileAttributes.isRegularFile();
     }
 
     @Override

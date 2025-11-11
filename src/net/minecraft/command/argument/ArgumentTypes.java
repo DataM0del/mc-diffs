@@ -28,6 +28,7 @@ import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.command.argument.GameModeArgumentType;
 import net.minecraft.command.argument.GameProfileArgumentType;
 import net.minecraft.command.argument.HeightmapArgumentType;
+import net.minecraft.command.argument.HexColorArgumentType;
 import net.minecraft.command.argument.IdentifierArgumentType;
 import net.minecraft.command.argument.ItemPredicateArgumentType;
 import net.minecraft.command.argument.ItemSlotArgumentType;
@@ -94,6 +95,7 @@ public class ArgumentTypes {
         ArgumentTypes.register(registry, "item_stack", ItemStackArgumentType.class, ConstantArgumentSerializer.of(ItemStackArgumentType::itemStack));
         ArgumentTypes.register(registry, "item_predicate", ItemPredicateArgumentType.class, ConstantArgumentSerializer.of(ItemPredicateArgumentType::itemPredicate));
         ArgumentTypes.register(registry, "color", ColorArgumentType.class, ConstantArgumentSerializer.of(ColorArgumentType::color));
+        ArgumentTypes.register(registry, "hex_color", HexColorArgumentType.class, ConstantArgumentSerializer.of(HexColorArgumentType::hexColor));
         ArgumentTypes.register(registry, "component", TextArgumentType.class, ConstantArgumentSerializer.of(TextArgumentType::text));
         ArgumentTypes.register(registry, "style", StyleArgumentType.class, ConstantArgumentSerializer.of(StyleArgumentType::style));
         ArgumentTypes.register(registry, "message", MessageArgumentType.class, ConstantArgumentSerializer.of(MessageArgumentType::message));
@@ -131,6 +133,7 @@ public class ArgumentTypes {
         ArgumentTypes.register(registry, "loot_table", RegistryEntryArgumentType.LootTableArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::lootTable));
         ArgumentTypes.register(registry, "loot_predicate", RegistryEntryArgumentType.LootConditionArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::lootCondition));
         ArgumentTypes.register(registry, "loot_modifier", RegistryEntryArgumentType.LootFunctionArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::lootFunction));
+        ArgumentTypes.register(registry, "dialog", RegistryEntryArgumentType.DialogArgumentType.class, ConstantArgumentSerializer.of(RegistryEntryArgumentType::dialog));
         return ArgumentTypes.register(registry, "uuid", UuidArgumentType.class, ConstantArgumentSerializer.of(UuidArgumentType::uuid));
     }
 

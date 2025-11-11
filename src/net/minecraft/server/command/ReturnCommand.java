@@ -17,10 +17,11 @@ import net.minecraft.command.Forkable;
 import net.minecraft.command.Frame;
 import net.minecraft.command.SingleCommandAction;
 import net.minecraft.server.command.AbstractServerCommandSource;
+import net.minecraft.server.command.CommandManager;
 
 public class ReturnCommand {
     public static <T extends AbstractServerCommandSource<T>> void register(CommandDispatcher<T> dispatcher) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("return").requires(source -> source.hasPermissionLevel(2))).then(RequiredArgumentBuilder.argument("value", IntegerArgumentType.integer()).executes(new ValueCommand()))).then(LiteralArgumentBuilder.literal("fail").executes(new FailCommand()))).then(LiteralArgumentBuilder.literal("run").forward(dispatcher.getRoot(), new ReturnRunRedirector(), false)));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)LiteralArgumentBuilder.literal("return").requires(CommandManager.requirePermissionLevel(2))).then(RequiredArgumentBuilder.argument("value", IntegerArgumentType.integer()).executes(new ValueCommand()))).then(LiteralArgumentBuilder.literal("fail").executes(new FailCommand()))).then(LiteralArgumentBuilder.literal("run").forward(dispatcher.getRoot(), new ReturnRunRedirector(), false)));
     }
 
     static class ValueCommand<T extends AbstractServerCommandSource<T>>

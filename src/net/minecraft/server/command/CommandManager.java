@@ -3,7 +3,6 @@
  */
 package net.minecraft.server.command;
 
-import com.google.common.collect.Maps;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
@@ -14,6 +13,8 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContextBuilder;
 import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
 import com.mojang.logging.LogUtils;
@@ -29,7 +30,8 @@ import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.command.CommandExecutionContext;
 import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.command.CommandSource;
+import net.minecraft.command.PermissionLevelPredicate;
+import net.minecraft.command.PermissionLevelSource;
 import net.minecraft.command.ReturnValueConsumer;
 import net.minecraft.command.argument.ArgumentHelper;
 import net.minecraft.command.argument.ArgumentTypes;
@@ -59,6 +61,7 @@ import net.minecraft.server.command.DebugConfigCommand;
 import net.minecraft.server.command.DebugMobSpawningCommand;
 import net.minecraft.server.command.DebugPathCommand;
 import net.minecraft.server.command.DefaultGameModeCommand;
+import net.minecraft.server.command.DialogCommand;
 import net.minecraft.server.command.DifficultyCommand;
 import net.minecraft.server.command.EffectCommand;
 import net.minecraft.server.command.EnchantCommand;
@@ -116,7 +119,9 @@ import net.minecraft.server.command.TickCommand;
 import net.minecraft.server.command.TimeCommand;
 import net.minecraft.server.command.TitleCommand;
 import net.minecraft.server.command.TriggerCommand;
+import net.minecraft.server.command.VersionCommand;
 import net.minecraft.server.command.WardenSpawnTrackerCommand;
+import net.minecraft.server.command.WaypointCommand;
 import net.minecraft.server.command.WeatherCommand;
 import net.minecraft.server.command.WorldBorderCommand;
 import net.minecraft.server.dedicated.command.BanCommand;
@@ -141,6 +146,7 @@ import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.profiling.jfr.FlightProfiler;
@@ -149,6 +155,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class CommandManager {
+    public static final String field_60859 = "/";
     private static final ThreadLocal<CommandExecutionContext<ServerCommandSource>> CURRENT_CONTEXT = new ThreadLocal();
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int field_31837 = 0;
@@ -156,6 +163,27 @@ public class CommandManager {
     public static final int field_31839 = 2;
     public static final int field_31840 = 3;
     public static final int field_31841 = 4;
+    private static final CommandTreeS2CPacket.CommandNodeInspector<ServerCommandSource> INSPECTOR = new CommandTreeS2CPacket.CommandNodeInspector<ServerCommandSource>(){
+
+        @Override
+        @Nullable
+        public Identifier getSuggestionProviderId(ArgumentCommandNode<ServerCommandSource, ?> node) {
+            SuggestionProvider<ServerCommandSource> suggestionProvider = node.getCustomSuggestions();
+            return suggestionProvider != null ? SuggestionProviders.computeId(suggestionProvider) : null;
+        }
+
+        @Override
+        public boolean isExecutable(CommandNode<ServerCommandSource> node) {
+            return node.getCommand() != null;
+        }
+
+        @Override
+        public boolean hasRequiredLevel(CommandNode<ServerCommandSource> node) {
+            PermissionLevelPredicate lv;
+            Predicate<ServerCommandSource> predicate = node.getRequirement();
+            return predicate instanceof PermissionLevelPredicate && (lv = (PermissionLevelPredicate)predicate).requiredLevel() > 0;
+        }
+    };
     private final CommandDispatcher<ServerCommandSource> dispatcher = new CommandDispatcher();
 
     public CommandManager(RegistrationEnvironment environment, CommandRegistryAccess commandRegistryAccess) {
@@ -167,9 +195,10 @@ public class CommandManager {
         CloneCommand.register(this.dispatcher, commandRegistryAccess);
         DamageCommand.register(this.dispatcher, commandRegistryAccess);
         DataCommand.register(this.dispatcher);
-        DatapackCommand.register(this.dispatcher);
+        DatapackCommand.register(this.dispatcher, commandRegistryAccess);
         DebugCommand.register(this.dispatcher);
         DefaultGameModeCommand.register(this.dispatcher);
+        DialogCommand.register(this.dispatcher, commandRegistryAccess);
         DifficultyCommand.register(this.dispatcher);
         EffectCommand.register(this.dispatcher, commandRegistryAccess);
         MeCommand.register(this.dispatcher);
@@ -203,6 +232,7 @@ public class CommandManager {
         ScheduleCommand.register(this.dispatcher);
         ScoreboardCommand.register(this.dispatcher, commandRegistryAccess);
         SeedCommand.register(this.dispatcher, environment != RegistrationEnvironment.INTEGRATED);
+        VersionCommand.register(this.dispatcher, environment != RegistrationEnvironment.INTEGRATED);
         SetBlockCommand.register(this.dispatcher, commandRegistryAccess);
         SpawnPointCommand.register(this.dispatcher);
         SetWorldSpawnCommand.register(this.dispatcher);
@@ -220,6 +250,7 @@ public class CommandManager {
         TimeCommand.register(this.dispatcher);
         TitleCommand.register(this.dispatcher, commandRegistryAccess);
         TriggerCommand.register(this.dispatcher);
+        WaypointCommand.register(this.dispatcher, commandRegistryAccess);
         WeatherCommand.register(this.dispatcher);
         WorldBorderCommand.register(this.dispatcher);
         if (FlightProfiler.INSTANCE.isAvailable()) {
@@ -233,7 +264,7 @@ public class CommandManager {
             SpawnArmorTrimsCommand.register(this.dispatcher);
             ServerPackCommand.register(this.dispatcher);
             if (environment.dedicated) {
-                DebugConfigCommand.register(this.dispatcher);
+                DebugConfigCommand.register(this.dispatcher, commandRegistryAccess);
             }
         }
         if (environment.dedicated) {
@@ -266,8 +297,12 @@ public class CommandManager {
     }
 
     public void executeWithPrefix(ServerCommandSource source, String command) {
-        command = command.startsWith("/") ? command.substring(1) : command;
+        command = CommandManager.stripLeadingSlash(command);
         this.execute(this.dispatcher.parse(command, source), command);
+    }
+
+    public static String stripLeadingSlash(String command) {
+        return command.startsWith(field_60859) ? command.substring(1) : command;
     }
 
     /*
@@ -275,7 +310,7 @@ public class CommandManager {
      */
     public void execute(ParseResults<ServerCommandSource> parseResults, String command) {
         ServerCommandSource lv = parseResults.getContext().getSource();
-        Profilers.get().push(() -> "/" + command);
+        Profilers.get().push(() -> field_60859 + command);
         ContextChain<ServerCommandSource> contextChain = CommandManager.checkCommand(parseResults, command, lv);
         try {
             if (contextChain != null) {
@@ -309,7 +344,7 @@ public class CommandManager {
             source.sendError(Texts.toText(commandSyntaxException.getRawMessage()));
             if (commandSyntaxException.getInput() != null && commandSyntaxException.getCursor() >= 0) {
                 int i = Math.min(commandSyntaxException.getInput().length(), commandSyntaxException.getCursor());
-                MutableText lv = Text.empty().formatted(Formatting.GRAY).styled(style -> style.withClickEvent(new ClickEvent.SuggestCommand("/" + command)));
+                MutableText lv = Text.empty().formatted(Formatting.GRAY).styled(style -> style.withClickEvent(new ClickEvent.SuggestCommand(field_60859 + command)));
                 if (i > 10) {
                     lv.append(ScreenTexts.ELLIPSIS);
                 }
@@ -351,33 +386,25 @@ public class CommandManager {
     }
 
     public void sendCommandTree(ServerPlayerEntity player) {
-        HashMap<CommandNode<ServerCommandSource>, CommandNode<CommandSource>> map = Maps.newHashMap();
-        RootCommandNode<CommandSource> rootCommandNode = new RootCommandNode<CommandSource>();
+        HashMap map = new HashMap();
+        RootCommandNode rootCommandNode = new RootCommandNode();
         map.put(this.dispatcher.getRoot(), rootCommandNode);
-        this.makeTreeForSource(this.dispatcher.getRoot(), rootCommandNode, player.getCommandSource(), map);
-        player.networkHandler.sendPacket(new CommandTreeS2CPacket(rootCommandNode));
+        CommandManager.deepCopyNodes(this.dispatcher.getRoot(), rootCommandNode, player.getCommandSource(), map);
+        player.networkHandler.sendPacket(new CommandTreeS2CPacket(rootCommandNode, INSPECTOR));
     }
 
-    private void makeTreeForSource(CommandNode<ServerCommandSource> tree, CommandNode<CommandSource> result, ServerCommandSource source, Map<CommandNode<ServerCommandSource>, CommandNode<CommandSource>> resultNodes) {
-        for (CommandNode<ServerCommandSource> commandNode3 : tree.getChildren()) {
-            RequiredArgumentBuilder requiredArgumentBuilder;
+    private static <S> void deepCopyNodes(CommandNode<S> root, CommandNode<S> newRoot, S source, Map<CommandNode<S>, CommandNode<S>> nodes) {
+        for (CommandNode<S> commandNode3 : root.getChildren()) {
             if (!commandNode3.canUse(source)) continue;
-            ArgumentBuilder<ServerCommandSource, ?> argumentBuilder = commandNode3.createBuilder();
-            argumentBuilder.requires(sourcex -> true);
-            if (argumentBuilder.getCommand() != null) {
-                argumentBuilder.executes(context -> 0);
-            }
-            if (argumentBuilder instanceof RequiredArgumentBuilder && (requiredArgumentBuilder = (RequiredArgumentBuilder)argumentBuilder).getSuggestionsProvider() != null) {
-                requiredArgumentBuilder.suggests(SuggestionProviders.getLocalProvider(requiredArgumentBuilder.getSuggestionsProvider()));
-            }
+            ArgumentBuilder<S, ?> argumentBuilder = commandNode3.createBuilder();
             if (argumentBuilder.getRedirect() != null) {
-                argumentBuilder.redirect(resultNodes.get(argumentBuilder.getRedirect()));
+                argumentBuilder.redirect(nodes.get(argumentBuilder.getRedirect()));
             }
-            CommandNode<CommandSource> commandNode4 = argumentBuilder.build();
-            resultNodes.put(commandNode3, commandNode4);
-            result.addChild(commandNode4);
+            CommandNode<S> commandNode4 = argumentBuilder.build();
+            nodes.put(commandNode3, commandNode4);
+            newRoot.addChild(commandNode4);
             if (commandNode3.getChildren().isEmpty()) continue;
-            this.makeTreeForSource(commandNode3, commandNode4, source, resultNodes);
+            CommandManager.deepCopyNodes(commandNode3, commandNode4, source, nodes);
         }
     }
 
@@ -476,6 +503,10 @@ public class CommandManager {
             LOGGER.warn("Missing type registration for following arguments:\n {}", (Object)set2.stream().map(type -> "\t" + String.valueOf(type)).collect(Collectors.joining(",\n")));
             throw new IllegalStateException("Unregistered argument types");
         }
+    }
+
+    public static <T extends PermissionLevelSource> PermissionLevelPredicate<T> requirePermissionLevel(int requiredLevel) {
+        return new PermissionLevelSource.PermissionLevelSourcePredicate(requiredLevel);
     }
 
     public static enum RegistrationEnvironment {

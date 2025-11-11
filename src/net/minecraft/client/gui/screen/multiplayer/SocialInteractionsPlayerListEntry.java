@@ -16,6 +16,7 @@ import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.PlayerSkinDrawer;
@@ -29,7 +30,6 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.TexturedButtonWidget;
 import net.minecraft.client.network.SocialInteractionsManager;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.session.report.AbuseReportContext;
 import net.minecraft.client.util.SkinTextures;
 import net.minecraft.screen.ScreenTexts;
@@ -56,7 +56,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
     private boolean offline;
     private boolean sentMessage;
     private final boolean canSendReports;
-    private final boolean hasDraftReport;
+    private boolean hasDraftReport;
     private final boolean reportable;
     @Nullable
     private ButtonWidget hideButton;
@@ -92,7 +92,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
         AbuseReportContext lv = client.getAbuseReportContext();
         this.canSendReports = lv.getSender().canSendReports();
         this.reportable = reportable;
-        this.hasDraftReport = lv.draftPlayerUuidEquals(uuid);
+        this.updateHasDraftReport(lv);
         MutableText lv2 = Text.translatable("gui.socialInteractions.narration.hide", name);
         MutableText lv3 = Text.translatable("gui.socialInteractions.narration.show", name);
         SocialInteractionsManager lv4 = client.getSocialInteractionsManager();
@@ -142,6 +142,10 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
         }
     }
 
+    public void updateHasDraftReport(AbuseReportContext context) {
+        this.hasDraftReport = context.draftPlayerUuidEquals(this.uuid);
+    }
+
     private Tooltip getReportButtonTooltip() {
         if (!this.canSendReports) {
             return Tooltip.of(REPORT_DISABLED_TEXT);
@@ -185,7 +189,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
             }
         }
         if (this.hasDraftReport && this.reportButton != null) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, DRAFT_REPORT_ICON_TEXTURE, this.reportButton.getX() + 5, this.reportButton.getY() + 1, 15, 15);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, DRAFT_REPORT_ICON_TEXTURE, this.reportButton.getX() + 5, this.reportButton.getY() + 1, 15, 15);
         }
     }
 
@@ -234,7 +238,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
     private void onButtonClick(boolean showButtonVisible, Text chatMessage) {
         this.setShowButtonVisible(showButtonVisible);
         this.client.inGameHud.getChatHud().addMessage(chatMessage);
-        this.client.getNarratorManager().narrate(chatMessage);
+        this.client.getNarratorManager().narrateSystemImmediately(chatMessage);
     }
 
     private void setShowButtonVisible(boolean showButtonVisible) {

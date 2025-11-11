@@ -7,7 +7,9 @@
  */
 package net.minecraft.client.texture;
 
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
@@ -32,18 +34,32 @@ implements DynamicTexture {
 
     public NativeImageBackedTexture(Supplier<String> nameSupplier, NativeImage image) {
         this.image = image;
-        this.glTexture = RenderSystem.getDevice().createTexture(nameSupplier, TextureFormat.RGBA8, this.image.getWidth(), this.image.getHeight(), 1);
+        this.createTexture(nameSupplier);
         this.upload();
     }
 
     public NativeImageBackedTexture(String name, int width, int height, boolean useStb) {
         this.image = new NativeImage(width, height, useStb);
-        this.glTexture = RenderSystem.getDevice().createTexture(name, TextureFormat.RGBA8, this.image.getWidth(), this.image.getHeight(), 1);
+        this.createTexture(name);
     }
 
     public NativeImageBackedTexture(Supplier<String> nameSupplier, int width, int height, boolean useStb) {
         this.image = new NativeImage(width, height, useStb);
-        this.glTexture = RenderSystem.getDevice().createTexture(nameSupplier, TextureFormat.RGBA8, this.image.getWidth(), this.image.getHeight(), 1);
+        this.createTexture(nameSupplier);
+    }
+
+    private void createTexture(Supplier<String> nameSupplier) {
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.glTexture = gpuDevice.createTexture(nameSupplier, 5, TextureFormat.RGBA8, this.image.getWidth(), this.image.getHeight(), 1, 1);
+        this.glTexture.setTextureFilter(FilterMode.NEAREST, false);
+        this.glTextureView = gpuDevice.createTextureView(this.glTexture);
+    }
+
+    private void createTexture(String name) {
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.glTexture = gpuDevice.createTexture(name, 5, TextureFormat.RGBA8, this.image.getWidth(), this.image.getHeight(), 1, 1);
+        this.glTexture.setTextureFilter(FilterMode.NEAREST, false);
+        this.glTextureView = gpuDevice.createTextureView(this.glTexture);
     }
 
     public void upload() {

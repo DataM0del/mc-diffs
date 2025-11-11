@@ -10,7 +10,6 @@ package net.minecraft.client.gl;
 import com.google.common.collect.ImmutableMap;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.mojang.blaze3d.pipeline.CompiledRenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -37,6 +36,7 @@ import net.minecraft.client.gl.GlImportProcessor;
 import net.minecraft.client.gl.PostEffectPipeline;
 import net.minecraft.client.gl.PostEffectProcessor;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.render.ProjectionMatrix2;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFinder;
@@ -44,6 +44,7 @@ import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SinglePreparationResourceReloader;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.InvalidIdentifierException;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.profiler.Profiler;
 import org.apache.commons.io.IOUtils;
@@ -62,6 +63,7 @@ implements AutoCloseable {
     final TextureManager textureManager;
     private final Consumer<Exception> onError;
     private Cache cache = new Cache(Definitions.EMPTY);
+    final ProjectionMatrix2 projectionMatrix = new ProjectionMatrix2("post", 0.1f, 1000.0f, false);
 
     public ShaderLoader(TextureManager textureManager, Consumer<Exception> onError) {
         this.textureManager = textureManager;
@@ -144,7 +146,7 @@ implements AutoCloseable {
     private static void loadPostEffect(Identifier id, Resource resource, ImmutableMap.Builder<Identifier, PostEffectPipeline> builder) {
         Identifier lv = POST_EFFECT_FINDER.toResourceId(id);
         try (BufferedReader reader = resource.getReader();){
-            JsonElement jsonElement = JsonParser.parseReader(reader);
+            JsonElement jsonElement = StrictJsonParser.parse(reader);
             builder.put(lv, (PostEffectPipeline)PostEffectPipeline.CODEC.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonSyntaxException::new));
         } catch (JsonParseException | IOException exception) {
             LOGGER.error("Failed to parse post chain at {}", (Object)id, (Object)exception);
@@ -203,6 +205,7 @@ implements AutoCloseable {
     @Override
     public void close() {
         this.cache.close();
+        this.projectionMatrix.close();
     }
 
     public String getSource(Identifier id, ShaderType type) {
@@ -241,11 +244,12 @@ implements AutoCloseable {
             if (lv == null) {
                 throw new LoadException("Could not find post chain with id: " + String.valueOf(id));
             }
-            return PostEffectProcessor.parseEffect(lv, ShaderLoader.this.textureManager, availableExternalTargets, id);
+            return PostEffectProcessor.parseEffect(lv, ShaderLoader.this.textureManager, availableExternalTargets, id, ShaderLoader.this.projectionMatrix);
         }
 
         @Override
         public void close() {
+            this.postEffectProcessors.values().forEach(processor -> processor.ifPresent(PostEffectProcessor::close));
             this.postEffectProcessors.clear();
         }
 

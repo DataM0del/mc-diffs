@@ -11,10 +11,14 @@ import java.util.function.BooleanSupplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Blocks;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
@@ -60,16 +64,18 @@ extends Screen {
         switch (this.worldEntryReason.ordinal()) {
             case 2: {
                 this.renderPanoramaBackground(context, deltaTicks);
-                this.applyBlur();
+                this.applyBlur(context);
                 this.renderDarkening(context);
                 break;
             }
             case 0: {
-                context.drawSpriteStretched(RenderLayer::getGuiOpaqueTexturedBackground, this.getBackgroundSprite(), 0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight());
+                context.drawSpriteStretched(RenderPipelines.GUI_OPAQUE_TEX_BG, this.getBackgroundSprite(), 0, 0, context.getScaledWindowWidth(), context.getScaledWindowHeight());
                 break;
             }
             case 1: {
-                context.fillWithLayer(RenderLayer.getEndPortal(), 0, 0, this.width, this.height, 0);
+                TextureManager lv = MinecraftClient.getInstance().getTextureManager();
+                TextureSetup lv2 = TextureSetup.of(lv.getTexture(EndPortalBlockEntityRenderer.SKY_TEXTURE).getGlTextureView(), lv.getTexture(EndPortalBlockEntityRenderer.PORTAL_TEXTURE).getGlTextureView());
+                context.fill(RenderPipelines.END_PORTAL, lv2, 0, 0, this.width, this.height);
             }
         }
     }
@@ -91,7 +97,7 @@ extends Screen {
 
     @Override
     public void close() {
-        this.client.getNarratorManager().narrate(Text.translatable("narrator.ready_to_play"));
+        this.client.getNarratorManager().narrateSystemImmediately(Text.translatable("narrator.ready_to_play"));
         super.close();
     }
 

@@ -36,8 +36,8 @@ implements BlockEntityRenderer<TestInstanceBlockEntity> {
     }
 
     @Override
-    public boolean rendersOutsideBoundingBox(TestInstanceBlockEntity arg) {
-        return this.beaconBlockEntityRenderer.rendersOutsideBoundingBox(arg) || this.structureBlockBlockEntityRenderer.rendersOutsideBoundingBox(arg);
+    public boolean rendersOutsideBoundingBox() {
+        return this.beaconBlockEntityRenderer.rendersOutsideBoundingBox() || this.structureBlockBlockEntityRenderer.rendersOutsideBoundingBox();
     }
 
     @Override

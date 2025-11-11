@@ -8,8 +8,6 @@
 package net.minecraft.client.render.chunk;
 
 import com.google.common.collect.ImmutableMap;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -32,22 +30,20 @@ import org.jetbrains.annotations.Nullable;
 class RenderedChunk {
     private final Map<BlockPos, BlockEntity> blockEntities;
     @Nullable
-    private final List<PalettedContainer<BlockState>> blockStateContainers;
+    private final PalettedContainer<BlockState> blockPalette;
     private final boolean debugWorld;
-    private final WorldChunk chunk;
+    private final HeightLimitView heightLimitView;
 
-    RenderedChunk(WorldChunk chunk) {
-        this.chunk = chunk;
+    RenderedChunk(WorldChunk chunk, int sectionIndex) {
+        this.heightLimitView = chunk;
         this.debugWorld = chunk.getWorld().isDebugWorld();
         this.blockEntities = ImmutableMap.copyOf(chunk.getBlockEntities());
         if (chunk instanceof EmptyChunk) {
-            this.blockStateContainers = null;
+            this.blockPalette = null;
         } else {
+            ChunkSection lv;
             ChunkSection[] lvs = chunk.getSectionArray();
-            this.blockStateContainers = new ArrayList<PalettedContainer<BlockState>>(lvs.length);
-            for (ChunkSection lv : lvs) {
-                this.blockStateContainers.add(lv.isEmpty() ? null : lv.getBlockStateContainer().copy());
-            }
+            this.blockPalette = sectionIndex < 0 || sectionIndex >= lvs.length ? null : ((lv = lvs[sectionIndex]).isEmpty() ? null : lv.getBlockStateContainer().copy());
         }
     }
 
@@ -70,21 +66,16 @@ class RenderedChunk {
             }
             return lv == null ? Blocks.AIR.getDefaultState() : lv;
         }
-        if (this.blockStateContainers == null) {
+        if (this.blockPalette == null) {
             return Blocks.AIR.getDefaultState();
         }
         try {
-            PalettedContainer<BlockState> lv2;
-            int l = this.chunk.getSectionIndex(j);
-            if (l >= 0 && l < this.blockStateContainers.size() && (lv2 = this.blockStateContainers.get(l)) != null) {
-                return lv2.get(i & 0xF, j & 0xF, k & 0xF);
-            }
-            return Blocks.AIR.getDefaultState();
+            return this.blockPalette.get(i & 0xF, j & 0xF, k & 0xF);
         } catch (Throwable throwable) {
-            CrashReport lv3 = CrashReport.create(throwable, "Getting block state");
-            CrashReportSection lv4 = lv3.addElement("Block being got");
-            lv4.add("Location", () -> CrashReportSection.createPositionString((HeightLimitView)this.chunk, i, j, k));
-            throw new CrashException(lv3);
+            CrashReport lv2 = CrashReport.create(throwable, "Getting block state");
+            CrashReportSection lv3 = lv2.addElement("Block being got");
+            lv3.add("Location", () -> CrashReportSection.createPositionString(this.heightLimitView, i, j, k));
+            throw new CrashException(lv2);
         }
     }
 }

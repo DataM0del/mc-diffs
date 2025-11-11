@@ -145,11 +145,7 @@ implements BlockEntityRenderer<SignBlockEntity> {
         if (i == DyeColor.BLACK.getSignColor() && text.isGlowing()) {
             return -988212;
         }
-        double d = 0.4;
-        int j = (int)((double)ColorHelper.getRed(i) * 0.4);
-        int k = (int)((double)ColorHelper.getGreen(i) * 0.4);
-        int l = (int)((double)ColorHelper.getBlue(i) * 0.4);
-        return ColorHelper.getArgb(0, j, k, l);
+        return ColorHelper.scaleRgb(i, 0.4f);
     }
 }
 

@@ -11,8 +11,9 @@ import net.minecraft.entity.MovementType;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameRules;
@@ -96,6 +97,10 @@ extends Entity {
 
     @Override
     public boolean isImmuneToExplosion(Explosion explosion) {
+        Entity lv = explosion.getEntity();
+        if (lv != null && lv.isTouchingWater()) {
+            return true;
+        }
         if (explosion.preservesDecorativeEntities()) {
             return super.isImmuneToExplosion(explosion);
         }
@@ -127,13 +132,13 @@ extends Entity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.put("block_pos", BlockPos.CODEC, this.getAttachedBlockPos());
+    protected void writeCustomData(WriteView view) {
+        view.put("block_pos", BlockPos.CODEC, this.getAttachedBlockPos());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        BlockPos lv = nbt.get("block_pos", BlockPos.CODEC).orElse(null);
+    protected void readCustomData(ReadView view) {
+        BlockPos lv = view.read("block_pos", BlockPos.CODEC).orElse(null);
         if (lv == null || !lv.isWithinDistance(this.getBlockPos(), 16.0)) {
             LOGGER.error("Block-attached entity at invalid position: {}", (Object)lv);
             return;

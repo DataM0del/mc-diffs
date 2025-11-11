@@ -60,6 +60,7 @@ import net.minecraft.client.render.entity.GiantEntityRenderer;
 import net.minecraft.client.render.entity.GlowSquidEntityRenderer;
 import net.minecraft.client.render.entity.GoatEntityRenderer;
 import net.minecraft.client.render.entity.GuardianEntityRenderer;
+import net.minecraft.client.render.entity.HappyGhastEntityRenderer;
 import net.minecraft.client.render.entity.HoglinEntityRenderer;
 import net.minecraft.client.render.entity.HorseEntityRenderer;
 import net.minecraft.client.render.entity.HuskEntityRenderer;
@@ -236,6 +237,7 @@ public class EntityRenderers {
         EntityRenderers.register(EntityType.FROG, FrogEntityRenderer::new);
         EntityRenderers.register(EntityType.FURNACE_MINECART, context -> new MinecartEntityRenderer(context, EntityModelLayers.FURNACE_MINECART));
         EntityRenderers.register(EntityType.GHAST, GhastEntityRenderer::new);
+        EntityRenderers.register(EntityType.HAPPY_GHAST, HappyGhastEntityRenderer::new);
         EntityRenderers.register(EntityType.GIANT, context -> new GiantEntityRenderer(context, 6.0f));
         EntityRenderers.register(EntityType.GLOW_ITEM_FRAME, ItemFrameEntityRenderer::new);
         EntityRenderers.register(EntityType.GLOW_SQUID, context -> new GlowSquidEntityRenderer(context, new SquidEntityModel(context.getPart(EntityModelLayers.GLOW_SQUID)), new SquidEntityModel(context.getPart(EntityModelLayers.GLOW_SQUID_BABY))));

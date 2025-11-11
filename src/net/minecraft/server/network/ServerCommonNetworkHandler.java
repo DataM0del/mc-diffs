@@ -5,6 +5,7 @@ package net.minecraft.server.network;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
+import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.NetworkThreadUtils;
@@ -13,6 +14,7 @@ import net.minecraft.network.listener.ServerCommonPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
 import net.minecraft.network.packet.c2s.common.CookieResponseC2SPacket;
+import net.minecraft.network.packet.c2s.common.CustomClickActionC2SPacket;
 import net.minecraft.network.packet.c2s.common.CustomPayloadC2SPacket;
 import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
 import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
@@ -98,6 +100,12 @@ implements ServerCommonPacketListener {
     }
 
     @Override
+    public void onCustomClickAction(CustomClickActionC2SPacket packet) {
+        NetworkThreadUtils.forceMainThread(packet, this, this.server);
+        this.server.handleCustomClickAction(packet.id(), packet.payload());
+    }
+
+    @Override
     public void onResourcePackStatus(ResourcePackStatusC2SPacket packet) {
         NetworkThreadUtils.forceMainThread(packet, this, this.server);
         if (packet.status() == ResourcePackStatusC2SPacket.Status.DECLINED && this.server.requireResourcePack()) {
@@ -150,13 +158,13 @@ implements ServerCommonPacketListener {
         this.send(packet, null);
     }
 
-    public void send(Packet<?> packet, @Nullable PacketCallbacks callbacks) {
+    public void send(Packet<?> packet, @Nullable ChannelFutureListener channelFutureListener) {
         if (packet.transitionsNetworkState()) {
             this.markTransitionTime();
         }
         boolean bl = !this.flushDisabled || !this.server.isOnThread();
         try {
-            this.connection.send(packet, callbacks, bl);
+            this.connection.send(packet, channelFutureListener, bl);
         } catch (Throwable throwable) {
             CrashReport lv = CrashReport.create(throwable, "Sending packet");
             CrashReportSection lv2 = lv.addElement("Packet being sent");

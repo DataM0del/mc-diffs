@@ -47,12 +47,20 @@ implements ItemModel {
     private final List<BakedQuad> quads;
     private final Supplier<Vector3f[]> vector;
     private final ModelSettings settings;
+    private final boolean animated;
 
     public BasicItemModel(List<TintSource> tints, List<BakedQuad> quads, ModelSettings settings) {
         this.tints = tints;
         this.quads = quads;
         this.settings = settings;
         this.vector = Suppliers.memoize(() -> BasicItemModel.bakeQuads(this.quads));
+        boolean bl = false;
+        for (BakedQuad lv : quads) {
+            if (!lv.sprite().isAnimated()) continue;
+            bl = true;
+            break;
+        }
+        this.animated = bl;
     }
 
     public static Vector3f[] bakeQuads(List<BakedQuad> quads) {
@@ -65,19 +73,28 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         ItemRenderState.LayerRenderState lv = state.newLayer();
         if (stack.hasGlint()) {
-            lv.setGlint(BasicItemModel.shouldUseSpecialGlint(stack) ? ItemRenderState.Glint.SPECIAL : ItemRenderState.Glint.STANDARD);
+            ItemRenderState.Glint lv2 = BasicItemModel.shouldUseSpecialGlint(stack) ? ItemRenderState.Glint.SPECIAL : ItemRenderState.Glint.STANDARD;
+            lv.setGlint(lv2);
+            state.markAnimated();
+            state.addModelKey((Object)lv2);
         }
         int j = this.tints.size();
         int[] is = lv.initTints(j);
         for (int k = 0; k < j; ++k) {
-            is[k] = this.tints.get(k).getTint(stack, world, user);
+            int l;
+            is[k] = l = this.tints.get(k).getTint(stack, world, user);
+            state.addModelKey(l);
         }
-        lv.setVector(this.vector);
+        lv.setVertices(this.vector);
         lv.setRenderLayer(RenderLayers.getItemLayer(stack));
         this.settings.addSettings(lv, displayContext);
         lv.getQuads().addAll(this.quads);
+        if (this.animated) {
+            state.markAnimated();
+        }
     }
 
     private static boolean shouldUseSpecialGlint(ItemStack stack) {

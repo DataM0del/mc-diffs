@@ -90,7 +90,8 @@ public class PlayerSkinTextureDownloader {
     private static CompletableFuture<Identifier> registerTexture(Identifier textureId, NativeImage image) {
         MinecraftClient lv = MinecraftClient.getInstance();
         return CompletableFuture.supplyAsync(() -> {
-            lv.getTextureManager().registerTexture(textureId, new NativeImageBackedTexture(textureId::toString, image));
+            NativeImageBackedTexture lv = new NativeImageBackedTexture(textureId::toString, image);
+            lv.getTextureManager().registerTexture(textureId, lv);
             return textureId;
         }, lv);
     }

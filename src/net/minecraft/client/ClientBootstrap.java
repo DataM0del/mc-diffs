@@ -9,6 +9,9 @@ package net.minecraft.client;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.screen.dialog.DialogBodyHandlers;
+import net.minecraft.client.gui.screen.dialog.DialogScreens;
+import net.minecraft.client.gui.screen.dialog.InputControlHandlers;
 import net.minecraft.client.render.item.model.ItemModelTypes;
 import net.minecraft.client.render.item.model.special.SpecialModelTypes;
 import net.minecraft.client.render.item.property.bool.BooleanProperties;
@@ -33,6 +36,9 @@ public class ClientBootstrap {
         BooleanProperties.bootstrap();
         NumericProperties.bootstrap();
         AtlasSourceManager.bootstrap();
+        DialogScreens.bootstrap();
+        InputControlHandlers.bootstrap();
+        DialogBodyHandlers.bootstrap();
     }
 }
 

@@ -7,8 +7,6 @@ import com.google.common.collect.Sets;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.internal.Streams;
-import com.google.gson.stream.JsonReader;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
@@ -18,7 +16,6 @@ import com.mojang.serialization.JsonOps;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.io.File;
 import java.io.IOException;
-import java.io.StringReader;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -35,6 +32,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.stat.Stat;
 import net.minecraft.stat.StatHandler;
 import net.minecraft.stat.StatType;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.Util;
 import org.apache.commons.io.FileUtils;
 import org.slf4j.Logger;
@@ -97,9 +95,8 @@ extends StatHandler {
     }
 
     public void parse(DataFixer dataFixer, String json) {
-        try (JsonReader jsonReader = new JsonReader(new StringReader(json));){
-            jsonReader.setLenient(false);
-            JsonElement jsonElement = Streams.parse(jsonReader);
+        try {
+            JsonElement jsonElement = StrictJsonParser.parse(json);
             if (jsonElement.isJsonNull()) {
                 LOGGER.error("Unable to parse Stat data from {}", (Object)this.file);
                 return;
@@ -107,15 +104,15 @@ extends StatHandler {
             Dynamic<JsonElement> dynamic = new Dynamic<JsonElement>(JsonOps.INSTANCE, jsonElement);
             dynamic = DataFixTypes.STATS.update(dataFixer, dynamic, NbtHelper.getDataVersion(dynamic, 1343));
             this.statMap.putAll(CODEC.parse(dynamic.get("stats").orElseEmptyMap()).resultOrPartial(string -> LOGGER.error("Failed to parse statistics for {}: {}", (Object)this.file, string)).orElse(Map.of()));
-        } catch (JsonParseException | IOException exception) {
-            LOGGER.error("Unable to parse Stat data from {}", (Object)this.file, (Object)exception);
+        } catch (JsonParseException jsonParseException) {
+            LOGGER.error("Unable to parse Stat data from {}", (Object)this.file, (Object)jsonParseException);
         }
     }
 
     protected String asString() {
         JsonObject jsonObject = new JsonObject();
         jsonObject.add("stats", CODEC.encodeStart(JsonOps.INSTANCE, this.statMap).getOrThrow());
-        jsonObject.addProperty("DataVersion", SharedConstants.getGameVersion().getSaveVersion().getId());
+        jsonObject.addProperty("DataVersion", SharedConstants.getGameVersion().dataVersion().id());
         return jsonObject.toString();
     }
 

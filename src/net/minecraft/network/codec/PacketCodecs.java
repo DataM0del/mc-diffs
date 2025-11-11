@@ -4,11 +4,16 @@
 package net.minecraft.network.codec;
 
 import com.google.common.collect.Multimap;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonSyntaxException;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DynamicOps;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
@@ -43,8 +48,10 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.collection.IndexedIterable;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -423,7 +430,7 @@ public interface PacketCodecs {
             for (int j = 0; j < i; ++j) {
                 String string = StringEncoding.decode(byteBuf, 64);
                 String string2 = StringEncoding.decode(byteBuf, Short.MAX_VALUE);
-                String string3 = PacketByteBuf.readNullable(byteBuf, buf2 -> StringEncoding.decode(buf2, 1024));
+                String string3 = PacketByteBuf.readNullable(byteBuf, bufx -> StringEncoding.decode(bufx, 1024));
                 Property property = new Property(string, string2, string3);
                 propertyMap.put(property.name(), property);
             }
@@ -436,7 +443,7 @@ public interface PacketCodecs {
             for (Property property : propertyMap.values()) {
                 StringEncoding.encode(byteBuf, property.name(), 64);
                 StringEncoding.encode(byteBuf, property.value(), Short.MAX_VALUE);
-                PacketByteBuf.writeNullable(byteBuf, property.signature(), (buf2, signature) -> StringEncoding.encode(buf2, signature, 1024));
+                PacketByteBuf.writeNullable(byteBuf, property.signature(), (bufx, signature) -> StringEncoding.encode(bufx, signature, 1024));
             }
         }
 
@@ -471,6 +478,30 @@ public interface PacketCodecs {
         @Override
         public /* synthetic */ void encode(Object object, Object object2) {
             this.encode((ByteBuf)object, (GameProfile)object2);
+        }
+
+        @Override
+        public /* synthetic */ Object decode(Object object) {
+            return this.decode((ByteBuf)object);
+        }
+    };
+    public static final PacketCodec<ByteBuf, Integer> RGB = new PacketCodec<ByteBuf, Integer>(){
+
+        @Override
+        public Integer decode(ByteBuf byteBuf) {
+            return ColorHelper.getArgb(byteBuf.readByte() & 0xFF, byteBuf.readByte() & 0xFF, byteBuf.readByte() & 0xFF);
+        }
+
+        @Override
+        public void encode(ByteBuf byteBuf, Integer integer) {
+            byteBuf.writeByte(ColorHelper.getRed(integer));
+            byteBuf.writeByte(ColorHelper.getGreen(integer));
+            byteBuf.writeByte(ColorHelper.getBlue(integer));
+        }
+
+        @Override
+        public /* synthetic */ void encode(Object object, Object object2) {
+            this.encode((ByteBuf)object, (Integer)object2);
         }
 
         @Override
@@ -532,6 +563,31 @@ public interface PacketCodecs {
         };
     }
 
+    public static PacketCodec<ByteBuf, Optional<NbtElement>> nbtElement(final Supplier<NbtSizeTracker> sizeTrackerSupplier) {
+        return new PacketCodec<ByteBuf, Optional<NbtElement>>(){
+
+            @Override
+            public Optional<NbtElement> decode(ByteBuf byteBuf) {
+                return Optional.ofNullable(PacketByteBuf.readNbt(byteBuf, (NbtSizeTracker)sizeTrackerSupplier.get()));
+            }
+
+            @Override
+            public void encode(ByteBuf byteBuf, Optional<NbtElement> optional) {
+                PacketByteBuf.writeNbt(byteBuf, optional.orElse(null));
+            }
+
+            @Override
+            public /* synthetic */ void encode(Object object, Object object2) {
+                this.encode((ByteBuf)object, (Optional)object2);
+            }
+
+            @Override
+            public /* synthetic */ Object decode(Object object) {
+                return this.decode((ByteBuf)object);
+            }
+        };
+    }
+
     public static PacketCodec<ByteBuf, NbtElement> nbt(final Supplier<NbtSizeTracker> sizeTracker) {
         return new PacketCodec<ByteBuf, NbtElement>(){
 
@@ -582,8 +638,35 @@ public interface PacketCodecs {
         return PacketCodecs.codec(codec, () -> NbtSizeTracker.of(0x200000L));
     }
 
+    public static <T, B extends ByteBuf, V> PacketCodec.ResultFunction<B, T, V> fromCodec(final DynamicOps<T> ops, final Codec<V> codec) {
+        return codec2 -> new PacketCodec<B, V>(){
+
+            @Override
+            public V decode(B byteBuf) {
+                Object object = codec2.decode(byteBuf);
+                return codec.parse(ops, object).getOrThrow(error -> new DecoderException("Failed to decode: " + error + " " + String.valueOf(object)));
+            }
+
+            @Override
+            public void encode(B byteBuf, V object) {
+                Object object2 = codec.encodeStart(ops, object).getOrThrow(error -> new EncoderException("Failed to encode: " + error + " " + String.valueOf(object)));
+                codec2.encode(byteBuf, object2);
+            }
+
+            @Override
+            public /* synthetic */ void encode(Object object, Object object2) {
+                this.encode((B)((ByteBuf)object), (V)object2);
+            }
+
+            @Override
+            public /* synthetic */ Object decode(Object object) {
+                return this.decode((B)((ByteBuf)object));
+            }
+        };
+    }
+
     public static <T> PacketCodec<ByteBuf, T> codec(Codec<T> codec, Supplier<NbtSizeTracker> sizeTracker) {
-        return PacketCodecs.nbt(sizeTracker).xmap(nbt -> codec.parse(NbtOps.INSTANCE, nbt).getOrThrow(error -> new DecoderException("Failed to decode: " + error + " " + String.valueOf(nbt))), value -> codec.encodeStart(NbtOps.INSTANCE, value).getOrThrow(error -> new EncoderException("Failed to encode: " + error + " " + String.valueOf(value))));
+        return PacketCodecs.nbt(sizeTracker).collect(PacketCodecs.fromCodec(NbtOps.INSTANCE, codec));
     }
 
     public static <T> PacketCodec<RegistryByteBuf, T> unlimitedRegistryCodec(Codec<T> codec) {
@@ -731,9 +814,9 @@ public interface PacketCodecs {
             @Override
             public void encode(B byteBuf, M map) {
                 PacketCodecs.writeCollectionSize(byteBuf, map.size(), maxSize);
-                map.forEach((k, v) -> {
-                    keyCodec.encode(byteBuf, k);
-                    valueCodec.encode(byteBuf, v);
+                map.forEach((object, object2) -> {
+                    keyCodec.encode(byteBuf, object);
+                    valueCodec.encode(byteBuf, object2);
                 });
             }
 
@@ -774,12 +857,12 @@ public interface PacketCodecs {
 
             @Override
             public void encode(B byteBuf, Either<L, R> either) {
-                either.ifLeft(l -> {
+                either.ifLeft(value -> {
                     byteBuf.writeBoolean(true);
-                    left.encode(byteBuf, l);
-                }).ifRight(r -> {
+                    left.encode(byteBuf, value);
+                }).ifRight(value -> {
                     byteBuf.writeBoolean(false);
-                    right.encode(byteBuf, r);
+                    right.encode(byteBuf, value);
                 });
             }
 
@@ -841,8 +924,12 @@ public interface PacketCodecs {
         };
     }
 
-    public static <V> PacketCodec.ResultFunction<RegistryByteBuf, V, V> lengthPrepended(int maxSize) {
-        return PacketCodecs.lengthPrepended(maxSize, (originalBuf, bufToWrap) -> new RegistryByteBuf((ByteBuf)bufToWrap, originalBuf.getRegistryManager()));
+    public static <V> PacketCodec.ResultFunction<ByteBuf, V, V> lengthPrepended(int maxSize) {
+        return PacketCodecs.lengthPrepended(maxSize, (byteBuf, bufToWrap) -> bufToWrap);
+    }
+
+    public static <V> PacketCodec.ResultFunction<RegistryByteBuf, V, V> lengthPrependedRegistry(int maxSize) {
+        return PacketCodecs.lengthPrepended(maxSize, (arg, byteBuf) -> new RegistryByteBuf((ByteBuf)byteBuf, arg.getRegistryManager()));
     }
 
     public static <T> PacketCodec<ByteBuf, T> indexed(final IntFunction<T> indexToValue, final ToIntFunction<T> valueToIndex) {
@@ -879,19 +966,19 @@ public interface PacketCodecs {
     private static <T, R> PacketCodec<RegistryByteBuf, R> registry(final RegistryKey<? extends Registry<T>> registry, final Function<Registry<T>, IndexedIterable<R>> registryTransformer) {
         return new PacketCodec<RegistryByteBuf, R>(){
 
-            private IndexedIterable<R> getValues(RegistryByteBuf buf) {
+            private IndexedIterable<R> getRegistryOrThrow(RegistryByteBuf buf) {
                 return (IndexedIterable)registryTransformer.apply(buf.getRegistryManager().getOrThrow(registry));
             }
 
             @Override
             public R decode(RegistryByteBuf arg) {
                 int i = VarInts.read(arg);
-                return this.getValues(arg).getOrThrow(i);
+                return this.getRegistryOrThrow(arg).getOrThrow(i);
             }
 
             @Override
             public void encode(RegistryByteBuf arg, R object) {
-                int i = this.getValues(arg).getRawIdOrThrow(object);
+                int i = this.getRegistryOrThrow(arg).getRawIdOrThrow(object);
                 VarInts.write(arg, i);
             }
 
@@ -917,9 +1004,9 @@ public interface PacketCodecs {
 
     public static <T> PacketCodec<RegistryByteBuf, RegistryEntry<T>> registryEntry(final RegistryKey<? extends Registry<T>> registry, final PacketCodec<? super RegistryByteBuf, T> directCodec) {
         return new PacketCodec<RegistryByteBuf, RegistryEntry<T>>(){
-            private static final int DIRECT_ENTRY_MARKER = 0;
+            private static final int field_61045 = 0;
 
-            private IndexedIterable<RegistryEntry<T>> getEntries(RegistryByteBuf buf) {
+            private IndexedIterable<RegistryEntry<T>> getIndexedEntries(RegistryByteBuf buf) {
                 return buf.getRegistryManager().getOrThrow(registry).getIndexedEntries();
             }
 
@@ -929,14 +1016,14 @@ public interface PacketCodecs {
                 if (i == 0) {
                     return RegistryEntry.of(directCodec.decode(arg));
                 }
-                return this.getEntries(arg).getOrThrow(i - 1);
+                return this.getIndexedEntries(arg).getOrThrow(i - 1);
             }
 
             @Override
             public void encode(RegistryByteBuf arg, RegistryEntry<T> arg2) {
                 switch (arg2.getType()) {
                     case REFERENCE: {
-                        int i = this.getEntries(arg).getRawIdOrThrow(arg2);
+                        int i = this.getIndexedEntries(arg).getRawIdOrThrow(arg2);
                         VarInts.write(arg, i + 1);
                         break;
                     }
@@ -961,10 +1048,10 @@ public interface PacketCodecs {
 
     public static <T> PacketCodec<RegistryByteBuf, RegistryEntryList<T>> registryEntryList(final RegistryKey<? extends Registry<T>> registryRef) {
         return new PacketCodec<RegistryByteBuf, RegistryEntryList<T>>(){
-            private static final int DIRECT_MARKER = -1;
-            private final PacketCodec<RegistryByteBuf, RegistryEntry<T>> entryPacketCodec;
+            private static final int field_61046 = -1;
+            private final PacketCodec<RegistryByteBuf, RegistryEntry<T>> entryCodec;
             {
-                this.entryPacketCodec = PacketCodecs.registryEntry(registryRef);
+                this.entryCodec = PacketCodecs.registryEntry(registryRef);
             }
 
             @Override
@@ -976,7 +1063,7 @@ public interface PacketCodecs {
                 }
                 ArrayList<RegistryEntry> list = new ArrayList<RegistryEntry>(Math.min(i, 65536));
                 for (int j = 0; j < i; ++j) {
-                    list.add((RegistryEntry)this.entryPacketCodec.decode(arg));
+                    list.add((RegistryEntry)this.entryCodec.decode(arg));
                 }
                 return RegistryEntryList.of(list);
             }
@@ -990,7 +1077,7 @@ public interface PacketCodecs {
                 } else {
                     VarInts.write(arg, arg2.size() + 1);
                     for (RegistryEntry registryEntry : arg2) {
-                        this.entryPacketCodec.encode(arg, registryEntry);
+                        this.entryCodec.encode(arg, registryEntry);
                     }
                 }
             }
@@ -1003,6 +1090,38 @@ public interface PacketCodecs {
             @Override
             public /* synthetic */ Object decode(Object object) {
                 return this.decode((RegistryByteBuf)object);
+            }
+        };
+    }
+
+    public static PacketCodec<ByteBuf, JsonElement> lenientJson(final int maxLength) {
+        return new PacketCodec<ByteBuf, JsonElement>(){
+            private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+
+            @Override
+            public JsonElement decode(ByteBuf byteBuf) {
+                String string = StringEncoding.decode(byteBuf, maxLength);
+                try {
+                    return LenientJsonParser.parse(string);
+                } catch (JsonSyntaxException jsonSyntaxException) {
+                    throw new DecoderException("Failed to parse JSON", jsonSyntaxException);
+                }
+            }
+
+            @Override
+            public void encode(ByteBuf byteBuf, JsonElement jsonElement) {
+                String string = GSON.toJson(jsonElement);
+                StringEncoding.encode(byteBuf, string, maxLength);
+            }
+
+            @Override
+            public /* synthetic */ void encode(Object object, Object object2) {
+                this.encode((ByteBuf)object, (JsonElement)object2);
+            }
+
+            @Override
+            public /* synthetic */ Object decode(Object object) {
+                return this.decode((ByteBuf)object);
             }
         };
     }

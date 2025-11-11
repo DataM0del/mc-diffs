@@ -13,12 +13,13 @@ import java.util.UUID;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.ClientBossBar;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.network.packet.s2c.play.BossBarS2CPacket;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.Profiler;
@@ -43,6 +44,7 @@ public class BossBarHud {
         if (this.bossBars.isEmpty()) {
             return;
         }
+        context.createNewRootLayer();
         Profiler lv = Profilers.get();
         lv.push("bossHealth");
         int i = context.getScaledWindowWidth();
@@ -55,7 +57,7 @@ public class BossBarHud {
             int m = this.client.textRenderer.getWidth(lv3);
             int n = i / 2 - m / 2;
             int o = l - 9;
-            context.drawTextWithShadow(this.client.textRenderer, lv3, n, o, 0xFFFFFF);
+            context.drawTextWithShadow(this.client.textRenderer, lv3, n, o, Colors.WHITE);
             if ((j += 10 + this.client.textRenderer.fontHeight) < context.getScaledWindowHeight() / 3) continue;
             break;
         }
@@ -71,9 +73,9 @@ public class BossBarHud {
     }
 
     private void renderBossBar(DrawContext context, int x, int y, BossBar bossBar, int width, Identifier[] textures, Identifier[] notchedTextures) {
-        context.drawGuiTexture(RenderLayer::getGuiTextured, textures[bossBar.getColor().ordinal()], 182, 5, 0, 0, x, y, width, 5);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, textures[bossBar.getColor().ordinal()], 182, 5, 0, 0, x, y, width, 5);
         if (bossBar.getStyle() != BossBar.Style.PROGRESS) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, notchedTextures[bossBar.getStyle().ordinal() - 1], 182, 5, 0, 0, x, y, width, 5);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, notchedTextures[bossBar.getStyle().ordinal() - 1], 182, 5, 0, 0, x, y, width, 5);
         }
     }
 

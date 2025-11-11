@@ -10,15 +10,14 @@ package net.minecraft.client.gui.hud;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
-import com.mojang.blaze3d.buffers.BufferType;
-import com.mojang.blaze3d.buffers.BufferUsage;
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.GLX;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.datafixers.DataFixUtils;
 import it.unimi.dsi.fastutil.longs.LongSets;
@@ -44,6 +43,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.client.ClientBrandRetriever;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.DynamicUniforms;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
@@ -55,6 +55,7 @@ import net.minecraft.client.gui.hud.debug.TickChart;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.entity.Entity;
@@ -99,12 +100,16 @@ import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.noise.NoiseConfig;
 import net.minecraft.world.tick.TickManager;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 @Environment(value=EnvType.CLIENT)
 public class DebugHud {
-    private static final float field_56577 = 10.0f;
+    private static final float DEBUG_CROSSHAIR_SCALE = 0.01f;
     private static final int field_57920 = 18;
-    private static final int TEXT_COLOR = 0xE0E0E0;
+    private static final int TEXT_COLOR = -2039584;
     private static final int field_32188 = 2;
     private static final int field_32189 = 2;
     private static final int field_32190 = 2;
@@ -146,16 +151,16 @@ public class DebugHud {
         this.pingChart = new PingChart(this.textRenderer, this.pingLog);
         this.packetSizeChart = new PacketSizeChart(this.textRenderer, this.packetSizeLog);
         this.pieChart = new PieChart(this.textRenderer);
-        try (BufferAllocator lv = new BufferAllocator(VertexFormats.POSITION_COLOR_NORMAL.getVertexSize() * 12);){
+        try (BufferAllocator lv = BufferAllocator.method_72201(VertexFormats.POSITION_COLOR_NORMAL.getVertexSize() * 12);){
             BufferBuilder lv2 = new BufferBuilder(lv, VertexFormat.DrawMode.LINES, VertexFormats.POSITION_COLOR_NORMAL);
             lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.RED).normal(1.0f, 0.0f, 0.0f);
-            lv2.vertex(10.0f, 0.0f, 0.0f).color(Colors.RED).normal(1.0f, 0.0f, 0.0f);
+            lv2.vertex(1.0f, 0.0f, 0.0f).color(Colors.RED).normal(1.0f, 0.0f, 0.0f);
             lv2.vertex(0.0f, 0.0f, 0.0f).color(Colors.GREEN).normal(0.0f, 1.0f, 0.0f);
-            lv2.vertex(0.0f, 10.0f, 0.0f).color(Colors.GREEN).normal(0.0f, 1.0f, 0.0f);
+            lv2.vertex(0.0f, 1.0f, 0.0f).color(Colors.GREEN).normal(0.0f, 1.0f, 0.0f);
             lv2.vertex(0.0f, 0.0f, 0.0f).color(-8421377).normal(0.0f, 0.0f, 1.0f);
-            lv2.vertex(0.0f, 0.0f, 10.0f).color(-8421377).normal(0.0f, 0.0f, 1.0f);
+            lv2.vertex(0.0f, 0.0f, 1.0f).color(-8421377).normal(0.0f, 0.0f, 1.0f);
             try (BuiltBuffer lv3 = lv2.end();){
-                this.debugCrosshairBuffer = RenderSystem.getDevice().createBuffer(() -> "Crosshair vertex buffer", BufferType.VERTICES, BufferUsage.STATIC_WRITE, lv3.getBuffer());
+                this.debugCrosshairBuffer = RenderSystem.getDevice().createBuffer(() -> "Crosshair vertex buffer", 32, lv3.getBuffer());
             }
         }
     }
@@ -176,6 +181,7 @@ public class DebugHud {
         this.fluidHit = lv2.raycast(20.0, 0.0f, true);
         this.drawLeftText(context);
         this.drawRightText(context);
+        context.createNewRootLayer();
         this.pieChart.setBottomMargin(10);
         if (this.renderingAndTickChartsVisible) {
             i = context.getScaledWindowWidth();
@@ -238,7 +244,7 @@ public class DebugHud {
             k = this.textRenderer.getWidth(string);
             l = left ? 2 : context.getScaledWindowWidth() - 2 - k;
             m = 2 + i * j;
-            context.drawText(this.textRenderer, string, l, m, 0xE0E0E0, false);
+            context.drawText(this.textRenderer, string, l, m, -2039584, false);
         }
     }
 
@@ -266,7 +272,7 @@ public class DebugHud {
         }
         BlockPos lv6 = this.client.getCameraEntity().getBlockPos();
         if (this.client.hasReducedDebugInfo()) {
-            return Lists.newArrayList("Minecraft " + SharedConstants.getGameVersion().getName() + " (" + this.client.getGameVersion() + "/" + ClientBrandRetriever.getClientModName() + ")", this.client.fpsDebugString, string3, this.client.worldRenderer.getChunksDebugString(), this.client.worldRenderer.getEntitiesDebugString(), "P: " + this.client.particleManager.getDebugString() + ". T: " + this.client.world.getRegularEntityCount(), this.client.world.asString(), "", String.format(Locale.ROOT, "Chunk-relative: %d %d %d", lv6.getX() & 0xF, lv6.getY() & 0xF, lv6.getZ() & 0xF));
+            return Lists.newArrayList("Minecraft " + SharedConstants.getGameVersion().name() + " (" + this.client.getGameVersion() + "/" + ClientBrandRetriever.getClientModName() + ")", this.client.fpsDebugString, string3, this.client.worldRenderer.getChunksDebugString(), this.client.worldRenderer.getEntitiesDebugString(), "P: " + this.client.particleManager.getDebugString() + ". T: " + this.client.world.getRegularEntityCount(), this.client.world.asString(), "", String.format(Locale.ROOT, "Chunk-relative: %d %d %d", lv6.getX() & 0xF, lv6.getY() & 0xF, lv6.getZ() & 0xF));
         }
         Entity lv7 = this.client.getCameraEntity();
         Direction lv8 = lv7.getHorizontalFacing();
@@ -283,7 +289,7 @@ public class DebugHud {
             this.resetChunk();
         }
         LongSets.EmptySet longSet = (lv10 = this.getWorld()) instanceof ServerWorld ? ((ServerWorld)lv10).getForcedChunks() : LongSets.EMPTY_SET;
-        ArrayList<String> list = Lists.newArrayList("Minecraft " + SharedConstants.getGameVersion().getName() + " (" + this.client.getGameVersion() + "/" + ClientBrandRetriever.getClientModName() + (String)("release".equalsIgnoreCase(this.client.getVersionType()) ? "" : "/" + this.client.getVersionType()) + ")", this.client.fpsDebugString, string3, this.client.worldRenderer.getChunksDebugString(), this.client.worldRenderer.getEntitiesDebugString(), "P: " + this.client.particleManager.getDebugString() + ". T: " + this.client.world.getRegularEntityCount(), this.client.world.asString());
+        ArrayList<String> list = Lists.newArrayList("Minecraft " + SharedConstants.getGameVersion().name() + " (" + this.client.getGameVersion() + "/" + ClientBrandRetriever.getClientModName() + (String)("release".equalsIgnoreCase(this.client.getVersionType()) ? "" : "/" + this.client.getVersionType()) + ")", this.client.fpsDebugString, string3, this.client.worldRenderer.getChunksDebugString(), this.client.worldRenderer.getEntitiesDebugString(), "P: " + this.client.particleManager.getDebugString() + ". T: " + this.client.world.getRegularEntityCount(), this.client.world.asString());
         String string5 = this.getServerWorldDebugString();
         if (string5 != null) {
             list.add(string5);
@@ -541,25 +547,31 @@ public class DebugHud {
         this.packetSizeLog.clear();
     }
 
-    public void renderDebugCrosshair() {
+    public void renderDebugCrosshair(Camera camera) {
+        Matrix4fStack matrix4fStack = RenderSystem.getModelViewStack();
+        matrix4fStack.pushMatrix();
+        matrix4fStack.translate(0.0f, 0.0f, -1.0f);
+        matrix4fStack.rotateX(camera.getPitch() * ((float)Math.PI / 180));
+        matrix4fStack.rotateY(camera.getYaw() * ((float)Math.PI / 180));
+        float f = 0.01f * (float)this.client.getWindow().getScaleFactor();
+        matrix4fStack.scale(-f, f, -f);
         RenderPipeline renderPipeline = RenderPipelines.LINES;
-        RenderSystem.setShaderColor(0.0f, 0.0f, 0.0f, 1.0f);
         Framebuffer lv = MinecraftClient.getInstance().getFramebuffer();
-        GpuTexture gpuTexture = lv.getColorAttachment();
-        GpuTexture gpuTexture2 = lv.getDepthAttachment();
+        GpuTextureView gpuTextureView = lv.getColorAttachmentView();
+        GpuTextureView gpuTextureView2 = lv.getDepthAttachmentView();
         GpuBuffer gpuBuffer = this.debugCrosshairIndexBuffer.getIndexBuffer(18);
-        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(gpuTexture, OptionalInt.empty(), gpuTexture2, OptionalDouble.empty());){
+        GpuBufferSlice[] gpuBufferSlices = RenderSystem.getDynamicUniforms().writeAll(new DynamicUniforms.UniformValue(new Matrix4f(matrix4fStack), new Vector4f(0.0f, 0.0f, 0.0f, 1.0f), new Vector3f(), new Matrix4f(), 4.0f), new DynamicUniforms.UniformValue(new Matrix4f(matrix4fStack), new Vector4f(1.0f, 1.0f, 1.0f, 1.0f), new Vector3f(), new Matrix4f(), 2.0f));
+        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "3d crosshair", gpuTextureView, OptionalInt.empty(), gpuTextureView2, OptionalDouble.empty());){
             renderPass.setPipeline(renderPipeline);
-            RenderSystem.setShaderColor(0.0f, 0.0f, 0.0f, 1.0f);
-            RenderSystem.lineWidth(4.0f);
+            RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setVertexBuffer(0, this.debugCrosshairBuffer);
             renderPass.setIndexBuffer(gpuBuffer, this.debugCrosshairIndexBuffer.getIndexType());
-            renderPass.drawIndexed(0, 18);
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            RenderSystem.lineWidth(2.0f);
-            renderPass.drawIndexed(0, 18);
-            RenderSystem.lineWidth(1.0f);
+            renderPass.setUniform("DynamicTransforms", gpuBufferSlices[0]);
+            renderPass.drawIndexed(0, 0, 18, 1);
+            renderPass.setUniform("DynamicTransforms", gpuBufferSlices[1]);
+            renderPass.drawIndexed(0, 0, 18, 1);
         }
+        matrix4fStack.popMatrix();
     }
 
     @Environment(value=EnvType.CLIENT)

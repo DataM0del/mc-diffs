@@ -65,9 +65,13 @@ implements RecipeBookProvider {
         if (this.recipeBook.isOpen() && this.narrow) {
             this.renderBackground(context, mouseX, mouseY, deltaTicks);
         } else {
-            super.render(context, mouseX, mouseY, deltaTicks);
+            super.renderMain(context, mouseX, mouseY, deltaTicks);
         }
+        context.createNewRootLayer();
         this.recipeBook.render(context, mouseX, mouseY, deltaTicks);
+        context.createNewRootLayer();
+        this.renderCursorStack(context, mouseX, mouseY);
+        this.renderLetGoTouchStack(context);
         this.drawMouseoverTooltip(context, mouseX, mouseY);
         this.recipeBook.drawTooltip(context, mouseX, mouseY, this.focusedSlot);
     }

@@ -79,17 +79,17 @@ extends Goal {
         }
         this.target = optional.get().toImmutable();
         MobNavigation lv4 = (MobNavigation)this.mob.getNavigation();
-        lv4.setCanPathThroughDoors(this.doorPassingThroughGetter.getAsBoolean());
+        lv4.setCanOpenDoors(this.doorPassingThroughGetter.getAsBoolean());
         this.targetPath = lv4.findPathTo(this.target, 0);
-        lv4.setCanPathThroughDoors(true);
+        lv4.setCanOpenDoors(true);
         if (this.targetPath == null) {
             Vec3d lv5 = NoPenaltyTargeting.findTo(this.mob, 10, 7, Vec3d.ofBottomCenter(this.target), 1.5707963705062866);
             if (lv5 == null) {
                 return false;
             }
-            lv4.setCanPathThroughDoors(this.doorPassingThroughGetter.getAsBoolean());
+            lv4.setCanOpenDoors(this.doorPassingThroughGetter.getAsBoolean());
             this.targetPath = this.mob.getNavigation().findPathTo(lv5.x, lv5.y, lv5.z, 0);
-            lv4.setCanPathThroughDoors(true);
+            lv4.setCanOpenDoors(true);
             if (this.targetPath == null) {
                 return false;
             }

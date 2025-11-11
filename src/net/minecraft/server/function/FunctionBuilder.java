@@ -52,7 +52,12 @@ class FunctionBuilder<T extends AbstractServerCommandSource<T>> {
     }
 
     public void addMacroCommand(String command, int lineNum, T source) {
-        MacroInvocation lv = MacroInvocation.parse(command, lineNum);
+        MacroInvocation lv;
+        try {
+            lv = MacroInvocation.parse(command);
+        } catch (Exception exception) {
+            throw new IllegalArgumentException("Can't parse function line " + lineNum + ": '" + command + "'", exception);
+        }
         if (this.actions != null) {
             this.macroLines = new ArrayList<Macro.Line<T>>(this.actions.size() + 1);
             for (SourcedCommandAction<T> lv2 : this.actions) {

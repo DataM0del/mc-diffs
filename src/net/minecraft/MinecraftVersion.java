@@ -15,44 +15,20 @@ import java.util.UUID;
 import net.minecraft.GameVersion;
 import net.minecraft.SaveVersion;
 import net.minecraft.SharedConstants;
-import net.minecraft.resource.ResourceType;
 import net.minecraft.util.JsonHelper;
 import org.slf4j.Logger;
 
-public class MinecraftVersion
-implements GameVersion {
+public class MinecraftVersion {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final GameVersion CURRENT = new MinecraftVersion();
-    private final String id;
-    private final String name;
-    private final boolean stable;
-    private final SaveVersion saveVersion;
-    private final int protocolVersion;
-    private final int resourcePackVersion;
-    private final int dataPackVersion;
-    private final Date buildTime;
+    public static final GameVersion CURRENT = MinecraftVersion.createCurrent();
 
-    private MinecraftVersion() {
-        this.id = UUID.randomUUID().toString().replaceAll("-", "");
-        this.name = "1.21.5";
-        this.stable = true;
-        this.saveVersion = new SaveVersion(4325, "main");
-        this.protocolVersion = SharedConstants.getProtocolVersion();
-        this.resourcePackVersion = 55;
-        this.dataPackVersion = 71;
-        this.buildTime = new Date();
+    private static GameVersion createCurrent() {
+        return new GameVersion.Impl(UUID.randomUUID().toString().replaceAll("-", ""), "1.21.6", new SaveVersion(4435, "main"), SharedConstants.getProtocolVersion(), 63, 80, new Date(), true);
     }
 
-    private MinecraftVersion(JsonObject json) {
-        this.id = JsonHelper.getString(json, "id");
-        this.name = JsonHelper.getString(json, "name");
-        this.stable = JsonHelper.getBoolean(json, "stable");
-        this.saveVersion = new SaveVersion(JsonHelper.getInt(json, "world_version"), JsonHelper.getString(json, "series_id", SaveVersion.MAIN_SERIES));
-        this.protocolVersion = JsonHelper.getInt(json, "protocol_version");
+    private static GameVersion fromJson(JsonObject json) {
         JsonObject jsonObject2 = JsonHelper.getObject(json, "pack_version");
-        this.resourcePackVersion = JsonHelper.getInt(jsonObject2, "resource");
-        this.dataPackVersion = JsonHelper.getInt(jsonObject2, "data");
-        this.buildTime = Date.from(ZonedDateTime.parse(JsonHelper.getString(json, "build_time")).toInstant());
+        return new GameVersion.Impl(JsonHelper.getString(json, "id"), JsonHelper.getString(json, "name"), new SaveVersion(JsonHelper.getInt(json, "world_version"), JsonHelper.getString(json, "series_id", "main")), JsonHelper.getInt(json, "protocol_version"), JsonHelper.getInt(jsonObject2, "resource"), JsonHelper.getInt(jsonObject2, "data"), Date.from(ZonedDateTime.parse(JsonHelper.getString(json, "build_time")).toInstant()), JsonHelper.getBoolean(json, "stable"));
     }
 
     /*
@@ -60,54 +36,19 @@ implements GameVersion {
      */
     public static GameVersion create() {
         try (InputStream inputStream = MinecraftVersion.class.getResourceAsStream("/version.json");){
-            MinecraftVersion minecraftVersion;
+            GameVersion gameVersion;
             if (inputStream == null) {
                 LOGGER.warn("Missing version information!");
-                GameVersion gameVersion = CURRENT;
-                return gameVersion;
+                GameVersion gameVersion2 = CURRENT;
+                return gameVersion2;
             }
             try (InputStreamReader inputStreamReader = new InputStreamReader(inputStream);){
-                minecraftVersion = new MinecraftVersion(JsonHelper.deserialize(inputStreamReader));
+                gameVersion = MinecraftVersion.fromJson(JsonHelper.deserialize(inputStreamReader));
             }
-            return minecraftVersion;
+            return gameVersion;
         } catch (JsonParseException | IOException exception) {
             throw new IllegalStateException("Game version information is corrupt", exception);
         }
-    }
-
-    @Override
-    public String getId() {
-        return this.id;
-    }
-
-    @Override
-    public String getName() {
-        return this.name;
-    }
-
-    @Override
-    public SaveVersion getSaveVersion() {
-        return this.saveVersion;
-    }
-
-    @Override
-    public int getProtocolVersion() {
-        return this.protocolVersion;
-    }
-
-    @Override
-    public int getResourceVersion(ResourceType type) {
-        return type == ResourceType.SERVER_DATA ? this.dataPackVersion : this.resourcePackVersion;
-    }
-
-    @Override
-    public Date getBuildTime() {
-        return this.buildTime;
-    }
-
-    @Override
-    public boolean isStable() {
-        return this.stable;
     }
 }
 

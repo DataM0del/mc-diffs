@@ -18,6 +18,7 @@ import net.minecraft.nbt.NbtOps;
 
 public enum DataFixTypes {
     LEVEL(TypeReferences.LEVEL),
+    LEVEL_SUMMARY(TypeReferences.LIGHTWEIGHT_LEVEL),
     PLAYER(TypeReferences.PLAYER),
     CHUNK(TypeReferences.CHUNK),
     HOTBAR(TypeReferences.HOTBAR),
@@ -45,7 +46,7 @@ public enum DataFixTypes {
     }
 
     static int getSaveVersionId() {
-        return SharedConstants.getGameVersion().getSaveVersion().getId();
+        return SharedConstants.getGameVersion().dataVersion().id();
     }
 
     public <A> Codec<A> createDataFixingCodec(final Codec<A> baseCodec, final DataFixer dataFixer, final int currentDataVersion) {
@@ -83,7 +84,7 @@ public enum DataFixTypes {
     }
 
     static {
-        REQUIRED_TYPES = Set.of(DataFixTypes.LEVEL.typeReference);
+        REQUIRED_TYPES = Set.of(DataFixTypes.LEVEL_SUMMARY.typeReference);
     }
 }
 

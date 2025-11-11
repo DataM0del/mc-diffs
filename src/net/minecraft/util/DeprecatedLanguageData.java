@@ -4,7 +4,6 @@
 package net.minecraft.util;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
@@ -17,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.util.Language;
+import net.minecraft.util.StrictJsonParser;
 import org.slf4j.Logger;
 
 public record DeprecatedLanguageData(List<String> removed, Map<String, String> renamed) {
@@ -25,7 +25,7 @@ public record DeprecatedLanguageData(List<String> removed, Map<String, String> r
     public static final Codec<DeprecatedLanguageData> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.STRING.listOf().fieldOf("removed")).forGetter(DeprecatedLanguageData::removed), ((MapCodec)Codec.unboundedMap(Codec.STRING, Codec.STRING).fieldOf("renamed")).forGetter(DeprecatedLanguageData::renamed)).apply((Applicative<DeprecatedLanguageData, ?>)instance, DeprecatedLanguageData::new));
 
     public static DeprecatedLanguageData fromInputStream(InputStream stream) {
-        JsonElement jsonElement = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
+        JsonElement jsonElement = StrictJsonParser.parse(new InputStreamReader(stream, StandardCharsets.UTF_8));
         return (DeprecatedLanguageData)CODEC.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(error -> new IllegalStateException("Failed to parse deprecated language data: " + error));
     }
 

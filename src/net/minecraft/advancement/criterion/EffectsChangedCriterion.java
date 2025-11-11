@@ -53,7 +53,7 @@ extends AbstractCriterion<Conditions> {
         @Override
         public void validate(LootContextPredicateValidator validator) {
             AbstractCriterion.Conditions.super.validate(validator);
-            validator.validateEntityPredicate(this.source, ".source");
+            validator.validateEntityPredicate(this.source, "source");
         }
     }
 }

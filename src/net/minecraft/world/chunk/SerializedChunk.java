@@ -42,8 +42,10 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerChunkManager;
 import net.minecraft.server.world.ServerLightingProvider;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtReadView;
 import net.minecraft.structure.StructureContext;
 import net.minecraft.structure.StructureStart;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Nullables;
 import net.minecraft.util.math.BlockPos;
@@ -367,18 +369,20 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
         }
         return chunk -> {
             if (!entities.isEmpty()) {
-                world.loadEntities(EntityType.streamFromNbt(entities, world, SpawnReason.LOAD));
+                try (ErrorReporter.Logging lv = new ErrorReporter.Logging(chunk.getErrorReporterContext(), LOGGER);){
+                    world.loadEntities(EntityType.streamFromData(NbtReadView.createList(lv, world.getRegistryManager(), entities), world, SpawnReason.LOAD));
+                }
             }
-            for (NbtCompound lv : blockEntities) {
-                boolean bl = lv.getBoolean("keepPacked", false);
+            for (NbtCompound lv2 : blockEntities) {
+                boolean bl = lv2.getBoolean("keepPacked", false);
                 if (bl) {
-                    chunk.addPendingBlockEntityNbt(lv);
+                    chunk.addPendingBlockEntityNbt(lv2);
                     continue;
                 }
-                BlockPos lv2 = BlockEntity.posFromNbt(chunk.getPos(), lv);
-                BlockEntity lv3 = BlockEntity.createFromNbt(lv2, chunk.getBlockState(lv2), lv, world.getRegistryManager());
-                if (lv3 == null) continue;
-                chunk.setBlockEntity(lv3);
+                BlockPos lv3 = BlockEntity.posFromNbt(chunk.getPos(), lv2);
+                BlockEntity lv4 = BlockEntity.createFromNbt(lv3, chunk.getBlockState(lv3), lv2, world.getRegistryManager());
+                if (lv4 == null) continue;
+                chunk.setBlockEntity(lv4);
             }
         };
     }

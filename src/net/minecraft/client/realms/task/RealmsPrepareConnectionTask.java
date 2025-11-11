@@ -29,9 +29,9 @@ import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.exception.RetryCallException;
 import net.minecraft.client.realms.gui.RealmsPopups;
 import net.minecraft.client.realms.gui.screen.RealmsBrokenWorldScreen;
+import net.minecraft.client.realms.gui.screen.RealmsConnectingScreen;
 import net.minecraft.client.realms.gui.screen.RealmsGenericErrorScreen;
 import net.minecraft.client.realms.gui.screen.RealmsLongRunningMcoTaskScreen;
-import net.minecraft.client.realms.gui.screen.RealmsLongRunningTickableTaskScreen;
 import net.minecraft.client.realms.gui.screen.RealmsTermsScreen;
 import net.minecraft.client.realms.task.LongRunningTask;
 import net.minecraft.client.realms.task.RealmsConnectTask;
@@ -85,11 +85,11 @@ extends LongRunningTask {
             this.error(exception);
             return;
         }
-        if (lv.address == null) {
+        if (lv.address() == null) {
             this.error(Text.translatable("mco.errorMessage.connectionFailure"));
             return;
         }
-        boolean bl2 = lv.resourcePackUrl != null && lv.resourcePackHash != null;
+        boolean bl2 = lv.resourcePackUrl() != null && lv.resourcePackHash() != null;
         RealmsLongRunningMcoTaskScreen lv3 = bl2 ? this.createResourcePackConfirmationScreen(lv, RealmsPrepareConnectionTask.getResourcePackId(this.server), this::createConnectingScreen) : this.createConnectingScreen(lv);
         RealmsPrepareConnectionTask.setScreen(lv3);
     }
@@ -123,7 +123,7 @@ extends LongRunningTask {
     }
 
     public RealmsLongRunningMcoTaskScreen createConnectingScreen(RealmsServerAddress address) {
-        return new RealmsLongRunningTickableTaskScreen(this.lastScreen, (LongRunningTask)new RealmsConnectTask(this.lastScreen, this.server, address));
+        return new RealmsConnectingScreen(this.lastScreen, address, (LongRunningTask)new RealmsConnectTask(this.lastScreen, this.server, address));
     }
 
     private PopupScreen createResourcePackConfirmationScreen(RealmsServerAddress address, UUID id, Function<RealmsServerAddress, Screen> connectingScreenCreator) {
@@ -141,16 +141,16 @@ extends LongRunningTask {
 
     private CompletableFuture<?> downloadResourcePack(RealmsServerAddress address, UUID id) {
         try {
-            if (address.resourcePackUrl == null) {
+            if (address.resourcePackUrl() == null) {
                 return CompletableFuture.failedFuture(new IllegalStateException("resourcePackUrl was null"));
             }
-            if (address.resourcePackHash == null) {
+            if (address.resourcePackHash() == null) {
                 return CompletableFuture.failedFuture(new IllegalStateException("resourcePackHash was null"));
             }
             ServerResourcePackLoader lv = MinecraftClient.getInstance().getServerResourcePackProvider();
             CompletableFuture<Void> completableFuture = lv.getPackLoadFuture(id);
             lv.acceptAll();
-            lv.addResourcePack(id, new URL(address.resourcePackUrl), address.resourcePackHash);
+            lv.addResourcePack(id, new URL(address.resourcePackUrl()), address.resourcePackHash());
             return completableFuture;
         } catch (Exception exception) {
             return CompletableFuture.failedFuture(exception);

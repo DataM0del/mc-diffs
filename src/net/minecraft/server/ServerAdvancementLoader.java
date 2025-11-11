@@ -54,7 +54,9 @@ extends JsonDataLoader<Advancement> {
     private void validate(Identifier id, Advancement advancement) {
         ErrorReporter.Impl lv = new ErrorReporter.Impl();
         advancement.validate(lv, this.registries);
-        lv.getErrorsAsString().ifPresent(error -> LOGGER.warn("Found validation problems in advancement {}: \n{}", (Object)id, error));
+        if (!lv.isEmpty()) {
+            LOGGER.warn("Found validation problems in advancement {}: \n{}", (Object)id, (Object)lv.getErrorsAsString());
+        }
     }
 
     @Nullable

@@ -21,6 +21,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.world.CustomizeFlatLevelScreen;
@@ -28,7 +29,6 @@ import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.input.KeyCodes;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.world.GeneratorOptionsHolder;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -123,7 +123,9 @@ extends Screen {
             if (lv == null) {
                 return Collections.emptyList();
             }
-            list.add(lv);
+            int j = DimensionType.MAX_HEIGHT - i;
+            if (j <= 0) continue;
+            list.add(lv.withMaxThickness(j));
             i += lv.getThickness();
         }
         return list;
@@ -209,12 +211,9 @@ extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, 400.0f);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 0xFFFFFF);
-        context.drawTextWithShadow(this.textRenderer, this.shareText, 51, 30, 0xA0A0A0);
-        context.drawTextWithShadow(this.textRenderer, this.listText, 51, 68, 0xA0A0A0);
-        context.getMatrices().pop();
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, Colors.WHITE);
+        context.drawTextWithShadow(this.textRenderer, this.shareText, 51, 30, Colors.LIGHT_GRAY);
+        context.drawTextWithShadow(this.textRenderer, this.listText, 51, 68, Colors.LIGHT_GRAY);
         this.customPresetField.render(context, mouseX, mouseY, deltaTicks);
     }
 
@@ -291,7 +290,7 @@ extends Screen {
             }
 
             private void drawIconBackground(DrawContext context, int x, int y) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_TEXTURE, x, y, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SLOT_TEXTURE, x, y, 18, 18);
             }
 
             @Override

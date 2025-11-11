@@ -67,7 +67,7 @@ public class ChunkDataSender {
         if (this.chunks.isEmpty()) {
             return;
         }
-        ServerWorld lv = player.getServerWorld();
+        ServerWorld lv = player.getWorld();
         ServerChunkLoadingManager lv2 = lv.getChunkManager().chunkLoadingManager;
         List<WorldChunk> list = this.makeBatch(lv2, player.getChunkPos());
         if (list.isEmpty()) {

@@ -11,6 +11,7 @@ import net.minecraft.block.EntityShapeContext;
 import net.minecraft.block.ExperimentalMinecartShapeContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.Item;
@@ -46,25 +47,46 @@ public interface ShapeContext {
         return new EntityShapeContext(entity, collidesWithFluid, false);
     }
 
-    public static ShapeContext ofPlacement(@Nullable Entity placer) {
+    public static ShapeContext ofPlacement(@Nullable PlayerEntity player) {
         Predicate<FluidState> predicate;
         ItemStack itemStack;
-        LivingEntity lv;
-        boolean bl = placer != null ? placer.isDescending() : false;
-        double d = placer != null ? placer.getY() : -1.7976931348623157E308;
-        if (placer instanceof LivingEntity) {
-            lv = (LivingEntity)placer;
+        PlayerEntity lv;
+        boolean bl = player != null ? player.isDescending() : false;
+        double d = player != null ? player.getY() : -1.7976931348623157E308;
+        if (player instanceof LivingEntity) {
+            lv = player;
             itemStack = lv.getMainHandStack();
         } else {
             itemStack = ItemStack.EMPTY;
         }
-        if (placer instanceof LivingEntity) {
-            lv = (LivingEntity)placer;
+        if (player instanceof LivingEntity) {
+            lv = player;
             predicate = state -> lv.canWalkOnFluid((FluidState)state);
         } else {
             predicate = state -> false;
         }
-        return new EntityShapeContext(bl, true, d, itemStack, predicate, placer);
+        return new EntityShapeContext(bl, true, d, itemStack, predicate, player);
+    }
+
+    public static ShapeContext ofCollision(@Nullable Entity entity, double y) {
+        Predicate<FluidState> predicate;
+        ItemStack itemStack;
+        LivingEntity lv;
+        boolean bl = entity != null ? entity.isDescending() : false;
+        double d = entity != null ? y : -1.7976931348623157E308;
+        if (entity instanceof LivingEntity) {
+            lv = (LivingEntity)entity;
+            itemStack = lv.getMainHandStack();
+        } else {
+            itemStack = ItemStack.EMPTY;
+        }
+        if (entity instanceof LivingEntity) {
+            lv = (LivingEntity)entity;
+            predicate = state -> lv.canWalkOnFluid((FluidState)state);
+        } else {
+            predicate = state -> false;
+        }
+        return new EntityShapeContext(bl, true, d, itemStack, predicate, entity);
     }
 
     public boolean isDescending();

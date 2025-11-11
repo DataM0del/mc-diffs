@@ -13,15 +13,16 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.StackWithSlot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.network.packet.s2c.play.SetPlayerInventoryS2CPacket;
 import net.minecraft.recipe.RecipeFinder;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.Nameable;
 import net.minecraft.util.collection.DefaultedList;
@@ -36,8 +37,10 @@ Nameable {
     public static final int MAIN_SIZE = 36;
     public static final int HOTBAR_SIZE = 9;
     public static final int OFF_HAND_SLOT = 40;
+    public static final int BODY_SLOT = 41;
+    public static final int SADDLE_SLOT = 42;
     public static final int NOT_FOUND = -1;
-    public static final Int2ObjectMap<EquipmentSlot> EQUIPMENT_SLOTS = new Int2ObjectArrayMap<EquipmentSlot>(Map.of(EquipmentSlot.FEET.getOffsetEntitySlotId(36), EquipmentSlot.FEET, EquipmentSlot.LEGS.getOffsetEntitySlotId(36), EquipmentSlot.LEGS, EquipmentSlot.CHEST.getOffsetEntitySlotId(36), EquipmentSlot.CHEST, EquipmentSlot.HEAD.getOffsetEntitySlotId(36), EquipmentSlot.HEAD, 40, EquipmentSlot.OFFHAND));
+    public static final Int2ObjectMap<EquipmentSlot> EQUIPMENT_SLOTS = new Int2ObjectArrayMap<EquipmentSlot>(Map.of(EquipmentSlot.FEET.getOffsetEntitySlotId(36), EquipmentSlot.FEET, EquipmentSlot.LEGS.getOffsetEntitySlotId(36), EquipmentSlot.LEGS, EquipmentSlot.CHEST.getOffsetEntitySlotId(36), EquipmentSlot.CHEST, EquipmentSlot.HEAD.getOffsetEntitySlotId(36), EquipmentSlot.HEAD, 40, EquipmentSlot.OFFHAND, 41, EquipmentSlot.BODY, 42, EquipmentSlot.SADDLE));
     private final DefaultedList<ItemStack> main = DefaultedList.ofSize(36, ItemStack.EMPTY);
     private int selectedSlot;
     public final PlayerEntity player;
@@ -334,24 +337,19 @@ Nameable {
         }
     }
 
-    public NbtList writeNbt(NbtList nbtList) {
+    public void writeData(WriteView.ListAppender<StackWithSlot> list) {
         for (int i = 0; i < this.main.size(); ++i) {
-            if (this.main.get(i).isEmpty()) continue;
-            NbtCompound lv = new NbtCompound();
-            lv.putByte("Slot", (byte)i);
-            nbtList.add(this.main.get(i).toNbt(this.player.getRegistryManager(), lv));
+            ItemStack lv = this.main.get(i);
+            if (lv.isEmpty()) continue;
+            list.add(new StackWithSlot(i, lv));
         }
-        return nbtList;
     }
 
-    public void readNbt(NbtList nbtList) {
+    public void readData(ReadView.TypedListReadView<StackWithSlot> list) {
         this.main.clear();
-        for (int i = 0; i < nbtList.size(); ++i) {
-            NbtCompound lv = nbtList.getCompoundOrEmpty(i);
-            int j = lv.getByte("Slot", (byte)0) & 0xFF;
-            ItemStack lv2 = ItemStack.fromNbt(this.player.getRegistryManager(), lv).orElse(ItemStack.EMPTY);
-            if (j >= this.main.size()) continue;
-            this.setStack(j, lv2);
+        for (StackWithSlot lv : list) {
+            if (!lv.isValidSlot(this.main.size())) continue;
+            this.setStack(lv.slot(), lv.stack());
         }
     }
 

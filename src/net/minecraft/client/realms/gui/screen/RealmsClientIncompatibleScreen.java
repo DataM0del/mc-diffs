@@ -24,7 +24,7 @@ import net.minecraft.util.Colors;
 public class RealmsClientIncompatibleScreen
 extends RealmsScreen {
     private static final Text INCOMPATIBLE_TITLE = Text.translatable("mco.client.incompatible.title").withColor(Colors.RED);
-    private static final Text GAME_VERSION = Text.literal(SharedConstants.getGameVersion().getName()).withColor(Colors.RED);
+    private static final Text GAME_VERSION = Text.literal(SharedConstants.getGameVersion().name()).withColor(Colors.RED);
     private static final Text UNSUPPORTED_SNAPSHOT_VERSION = Text.translatable("mco.client.unsupported.snapshot.version", GAME_VERSION);
     private static final Text OUTDATED_STABLE_VERSION = Text.translatable("mco.client.outdated.stable.version", GAME_VERSION);
     private final Screen parent;
@@ -57,7 +57,7 @@ extends RealmsScreen {
     }
 
     private Text getErrorText() {
-        if (SharedConstants.getGameVersion().isStable()) {
+        if (SharedConstants.getGameVersion().stable()) {
             return OUTDATED_STABLE_VERSION;
         }
         return UNSUPPORTED_SNAPSHOT_VERSION;

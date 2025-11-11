@@ -52,10 +52,14 @@ implements TestRunContext.TestStructureSpawner {
     public Optional<GameTestState> spawnStructure(GameTestState arg) {
         BlockPos lv = new BlockPos(this.mutablePos);
         arg.setTestBlockPos(lv);
-        arg.init().startCountdown(1);
-        Box lv2 = arg.getTestInstanceBlockEntity().getBox();
-        this.box = this.box.union(lv2);
-        this.mutablePos.move((int)lv2.getLengthX() + 5, 0, 0);
+        GameTestState lv2 = arg.init();
+        if (lv2 == null) {
+            return Optional.empty();
+        }
+        lv2.startCountdown(1);
+        Box lv3 = arg.getTestInstanceBlockEntity().getBox();
+        this.box = this.box.union(lv3);
+        this.mutablePos.move((int)lv3.getLengthX() + 5, 0, 0);
         if ((float)this.mutablePos.getX() > this.maxX) {
             this.maxX = this.mutablePos.getX();
         }

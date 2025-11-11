@@ -284,14 +284,13 @@ implements Explosion {
 
     @Override
     public boolean preservesDecorativeEntities() {
-        boolean bl3;
+        boolean bl2;
         boolean bl = this.world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING);
-        boolean bl2 = this.entity == null || !this.entity.isTouchingWater();
-        boolean bl4 = bl3 = this.entity == null || this.entity.getType() != EntityType.BREEZE_WIND_CHARGE && this.entity.getType() != EntityType.WIND_CHARGE;
+        boolean bl3 = bl2 = this.entity == null || this.entity.getType() != EntityType.BREEZE_WIND_CHARGE && this.entity.getType() != EntityType.WIND_CHARGE;
         if (bl) {
-            return bl2 && bl3;
+            return bl2;
         }
-        return this.destructionType.destroysBlocks() && bl2 && bl3;
+        return this.destructionType.destroysBlocks() && bl2;
     }
 
     public boolean isSmall() {

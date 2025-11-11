@@ -18,7 +18,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.FramebufferManager;
+import net.minecraft.client.gl.BufferManager;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -28,9 +28,10 @@ extends GpuTexture {
     private final Int2IntMap depthTexToFramebufferIdCache = new Int2IntOpenHashMap();
     protected boolean closed;
     protected boolean needsReinit = true;
+    private int refCount;
 
-    protected GlTexture(String label, TextureFormat format, int width, int height, int mipLevels, int glId) {
-        super(label, format, width, height, mipLevels);
+    protected GlTexture(int usage, String label, TextureFormat format, int width, int height, int depthOrLayers, int mipLevels, int glId) {
+        super(usage, label, format, width, height, depthOrLayers, mipLevels);
         this.glId = glId;
     }
 
@@ -40,6 +41,12 @@ extends GpuTexture {
             return;
         }
         this.closed = true;
+        if (this.refCount == 0) {
+            this.free();
+        }
+    }
+
+    private void free() {
         GlStateManager._deleteTexture(this.glId);
         IntIterator intIterator = this.depthTexToFramebufferIdCache.values().iterator();
         while (intIterator.hasNext()) {
@@ -53,7 +60,7 @@ extends GpuTexture {
         return this.closed;
     }
 
-    public int getOrCreateFramebuffer(FramebufferManager manager, @Nullable GpuTexture depthTexture) {
+    public int getOrCreateFramebuffer(BufferManager manager, @Nullable GpuTexture depthTexture) {
         int i = depthTexture == null ? 0 : ((GlTexture)depthTexture).glId;
         return this.depthTexToFramebufferIdCache.computeIfAbsent(i, unused -> {
             int k = manager.createFramebuffer();
@@ -62,26 +69,26 @@ extends GpuTexture {
         });
     }
 
-    public void checkDirty() {
+    public void checkDirty(int target) {
         if (this.needsReinit) {
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.toGl(this.addressModeU));
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.toGl(this.addressModeV));
+            GlStateManager._texParameter(target, GlConst.GL_TEXTURE_WRAP_S, GlConst.toGl(this.addressModeU));
+            GlStateManager._texParameter(target, GlConst.GL_TEXTURE_WRAP_T, GlConst.toGl(this.addressModeV));
             switch (this.minFilter) {
                 case NEAREST: {
-                    GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, this.useMipmaps ? GlConst.GL_NEAREST_MIPMAP_LINEAR : GlConst.GL_NEAREST);
+                    GlStateManager._texParameter(target, GlConst.GL_TEXTURE_MIN_FILTER, this.useMipmaps ? GlConst.GL_NEAREST_MIPMAP_LINEAR : GlConst.GL_NEAREST);
                     break;
                 }
                 case LINEAR: {
-                    GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, this.useMipmaps ? GlConst.GL_LINEAR_MIPMAP_LINEAR : GlConst.GL_LINEAR);
+                    GlStateManager._texParameter(target, GlConst.GL_TEXTURE_MIN_FILTER, this.useMipmaps ? GlConst.GL_LINEAR_MIPMAP_LINEAR : GlConst.GL_LINEAR);
                 }
             }
             switch (this.magFilter) {
                 case NEAREST: {
-                    GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
+                    GlStateManager._texParameter(target, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
                     break;
                 }
                 case LINEAR: {
-                    GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
+                    GlStateManager._texParameter(target, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_LINEAR);
                 }
             }
             this.needsReinit = false;
@@ -102,6 +109,23 @@ extends GpuTexture {
     public void setTextureFilter(FilterMode filterMode, FilterMode filterMode2, boolean bl) {
         super.setTextureFilter(filterMode, filterMode2, bl);
         this.needsReinit = true;
+    }
+
+    @Override
+    public void setUseMipmaps(boolean bl) {
+        super.setUseMipmaps(bl);
+        this.needsReinit = true;
+    }
+
+    public void incrementRefCount() {
+        ++this.refCount;
+    }
+
+    public void decrementRefCount() {
+        --this.refCount;
+        if (this.closed && this.refCount == 0) {
+            this.free();
+        }
     }
 }
 

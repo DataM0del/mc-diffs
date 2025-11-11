@@ -10,12 +10,12 @@ package net.minecraft.client.gui.hud;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.spectator.SpectatorMenu;
 import net.minecraft.client.gui.hud.spectator.SpectatorMenuCloseCallback;
 import net.minecraft.client.gui.hud.spectator.SpectatorMenuCommand;
 import net.minecraft.client.gui.hud.spectator.SpectatorMenuState;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
@@ -64,52 +64,45 @@ implements SpectatorMenuCloseCallback {
             return;
         }
         int i = context.getScaledWindowWidth() / 2;
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, -90.0f);
         int j = MathHelper.floor((float)context.getScaledWindowHeight() - 22.0f * f);
         SpectatorMenuState lv = this.spectatorMenu.getCurrentState();
         this.renderSpectatorMenu(context, f, i, j, lv);
-        context.getMatrices().pop();
     }
 
     protected void renderSpectatorMenu(DrawContext context, float height, int x, int y, SpectatorMenuState state) {
         int k = ColorHelper.getWhite(height);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, HOTBAR_TEXTURE, x - 91, y, 182, 22, k);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, HOTBAR_TEXTURE, x - 91, y, 182, 22, k);
         if (state.getSelectedSlot() >= 0) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, HOTBAR_SELECTION_TEXTURE, x - 91 - 1 + state.getSelectedSlot() * 20, y - 1, 24, 23, k);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, HOTBAR_SELECTION_TEXTURE, x - 91 - 1 + state.getSelectedSlot() * 20, y - 1, 24, 23, k);
         }
         for (int l = 0; l < 9; ++l) {
             this.renderSpectatorCommand(context, l, context.getScaledWindowWidth() / 2 - 90 + l * 20 + 2, y + 3, height, state.getCommand(l));
         }
     }
 
-    private void renderSpectatorCommand(DrawContext arg, int slot, int x, float y, float height, SpectatorMenuCommand arg2) {
-        if (arg2 != SpectatorMenu.BLANK_COMMAND) {
-            arg.getMatrices().push();
-            arg.getMatrices().translate(x, y, 0.0f);
-            float h = arg2.isEnabled() ? 1.0f : 0.25f;
-            arg2.renderIcon(arg, h, height);
-            arg.getMatrices().pop();
-            int k = (int)(height * 255.0f);
-            if (k > 3 && arg2.isEnabled()) {
+    private void renderSpectatorCommand(DrawContext context, int slot, int x, float y, float height, SpectatorMenuCommand command) {
+        if (command != SpectatorMenu.BLANK_COMMAND) {
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(x, y);
+            float h = command.isEnabled() ? 1.0f : 0.25f;
+            command.renderIcon(context, h, height);
+            context.getMatrices().popMatrix();
+            if (height > 0.0f && command.isEnabled()) {
                 Text lv = this.client.options.hotbarKeys[slot].getBoundKeyLocalizedText();
-                arg.drawTextWithShadow(this.client.textRenderer, lv, x + 19 - 2 - this.client.textRenderer.getWidth(lv), (int)y + 6 + 3, 0xFFFFFF + (k << 24));
+                context.drawTextWithShadow(this.client.textRenderer, lv, x + 19 - 2 - this.client.textRenderer.getWidth(lv), (int)y + 6 + 3, ColorHelper.withAlpha(height, Colors.WHITE));
             }
         }
     }
 
     public void render(DrawContext context) {
-        int i = (int)(this.getSpectatorMenuHeight() * 255.0f);
-        if (i > 3 && this.spectatorMenu != null) {
-            Text lv2;
+        float f = this.getSpectatorMenuHeight();
+        if (f > 0.0f && this.spectatorMenu != null) {
             SpectatorMenuCommand lv = this.spectatorMenu.getSelectedCommand();
-            Text text = lv2 = lv == SpectatorMenu.BLANK_COMMAND ? this.spectatorMenu.getCurrentGroup().getPrompt() : lv.getName();
-            if (lv2 != null) {
-                int j = this.client.textRenderer.getWidth(lv2);
-                int k = (context.getScaledWindowWidth() - j) / 2;
-                int l = context.getScaledWindowHeight() - 35;
-                context.drawTextWithBackground(this.client.textRenderer, lv2, k, l, j, ColorHelper.withAlpha(i, Colors.WHITE));
-            }
+            Text lv2 = lv == SpectatorMenu.BLANK_COMMAND ? this.spectatorMenu.getCurrentGroup().getPrompt() : lv.getName();
+            int i = this.client.textRenderer.getWidth(lv2);
+            int j = (context.getScaledWindowWidth() - i) / 2;
+            int k = context.getScaledWindowHeight() - 35;
+            context.drawTextWithBackground(this.client.textRenderer, lv2, j, k, i, ColorHelper.withAlpha(f, Colors.WHITE));
         }
     }
 

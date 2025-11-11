@@ -10,10 +10,9 @@ package net.minecraft.client.render;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -22,13 +21,13 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Locale;
-import java.util.OptionalDouble;
-import java.util.OptionalInt;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import net.fabricmc.api.EnvType;
@@ -38,6 +37,7 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.enums.CameraSubmersionType;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.DynamicUniforms;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.PostEffectProcessor;
 import net.minecraft.client.gl.SimpleFramebuffer;
@@ -46,7 +46,8 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GraphicsMode;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.render.BackgroundRenderer;
+import net.minecraft.client.render.BlockRenderLayer;
+import net.minecraft.client.render.BlockRenderLayerGroup;
 import net.minecraft.client.render.BufferBuilderStorage;
 import net.minecraft.client.render.BuiltChunkStorage;
 import net.minecraft.client.render.Camera;
@@ -56,17 +57,16 @@ import net.minecraft.client.render.CloudRenderer;
 import net.minecraft.client.render.DefaultFramebufferSet;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.DimensionEffects;
-import net.minecraft.client.render.Fog;
 import net.minecraft.client.render.FrameGraphBuilder;
 import net.minecraft.client.render.FramePass;
 import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OutlineVertexConsumerProvider;
 import net.minecraft.client.render.OverlayVertexConsumer;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.render.SectionRenderState;
 import net.minecraft.client.render.SkyRendering;
 import net.minecraft.client.render.TexturedRenderLayers;
 import net.minecraft.client.render.VertexConsumer;
@@ -76,8 +76,12 @@ import net.minecraft.client.render.VertexRendering;
 import net.minecraft.client.render.WeatherRendering;
 import net.minecraft.client.render.WorldBorderRendering;
 import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher;
+import net.minecraft.client.render.chunk.AbstractChunkRenderData;
+import net.minecraft.client.render.chunk.Buffers;
 import net.minecraft.client.render.chunk.ChunkBuilder;
+import net.minecraft.client.render.chunk.ChunkRenderData;
 import net.minecraft.client.render.chunk.ChunkRendererRegionBuilder;
+import net.minecraft.client.render.chunk.NormalizedRelativePos;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.model.ModelBaker;
 import net.minecraft.client.util.Handle;
@@ -113,7 +117,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
-import net.minecraft.util.profiler.ScopedProfiler;
 import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.HeightLimitView;
@@ -122,6 +125,8 @@ import net.minecraft.world.tick.TickManager;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.slf4j.Logger;
 
@@ -136,6 +141,7 @@ AutoCloseable {
     public static final int field_34812 = 8;
     public static final int field_54162 = 32;
     private static final int field_54163 = 15;
+    private static final Comparator<Entity> ENTITY_COMPARATOR = Comparator.comparing(arg -> arg.getType().hashCode());
     private final MinecraftClient client;
     private final EntityRenderDispatcher entityRenderDispatcher;
     private final BlockEntityRenderDispatcher blockEntityRenderDispatcher;
@@ -149,7 +155,6 @@ AutoCloseable {
     private final ChunkRenderingDataPreparer chunkRenderingDataPreparer = new ChunkRenderingDataPreparer();
     private final ObjectArrayList<ChunkBuilder.BuiltChunk> builtChunks = new ObjectArrayList(10000);
     private final ObjectArrayList<ChunkBuilder.BuiltChunk> nearbyChunks = new ObjectArrayList(50);
-    private final Set<BlockEntity> noCullingBlockEntities = Sets.newHashSet();
     @Nullable
     private BuiltChunkStorage chunks;
     private int ticks;
@@ -226,7 +231,7 @@ AutoCloseable {
 
     public void drawEntityOutlinesFramebuffer() {
         if (this.canDrawEntityOutlines()) {
-            this.entityOutlineFramebuffer.drawBlit(this.client.getFramebuffer().getColorAttachment());
+            this.entityOutlineFramebuffer.drawBlit(this.client.getFramebuffer().getColorAttachmentView());
         }
     }
 
@@ -251,7 +256,6 @@ AutoCloseable {
                 this.chunkBuilder.stop();
             }
             this.chunkBuilder = null;
-            this.noCullingBlockEntities.clear();
             this.chunkRenderingDataPreparer.setStorage(null);
             this.clear();
         }
@@ -262,9 +266,6 @@ AutoCloseable {
         this.nearbyChunks.clear();
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
     public void reload() {
         if (this.world == null) {
             return;
@@ -281,11 +282,7 @@ AutoCloseable {
         if (this.chunks != null) {
             this.chunks.clear();
         }
-        this.chunkBuilder.reset();
-        Set<BlockEntity> set = this.noCullingBlockEntities;
-        synchronized (set) {
-            this.noCullingBlockEntities.clear();
-        }
+        this.chunkBuilder.cancelAllTasks();
         this.chunks = new BuiltChunkStorage(this.chunkBuilder, this.world, this.client.options.getClampedViewDistance(), this);
         this.chunkRenderingDataPreparer.setStorage(this.chunks);
         this.clear();
@@ -321,7 +318,7 @@ AutoCloseable {
     public int getCompletedChunkCount() {
         int i = 0;
         for (ChunkBuilder.BuiltChunk lv : this.builtChunks) {
-            if (!lv.getData().hasNonEmptyLayers()) continue;
+            if (!lv.getCurrentRenderData().hasData()) continue;
             ++i;
         }
         return i;
@@ -402,14 +399,13 @@ AutoCloseable {
         this.frustum.setPosition(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    public void render(ObjectAllocator allocator, RenderTickCounter tickCounter, boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, Matrix4f positionMatrix, Matrix4f projectionMatrix) {
-        float k;
+    public void render(ObjectAllocator allocator, RenderTickCounter tickCounter, boolean renderBlockOutline, Camera camera, Matrix4f positionMatrix, Matrix4f projectionMatrix, GpuBufferSlice fog, Vector4f fogColor, boolean shouldRenderSky) {
+        Optional<Integer> optional;
         float f = tickCounter.getTickProgress(false);
-        RenderSystem.setShaderGameTime(this.world.getTime(), f);
         this.blockEntityRenderDispatcher.configure(this.world, camera, this.client.crosshairTarget);
         this.entityRenderDispatcher.configure(this.world, camera, this.client.targetedEntity);
         final Profiler lv = Profilers.get();
-        lv.swap("light_update_queue");
+        lv.push("light_update_queue");
         this.world.runQueuedChunkUpdates();
         lv.swap("light_updates");
         this.world.getChunkManager().getLightingProvider().doLightUpdates();
@@ -418,74 +414,68 @@ AutoCloseable {
         double e = lv2.getY();
         double g = lv2.getZ();
         lv.swap("culling");
-        boolean bl2 = this.capturedFrustum != null;
-        Frustum lv3 = bl2 ? this.capturedFrustum : this.frustum;
-        Profilers.get().swap("captureFrustum");
+        boolean bl3 = this.capturedFrustum != null;
+        Frustum lv3 = bl3 ? this.capturedFrustum : this.frustum;
+        lv.swap("captureFrustum");
         if (this.shouldCaptureFrustum) {
-            this.capturedFrustum = bl2 ? new Frustum(positionMatrix, projectionMatrix) : lv3;
+            this.capturedFrustum = bl3 ? new Frustum(positionMatrix, projectionMatrix) : lv3;
             this.capturedFrustum.setPosition(d, e, g);
             this.shouldCaptureFrustum = false;
         }
-        lv.swap("fog");
-        float h = gameRenderer.getViewDistanceBlocks();
-        boolean bl3 = this.client.world.getDimensionEffects().useThickFog(MathHelper.floor(d), MathHelper.floor(e)) || this.client.inGameHud.getBossBarHud().shouldThickenFog();
-        Vector4f vector4f = BackgroundRenderer.getFogColor(camera, f, this.client.world, this.client.options.getClampedViewDistance(), gameRenderer.getSkyDarkness(f));
-        Fog lv4 = BackgroundRenderer.applyFog(camera, BackgroundRenderer.FogType.FOG_TERRAIN, vector4f, h, bl3, f);
-        Fog lv5 = BackgroundRenderer.applyFog(camera, BackgroundRenderer.FogType.FOG_SKY, vector4f, h, bl3, f);
         lv.swap("cullEntities");
         boolean bl4 = this.getEntitiesToRender(camera, lv3, this.renderedEntities);
         this.renderedEntitiesCount = this.renderedEntities.size();
         lv.swap("terrain_setup");
-        this.setupTerrain(camera, lv3, bl2, this.client.player.isSpectator());
+        this.setupTerrain(camera, lv3, bl3, this.client.player.isSpectator());
         lv.swap("compile_sections");
         this.updateChunks(camera);
         Matrix4fStack matrix4fStack = RenderSystem.getModelViewStack();
         matrix4fStack.pushMatrix();
         matrix4fStack.mul(positionMatrix);
-        FrameGraphBuilder lv6 = new FrameGraphBuilder();
-        this.framebufferSet.mainFramebuffer = lv6.createObjectNode("main", this.client.getFramebuffer());
+        FrameGraphBuilder lv4 = new FrameGraphBuilder();
+        this.framebufferSet.mainFramebuffer = lv4.createObjectNode("main", this.client.getFramebuffer());
         int i = this.client.getFramebuffer().textureWidth;
         int j = this.client.getFramebuffer().textureHeight;
-        SimpleFramebufferFactory lv7 = new SimpleFramebufferFactory(i, j, true, 0);
-        PostEffectProcessor lv8 = this.getTransparencyPostEffectProcessor();
-        if (lv8 != null) {
-            this.framebufferSet.translucentFramebuffer = lv6.createResourceHandle("translucent", lv7);
-            this.framebufferSet.itemEntityFramebuffer = lv6.createResourceHandle("item_entity", lv7);
-            this.framebufferSet.particlesFramebuffer = lv6.createResourceHandle("particles", lv7);
-            this.framebufferSet.weatherFramebuffer = lv6.createResourceHandle("weather", lv7);
-            this.framebufferSet.cloudsFramebuffer = lv6.createResourceHandle("clouds", lv7);
+        SimpleFramebufferFactory lv5 = new SimpleFramebufferFactory(i, j, true, 0);
+        PostEffectProcessor lv6 = this.getTransparencyPostEffectProcessor();
+        if (lv6 != null) {
+            this.framebufferSet.translucentFramebuffer = lv4.createResourceHandle("translucent", lv5);
+            this.framebufferSet.itemEntityFramebuffer = lv4.createResourceHandle("item_entity", lv5);
+            this.framebufferSet.particlesFramebuffer = lv4.createResourceHandle("particles", lv5);
+            this.framebufferSet.weatherFramebuffer = lv4.createResourceHandle("weather", lv5);
+            this.framebufferSet.cloudsFramebuffer = lv4.createResourceHandle("clouds", lv5);
         }
         if (this.entityOutlineFramebuffer != null) {
-            this.framebufferSet.entityOutlineFramebuffer = lv6.createObjectNode("entity_outline", this.entityOutlineFramebuffer);
+            this.framebufferSet.entityOutlineFramebuffer = lv4.createObjectNode("entity_outline", this.entityOutlineFramebuffer);
         }
-        FramePass lv9 = lv6.createPass("clear");
-        this.framebufferSet.mainFramebuffer = lv9.transfer(this.framebufferSet.mainFramebuffer);
-        lv9.setRenderer(() -> {
+        FramePass lv7 = lv4.createPass("clear");
+        this.framebufferSet.mainFramebuffer = lv7.transfer(this.framebufferSet.mainFramebuffer);
+        lv7.setRenderer(() -> {
             Framebuffer lv = this.client.getFramebuffer();
             RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(lv.getColorAttachment(), ColorHelper.fromFloats(0.0f, vector4f.x, vector4f.y, vector4f.z), lv.getDepthAttachment(), 1.0);
         });
-        if (!bl3) {
-            this.renderSky(lv6, camera, f, lv5);
+        if (shouldRenderSky) {
+            this.renderSky(lv4, camera, f, fog);
         }
-        this.renderMain(lv6, lv3, camera, positionMatrix, projectionMatrix, lv4, renderBlockOutline, bl4, tickCounter, lv);
-        PostEffectProcessor lv10 = this.client.getShaderLoader().loadPostEffect(ENTITY_OUTLINE, DefaultFramebufferSet.MAIN_AND_ENTITY_OUTLINE);
-        if (bl4 && lv10 != null) {
-            lv10.render(lv6, i, j, this.framebufferSet, null);
+        this.renderMain(lv4, lv3, camera, positionMatrix, fog, renderBlockOutline, bl4, tickCounter, lv);
+        PostEffectProcessor lv8 = this.client.getShaderLoader().loadPostEffect(ENTITY_OUTLINE, DefaultFramebufferSet.MAIN_AND_ENTITY_OUTLINE);
+        if (bl4 && lv8 != null) {
+            lv8.render(lv4, i, j, this.framebufferSet);
         }
-        this.renderParticles(lv6, camera, f, lv4);
-        CloudRenderMode lv11 = this.client.options.getCloudRenderModeValue();
-        if (lv11 != CloudRenderMode.OFF && !Float.isNaN(k = this.world.getDimensionEffects().getCloudsHeight())) {
-            float l = (float)this.ticks + f;
-            int m = this.world.getCloudsColor(f);
-            this.renderClouds(lv6, lv11, camera.getPos(), l, m, k + 0.33f);
+        this.renderParticles(lv4, camera, f, fog);
+        CloudRenderMode lv9 = this.client.options.getCloudRenderModeValue();
+        if (lv9 != CloudRenderMode.OFF && (optional = this.world.getDimension().cloudHeight()).isPresent()) {
+            float h = (float)this.ticks + f;
+            int k = this.world.getCloudsColor(f);
+            this.renderClouds(lv4, lv9, camera.getPos(), h, k, (float)optional.get().intValue() + 0.33f);
         }
-        this.renderWeather(lv6, camera.getPos(), f, lv4);
-        if (lv8 != null) {
-            lv8.render(lv6, i, j, this.framebufferSet, null);
+        this.renderWeather(lv4, camera.getPos(), f, fog);
+        if (lv6 != null) {
+            lv6.render(lv4, i, j, this.framebufferSet);
         }
-        this.renderLateDebug(lv6, lv2, lv4);
+        this.renderLateDebug(lv4, lv2, fog);
         lv.swap("framegraph");
-        lv6.run(allocator, new FrameGraphBuilder.Profiler(){
+        lv4.run(allocator, new FrameGraphBuilder.Profiler(){
 
             @Override
             public void push(String location) {
@@ -500,10 +490,10 @@ AutoCloseable {
         this.renderedEntities.clear();
         this.framebufferSet.clear();
         matrix4fStack.popMatrix();
-        RenderSystem.setShaderFog(Fog.DUMMY);
+        lv.pop();
     }
 
-    private void renderMain(FrameGraphBuilder frameGraphBuilder, Frustum frustum, Camera camera, Matrix4f positionMatrix, Matrix4f projectionMatrix, Fog fog, boolean renderBlockOutline, boolean renderEntityOutlines, RenderTickCounter renderTickCounter, Profiler profiler) {
+    private void renderMain(FrameGraphBuilder frameGraphBuilder, Frustum frustum, Camera camera, Matrix4f positionMatrix, GpuBufferSlice fog, boolean renderBlockOutline, boolean renderEntityOutline, RenderTickCounter tickCounter, Profiler profiler) {
         FramePass lv = frameGraphBuilder.createPass("main");
         this.framebufferSet.mainFramebuffer = lv.transfer(this.framebufferSet.mainFramebuffer);
         if (this.framebufferSet.translucentFramebuffer != null) {
@@ -515,7 +505,7 @@ AutoCloseable {
         if (this.framebufferSet.weatherFramebuffer != null) {
             this.framebufferSet.weatherFramebuffer = lv.transfer(this.framebufferSet.weatherFramebuffer);
         }
-        if (renderEntityOutlines && this.framebufferSet.entityOutlineFramebuffer != null) {
+        if (renderEntityOutline && this.framebufferSet.entityOutlineFramebuffer != null) {
             this.framebufferSet.entityOutlineFramebuffer = lv.transfer(this.framebufferSet.entityOutlineFramebuffer);
         }
         Handle<Framebuffer> lv2 = this.framebufferSet.mainFramebuffer;
@@ -524,85 +514,81 @@ AutoCloseable {
         Handle<Framebuffer> lv5 = this.framebufferSet.entityOutlineFramebuffer;
         lv.setRenderer(() -> {
             RenderSystem.setShaderFog(fog);
-            float f = renderTickCounter.getTickProgress(false);
+            float f = tickCounter.getTickProgress(false);
             Vec3d lv = camera.getPos();
             double d = lv.getX();
             double e = lv.getY();
             double g = lv.getZ();
             profiler.push("terrain");
-            this.renderLayer(RenderLayer.getSolid(), d, e, g, positionMatrix, projectionMatrix);
-            this.renderLayer(RenderLayer.getCutoutMipped(), d, e, g, positionMatrix, projectionMatrix);
-            this.renderLayer(RenderLayer.getCutout(), d, e, g, positionMatrix, projectionMatrix);
-            if (this.world.getDimensionEffects().isDarkened()) {
-                DiffuseLighting.enableForLevel();
-            } else {
-                DiffuseLighting.disableForLevel();
-            }
+            SectionRenderState lv2 = this.renderBlockLayers(positionMatrix, d, e, g);
+            lv2.renderSection(BlockRenderLayerGroup.OPAQUE);
+            this.client.gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.LEVEL);
             if (lv4 != null) {
                 ((Framebuffer)lv4.get()).copyDepthFrom(this.client.getFramebuffer());
             }
             if (this.canDrawEntityOutlines() && lv5 != null) {
-                Framebuffer lv2 = (Framebuffer)lv5.get();
-                RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(lv2.getColorAttachment(), 0, lv2.getDepthAttachment(), 1.0);
+                Framebuffer lv3 = (Framebuffer)lv5.get();
+                RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(lv3.getColorAttachment(), 0, lv3.getDepthAttachment(), 1.0);
             }
-            MatrixStack lv3 = new MatrixStack();
-            VertexConsumerProvider.Immediate lv4 = this.bufferBuilders.getEntityVertexConsumers();
-            VertexConsumerProvider.Immediate lv5 = this.bufferBuilders.getEffectVertexConsumers();
+            MatrixStack lv4 = new MatrixStack();
+            VertexConsumerProvider.Immediate lv5 = this.bufferBuilders.getEntityVertexConsumers();
+            VertexConsumerProvider.Immediate lv6 = this.bufferBuilders.getEffectVertexConsumers();
             profiler.swap("entities");
-            this.renderEntities(lv3, lv4, camera, renderTickCounter, this.renderedEntities);
-            lv4.drawCurrentLayer();
-            this.checkEmpty(lv3);
+            this.renderedEntities.sort(ENTITY_COMPARATOR);
+            this.renderEntities(lv4, lv5, camera, tickCounter, this.renderedEntities);
+            lv5.drawCurrentLayer();
+            this.checkEmpty(lv4);
             profiler.swap("blockentities");
-            this.renderBlockEntities(lv3, lv4, lv5, camera, f);
-            lv4.drawCurrentLayer();
-            this.checkEmpty(lv3);
-            lv4.draw(RenderLayer.getSolid());
-            lv4.draw(RenderLayer.getEndPortal());
-            lv4.draw(RenderLayer.getEndGateway());
-            lv4.draw(TexturedRenderLayers.getEntitySolid());
-            lv4.draw(TexturedRenderLayers.getEntityCutout());
-            lv4.draw(TexturedRenderLayers.getBeds());
-            lv4.draw(TexturedRenderLayers.getShulkerBoxes());
-            lv4.draw(TexturedRenderLayers.getSign());
-            lv4.draw(TexturedRenderLayers.getHangingSign());
-            lv4.draw(TexturedRenderLayers.getChest());
+            this.renderBlockEntities(lv4, lv5, lv6, camera, f);
+            lv5.drawCurrentLayer();
+            this.checkEmpty(lv4);
+            lv5.draw(RenderLayer.getSolid());
+            lv5.draw(RenderLayer.getEndPortal());
+            lv5.draw(RenderLayer.getEndGateway());
+            lv5.draw(TexturedRenderLayers.getEntitySolid());
+            lv5.draw(TexturedRenderLayers.getEntityCutout());
+            lv5.draw(TexturedRenderLayers.getBeds());
+            lv5.draw(TexturedRenderLayers.getShulkerBoxes());
+            lv5.draw(TexturedRenderLayers.getSign());
+            lv5.draw(TexturedRenderLayers.getHangingSign());
+            lv5.draw(TexturedRenderLayers.getChest());
             this.bufferBuilders.getOutlineVertexConsumers().draw();
             if (renderBlockOutline) {
-                this.renderTargetBlockOutline(camera, lv4, lv3, false);
+                this.renderTargetBlockOutline(camera, lv5, lv4, false);
             }
             profiler.swap("debug");
-            this.client.debugRenderer.render(lv3, frustum, lv4, d, e, g);
-            lv4.drawCurrentLayer();
-            this.checkEmpty(lv3);
-            lv4.draw(TexturedRenderLayers.getItemEntityTranslucentCull());
-            lv4.draw(TexturedRenderLayers.getBannerPatterns());
-            lv4.draw(TexturedRenderLayers.getShieldPatterns());
-            lv4.draw(RenderLayer.getArmorEntityGlint());
-            lv4.draw(RenderLayer.getGlint());
-            lv4.draw(RenderLayer.getGlintTranslucent());
-            lv4.draw(RenderLayer.getEntityGlint());
+            this.client.debugRenderer.render(lv4, frustum, lv5, d, e, g);
+            lv5.drawCurrentLayer();
+            this.checkEmpty(lv4);
+            lv5.draw(TexturedRenderLayers.getItemEntityTranslucentCull());
+            lv5.draw(TexturedRenderLayers.getBannerPatterns());
+            lv5.draw(TexturedRenderLayers.getShieldPatterns());
+            lv5.draw(RenderLayer.getArmorEntityGlint());
+            lv5.draw(RenderLayer.getGlint());
+            lv5.draw(RenderLayer.getGlintTranslucent());
+            lv5.draw(RenderLayer.getEntityGlint());
             profiler.swap("destroyProgress");
-            this.renderBlockDamage(lv3, camera, lv5);
+            this.renderBlockDamage(lv4, camera, lv6);
+            lv6.draw();
+            this.checkEmpty(lv4);
+            lv5.draw(RenderLayer.getWaterMask());
             lv5.draw();
-            this.checkEmpty(lv3);
-            lv4.draw(RenderLayer.getWaterMask());
-            lv4.draw();
             if (lv3 != null) {
                 ((Framebuffer)lv3.get()).copyDepthFrom((Framebuffer)lv2.get());
             }
             profiler.swap("translucent");
-            this.renderLayer(RenderLayer.getTranslucent(), d, e, g, positionMatrix, projectionMatrix);
+            lv2.renderSection(BlockRenderLayerGroup.TRANSLUCENT);
             profiler.swap("string");
-            this.renderLayer(RenderLayer.getTripwire(), d, e, g, positionMatrix, projectionMatrix);
+            lv2.renderSection(BlockRenderLayerGroup.TRIPWIRE);
             if (renderBlockOutline) {
-                this.renderTargetBlockOutline(camera, lv4, lv3, true);
+                this.renderTargetBlockOutline(camera, lv5, lv4, true);
             }
-            lv4.draw();
+            lv5.draw();
             profiler.pop();
         });
     }
 
-    private void renderParticles(FrameGraphBuilder frameGraphBuilder, Camera camera, float tickProgress, Fog fog) {
+    private void renderParticles(FrameGraphBuilder frameGraphBuilder, Camera camera, float tickProgress, GpuBufferSlice fog) {
         FramePass lv = frameGraphBuilder.createPass("particles");
         if (this.framebufferSet.particlesFramebuffer != null) {
             this.framebufferSet.particlesFramebuffer = lv.transfer(this.framebufferSet.particlesFramebuffer);
@@ -621,17 +607,17 @@ AutoCloseable {
         });
     }
 
-    private void renderClouds(FrameGraphBuilder frameGraphBuilder, CloudRenderMode mode, Vec3d cameraPos, float f, int color, float cloudHeight) {
+    private void renderClouds(FrameGraphBuilder frameGraphBuilder, CloudRenderMode mode, Vec3d cameraPos, float cloudPhase, int color, float cloudHeight) {
         FramePass lv = frameGraphBuilder.createPass("clouds");
         if (this.framebufferSet.cloudsFramebuffer != null) {
             this.framebufferSet.cloudsFramebuffer = lv.transfer(this.framebufferSet.cloudsFramebuffer);
         } else {
             this.framebufferSet.mainFramebuffer = lv.transfer(this.framebufferSet.mainFramebuffer);
         }
-        lv.setRenderer(() -> this.cloudRenderer.renderClouds(color, mode, cloudHeight, cameraPos, f));
+        lv.setRenderer(() -> this.cloudRenderer.renderClouds(color, mode, cloudHeight, cameraPos, cloudPhase));
     }
 
-    private void renderWeather(FrameGraphBuilder frameGraphBuilder, Vec3d cameraPos, float tickProgress, Fog fog) {
+    private void renderWeather(FrameGraphBuilder frameGraphBuilder, Vec3d cameraPos, float tickProgress, GpuBufferSlice fog) {
         int i = this.client.options.getClampedViewDistance() * 16;
         float g = this.client.gameRenderer.getFarPlaneDistance();
         FramePass lv = frameGraphBuilder.createPass("weather");
@@ -649,7 +635,7 @@ AutoCloseable {
         });
     }
 
-    private void renderLateDebug(FrameGraphBuilder frameGraphBuilder, Vec3d pos, Fog fog) {
+    private void renderLateDebug(FrameGraphBuilder frameGraphBuilder, Vec3d pos, GpuBufferSlice fog) {
         FramePass lv = frameGraphBuilder.createPass("late_debug");
         this.framebufferSet.mainFramebuffer = lv.transfer(this.framebufferSet.mainFramebuffer);
         if (this.framebufferSet.itemEntityFramebuffer != null) {
@@ -660,7 +646,7 @@ AutoCloseable {
             RenderSystem.setShaderFog(fog);
             MatrixStack lv = new MatrixStack();
             VertexConsumerProvider.Immediate lv2 = this.bufferBuilders.getEntityVertexConsumers();
-            this.client.debugRenderer.renderLate(lv, lv2, arg2.x, arg2.y, arg2.z);
+            this.client.debugRenderer.renderLate(lv, lv2, arg.x, arg.y, arg.z);
             lv2.drawCurrentLayer();
             this.checkEmpty(lv);
         });
@@ -711,16 +697,13 @@ AutoCloseable {
         }
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
     private void renderBlockEntities(MatrixStack matrices, VertexConsumerProvider.Immediate entityVertexConsumers, VertexConsumerProvider.Immediate effectVertexConsumers, Camera camera, float tickProgress) {
         Vec3d lv = camera.getPos();
         double d = lv.getX();
         double e = lv.getY();
         double g = lv.getZ();
         for (ChunkBuilder.BuiltChunk lv2 : this.builtChunks) {
-            List<BlockEntity> list = lv2.getData().getBlockEntities();
+            List<BlockEntity> list = lv2.getCurrentRenderData().getBlockEntities();
             if (list.isEmpty()) continue;
             for (BlockEntity lv3 : list) {
                 int i;
@@ -744,15 +727,18 @@ AutoCloseable {
                 matrices.pop();
             }
         }
-        Set<BlockEntity> set = this.noCullingBlockEntities;
-        synchronized (set) {
-            for (BlockEntity lv8 : this.noCullingBlockEntities) {
-                BlockPos lv9 = lv8.getPos();
-                matrices.push();
-                matrices.translate((double)lv9.getX() - d, (double)lv9.getY() - e, (double)lv9.getZ() - g);
-                this.blockEntityRenderDispatcher.render(lv8, tickProgress, matrices, entityVertexConsumers);
-                matrices.pop();
+        Iterator<BlockEntity> iterator = this.world.getBlockEntities().iterator();
+        while (iterator.hasNext()) {
+            BlockEntity lv8 = iterator.next();
+            if (lv8.isRemoved()) {
+                iterator.remove();
+                continue;
             }
+            BlockPos lv9 = lv8.getPos();
+            matrices.push();
+            matrices.translate((double)lv9.getX() - d, (double)lv9.getY() - e, (double)lv9.getZ() - g);
+            this.blockEntityRenderDispatcher.render(lv8, tickProgress, matrices, entityVertexConsumers);
+            matrices.pop();
         }
     }
 
@@ -825,7 +811,7 @@ AutoCloseable {
         BlockPos lv = BlockPos.ofFloored(cameraPos);
         boolean bl = !lv.equals(this.lastTranslucencySortCameraPos);
         Profilers.get().push("translucent_sort");
-        ChunkBuilder.NormalizedRelativePos lv2 = new ChunkBuilder.NormalizedRelativePos();
+        NormalizedRelativePos lv2 = new NormalizedRelativePos();
         for (ChunkBuilder.BuiltChunk lv3 : this.nearbyChunks) {
             this.scheduleChunkTranslucencySort(lv3, lv2, cameraPos, bl, true);
         }
@@ -839,59 +825,56 @@ AutoCloseable {
         Profilers.get().pop();
     }
 
-    private void scheduleChunkTranslucencySort(ChunkBuilder.BuiltChunk chunk, ChunkBuilder.NormalizedRelativePos relativePos, Vec3d cameraPos, boolean needsUpdate, boolean ignoreCameraAlignment) {
+    private void scheduleChunkTranslucencySort(ChunkBuilder.BuiltChunk chunk, NormalizedRelativePos relativePos, Vec3d cameraPos, boolean needsUpdate, boolean ignoreCameraAlignment) {
         boolean bl4;
         relativePos.with(cameraPos, chunk.getSectionPos());
-        boolean bl3 = !relativePos.equals(chunk.relativePos.get());
+        boolean bl3 = chunk.getCurrentRenderData().hasPosition(relativePos);
         boolean bl = bl4 = needsUpdate && (relativePos.isOnCameraAxis() || ignoreCameraAlignment);
         if ((bl4 || bl3) && !chunk.isCurrentlySorting() && chunk.hasTranslucentLayer()) {
             chunk.scheduleSort(this.chunkBuilder);
         }
     }
 
-    private void renderLayer(RenderLayer renderLayer, double x, double y, double z, Matrix4f viewMatrix, Matrix4f positionMatrix) {
-        RenderSystem.assertOnRenderThread();
-        ScopedProfiler lv = Profilers.get().scoped(() -> "render_" + arg.name);
-        lv.addLabel(renderLayer::toString);
-        boolean bl = renderLayer != RenderLayer.getTranslucent();
-        ListIterator objectListIterator = this.builtChunks.listIterator(bl ? 0 : this.builtChunks.size());
-        renderLayer.startDrawing();
-        RenderPipeline renderPipeline = renderLayer.getPipeline();
-        ArrayList<RenderPass.RenderObject> arrayList = new ArrayList<RenderPass.RenderObject>();
-        RenderSystem.ShapeIndexBuffer lv2 = RenderSystem.getSequentialBuffer(renderLayer.getDrawMode());
+    private SectionRenderState renderBlockLayers(Matrix4fc matrix4fc, double d, double e, double f) {
+        ListIterator objectListIterator = this.builtChunks.listIterator(0);
+        EnumMap<BlockRenderLayer, List<RenderPass.RenderObject<GpuBufferSlice[]>>> enumMap = new EnumMap<BlockRenderLayer, List<RenderPass.RenderObject<GpuBufferSlice[]>>>(BlockRenderLayer.class);
         int i = 0;
-        while (bl ? objectListIterator.hasNext() : objectListIterator.hasPrevious()) {
-            VertexFormat.IndexType lv5;
-            GpuBuffer gpuBuffer;
-            ChunkBuilder.BuiltChunk lv3 = bl ? (ChunkBuilder.BuiltChunk)objectListIterator.next() : (ChunkBuilder.BuiltChunk)objectListIterator.previous();
-            ChunkBuilder.Buffers lv4 = lv3.getBuffers(renderLayer);
-            if (lv3.getData().isEmpty(renderLayer) || lv4 == null) continue;
-            if (lv4.getIndexBuffer() == null) {
-                if (lv4.getIndexCount() > i) {
-                    i = lv4.getIndexCount();
+        for (BlockRenderLayer lv : BlockRenderLayer.values()) {
+            enumMap.put(lv, new ArrayList());
+        }
+        ArrayList<DynamicUniforms.UniformValue> list = new ArrayList<DynamicUniforms.UniformValue>();
+        Vector4f vector4f = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+        Matrix4f matrix4f = new Matrix4f();
+        while (objectListIterator.hasNext()) {
+            ChunkBuilder.BuiltChunk lv2 = (ChunkBuilder.BuiltChunk)objectListIterator.next();
+            AbstractChunkRenderData lv3 = lv2.getCurrentRenderData();
+            for (BlockRenderLayer lv4 : BlockRenderLayer.values()) {
+                VertexFormat.IndexType lv6;
+                GpuBuffer gpuBuffer;
+                Buffers lv5 = lv3.getBuffersForLayer(lv4);
+                if (lv5 == null) continue;
+                if (lv5.getIndexBuffer() == null) {
+                    if (lv5.getIndexCount() > i) {
+                        i = lv5.getIndexCount();
+                    }
+                    gpuBuffer = null;
+                    lv6 = null;
+                } else {
+                    gpuBuffer = lv5.getIndexBuffer();
+                    lv6 = lv5.getIndexType();
                 }
-                gpuBuffer = null;
-                lv5 = null;
-            } else {
-                gpuBuffer = lv4.getIndexBuffer();
-                lv5 = lv4.getIndexType();
+                BlockPos lv7 = lv2.getOrigin();
+                int j = list.size();
+                list.add(new DynamicUniforms.UniformValue(matrix4fc, vector4f, new Vector3f((float)((double)lv7.getX() - d), (float)((double)lv7.getY() - e), (float)((double)lv7.getZ() - f)), matrix4f, 1.0f));
+                enumMap.get((Object)lv4).add(new RenderPass.RenderObject<GpuBufferSlice[]>(0, lv5.getVertexBuffer(), gpuBuffer, lv6, 0, lv5.getIndexCount(), (gpuBufferSlices, arg) -> arg.upload("DynamicTransforms", gpuBufferSlices[j])));
             }
-            BlockPos lv6 = lv3.getOrigin();
-            arrayList.add(new RenderPass.RenderObject(0, lv4.getVertexBuffer(), gpuBuffer, lv5, 0, lv4.getIndexCount(), arg2 -> arg2.upload("ModelOffset", (float)((double)lv6.getX() - x), (float)((double)lv6.getY() - y), (float)((double)lv6.getZ() - z))));
         }
-        GpuBuffer gpuBuffer2 = i == 0 ? null : lv2.getIndexBuffer(i);
-        VertexFormat.IndexType lv7 = i == 0 ? null : lv2.getIndexType();
-        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(renderLayer.getTarget().getColorAttachment(), OptionalInt.empty(), renderLayer.getTarget().getDepthAttachment(), OptionalDouble.empty());){
-            renderPass.setPipeline(renderPipeline);
-            for (int j = 0; j < 12; ++j) {
-                GpuTexture gpuTexture = RenderSystem.getShaderTexture(j);
-                if (gpuTexture == null) continue;
-                renderPass.bindSampler("Sampler" + j, gpuTexture);
-            }
-            renderPass.drawMultipleIndexed(arrayList, gpuBuffer2, lv7);
-        }
-        lv.close();
-        renderLayer.endDrawing();
+        GpuBufferSlice[] gpuBufferSlices2 = RenderSystem.getDynamicUniforms().writeAll(list.toArray(new DynamicUniforms.UniformValue[0]));
+        return new SectionRenderState(enumMap, i, gpuBufferSlices2);
+    }
+
+    public void rotate() {
+        this.cloudRenderer.rotate();
     }
 
     public void captureFrustum() {
@@ -928,7 +911,7 @@ AutoCloseable {
         }
     }
 
-    private void renderSky(FrameGraphBuilder frameGraphBuilder, Camera camera, float tickProgress, Fog fog) {
+    private void renderSky(FrameGraphBuilder frameGraphBuilder, Camera camera, float tickProgress, GpuBufferSlice fog) {
         CameraSubmersionType lv = camera.getSubmersionType();
         if (lv == CameraSubmersionType.POWDER_SNOW || lv == CameraSubmersionType.LAVA || this.hasBlindnessOrDarkness(camera)) {
             return;
@@ -962,7 +945,7 @@ AutoCloseable {
             if (lv2.isSunRisingOrSetting(h)) {
                 this.skyRendering.renderGlowingSky(lv, lv2, g, k);
             }
-            this.skyRendering.renderCelestialBodies(lv, lv2, h, l, i, j, fog);
+            this.skyRendering.renderCelestialBodies(lv, lv2, h, l, i, j);
             lv2.draw();
             if (this.isSkyDark(tickProgress)) {
                 this.skyRendering.renderSkyDark();
@@ -990,7 +973,7 @@ AutoCloseable {
         BlockPos lv3 = camera.getBlockPos();
         ArrayList<ChunkBuilder.BuiltChunk> list = Lists.newArrayList();
         for (ChunkBuilder.BuiltChunk lv4 : this.builtChunks) {
-            if (!lv4.needsRebuild() || !lv4.shouldBuild()) continue;
+            if (!lv4.needsRebuild() || lv4.getCurrentRenderData() == ChunkRenderData.HIDDEN && !lv4.shouldBuild()) continue;
             boolean bl = false;
             if (this.client.options.getChunkBuilderMode().getValue() == ChunkBuilderMode.NEARBY) {
                 BlockPos lv5 = ChunkSectionPos.from(lv4.getSectionPos()).getCenterPos();
@@ -1011,7 +994,7 @@ AutoCloseable {
         this.chunkBuilder.upload();
         lv.swap("schedule_async_compile");
         for (ChunkBuilder.BuiltChunk lv4 : list) {
-            lv4.scheduleRebuild(this.chunkBuilder, lv2);
+            lv4.scheduleRebuild(lv2);
             lv4.cancelRebuild();
         }
         lv.pop();
@@ -1168,17 +1151,6 @@ AutoCloseable {
         this.cloudRenderer.scheduleTerrainUpdate();
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    public void updateNoCullingBlockEntities(Collection<BlockEntity> removed, Collection<BlockEntity> added) {
-        Set<BlockEntity> set = this.noCullingBlockEntities;
-        synchronized (set) {
-            this.noCullingBlockEntities.removeAll(removed);
-            this.noCullingBlockEntities.addAll(added);
-        }
-    }
-
     public static int getLightmapCoordinates(BlockRenderView world, BlockPos pos) {
         return WorldRenderer.getLightmapCoordinates(BrightnessGetter.DEFAULT, world, world.getBlockState(pos), pos);
     }
@@ -1199,7 +1171,7 @@ AutoCloseable {
 
     public boolean isRenderingReady(BlockPos pos) {
         ChunkBuilder.BuiltChunk lv = this.chunks.getRenderedChunk(pos);
-        return lv != null && lv.data.get() != ChunkBuilder.ChunkData.UNPROCESSED;
+        return lv != null && lv.currentRenderData.get() != ChunkRenderData.HIDDEN;
     }
 
     @Nullable

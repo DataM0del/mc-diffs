@@ -47,18 +47,16 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.potion.Potions;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TimeHelper;
 import net.minecraft.util.hit.BlockHitResult;
@@ -187,22 +185,20 @@ implements Angerable {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
         BlockState lv = this.getCarriedBlock();
         if (lv != null) {
-            RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put("carriedBlockState", BlockState.CODEC, lv2, lv);
+            view.put("carriedBlockState", BlockState.CODEC, lv);
         }
-        this.writeAngerToNbt(nbt);
+        this.writeAngerToData(view);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setCarriedBlock(nbt.get("carriedBlockState", BlockState.CODEC, lv).filter(arg -> !arg.isAir()).orElse(null));
-        this.readAngerFromNbt(this.getWorld(), nbt);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setCarriedBlock(view.read("carriedBlockState", BlockState.CODEC).filter(arg -> !arg.isAir()).orElse(null));
+        this.readAngerFromData(this.getWorld(), view);
     }
 
     boolean isPlayerStaring(PlayerEntity player) {

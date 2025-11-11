@@ -267,6 +267,10 @@ implements Position {
         return new Vec3d(d, e, i);
     }
 
+    public Vec3d rotateYClockwise() {
+        return new Vec3d(-this.z, this.y, this.x);
+    }
+
     public static Vec3d fromPolar(Vec2f polar) {
         return Vec3d.fromPolar(polar.x, polar.y);
     }

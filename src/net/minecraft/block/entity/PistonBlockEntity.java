@@ -17,13 +17,12 @@ import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.property.Properties;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Boxes;
@@ -304,25 +303,23 @@ extends BlockEntity {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        this.pushedBlockState = nbt.get("blockState", BlockState.CODEC, lv).orElse(DEFAULT_PUSHED_BLOCK_STATE);
-        this.facing = nbt.get("facing", Direction.INDEX_CODEC).orElse(Direction.DOWN);
-        this.lastProgress = this.progress = nbt.getFloat("progress", 0.0f);
-        this.extending = nbt.getBoolean("extending", false);
-        this.source = nbt.getBoolean("source", false);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.pushedBlockState = view.read("blockState", BlockState.CODEC).orElse(DEFAULT_PUSHED_BLOCK_STATE);
+        this.facing = view.read("facing", Direction.INDEX_CODEC).orElse(Direction.DOWN);
+        this.lastProgress = this.progress = view.getFloat("progress", 0.0f);
+        this.extending = view.getBoolean("extending", false);
+        this.source = view.getBoolean("source", false);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        nbt.put("blockState", BlockState.CODEC, lv, this.pushedBlockState);
-        nbt.put("facing", Direction.INDEX_CODEC, this.facing);
-        nbt.putFloat("progress", this.lastProgress);
-        nbt.putBoolean("extending", this.extending);
-        nbt.putBoolean("source", this.source);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.put("blockState", BlockState.CODEC, this.pushedBlockState);
+        view.put("facing", Direction.INDEX_CODEC, this.facing);
+        view.putFloat("progress", this.lastProgress);
+        view.putBoolean("extending", this.extending);
+        view.putBoolean("source", this.source);
     }
 
     public VoxelShape getCollisionShape(BlockView world, BlockPos pos) {

@@ -94,8 +94,8 @@ public record ModelElement(Vector3fc from, Vector3fc to, Map<Direction, ModelEle
 
         private float deserializeRotationAngle(JsonObject object) {
             float f = JsonHelper.getFloat(object, "angle");
-            if (f != 0.0f && MathHelper.abs(f) != 22.5f && MathHelper.abs(f) != 45.0f) {
-                throw new JsonParseException("Invalid rotation " + f + " found, only -45/-22.5/0/22.5/45 allowed");
+            if (MathHelper.abs(f) > 45.0f) {
+                throw new JsonParseException("Invalid rotation " + f + " found, only values in [-45,45] range allowed");
             }
             return f;
         }

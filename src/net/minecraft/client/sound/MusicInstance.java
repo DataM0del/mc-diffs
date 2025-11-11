@@ -23,7 +23,7 @@ public record MusicInstance(@Nullable MusicSound music, float volume) {
         if (this.music == null) {
             return false;
         }
-        return this.music.shouldReplaceCurrentMusic() && !this.music.getSound().value().id().equals(sound.getId());
+        return this.music.replaceCurrentMusic() && !this.music.sound().value().id().equals(sound.getId());
     }
 
     @Nullable

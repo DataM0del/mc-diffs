@@ -6,8 +6,11 @@ package net.minecraft.server.network;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
+import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -15,9 +18,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.advancement.criterion.Criteria;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtString;
 import net.minecraft.network.packet.s2c.play.RecipeBookAddS2CPacket;
 import net.minecraft.network.packet.s2c.play.RecipeBookRemoveS2CPacket;
 import net.minecraft.network.packet.s2c.play.RecipeBookSettingsS2CPacket;
@@ -35,7 +35,6 @@ public class ServerRecipeBook
 extends RecipeBook {
     public static final String RECIPE_BOOK_KEY = "recipeBook";
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Codec<List<RegistryKey<Recipe<?>>>> RECIPES_CODEC = Recipe.KEY_CODEC.listOf();
     private final DisplayCollector collector;
     @VisibleForTesting
     protected final Set<RegistryKey<Recipe<?>>> unlocked = Sets.newIdentityHashSet();
@@ -97,30 +96,6 @@ extends RecipeBook {
         return list.size();
     }
 
-    public NbtCompound toNbt() {
-        NbtCompound lv = new NbtCompound();
-        this.getOptions().writeNbt(lv);
-        NbtList lv2 = new NbtList();
-        for (RegistryKey<Recipe<?>> lv3 : this.unlocked) {
-            lv2.add(NbtString.of(lv3.getValue().toString()));
-        }
-        lv.put("recipes", lv2);
-        NbtList lv4 = new NbtList();
-        for (RegistryKey<Recipe<?>> lv5 : this.highlighted) {
-            lv4.add(NbtString.of(lv5.getValue().toString()));
-        }
-        lv.put("toBeDisplayed", lv4);
-        return lv;
-    }
-
-    public void readNbt(NbtCompound nbt, Predicate<RegistryKey<Recipe<?>>> validPredicate) {
-        this.setOptions(RecipeBookOptions.fromNbt(nbt));
-        List<RegistryKey<Recipe<?>>> list = nbt.get("recipes", RECIPES_CODEC).orElse(List.of());
-        this.handleList(list, this::unlock, validPredicate);
-        List<RegistryKey<Recipe<?>>> list2 = nbt.get("toBeDisplayed", RECIPES_CODEC).orElse(List.of());
-        this.handleList(list2, this::markHighlighted, validPredicate);
-    }
-
     private void handleList(List<RegistryKey<Recipe<?>>> recipes, Consumer<RegistryKey<Recipe<?>>> handler, Predicate<RegistryKey<Recipe<?>>> validPredicate) {
         for (RegistryKey<Recipe<?>> lv : recipes) {
             if (!validPredicate.test(lv)) {
@@ -132,7 +107,7 @@ extends RecipeBook {
     }
 
     public void sendInitRecipesPacket(ServerPlayerEntity player) {
-        player.networkHandler.sendPacket(new RecipeBookSettingsS2CPacket(this.getOptions()));
+        player.networkHandler.sendPacket(new RecipeBookSettingsS2CPacket(this.getOptions().copy()));
         ArrayList<RecipeBookAddS2CPacket.Entry> list = new ArrayList<RecipeBookAddS2CPacket.Entry>(this.unlocked.size());
         for (RegistryKey<Recipe<?>> lv : this.unlocked) {
             this.collector.displaysForRecipe(lv, display -> list.add(new RecipeBookAddS2CPacket.Entry((RecipeDisplayEntry)display, false, this.highlighted.contains(lv))));
@@ -141,16 +116,34 @@ extends RecipeBook {
     }
 
     public void copyFrom(ServerRecipeBook recipeBook) {
+        this.unpack(recipeBook.pack());
+    }
+
+    public Packed pack() {
+        return new Packed(this.options.copy(), List.copyOf(this.unlocked), List.copyOf(this.highlighted));
+    }
+
+    private void unpack(Packed packed) {
         this.unlocked.clear();
         this.highlighted.clear();
-        this.options.copyFrom(recipeBook.options);
-        this.unlocked.addAll(recipeBook.unlocked);
-        this.highlighted.addAll(recipeBook.highlighted);
+        this.options.copyFrom(packed.settings);
+        this.unlocked.addAll(packed.known);
+        this.highlighted.addAll(packed.highlight);
+    }
+
+    public void unpack(Packed packed, Predicate<RegistryKey<Recipe<?>>> validPredicate) {
+        this.options.copyFrom(packed.settings);
+        this.handleList(packed.known, this.unlocked::add, validPredicate);
+        this.handleList(packed.highlight, this.highlighted::add, validPredicate);
     }
 
     @FunctionalInterface
     public static interface DisplayCollector {
         public void displaysForRecipe(RegistryKey<Recipe<?>> var1, Consumer<RecipeDisplayEntry> var2);
+    }
+
+    public record Packed(RecipeBookOptions settings, List<RegistryKey<Recipe<?>>> known, List<RegistryKey<Recipe<?>>> highlight) {
+        public static final Codec<Packed> CODEC = RecordCodecBuilder.create(instance -> instance.group(RecipeBookOptions.CODEC.forGetter(Packed::settings), ((MapCodec)Recipe.KEY_CODEC.listOf().fieldOf("recipes")).forGetter(Packed::known), ((MapCodec)Recipe.KEY_CODEC.listOf().fieldOf("toBeDisplayed")).forGetter(Packed::highlight)).apply((Applicative<Packed, ?>)instance, Packed::new));
     }
 }
 

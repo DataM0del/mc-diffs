@@ -99,7 +99,7 @@ implements Font {
 
                 @Override
                 public void upload(int x, int y, GpuTexture texture) {
-                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, 0, x, y, width, height, x, y);
+                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, 0, 0, x, y, width, height, x, y);
                 }
 
                 @Override

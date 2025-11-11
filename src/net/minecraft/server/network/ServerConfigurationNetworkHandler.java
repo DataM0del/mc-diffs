@@ -143,7 +143,7 @@ TickablePacketListener {
                 this.disconnect(lv2);
                 return;
             }
-            ServerPlayerEntity lv3 = lv.createPlayer(this.profile, this.syncedOptions);
+            ServerPlayerEntity lv3 = new ServerPlayerEntity(this.server, this.server.getOverworld(), this.profile, this.syncedOptions);
             lv.onPlayerConnect(this.connection, lv3, this.createClientData(this.syncedOptions));
         } catch (Exception exception) {
             LOGGER.error("Couldn't place player in world", exception);

@@ -25,7 +25,7 @@ public final class EntityPredicates {
         return true;
     };
     public static final Predicate<Entity> EXCEPT_SPECTATOR = entity -> !entity.isSpectator();
-    public static final Predicate<Entity> CAN_COLLIDE = EXCEPT_SPECTATOR.and(Entity::isCollidable);
+    public static final Predicate<Entity> CAN_COLLIDE = EXCEPT_SPECTATOR.and(entity -> entity.isCollidable(null));
     public static final Predicate<Entity> CAN_HIT = EXCEPT_SPECTATOR.and(Entity::canHit);
 
     private EntityPredicates() {

@@ -7,7 +7,6 @@ import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.internal.Streams;
-import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
@@ -35,6 +34,7 @@ import net.minecraft.server.filter.TextStream;
 import net.minecraft.server.filter.V0TextFilterer;
 import net.minecraft.server.filter.V1TextFilterer;
 import net.minecraft.util.JsonHelper;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
 import net.minecraft.util.thread.SimpleConsecutiveExecutor;
@@ -146,7 +146,7 @@ implements AutoCloseable {
                 return jsonObject2;
             }
             try {
-                jsonObject = Streams.parse(new JsonReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))).getAsJsonObject();
+                jsonObject = LenientJsonParser.parse(new InputStreamReader(inputStream, StandardCharsets.UTF_8)).getAsJsonObject();
             } catch (Throwable throwable) {
                 this.discardRestOfInput(inputStream);
                 throw throwable;
@@ -186,7 +186,7 @@ implements AutoCloseable {
         httpURLConnection.setRequestMethod("POST");
         httpURLConnection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         httpURLConnection.setRequestProperty("Accept", "application/json");
-        httpURLConnection.setRequestProperty("User-Agent", "Minecraft server" + SharedConstants.getGameVersion().getName());
+        httpURLConnection.setRequestProperty("User-Agent", "Minecraft server" + SharedConstants.getGameVersion().name());
         return httpURLConnection;
     }
 

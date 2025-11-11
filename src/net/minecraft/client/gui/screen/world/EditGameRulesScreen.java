@@ -160,7 +160,7 @@ extends Screen {
             super.renderWidget(context, mouseX, mouseY, deltaTicks);
             AbstractRuleWidget lv = (AbstractRuleWidget)this.getHoveredEntry();
             if (lv != null && lv.description != null) {
-                EditGameRulesScreen.this.setTooltip(lv.description);
+                context.drawTooltip(lv.description, mouseX, mouseY);
             }
         }
     }
@@ -176,7 +176,7 @@ extends Screen {
             this.valueWidget.setText(Integer.toString(rule.get()));
             this.valueWidget.setChangedListener(value -> {
                 if (rule.validateAndSet((String)value)) {
-                    this.valueWidget.setEditableColor(0xE0E0E0);
+                    this.valueWidget.setEditableColor(-2039584);
                     EditGameRulesScreen.this.markValid(this);
                 } else {
                     this.valueWidget.setEditableColor(-65536);

@@ -32,6 +32,8 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
@@ -164,19 +166,19 @@ extends BlockEntity {
         }
     }
 
-    private boolean readLootTableFromNbt(NbtCompound arg) {
-        this.lootTable = arg.get(LOOT_TABLE_NBT_KEY, LootTable.TABLE_KEY).orElse(null);
-        this.lootTableSeed = arg.getLong(LOOT_TABLE_SEED_NBT_KEY, 0L);
+    private boolean readLootTableFromData(ReadView view) {
+        this.lootTable = view.read(LOOT_TABLE_NBT_KEY, LootTable.TABLE_KEY).orElse(null);
+        this.lootTableSeed = view.getLong(LOOT_TABLE_SEED_NBT_KEY, 0L);
         return this.lootTable != null;
     }
 
-    private boolean writeLootTableToNbt(NbtCompound nbt) {
+    private boolean writeLootTableToData(WriteView view) {
         if (this.lootTable == null) {
             return false;
         }
-        nbt.put(LOOT_TABLE_NBT_KEY, LootTable.TABLE_KEY, this.lootTable);
+        view.put(LOOT_TABLE_NBT_KEY, LootTable.TABLE_KEY, this.lootTable);
         if (this.lootTableSeed != 0L) {
-            nbt.putLong(LOOT_TABLE_SEED_NBT_KEY, this.lootTableSeed);
+            view.putLong(LOOT_TABLE_SEED_NBT_KEY, this.lootTableSeed);
         }
         return true;
     }
@@ -197,19 +199,17 @@ extends BlockEntity {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        this.item = !this.readLootTableFromNbt(nbt) ? nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
-        this.hitDirection = nbt.get(HIT_DIRECTION_NBT_KEY, Direction.INDEX_CODEC).orElse(null);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.item = !this.readLootTableFromData(view) ? view.read(ITEM_NBT_KEY, ItemStack.CODEC).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+        this.hitDirection = view.read(HIT_DIRECTION_NBT_KEY, Direction.INDEX_CODEC).orElse(null);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        if (!this.writeLootTableToNbt(nbt) && !this.item.isEmpty()) {
-            RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-            nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, lv, this.item);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        if (!this.writeLootTableToData(view) && !this.item.isEmpty()) {
+            view.put(ITEM_NBT_KEY, ItemStack.CODEC, this.item);
         }
     }
 

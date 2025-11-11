@@ -16,11 +16,9 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.tooltip.BundleTooltipComponent;
 import net.minecraft.client.gui.tooltip.OrderedTextTooltipComponent;
 import net.minecraft.client.gui.tooltip.ProfilesTooltipComponent;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.item.tooltip.BundleTooltipData;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.text.OrderedText;
-import org.joml.Matrix4f;
 
 @Environment(value=EnvType.CLIENT)
 public interface TooltipComponent {
@@ -54,7 +52,7 @@ public interface TooltipComponent {
         return false;
     }
 
-    default public void drawText(TextRenderer textRenderer, int x, int y, Matrix4f matrix, VertexConsumerProvider.Immediate vertexConsumers) {
+    default public void drawText(DrawContext context, TextRenderer textRenderer, int x, int y) {
     }
 
     default public void drawItems(TextRenderer textRenderer, int x, int y, int width, int height, DrawContext context) {

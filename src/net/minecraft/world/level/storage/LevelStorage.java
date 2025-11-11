@@ -272,7 +272,7 @@ public class LevelStorage {
                     NbtCompound lv2 = (NbtCompound)lv;
                     NbtCompound lv3 = lv2.getCompoundOrEmpty(DATA_KEY);
                     int i = NbtHelper.getDataVersion(lv3, -1);
-                    Dynamic<NbtCompound> dynamic = DataFixTypes.LEVEL.update(this.dataFixer, new Dynamic<NbtCompound>(NbtOps.INSTANCE, lv3), i);
+                    Dynamic<NbtCompound> dynamic = DataFixTypes.LEVEL_SUMMARY.update(this.dataFixer, new Dynamic<NbtCompound>(NbtOps.INSTANCE, lv3), i);
                     return this.parseSummary(dynamic, save, locked);
                 }
                 LOGGER.warn("Invalid root tag in {}", (Object)path);

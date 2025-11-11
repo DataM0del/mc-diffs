@@ -12,7 +12,6 @@ import com.google.common.collect.Lists;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.authlib.yggdrasil.ProfileResult;
 import com.mojang.logging.LogUtils;
@@ -26,6 +25,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.realms.dto.ValueObject;
 import net.minecraft.client.realms.util.JsonUtils;
 import net.minecraft.util.JsonHelper;
+import net.minecraft.util.LenientJsonParser;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -45,7 +45,7 @@ extends ValueObject {
                     JsonElement jsonElement2;
                     JsonObject jsonObject2 = jsonElement.getAsJsonObject();
                     String string2 = JsonUtils.getNullableStringOr("playerList", jsonObject2, null);
-                    List<Object> list = string2 != null ? ((jsonElement2 = JsonParser.parseString(string2)).isJsonArray() ? RealmsServerPlayerList.parsePlayers(jsonElement2.getAsJsonArray()) : Lists.newArrayList()) : Lists.newArrayList();
+                    List<Object> list = string2 != null ? ((jsonElement2 = LenientJsonParser.parse(string2)).isJsonArray() ? RealmsServerPlayerList.parsePlayers(jsonElement2.getAsJsonArray()) : Lists.newArrayList()) : Lists.newArrayList();
                     builder.put(JsonUtils.getLongOr("serverId", jsonObject2, -1L), list);
                 }
             }

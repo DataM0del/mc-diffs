@@ -3,7 +3,10 @@
  */
 package net.minecraft.world;
 
+import io.netty.buffer.ByteBuf;
 import java.util.function.IntFunction;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.function.ValueLists;
@@ -18,6 +21,7 @@ public enum Difficulty implements StringIdentifiable
 
     public static final StringIdentifiable.EnumCodec<Difficulty> CODEC;
     private static final IntFunction<Difficulty> BY_ID;
+    public static final PacketCodec<ByteBuf, Difficulty> PACKET_CODEC;
     private final int id;
     private final String name;
 
@@ -38,6 +42,7 @@ public enum Difficulty implements StringIdentifiable
         return Text.translatable("options.difficulty." + this.name + ".info");
     }
 
+    @Deprecated
     public static Difficulty byId(int id) {
         return BY_ID.apply(id);
     }
@@ -59,6 +64,7 @@ public enum Difficulty implements StringIdentifiable
     static {
         CODEC = StringIdentifiable.createCodec(Difficulty::values);
         BY_ID = ValueLists.createIndexToValueFunction(Difficulty::getId, Difficulty.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        PACKET_CODEC = PacketCodecs.indexed(BY_ID, Difficulty::getId);
     }
 }
 

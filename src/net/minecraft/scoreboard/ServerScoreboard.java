@@ -7,6 +7,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.datafixer.DataFixTypes;
@@ -26,7 +27,9 @@ import net.minecraft.scoreboard.ScoreboardState;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.PersistentStateType;
+import net.minecraft.world.waypoint.ServerWaypoint;
 import org.jetbrains.annotations.Nullable;
 
 public class ServerScoreboard
@@ -99,6 +102,7 @@ extends Scoreboard {
     public boolean addScoreHolderToTeam(String scoreHolderName, Team team) {
         if (super.addScoreHolderToTeam(scoreHolderName, team)) {
             this.server.getPlayerManager().sendToAll(TeamS2CPacket.changePlayerTeam(team, scoreHolderName, TeamS2CPacket.Operation.ADD));
+            this.refreshWaypointTrackingFor(scoreHolderName);
             this.runUpdateListeners();
             return true;
         }
@@ -109,6 +113,7 @@ extends Scoreboard {
     public void removeScoreHolderFromTeam(String scoreHolderName, Team team) {
         super.removeScoreHolderFromTeam(scoreHolderName, team);
         this.server.getPlayerManager().sendToAll(TeamS2CPacket.changePlayerTeam(team, scoreHolderName, TeamS2CPacket.Operation.REMOVE));
+        this.refreshWaypointTrackingFor(scoreHolderName);
         this.runUpdateListeners();
     }
 
@@ -147,6 +152,7 @@ extends Scoreboard {
     public void updateScoreboardTeam(Team team) {
         super.updateScoreboardTeam(team);
         this.server.getPlayerManager().sendToAll(TeamS2CPacket.updateTeam(team, false));
+        this.refreshWaypointTrackingFor(team);
         this.runUpdateListeners();
     }
 
@@ -154,6 +160,7 @@ extends Scoreboard {
     public void updateRemovedTeam(Team team) {
         super.updateRemovedTeam(team);
         this.server.getPlayerManager().sendToAll(TeamS2CPacket.updateRemovedTeam(team));
+        this.refreshWaypointTrackingFor(team);
         this.runUpdateListeners();
     }
 
@@ -231,10 +238,19 @@ extends Scoreboard {
         return lv;
     }
 
-    public static enum UpdateMode {
-        CHANGE,
-        REMOVE;
+    private void refreshWaypointTrackingFor(String playerName) {
+        ServerWorld serverWorld;
+        ServerPlayerEntity lv = this.server.getPlayerManager().getPlayer(playerName);
+        if (lv != null && (serverWorld = lv.getWorld()) instanceof ServerWorld) {
+            ServerWorld lv2 = serverWorld;
+            lv2.getWaypointHandler().refreshTracking(lv);
+        }
+    }
 
+    private void refreshWaypointTrackingFor(Team team) {
+        for (ServerWorld lv : this.server.getWorlds()) {
+            team.getPlayerList().stream().map(playerName -> this.server.getPlayerManager().getPlayer((String)playerName)).filter(Objects::nonNull).forEach(player -> lv.getWaypointHandler().refreshTracking((ServerWaypoint)player));
+        }
     }
 }
 

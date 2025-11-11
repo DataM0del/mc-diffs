@@ -22,7 +22,6 @@ import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.TriState;
 import net.minecraft.util.Util;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
@@ -33,8 +32,8 @@ public abstract class RenderPhase {
     protected final String name;
     private final Runnable beginAction;
     private final Runnable endAction;
-    protected static final Texture MIPMAP_BLOCK_ATLAS_TEXTURE = new Texture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, TriState.FALSE, true);
-    protected static final Texture BLOCK_ATLAS_TEXTURE = new Texture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, TriState.FALSE, false);
+    protected static final Texture MIPMAP_BLOCK_ATLAS_TEXTURE = new Texture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, true);
+    protected static final Texture BLOCK_ATLAS_TEXTURE = new Texture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, false);
     protected static final TextureBase NO_TEXTURE = new TextureBase();
     protected static final Texturing DEFAULT_TEXTURING = new Texturing("default_texturing", () -> {}, () -> {});
     protected static final Texturing GLINT_TEXTURING = new Texturing("glint_texturing", () -> RenderPhase.setupGlintTexturing(8.0f), RenderSystem::resetTextureMatrix);
@@ -134,24 +133,22 @@ public abstract class RenderPhase {
     protected static class Texture
     extends TextureBase {
         private final Optional<Identifier> id;
-        private final TriState blur;
         private final boolean mipmap;
 
-        public Texture(Identifier id, TriState bilinear, boolean mipmap) {
+        public Texture(Identifier id, boolean mipmap) {
             super(() -> {
                 TextureManager lv = MinecraftClient.getInstance().getTextureManager();
                 AbstractTexture lv2 = lv.getTexture(id);
-                lv2.setFilter(bilinear, mipmap);
-                RenderSystem.setShaderTexture(0, lv2.getGlTexture());
+                lv2.setUseMipmaps(mipmap);
+                RenderSystem.setShaderTexture(0, lv2.getGlTextureView());
             }, () -> {});
             this.id = Optional.of(id);
-            this.blur = bilinear;
             this.mipmap = mipmap;
         }
 
         @Override
         public String toString() {
-            return this.name + "[" + String.valueOf(this.id) + "(blur=" + String.valueOf((Object)this.blur) + ", mipmap=" + this.mipmap + ")]";
+            return this.name + "[" + String.valueOf(this.id) + "(mipmap=" + this.mipmap + ")]";
         }
 
         @Override
@@ -302,8 +299,8 @@ public abstract class RenderPhase {
                     TextureEntry lv = (TextureEntry)textures.get(i);
                     TextureManager lv2 = MinecraftClient.getInstance().getTextureManager();
                     AbstractTexture lv3 = lv2.getTexture(lv.id);
-                    lv3.setFilter(lv.blur, lv.mipmap);
-                    RenderSystem.setShaderTexture(i, lv3.getGlTexture());
+                    lv3.setUseMipmaps(lv.mipmap);
+                    RenderSystem.setShaderTexture(i, lv3.getGlTextureView());
                 }
             }, () -> {});
             this.id = textures.isEmpty() ? Optional.empty() : Optional.of(textures.getFirst().id);
@@ -319,15 +316,15 @@ public abstract class RenderPhase {
         }
 
         @Environment(value=EnvType.CLIENT)
-        record TextureEntry(Identifier id, boolean blur, boolean mipmap) {
+        record TextureEntry(Identifier id, boolean mipmap) {
         }
 
         @Environment(value=EnvType.CLIENT)
         public static final class Builder {
             private final ImmutableList.Builder<TextureEntry> textures = new ImmutableList.Builder();
 
-            public Builder add(Identifier id, boolean blur, boolean mipmap) {
-                this.textures.add((Object)new TextureEntry(id, blur, mipmap));
+            public Builder add(Identifier id, boolean blur) {
+                this.textures.add((Object)new TextureEntry(id, blur));
                 return this;
             }
 

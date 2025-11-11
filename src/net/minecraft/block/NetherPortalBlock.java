@@ -73,11 +73,6 @@ implements Portal {
     }
 
     @Override
-    protected VoxelShape getInsideCollisionShape(BlockState state, BlockView world, BlockPos pos, Entity entity) {
-        return state.getOutlineShape(world, pos);
-    }
-
-    @Override
     protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
         if (world.getDimension().natural() && world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING) && random.nextInt(2000) < world.getDifficulty().getId() && world.shouldTickBlockAt(pos)) {
             ZombifiedPiglinEntity lv;

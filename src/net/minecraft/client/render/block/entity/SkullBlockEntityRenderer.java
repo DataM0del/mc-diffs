@@ -107,14 +107,18 @@ implements BlockEntityRenderer<SkullBlockEntity> {
     }
 
     public static RenderLayer getRenderLayer(SkullBlock.SkullType type, @Nullable ProfileComponent profile) {
-        return SkullBlockEntityRenderer.getRenderLayer(type, profile, null);
+        if (type != SkullBlock.Type.PLAYER || profile == null) {
+            return SkullBlockEntityRenderer.getCutoutRenderLayer(type, null);
+        }
+        return SkullBlockEntityRenderer.getTranslucentRenderLayer(MinecraftClient.getInstance().getSkinProvider().getSkinTextures(profile.gameProfile()).texture());
     }
 
-    public static RenderLayer getRenderLayer(SkullBlock.SkullType type, @Nullable ProfileComponent profile, @Nullable Identifier texture) {
-        if (type != SkullBlock.Type.PLAYER || profile == null) {
-            return RenderLayer.getEntityCutoutNoCullZOffset(texture != null ? texture : TEXTURES.get(type));
-        }
-        return RenderLayer.getEntityTranslucent(texture != null ? texture : MinecraftClient.getInstance().getSkinProvider().getSkinTextures(profile.gameProfile()).texture());
+    public static RenderLayer getCutoutRenderLayer(SkullBlock.SkullType type, @Nullable Identifier texture) {
+        return RenderLayer.getEntityCutoutNoCullZOffset(texture != null ? texture : TEXTURES.get(type));
+    }
+
+    public static RenderLayer getTranslucentRenderLayer(Identifier texture) {
+        return RenderLayer.getEntityTranslucent(texture);
     }
 }
 

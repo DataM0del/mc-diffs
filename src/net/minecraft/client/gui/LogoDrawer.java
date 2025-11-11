@@ -9,8 +9,8 @@ package net.minecraft.client.gui;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.random.Random;
@@ -45,10 +45,14 @@ public class LogoDrawer {
         int k = screenWidth / 2 - 128;
         float g = this.ignoreAlpha ? 1.0f : alpha;
         int l = ColorHelper.getWhite(g);
-        context.drawTexture(RenderLayer::getGuiTextured, this.minceraft ? MINCERAFT_TEXTURE : LOGO_TEXTURE, k, y, 0.0f, 0.0f, 256, 44, 256, 64, l);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, this.minceraft ? MINCERAFT_TEXTURE : LOGO_TEXTURE, k, y, 0.0f, 0.0f, 256, 44, 256, 64, l);
         int m = screenWidth / 2 - 64;
         int n = y + 44 - 7;
-        context.drawTexture(RenderLayer::getGuiTextured, EDITION_TEXTURE, m, n, 0.0f, 0.0f, 128, 14, 128, 16, l);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, EDITION_TEXTURE, m, n, 0.0f, 0.0f, 128, 14, 128, 16, l);
+    }
+
+    public boolean shouldIgnoreAlpha() {
+        return this.ignoreAlpha;
     }
 }
 

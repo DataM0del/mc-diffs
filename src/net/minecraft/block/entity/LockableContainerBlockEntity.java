@@ -16,13 +16,12 @@ import net.minecraft.inventory.ContainerLock;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Nameable;
@@ -44,19 +43,17 @@ Nameable {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.lock = ContainerLock.fromNbt(nbt, registries);
-        this.customName = LockableContainerBlockEntity.tryParseCustomName(nbt.get("CustomName"), registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.lock = ContainerLock.read(view);
+        this.customName = LockableContainerBlockEntity.tryParseCustomName(view, "CustomName");
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        this.lock.writeNbt(nbt, registries);
-        if (this.customName != null) {
-            nbt.put("CustomName", TextCodecs.CODEC.encodeStart(registries.getOps(NbtOps.INSTANCE), this.customName).getOrThrow());
-        }
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        this.lock.write(view);
+        view.putNullable("CustomName", TextCodecs.CODEC, this.customName);
     }
 
     @Override
@@ -172,10 +169,10 @@ Nameable {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        nbt.remove("CustomName");
-        nbt.remove("lock");
-        nbt.remove("Items");
+    public void removeFromCopiedStackData(WriteView view) {
+        view.remove("CustomName");
+        view.remove("lock");
+        view.remove("Items");
     }
 }
 

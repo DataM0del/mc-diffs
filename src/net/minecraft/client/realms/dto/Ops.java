@@ -10,11 +10,11 @@ package net.minecraft.client.realms.dto;
 import com.google.common.collect.Sets;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.dto.ValueObject;
+import net.minecraft.util.LenientJsonParser;
 
 @Environment(value=EnvType.CLIENT)
 public class Ops
@@ -23,14 +23,12 @@ extends ValueObject {
 
     public static Ops parse(String json) {
         Ops lv = new Ops();
-        JsonParser jsonParser = new JsonParser();
         try {
-            JsonElement jsonElement = jsonParser.parse(json);
-            JsonObject jsonObject = jsonElement.getAsJsonObject();
-            JsonElement jsonElement2 = jsonObject.get("ops");
-            if (jsonElement2.isJsonArray()) {
-                for (JsonElement jsonElement3 : jsonElement2.getAsJsonArray()) {
-                    lv.ops.add(jsonElement3.getAsString());
+            JsonObject jsonObject = LenientJsonParser.parse(json).getAsJsonObject();
+            JsonElement jsonElement = jsonObject.get("ops");
+            if (jsonElement.isJsonArray()) {
+                for (JsonElement jsonElement2 : jsonElement.getAsJsonArray()) {
+                    lv.ops.add(jsonElement2.getAsString());
                 }
             }
         } catch (Exception exception) {

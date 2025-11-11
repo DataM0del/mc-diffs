@@ -73,13 +73,14 @@ extends EntityNavigation {
         this.entity.getMoveControl().moveTo(lv.x, lv.y, lv.z, this.speed);
     }
 
-    public void setCanPathThroughDoors(boolean canPathThroughDoors) {
-        this.nodeMaker.setCanOpenDoors(canPathThroughDoors);
-    }
-
     @Override
     public boolean isValidPosition(BlockPos pos) {
         return this.world.getBlockState(pos).hasSolidTopSurface(this.world, pos, this.entity);
+    }
+
+    @Override
+    public boolean canControlOpeningDoors() {
+        return false;
     }
 }
 

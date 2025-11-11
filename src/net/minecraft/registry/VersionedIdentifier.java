@@ -13,7 +13,7 @@ public record VersionedIdentifier(String namespace, String id, String version) {
     public static final String DEFAULT_NAMESPACE = "minecraft";
 
     public static VersionedIdentifier createVanilla(String path) {
-        return new VersionedIdentifier(DEFAULT_NAMESPACE, path, SharedConstants.getGameVersion().getId());
+        return new VersionedIdentifier(DEFAULT_NAMESPACE, path, SharedConstants.getGameVersion().id());
     }
 
     public boolean isVanilla() {

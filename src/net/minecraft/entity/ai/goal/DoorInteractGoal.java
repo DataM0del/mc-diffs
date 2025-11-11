@@ -7,7 +7,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.entity.ai.NavigationConditions;
 import net.minecraft.entity.ai.goal.Goal;
-import net.minecraft.entity.ai.pathing.MobNavigation;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.PathNode;
 import net.minecraft.entity.mob.MobEntity;
@@ -56,14 +55,13 @@ extends Goal {
         if (!this.mob.horizontalCollision) {
             return false;
         }
-        MobNavigation lv = (MobNavigation)this.mob.getNavigation();
-        Path lv2 = lv.getCurrentPath();
-        if (lv2 == null || lv2.isFinished()) {
+        Path lv = this.mob.getNavigation().getCurrentPath();
+        if (lv == null || lv.isFinished()) {
             return false;
         }
-        for (int i = 0; i < Math.min(lv2.getCurrentNodeIndex() + 2, lv2.getLength()); ++i) {
-            PathNode lv3 = lv2.getNode(i);
-            this.doorPos = new BlockPos(lv3.x, lv3.y + 1, lv3.z);
+        for (int i = 0; i < Math.min(lv.getCurrentNodeIndex() + 2, lv.getLength()); ++i) {
+            PathNode lv2 = lv.getNode(i);
+            this.doorPos = new BlockPos(lv2.x, lv2.y + 1, lv2.z);
             if (this.mob.squaredDistanceTo(this.doorPos.getX(), this.mob.getY(), this.doorPos.getZ()) > 2.25) continue;
             this.doorValid = DoorBlock.canOpenByHand(this.mob.getWorld(), this.doorPos);
             if (!this.doorValid) continue;

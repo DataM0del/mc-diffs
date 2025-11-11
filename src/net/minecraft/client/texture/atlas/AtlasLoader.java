@@ -9,7 +9,6 @@ package net.minecraft.client.texture.atlas;
 
 import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
@@ -33,6 +32,7 @@ import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -82,7 +82,7 @@ public class AtlasLoader {
             try {
                 BufferedReader bufferedReader = lv2.getReader();
                 try {
-                    Dynamic<JsonElement> dynamic = new Dynamic<JsonElement>(JsonOps.INSTANCE, JsonParser.parseReader(bufferedReader));
+                    Dynamic<JsonElement> dynamic = new Dynamic<JsonElement>(JsonOps.INSTANCE, StrictJsonParser.parse(bufferedReader));
                     list.addAll((Collection)AtlasSourceManager.LIST_CODEC.parse(dynamic).getOrThrow());
                 } finally {
                     if (bufferedReader == null) continue;

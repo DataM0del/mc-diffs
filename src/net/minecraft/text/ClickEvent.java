@@ -12,6 +12,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.io.File;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.Optional;
+import net.minecraft.dialog.type.Dialog;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.dynamic.Codecs;
 
@@ -26,8 +31,10 @@ public interface ClickEvent {
         OPEN_FILE("open_file", false, OpenFile.CODEC),
         RUN_COMMAND("run_command", true, RunCommand.CODEC),
         SUGGEST_COMMAND("suggest_command", true, SuggestCommand.CODEC),
+        SHOW_DIALOG("show_dialog", true, ShowDialog.CODEC),
         CHANGE_PAGE("change_page", true, ChangePage.CODEC),
-        COPY_TO_CLIPBOARD("copy_to_clipboard", true, CopyToClipboard.CODEC);
+        COPY_TO_CLIPBOARD("copy_to_clipboard", true, CopyToClipboard.CODEC),
+        CUSTOM("custom", true, Custom.CODEC);
 
         public static final Codec<Action> UNVALIDATED_CODEC;
         public static final Codec<Action> CODEC;
@@ -50,6 +57,10 @@ public interface ClickEvent {
             return this.name;
         }
 
+        public MapCodec<? extends ClickEvent> getCodec() {
+            return this.codec;
+        }
+
         public static DataResult<Action> validate(Action action) {
             if (!action.isUserDefinable()) {
                 return DataResult.error(() -> "Click event type not allowed: " + String.valueOf(action));
@@ -60,6 +71,16 @@ public interface ClickEvent {
         static {
             UNVALIDATED_CODEC = StringIdentifiable.createCodec(Action::values);
             CODEC = UNVALIDATED_CODEC.validate(Action::validate);
+        }
+    }
+
+    public record Custom(Identifier id, Optional<NbtElement> payload) implements ClickEvent
+    {
+        public static final MapCodec<Custom> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("id")).forGetter(Custom::id), Codecs.NBT_ELEMENT.optionalFieldOf("payload").forGetter(Custom::payload)).apply((Applicative<Custom, ?>)instance, Custom::new));
+
+        @Override
+        public Action getAction() {
+            return Action.CUSTOM;
         }
     }
 
@@ -80,6 +101,16 @@ public interface ClickEvent {
         @Override
         public Action getAction() {
             return Action.CHANGE_PAGE;
+        }
+    }
+
+    public record ShowDialog(RegistryEntry<Dialog> dialog) implements ClickEvent
+    {
+        public static final MapCodec<ShowDialog> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Dialog.ENTRY_CODEC.fieldOf("dialog")).forGetter(ShowDialog::dialog)).apply((Applicative<ShowDialog, ?>)instance, ShowDialog::new));
+
+        @Override
+        public Action getAction() {
+            return Action.SHOW_DIALOG;
         }
     }
 

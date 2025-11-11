@@ -16,6 +16,7 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.entity.animation.Animation;
 import net.minecraft.client.render.entity.animation.CreakingAnimations;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
@@ -27,6 +28,10 @@ extends EntityModel<CreakingEntityRenderState> {
     public static final List<ModelPart> INACTIVE_EMISSIVE_PARTS = List.of();
     private final ModelPart head;
     private final List<ModelPart> activeEmissiveParts;
+    private final Animation walkingAnimation;
+    private final Animation attackingAnimation;
+    private final Animation invulnerableAnimation;
+    private final Animation crumblingAnimation;
 
     public CreakingEntityModel(ModelPart arg) {
         super(arg);
@@ -34,6 +39,10 @@ extends EntityModel<CreakingEntityRenderState> {
         ModelPart lv2 = lv.getChild(EntityModelPartNames.UPPER_BODY);
         this.head = lv2.getChild(EntityModelPartNames.HEAD);
         this.activeEmissiveParts = List.of(this.head);
+        this.walkingAnimation = CreakingAnimations.WALKING.createAnimation(lv);
+        this.attackingAnimation = CreakingAnimations.ATTACKING.createAnimation(lv);
+        this.invulnerableAnimation = CreakingAnimations.INVULNERABLE.createAnimation(lv);
+        this.crumblingAnimation = CreakingAnimations.CRUMBLING.createAnimation(lv);
     }
 
     private static ModelData getModelData() {
@@ -61,11 +70,11 @@ extends EntityModel<CreakingEntityRenderState> {
         this.head.pitch = arg.pitch * ((float)Math.PI / 180);
         this.head.yaw = arg.relativeHeadYaw * ((float)Math.PI / 180);
         if (arg.unrooted) {
-            this.animateWalking(CreakingAnimations.WALKING, arg.limbSwingAnimationProgress, arg.limbSwingAmplitude, 1.0f, 1.0f);
+            this.walkingAnimation.applyWalking(arg.limbSwingAnimationProgress, arg.limbSwingAmplitude, 1.0f, 1.0f);
         }
-        this.animate(arg.attackAnimationState, CreakingAnimations.ATTACKING, arg.age);
-        this.animate(arg.invulnerableAnimationState, CreakingAnimations.INVULNERABLE, arg.age);
-        this.animate(arg.crumblingAnimationState, CreakingAnimations.CRUMBLING, arg.age);
+        this.attackingAnimation.apply(arg.attackAnimationState, arg.age);
+        this.invulnerableAnimation.apply(arg.invulnerableAnimationState, arg.age);
+        this.crumblingAnimation.apply(arg.crumblingAnimationState, arg.age);
     }
 
     public List<ModelPart> getEmissiveParts(CreakingEntityRenderState state) {

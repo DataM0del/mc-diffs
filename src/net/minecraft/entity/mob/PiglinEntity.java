@@ -45,12 +45,13 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.RangedWeaponItem;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
@@ -96,19 +97,19 @@ InventoryOwner {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("IsBaby", this.isBaby());
-        nbt.putBoolean("CannotHunt", this.cannotHunt);
-        this.writeInventory(nbt, this.getRegistryManager());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("IsBaby", this.isBaby());
+        view.putBoolean("CannotHunt", this.cannotHunt);
+        this.writeInventory(view);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setBaby(nbt.getBoolean("IsBaby", false));
-        this.setCannotHunt(nbt.getBoolean("CannotHunt", false));
-        this.readInventory(nbt, this.getRegistryManager());
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setBaby(view.getBoolean("IsBaby", false));
+        this.setCannotHunt(view.getBoolean("CannotHunt", false));
+        this.readInventory(view);
     }
 
     @Override

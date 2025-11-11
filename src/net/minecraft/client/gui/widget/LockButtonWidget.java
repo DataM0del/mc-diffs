@@ -9,9 +9,9 @@ package net.minecraft.client.gui.widget;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -42,7 +42,7 @@ extends ButtonWidget {
     @Override
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Icon lv = !this.active ? (this.locked ? Icon.LOCKED_DISABLED : Icon.UNLOCKED_DISABLED) : (this.isSelected() ? (this.locked ? Icon.LOCKED_HOVER : Icon.UNLOCKED_HOVER) : (this.locked ? Icon.LOCKED : Icon.UNLOCKED));
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv.texture, this.getX(), this.getY(), this.width, this.height);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv.texture, this.getX(), this.getY(), this.width, this.height);
     }
 
     @Environment(value=EnvType.CLIENT)

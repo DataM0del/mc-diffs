@@ -24,13 +24,14 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
@@ -60,19 +61,17 @@ implements Tameable {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
         LazyEntityReference<LivingEntity> lv = this.getOwnerReference();
-        if (lv != null) {
-            lv.writeNbt(nbt, "Owner");
-        }
-        nbt.putBoolean("Sitting", this.sitting);
+        LazyEntityReference.writeData(lv, view, "Owner");
+        view.putBoolean("Sitting", this.sitting);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        LazyEntityReference lv = LazyEntityReference.fromNbtOrPlayerName(nbt, "Owner", this.getWorld());
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        LazyEntityReference lv = LazyEntityReference.fromDataOrPlayerName(view, "Owner", this.getWorld());
         if (lv != null) {
             try {
                 this.dataTracker.set(OWNER_UUID, Optional.of(lv));
@@ -84,24 +83,13 @@ implements Tameable {
             this.dataTracker.set(OWNER_UUID, Optional.empty());
             this.setTamed(false, true);
         }
-        this.sitting = nbt.getBoolean("Sitting", false);
+        this.sitting = view.getBoolean("Sitting", false);
         this.setInSittingPose(this.sitting);
     }
 
     @Override
     public boolean canBeLeashed() {
         return true;
-    }
-
-    @Override
-    public boolean beforeLeashTick(Entity leashHolder, float distance) {
-        if (this.isInSittingPose()) {
-            if (distance > 10.0f) {
-                this.detachLeash();
-            }
-            return false;
-        }
-        return super.beforeLeashTick(leashHolder, distance);
     }
 
     protected void showEmoteParticle(boolean positive) {

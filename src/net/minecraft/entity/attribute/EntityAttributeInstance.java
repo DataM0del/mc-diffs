@@ -6,7 +6,10 @@ package net.minecraft.entity.attribute;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Maps;
+import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Collection;
@@ -16,17 +19,12 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 public class EntityAttributeInstance {
-    private static final String BASE_NBT_KEY = "base";
-    private static final String MODIFIERS_NBT_KEY = "modifiers";
-    public static final String ID_NBT_KEY = "id";
-    public static final Codec<RegistryEntry<EntityAttribute>> ENTRY_CODEC = Registries.ATTRIBUTE.getEntryCodec();
     private final RegistryEntry<EntityAttribute> type;
     private final Map<EntityAttributeModifier.Operation, Map<Identifier, EntityAttributeModifier>> operationToModifiers = Maps.newEnumMap(EntityAttributeModifier.Operation.class);
     private final Map<Identifier, EntityAttributeModifier> idToModifiers = new Object2ObjectArrayMap<Identifier, EntityAttributeModifier>();
@@ -183,25 +181,23 @@ public class EntityAttributeInstance {
         this.onUpdate();
     }
 
-    public NbtCompound toNbt() {
-        NbtCompound lv = new NbtCompound();
-        lv.put(ID_NBT_KEY, ENTRY_CODEC, this.type);
-        lv.putDouble(BASE_NBT_KEY, this.baseValue);
-        if (!this.persistentModifiers.isEmpty()) {
-            lv.put(MODIFIERS_NBT_KEY, EntityAttributeModifier.CODEC.listOf(), List.copyOf(this.persistentModifiers.values()));
-        }
-        return lv;
+    public Packed pack() {
+        return new Packed(this.type, this.baseValue, List.copyOf(this.persistentModifiers.values()));
     }
 
-    public void readNbt(NbtCompound nbt) {
-        this.baseValue = nbt.getDouble(BASE_NBT_KEY, 0.0);
-        List list = nbt.get(MODIFIERS_NBT_KEY, EntityAttributeModifier.CODEC.listOf()).orElse(List.of());
-        for (EntityAttributeModifier lv : list) {
+    public void unpack(Packed packed) {
+        this.baseValue = packed.baseValue;
+        for (EntityAttributeModifier lv : packed.modifiers) {
             this.idToModifiers.put(lv.id(), lv);
             this.getModifiers(lv.operation()).put(lv.id(), lv);
             this.persistentModifiers.put(lv.id(), lv);
         }
         this.onUpdate();
+    }
+
+    public record Packed(RegistryEntry<EntityAttribute> attribute, double baseValue, List<EntityAttributeModifier> modifiers) {
+        public static final Codec<Packed> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Registries.ATTRIBUTE.getEntryCodec().fieldOf("id")).forGetter(Packed::attribute), ((MapCodec)Codec.DOUBLE.fieldOf("base")).orElse(0.0).forGetter(Packed::baseValue), EntityAttributeModifier.CODEC.listOf().optionalFieldOf("modifiers", List.of()).forGetter(Packed::modifiers)).apply((Applicative<Packed, ?>)instance, Packed::new));
+        public static final Codec<List<Packed>> LIST_CODEC = CODEC.listOf();
     }
 }
 

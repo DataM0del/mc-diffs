@@ -20,13 +20,19 @@ import java.io.Reader;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.LogoDrawer;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
+import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.NarratorManager;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.sound.MusicSound;
 import net.minecraft.sound.MusicType;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
@@ -55,6 +61,7 @@ extends Screen {
     private final Runnable finishAction;
     private float time;
     private List<OrderedText> credits;
+    private List<Text> narratedCredits;
     private IntSet centeredLines;
     private int creditsHeight;
     private boolean spaceKeyPressed;
@@ -132,6 +139,7 @@ extends Screen {
             return;
         }
         this.credits = Lists.newArrayList();
+        this.narratedCredits = Lists.newArrayList();
         this.centeredLines = new IntOpenHashSet();
         if (this.endCredits) {
             this.load(END_POEM_TEXT_LOCATION, this::readPoem);
@@ -141,6 +149,11 @@ extends Screen {
             this.load(POST_CREDITS_TEXT_LOCATION, this::readPoem);
         }
         this.creditsHeight = this.credits.size() * 12;
+    }
+
+    @Override
+    public Text getNarratedTitle() {
+        return ScreenTexts.joinSentences((Text[])this.narratedCredits.toArray(Text[]::new));
     }
 
     private void load(Identifier fileLocation, CreditsReader reader) {
@@ -176,9 +189,9 @@ extends Screen {
         for (JsonElement jsonElement : jsonArray) {
             JsonObject jsonObject = jsonElement.getAsJsonObject();
             String string = jsonObject.get("section").getAsString();
-            this.addText(SEPARATOR_LINE, true);
-            this.addText(Text.literal(string).formatted(Formatting.YELLOW), true);
-            this.addText(SEPARATOR_LINE, true);
+            this.addText(SEPARATOR_LINE, true, false);
+            this.addText(Text.literal(string).formatted(Formatting.YELLOW), true, true);
+            this.addText(SEPARATOR_LINE, true, false);
             this.addEmptyLine();
             this.addEmptyLine();
             JsonArray jsonArray2 = jsonObject.getAsJsonArray("disciplines");
@@ -186,7 +199,7 @@ extends Screen {
                 JsonObject jsonObject2 = jsonElement2.getAsJsonObject();
                 String string2 = jsonObject2.get("discipline").getAsString();
                 if (StringUtils.isNotEmpty(string2)) {
-                    this.addText(Text.literal(string2).formatted(Formatting.YELLOW), true);
+                    this.addText(Text.literal(string2).formatted(Formatting.YELLOW), true, true);
                     this.addEmptyLine();
                     this.addEmptyLine();
                 }
@@ -195,10 +208,10 @@ extends Screen {
                     JsonObject jsonObject3 = jsonElement3.getAsJsonObject();
                     String string3 = jsonObject3.get("title").getAsString();
                     JsonArray jsonArray4 = jsonObject3.getAsJsonArray("names");
-                    this.addText(Text.literal(string3).formatted(Formatting.GRAY), false);
+                    this.addText(Text.literal(string3).formatted(Formatting.GRAY), false, true);
                     for (JsonElement jsonElement4 : jsonArray4) {
                         String string4 = jsonElement4.getAsString();
-                        this.addText(Text.literal(CENTERED_LINE_PREFIX).append(string4).formatted(Formatting.WHITE), false);
+                        this.addText(Text.literal(CENTERED_LINE_PREFIX).append(string4).formatted(Formatting.WHITE), false, true);
                     }
                     this.addEmptyLine();
                     this.addEmptyLine();
@@ -209,17 +222,23 @@ extends Screen {
 
     private void addEmptyLine() {
         this.credits.add(OrderedText.EMPTY);
+        this.narratedCredits.add(ScreenTexts.EMPTY);
     }
 
     private void addText(String text) {
-        this.credits.addAll(this.client.textRenderer.wrapLines(Text.literal(text), 256));
+        MutableText lv = Text.literal(text);
+        this.credits.addAll(this.client.textRenderer.wrapLines(lv, 256));
+        this.narratedCredits.add(lv);
     }
 
-    private void addText(Text text, boolean centered) {
+    private void addText(Text text, boolean centered, boolean narrate) {
         if (centered) {
             this.centeredLines.add(this.credits.size());
         }
         this.credits.add(text.asOrderedText());
+        if (narrate) {
+            this.narratedCredits.add(text);
+        }
     }
 
     @Override
@@ -230,14 +249,15 @@ extends Screen {
         int k = this.width / 2 - 128;
         int l = this.height + 50;
         float g = -this.time;
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, g, 0.0f);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(0.0f, g);
+        context.createNewRootLayer();
         this.logoDrawer.draw(context, this.width, 1.0f, l);
         int m = l + 100;
         for (int n = 0; n < this.credits.size(); ++n) {
             float h;
             if (n == this.credits.size() - 1 && (h = (float)m + g - (float)(this.height / 2 - 6)) < 0.0f) {
-                context.getMatrices().translate(0.0f, -h, 0.0f);
+                context.getMatrices().translate(0.0f, -h);
             }
             if ((float)m + g + 12.0f + 8.0f > 0.0f && (float)m + g < (float)this.height) {
                 OrderedText lv = this.credits.get(n);
@@ -249,17 +269,19 @@ extends Screen {
             }
             m += 12;
         }
-        context.getMatrices().pop();
+        context.getMatrices().popMatrix();
     }
 
     private void renderVignette(DrawContext context) {
-        context.drawTexture(RenderLayer::getVignette, VIGNETTE_TEXTURE, 0, 0, 0.0f, 0.0f, this.width, this.height, this.width, this.height);
+        context.drawTexture(RenderPipelines.VIGNETTE, VIGNETTE_TEXTURE, 0, 0, 0.0f, 0.0f, this.width, this.height, this.width, this.height);
     }
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.endCredits) {
-            context.fillWithLayer(RenderLayer.getEndPortal(), 0, 0, this.width, this.height, 0);
+            TextureManager lv = MinecraftClient.getInstance().getTextureManager();
+            TextureSetup lv2 = TextureSetup.of(lv.getTexture(EndPortalBlockEntityRenderer.SKY_TEXTURE).getGlTextureView(), lv.getTexture(EndPortalBlockEntityRenderer.PORTAL_TEXTURE).getGlTextureView());
+            context.fill(RenderPipelines.END_PORTAL, lv2, 0, 0, this.width, this.height);
         } else {
             super.renderBackground(context, mouseX, mouseY, deltaTicks);
         }

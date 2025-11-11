@@ -25,6 +25,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.sound.MusicTracker;
 import net.minecraft.client.sound.Sound;
 import net.minecraft.client.sound.SoundContainer;
 import net.minecraft.client.sound.SoundEntry;
@@ -35,14 +36,12 @@ import net.minecraft.client.sound.SoundListenerTransform;
 import net.minecraft.client.sound.SoundSystem;
 import net.minecraft.client.sound.TickableSoundInstance;
 import net.minecraft.client.sound.WeightedSoundSet;
-import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registries;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFactory;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SinglePreparationResourceReloader;
 import net.minecraft.sound.SoundCategory;
-import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
@@ -64,14 +63,14 @@ extends SinglePreparationResourceReloader<SoundList> {
     public static final Sound INTENTIONALLY_EMPTY_SOUND = new Sound(INTENTIONALLY_EMPTY_ID, ConstantFloatProvider.create(1.0f), ConstantFloatProvider.create(1.0f), 1, Sound.RegistrationType.FILE, false, false, 16);
     static final Logger LOGGER = LogUtils.getLogger();
     private static final String SOUNDS_JSON = "sounds.json";
-    private static final Gson GSON = new GsonBuilder().registerTypeHierarchyAdapter(Text.class, new Text.Serializer(DynamicRegistryManager.EMPTY)).registerTypeAdapter((Type)((Object)SoundEntry.class), new SoundEntryDeserializer()).create();
+    private static final Gson GSON = new GsonBuilder().registerTypeAdapter((Type)((Object)SoundEntry.class), new SoundEntryDeserializer()).create();
     private static final TypeToken<Map<String, SoundEntry>> TYPE = new TypeToken<Map<String, SoundEntry>>(){};
     private final Map<Identifier, WeightedSoundSet> sounds = Maps.newHashMap();
     private final SoundSystem soundSystem;
     private final Map<Identifier, Resource> soundResources = new HashMap<Identifier, Resource>();
 
-    public SoundManager(GameOptions gameOptions) {
-        this.soundSystem = new SoundSystem(this, gameOptions, ResourceFactory.fromMap(this.soundResources));
+    public SoundManager(GameOptions gameOptions, MusicTracker musicTracker) {
+        this.soundSystem = new SoundSystem(musicTracker, this, gameOptions, ResourceFactory.fromMap(this.soundResources));
     }
 
     @Override
@@ -158,8 +157,8 @@ extends SinglePreparationResourceReloader<SoundList> {
         this.soundSystem.playNextTick(sound);
     }
 
-    public void play(SoundInstance sound) {
-        this.soundSystem.play(sound);
+    public SoundSystem.PlayResult play(SoundInstance sound) {
+        return this.soundSystem.play(sound);
     }
 
     public void play(SoundInstance sound, int delay) {
@@ -170,8 +169,8 @@ extends SinglePreparationResourceReloader<SoundList> {
         this.soundSystem.updateListenerPosition(camera);
     }
 
-    public void pauseAll() {
-        this.soundSystem.pauseAll();
+    public void pauseAllExcept(SoundCategory ... categories) {
+        this.soundSystem.pauseAllExcept(categories);
     }
 
     public void stopAll() {
@@ -194,11 +193,8 @@ extends SinglePreparationResourceReloader<SoundList> {
         this.soundSystem.resumeAll();
     }
 
-    public void updateSoundVolume(SoundCategory category, float volume) {
-        if (category == SoundCategory.MASTER && volume <= 0.0f) {
-            this.stopAll();
-        }
-        this.soundSystem.updateSoundVolume(category, volume);
+    public void updateSoundVolume(SoundCategory arg, float f) {
+        this.soundSystem.updateSoundVolume(arg, f);
     }
 
     public void stop(SoundInstance sound) {

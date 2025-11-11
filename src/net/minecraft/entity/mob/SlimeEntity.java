@@ -28,7 +28,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BiomeTags;
@@ -37,6 +36,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.MathHelper;
@@ -111,17 +112,17 @@ implements Monster {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Size", this.getSize() - 1);
-        nbt.putBoolean("wasOnGround", this.onGroundLastTick);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt("Size", this.getSize() - 1);
+        view.putBoolean("wasOnGround", this.onGroundLastTick);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setSize(nbt.getInt("Size", 0) + 1, false);
-        super.readCustomDataFromNbt(nbt);
-        this.onGroundLastTick = nbt.getBoolean("wasOnGround", false);
+    protected void readCustomData(ReadView view) {
+        this.setSize(view.getInt("Size", 0) + 1, false);
+        super.readCustomData(view);
+        this.onGroundLastTick = view.getBoolean("wasOnGround", false);
     }
 
     public boolean isSmall() {

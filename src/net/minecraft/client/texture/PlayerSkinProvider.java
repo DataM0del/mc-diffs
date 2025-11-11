@@ -88,11 +88,16 @@ public class PlayerSkinProvider {
     }
 
     public SkinTextures getSkinTextures(GameProfile profile) {
-        SkinTextures lv = this.fetchSkinTextures(profile).getNow(Optional.empty()).orElse(null);
+        SkinTextures lv = this.getSkinTextures(profile, null);
         if (lv != null) {
             return lv;
         }
         return DefaultSkinHelper.getSkinTextures(profile);
+    }
+
+    @Nullable
+    public SkinTextures getSkinTextures(GameProfile profile, @Nullable SkinTextures fallback) {
+        return this.fetchSkinTextures(profile).getNow(Optional.empty()).orElse(fallback);
     }
 
     public CompletableFuture<Optional<SkinTextures>> fetchSkinTextures(GameProfile profile) {

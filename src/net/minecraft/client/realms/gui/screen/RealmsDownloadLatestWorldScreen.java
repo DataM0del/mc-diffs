@@ -114,7 +114,7 @@ extends RealmsScreen {
         ++this.animTick;
         if (this.status != null && this.narrationRateLimiter.tryAcquire(1)) {
             Text lv = this.getNarration();
-            this.client.getNarratorManager().narrate(lv);
+            this.client.getNarratorManager().narrateSystemImmediately(lv);
         }
     }
 

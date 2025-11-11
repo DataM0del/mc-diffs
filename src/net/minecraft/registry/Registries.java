@@ -24,6 +24,14 @@ import net.minecraft.command.argument.serialize.ArgumentSerializer;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.dialog.DialogActionTypes;
+import net.minecraft.dialog.DialogBodyTypes;
+import net.minecraft.dialog.DialogTypes;
+import net.minecraft.dialog.InputControlTypes;
+import net.minecraft.dialog.action.DialogAction;
+import net.minecraft.dialog.body.DialogBody;
+import net.minecraft.dialog.input.InputControl;
+import net.minecraft.dialog.type.Dialog;
 import net.minecraft.enchantment.EnchantmentLevelBasedValue;
 import net.minecraft.enchantment.effect.EnchantmentEntityEffect;
 import net.minecraft.enchantment.effect.EnchantmentLocationBasedEffect;
@@ -227,6 +235,10 @@ public class Registries {
     public static final Registry<MapCodec<? extends TestEnvironmentDefinition>> TEST_ENVIRONMENT_DEFINITION_TYPE = Registries.create(RegistryKeys.TEST_ENVIRONMENT_DEFINITION_TYPE, TestEnvironmentDefinition::registerAndGetDefault);
     public static final Registry<MapCodec<? extends TestInstance>> TEST_INSTANCE_TYPE = Registries.create(RegistryKeys.TEST_INSTANCE_TYPE, TestInstance::registerAndGetDefault);
     public static final Registry<MapCodec<? extends SpawnCondition>> SPAWN_CONDITION_TYPE = Registries.create(RegistryKeys.SPAWN_CONDITION_TYPE, SpawnConditions::registerAndGetDefault);
+    public static final Registry<MapCodec<? extends Dialog>> DIALOG_TYPE = Registries.create(RegistryKeys.DIALOG_TYPE, DialogTypes::registerAndGetDefault);
+    public static final Registry<MapCodec<? extends DialogAction>> DIALOG_ACTION_TYPE = Registries.create(RegistryKeys.DIALOG_ACTION_TYPE, DialogActionTypes::registerAndGetDefault);
+    public static final Registry<MapCodec<? extends InputControl>> INPUT_CONTROL_TYPE = Registries.create(RegistryKeys.INPUT_CONTROL_TYPE, InputControlTypes::registerAndGetDefault);
+    public static final Registry<MapCodec<? extends DialogBody>> DIALOG_BODY_TYPE = Registries.create(RegistryKeys.DIALOG_BODY_TYPE, DialogBodyTypes::registerAndGetDefault);
     public static final Registry<Consumer<TestContext>> TEST_FUNCTION = Registries.create(RegistryKeys.TEST_FUNCTION, BuiltinTestFunctions::registerAndGetDefault);
     public static final Registry<? extends Registry<?>> REGISTRIES = ROOT;
 

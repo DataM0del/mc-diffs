@@ -6,7 +6,6 @@ package net.minecraft.entity;
 import com.google.common.collect.ImmutableSet;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -104,6 +103,7 @@ import net.minecraft.entity.passive.FoxEntity;
 import net.minecraft.entity.passive.FrogEntity;
 import net.minecraft.entity.passive.GlowSquidEntity;
 import net.minecraft.entity.passive.GoatEntity;
+import net.minecraft.entity.passive.HappyGhastEntity;
 import net.minecraft.entity.passive.HorseEntity;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.LlamaEntity;
@@ -165,8 +165,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -181,7 +179,10 @@ import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.resource.featuretoggle.ToggleableFeature;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.ReadView;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.TypeFilter;
 import net.minecraft.util.Util;
@@ -261,6 +262,7 @@ TypeFilter<Entity, T> {
     public static final EntityType<FrogEntity> FROG = EntityType.register("frog", Builder.create(FrogEntity::new, SpawnGroup.CREATURE).dimensions(0.5f, 0.5f).passengerAttachments(new Vec3d(0.0, 0.375, -0.25)).maxTrackingRange(10));
     public static final EntityType<FurnaceMinecartEntity> FURNACE_MINECART = EntityType.register("furnace_minecart", Builder.create(FurnaceMinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
     public static final EntityType<GhastEntity> GHAST = EntityType.register("ghast", Builder.create(GhastEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(4.0f, 4.0f).eyeHeight(2.6f).passengerAttachments(4.0625f).vehicleAttachment(0.5f).maxTrackingRange(10));
+    public static final EntityType<HappyGhastEntity> HAPPY_GHAST = EntityType.register("happy_ghast", Builder.create(HappyGhastEntity::new, SpawnGroup.CREATURE).dimensions(4.0f, 4.0f).eyeHeight(2.6f).passengerAttachments(new Vec3d(0.0, 4.0, 1.7), new Vec3d(-1.7, 4.0, 0.0), new Vec3d(0.0, 4.0, -1.7), new Vec3d(1.7, 4.0, 0.0)).vehicleAttachment(0.5f).maxTrackingRange(10));
     public static final EntityType<GiantEntity> GIANT = EntityType.register("giant", Builder.create(GiantEntity::new, SpawnGroup.MONSTER).dimensions(3.6f, 12.0f).eyeHeight(10.44f).vehicleAttachment(-3.75f).maxTrackingRange(10));
     public static final EntityType<GlowItemFrameEntity> GLOW_ITEM_FRAME = EntityType.register("glow_item_frame", Builder.create(GlowItemFrameEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.5f, 0.5f).eyeHeight(0.0f).maxTrackingRange(10).trackingTickInterval(Integer.MAX_VALUE));
     public static final EntityType<GlowSquidEntity> GLOW_SQUID = EntityType.register("glow_squid", Builder.create(GlowSquidEntity::new, SpawnGroup.UNDERGROUND_WATER_CREATURE).dimensions(0.8f, 0.8f).eyeHeight(0.4f).maxTrackingRange(10));
@@ -575,8 +577,8 @@ TypeFilter<Entity, T> {
         return this.factory.create(this, world);
     }
 
-    public static Optional<Entity> getEntityFromNbt(NbtCompound nbt, World world, SpawnReason reason) {
-        return Util.ifPresentOrElse(EntityType.fromNbt(nbt).map(type -> type.create(world, reason)), entity -> entity.readNbt(nbt), () -> LOGGER.warn("Skipping Entity with id {}", (Object)nbt.getString("id", "[invalid]")));
+    public static Optional<Entity> getEntityFromData(ReadView view, World world, SpawnReason reason) {
+        return Util.ifPresentOrElse(EntityType.fromData(view).map(type -> type.create(world, reason)), entity -> entity.readData(view), () -> LOGGER.warn("Skipping Entity with id {}", (Object)view.getString("id", "[invalid]")));
     }
 
     public Box getSpawnBox(double x, double y, double z) {
@@ -599,16 +601,23 @@ TypeFilter<Entity, T> {
         return this.dimensions;
     }
 
-    public static Optional<EntityType<?>> fromNbt(NbtCompound nbt) {
-        return nbt.get("id", CODEC);
+    public static Optional<EntityType<?>> fromData(ReadView view) {
+        return view.read("id", CODEC);
     }
 
     @Nullable
     public static Entity loadEntityWithPassengers(NbtCompound nbt, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
-        return EntityType.loadEntityFromNbt(nbt, world, reason).map(entityProcessor).map(entity -> {
-            NbtList lv = nbt.getListOrEmpty("Passengers");
-            for (int i = 0; i < lv.size(); ++i) {
-                Entity lv2 = EntityType.loadEntityWithPassengers(lv.getCompoundOrEmpty(i), world, reason, entityProcessor);
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(LOGGER);){
+            Entity entity = EntityType.loadEntityWithPassengers(NbtReadView.create(lv, world.getRegistryManager(), nbt), world, reason, entityProcessor);
+            return entity;
+        }
+    }
+
+    @Nullable
+    public static Entity loadEntityWithPassengers(ReadView view, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
+        return EntityType.loadEntityFromData(view, world, reason).map(entityProcessor).map(entity -> {
+            for (ReadView lv : view.getListReadView("Passengers")) {
+                Entity lv2 = EntityType.loadEntityWithPassengers(lv, world, reason, entityProcessor);
                 if (lv2 == null) continue;
                 lv2.startRiding((Entity)entity, true);
             }
@@ -616,16 +625,16 @@ TypeFilter<Entity, T> {
         }).orElse(null);
     }
 
-    public static Stream<Entity> streamFromNbt(List<? extends NbtElement> entityNbtList, World world, SpawnReason reason) {
-        return entityNbtList.stream().flatMap(nbt -> nbt.asCompound().stream()).mapMulti((nbt, callback) -> EntityType.loadEntityWithPassengers(nbt, world, reason, entity -> {
+    public static Stream<Entity> streamFromData(ReadView.ListReadView view, World world, SpawnReason reason) {
+        return view.stream().mapMulti((viewx, callback) -> EntityType.loadEntityWithPassengers(viewx, world, reason, (Entity entity) -> {
             callback.accept(entity);
             return entity;
         }));
     }
 
-    private static Optional<Entity> loadEntityFromNbt(NbtCompound nbt, World world, SpawnReason reason) {
+    private static Optional<Entity> loadEntityFromData(ReadView view, World world, SpawnReason reason) {
         try {
-            return EntityType.getEntityFromNbt(nbt, world, reason);
+            return EntityType.getEntityFromData(view, world, reason);
         } catch (RuntimeException runtimeException) {
             LOGGER.warn("Exception loading entity: ", runtimeException);
             return Optional.empty();

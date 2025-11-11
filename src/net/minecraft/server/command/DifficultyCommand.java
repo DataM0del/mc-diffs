@@ -22,7 +22,7 @@ public class DifficultyCommand {
         for (Difficulty lv : Difficulty.values()) {
             literalArgumentBuilder.then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.literal(lv.getName()).executes(context -> DifficultyCommand.execute((ServerCommandSource)context.getSource(), lv)));
         }
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)literalArgumentBuilder.requires(source -> source.hasPermissionLevel(2))).executes(context -> {
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)literalArgumentBuilder.requires(CommandManager.requirePermissionLevel(2))).executes(context -> {
             Difficulty lv = ((ServerCommandSource)context.getSource()).getWorld().getDifficulty();
             ((ServerCommandSource)context.getSource()).sendFeedback(() -> Text.translatable("commands.difficulty.query", lv.getTranslatableName()), false);
             return lv.getId();

@@ -150,10 +150,10 @@ implements DataProvider {
             }
         }
 
-        public CompletableFuture<?> writeAllToPath(DataWriter arg, DataOutput.PathResolver pathResolver) {
+        public CompletableFuture<?> writeAllToPath(DataWriter writer, DataOutput.PathResolver pathResolver) {
             Map map = Maps.transformValues(this.blockStateSuppliers, BlockModelDefinitionCreator::createBlockModelDefinition);
             Function<Block, Path> function = block -> pathResolver.resolveJson(block.getRegistryEntry().registryKey().getValue());
-            return DataProvider.writeAllToPath(arg, BlockModelDefinition.CODEC, function, map);
+            return DataProvider.writeAllToPath(writer, BlockModelDefinition.CODEC, function, map);
         }
 
         @Override

@@ -13,61 +13,41 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.chunk.ChunkRendererRegion;
 import net.minecraft.client.render.chunk.RenderedChunk;
-import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class ChunkRendererRegionBuilder {
-    private final Long2ObjectMap<ClientChunk> chunks = new Long2ObjectOpenHashMap<ClientChunk>();
+    private final Long2ObjectMap<RenderedChunk> renderedChunksByPos = new Long2ObjectOpenHashMap<RenderedChunk>();
 
-    @Nullable
-    public ChunkRendererRegion build(World world, ChunkSectionPos sectionPos) {
-        ClientChunk lv = this.computeClientChunk(world, sectionPos.getSectionX(), sectionPos.getSectionZ());
-        if (lv.getChunk().isSectionEmpty(sectionPos.getSectionY())) {
-            return null;
-        }
-        int i = sectionPos.getSectionX() - 1;
-        int j = sectionPos.getSectionZ() - 1;
-        int k = sectionPos.getSectionX() + 1;
-        int l = sectionPos.getSectionZ() + 1;
-        RenderedChunk[] lvs = new RenderedChunk[9];
-        for (int m = j; m <= l; ++m) {
-            for (int n = i; n <= k; ++n) {
-                int o = ChunkRendererRegion.getIndex(i, j, n, m);
-                ClientChunk lv2 = n == sectionPos.getSectionX() && m == sectionPos.getSectionZ() ? lv : this.computeClientChunk(world, n, m);
-                lvs[o] = lv2.getRenderedChunk();
+    public ChunkRendererRegion build(World world, long sectionPos) {
+        int i = ChunkSectionPos.unpackX(sectionPos);
+        int j = ChunkSectionPos.unpackY(sectionPos);
+        int k = ChunkSectionPos.unpackZ(sectionPos);
+        int m = i - 1;
+        int n = j - 1;
+        int o = k - 1;
+        int p = i + 1;
+        int q = j + 1;
+        int r = k + 1;
+        RenderedChunk[] lvs = new RenderedChunk[27];
+        for (int s = o; s <= r; ++s) {
+            for (int t = n; t <= q; ++t) {
+                for (int u = m; u <= p; ++u) {
+                    int v = ChunkRendererRegion.getIndex(m, n, o, u, t, s);
+                    lvs[v] = this.getRenderedChunk(world, u, t, s);
+                }
             }
         }
-        return new ChunkRendererRegion(world, i, j, lvs);
+        return new ChunkRendererRegion(world, m, n, o, lvs);
     }
 
-    private ClientChunk computeClientChunk(World world, int chunkX, int chunkZ) {
-        return this.chunks.computeIfAbsent(ChunkPos.toLong(chunkX, chunkZ), chunkPos -> new ClientChunk(world.getChunk(ChunkPos.getPackedX(chunkPos), ChunkPos.getPackedZ(chunkPos))));
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static final class ClientChunk {
-        private final WorldChunk chunk;
-        @Nullable
-        private RenderedChunk renderedChunk;
-
-        ClientChunk(WorldChunk chunk) {
-            this.chunk = chunk;
-        }
-
-        public WorldChunk getChunk() {
-            return this.chunk;
-        }
-
-        public RenderedChunk getRenderedChunk() {
-            if (this.renderedChunk == null) {
-                this.renderedChunk = new RenderedChunk(this.chunk);
-            }
-            return this.renderedChunk;
-        }
+    private RenderedChunk getRenderedChunk(World world, int sectionX, int sectionY, int sectionZ) {
+        return this.renderedChunksByPos.computeIfAbsent(ChunkSectionPos.asLong(sectionX, sectionY, sectionZ), pos -> {
+            WorldChunk lv = world.getChunk(sectionX, sectionZ);
+            return new RenderedChunk(lv, lv.sectionCoordToIndex(sectionY));
+        });
     }
 }
 

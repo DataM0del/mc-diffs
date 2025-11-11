@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.AbstractParentElement;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
@@ -28,10 +29,10 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.tab.Tab;
 import net.minecraft.client.gui.tab.TabManager;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
 import net.minecraft.client.gui.widget.TabButtonWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -87,9 +88,9 @@ Selectable {
 
     @Override
     public void setFocused(@Nullable Element focused) {
-        super.setFocused(focused);
-        if (focused instanceof TabButtonWidget) {
-            TabButtonWidget lv = (TabButtonWidget)focused;
+        TabButtonWidget lv;
+        if (focused instanceof TabButtonWidget && (lv = (TabButtonWidget)focused).isNarratable()) {
+            super.setFocused(focused);
             this.tabManager.setCurrentTab(lv.getTab(), true);
         }
     }
@@ -110,6 +111,10 @@ Selectable {
     @Override
     public List<? extends Element> children() {
         return this.tabButtons;
+    }
+
+    public List<Tab> getTabs() {
+        return this.tabs;
     }
 
     @Override
@@ -138,9 +143,9 @@ Selectable {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        context.drawTexture(RenderLayer::getGuiTextured, Screen.HEADER_SEPARATOR_TEXTURE, 0, this.grid.getY() + this.grid.getHeight() - 2, 0.0f, 0.0f, ((TabButtonWidget)this.tabButtons.get(0)).getX(), 2, 32, 2);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, Screen.HEADER_SEPARATOR_TEXTURE, 0, this.grid.getY() + this.grid.getHeight() - 2, 0.0f, 0.0f, ((TabButtonWidget)this.tabButtons.get(0)).getX(), 2, 32, 2);
         int k = ((TabButtonWidget)this.tabButtons.get(this.tabButtons.size() - 1)).getRight();
-        context.drawTexture(RenderLayer::getGuiTextured, Screen.HEADER_SEPARATOR_TEXTURE, k, this.grid.getY() + this.grid.getHeight() - 2, 0.0f, 0.0f, this.tabNavWidth, 2, 32, 2);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, Screen.HEADER_SEPARATOR_TEXTURE, k, this.grid.getY() + this.grid.getHeight() - 2, 0.0f, 0.0f, this.tabNavWidth, 2, 32, 2);
         for (TabButtonWidget lv : this.tabButtons) {
             lv.render(context, mouseX, mouseY, deltaTicks);
         }
@@ -165,8 +170,20 @@ Selectable {
     public void selectTab(int index, boolean clickSound) {
         if (this.isFocused()) {
             this.setFocused((Element)this.tabButtons.get(index));
-        } else {
+        } else if (((TabButtonWidget)this.tabButtons.get(index)).isNarratable()) {
             this.tabManager.setCurrentTab((Tab)this.tabs.get(index), clickSound);
+        }
+    }
+
+    public void setTabActive(int index, boolean active) {
+        if (index >= 0 && index < this.tabButtons.size()) {
+            ((TabButtonWidget)this.tabButtons.get((int)index)).active = active;
+        }
+    }
+
+    public void setTabTooltip(int index, @Nullable Tooltip tooltip) {
+        if (index >= 0 && index < this.tabButtons.size()) {
+            ((TabButtonWidget)this.tabButtons.get(index)).setTooltip(tooltip);
         }
     }
 
@@ -180,13 +197,20 @@ Selectable {
     }
 
     private int getTabForKey(int keyCode) {
-        int j;
+        return this.getTabForKey(this.getCurrentTabIndex(), keyCode);
+    }
+
+    private int getTabForKey(int index, int keyCode) {
         if (keyCode >= 49 && keyCode <= 57) {
             return keyCode - 49;
         }
-        if (keyCode == 258 && (j = this.getCurrentTabIndex()) != -1) {
-            int k = Screen.hasShiftDown() ? j - 1 : j + 1;
-            return Math.floorMod(k, this.tabs.size());
+        if (keyCode == 258 && index != -1) {
+            int k = Screen.hasShiftDown() ? index - 1 : index + 1;
+            int l = Math.floorMod(k, this.tabs.size());
+            if (((TabButtonWidget)this.tabButtons.get((int)l)).active) {
+                return l;
+            }
+            return this.getTabForKey(l, keyCode);
         }
         return -1;
     }

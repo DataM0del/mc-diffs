@@ -25,7 +25,6 @@ import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
@@ -33,13 +32,14 @@ import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -72,21 +72,19 @@ extends BlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        nbt.put("config", VaultConfig.codec, lv, this.config);
-        nbt.put("shared_data", VaultSharedData.codec, lv, this.sharedData);
-        nbt.put("server_data", VaultServerData.codec, lv, this.serverData);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.put("config", VaultConfig.codec, this.config);
+        view.put("shared_data", VaultSharedData.codec, this.sharedData);
+        view.put("server_data", VaultServerData.codec, this.serverData);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        RegistryOps<NbtElement> dynamicOps = registries.getOps(NbtOps.INSTANCE);
-        nbt.get("server_data", VaultServerData.codec, dynamicOps).ifPresent(this.serverData::copyFrom);
-        this.config = nbt.get("config", VaultConfig.codec, dynamicOps).orElse(VaultConfig.DEFAULT);
-        nbt.get("shared_data", VaultSharedData.codec, dynamicOps).ifPresent(this.sharedData::copyFrom);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        view.read("server_data", VaultServerData.codec).ifPresent(this.serverData::copyFrom);
+        this.config = view.read("config", VaultConfig.codec).orElse(VaultConfig.DEFAULT);
+        view.read("shared_data", VaultSharedData.codec).ifPresent(this.sharedData::copyFrom);
     }
 
     @Nullable

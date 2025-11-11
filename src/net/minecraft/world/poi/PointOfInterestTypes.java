@@ -44,6 +44,7 @@ public class PointOfInterestTypes {
     public static final RegistryKey<PointOfInterestType> NETHER_PORTAL = PointOfInterestTypes.of("nether_portal");
     public static final RegistryKey<PointOfInterestType> LODESTONE = PointOfInterestTypes.of("lodestone");
     public static final RegistryKey<PointOfInterestType> LIGHTNING_ROD = PointOfInterestTypes.of("lightning_rod");
+    public static final RegistryKey<PointOfInterestType> TEST_INSTANCE = PointOfInterestTypes.of("test_instance");
     private static final Set<BlockState> BED_HEADS = ImmutableList.of(Blocks.RED_BED, Blocks.BLACK_BED, Blocks.BLUE_BED, Blocks.BROWN_BED, Blocks.CYAN_BED, Blocks.GRAY_BED, Blocks.GREEN_BED, Blocks.LIGHT_BLUE_BED, Blocks.LIGHT_GRAY_BED, Blocks.LIME_BED, Blocks.MAGENTA_BED, Blocks.ORANGE_BED, new Block[]{Blocks.PINK_BED, Blocks.PURPLE_BED, Blocks.WHITE_BED, Blocks.YELLOW_BED}).stream().flatMap(block -> block.getStateManager().getStates().stream()).filter(state -> state.get(BedBlock.PART) == BedPart.HEAD).collect(ImmutableSet.toImmutableSet());
     private static final Set<BlockState> CAULDRONS = ImmutableList.of(Blocks.CAULDRON, Blocks.LAVA_CAULDRON, Blocks.WATER_CAULDRON, Blocks.POWDER_SNOW_CAULDRON).stream().flatMap(block -> block.getStateManager().getStates().stream()).collect(ImmutableSet.toImmutableSet());
     private static final Map<BlockState, RegistryEntry<PointOfInterestType>> POI_STATES_TO_TYPE = Maps.newHashMap();
@@ -100,6 +101,7 @@ public class PointOfInterestTypes {
         PointOfInterestTypes.register(registry, BEE_NEST, PointOfInterestTypes.getStatesOfBlock(Blocks.BEE_NEST), 0, 1);
         PointOfInterestTypes.register(registry, NETHER_PORTAL, PointOfInterestTypes.getStatesOfBlock(Blocks.NETHER_PORTAL), 0, 1);
         PointOfInterestTypes.register(registry, LODESTONE, PointOfInterestTypes.getStatesOfBlock(Blocks.LODESTONE), 0, 1);
+        PointOfInterestTypes.register(registry, TEST_INSTANCE, PointOfInterestTypes.getStatesOfBlock(Blocks.TEST_INSTANCE_BLOCK), 0, 1);
         return PointOfInterestTypes.register(registry, LIGHTNING_ROD, PointOfInterestTypes.getStatesOfBlock(Blocks.LIGHTNING_ROD), 0, 1);
     }
 }

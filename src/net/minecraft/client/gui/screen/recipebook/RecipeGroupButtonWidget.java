@@ -10,13 +10,13 @@ package net.minecraft.client.gui.screen.recipebook;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.recipebook.RecipeBookWidget;
 import net.minecraft.client.gui.screen.recipebook.RecipeResultCollection;
 import net.minecraft.client.gui.widget.ToggleButtonWidget;
 import net.minecraft.client.recipebook.ClientRecipeBook;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.recipe.RecipeDisplayEntry;
 import net.minecraft.recipe.book.RecipeBookGroup;
 import net.minecraft.util.Identifier;
@@ -54,20 +54,20 @@ extends ToggleButtonWidget {
         }
         if (this.bounce > 0.0f) {
             float g = 1.0f + 0.1f * (float)Math.sin(this.bounce / 15.0f * (float)Math.PI);
-            context.getMatrices().push();
-            context.getMatrices().translate(this.getX() + 8, this.getY() + 12, 0.0f);
-            context.getMatrices().scale(1.0f, g, 1.0f);
-            context.getMatrices().translate(-(this.getX() + 8), -(this.getY() + 12), 0.0f);
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(this.getX() + 8, this.getY() + 12);
+            context.getMatrices().scale(1.0f, g);
+            context.getMatrices().translate(-(this.getX() + 8), -(this.getY() + 12));
         }
         Identifier lv = this.textures.get(true, this.toggled);
         int k = this.getX();
         if (this.toggled) {
             k -= 2;
         }
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv, k, this.getY(), this.width, this.height);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, k, this.getY(), this.width, this.height);
         this.renderIcons(context);
         if (this.bounce > 0.0f) {
-            context.getMatrices().pop();
+            context.getMatrices().popMatrix();
             this.bounce -= deltaTicks;
         }
     }

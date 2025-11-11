@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.realms.RealmsAvailability;
@@ -19,7 +20,6 @@ import net.minecraft.client.realms.dto.RealmsNews;
 import net.minecraft.client.realms.dto.RealmsNotification;
 import net.minecraft.client.realms.gui.screen.RealmsScreen;
 import net.minecraft.client.realms.util.PeriodicRunnerFactory;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -137,20 +137,20 @@ extends RealmsScreen {
         int m = k + 48 + 2;
         int n = l - 3;
         if (hasUnseenNotification) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, UNSEEN_NOTIFICATION_ICON_TEXTURE, n - 12, m + 3, 10, 10);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, UNSEEN_NOTIFICATION_ICON_TEXTURE, n - 12, m + 3, 10, 10);
             n -= 16;
         }
         if (this.currentRunnersFactory != null && this.currentRunnersFactory.isNews()) {
             if (hasUnreadNews) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, NEWS_ICON_TEXTURE, n - 14, m + 1, 14, 14);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, NEWS_ICON_TEXTURE, n - 14, m + 1, 14, 14);
                 n -= 16;
             }
             if (i != 0) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, INVITE_ICON_TEXTURE, n - 14, m + 1, 14, 14);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, INVITE_ICON_TEXTURE, n - 14, m + 1, 14, 14);
                 n -= 16;
             }
             if (trialAvailable) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, TRIAL_AVAILABLE_ICON_TEXTURE, n - 10, m + 4, 8, 8);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TRIAL_AVAILABLE_ICON_TEXTURE, n - 10, m + 4, 8, 8);
             }
         }
     }

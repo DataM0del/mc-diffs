@@ -18,6 +18,7 @@ import net.minecraft.component.type.SuspiciousStewEffectsComponent;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LightningEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.Shearable;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.conversion.EntityConversionContext;
@@ -31,7 +32,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTables;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.particle.ParticleTypes;
@@ -40,6 +40,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
@@ -121,7 +123,7 @@ implements Shearable {
                 ServerWorld lv5 = (ServerWorld)bl;
                 this.sheared(lv5, SoundCategory.PLAYERS, lv);
                 this.emitGameEvent(GameEvent.SHEAR, player);
-                lv.damage(1, player, MooshroomEntity.getSlotForHand(hand));
+                lv.damage(1, (LivingEntity)player, MooshroomEntity.getSlotForHand(hand));
             }
             return ActionResult.SUCCESS;
         }
@@ -166,17 +168,17 @@ implements Shearable {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.put("Type", Variant.CODEC, this.getVariant());
-        nbt.putNullable(STEW_EFFECTS_NBT_KEY, SuspiciousStewEffectsComponent.CODEC, this.stewEffects);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("Type", Variant.CODEC, this.getVariant());
+        view.putNullable(STEW_EFFECTS_NBT_KEY, SuspiciousStewEffectsComponent.CODEC, this.stewEffects);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setVariant(nbt.get("Type", Variant.CODEC).orElse(Variant.DEFAULT));
-        this.stewEffects = nbt.get(STEW_EFFECTS_NBT_KEY, SuspiciousStewEffectsComponent.CODEC).orElse(null);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setVariant(view.read("Type", Variant.CODEC).orElse(Variant.DEFAULT));
+        this.stewEffects = view.read(STEW_EFFECTS_NBT_KEY, SuspiciousStewEffectsComponent.CODEC).orElse(null);
     }
 
     private Optional<SuspiciousStewEffectsComponent> getStewEffectFrom(ItemStack flower) {

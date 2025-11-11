@@ -127,6 +127,7 @@ public class BlockSoundGroup {
     public static final BlockSoundGroup RESIN = new BlockSoundGroup(1.0f, 1.0f, SoundEvents.BLOCK_RESIN_BREAK, SoundEvents.BLOCK_RESIN_STEP, SoundEvents.BLOCK_RESIN_PLACE, SoundEvents.INTENTIONALLY_EMPTY, SoundEvents.BLOCK_RESIN_FALL);
     public static final BlockSoundGroup RESIN_BRICKS = new BlockSoundGroup(1.0f, 1.0f, SoundEvents.BLOCK_RESIN_BRICKS_BREAK, SoundEvents.BLOCK_RESIN_BRICKS_STEP, SoundEvents.BLOCK_RESIN_BRICKS_PLACE, SoundEvents.BLOCK_RESIN_BRICKS_HIT, SoundEvents.BLOCK_RESIN_BRICKS_FALL);
     public static final BlockSoundGroup IRON = new BlockSoundGroup(1.0f, 1.0f, SoundEvents.BLOCK_IRON_BREAK, SoundEvents.BLOCK_IRON_STEP, SoundEvents.BLOCK_IRON_PLACE, SoundEvents.BLOCK_IRON_HIT, SoundEvents.BLOCK_IRON_FALL);
+    public static final BlockSoundGroup DRIED_GHAST = new BlockSoundGroup(1.0f, 1.0f, SoundEvents.BLOCK_DRIED_GHAST_BREAK, SoundEvents.BLOCK_DRIED_GHAST_STEP, SoundEvents.INTENTIONALLY_EMPTY, SoundEvents.INTENTIONALLY_EMPTY, SoundEvents.BLOCK_DRIED_GHAST_FALL);
     public final float volume;
     public final float pitch;
     private final SoundEvent breakSound;

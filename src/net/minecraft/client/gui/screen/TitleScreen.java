@@ -17,7 +17,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.LogoDrawer;
 import net.minecraft.client.gui.RotatingCubeMapRenderer;
 import net.minecraft.client.gui.screen.AccessibilityOnboardingButtons;
@@ -34,7 +33,6 @@ import net.minecraft.client.gui.screen.world.CreateWorldScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.PressableTextWidget;
 import net.minecraft.client.gui.widget.TextIconButtonWidget;
 import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
@@ -45,7 +43,9 @@ import net.minecraft.client.toast.SystemToast;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Util;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.gen.GeneratorOptions;
 import net.minecraft.world.gen.WorldPresets;
@@ -60,13 +60,10 @@ extends Screen {
     private static final Text NARRATOR_SCREEN_TITLE = Text.translatable("narrator.screen.title");
     private static final Text COPYRIGHT = Text.translatable("title.credits");
     private static final String DEMO_WORLD_NAME = "Demo_World";
-    private static final float field_49900 = 2000.0f;
     @Nullable
     private SplashTextRenderer splashText;
-    private ButtonWidget buttonResetDemo;
     @Nullable
     private RealmsNotificationsScreen realmsNotificationGui;
-    private float backgroundAlpha = 1.0f;
     private boolean doBackgroundFade;
     private long backgroundFadeStart;
     private final LogoDrawer logoDrawer;
@@ -100,7 +97,6 @@ extends Screen {
         textureManager.registerTexture(LogoDrawer.LOGO_TEXTURE);
         textureManager.registerTexture(LogoDrawer.EDITION_TEXTURE);
         textureManager.registerTexture(RotatingCubeMapRenderer.OVERLAY_TEXTURE);
-        PANORAMA_RENDERER.registerTextures(textureManager);
     }
 
     @Override
@@ -184,7 +180,7 @@ extends Screen {
                 this.client.createIntegratedServerLoader().createAndStart(DEMO_WORLD_NAME, MinecraftServer.DEMO_LEVEL_INFO, GeneratorOptions.DEMO_OPTIONS, WorldPresets::createDemoOptions, this);
             }
         }).dimensions(this.width / 2 - 100, y, 200, 20).build());
-        this.buttonResetDemo = this.addDrawableChild(ButtonWidget.builder(Text.translatable("menu.resetdemo"), button -> {
+        ButtonWidget lv = this.addDrawableChild(ButtonWidget.builder(Text.translatable("menu.resetdemo"), button -> {
             LevelStorage lv = this.client.getLevelStorage();
             try (LevelStorage.Session lv2 = lv.createSessionWithoutSymlinkCheck(DEMO_WORLD_NAME);){
                 if (lv2.levelDatExists()) {
@@ -195,7 +191,7 @@ extends Screen {
                 LOGGER.warn("Failed to access demo world", iOException);
             }
         }).dimensions(this.width / 2 - 100, y += spacingY, 200, 20).build());
-        this.buttonResetDemo.active = bl;
+        lv.active = bl;
         return y;
     }
 
@@ -237,50 +233,31 @@ extends Screen {
             float h = (float)(Util.getMeasuringTimeMs() - this.backgroundFadeStart) / 2000.0f;
             if (h > 1.0f) {
                 this.doBackgroundFade = false;
-                this.backgroundAlpha = 1.0f;
             } else {
                 h = MathHelper.clamp(h, 0.0f, 1.0f);
                 g = MathHelper.clampedMap(h, 0.5f, 1.0f, 0.0f, 1.0f);
-                this.backgroundAlpha = MathHelper.clampedMap(h, 0.0f, 0.5f, 0.0f, 1.0f);
             }
             this.setWidgetAlpha(g);
         }
         this.renderPanoramaBackground(context, deltaTicks);
-        int k = MathHelper.ceil(g * 255.0f) << 24;
-        if ((k & 0xFC000000) == 0) {
-            return;
-        }
         super.render(context, mouseX, mouseY, deltaTicks);
-        this.logoDrawer.draw(context, this.width, g);
+        this.logoDrawer.draw(context, this.width, this.logoDrawer.shouldIgnoreAlpha() ? 1.0f : g);
         if (this.splashText != null && !this.client.options.getHideSplashTexts().getValue().booleanValue()) {
-            this.splashText.render(context, this.width, this.textRenderer, k);
+            this.splashText.render(context, this.width, this.textRenderer, g);
         }
-        String string = "Minecraft " + SharedConstants.getGameVersion().getName();
+        String string = "Minecraft " + SharedConstants.getGameVersion().name();
         string = this.client.isDemo() ? string + " Demo" : string + (String)("release".equalsIgnoreCase(this.client.getVersionType()) ? "" : "/" + this.client.getVersionType());
         if (MinecraftClient.getModStatus().isModded()) {
             string = string + I18n.translate("menu.modded", new Object[0]);
         }
-        context.drawTextWithShadow(this.textRenderer, string, 2, this.height - 10, 0xFFFFFF | k);
+        context.drawTextWithShadow(this.textRenderer, string, 2, this.height - 10, ColorHelper.withAlpha(g, Colors.WHITE));
         if (this.isRealmsNotificationsGuiDisplayed() && g >= 1.0f) {
             this.realmsNotificationGui.render(context, mouseX, mouseY, deltaTicks);
         }
     }
 
-    private void setWidgetAlpha(float alpha) {
-        for (Element element : this.children()) {
-            if (!(element instanceof ClickableWidget)) continue;
-            ClickableWidget lv2 = (ClickableWidget)element;
-            lv2.setAlpha(alpha);
-        }
-    }
-
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-    }
-
-    @Override
-    protected void renderPanoramaBackground(DrawContext context, float deltaTicks) {
-        ROTATING_PANORAMA_RENDERER.render(context, this.width, this.height, this.backgroundAlpha, deltaTicks);
     }
 
     @Override

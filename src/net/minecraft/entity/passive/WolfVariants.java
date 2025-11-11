@@ -3,23 +3,17 @@
  */
 package net.minecraft.entity.passive;
 
-import java.util.Optional;
-import net.minecraft.entity.VariantSelectorProvider;
 import net.minecraft.entity.passive.WolfVariant;
 import net.minecraft.entity.spawn.BiomeSpawnCondition;
 import net.minecraft.entity.spawn.SpawnConditionSelectors;
-import net.minecraft.entity.spawn.SpawnContext;
-import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registerable;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeKeys;
 
@@ -56,10 +50,6 @@ public class WolfVariants {
         Identifier lv2 = Identifier.ofVanilla("entity/wolf/" + textureName + "_tame");
         Identifier lv3 = Identifier.ofVanilla("entity/wolf/" + textureName + "_angry");
         registry.register(key, new WolfVariant(new WolfVariant.WolfAssetInfo(new AssetInfo(lv), new AssetInfo(lv2), new AssetInfo(lv3)), spawnConditions));
-    }
-
-    public static Optional<? extends RegistryEntry<WolfVariant>> select(Random random, DynamicRegistryManager registries, SpawnContext context) {
-        return VariantSelectorProvider.select(registries.getOrThrow(RegistryKeys.WOLF_VARIANT).streamEntries(), RegistryEntry::value, random, context);
     }
 
     public static void bootstrap(Registerable<WolfVariant> registry) {

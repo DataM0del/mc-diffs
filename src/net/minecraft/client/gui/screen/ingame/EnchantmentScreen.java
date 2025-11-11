@@ -12,13 +12,10 @@ import java.util.ArrayList;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.EnchantingPhrases;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.render.DiffuseLighting;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.entity.model.BookModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.enchantment.Enchantment;
@@ -32,8 +29,8 @@ import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
@@ -69,6 +66,7 @@ extends HandledScreen<EnchantmentScreenHandler> {
     @Override
     public void handledScreenTick() {
         super.handledScreenTick();
+        this.client.player.experienceBarDisplayStartTime = this.client.player.age;
         this.doTick();
     }
 
@@ -90,8 +88,8 @@ extends HandledScreen<EnchantmentScreenHandler> {
     protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int k = (this.width - this.backgroundWidth) / 2;
         int l = (this.height - this.backgroundHeight) / 2;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
-        this.drawBook(context, k, l, deltaTicks);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        this.drawBook(context, k, l);
         EnchantingPhrases.getInstance().setSeed(((EnchantmentScreenHandler)this.handler).getSeed());
         int m = ((EnchantmentScreenHandler)this.handler).getLapisCount();
         for (int n = 0; n < 3; ++n) {
@@ -99,59 +97,44 @@ extends HandledScreen<EnchantmentScreenHandler> {
             int p = o + 20;
             int q = ((EnchantmentScreenHandler)this.handler).enchantmentPower[n];
             if (q == 0) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, ENCHANTMENT_SLOT_DISABLED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ENCHANTMENT_SLOT_DISABLED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
                 continue;
             }
             String string = "" + q;
             int r = 86 - this.textRenderer.getWidth(string);
             StringVisitable lv = EnchantingPhrases.getInstance().generatePhrase(this.textRenderer, r);
-            int s = 6839882;
+            int s = -9937334;
             if (!(m >= n + 1 && this.client.player.experienceLevel >= q || this.client.player.isInCreativeMode())) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, ENCHANTMENT_SLOT_DISABLED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
-                context.drawGuiTexture(RenderLayer::getGuiTextured, LEVEL_DISABLED_TEXTURES[n], o + 1, l + 15 + 19 * n, 16, 16);
-                context.drawWrappedText(this.textRenderer, lv, p, l + 16 + 19 * n, r, (s & 0xFEFEFE) >> 1, false);
-                s = 4226832;
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ENCHANTMENT_SLOT_DISABLED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, LEVEL_DISABLED_TEXTURES[n], o + 1, l + 15 + 19 * n, 16, 16);
+                context.drawWrappedText(this.textRenderer, lv, p, l + 16 + 19 * n, r, ColorHelper.fullAlpha((s & 0xFEFEFE) >> 1), false);
+                s = -12550384;
             } else {
                 int t = mouseX - (k + 60);
                 int u = mouseY - (l + 14 + 19 * n);
                 if (t >= 0 && u >= 0 && t < 108 && u < 19) {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, ENCHANTMENT_SLOT_HIGHLIGHTED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
-                    s = 0xFFFF80;
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ENCHANTMENT_SLOT_HIGHLIGHTED_TEXTURE, o, l + 14 + 19 * n, 108, 19);
+                    s = -128;
                 } else {
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, ENCHANTMENT_SLOT_TEXTURE, o, l + 14 + 19 * n, 108, 19);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ENCHANTMENT_SLOT_TEXTURE, o, l + 14 + 19 * n, 108, 19);
                 }
-                context.drawGuiTexture(RenderLayer::getGuiTextured, LEVEL_TEXTURES[n], o + 1, l + 15 + 19 * n, 16, 16);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, LEVEL_TEXTURES[n], o + 1, l + 15 + 19 * n, 16, 16);
                 context.drawWrappedText(this.textRenderer, lv, p, l + 16 + 19 * n, r, s, false);
-                s = 8453920;
+                s = -8323296;
             }
             context.drawTextWithShadow(this.textRenderer, string, p + 86 - this.textRenderer.getWidth(string), l + 16 + 19 * n + 7, s);
         }
     }
 
-    private void drawBook(DrawContext context, int x, int y, float deltaTicks) {
-        float g = MathHelper.lerp(deltaTicks, this.pageTurningSpeed, this.nextPageTurningSpeed);
-        float h = MathHelper.lerp(deltaTicks, this.pageAngle, this.nextPageAngle);
-        context.draw();
-        DiffuseLighting.enableGuiShaderLighting();
-        context.getMatrices().push();
-        context.getMatrices().translate((float)x + 33.0f, (float)y + 31.0f, 100.0f);
-        float k = 40.0f;
-        context.getMatrices().scale(-40.0f, 40.0f, 40.0f);
-        context.getMatrices().multiply(RotationAxis.POSITIVE_X.rotationDegrees(25.0f));
-        context.getMatrices().translate((1.0f - g) * 0.2f, (1.0f - g) * 0.1f, (1.0f - g) * 0.25f);
-        float l = -(1.0f - g) * 90.0f - 90.0f;
-        context.getMatrices().multiply(RotationAxis.POSITIVE_Y.rotationDegrees(l));
-        context.getMatrices().multiply(RotationAxis.POSITIVE_X.rotationDegrees(180.0f));
-        float m = MathHelper.clamp(MathHelper.fractionalPart(h + 0.25f) * 1.6f - 0.3f, 0.0f, 1.0f);
-        float n = MathHelper.clamp(MathHelper.fractionalPart(h + 0.75f) * 1.6f - 0.3f, 0.0f, 1.0f);
-        this.BOOK_MODEL.setPageAngles(0.0f, m, n, g);
-        context.draw(vertexConsumers -> {
-            VertexConsumer lv = vertexConsumers.getBuffer(this.BOOK_MODEL.getLayer(BOOK_TEXTURE));
-            this.BOOK_MODEL.render(context.getMatrices(), lv, 0xF000F0, OverlayTexture.DEFAULT_UV);
-        });
-        context.draw();
-        context.getMatrices().pop();
-        DiffuseLighting.enableGuiDepthLighting();
+    private void drawBook(DrawContext context, int x, int y) {
+        float f = this.client.getRenderTickCounter().getTickProgress(false);
+        float g = MathHelper.lerp(f, this.pageTurningSpeed, this.nextPageTurningSpeed);
+        float h = MathHelper.lerp(f, this.pageAngle, this.nextPageAngle);
+        int k = x + 14;
+        int l = y + 14;
+        int m = k + 38;
+        int n = l + 31;
+        context.addBookModel(this.BOOK_MODEL, BOOK_TEXTURE, 40.0f, g, h, k, l, m, n);
     }
 
     @Override

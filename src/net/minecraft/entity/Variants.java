@@ -4,13 +4,18 @@
 package net.minecraft.entity;
 
 import java.util.Optional;
-import net.minecraft.nbt.NbtCompound;
+import java.util.stream.Stream;
+import net.minecraft.entity.VariantSelectorProvider;
+import net.minecraft.entity.spawn.SpawnContext;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Identifier;
+import net.minecraft.world.ServerWorldAccess;
 
 public class Variants {
     public static final String VARIANT_NBT_KEY = "variant";
@@ -24,12 +29,18 @@ public class Variants {
         return registries.getOrThrow(registryRef).getDefaultEntry().orElseThrow();
     }
 
-    public static <T> void writeVariantToNbt(NbtCompound nbt, RegistryEntry<T> variantEntry) {
-        variantEntry.getKey().ifPresent(key -> nbt.put(VARIANT_NBT_KEY, Identifier.CODEC, key.getValue()));
+    public static <T> void writeVariantToNbt(WriteView view, RegistryEntry<T> variantEntry) {
+        variantEntry.getKey().ifPresent(key -> view.put(VARIANT_NBT_KEY, Identifier.CODEC, key.getValue()));
     }
 
-    public static <T> Optional<RegistryEntry<T>> readVariantFromNbt(NbtCompound nbt, DynamicRegistryManager registries, RegistryKey<? extends Registry<T>> registryRef) {
-        return nbt.get(VARIANT_NBT_KEY, Identifier.CODEC).map(id -> RegistryKey.of(registryRef, id)).flatMap(registries::getOptionalEntry);
+    public static <T> Optional<RegistryEntry<T>> readVariantFromNbt(ReadView view, RegistryKey<? extends Registry<T>> registryRef) {
+        return view.read(VARIANT_NBT_KEY, Identifier.CODEC).map(id -> RegistryKey.of(registryRef, id)).flatMap(view.getRegistries()::getOptionalEntry);
+    }
+
+    public static <T extends VariantSelectorProvider<SpawnContext, ?>> Optional<RegistryEntry.Reference<T>> select(SpawnContext context, RegistryKey<Registry<T>> registryRef) {
+        ServerWorldAccess lv = context.world();
+        Stream stream = lv.getRegistryManager().getOrThrow(registryRef).streamEntries();
+        return VariantSelectorProvider.select(stream, RegistryEntry::value, lv.getRandom(), context);
     }
 }
 

@@ -5,6 +5,7 @@ package net.minecraft.block.entity;
 
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -33,24 +34,29 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public class BeehiveBlockEntity
 extends BlockEntity {
+    static final Logger LOGGER = LogUtils.getLogger();
     private static final String FLOWER_POS_KEY = "flower_pos";
     private static final String BEES_KEY = "bees";
-    static final List<String> IRRELEVANT_BEE_NBT_KEYS = Arrays.asList("Air", "drop_chances", "ArmorItems", "Brain", "CanPickUpLoot", "DeathTime", "fall_distance", "FallFlying", "Fire", "HandItems", "HurtByTimestamp", "HurtTime", "LeftHanded", "Motion", "NoGravity", "OnGround", "PortalCooldown", "Pos", "Rotation", "SleepingX", "SleepingY", "SleepingZ", "CannotEnterHiveTicks", "TicksSincePollination", "CropsGrownSincePollination", "hive_pos", "Passengers", "leash", "UUID");
+    static final List<String> IRRELEVANT_BEE_NBT_KEYS = Arrays.asList("Air", "drop_chances", "equipment", "Brain", "CanPickUpLoot", "DeathTime", "fall_distance", "FallFlying", "Fire", "HurtByTimestamp", "HurtTime", "LeftHanded", "Motion", "NoGravity", "OnGround", "PortalCooldown", "Pos", "Rotation", "sleeping_pos", "CannotEnterHiveTicks", "TicksSincePollination", "CropsGrownSincePollination", "hive_pos", "Passengers", "leash", "UUID");
     public static final int MAX_BEE_COUNT = 3;
     private static final int ANGERED_CANNOT_ENTER_HIVE_TICKS = 400;
     private static final int MIN_OCCUPATION_TICKS_WITH_NECTAR = 2400;
@@ -233,18 +239,18 @@ extends BlockEntity {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
         this.bees.clear();
-        nbt.get(BEES_KEY, BeeData.LIST_CODEC).orElse(List.of()).forEach(this::addBee);
-        this.flowerPos = nbt.get(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
+        view.read(BEES_KEY, BeeData.LIST_CODEC).orElse(List.of()).forEach(this::addBee);
+        this.flowerPos = view.read(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        nbt.put(BEES_KEY, BeeData.LIST_CODEC, this.createBeesData());
-        nbt.putNullable(FLOWER_POS_KEY, BlockPos.CODEC, this.flowerPos);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        view.put(BEES_KEY, BeeData.LIST_CODEC, this.createBeesData());
+        view.putNullable(FLOWER_POS_KEY, BlockPos.CODEC, this.flowerPos);
     }
 
     @Override
@@ -262,9 +268,9 @@ extends BlockEntity {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        super.removeFromCopiedStackNbt(nbt);
-        nbt.remove(BEES_KEY);
+    public void removeFromCopiedStackData(WriteView view) {
+        super.removeFromCopiedStackData(view);
+        view.remove(BEES_KEY);
     }
 
     private List<BeeData> createBeesData() {
@@ -284,11 +290,15 @@ extends BlockEntity {
         public static final PacketCodec<ByteBuf, BeeData> PACKET_CODEC = PacketCodec.tuple(NbtComponent.PACKET_CODEC, BeeData::entityData, PacketCodecs.VAR_INT, BeeData::ticksInHive, PacketCodecs.VAR_INT, BeeData::minTicksInHive, BeeData::new);
 
         public static BeeData of(Entity entity) {
-            NbtCompound lv = new NbtCompound();
-            entity.saveNbt(lv);
-            IRRELEVANT_BEE_NBT_KEYS.forEach(lv::remove);
-            boolean bl = lv.getBoolean("HasNectar", false);
-            return new BeeData(NbtComponent.of(lv), 0, bl ? 2400 : 600);
+            try (ErrorReporter.Logging lv = new ErrorReporter.Logging(entity.getErrorReporterContext(), LOGGER);){
+                NbtWriteView lv2 = NbtWriteView.create(lv, entity.getRegistryManager());
+                entity.saveData(lv2);
+                IRRELEVANT_BEE_NBT_KEYS.forEach(lv2::remove);
+                NbtCompound lv3 = lv2.getNbt();
+                boolean bl = lv3.getBoolean("HasNectar", false);
+                BeeData beeData = new BeeData(NbtComponent.of(lv3), 0, bl ? 2400 : 600);
+                return beeData;
+            }
         }
 
         public static BeeData create(int ticksInHive) {

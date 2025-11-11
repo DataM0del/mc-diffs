@@ -49,7 +49,7 @@ implements DataProvider {
     }
 
     public static MetadataProvider create(DataOutput output, Text description) {
-        return new MetadataProvider(output).add(PackResourceMetadata.SERIALIZER, new PackResourceMetadata(description, MinecraftVersion.CURRENT.getResourceVersion(ResourceType.SERVER_DATA), Optional.empty()));
+        return new MetadataProvider(output).add(PackResourceMetadata.SERIALIZER, new PackResourceMetadata(description, MinecraftVersion.CURRENT.packVersion(ResourceType.SERVER_DATA), Optional.empty()));
     }
 
     public static MetadataProvider create(DataOutput output, Text description, FeatureSet requiredFeatures) {

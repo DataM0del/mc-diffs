@@ -30,7 +30,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.ContainerLock;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.Registries;
@@ -46,6 +45,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Nameable;
@@ -275,34 +276,34 @@ BeamEmitter {
         return this.createComponentlessNbt(registries);
     }
 
-    private static void writeStatusEffect(NbtCompound nbt, String key, @Nullable RegistryEntry<StatusEffect> effect) {
+    private static void writeStatusEffect(WriteView view, String key, @Nullable RegistryEntry<StatusEffect> effect) {
         if (effect != null) {
-            effect.getKey().ifPresent(entryKey -> nbt.putString(key, entryKey.getValue().toString()));
+            effect.getKey().ifPresent(entryKey -> view.putString(key, entryKey.getValue().toString()));
         }
     }
 
     @Nullable
-    private static RegistryEntry<StatusEffect> readStatusEffect(NbtCompound nbt, String key) {
-        return nbt.get(key, Registries.STATUS_EFFECT.getEntryCodec()).filter(EFFECTS::contains).orElse(null);
+    private static RegistryEntry<StatusEffect> readStatusEffect(ReadView view, String key) {
+        return view.read(key, Registries.STATUS_EFFECT.getEntryCodec()).filter(EFFECTS::contains).orElse(null);
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.primary = BeaconBlockEntity.readStatusEffect(nbt, PRIMARY_EFFECT_NBT_KEY);
-        this.secondary = BeaconBlockEntity.readStatusEffect(nbt, SECONDARY_EFFECT_NBT_KEY);
-        this.customName = BeaconBlockEntity.tryParseCustomName(nbt.get("CustomName"), registries);
-        this.lock = ContainerLock.fromNbt(nbt, registries);
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.primary = BeaconBlockEntity.readStatusEffect(view, PRIMARY_EFFECT_NBT_KEY);
+        this.secondary = BeaconBlockEntity.readStatusEffect(view, SECONDARY_EFFECT_NBT_KEY);
+        this.customName = BeaconBlockEntity.tryParseCustomName(view, "CustomName");
+        this.lock = ContainerLock.read(view);
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        BeaconBlockEntity.writeStatusEffect(nbt, PRIMARY_EFFECT_NBT_KEY, this.primary);
-        BeaconBlockEntity.writeStatusEffect(nbt, SECONDARY_EFFECT_NBT_KEY, this.secondary);
-        nbt.putInt("Levels", this.level);
-        nbt.putNullable("CustomName", TextCodecs.CODEC, registries.getOps(NbtOps.INSTANCE), this.customName);
-        this.lock.writeNbt(nbt, registries);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        BeaconBlockEntity.writeStatusEffect(view, PRIMARY_EFFECT_NBT_KEY, this.primary);
+        BeaconBlockEntity.writeStatusEffect(view, SECONDARY_EFFECT_NBT_KEY, this.secondary);
+        view.putInt("Levels", this.level);
+        view.putNullable("CustomName", TextCodecs.CODEC, this.customName);
+        this.lock.write(view);
     }
 
     public void setCustomName(@Nullable Text customName) {
@@ -354,9 +355,9 @@ BeamEmitter {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        nbt.remove("CustomName");
-        nbt.remove("lock");
+    public void removeFromCopiedStackData(WriteView view) {
+        view.remove("CustomName");
+        view.remove("lock");
     }
 
     @Override

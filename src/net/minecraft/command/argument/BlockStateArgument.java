@@ -3,6 +3,7 @@
  */
 package net.minecraft.command.argument;
 
+import com.mojang.logging.LogUtils;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.block.Block;
@@ -11,13 +12,19 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.pattern.CachedBlockPosition;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
+import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Property;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.math.BlockPos;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public class BlockStateArgument
 implements Predicate<CachedBlockPosition> {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private final BlockState state;
     private final Set<Property<?>> properties;
     @Nullable
@@ -71,13 +78,21 @@ implements Predicate<CachedBlockPosition> {
             bl = true;
         }
         if (this.data != null && (lv2 = world.getBlockEntity(pos)) != null) {
-            NbtCompound lv3 = lv2.createNbt(world.getRegistryManager());
-            lv2.read(this.data, world.getRegistryManager());
-            NbtCompound lv4 = lv2.createNbt(world.getRegistryManager());
-            if (!lv4.equals(lv3)) {
-                bl = true;
-                lv2.markDirty();
-                world.getChunkManager().markForUpdate(pos);
+            try (ErrorReporter.Logging lv3 = new ErrorReporter.Logging(LOGGER);){
+                DynamicRegistryManager lv4 = world.getRegistryManager();
+                ErrorReporter lv5 = lv3.makeChild(lv2.getReporterContext());
+                NbtWriteView lv6 = NbtWriteView.create(lv5.makeChild(() -> "(before)"), lv4);
+                lv2.writeDataWithoutId(lv6);
+                NbtCompound lv7 = lv6.getNbt();
+                lv2.read(NbtReadView.create(lv3, lv4, this.data));
+                NbtWriteView lv8 = NbtWriteView.create(lv5.makeChild(() -> "(after)"), lv4);
+                lv2.writeDataWithoutId(lv8);
+                NbtCompound lv9 = lv8.getNbt();
+                if (!lv9.equals(lv7)) {
+                    bl = true;
+                    lv2.markDirty();
+                    world.getChunkManager().markForUpdate(pos);
+                }
             }
         }
         return bl;

@@ -13,6 +13,7 @@ import com.mojang.logging.LogUtils;
 import java.nio.ByteBuffer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
@@ -23,62 +24,79 @@ implements AutoCloseable {
     private static final MemoryPool MEMORY_POOL = TracyClient.createMemoryPool("ByteBufferBuilder");
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final MemoryUtil.MemoryAllocator ALLOCATOR = MemoryUtil.getAllocator(false);
+    private static final long field_61052 = 0xFFFFFFFFL;
     private static final int MIN_GROWTH = 0x200000;
     private static final int CLOSED = -1;
     long pointer;
-    private int size;
-    private int offset;
-    private int lastOffset;
+    private long size;
+    private final long field_61053;
+    private long offset;
+    private long lastOffset;
     private int refCount;
     private int clearCount;
 
-    public BufferAllocator(int size) {
-        this.size = size;
-        this.pointer = ALLOCATOR.malloc(size);
-        MEMORY_POOL.malloc(this.pointer, size);
+    public BufferAllocator(int i, long l) {
+        this.size = i;
+        this.field_61053 = l;
+        this.pointer = ALLOCATOR.malloc(i);
+        MEMORY_POOL.malloc(this.pointer, i);
         if (this.pointer == 0L) {
-            throw new OutOfMemoryError("Failed to allocate " + size + " bytes");
+            throw new OutOfMemoryError("Failed to allocate " + i + " bytes");
         }
+    }
+
+    public BufferAllocator(int size) {
+        this(size, 0xFFFFFFFFL);
+    }
+
+    public static BufferAllocator method_72201(int i) {
+        return new BufferAllocator(i, i);
     }
 
     public long allocate(int size) {
-        int j = this.offset;
-        int k = j + size;
-        this.growIfNecessary(k);
-        this.offset = k;
-        return this.pointer + (long)j;
+        long l = this.offset;
+        long m = Math.addExact(l, (long)size);
+        this.growIfNecessary(m);
+        this.offset = m;
+        return Math.addExact(this.pointer, l);
     }
 
-    private void growIfNecessary(int targetSize) {
-        if (targetSize > this.size) {
-            int j = Math.min(this.size, 0x200000);
-            int k = Math.max(this.size + j, targetSize);
-            this.grow(k);
+    private void growIfNecessary(long l) {
+        if (l > this.size) {
+            if (l > this.field_61053) {
+                throw new IllegalArgumentException("Maximum capacity of ByteBufferBuilder (" + this.field_61053 + ") exceeded, required " + l);
+            }
+            long m = Math.min(this.size, 0x200000L);
+            long n = MathHelper.clamp(this.size + m, l, this.field_61053);
+            this.grow(n);
         }
     }
 
-    private void grow(int targetSize) {
+    private void grow(long l) {
         MEMORY_POOL.free(this.pointer);
-        this.pointer = ALLOCATOR.realloc(this.pointer, targetSize);
-        MEMORY_POOL.malloc(this.pointer, targetSize);
-        LOGGER.debug("Needed to grow BufferBuilder buffer: Old size {} bytes, new size {} bytes.", (Object)this.size, (Object)targetSize);
+        this.pointer = ALLOCATOR.realloc(this.pointer, l);
+        MEMORY_POOL.malloc(this.pointer, (int)Math.min(l, Integer.MAX_VALUE));
+        LOGGER.debug("Needed to grow BufferBuilder buffer: Old size {} bytes, new size {} bytes.", (Object)this.size, (Object)l);
         if (this.pointer == 0L) {
-            throw new OutOfMemoryError("Failed to resize buffer from " + this.size + " bytes to " + targetSize + " bytes");
+            throw new OutOfMemoryError("Failed to resize buffer from " + this.size + " bytes to " + l + " bytes");
         }
-        this.size = targetSize;
+        this.size = l;
     }
 
     @Nullable
     public CloseableBuffer getAllocated() {
         this.ensureNotFreed();
-        int i = this.lastOffset;
-        int j = this.offset - i;
-        if (j == 0) {
+        long l = this.lastOffset;
+        long m = this.offset - l;
+        if (m == 0L) {
             return null;
+        }
+        if (m > Integer.MAX_VALUE) {
+            throw new IllegalStateException("Cannot build buffer larger than 2147483647 bytes (was " + m + ")");
         }
         this.lastOffset = this.offset;
         ++this.refCount;
-        return new CloseableBuffer(i, j, this.clearCount);
+        return new CloseableBuffer(l, (int)m, this.clearCount);
     }
 
     public void clear() {
@@ -107,12 +125,12 @@ implements AutoCloseable {
     }
 
     private void forceClear() {
-        int i = this.offset - this.lastOffset;
-        if (i > 0) {
-            MemoryUtil.memCopy(this.pointer + (long)this.lastOffset, this.pointer, i);
+        long l = this.offset - this.lastOffset;
+        if (l > 0L) {
+            MemoryUtil.memCopy(this.pointer + this.lastOffset, this.pointer, l);
         }
-        this.offset = i;
-        this.lastOffset = 0;
+        this.offset = l;
+        this.lastOffset = 0L;
         ++this.clearCount;
     }
 
@@ -135,22 +153,22 @@ implements AutoCloseable {
     @Environment(value=EnvType.CLIENT)
     public class CloseableBuffer
     implements AutoCloseable {
-        private final int offset;
+        private final long offset;
         private final int size;
         private final int clearCount;
         private boolean closed;
 
-        CloseableBuffer(int offset, int size, int clearCount) {
-            this.offset = offset;
-            this.size = size;
-            this.clearCount = clearCount;
+        CloseableBuffer(long l, int i, int j) {
+            this.offset = l;
+            this.size = i;
+            this.clearCount = j;
         }
 
         public ByteBuffer getBuffer() {
             if (!BufferAllocator.this.clearCountEquals(this.clearCount)) {
                 throw new IllegalStateException("Buffer is no longer valid");
             }
-            return MemoryUtil.memByteBuffer(BufferAllocator.this.pointer + (long)this.offset, this.size);
+            return MemoryUtil.memByteBuffer(BufferAllocator.this.pointer + this.offset, this.size);
         }
 
         @Override

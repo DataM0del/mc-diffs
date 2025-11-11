@@ -8,7 +8,6 @@
 package net.minecraft.client.item;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.JsonOps;
 import java.io.BufferedReader;
@@ -28,6 +27,7 @@ import net.minecraft.registry.RegistryOps;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -49,7 +49,7 @@ public class ItemAssetsLoader {
                     try {
                         ContextSwappableRegistryLookup lv2 = new ContextSwappableRegistryLookup(lv);
                         RegistryOps<JsonElement> dynamicOps = lv2.createRegistryOps(JsonOps.INSTANCE);
-                        ItemAsset lv3 = ItemAsset.CODEC.parse(dynamicOps, JsonParser.parseReader(reader)).ifError(error -> LOGGER.error("Couldn't parse item model '{}' from pack '{}': {}", lv, itemResource.getPackId(), error.message())).result().map(itemAsset -> {
+                        ItemAsset lv3 = ItemAsset.CODEC.parse(dynamicOps, StrictJsonParser.parse(reader)).ifError(error -> LOGGER.error("Couldn't parse item model '{}' from pack '{}': {}", lv, itemResource.getPackId(), error.message())).result().map(itemAsset -> {
                             if (lv2.hasEntries()) {
                                 return itemAsset.withContextSwapper(lv2.createContextSwapper());
                             }

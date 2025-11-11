@@ -8,12 +8,11 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonIOException;
 import com.google.gson.JsonParseException;
-import com.google.gson.internal.Streams;
-import com.google.gson.stream.JsonReader;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -45,6 +44,7 @@ import net.minecraft.server.PlayerManager;
 import net.minecraft.server.ServerAdvancementLoader;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.path.PathUtil;
 import net.minecraft.world.GameRules;
 import org.jetbrains.annotations.Nullable;
@@ -115,9 +115,8 @@ public class PlayerAdvancementTracker {
 
     private void load(ServerAdvancementLoader advancementLoader) {
         if (Files.isRegularFile(this.filePath, new LinkOption[0])) {
-            try (JsonReader jsonReader = new JsonReader(Files.newBufferedReader(this.filePath, StandardCharsets.UTF_8));){
-                jsonReader.setLenient(false);
-                JsonElement jsonElement = Streams.parse(jsonReader);
+            try (BufferedReader reader = Files.newBufferedReader(this.filePath, StandardCharsets.UTF_8);){
+                JsonElement jsonElement = StrictJsonParser.parse(reader);
                 ProgressMap lv = (ProgressMap)this.progressMapCodec.parse(JsonOps.INSTANCE, jsonElement).getOrThrow(JsonParseException::new);
                 this.loadProgressMap(advancementLoader, lv);
             } catch (JsonIOException | IOException exception) {
@@ -176,7 +175,7 @@ public class PlayerAdvancementTracker {
             if (!bl2 && lv.isDone()) {
                 advancement.value().rewards().apply(this.owner);
                 advancement.value().display().ifPresent(display -> {
-                    if (display.shouldAnnounceToChat() && this.owner.getServerWorld().getGameRules().getBoolean(GameRules.ANNOUNCE_ADVANCEMENTS)) {
+                    if (display.shouldAnnounceToChat() && this.owner.getWorld().getGameRules().getBoolean(GameRules.ANNOUNCE_ADVANCEMENTS)) {
                         this.playerManager.broadcast(display.getFrame().getChatAnnouncementText(advancement, this.owner), false);
                     }
                 });

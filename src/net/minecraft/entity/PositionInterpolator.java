@@ -85,7 +85,7 @@ public class PositionInterpolator {
         double d = 1.0 / (double)this.data.step;
         if (this.lastPos != null) {
             Vec3d lv = this.entity.getPos().subtract(this.lastPos);
-            if (this.entity.getWorld().isSpaceEmpty(this.entity, this.entity.calculateBoundingBox().offset(this.data.pos.add(lv)))) {
+            if (this.entity.getWorld().isSpaceEmpty(this.entity, this.entity.calculateDefaultBoundingBox(this.data.pos.add(lv)))) {
                 this.data.addPos(lv);
             }
         }

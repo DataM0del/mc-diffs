@@ -35,13 +35,14 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
@@ -259,19 +260,19 @@ Hoglin {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("IsImmuneToZombification", this.isImmuneToZombification());
-        nbt.putInt("TimeInOverworld", this.timeInOverworld);
-        nbt.putBoolean("CannotBeHunted", this.cannotBeHunted);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("IsImmuneToZombification", this.isImmuneToZombification());
+        view.putInt("TimeInOverworld", this.timeInOverworld);
+        view.putBoolean("CannotBeHunted", this.cannotBeHunted);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setImmuneToZombification(nbt.getBoolean("IsImmuneToZombification", false));
-        this.timeInOverworld = nbt.getInt("TimeInOverworld", 0);
-        this.setCannotBeHunted(nbt.getBoolean("CannotBeHunted", false));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setImmuneToZombification(view.getBoolean("IsImmuneToZombification", false));
+        this.timeInOverworld = view.getInt("TimeInOverworld", 0);
+        this.setCannotBeHunted(view.getBoolean("CannotBeHunted", false));
     }
 
     public void setImmuneToZombification(boolean immuneToZombification) {

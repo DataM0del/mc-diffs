@@ -235,7 +235,7 @@ implements AutoCloseable {
         });
     }
 
-    private void loadChunks() {
+    public void loadChunks() {
         ChunkDataList<T> lv;
         while ((lv = this.loadingQueue.poll()) != null) {
             lv.stream().forEach(entity -> this.addEntity(entity, true));

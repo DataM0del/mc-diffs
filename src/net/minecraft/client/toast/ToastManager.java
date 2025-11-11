@@ -18,7 +18,10 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.toast.NowPlayingToast;
 import net.minecraft.client.toast.Toast;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Util;
@@ -35,9 +38,14 @@ public class ToastManager {
     private final BitSet occupiedSpaces = new BitSet(5);
     private final Deque<Toast> toastQueue = Queues.newArrayDeque();
     private final Set<SoundEvent> queuedToastSounds = new HashSet<SoundEvent>();
+    @Nullable
+    private Entry<NowPlayingToast> nowPlayingToast;
 
-    public ToastManager(MinecraftClient client) {
+    public ToastManager(MinecraftClient client, GameOptions gameOptions) {
         this.client = client;
+        if (gameOptions.getShowNowPlayingToast().getValue().booleanValue()) {
+            this.showNowPlayingToast();
+        }
     }
 
     public void update() {
@@ -72,6 +80,9 @@ public class ToastManager {
             });
         }
         this.queuedToastSounds.clear();
+        if (this.nowPlayingToast != null) {
+            this.nowPlayingToast.update();
+        }
     }
 
     public void draw(DrawContext context) {
@@ -79,8 +90,14 @@ public class ToastManager {
             return;
         }
         int i = context.getScaledWindowWidth();
+        if (!this.visibleEntries.isEmpty()) {
+            context.createNewRootLayer();
+        }
         for (Entry<?> lv : this.visibleEntries) {
             lv.draw(context, i);
+        }
+        if (this.client.options.getShowNowPlayingToast().getValue().booleanValue() && this.nowPlayingToast != null && (this.client.currentScreen == null || !(this.client.currentScreen instanceof GameMenuScreen))) {
+            this.nowPlayingToast.draw(context, i);
         }
     }
 
@@ -126,6 +143,27 @@ public class ToastManager {
         this.toastQueue.add(toast);
     }
 
+    public void onMusicTrackStart() {
+        if (this.nowPlayingToast != null) {
+            this.nowPlayingToast.init();
+            this.nowPlayingToast.getInstance().show(this.client.options);
+        }
+    }
+
+    public void onMusicTrackStop() {
+        if (this.nowPlayingToast != null) {
+            this.nowPlayingToast.getInstance().setVisibility(Toast.Visibility.HIDE);
+        }
+    }
+
+    public void showNowPlayingToast() {
+        this.nowPlayingToast = new Entry(this, (Toast)new NowPlayingToast(), 0, 0);
+    }
+
+    public void hideNowPlayingToast() {
+        this.nowPlayingToast = null;
+    }
+
     public MinecraftClient getClient() {
         return this.client;
     }
@@ -140,12 +178,12 @@ public class ToastManager {
         private final T instance;
         final int topIndex;
         final int requiredSpaceCount;
-        private long startTime = -1L;
-        private long fullyVisibleTime = -1L;
-        Toast.Visibility visibility = Toast.Visibility.HIDE;
+        private long startTime;
+        private long fullyVisibleTime;
+        Toast.Visibility visibility;
         private long showTime;
         private float visibleWidthPortion;
-        private boolean finishedRendering;
+        protected boolean finishedRendering;
         final /* synthetic */ ToastManager field_2245;
 
         /*
@@ -156,10 +194,20 @@ public class ToastManager {
             this.instance = instance;
             this.topIndex = topIndex;
             this.requiredSpaceCount = requiredSpaceCount;
+            this.init();
         }
 
         public T getInstance() {
             return this.instance;
+        }
+
+        public void init() {
+            this.startTime = -1L;
+            this.fullyVisibleTime = -1L;
+            this.visibility = Toast.Visibility.HIDE;
+            this.showTime = 0L;
+            this.visibleWidthPortion = 0.0f;
+            this.finishedRendering = false;
         }
 
         public boolean isFinishedRendering() {
@@ -189,14 +237,21 @@ public class ToastManager {
                 this.startTime = l - (long)((int)((1.0f - this.visibleWidthPortion) * 600.0f));
                 this.visibility = lv;
             }
-            this.finishedRendering = this.visibility == Toast.Visibility.HIDE && l - this.startTime > 600L;
+            boolean bl = this.finishedRendering;
+            boolean bl2 = this.finishedRendering = this.visibility == Toast.Visibility.HIDE && l - this.startTime > 600L;
+            if (this.finishedRendering && !bl) {
+                this.instance.onFinishedRendering();
+            }
         }
 
         public void draw(DrawContext context, int scaledWindowWidth) {
-            context.getMatrices().push();
-            context.getMatrices().translate((float)scaledWindowWidth - (float)this.instance.getWidth() * this.visibleWidthPortion, this.topIndex * 32, 800.0f);
+            if (this.finishedRendering) {
+                return;
+            }
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(this.instance.getXPos(scaledWindowWidth, this.visibleWidthPortion), this.instance.getYPos(this.topIndex));
             this.instance.draw(context, this.field_2245.client.textRenderer, this.showTime);
-            context.getMatrices().pop();
+            context.getMatrices().popMatrix();
         }
     }
 }

@@ -10,11 +10,11 @@ package net.minecraft.client.gui.screen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.MultilineText;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Urls;
@@ -54,7 +54,7 @@ extends Screen {
         super.renderBackground(context, mouseX, mouseY, deltaTicks);
         int k = (this.width - 248) / 2;
         int l = (this.height - 166) / 2;
-        context.drawTexture(RenderLayer::getGuiTextured, DEMO_BG, k, l, 0.0f, 0.0f, 248, 166, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, DEMO_BG, k, l, 0.0f, 0.0f, 248, 166, 256, 256);
     }
 
     @Override
@@ -62,9 +62,9 @@ extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         int k = (this.width - 248) / 2 + 10;
         int l = (this.height - 166) / 2 + 8;
-        context.drawText(this.textRenderer, this.title, k, l, 0x1F1F1F, false);
-        l = this.movementText.draw(context, k, l + 12, 12, 0x4F4F4F);
-        this.fullWrappedText.draw(context, k, l + 20, this.textRenderer.fontHeight, 0x1F1F1F);
+        context.drawText(this.textRenderer, this.title, k, l, -14737633, false);
+        l = this.movementText.draw(context, k, l + 12, 12, -11579569);
+        this.fullWrappedText.draw(context, k, l + 20, this.textRenderer.fontHeight, -14737633);
     }
 }
 

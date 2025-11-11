@@ -9,12 +9,10 @@ package net.minecraft.client.gui.screen.ingame;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.render.MapRenderState;
-import net.minecraft.client.render.MapRenderer;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.MapIdComponent;
 import net.minecraft.entity.player.PlayerInventory;
@@ -55,7 +53,7 @@ extends HandledScreen<CartographyTableScreenHandler> {
         MapState lv4;
         int k = this.x;
         int l = this.y;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         ItemStack lv = ((CartographyTableScreenHandler)this.handler).getSlot(1).getStack();
         boolean bl = lv.isOf(Items.MAP);
         boolean bl2 = lv.isOf(Items.PAPER);
@@ -69,12 +67,12 @@ extends HandledScreen<CartographyTableScreenHandler> {
                 if (lv4.locked) {
                     bl4 = true;
                     if (bl2 || bl3) {
-                        context.drawGuiTexture(RenderLayer::getGuiTextured, ERROR_TEXTURE, k + 35, l + 31, 28, 21);
+                        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ERROR_TEXTURE, k + 35, l + 31, 28, 21);
                     }
                 }
                 if (bl2 && lv4.scale >= 4) {
                     bl4 = true;
-                    context.drawGuiTexture(RenderLayer::getGuiTextured, ERROR_TEXTURE, k + 35, l + 31, 28, 21);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, ERROR_TEXTURE, k + 35, l + 31, 28, 21);
                 }
             }
         } else {
@@ -87,38 +85,32 @@ extends HandledScreen<CartographyTableScreenHandler> {
         int i = this.x;
         int j = this.y;
         if (expandMode && !cannotExpand) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, SCALED_MAP_TEXTURE, i + 67, j + 13, 66, 66);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SCALED_MAP_TEXTURE, i + 67, j + 13, 66, 66);
             this.drawMap(context, mapId, mapState, i + 85, j + 31, 0.226f);
         } else if (cloneMode) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, DUPLICATED_MAP_TEXTURE, i + 67 + 16, j + 13, 50, 66);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, DUPLICATED_MAP_TEXTURE, i + 67 + 16, j + 13, 50, 66);
             this.drawMap(context, mapId, mapState, i + 86, j + 16, 0.34f);
-            context.getMatrices().push();
-            context.getMatrices().translate(0.0f, 0.0f, 1.0f);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, DUPLICATED_MAP_TEXTURE, i + 67, j + 13 + 16, 50, 66);
+            context.createNewRootLayer();
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, DUPLICATED_MAP_TEXTURE, i + 67, j + 13 + 16, 50, 66);
             this.drawMap(context, mapId, mapState, i + 70, j + 32, 0.34f);
-            context.getMatrices().pop();
         } else if (lockMode) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, MAP_TEXTURE, i + 67, j + 13, 66, 66);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MAP_TEXTURE, i + 67, j + 13, 66, 66);
             this.drawMap(context, mapId, mapState, i + 71, j + 17, 0.45f);
-            context.getMatrices().push();
-            context.getMatrices().translate(0.0f, 0.0f, 1.0f);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, LOCKED_TEXTURE, i + 118, j + 60, 10, 14);
-            context.getMatrices().pop();
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, LOCKED_TEXTURE, i + 118, j + 60, 10, 14);
         } else {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, MAP_TEXTURE, i + 67, j + 13, 66, 66);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MAP_TEXTURE, i + 67, j + 13, 66, 66);
             this.drawMap(context, mapId, mapState, i + 71, j + 17, 0.45f);
         }
     }
 
     private void drawMap(DrawContext context, @Nullable MapIdComponent mapId, @Nullable MapState mapState, int x, int y, float scale) {
         if (mapId != null && mapState != null) {
-            context.getMatrices().push();
-            context.getMatrices().translate(x, y, 1.0f);
-            context.getMatrices().scale(scale, scale, 1.0f);
-            MapRenderer lv = this.client.getMapRenderer();
-            lv.update(mapId, mapState, this.mapRenderState);
-            context.draw(vertexConsumers -> lv.draw(this.mapRenderState, context.getMatrices(), (VertexConsumerProvider)vertexConsumers, true, 0xF000F0));
-            context.getMatrices().pop();
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(x, y);
+            context.getMatrices().scale(scale, scale);
+            this.client.getMapRenderer().update(mapId, mapState, this.mapRenderState);
+            context.drawMap(this.mapRenderState);
+            context.getMatrices().popMatrix();
         }
     }
 }

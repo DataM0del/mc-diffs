@@ -20,7 +20,11 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtSizeTracker;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
+import net.minecraft.storage.ReadView;
 import net.minecraft.util.DateTimeFormatters;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Util;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.world.level.storage.LevelStorage;
@@ -39,11 +43,13 @@ public class PlayerSaveHandler {
     }
 
     public void savePlayerData(PlayerEntity player) {
-        try {
-            NbtCompound lv = player.writeNbt(new NbtCompound());
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(player.getErrorReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, player.getRegistryManager());
+            player.writeData(lv2);
             Path path = this.playerDataDir.toPath();
             Path path2 = Files.createTempFile(path, player.getUuidAsString() + "-", ".dat", new FileAttribute[0]);
-            NbtIo.writeCompressed(lv, path2);
+            NbtCompound lv3 = lv2.getNbt();
+            NbtIo.writeCompressed(lv3, path2);
             Path path3 = path.resolve(player.getUuidAsString() + ".dat");
             Path path4 = path.resolve(player.getUuidAsString() + ".dat_old");
             Util.backupAndReplace(path3, path2, path4);
@@ -78,7 +84,7 @@ public class PlayerSaveHandler {
         return Optional.empty();
     }
 
-    public Optional<NbtCompound> loadPlayerData(PlayerEntity player) {
+    public Optional<ReadView> loadPlayerData(PlayerEntity player, ErrorReporter errorReporter) {
         Optional<NbtCompound> optional = this.loadPlayerData(player, ".dat");
         if (optional.isEmpty()) {
             this.backupCorruptedPlayerData(player, ".dat");
@@ -86,8 +92,9 @@ public class PlayerSaveHandler {
         return optional.or(() -> this.loadPlayerData(player, ".dat_old")).map(nbt -> {
             int i = NbtHelper.getDataVersion(nbt, -1);
             nbt = DataFixTypes.PLAYER.update(this.dataFixer, (NbtCompound)nbt, i);
-            player.readNbt((NbtCompound)nbt);
-            return nbt;
+            ReadView lv = NbtReadView.create(errorReporter, player.getRegistryManager(), nbt);
+            player.readData(lv);
+            return lv;
         });
     }
 }

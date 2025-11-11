@@ -14,6 +14,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.advancement.AdvancementProgress;
 import net.minecraft.advancement.PlacedAdvancement;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.advancement.AdvancementTab;
@@ -23,7 +24,6 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.network.ClientAdvancementManager;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.network.packet.c2s.play.AdvancementTabC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
@@ -140,7 +140,9 @@ implements ClientAdvancementManager.Listener {
         super.render(context, mouseX, mouseY, deltaTicks);
         int k = (this.width - 252) / 2;
         int l = (this.height - 140) / 2;
-        this.drawAdvancementTree(context, mouseX, mouseY, k, l);
+        context.createNewRootLayer();
+        this.drawAdvancementTree(context, k, l);
+        context.createNewRootLayer();
         this.drawWindow(context, k, l);
         this.drawWidgetTooltip(context, mouseX, mouseY, k, l);
     }
@@ -168,20 +170,20 @@ implements ClientAdvancementManager.Listener {
         return false;
     }
 
-    private void drawAdvancementTree(DrawContext context, int mouseX, int mouseY, int x, int y) {
+    private void drawAdvancementTree(DrawContext context, int x, int y) {
         AdvancementTab lv = this.selectedTab;
         if (lv == null) {
             context.fill(x + 9, y + 18, x + 9 + 234, y + 18 + 113, Colors.BLACK);
-            int m = x + 9 + 117;
-            context.drawCenteredTextWithShadow(this.textRenderer, EMPTY_TEXT, m, y + 18 + 56 - this.textRenderer.fontHeight / 2, Colors.WHITE);
-            context.drawCenteredTextWithShadow(this.textRenderer, SAD_LABEL_TEXT, m, y + 18 + 113 - this.textRenderer.fontHeight, Colors.WHITE);
+            int k = x + 9 + 117;
+            context.drawCenteredTextWithShadow(this.textRenderer, EMPTY_TEXT, k, y + 18 + 56 - this.textRenderer.fontHeight / 2, Colors.WHITE);
+            context.drawCenteredTextWithShadow(this.textRenderer, SAD_LABEL_TEXT, k, y + 18 + 113 - this.textRenderer.fontHeight, Colors.WHITE);
             return;
         }
         lv.render(context, x + 9, y + 18);
     }
 
     public void drawWindow(DrawContext context, int x, int y) {
-        context.drawTexture(RenderLayer::getGuiTextured, WINDOW_TEXTURE, x, y, 0.0f, 0.0f, 252, 140, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, WINDOW_TEXTURE, x, y, 0.0f, 0.0f, 252, 140, 256, 256);
         if (this.tabs.size() > 1) {
             for (AdvancementTab lv : this.tabs.values()) {
                 lv.drawBackground(context, x, y, lv == this.selectedTab);
@@ -190,15 +192,16 @@ implements ClientAdvancementManager.Listener {
                 lv.drawIcon(context, x, y);
             }
         }
-        context.drawText(this.textRenderer, this.selectedTab != null ? this.selectedTab.getTitle() : ADVANCEMENTS_TEXT, x + 8, y + 6, 0x404040, false);
+        context.drawText(this.textRenderer, this.selectedTab != null ? this.selectedTab.getTitle() : ADVANCEMENTS_TEXT, x + 8, y + 6, Colors.DARK_GRAY, false);
     }
 
     private void drawWidgetTooltip(DrawContext context, int mouseX, int mouseY, int x, int y) {
         if (this.selectedTab != null) {
-            context.getMatrices().push();
-            context.getMatrices().translate(x + 9, y + 18, 400.0f);
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate(x + 9, y + 18);
+            context.createNewRootLayer();
             this.selectedTab.drawWidgetTooltip(context, mouseX - x - 9, mouseY - y - 18, x, y);
-            context.getMatrices().pop();
+            context.getMatrices().popMatrix();
         }
         if (this.tabs.size() > 1) {
             for (AdvancementTab lv : this.tabs.values()) {

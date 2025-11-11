@@ -47,7 +47,7 @@ implements AutoCloseable {
 
     public NbtCompound updateChunkNbt(RegistryKey<World> worldKey, Supplier<PersistentStateManager> persistentStateManagerFactory, NbtCompound nbt, Optional<RegistryKey<MapCodec<? extends ChunkGenerator>>> generatorCodecKey) {
         int i = VersionedChunkStorage.getDataVersion(nbt);
-        if (i == SharedConstants.getGameVersion().getSaveVersion().getId()) {
+        if (i == SharedConstants.getGameVersion().dataVersion().id()) {
             return nbt;
         }
         try {

@@ -7,6 +7,7 @@ import com.mojang.datafixers.DSL;
 
 public class TypeReferences {
     public static final DSL.TypeReference LEVEL = TypeReferences.create("level");
+    public static final DSL.TypeReference LIGHTWEIGHT_LEVEL = TypeReferences.create("lightweight_level");
     public static final DSL.TypeReference PLAYER = TypeReferences.create("player");
     public static final DSL.TypeReference CHUNK = TypeReferences.create("chunk");
     public static final DSL.TypeReference HOTBAR = TypeReferences.create("hotbar");

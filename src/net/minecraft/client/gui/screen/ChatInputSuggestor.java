@@ -39,6 +39,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.network.ClientCommandSource;
 import net.minecraft.client.util.math.Rect2i;
 import net.minecraft.command.CommandSource;
 import net.minecraft.screen.ScreenTexts;
@@ -73,7 +74,7 @@ public class ChatInputSuggestor {
     private int x;
     private int width;
     @Nullable
-    private ParseResults<CommandSource> parse;
+    private ParseResults<ClientCommandSource> parse;
     @Nullable
     private CompletableFuture<Suggestions> pendingSuggestions;
     @Nullable
@@ -199,9 +200,9 @@ public class ChatInputSuggestor {
         int i = this.textField.getCursor();
         if (bl22) {
             int j;
-            CommandDispatcher<CommandSource> commandDispatcher = this.client.player.networkHandler.getCommandDispatcher();
+            CommandDispatcher<ClientCommandSource> commandDispatcher = this.client.player.networkHandler.getCommandDispatcher();
             if (this.parse == null) {
-                this.parse = commandDispatcher.parse(stringReader, (CommandSource)this.client.player.networkHandler.getCommandSource());
+                this.parse = commandDispatcher.parse(stringReader, this.client.player.networkHandler.getCommandSource());
             }
             int n = j = this.suggestingWhenEmpty ? stringReader.getCursor() : 1;
             if (!(i < j || this.window != null && this.completingSuggestions)) {
@@ -247,7 +248,7 @@ public class ChatInputSuggestor {
         if (this.textField.getCursor() == this.textField.getText().length()) {
             if (this.pendingSuggestions.join().isEmpty() && !this.parse.getExceptions().isEmpty()) {
                 int i = 0;
-                for (Map.Entry<CommandNode<CommandSource>, CommandSyntaxException> entry : this.parse.getExceptions().entrySet()) {
+                for (Map.Entry<CommandNode<ClientCommandSource>, CommandSyntaxException> entry : this.parse.getExceptions().entrySet()) {
                     CommandSyntaxException commandSyntaxException = entry.getValue();
                     if (commandSyntaxException.getType() == CommandSyntaxException.BUILT_IN_EXCEPTIONS.literalIncorrect()) {
                         ++i;
@@ -274,13 +275,13 @@ public class ChatInputSuggestor {
     }
 
     private boolean showUsages(Formatting formatting) {
-        CommandContextBuilder<CommandSource> commandContextBuilder = this.parse.getContext();
-        SuggestionContext<CommandSource> suggestionContext = commandContextBuilder.findSuggestionContext(this.textField.getCursor());
-        Map<CommandNode<CommandSource>, String> map = this.client.player.networkHandler.getCommandDispatcher().getSmartUsage(suggestionContext.parent, this.client.player.networkHandler.getCommandSource());
+        CommandContextBuilder<ClientCommandSource> commandContextBuilder = this.parse.getContext();
+        SuggestionContext<ClientCommandSource> suggestionContext = commandContextBuilder.findSuggestionContext(this.textField.getCursor());
+        Map<CommandNode<ClientCommandSource>, String> map = this.client.player.networkHandler.getCommandDispatcher().getSmartUsage(suggestionContext.parent, this.client.player.networkHandler.getCommandSource());
         ArrayList<OrderedText> list = Lists.newArrayList();
         int i = 0;
         Style lv = Style.EMPTY.withColor(formatting);
-        for (Map.Entry<CommandNode<CommandSource>, String> entry : map.entrySet()) {
+        for (Map.Entry<CommandNode<ClientCommandSource>, String> entry : map.entrySet()) {
             if (entry.getKey() instanceof LiteralCommandNode) continue;
             list.add(OrderedText.styledForwardsVisitedString(entry.getValue(), lv));
             i = Math.max(i, this.textRenderer.getWidth(entry.getValue()));
@@ -309,13 +310,13 @@ public class ChatInputSuggestor {
         return null;
     }
 
-    private static OrderedText highlight(ParseResults<CommandSource> parse, String original, int firstCharacterIndex) {
+    private static OrderedText highlight(ParseResults<ClientCommandSource> parse, String original, int firstCharacterIndex) {
         int n;
         ArrayList<OrderedText> list = Lists.newArrayList();
         int j = 0;
         int k = -1;
-        CommandContextBuilder<CommandSource> commandContextBuilder = parse.getContext().getLastChild();
-        for (ParsedArgument<CommandSource, ?> parsedArgument : commandContextBuilder.getArguments().values()) {
+        CommandContextBuilder<ClientCommandSource> commandContextBuilder = parse.getContext().getLastChild();
+        for (ParsedArgument<ClientCommandSource, ?> parsedArgument : commandContextBuilder.getArguments().values()) {
             int l;
             if (++k >= HIGHLIGHT_STYLES.size()) {
                 k = 0;
@@ -505,7 +506,7 @@ public class ChatInputSuggestor {
             Suggestion suggestion = this.suggestions.get(this.selection);
             ChatInputSuggestor.this.textField.setSuggestion(ChatInputSuggestor.getSuggestionSuffix(ChatInputSuggestor.this.textField.getText(), suggestion.apply(this.typedText)));
             if (this.lastNarrationIndex != this.selection) {
-                ChatInputSuggestor.this.client.getNarratorManager().narrate(this.getNarration());
+                ChatInputSuggestor.this.client.getNarratorManager().narrateSystemImmediately(this.getNarration());
             }
         }
 

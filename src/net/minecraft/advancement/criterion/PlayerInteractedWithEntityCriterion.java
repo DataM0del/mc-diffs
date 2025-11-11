@@ -39,6 +39,14 @@ extends AbstractCriterion<Conditions> {
             return Criteria.PLAYER_INTERACTED_WITH_ENTITY.create(new Conditions(playerPredicate, Optional.of(item.build()), entity));
         }
 
+        public static AdvancementCriterion<Conditions> createPlayerShearedEquipment(Optional<LootContextPredicate> playerPredicate, ItemPredicate.Builder item, Optional<LootContextPredicate> entity) {
+            return Criteria.PLAYER_SHEARED_EQUIPMENT.create(new Conditions(playerPredicate, Optional.of(item.build()), entity));
+        }
+
+        public static AdvancementCriterion<Conditions> createPlayerShearedEquipment(ItemPredicate.Builder item, Optional<LootContextPredicate> entity) {
+            return Criteria.PLAYER_SHEARED_EQUIPMENT.create(new Conditions(Optional.empty(), Optional.of(item.build()), entity));
+        }
+
         public static AdvancementCriterion<Conditions> create(ItemPredicate.Builder item, Optional<LootContextPredicate> entity) {
             return Conditions.create(Optional.empty(), item, entity);
         }
@@ -53,7 +61,7 @@ extends AbstractCriterion<Conditions> {
         @Override
         public void validate(LootContextPredicateValidator validator) {
             AbstractCriterion.Conditions.super.validate(validator);
-            validator.validateEntityPredicate(this.entity, ".entity");
+            validator.validateEntityPredicate(this.entity, "entity");
         }
     }
 }

@@ -8,11 +8,13 @@
 package net.minecraft.client.gl;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
@@ -33,7 +35,11 @@ public abstract class Framebuffer {
     @Nullable
     protected GpuTexture colorAttachment;
     @Nullable
+    protected GpuTextureView colorAttachmentView;
+    @Nullable
     protected GpuTexture depthAttachment;
+    @Nullable
+    protected GpuTextureView depthAttachmentView;
     public FilterMode filterMode;
 
     public Framebuffer(@Nullable String name, boolean useDepthAttachment) {
@@ -53,9 +59,17 @@ public abstract class Framebuffer {
             this.depthAttachment.close();
             this.depthAttachment = null;
         }
+        if (this.depthAttachmentView != null) {
+            this.depthAttachmentView.close();
+            this.depthAttachmentView = null;
+        }
         if (this.colorAttachment != null) {
             this.colorAttachment.close();
             this.colorAttachment = null;
+        }
+        if (this.colorAttachmentView != null) {
+            this.colorAttachmentView.close();
+            this.colorAttachmentView = null;
         }
     }
 
@@ -72,7 +86,8 @@ public abstract class Framebuffer {
 
     public void initFbo(int width, int height) {
         RenderSystem.assertOnRenderThread();
-        int k = RenderSystem.getDevice().getMaxTextureSize();
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        int k = gpuDevice.getMaxTextureSize();
         if (width <= 0 || width > k || height <= 0 || height > k) {
             throw new IllegalArgumentException("Window " + width + "x" + height + " size out of bounds (max. size: " + k + ")");
         }
@@ -81,11 +96,13 @@ public abstract class Framebuffer {
         this.textureWidth = width;
         this.textureHeight = height;
         if (this.useDepthAttachment) {
-            this.depthAttachment = RenderSystem.getDevice().createTexture(() -> this.name + " / Depth", TextureFormat.DEPTH32, width, height, 1);
+            this.depthAttachment = gpuDevice.createTexture(() -> this.name + " / Depth", 15, TextureFormat.DEPTH32, width, height, 1, 1);
+            this.depthAttachmentView = gpuDevice.createTextureView(this.depthAttachment);
             this.depthAttachment.setTextureFilter(FilterMode.NEAREST, false);
             this.depthAttachment.setAddressMode(AddressMode.CLAMP_TO_EDGE);
         }
-        this.colorAttachment = RenderSystem.getDevice().createTexture(() -> this.name + " / Color", TextureFormat.RGBA8, width, height, 1);
+        this.colorAttachment = gpuDevice.createTexture(() -> this.name + " / Color", 15, TextureFormat.RGBA8, width, height, 1, 1);
+        this.colorAttachmentView = gpuDevice.createTextureView(this.colorAttachment);
         this.colorAttachment.setAddressMode(AddressMode.CLAMP_TO_EDGE);
         this.setFilter(FilterMode.NEAREST, true);
     }
@@ -108,20 +125,21 @@ public abstract class Framebuffer {
         if (this.colorAttachment == null) {
             throw new IllegalStateException("Can't blit to screen, color texture doesn't exist yet");
         }
-        RenderSystem.getDevice().createCommandEncoder().presentTexture(this.colorAttachment);
+        RenderSystem.getDevice().createCommandEncoder().presentTexture(this.colorAttachmentView);
     }
 
-    public void drawBlit(GpuTexture texture) {
+    public void drawBlit(GpuTextureView texture) {
         RenderSystem.assertOnRenderThread();
         RenderSystem.ShapeIndexBuffer lv = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
         GpuBuffer gpuBuffer = lv.getIndexBuffer(6);
         GpuBuffer gpuBuffer2 = RenderSystem.getQuadVertexBuffer();
-        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(texture, OptionalInt.empty());){
+        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Blit render target", texture, OptionalInt.empty());){
             renderPass.setPipeline(RenderPipelines.ENTITY_OUTLINE_BLIT);
+            RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setVertexBuffer(0, gpuBuffer2);
             renderPass.setIndexBuffer(gpuBuffer, lv.getIndexType());
-            renderPass.bindSampler("InSampler", this.colorAttachment);
-            renderPass.drawIndexed(0, 6);
+            renderPass.bindSampler("InSampler", this.colorAttachmentView);
+            renderPass.drawIndexed(0, 0, 6, 1);
         }
     }
 
@@ -131,8 +149,18 @@ public abstract class Framebuffer {
     }
 
     @Nullable
+    public GpuTextureView getColorAttachmentView() {
+        return this.colorAttachmentView;
+    }
+
+    @Nullable
     public GpuTexture getDepthAttachment() {
         return this.depthAttachment;
+    }
+
+    @Nullable
+    public GpuTextureView getDepthAttachmentView() {
+        return this.depthAttachmentView;
     }
 }
 

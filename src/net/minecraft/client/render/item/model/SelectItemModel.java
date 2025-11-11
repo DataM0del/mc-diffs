@@ -46,6 +46,7 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         T object = this.property.getValue(stack, world, user, seed, displayContext);
         ItemModel lv = this.selector.get(object, world);
         if (lv != null) {

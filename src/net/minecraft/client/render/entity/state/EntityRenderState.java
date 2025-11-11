@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity.state;
 
+import java.util.List;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -39,7 +40,7 @@ public class EntityRenderState {
     @Nullable
     public Vec3d nameLabelPos;
     @Nullable
-    public LeashData leashData;
+    public List<LeashData> leashDatas;
     @Nullable
     public EntityHitboxAndView hitbox;
     @Nullable
@@ -59,6 +60,7 @@ public class EntityRenderState {
         public int leashHolderBlockLight = 0;
         public int leashedEntitySkyLight = 15;
         public int leashHolderSkyLight = 15;
+        public boolean field_60161 = true;
     }
 }
 

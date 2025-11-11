@@ -36,6 +36,7 @@ import net.minecraft.network.packet.c2s.login.LoginHelloC2SPacket;
 import net.minecraft.network.state.LoginStates;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Util;
 import net.minecraft.util.logging.UncaughtExceptionLogger;
 import org.jetbrains.annotations.Nullable;
@@ -75,7 +76,7 @@ extends Screen {
         if (cookieStorage != null) {
             lv2.setStatus(Text.translatable("connect.transferring"));
         }
-        client.disconnect();
+        client.disconnectWithProgressScreen();
         client.loadBlockList();
         client.ensureAbuseReportContext(ReporterEnvironment.ofThirdPartyServer(info.address));
         client.getQuickPlayLogger().setWorld(QuickPlayLogger.WorldType.MULTIPLAYER, info.address, info.name);
@@ -198,9 +199,9 @@ extends Screen {
         long l = Util.getMeasuringTimeMs();
         if (l - this.lastNarrationTime > 2000L) {
             this.lastNarrationTime = l;
-            this.client.getNarratorManager().narrate(Text.translatable("narrator.joining"));
+            this.client.getNarratorManager().narrateSystemImmediately(Text.translatable("narrator.joining"));
         }
-        context.drawCenteredTextWithShadow(this.textRenderer, this.status, this.width / 2, this.height / 2 - 50, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.status, this.width / 2, this.height / 2 - 50, Colors.WHITE);
     }
 }
 

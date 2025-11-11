@@ -22,12 +22,11 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.AbstractParentElement;
-import net.minecraft.client.gui.CubeMapRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.RotatingCubeMapRenderer;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.navigation.GuiNavigation;
@@ -38,19 +37,18 @@ import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.ScreenNarrator;
-import net.minecraft.client.gui.tooltip.HoveredTooltipPositioner;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.tooltip.TooltipPositioner;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.NarratorMode;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.network.packet.c2s.common.CustomClickActionC2SPacket;
+import net.minecraft.server.command.CommandManager;
 import net.minecraft.sound.MusicSound;
 import net.minecraft.text.ClickEvent;
-import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -67,14 +65,13 @@ extends AbstractParentElement
 implements Drawable {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Text SCREEN_USAGE_TEXT = Text.translatable("narrator.screen.usage");
-    protected static final CubeMapRenderer PANORAMA_RENDERER = new CubeMapRenderer(Identifier.ofVanilla("textures/gui/title/background/panorama"));
-    protected static final RotatingCubeMapRenderer ROTATING_PANORAMA_RENDERER = new RotatingCubeMapRenderer(PANORAMA_RENDERER);
     public static final Identifier MENU_BACKGROUND_TEXTURE = Identifier.ofVanilla("textures/gui/menu_background.png");
     public static final Identifier HEADER_SEPARATOR_TEXTURE = Identifier.ofVanilla("textures/gui/header_separator.png");
     public static final Identifier FOOTER_SEPARATOR_TEXTURE = Identifier.ofVanilla("textures/gui/footer_separator.png");
     private static final Identifier INWORLD_MENU_BACKGROUND_TEXTURE = Identifier.ofVanilla("textures/gui/inworld_menu_background.png");
     public static final Identifier INWORLD_HEADER_SEPARATOR_TEXTURE = Identifier.ofVanilla("textures/gui/inworld_header_separator.png");
     public static final Identifier INWORLD_FOOTER_SEPARATOR_TEXTURE = Identifier.ofVanilla("textures/gui/inworld_footer_separator.png");
+    protected static final float field_60460 = 2000.0f;
     protected final Text title;
     private final List<Element> children = Lists.newArrayList();
     private final List<Selectable> selectables = Lists.newArrayList();
@@ -97,8 +94,6 @@ implements Drawable {
     protected CyclingButtonWidget<NarratorMode> narratorToggleButton;
     @Nullable
     private Selectable selected;
-    @Nullable
-    private PositionedTooltip tooltip;
     protected final Executor executor = runnable -> this.client.execute(() -> {
         if (this.client.currentScreen == this) {
             runnable.run();
@@ -118,16 +113,15 @@ implements Drawable {
     }
 
     public final void renderWithTooltip(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        context.createNewRootLayer();
+        this.renderBackground(context, mouseX, mouseY, deltaTicks);
+        context.createNewRootLayer();
         this.render(context, mouseX, mouseY, deltaTicks);
-        if (this.tooltip != null) {
-            context.drawTooltip(this.textRenderer, this.tooltip.tooltip(), this.tooltip.positioner(), mouseX, mouseY);
-            this.tooltip = null;
-        }
+        context.renderTooltip();
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderBackground(context, mouseX, mouseY, deltaTicks);
         for (Drawable lv : this.drawables) {
             lv.render(context, mouseX, mouseY, deltaTicks);
         }
@@ -265,90 +259,140 @@ implements Drawable {
     protected void insertText(String text, boolean override) {
     }
 
+    public boolean handleTextClick(Style style) {
+        ClickEvent lv = style.getClickEvent();
+        if (Screen.hasShiftDown()) {
+            if (style.getInsertion() != null) {
+                this.insertText(style.getInsertion(), false);
+            }
+        } else if (lv != null) {
+            this.handleClickEvent(this.client, lv);
+            return true;
+        }
+        return false;
+    }
+
+    protected void handleClickEvent(MinecraftClient client, ClickEvent clickEvent) {
+        Screen.handleClickEvent(clickEvent, client, this);
+    }
+
     /*
-     * WARNING - Removed back jump from a try to a catch block - possible behaviour change.
      * Enabled aggressive block sorting
      * Enabled unnecessary exception pruning
      * Enabled aggressive exception aggregation
      */
-    public boolean handleTextClick(@Nullable Style style) {
-        if (style == null) {
-            return false;
-        }
-        ClickEvent lv = style.getClickEvent();
-        if (Screen.hasShiftDown()) {
-            if (style.getInsertion() == null) return false;
-            this.insertText(style.getInsertion(), false);
-            return false;
-        }
-        if (lv == null) return false;
-        ClickEvent clickEvent = lv;
-        Objects.requireNonNull(clickEvent);
+    protected static void handleClickEvent(ClickEvent clickEvent, MinecraftClient client, @Nullable Screen screenAfterRun) {
+        ClientPlayerEntity lv = Objects.requireNonNull(client.player, "Player not available");
         ClickEvent clickEvent2 = clickEvent;
+        Objects.requireNonNull(clickEvent2);
+        ClickEvent clickEvent3 = clickEvent2;
         int n = 0;
-        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.OpenUrl.class, ClickEvent.OpenFile.class, ClickEvent.SuggestCommand.class, ClickEvent.RunCommand.class, ClickEvent.CopyToClipboard.class}, (Object)clickEvent2, n)) {
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.RunCommand.class, ClickEvent.ShowDialog.class, ClickEvent.Custom.class}, (Object)clickEvent3, n)) {
             case 0: {
-                ClickEvent.OpenUrl openUrl = (ClickEvent.OpenUrl)clickEvent2;
+                String string2;
+                ClickEvent.RunCommand runCommand = (ClickEvent.RunCommand)clickEvent3;
                 try {
-                    URI uRI;
-                    URI uRI2 = uRI = openUrl.uri();
-                    if (!this.client.options.getChatLinks().getValue().booleanValue()) {
-                        return false;
-                    }
-                    if (this.client.options.getChatLinksPrompt().getValue().booleanValue()) {
-                        this.client.setScreen(new ConfirmLinkScreen(confirmed -> {
-                            if (confirmed) {
-                                Util.getOperatingSystem().open(uRI2);
-                            }
-                            this.client.setScreen(this);
-                        }, uRI2.toString(), false));
-                        return true;
-                    }
-                    Util.getOperatingSystem().open(uRI2);
-                    return true;
+                    String string;
+                    string2 = string = runCommand.command();
                 } catch (Throwable throwable) {
                     throw new MatchException(throwable.toString(), throwable);
                 }
+                Screen.handleRunCommand(lv, string2, screenAfterRun);
+                return;
             }
             case 1: {
-                ClickEvent.OpenFile lv2 = (ClickEvent.OpenFile)clickEvent2;
-                Util.getOperatingSystem().open(lv2.file());
-                return true;
+                ClickEvent.ShowDialog lv2 = (ClickEvent.ShowDialog)clickEvent3;
+                lv.networkHandler.showDialog(lv2.dialog(), screenAfterRun);
+                return;
             }
             case 2: {
-                ClickEvent.SuggestCommand suggestCommand = (ClickEvent.SuggestCommand)clickEvent2;
-                {
-                    String string;
-                    String string2 = string = suggestCommand.command();
-                    this.insertText(string2, true);
-                    return true;
-                }
-            }
-            case 3: {
-                ClickEvent.RunCommand runCommand = (ClickEvent.RunCommand)clickEvent2;
-                {
-                    String string;
-                    String string2 = string = runCommand.command();
-                    if (string2.startsWith("/")) {
-                        string2 = string2.substring(1);
-                    }
-                    if (this.client.player.networkHandler.sendCommand(string2)) return true;
-                    LOGGER.error("Not allowed to run command with signed argument from click event: '{}'", (Object)string2);
-                    return true;
-                }
-            }
-            case 4: {
-                ClickEvent.CopyToClipboard copyToClipboard = (ClickEvent.CopyToClipboard)clickEvent2;
-                {
-                    String string;
-                    String string3 = string = copyToClipboard.value();
-                    this.client.keyboard.setClipboard(string3);
-                    return true;
-                }
+                ClickEvent.Custom lv3 = (ClickEvent.Custom)clickEvent3;
+                lv.networkHandler.sendPacket(new CustomClickActionC2SPacket(lv3.id(), lv3.payload()));
+                if (client.currentScreen == screenAfterRun) return;
+                client.setScreen(screenAfterRun);
+                return;
             }
         }
-        LOGGER.error("Don't know how to handle {}", (Object)lv);
+        Screen.handleBasicClickEvent(clickEvent, client, screenAfterRun);
+    }
+
+    /*
+     * Loose catch block
+     */
+    protected static void handleBasicClickEvent(ClickEvent clickEvent, MinecraftClient client, @Nullable Screen screenAfterRun) {
+        block12: {
+            boolean bl2;
+            ClickEvent clickEvent2 = clickEvent;
+            Objects.requireNonNull(clickEvent2);
+            ClickEvent clickEvent3 = clickEvent2;
+            int n = 0;
+            switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.OpenUrl.class, ClickEvent.OpenFile.class, ClickEvent.SuggestCommand.class, ClickEvent.CopyToClipboard.class}, (Object)clickEvent3, n)) {
+                case 0: {
+                    URI uRI;
+                    ClickEvent.OpenUrl openUrl = (ClickEvent.OpenUrl)clickEvent3;
+                    URI uRI2 = uRI = openUrl.uri();
+                    Screen.handleOpenUri(client, screenAfterRun, uRI2);
+                    boolean bl2 = false;
+                    break;
+                }
+                case 1: {
+                    ClickEvent.OpenFile lv = (ClickEvent.OpenFile)clickEvent3;
+                    Util.getOperatingSystem().open(lv.file());
+                    boolean bl2 = true;
+                    break;
+                }
+                case 2: {
+                    Object object;
+                    ClickEvent.SuggestCommand suggestCommand = (ClickEvent.SuggestCommand)clickEvent3;
+                    Object string = object = suggestCommand.command();
+                    if (screenAfterRun != null) {
+                        screenAfterRun.insertText((String)string, true);
+                    }
+                    boolean bl2 = true;
+                    break;
+                }
+                case 3: {
+                    String string;
+                    Object object = (ClickEvent.CopyToClipboard)clickEvent3;
+                    String string2 = string = ((ClickEvent.CopyToClipboard)object).value();
+                    client.keyboard.setClipboard(string2);
+                    boolean bl2 = true;
+                    break;
+                }
+                default: {
+                    LOGGER.error("Don't know how to handle {}", (Object)clickEvent);
+                    boolean bl2 = bl2 = true;
+                }
+            }
+            if (bl2 && client.currentScreen != screenAfterRun) {
+                client.setScreen(screenAfterRun);
+            }
+            break block12;
+            catch (Throwable throwable) {
+                throw new MatchException(throwable.toString(), throwable);
+            }
+        }
+    }
+
+    protected static boolean handleOpenUri(MinecraftClient client, @Nullable Screen screen, URI uri) {
+        if (!client.options.getChatLinks().getValue().booleanValue()) {
+            return false;
+        }
+        if (client.options.getChatLinksPrompt().getValue().booleanValue()) {
+            client.setScreen(new ConfirmLinkScreen(confirmed -> {
+                if (confirmed) {
+                    Util.getOperatingSystem().open(uri);
+                }
+                client.setScreen(screen);
+            }, uri.toString(), false));
+        } else {
+            Util.getOperatingSystem().open(uri);
+        }
         return true;
+    }
+
+    protected static void handleRunCommand(ClientPlayerEntity player, String command, @Nullable Screen screenAfterRun) {
+        player.networkHandler.runClickEventCommand(CommandManager.stripLeadingSlash(command), screenAfterRun);
     }
 
     public final void init(MinecraftClient client, int width, int height) {
@@ -374,6 +418,14 @@ implements Drawable {
         this.setInitialFocus();
     }
 
+    protected void setWidgetAlpha(float alpha) {
+        for (Element element : this.children()) {
+            if (!(element instanceof ClickableWidget)) continue;
+            ClickableWidget lv2 = (ClickableWidget)element;
+            lv2.setAlpha(alpha);
+        }
+    }
+
     @Override
     public List<? extends Element> children() {
         return this.children;
@@ -395,16 +447,19 @@ implements Drawable {
         if (this.client.world == null) {
             this.renderPanoramaBackground(context, deltaTicks);
         }
-        this.applyBlur();
+        this.applyBlur(context);
         this.renderDarkening(context);
     }
 
-    protected void applyBlur() {
-        this.client.gameRenderer.renderBlur();
+    protected void applyBlur(DrawContext context) {
+        float f = this.client.options.getMenuBackgroundBlurrinessValue();
+        if (f >= 1.0f) {
+            context.applyBlur();
+        }
     }
 
     protected void renderPanoramaBackground(DrawContext context, float deltaTicks) {
-        ROTATING_PANORAMA_RENDERER.render(context, this.width, this.height, 1.0f, deltaTicks);
+        this.client.gameRenderer.getRotatingPanoramaRenderer().render(context, this.width, this.height, true);
     }
 
     protected void renderDarkening(DrawContext context) {
@@ -417,7 +472,7 @@ implements Drawable {
 
     public static void renderBackgroundTexture(DrawContext context, Identifier texture, int x, int y, float u, float v, int width, int height) {
         int m = 32;
-        context.drawTexture(RenderLayer::getGuiTextured, texture, x, y, u, v, width, height, 32, 32);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, 32, 32);
     }
 
     public void renderInGameBackground(DrawContext context) {
@@ -539,7 +594,7 @@ implements Drawable {
         this.narrator.buildNarrations(this::addScreenNarrations);
         String string = this.narrator.buildNarratorText(!onlyChangedNarrations);
         if (!string.isEmpty()) {
-            this.client.getNarratorManager().narrate(string);
+            this.client.getNarratorManager().narrateSystemImmediately(string);
         }
     }
 
@@ -606,33 +661,11 @@ implements Drawable {
         }
     }
 
-    protected void clearTooltip() {
-        this.tooltip = null;
-    }
-
-    public void setTooltip(List<OrderedText> tooltip) {
-        this.setTooltip(tooltip, HoveredTooltipPositioner.INSTANCE, true);
-    }
-
-    public void setTooltip(List<OrderedText> tooltip, TooltipPositioner positioner, boolean focused) {
-        if (this.tooltip == null || focused) {
-            this.tooltip = new PositionedTooltip(tooltip, positioner);
-        }
-    }
-
-    public void setTooltip(Text tooltip) {
-        this.setTooltip(Tooltip.wrapLines(this.client, tooltip));
-    }
-
-    public void setTooltip(Tooltip tooltip, TooltipPositioner positioner, boolean focused) {
-        this.setTooltip(tooltip.getLines(this.client), positioner, focused);
-    }
-
     public TextRenderer getTextRenderer() {
         return this.textRenderer;
     }
 
-    public boolean shouldHideStatusEffectHud() {
+    public boolean showsStatusEffects() {
         return false;
     }
 
@@ -648,10 +681,6 @@ implements Drawable {
 
     static {
         NARRATOR_MODE_CHANGE_DELAY = SCREEN_INIT_NARRATION_DELAY = TimeUnit.SECONDS.toMillis(2L);
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    record PositionedTooltip(List<OrderedText> tooltip, TooltipPositioner positioner) {
     }
 
     @Environment(value=EnvType.CLIENT)

@@ -17,10 +17,10 @@ import net.minecraft.advancement.PlacedAdvancement;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextHandler;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.advancement.AdvancementObtainedStatus;
 import net.minecraft.client.gui.screen.advancement.AdvancementTab;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
@@ -158,7 +158,7 @@ public class AdvancementWidget {
         if (!this.display.isHidden() || this.progress != null && this.progress.isDone()) {
             float f = this.progress == null ? 0.0f : this.progress.getProgressBarPercentage();
             AdvancementObtainedStatus lv = f >= 1.0f ? AdvancementObtainedStatus.OBTAINED : AdvancementObtainedStatus.UNOBTAINED;
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv.getFrameTexture(this.display.getFrame()), x + this.x + 3, y + this.y, 26, 26);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv.getFrameTexture(this.display.getFrame()), x + this.x + 3, y + this.y, 26, 26);
             context.drawItemWithoutEntity(this.display.getIcon(), x + this.x + 8, y + this.y + 5);
         }
         for (AdvancementWidget lv2 : this.children) {
@@ -219,18 +219,18 @@ public class AdvancementWidget {
         int v = m + q;
         if (!this.description.isEmpty()) {
             if (bl2) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, TITLE_BOX_TEXTURE, u, o - v, this.width, v);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TITLE_BOX_TEXTURE, u, o - v, this.width, v);
             } else {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, TITLE_BOX_TEXTURE, u, n, this.width, v);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TITLE_BOX_TEXTURE, u, n, this.width, v);
             }
         }
         if (lv3 != lv4) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv3.getBoxTexture(), 200, m, 0, 0, u, n, s, m);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv4.getBoxTexture(), 200, m, 200 - t, 0, u + s, n, t, m);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv3.getBoxTexture(), 200, m, 0, 0, u, n, s, m);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv4.getBoxTexture(), 200, m, 200 - t, 0, u + s, n, t, m);
         } else {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv3.getBoxTexture(), u, n, this.width, m);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv3.getBoxTexture(), u, n, this.width, m);
         }
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv5.getFrameTexture(this.display.getFrame()), originX + this.x + 3, originY + this.y, 26, 26);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv5.getFrameTexture(this.display.getFrame()), originX + this.x + 3, originY + this.y, 26, 26);
         int w = u + 5;
         if (bl) {
             this.drawText(context, this.title, w, n + 9, -1);

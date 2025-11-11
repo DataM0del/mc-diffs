@@ -15,6 +15,7 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.entity.animation.Animation;
 import net.minecraft.client.render.entity.animation.CamelAnimations;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
@@ -29,11 +30,23 @@ extends EntityModel<CamelEntityRenderState> {
     private static final float LIMB_DISTANCE_SCALE = 2.5f;
     public static final ModelTransformer BABY_TRANSFORMER = ModelTransformer.scaling(0.45f);
     protected final ModelPart head;
+    private final Animation walkingAnimation;
+    private final Animation sittingTransitionAnimation;
+    private final Animation sittingAnimation;
+    private final Animation standingTransitionAnimation;
+    private final Animation idlingAnimation;
+    private final Animation dashingAnimation;
 
     public CamelEntityModel(ModelPart arg) {
         super(arg);
         ModelPart lv = arg.getChild(EntityModelPartNames.BODY);
         this.head = lv.getChild(EntityModelPartNames.HEAD);
+        this.walkingAnimation = CamelAnimations.WALKING.createAnimation(arg);
+        this.sittingTransitionAnimation = CamelAnimations.SITTING_TRANSITION.createAnimation(arg);
+        this.sittingAnimation = CamelAnimations.SITTING.createAnimation(arg);
+        this.standingTransitionAnimation = CamelAnimations.STANDING_TRANSITION.createAnimation(arg);
+        this.idlingAnimation = CamelAnimations.IDLING.createAnimation(arg);
+        this.dashingAnimation = CamelAnimations.DASHING.createAnimation(arg);
     }
 
     public static TexturedModelData getTexturedModelData() {
@@ -60,12 +73,12 @@ extends EntityModel<CamelEntityRenderState> {
     public void setAngles(CamelEntityRenderState arg) {
         super.setAngles(arg);
         this.setHeadAngles(arg, arg.relativeHeadYaw, arg.pitch);
-        this.animateWalking(CamelAnimations.WALKING, arg.limbSwingAnimationProgress, arg.limbSwingAmplitude, 2.0f, 2.5f);
-        this.animate(arg.sittingTransitionAnimationState, CamelAnimations.SITTING_TRANSITION, arg.age, 1.0f);
-        this.animate(arg.sittingAnimationState, CamelAnimations.SITTING, arg.age, 1.0f);
-        this.animate(arg.standingTransitionAnimationState, CamelAnimations.STANDING_TRANSITION, arg.age, 1.0f);
-        this.animate(arg.idlingAnimationState, CamelAnimations.IDLING, arg.age, 1.0f);
-        this.animate(arg.dashingAnimationState, CamelAnimations.DASHING, arg.age, 1.0f);
+        this.walkingAnimation.applyWalking(arg.limbSwingAnimationProgress, arg.limbSwingAmplitude, 2.0f, 2.5f);
+        this.sittingTransitionAnimation.apply(arg.sittingTransitionAnimationState, arg.age);
+        this.sittingAnimation.apply(arg.sittingAnimationState, arg.age);
+        this.standingTransitionAnimation.apply(arg.standingTransitionAnimationState, arg.age);
+        this.idlingAnimation.apply(arg.idlingAnimationState, arg.age);
+        this.dashingAnimation.apply(arg.dashingAnimationState, arg.age);
     }
 
     private void setHeadAngles(CamelEntityRenderState state, float headYaw, float headPitch) {

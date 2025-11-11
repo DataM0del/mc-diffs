@@ -35,7 +35,6 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
@@ -45,6 +44,8 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -126,7 +127,7 @@ implements Monster {
     }
 
     public static DefaultAttributeContainer.Builder createEnderDragonAttributes() {
-        return MobEntity.createMobAttributes().add(EntityAttributes.MAX_HEALTH, 200.0);
+        return MobEntity.createMobAttributes().add(EntityAttributes.MAX_HEALTH, 200.0).add(EntityAttributes.CAMERA_DISTANCE, 16.0);
     }
 
     @Override
@@ -641,17 +642,17 @@ implements Monster {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putInt(DRAGON_PHASE_KEY, this.phaseManager.getCurrent().getType().getTypeId());
-        nbt.putInt(DRAGON_DEATH_TIME_KEY, this.ticksSinceDeath);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putInt(DRAGON_PHASE_KEY, this.phaseManager.getCurrent().getType().getTypeId());
+        view.putInt(DRAGON_DEATH_TIME_KEY, this.ticksSinceDeath);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        nbt.getInt(DRAGON_PHASE_KEY).ifPresent(phase -> this.phaseManager.setPhase(PhaseType.getFromId(phase)));
-        this.ticksSinceDeath = nbt.getInt(DRAGON_DEATH_TIME_KEY, 0);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        view.getOptionalInt(DRAGON_PHASE_KEY).ifPresent(phase -> this.phaseManager.setPhase(PhaseType.getFromId(phase)));
+        this.ticksSinceDeath = view.getInt(DRAGON_DEATH_TIME_KEY, 0);
     }
 
     @Override

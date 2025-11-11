@@ -8,7 +8,6 @@
 package net.minecraft.client.realms;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import java.io.File;
 import java.io.FileInputStream;
@@ -28,6 +27,7 @@ import net.minecraft.client.realms.exception.upload.CancelledRealmsUploadExcepti
 import net.minecraft.client.realms.util.UploadProgress;
 import net.minecraft.client.realms.util.UploadResult;
 import net.minecraft.client.session.Session;
+import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
@@ -151,8 +151,7 @@ public class FileUpload {
         uploadResultBuilder.withStatusCode(i);
         if (response.getEntity() != null && (string = EntityUtils.toString(response.getEntity(), "UTF-8")) != null) {
             try {
-                JsonParser jsonParser = new JsonParser();
-                JsonElement jsonElement = jsonParser.parse(string).getAsJsonObject().get("errorMsg");
+                JsonElement jsonElement = LenientJsonParser.parse(string).getAsJsonObject().get("errorMsg");
                 Optional<String> optional = Optional.ofNullable(jsonElement).map(JsonElement::getAsString);
                 uploadResultBuilder.withErrorMessage(optional.orElse(null));
             } catch (Exception exception) {

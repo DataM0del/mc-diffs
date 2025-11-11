@@ -4,6 +4,7 @@
 package net.minecraft.world.chunk;
 
 import com.google.common.collect.Lists;
+import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.shorts.ShortList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -21,7 +22,9 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.structure.StructureStart;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
@@ -43,9 +46,11 @@ import net.minecraft.world.tick.BasicTickScheduler;
 import net.minecraft.world.tick.ChunkTickScheduler;
 import net.minecraft.world.tick.SimpleTickScheduler;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public class ProtoChunk
 extends Chunk {
+    private static final Logger LOGGER = LogUtils.getLogger();
     @Nullable
     private volatile LightingProvider lightingProvider;
     private volatile ChunkStatus status = ChunkStatus.EMPTY;
@@ -181,9 +186,11 @@ extends Chunk {
         if (entity.hasVehicle()) {
             return;
         }
-        NbtCompound lv = new NbtCompound();
-        entity.saveNbt(lv);
-        this.addEntity(lv);
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(entity.getErrorReporterContext(), LOGGER);){
+            NbtWriteView lv2 = NbtWriteView.create(lv, entity.getRegistryManager());
+            entity.saveData(lv2);
+            this.addEntity(lv2.getNbt());
+        }
     }
 
     @Override

@@ -17,6 +17,7 @@ import net.minecraft.block.enums.CameraSubmersionType;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.vehicle.ExperimentalMinecartController;
 import net.minecraft.entity.vehicle.MinecartEntity;
 import net.minecraft.fluid.FluidState;
@@ -29,11 +30,13 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.RaycastContext;
+import net.minecraft.world.waypoint.TrackedWaypoint;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
-public class Camera {
+public class Camera
+implements TrackedWaypoint.YawProvider {
     private static final float BASE_CAMERA_DISTANCE = 4.0f;
     private static final Vector3f HORIZONTAL = new Vector3f(0.0f, 0.0f, -1.0f);
     private static final Vector3f VERTICAL = new Vector3f(0.0f, 1.0f, 0.0f);
@@ -73,21 +76,28 @@ public class Camera {
             this.setPos(MathHelper.lerp((double)tickProgress, focusedEntity.lastX, focusedEntity.getX()), MathHelper.lerp((double)tickProgress, focusedEntity.lastY, focusedEntity.getY()) + (double)MathHelper.lerp(tickProgress, this.lastCameraY, this.cameraY), MathHelper.lerp((double)tickProgress, focusedEntity.lastZ, focusedEntity.getZ()));
         }
         if (thirdPerson) {
-            float f;
+            Entity entity;
             if (inverseView) {
                 this.setRotation(this.yaw + 180.0f, -this.pitch);
             }
+            float g = 4.0f;
+            float h = 1.0f;
             if (focusedEntity instanceof LivingEntity) {
                 LivingEntity lv4 = (LivingEntity)focusedEntity;
-                f = lv4.getScale();
-            } else {
-                f = 1.0f;
+                h = lv4.getScale();
+                g = (float)lv4.getAttributeValue(EntityAttributes.CAMERA_DISTANCE);
             }
-            float g = f;
-            this.moveBy(-this.clipToSpace(4.0f * g), 0.0f, 0.0f);
+            float i = h;
+            float j = g;
+            if (focusedEntity.hasVehicle() && (entity = focusedEntity.getVehicle()) instanceof LivingEntity) {
+                LivingEntity lv5 = (LivingEntity)entity;
+                i = lv5.getScale();
+                j = (float)lv5.getAttributeValue(EntityAttributes.CAMERA_DISTANCE);
+            }
+            this.moveBy(-this.clipToSpace(Math.max(h * g, i * j)), 0.0f, 0.0f);
         } else if (focusedEntity instanceof LivingEntity && ((LivingEntity)focusedEntity).isSleeping()) {
-            Direction lv5 = ((LivingEntity)focusedEntity).getSleepingDirection();
-            this.setRotation(lv5 != null ? lv5.getPositiveHorizontalDegrees() - 180.0f : 0.0f, 0.0f);
+            Direction lv6 = ((LivingEntity)focusedEntity).getSleepingDirection();
+            this.setRotation(lv6 != null ? lv6.getPositiveHorizontalDegrees() - 180.0f : 0.0f, 0.0f);
             this.moveBy(0.0f, 0.3f, 0.0f);
         }
     }
@@ -226,6 +236,16 @@ public class Camera {
 
     public float getLastTickProgress() {
         return this.lastTickProgress;
+    }
+
+    @Override
+    public float getCameraYaw() {
+        return MathHelper.wrapDegrees(this.getYaw());
+    }
+
+    @Override
+    public Vec3d getCameraPos() {
+        return this.getPos();
     }
 
     @Environment(value=EnvType.CLIENT)

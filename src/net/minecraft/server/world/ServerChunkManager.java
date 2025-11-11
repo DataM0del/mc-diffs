@@ -306,7 +306,7 @@ extends ChunkManager {
         Profiler lv = Profilers.get();
         lv.push("purge");
         if (this.world.getTickManager().shouldTick() || !tickChunks) {
-            this.ticketManager.tick();
+            this.ticketManager.tick(this.chunkLoadingManager);
         }
         this.updateChunks();
         lv.swap("chunks");
@@ -481,6 +481,9 @@ extends ChunkManager {
     public void updatePosition(ServerPlayerEntity player) {
         if (!player.isRemoved()) {
             this.chunkLoadingManager.updatePosition(player);
+            if (player.canReceiveWaypoints()) {
+                this.world.getWaypointHandler().updatePlayerPos(player);
+            }
         }
     }
 

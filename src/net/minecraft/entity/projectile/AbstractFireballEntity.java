@@ -13,10 +13,8 @@ import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
@@ -61,17 +59,15 @@ implements FlyingItemEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("Item", ItemStack.CODEC, lv, this.getStack());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.put("Item", ItemStack.CODEC, this.getStack());
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setItem(nbt.get("Item", ItemStack.CODEC, lv).orElse(this.getItem()));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setItem(view.read("Item", ItemStack.CODEC).orElse(this.getItem()));
     }
 
     private ItemStack getItem() {

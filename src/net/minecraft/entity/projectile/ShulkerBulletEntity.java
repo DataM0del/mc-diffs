@@ -6,10 +6,10 @@ package net.minecraft.entity.projectile;
 import com.google.common.base.MoreObjects;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
-import java.util.UUID;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
@@ -18,12 +18,13 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
@@ -41,15 +42,13 @@ public class ShulkerBulletEntity
 extends ProjectileEntity {
     private static final double field_30666 = 0.15;
     @Nullable
-    private Entity target;
+    private LazyEntityReference<Entity> target;
     @Nullable
     private Direction direction;
     private int stepCount;
     private double targetX;
     private double targetY;
     private double targetZ;
-    @Nullable
-    private UUID targetUuid;
 
     public ShulkerBulletEntity(EntityType<? extends ShulkerBulletEntity> arg, World arg2) {
         super((EntityType<? extends ProjectileEntity>)arg, arg2);
@@ -61,9 +60,9 @@ extends ProjectileEntity {
         this.setOwner(owner);
         Vec3d lv = owner.getBoundingBox().getCenter();
         this.refreshPositionAndAngles(lv.x, lv.y, lv.z, this.getYaw(), this.getPitch());
-        this.target = target;
+        this.target = new LazyEntityReference<Entity>(target);
         this.direction = Direction.UP;
-        this.changeTargetDirection(axis);
+        this.changeTargetDirection(axis, target);
     }
 
     @Override
@@ -72,27 +71,27 @@ extends ProjectileEntity {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
         if (this.target != null) {
-            nbt.put("Target", Uuids.INT_STREAM_CODEC, this.target.getUuid());
+            view.put("Target", Uuids.INT_STREAM_CODEC, this.target.getUuid());
         }
-        nbt.putNullable("Dir", Direction.INDEX_CODEC, this.direction);
-        nbt.putInt("Steps", this.stepCount);
-        nbt.putDouble("TXD", this.targetX);
-        nbt.putDouble("TYD", this.targetY);
-        nbt.putDouble("TZD", this.targetZ);
+        view.putNullable("Dir", Direction.INDEX_CODEC, this.direction);
+        view.putInt("Steps", this.stepCount);
+        view.putDouble("TXD", this.targetX);
+        view.putDouble("TYD", this.targetY);
+        view.putDouble("TZD", this.targetZ);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.stepCount = nbt.getInt("Steps", 0);
-        this.targetX = nbt.getDouble("TXD", 0.0);
-        this.targetY = nbt.getDouble("TYD", 0.0);
-        this.targetZ = nbt.getDouble("TZD", 0.0);
-        this.direction = nbt.get("Dir", Direction.INDEX_CODEC).orElse(null);
-        this.targetUuid = nbt.get("Target", Uuids.INT_STREAM_CODEC).orElse(null);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.stepCount = view.getInt("Steps", 0);
+        this.targetX = view.getDouble("TXD", 0.0);
+        this.targetY = view.getDouble("TYD", 0.0);
+        this.targetZ = view.getDouble("TZD", 0.0);
+        this.direction = view.read("Dir", Direction.INDEX_CODEC).orElse(null);
+        this.target = LazyEntityReference.fromData(view, "Target");
     }
 
     @Override
@@ -108,14 +107,14 @@ extends ProjectileEntity {
         this.direction = direction;
     }
 
-    private void changeTargetDirection(@Nullable Direction.Axis axis) {
+    private void changeTargetDirection(@Nullable Direction.Axis axis, @Nullable Entity target) {
         BlockPos lv;
         double d = 0.5;
-        if (this.target == null) {
+        if (target == null) {
             lv = this.getBlockPos().down();
         } else {
-            d = (double)this.target.getHeight() * 0.5;
-            lv = BlockPos.ofFloored(this.target.getX(), this.target.getY() + d, this.target.getZ());
+            d = (double)target.getHeight() * 0.5;
+            lv = BlockPos.ofFloored(target.getX(), target.getY() + d, target.getZ());
         }
         double e = (double)lv.getX() + 0.5;
         double f = (double)lv.getY() + d;
@@ -189,55 +188,53 @@ extends ProjectileEntity {
 
     @Override
     public void tick() {
-        Vec3d lv2;
+        Vec3d lv3;
         super.tick();
-        HitResult lv = null;
+        Entity lv = !this.getWorld().isClient() ? LazyEntityReference.resolve(this.target, this.getWorld(), Entity.class) : null;
+        HitResult lv2 = null;
         if (!this.getWorld().isClient) {
-            if (this.target == null && this.targetUuid != null) {
-                this.target = ((ServerWorld)this.getWorld()).getEntity(this.targetUuid);
-                if (this.target == null) {
-                    this.targetUuid = null;
-                }
+            if (lv == null) {
+                this.target = null;
             }
-            if (!(this.target == null || !this.target.isAlive() || this.target instanceof PlayerEntity && this.target.isSpectator())) {
+            if (!(lv == null || !lv.isAlive() || lv instanceof PlayerEntity && lv.isSpectator())) {
                 this.targetX = MathHelper.clamp(this.targetX * 1.025, -1.0, 1.0);
                 this.targetY = MathHelper.clamp(this.targetY * 1.025, -1.0, 1.0);
                 this.targetZ = MathHelper.clamp(this.targetZ * 1.025, -1.0, 1.0);
-                lv2 = this.getVelocity();
-                this.setVelocity(lv2.add((this.targetX - lv2.x) * 0.2, (this.targetY - lv2.y) * 0.2, (this.targetZ - lv2.z) * 0.2));
+                lv3 = this.getVelocity();
+                this.setVelocity(lv3.add((this.targetX - lv3.x) * 0.2, (this.targetY - lv3.y) * 0.2, (this.targetZ - lv3.z) * 0.2));
             } else {
                 this.applyGravity();
             }
-            lv = ProjectileUtil.getCollision(this, this::canHit);
+            lv2 = ProjectileUtil.getCollision(this, this::canHit);
         }
-        lv2 = this.getVelocity();
-        this.setPosition(this.getPos().add(lv2));
+        lv3 = this.getVelocity();
+        this.setPosition(this.getPos().add(lv3));
         this.tickBlockCollision();
         if (this.portalManager != null && this.portalManager.isInPortal()) {
             this.tickPortalTeleportation();
         }
-        if (lv != null && this.isAlive() && lv.getType() != HitResult.Type.MISS) {
-            this.hitOrDeflect(lv);
+        if (lv2 != null && this.isAlive() && lv2.getType() != HitResult.Type.MISS) {
+            this.hitOrDeflect(lv2);
         }
         ProjectileUtil.setRotationFromVelocity(this, 0.5f);
         if (this.getWorld().isClient) {
-            this.getWorld().addParticleClient(ParticleTypes.END_ROD, this.getX() - lv2.x, this.getY() - lv2.y + 0.15, this.getZ() - lv2.z, 0.0, 0.0, 0.0);
-        } else if (this.target != null && !this.target.isRemoved()) {
+            this.getWorld().addParticleClient(ParticleTypes.END_ROD, this.getX() - lv3.x, this.getY() - lv3.y + 0.15, this.getZ() - lv3.z, 0.0, 0.0, 0.0);
+        } else if (lv != null) {
             if (this.stepCount > 0) {
                 --this.stepCount;
                 if (this.stepCount == 0) {
-                    this.changeTargetDirection(this.direction == null ? null : this.direction.getAxis());
+                    this.changeTargetDirection(this.direction == null ? null : this.direction.getAxis(), lv);
                 }
             }
             if (this.direction != null) {
-                BlockPos lv3 = this.getBlockPos();
-                Direction.Axis lv4 = this.direction.getAxis();
-                if (this.getWorld().isTopSolid(lv3.offset(this.direction), this)) {
-                    this.changeTargetDirection(lv4);
+                BlockPos lv4 = this.getBlockPos();
+                Direction.Axis lv5 = this.direction.getAxis();
+                if (this.getWorld().isTopSolid(lv4.offset(this.direction), this)) {
+                    this.changeTargetDirection(lv5, lv);
                 } else {
-                    BlockPos lv5 = this.target.getBlockPos();
-                    if (lv4 == Direction.Axis.X && lv3.getX() == lv5.getX() || lv4 == Direction.Axis.Z && lv3.getZ() == lv5.getZ() || lv4 == Direction.Axis.Y && lv3.getY() == lv5.getY()) {
-                        this.changeTargetDirection(lv4);
+                    BlockPos lv6 = lv.getBlockPos();
+                    if (lv5 == Direction.Axis.X && lv4.getX() == lv6.getX() || lv5 == Direction.Axis.Z && lv4.getZ() == lv6.getZ() || lv5 == Direction.Axis.Y && lv4.getY() == lv6.getY()) {
+                        this.changeTargetDirection(lv5, lv);
                     }
                 }
             }

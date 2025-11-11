@@ -10,8 +10,9 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.Uuids;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
@@ -32,19 +33,19 @@ public interface Angerable {
 
     public void chooseRandomAngerTime();
 
-    default public void writeAngerToNbt(NbtCompound nbt) {
-        nbt.putInt(ANGER_TIME_KEY, this.getAngerTime());
-        nbt.putNullable(ANGRY_AT_KEY, Uuids.INT_STREAM_CODEC, this.getAngryAt());
+    default public void writeAngerToData(WriteView view) {
+        view.putInt(ANGER_TIME_KEY, this.getAngerTime());
+        view.putNullable(ANGRY_AT_KEY, Uuids.INT_STREAM_CODEC, this.getAngryAt());
     }
 
-    default public void readAngerFromNbt(World world, NbtCompound nbt) {
+    default public void readAngerFromData(World world, ReadView view) {
         Entity lv2;
-        this.setAngerTime(nbt.getInt(ANGER_TIME_KEY, 0));
+        this.setAngerTime(view.getInt(ANGER_TIME_KEY, 0));
         if (!(world instanceof ServerWorld)) {
             return;
         }
         ServerWorld lv = (ServerWorld)world;
-        UUID uUID = nbt.get(ANGRY_AT_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
+        UUID uUID = view.read(ANGRY_AT_KEY, Uuids.INT_STREAM_CODEC).orElse(null);
         this.setAngryAt(uUID);
         Entity entity = lv2 = uUID != null ? lv.getEntity(uUID) : null;
         if (lv2 instanceof LivingEntity) {

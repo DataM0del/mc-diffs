@@ -25,6 +25,7 @@ import org.lwjgl.system.MemoryUtil;
 @Environment(value=EnvType.CLIENT)
 public class BufferBuilder
 implements VertexConsumer {
+    private static final int field_61051 = 0xFFFFFF;
     private static final long field_52068 = -1L;
     private static final long field_52069 = -1L;
     private static final boolean LITTLE_ENDIAN = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
@@ -99,6 +100,9 @@ implements VertexConsumer {
         long l;
         this.ensureBuilding();
         this.endVertex();
+        if (this.vertexCount >= 0xFFFFFF) {
+            throw new IllegalStateException("Trying to write too many vertices (>16777215) into BufferBuilder");
+        }
         ++this.vertexCount;
         this.vertexPointer = l = this.allocator.allocate(this.vertexSizeByte);
         return l;

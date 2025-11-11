@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.Ownable;
 import net.minecraft.entity.damage.DamageSource;
@@ -19,15 +20,13 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
@@ -56,9 +55,7 @@ implements Ownable {
     private int pickupDelay = 0;
     private int health = 5;
     @Nullable
-    private UUID throwerUuid;
-    @Nullable
-    private Entity thrower;
+    private LazyEntityReference<Entity> thrower;
     @Nullable
     private UUID owner;
     public final float uniqueOffset;
@@ -96,16 +93,7 @@ implements Ownable {
     @Override
     @Nullable
     public Entity getOwner() {
-        World world;
-        if (this.thrower != null && !this.thrower.isRemoved()) {
-            return this.thrower;
-        }
-        if (this.throwerUuid != null && (world = this.getWorld()) instanceof ServerWorld) {
-            ServerWorld lv = (ServerWorld)world;
-            this.thrower = lv.getEntity(this.throwerUuid);
-            return this.thrower;
-        }
-        return null;
+        return LazyEntityReference.resolve(this.thrower, this.getWorld(), Entity.class);
     }
 
     @Override
@@ -323,28 +311,25 @@ implements Ownable {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putShort("Health", (short)this.health);
-        nbt.putShort("Age", (short)this.itemAge);
-        nbt.putShort("PickupDelay", (short)this.pickupDelay);
-        nbt.putNullable("Thrower", Uuids.INT_STREAM_CODEC, this.throwerUuid);
-        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.owner);
+    protected void writeCustomData(WriteView view) {
+        view.putShort("Health", (short)this.health);
+        view.putShort("Age", (short)this.itemAge);
+        view.putShort("PickupDelay", (short)this.pickupDelay);
+        LazyEntityReference.writeData(this.thrower, view, "Thrower");
+        view.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.owner);
         if (!this.getStack().isEmpty()) {
-            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-            nbt.put("Item", ItemStack.CODEC, lv, this.getStack());
+            view.put("Item", ItemStack.CODEC, this.getStack());
         }
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.health = nbt.getShort("Health", (short)5);
-        this.itemAge = nbt.getShort("Age", (short)0);
-        this.pickupDelay = nbt.getShort("PickupDelay", (short)0);
-        this.owner = nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null);
-        this.throwerUuid = nbt.get("Thrower", Uuids.INT_STREAM_CODEC).orElse(null);
-        this.thrower = null;
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setStack(nbt.get("Item", ItemStack.CODEC, lv).orElse(ItemStack.EMPTY));
+    protected void readCustomData(ReadView view) {
+        this.health = view.getShort("Health", (short)5);
+        this.itemAge = view.getShort("Age", (short)0);
+        this.pickupDelay = view.getShort("PickupDelay", (short)0);
+        this.owner = view.read("Owner", Uuids.INT_STREAM_CODEC).orElse(null);
+        this.thrower = LazyEntityReference.fromData(view, "Thrower");
+        this.setStack(view.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY));
         if (this.getStack().isEmpty()) {
             this.discard();
         }
@@ -415,8 +400,7 @@ implements Ownable {
     }
 
     public void setThrower(Entity thrower) {
-        this.throwerUuid = thrower.getUuid();
-        this.thrower = thrower;
+        this.thrower = new LazyEntityReference<Entity>(thrower);
     }
 
     public int getItemAge() {

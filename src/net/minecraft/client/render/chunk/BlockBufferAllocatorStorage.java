@@ -7,28 +7,22 @@
  */
 package net.minecraft.client.render.chunk;
 
-import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
-import java.util.List;
+import java.util.Arrays;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.Util;
 
 @Environment(value=EnvType.CLIENT)
 public class BlockBufferAllocatorStorage
 implements AutoCloseable {
-    private static final List<RenderLayer> BLOCK_LAYERS = RenderLayer.getBlockLayers();
-    public static final int EXPECTED_TOTAL_SIZE = BLOCK_LAYERS.stream().mapToInt(RenderLayer::getExpectedBufferSize).sum();
-    private final Map<RenderLayer, BufferAllocator> allocators = Util.make(new Reference2ObjectArrayMap(BLOCK_LAYERS.size()), map -> {
-        for (RenderLayer lv : BLOCK_LAYERS) {
-            map.put(lv, new BufferAllocator(lv.getExpectedBufferSize()));
-        }
-    });
+    public static final int EXPECTED_TOTAL_SIZE = Arrays.stream(BlockRenderLayer.values()).mapToInt(BlockRenderLayer::getBufferSize).sum();
+    private final Map<BlockRenderLayer, BufferAllocator> allocators = Util.mapEnum(BlockRenderLayer.class, arg -> new BufferAllocator(arg.getBufferSize()));
 
-    public BufferAllocator get(RenderLayer layer) {
-        return this.allocators.get(layer);
+    public BufferAllocator get(BlockRenderLayer layer) {
+        return this.allocators.get((Object)layer);
     }
 
     public void clear() {

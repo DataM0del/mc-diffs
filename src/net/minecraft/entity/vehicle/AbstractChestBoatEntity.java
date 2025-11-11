@@ -18,11 +18,12 @@ import net.minecraft.inventory.StackReference;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTable;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.ItemScatterer;
@@ -56,15 +57,15 @@ VehicleInventory {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        this.writeInventoryToNbt(nbt, this.getRegistryManager());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        this.writeInventoryToData(view);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.readInventoryFromNbt(nbt, this.getRegistryManager());
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.readInventoryFromData(view);
     }
 
     @Override
@@ -83,19 +84,19 @@ VehicleInventory {
 
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
-        ActionResult lv;
-        if (!player.shouldCancelInteraction() && (lv = super.interact(player, hand)) != ActionResult.PASS) {
+        ActionResult lv = super.interact(player, hand);
+        if (lv != ActionResult.PASS) {
             return lv;
         }
         if (!this.canAddPassenger(player) || player.shouldCancelInteraction()) {
             World world;
-            lv = this.open(player);
-            if (lv.isAccepted() && (world = player.getWorld()) instanceof ServerWorld) {
-                ServerWorld lv2 = (ServerWorld)world;
+            ActionResult lv2 = this.open(player);
+            if (lv2.isAccepted() && (world = player.getWorld()) instanceof ServerWorld) {
+                ServerWorld lv3 = (ServerWorld)world;
                 this.emitGameEvent(GameEvent.CONTAINER_OPEN, player);
-                PiglinBrain.onGuardedBlockInteracted(lv2, player, true);
+                PiglinBrain.onGuardedBlockInteracted(lv3, player, true);
             }
-            return lv;
+            return lv2;
         }
         return ActionResult.PASS;
     }

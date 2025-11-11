@@ -55,7 +55,7 @@ public class DataCache {
     }
 
     public DataCache(Path root, Collection<String> providerNames, GameVersion gameVersion) throws IOException {
-        this.versionName = gameVersion.getName();
+        this.versionName = gameVersion.name();
         this.root = root;
         this.cachePath = root.resolve(".cache");
         Files.createDirectories(this.cachePath, new FileAttribute[0]);

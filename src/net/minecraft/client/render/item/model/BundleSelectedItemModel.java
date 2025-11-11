@@ -28,6 +28,7 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         ItemStack lv = BundleItem.getSelectedStack(stack);
         if (!lv.isEmpty()) {
             resolver.update(state, lv, displayContext, world, user, seed);

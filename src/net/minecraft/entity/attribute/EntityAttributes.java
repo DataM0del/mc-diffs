@@ -19,6 +19,7 @@ public class EntityAttributes {
     public static final RegistryEntry<EntityAttribute> BLOCK_BREAK_SPEED = EntityAttributes.register("block_break_speed", new ClampedEntityAttribute("attribute.name.block_break_speed", 1.0, 0.0, 1024.0).setTracked(true));
     public static final RegistryEntry<EntityAttribute> BLOCK_INTERACTION_RANGE = EntityAttributes.register("block_interaction_range", new ClampedEntityAttribute("attribute.name.block_interaction_range", 4.5, 0.0, 64.0).setTracked(true));
     public static final RegistryEntry<EntityAttribute> BURNING_TIME = EntityAttributes.register("burning_time", new ClampedEntityAttribute("attribute.name.burning_time", 1.0, 0.0, 1024.0).setTracked(true).setCategory(EntityAttribute.Category.NEGATIVE));
+    public static final RegistryEntry<EntityAttribute> CAMERA_DISTANCE = EntityAttributes.register("camera_distance", new ClampedEntityAttribute("attribute.name.camera_distance", 4.0, 0.0, 32.0).setTracked(true));
     public static final RegistryEntry<EntityAttribute> EXPLOSION_KNOCKBACK_RESISTANCE = EntityAttributes.register("explosion_knockback_resistance", new ClampedEntityAttribute("attribute.name.explosion_knockback_resistance", 0.0, 0.0, 1.0).setTracked(true));
     public static final RegistryEntry<EntityAttribute> ENTITY_INTERACTION_RANGE = EntityAttributes.register("entity_interaction_range", new ClampedEntityAttribute("attribute.name.entity_interaction_range", 3.0, 0.0, 64.0).setTracked(true));
     public static final RegistryEntry<EntityAttribute> FALL_DAMAGE_MULTIPLIER = EntityAttributes.register("fall_damage_multiplier", new ClampedEntityAttribute("attribute.name.fall_damage_multiplier", 1.0, 0.0, 100.0).setTracked(true).setCategory(EntityAttribute.Category.NEGATIVE));
@@ -43,6 +44,8 @@ public class EntityAttributes {
     public static final RegistryEntry<EntityAttribute> SWEEPING_DAMAGE_RATIO = EntityAttributes.register("sweeping_damage_ratio", new ClampedEntityAttribute("attribute.name.sweeping_damage_ratio", 0.0, 0.0, 1.0).setTracked(true));
     public static final RegistryEntry<EntityAttribute> TEMPT_RANGE = EntityAttributes.register("tempt_range", new ClampedEntityAttribute("attribute.name.tempt_range", 10.0, 0.0, 2048.0));
     public static final RegistryEntry<EntityAttribute> WATER_MOVEMENT_EFFICIENCY = EntityAttributes.register("water_movement_efficiency", new ClampedEntityAttribute("attribute.name.water_movement_efficiency", 0.0, 0.0, 1.0).setTracked(true));
+    public static final RegistryEntry<EntityAttribute> WAYPOINT_TRANSMIT_RANGE = EntityAttributes.register("waypoint_transmit_range", new ClampedEntityAttribute("attribute.name.waypoint_transmit_range", 0.0, 0.0, 6.0E7).setCategory(EntityAttribute.Category.NEUTRAL));
+    public static final RegistryEntry<EntityAttribute> WAYPOINT_RECEIVE_RANGE = EntityAttributes.register("waypoint_receive_range", new ClampedEntityAttribute("attribute.name.waypoint_receive_range", 0.0, 0.0, 6.0E7).setCategory(EntityAttribute.Category.NEUTRAL));
 
     private static RegistryEntry<EntityAttribute> register(String id, EntityAttribute attribute) {
         return Registry.registerReference(Registries.ATTRIBUTE, Identifier.ofVanilla(id), attribute);

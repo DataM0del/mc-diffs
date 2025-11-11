@@ -22,10 +22,10 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
-import net.minecraft.command.CommandSource;
 import net.minecraft.command.EntitySelector;
 import net.minecraft.command.EntitySelectorOptions;
 import net.minecraft.command.FloatRangeArgument;
+import net.minecraft.command.PermissionLevelSource;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.predicate.NumberRange;
@@ -111,8 +111,8 @@ public class EntitySelectorReader {
     }
 
     public static <S> boolean shouldAllowAtSelectors(S source) {
-        CommandSource lv;
-        return source instanceof CommandSource && (lv = (CommandSource)source).hasPermissionLevel(2);
+        PermissionLevelSource lv;
+        return source instanceof PermissionLevelSource && (lv = (PermissionLevelSource)source).hasElevatedPermissions();
     }
 
     public EntitySelector build() {

@@ -94,7 +94,7 @@ extends Goal {
         if (!targetPredicate.test(TrackTargetGoal.getServerWorld(this.mob), this.mob, target)) {
             return false;
         }
-        if (!this.mob.isInWalkTargetRange(target.getBlockPos())) {
+        if (!this.mob.isInPositionTargetRange(target.getBlockPos())) {
             return false;
         }
         if (this.checkCanNavigate) {

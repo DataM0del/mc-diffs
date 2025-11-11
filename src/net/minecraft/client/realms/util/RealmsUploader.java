@@ -18,7 +18,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.realms.FileUpload;
 import net.minecraft.client.realms.RealmsClient;
-import net.minecraft.client.realms.dto.RealmsWorldOptions;
+import net.minecraft.client.realms.dto.RealmsSlot;
 import net.minecraft.client.realms.dto.UploadInfo;
 import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.exception.RetryCallException;
@@ -40,21 +40,19 @@ public class RealmsUploader {
     public static final int MAX_ATTEMPTS = 20;
     private final RealmsClient client = RealmsClient.create();
     private final Path directory;
-    private final RealmsWorldOptions options;
+    private final RealmsSlot options;
     private final Session session;
     private final long worldId;
-    private final int slotId;
     private final UploadProgressTracker progressTracker;
     private volatile boolean cancelled;
     @Nullable
     private FileUpload upload;
 
-    public RealmsUploader(Path directory, RealmsWorldOptions options, Session session, long worldId, int slotId, UploadProgressTracker progressTracker) {
+    public RealmsUploader(Path directory, RealmsSlot options, Session session, long worldId, UploadProgressTracker progressTracker) {
         this.directory = directory;
         this.options = options;
         this.session = session;
         this.worldId = worldId;
-        this.slotId = slotId;
         this.progressTracker = progressTracker;
     }
 
@@ -66,14 +64,14 @@ public class RealmsUploader {
                 UploadInfo lv = this.uploadSync();
                 file = UploadCompressor.compress(this.directory, () -> this.cancelled);
                 this.progressTracker.updateProgressDisplay();
-                this.upload = lv2 = new FileUpload(file, this.worldId, this.slotId, lv, this.session, SharedConstants.getGameVersion().getName(), this.options.version, this.progressTracker.getUploadProgress());
+                this.upload = lv2 = new FileUpload(file, this.worldId, this.options.slotId, lv, this.session, SharedConstants.getGameVersion().name(), this.options.options.version, this.progressTracker.getUploadProgress());
                 UploadResult lv3 = lv2.upload();
                 String string = lv3.getErrorMessage();
                 if (string != null) {
                     throw new FailedRealmsUploadException(string);
                 }
                 UploadTokenCache.invalidate(this.worldId);
-                this.client.updateSlot(this.worldId, this.slotId, this.options);
+                this.client.updateSlot(this.worldId, this.options.slotId, this.options.options, this.options.settings);
             } catch (IOException iOException) {
                 throw new FailedRealmsUploadException(iOException.getMessage());
             } catch (RealmsServiceException lv4) {

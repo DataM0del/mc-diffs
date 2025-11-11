@@ -9,6 +9,7 @@ package net.minecraft.client;
 
 import com.google.common.base.MoreObjects;
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.logging.LogUtils;
 import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.Locale;
@@ -17,7 +18,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.navigation.GuiNavigationType;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.GameModeSwitcherScreen;
@@ -29,7 +29,7 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.option.NarratorMode;
-import net.minecraft.client.render.BackgroundRenderer;
+import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.util.Clipboard;
 import net.minecraft.client.util.GlfwUtil;
 import net.minecraft.client.util.InputUtil;
@@ -38,11 +38,15 @@ import net.minecraft.command.argument.BlockArgumentParser;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
+import net.minecraft.network.packet.c2s.play.ChangeGameModeC2SPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.server.command.VersionCommand;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
@@ -60,9 +64,11 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class Keyboard {
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int DEBUG_CRASH_TIME = 10000;
     private final MinecraftClient client;
     private final Clipboard clipboard = new Clipboard();
@@ -93,7 +99,7 @@ public class Keyboard {
                 return true;
             }
             case 70: {
-                boolean bl2 = BackgroundRenderer.toggleFog();
+                boolean bl2 = FogRenderer.toggleFog();
                 this.debugFormattedLog("Fog: {0}", bl2 ? "enabled" : "disabled");
                 return true;
             }
@@ -121,20 +127,25 @@ public class Keyboard {
         return false;
     }
 
-    private void addDebugMessage(Formatting formatting, Text text) {
-        this.client.inGameHud.getChatHud().addMessage(Text.empty().append(Text.translatable("debug.prefix").formatted(formatting, Formatting.BOLD)).append(ScreenTexts.SPACE).append(text));
+    private void sendMessage(Text message) {
+        this.client.inGameHud.getChatHud().addMessage(message);
+        this.client.getNarratorManager().narrateSystemMessage(message);
+    }
+
+    private static Text getDebugMessage(Formatting formatting, Text message) {
+        return Text.empty().append(Text.translatable("debug.prefix").formatted(formatting, Formatting.BOLD)).append(ScreenTexts.SPACE).append(message);
+    }
+
+    private void debugError(Text message) {
+        this.sendMessage(Keyboard.getDebugMessage(Formatting.RED, message));
     }
 
     private void debugLog(Text text) {
-        this.addDebugMessage(Formatting.YELLOW, text);
+        this.sendMessage(Keyboard.getDebugMessage(Formatting.YELLOW, text));
     }
 
-    private void debugLog(String key, Object ... args) {
-        this.debugLog(Text.stringifiedTranslatable(key, args));
-    }
-
-    private void debugError(String key, Object ... args) {
-        this.addDebugMessage(Formatting.RED, Text.stringifiedTranslatable(key, args));
+    private void debugLog(String key) {
+        this.debugLog(Text.translatable(key));
     }
 
     private void debugFormattedLog(String pattern, Object ... args) {
@@ -148,13 +159,13 @@ public class Keyboard {
         switch (key) {
             case 65: {
                 this.client.worldRenderer.reload();
-                this.debugLog("debug.reload_chunks.message", new Object[0]);
+                this.debugLog("debug.reload_chunks.message");
                 return true;
             }
             case 66: {
                 boolean bl = !this.client.getEntityRenderDispatcher().shouldRenderHitboxes();
                 this.client.getEntityRenderDispatcher().setRenderHitboxes(bl);
-                this.debugLog(bl ? "debug.show_hitboxes.on" : "debug.show_hitboxes.off", new Object[0]);
+                this.debugLog(bl ? "debug.show_hitboxes.on" : "debug.show_hitboxes.off");
                 return true;
             }
             case 68: {
@@ -165,12 +176,12 @@ public class Keyboard {
             }
             case 71: {
                 boolean bl2 = this.client.debugRenderer.toggleShowChunkBorder();
-                this.debugLog(bl2 ? "debug.chunk_boundaries.on" : "debug.chunk_boundaries.off", new Object[0]);
+                this.debugLog(bl2 ? "debug.chunk_boundaries.on" : "debug.chunk_boundaries.off");
                 return true;
             }
             case 72: {
                 this.client.options.advancedItemTooltips = !this.client.options.advancedItemTooltips;
-                this.debugLog(this.client.options.advancedItemTooltips ? "debug.advanced_tooltips.on" : "debug.advanced_tooltips.off", new Object[0]);
+                this.debugLog(this.client.options.advancedItemTooltips ? "debug.advanced_tooltips.on" : "debug.advanced_tooltips.off");
                 this.client.options.write();
                 return true;
             }
@@ -182,17 +193,18 @@ public class Keyboard {
             }
             case 78: {
                 if (!this.client.player.hasPermissionLevel(2)) {
-                    this.debugLog("debug.creative_spectator.error", new Object[0]);
+                    this.debugLog("debug.creative_spectator.error");
                 } else if (!this.client.player.isSpectator()) {
-                    this.client.player.networkHandler.sendCommand("gamemode spectator");
+                    this.client.player.networkHandler.sendPacket(new ChangeGameModeC2SPacket(GameMode.SPECTATOR));
                 } else {
-                    this.client.player.networkHandler.sendCommand("gamemode " + MoreObjects.firstNonNull(this.client.interactionManager.getPreviousGameMode(), GameMode.CREATIVE).getId());
+                    GameMode lv = MoreObjects.firstNonNull(this.client.interactionManager.getPreviousGameMode(), GameMode.CREATIVE);
+                    this.client.player.networkHandler.sendPacket(new ChangeGameModeC2SPacket(lv));
                 }
                 return true;
             }
             case 293: {
                 if (!this.client.player.hasPermissionLevel(2)) {
-                    this.debugLog("debug.gamemodes.error", new Object[0]);
+                    this.debugLog("debug.gamemodes.error");
                 } else {
                     this.client.setScreen(new GameModeSwitcherScreen());
                 }
@@ -201,27 +213,27 @@ public class Keyboard {
             case 80: {
                 this.client.options.pauseOnLostFocus = !this.client.options.pauseOnLostFocus;
                 this.client.options.write();
-                this.debugLog(this.client.options.pauseOnLostFocus ? "debug.pause_focus.on" : "debug.pause_focus.off", new Object[0]);
+                this.debugLog(this.client.options.pauseOnLostFocus ? "debug.pause_focus.on" : "debug.pause_focus.off");
                 return true;
             }
             case 81: {
-                this.debugLog("debug.help.message", new Object[0]);
-                ChatHud lv = this.client.inGameHud.getChatHud();
-                lv.addMessage(Text.translatable("debug.reload_chunks.help"));
-                lv.addMessage(Text.translatable("debug.show_hitboxes.help"));
-                lv.addMessage(Text.translatable("debug.copy_location.help"));
-                lv.addMessage(Text.translatable("debug.clear_chat.help"));
-                lv.addMessage(Text.translatable("debug.chunk_boundaries.help"));
-                lv.addMessage(Text.translatable("debug.advanced_tooltips.help"));
-                lv.addMessage(Text.translatable("debug.inspect.help"));
-                lv.addMessage(Text.translatable("debug.profiling.help"));
-                lv.addMessage(Text.translatable("debug.creative_spectator.help"));
-                lv.addMessage(Text.translatable("debug.pause_focus.help"));
-                lv.addMessage(Text.translatable("debug.help.help"));
-                lv.addMessage(Text.translatable("debug.dump_dynamic_textures.help"));
-                lv.addMessage(Text.translatable("debug.reload_resourcepacks.help"));
-                lv.addMessage(Text.translatable("debug.pause.help"));
-                lv.addMessage(Text.translatable("debug.gamemodes.help"));
+                this.debugLog("debug.help.message");
+                this.sendMessage(Text.translatable("debug.reload_chunks.help"));
+                this.sendMessage(Text.translatable("debug.show_hitboxes.help"));
+                this.sendMessage(Text.translatable("debug.copy_location.help"));
+                this.sendMessage(Text.translatable("debug.clear_chat.help"));
+                this.sendMessage(Text.translatable("debug.chunk_boundaries.help"));
+                this.sendMessage(Text.translatable("debug.advanced_tooltips.help"));
+                this.sendMessage(Text.translatable("debug.inspect.help"));
+                this.sendMessage(Text.translatable("debug.profiling.help"));
+                this.sendMessage(Text.translatable("debug.creative_spectator.help"));
+                this.sendMessage(Text.translatable("debug.pause_focus.help"));
+                this.sendMessage(Text.translatable("debug.help.help"));
+                this.sendMessage(Text.translatable("debug.dump_dynamic_textures.help"));
+                this.sendMessage(Text.translatable("debug.reload_resourcepacks.help"));
+                this.sendMessage(Text.translatable("debug.version.help"));
+                this.sendMessage(Text.translatable("debug.pause.help"));
+                this.sendMessage(Text.translatable("debug.gamemodes.help"));
                 return true;
             }
             case 83: {
@@ -229,17 +241,17 @@ public class Keyboard {
                 Path path2 = TextureUtil.getDebugTexturePath(path);
                 this.client.getTextureManager().dumpDynamicTextures(path2);
                 MutableText lv2 = Text.literal(path.relativize(path2).toString()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent.OpenFile(path2)));
-                this.debugLog("debug.dump_dynamic_textures", lv2);
+                this.debugLog(Text.translatable("debug.dump_dynamic_textures", lv2));
                 return true;
             }
             case 84: {
-                this.debugLog("debug.reload_resourcepacks.message", new Object[0]);
+                this.debugLog("debug.reload_resourcepacks.message");
                 this.client.reloadResources();
                 return true;
             }
             case 76: {
                 if (this.client.toggleDebugProfiler(this::debugLog)) {
-                    this.debugLog("debug.profiling.start", 10);
+                    this.debugLog(Text.translatable("debug.profiling.start", 10));
                 }
                 return true;
             }
@@ -251,8 +263,13 @@ public class Keyboard {
                 if (lv3 == null) {
                     return false;
                 }
-                this.debugLog("debug.copy_location.message", new Object[0]);
+                this.debugLog("debug.copy_location.message");
                 this.setClipboard(String.format(Locale.ROOT, "/execute in %s run tp @s %.2f %.2f %.2f %.2f %.2f", this.client.player.getWorld().getRegistryKey().getValue(), this.client.player.getX(), this.client.player.getY(), this.client.player.getZ(), Float.valueOf(this.client.player.getYaw()), Float.valueOf(this.client.player.getPitch())));
+                return true;
+            }
+            case 86: {
+                this.debugLog("debug.version.header");
+                VersionCommand.acceptInfo(this::sendMessage);
                 return true;
             }
             case 49: {
@@ -271,6 +288,11 @@ public class Keyboard {
         return false;
     }
 
+    /*
+     * Enabled aggressive block sorting
+     * Enabled unnecessary exception pruning
+     * Enabled aggressive exception aggregation
+     */
     private void copyLookAt(boolean hasQueryPermission, boolean queryServer) {
         HitResult lv = this.client.crosshairTarget;
         if (lv == null) {
@@ -281,43 +303,46 @@ public class Keyboard {
                 BlockPos lv2 = ((BlockHitResult)lv).getBlockPos();
                 World lv3 = this.client.player.getWorld();
                 BlockState lv4 = lv3.getBlockState(lv2);
-                if (hasQueryPermission) {
-                    if (queryServer) {
-                        this.client.player.networkHandler.getDataQueryHandler().queryBlockNbt(lv2, nbt -> {
-                            this.copyBlock(lv4, lv2, (NbtCompound)nbt);
-                            this.debugLog("debug.inspect.server.block", new Object[0]);
-                        });
-                        break;
-                    }
-                    BlockEntity lv5 = lv3.getBlockEntity(lv2);
-                    NbtCompound lv6 = lv5 != null ? lv5.createNbt(lv3.getRegistryManager()) : null;
-                    this.copyBlock(lv4, lv2, lv6);
-                    this.debugLog("debug.inspect.client.block", new Object[0]);
-                    break;
+                if (!hasQueryPermission) {
+                    this.copyBlock(lv4, lv2, null);
+                    this.debugLog("debug.inspect.client.block");
+                    return;
                 }
-                this.copyBlock(lv4, lv2, null);
-                this.debugLog("debug.inspect.client.block", new Object[0]);
-                break;
+                if (queryServer) {
+                    this.client.player.networkHandler.getDataQueryHandler().queryBlockNbt(lv2, nbt -> {
+                        this.copyBlock(lv4, lv2, (NbtCompound)nbt);
+                        this.debugLog("debug.inspect.server.block");
+                    });
+                    return;
+                }
+                BlockEntity lv5 = lv3.getBlockEntity(lv2);
+                NbtCompound lv6 = lv5 != null ? lv5.createNbt(lv3.getRegistryManager()) : null;
+                this.copyBlock(lv4, lv2, lv6);
+                this.debugLog("debug.inspect.client.block");
+                return;
             }
             case ENTITY: {
                 Entity lv7 = ((EntityHitResult)lv).getEntity();
                 Identifier lv8 = Registries.ENTITY_TYPE.getId(lv7.getType());
-                if (hasQueryPermission) {
-                    if (queryServer) {
-                        this.client.player.networkHandler.getDataQueryHandler().queryEntityNbt(lv7.getId(), nbt -> {
-                            this.copyEntity(lv8, lv7.getPos(), (NbtCompound)nbt);
-                            this.debugLog("debug.inspect.server.entity", new Object[0]);
-                        });
-                        break;
-                    }
-                    NbtCompound lv9 = lv7.writeNbt(new NbtCompound());
-                    this.copyEntity(lv8, lv7.getPos(), lv9);
-                    this.debugLog("debug.inspect.client.entity", new Object[0]);
-                    break;
+                if (!hasQueryPermission) {
+                    this.copyEntity(lv8, lv7.getPos(), null);
+                    this.debugLog("debug.inspect.client.entity");
+                    return;
                 }
-                this.copyEntity(lv8, lv7.getPos(), null);
-                this.debugLog("debug.inspect.client.entity", new Object[0]);
-                break;
+                if (queryServer) {
+                    this.client.player.networkHandler.getDataQueryHandler().queryEntityNbt(lv7.getId(), nbt -> {
+                        this.copyEntity(lv8, lv7.getPos(), (NbtCompound)nbt);
+                        this.debugLog("debug.inspect.server.entity");
+                    });
+                    return;
+                }
+                try (ErrorReporter.Logging lv9 = new ErrorReporter.Logging(lv7.getErrorReporterContext(), LOGGER);){
+                    NbtWriteView lv10 = NbtWriteView.create(lv9, lv7.getRegistryManager());
+                    lv7.writeData(lv10);
+                    this.copyEntity(lv8, lv7.getPos(), lv10.getNbt());
+                }
+                this.debugLog("debug.inspect.client.entity");
+                return;
             }
         }
     }
@@ -336,7 +361,6 @@ public class Keyboard {
         if (nbt != null) {
             nbt.remove("UUID");
             nbt.remove("Pos");
-            nbt.remove("Dimension");
             String string = NbtHelper.toPrettyPrintedText(nbt).getString();
             string2 = String.format(Locale.ROOT, "/summon %s %.2f %.2f %.2f %s", id, pos.x, pos.y, pos.z, string);
         } else {
@@ -396,7 +420,7 @@ public class Keyboard {
                 if (Screen.hasControlDown()) {
                     // empty if block
                 }
-                ScreenshotRecorder.saveScreenshot(this.client.runDirectory, this.client.getFramebuffer(), message -> this.client.execute(() -> this.client.inGameHud.getChatHud().addMessage((Text)message)));
+                ScreenshotRecorder.saveScreenshot(this.client.runDirectory, this.client.getFramebuffer(), message -> this.client.execute(() -> this.sendMessage((Text)message)));
                 return;
             }
         }
@@ -536,9 +560,9 @@ public class Keyboard {
             }
             if (n >= 1000L) {
                 if (this.debugCrashElapsedTime == 0L) {
-                    this.debugLog("debug.crash.message", new Object[0]);
+                    this.debugLog("debug.crash.message");
                 } else {
-                    this.debugError("debug.crash.warning", MathHelper.ceil((float)m / 1000.0f));
+                    this.debugError(Text.translatable("debug.crash.warning", MathHelper.ceil((float)m / 1000.0f)));
                 }
                 this.debugCrashLastLogTime = l;
                 ++this.debugCrashElapsedTime;

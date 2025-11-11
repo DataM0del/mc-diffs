@@ -15,6 +15,7 @@ import net.minecraft.loot.context.LootContext;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.loot.function.LootFunctionType;
 import net.minecraft.loot.function.LootFunctionTypes;
+import net.minecraft.util.ErrorReporter;
 
 public class AndLootFunction
 implements LootFunction {
@@ -41,7 +42,7 @@ implements LootFunction {
     public void validate(LootTableReporter reporter) {
         LootFunction.super.validate(reporter);
         for (int i = 0; i < this.terms.size(); ++i) {
-            this.terms.get(i).validate(reporter.makeChild(".function[" + i + "]"));
+            this.terms.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("functions", i)));
         }
     }
 

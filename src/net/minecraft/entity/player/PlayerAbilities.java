@@ -3,7 +3,10 @@
  */
 package net.minecraft.entity.player;
 
-import net.minecraft.nbt.NbtCompound;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 public class PlayerAbilities {
     private static final boolean DEFAULT_INVULNERABLE = false;
@@ -21,29 +24,6 @@ public class PlayerAbilities {
     private float flySpeed = 0.05f;
     private float walkSpeed = 0.1f;
 
-    public void writeNbt(NbtCompound nbt) {
-        NbtCompound lv = new NbtCompound();
-        lv.putBoolean("invulnerable", this.invulnerable);
-        lv.putBoolean("flying", this.flying);
-        lv.putBoolean("mayfly", this.allowFlying);
-        lv.putBoolean("instabuild", this.creativeMode);
-        lv.putBoolean("mayBuild", this.allowModifyWorld);
-        lv.putFloat("flySpeed", this.flySpeed);
-        lv.putFloat("walkSpeed", this.walkSpeed);
-        nbt.put("abilities", lv);
-    }
-
-    public void readNbt(NbtCompound nbt) {
-        NbtCompound lv = nbt.getCompoundOrEmpty("abilities");
-        this.invulnerable = lv.getBoolean("invulnerable", false);
-        this.flying = lv.getBoolean("flying", false);
-        this.allowFlying = lv.getBoolean("mayfly", false);
-        this.creativeMode = lv.getBoolean("instabuild", false);
-        this.flySpeed = lv.getFloat("flySpeed", 0.05f);
-        this.walkSpeed = lv.getFloat("walkSpeed", 0.1f);
-        this.allowModifyWorld = lv.getBoolean("mayBuild", true);
-    }
-
     public float getFlySpeed() {
         return this.flySpeed;
     }
@@ -58,6 +38,24 @@ public class PlayerAbilities {
 
     public void setWalkSpeed(float walkSpeed) {
         this.walkSpeed = walkSpeed;
+    }
+
+    public Packed pack() {
+        return new Packed(this.invulnerable, this.flying, this.allowFlying, this.creativeMode, this.allowModifyWorld, this.flySpeed, this.walkSpeed);
+    }
+
+    public void unpack(Packed packed) {
+        this.invulnerable = packed.invulnerable;
+        this.flying = packed.flying;
+        this.allowFlying = packed.mayFly;
+        this.creativeMode = packed.instabuild;
+        this.allowModifyWorld = packed.mayBuild;
+        this.flySpeed = packed.flyingSpeed;
+        this.walkSpeed = packed.walkingSpeed;
+    }
+
+    public record Packed(boolean invulnerable, boolean flying, boolean mayFly, boolean instabuild, boolean mayBuild, float flyingSpeed, float walkingSpeed) {
+        public static final Codec<Packed> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.BOOL.fieldOf("invulnerable")).orElse(false).forGetter(Packed::invulnerable), ((MapCodec)Codec.BOOL.fieldOf("flying")).orElse(false).forGetter(Packed::flying), ((MapCodec)Codec.BOOL.fieldOf("mayfly")).orElse(false).forGetter(Packed::mayFly), ((MapCodec)Codec.BOOL.fieldOf("instabuild")).orElse(false).forGetter(Packed::instabuild), ((MapCodec)Codec.BOOL.fieldOf("mayBuild")).orElse(true).forGetter(Packed::mayBuild), ((MapCodec)Codec.FLOAT.fieldOf("flySpeed")).orElse(Float.valueOf(0.05f)).forGetter(Packed::flyingSpeed), ((MapCodec)Codec.FLOAT.fieldOf("walkSpeed")).orElse(Float.valueOf(0.1f)).forGetter(Packed::walkingSpeed)).apply((Applicative<Packed, ?>)instance, Packed::new));
     }
 }
 

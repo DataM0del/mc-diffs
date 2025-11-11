@@ -10,6 +10,7 @@ package net.minecraft.client.render.item.model;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.HashSet;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.item.ItemModelManager;
@@ -33,7 +34,6 @@ import org.joml.Vector3f;
 @Environment(value=EnvType.CLIENT)
 public class SpecialItemModel<T>
 implements ItemModel {
-    private static final Vector3f[] EMPTY = new Vector3f[]{new Vector3f(0.0f, 0.0f, 0.0f), new Vector3f(0.0f, 0.0f, 1.0f), new Vector3f(0.0f, 1.0f, 1.0f), new Vector3f(0.0f, 1.0f, 0.0f), new Vector3f(1.0f, 1.0f, 0.0f), new Vector3f(1.0f, 1.0f, 1.0f), new Vector3f(1.0f, 0.0f, 1.0f), new Vector3f(1.0f, 0.0f, 0.0f)};
     private final SpecialModelRenderer<T> specialModelType;
     private final ModelSettings settings;
 
@@ -44,12 +44,24 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         ItemRenderState.LayerRenderState lv = state.newLayer();
         if (stack.hasGlint()) {
-            lv.setGlint(ItemRenderState.Glint.STANDARD);
+            ItemRenderState.Glint lv2 = ItemRenderState.Glint.STANDARD;
+            lv.setGlint(lv2);
+            state.markAnimated();
+            state.addModelKey((Object)lv2);
         }
-        lv.setVector(() -> EMPTY);
-        lv.setSpecialModel(this.specialModelType, this.specialModelType.getData(stack));
+        T object = this.specialModelType.getData(stack);
+        lv.setVertices(() -> {
+            HashSet<Vector3f> set = new HashSet<Vector3f>();
+            this.specialModelType.collectVertices(set);
+            return set.toArray(new Vector3f[0]);
+        });
+        lv.setSpecialModel(this.specialModelType, object);
+        if (object != null) {
+            state.addModelKey(object);
+        }
         this.settings.addSettings(lv, displayContext);
     }
 

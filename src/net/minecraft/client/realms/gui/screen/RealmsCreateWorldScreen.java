@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -37,7 +38,6 @@ import net.minecraft.client.realms.task.LongRunningTask;
 import net.minecraft.client.realms.task.ResettingWorldTemplateTask;
 import net.minecraft.client.realms.task.SwitchSlotTask;
 import net.minecraft.client.realms.task.WorldCreationTask;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
@@ -214,8 +214,8 @@ extends RealmsScreen {
             }
             int l = this.getX();
             int m = this.getY();
-            context.drawTexture(RenderLayer::getGuiTextured, this.image, l + 2, m + 2, 0.0f, 0.0f, 56, 56, 56, 56, 56, 56, k);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, TEXTURE, l, m, 60, 60, k);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, this.image, l + 2, m + 2, 0.0f, 0.0f, 56, 56, 56, 56, 56, 56, k);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, l, m, 60, 60, k);
             int n = bl ? Colors.LIGHT_GRAY : Colors.WHITE;
             context.drawCenteredTextWithShadow(RealmsCreateWorldScreen.this.textRenderer, this.getMessage(), l + 28, m - 14, n);
         }

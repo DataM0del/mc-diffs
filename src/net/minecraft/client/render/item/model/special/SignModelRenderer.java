@@ -11,6 +11,7 @@ import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.WoodType;
@@ -25,6 +26,7 @@ import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.Identifier;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class SignModelRenderer
@@ -40,6 +42,13 @@ implements SimpleSpecialModelRenderer {
     @Override
     public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
         SignBlockEntityRenderer.renderAsItem(matrices, vertexConsumers, light, overlay, this.model, this.texture);
+    }
+
+    @Override
+    public void collectVertices(Set<Vector3f> vertices) {
+        MatrixStack lv = new MatrixStack();
+        SignBlockEntityRenderer.setTransformsForItem(lv);
+        this.model.getRootPart().collectVertices(lv, vertices);
     }
 
     @Environment(value=EnvType.CLIENT)

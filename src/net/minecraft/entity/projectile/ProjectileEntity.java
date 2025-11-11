@@ -5,13 +5,12 @@ package net.minecraft.entity.projectile;
 
 import com.google.common.base.MoreObjects;
 import it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
-import java.util.Objects;
-import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.block.BlockState;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.Ownable;
 import net.minecraft.entity.ProjectileDeflection;
@@ -20,7 +19,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
@@ -28,7 +26,8 @@ import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Uuids;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -47,9 +46,7 @@ implements Ownable {
     private static final boolean DEFAULT_LEFT_OWNER = false;
     private static final boolean DEFAULT_SHOT = false;
     @Nullable
-    private UUID ownerUuid;
-    @Nullable
-    private Entity owner;
+    protected LazyEntityReference<Entity> owner;
     private boolean leftOwner = false;
     private boolean shot = false;
     @Nullable
@@ -59,34 +56,18 @@ implements Ownable {
         super(arg, arg2);
     }
 
-    public void setOwner(@Nullable Entity entity) {
-        if (entity != null) {
-            this.ownerUuid = entity.getUuid();
-            this.owner = entity;
-        }
+    protected void setOwner(@Nullable LazyEntityReference<Entity> owner) {
+        this.owner = owner;
+    }
+
+    public void setOwner(@Nullable Entity owner) {
+        this.setOwner(owner != null ? new LazyEntityReference<Entity>(owner) : null);
     }
 
     @Override
     @Nullable
     public Entity getOwner() {
-        if (this.owner != null && !this.owner.isRemoved()) {
-            return this.owner;
-        }
-        if (this.ownerUuid != null) {
-            this.owner = this.getEntity(this.ownerUuid);
-            return this.owner;
-        }
-        return null;
-    }
-
-    @Nullable
-    protected Entity getEntity(UUID uuid) {
-        World world = this.getWorld();
-        if (world instanceof ServerWorld) {
-            ServerWorld lv = (ServerWorld)world;
-            return lv.getEntity(uuid);
-        }
-        return null;
+        return LazyEntityReference.resolve(this.owner, this.getWorld(), Entity.class);
     }
 
     public Entity getEffectCause() {
@@ -94,30 +75,23 @@ implements Ownable {
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.ownerUuid);
+    protected void writeCustomData(WriteView view) {
+        LazyEntityReference.writeData(this.owner, view, "Owner");
         if (this.leftOwner) {
-            nbt.putBoolean("LeftOwner", true);
+            view.putBoolean("LeftOwner", true);
         }
-        nbt.putBoolean("HasBeenShot", this.shot);
+        view.putBoolean("HasBeenShot", this.shot);
     }
 
     protected boolean isOwner(Entity entity) {
-        return entity.getUuid().equals(this.ownerUuid);
+        return this.owner != null && this.owner.uuidEquals(entity);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setOwner((UUID)nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null));
-        this.leftOwner = nbt.getBoolean("LeftOwner", false);
-        this.shot = nbt.getBoolean("HasBeenShot", false);
-    }
-
-    protected void setOwner(@Nullable UUID ownerUuid) {
-        if (!Objects.equals(this.ownerUuid, ownerUuid)) {
-            this.ownerUuid = ownerUuid;
-            this.owner = ownerUuid != null ? this.getEntity(ownerUuid) : null;
-        }
+    protected void readCustomData(ReadView view) {
+        this.setOwner(LazyEntityReference.fromData(view, "Owner"));
+        this.leftOwner = view.getBoolean("LeftOwner", false);
+        this.shot = view.getBoolean("HasBeenShot", false);
     }
 
     @Override
@@ -125,7 +99,6 @@ implements Ownable {
         super.copyFrom(original);
         if (original instanceof ProjectileEntity) {
             ProjectileEntity lv = (ProjectileEntity)original;
-            this.ownerUuid = lv.ownerUuid;
             this.owner = lv.owner;
         }
     }
@@ -146,7 +119,7 @@ implements Ownable {
         Entity lv = this.getOwner();
         if (lv != null) {
             Box lv2 = this.getBoundingBox().stretch(this.getVelocity()).expand(1.0);
-            return lv.getRootVehicle().streamSelfAndPassengers().filter(EntityPredicates.CAN_HIT).noneMatch(arg2 -> lv2.intersects(arg2.getBoundingBox()));
+            return lv.getRootVehicle().streamSelfAndPassengers().filter(EntityPredicates.CAN_HIT).noneMatch(entity -> lv2.intersects(entity.getBoundingBox()));
         }
         return true;
     }

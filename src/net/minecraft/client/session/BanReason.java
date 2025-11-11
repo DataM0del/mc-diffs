@@ -51,7 +51,7 @@ public enum BanReason {
             case 29 -> FRAUD;
             case 30 -> SPAM_OR_ADVERTISING;
             case 32 -> NUDITY_OR_PORNOGRAPHY;
-            case 33 -> SEXUALLY_INAPPROPRIATE;
+            case 33, 35, 36 -> SEXUALLY_INAPPROPRIATE;
             case 34 -> EXTREME_VIOLENCE_OR_GORE;
             case 53 -> IMMINENT_HARM_TO_PERSON_OR_PROPERTY;
             default -> null;

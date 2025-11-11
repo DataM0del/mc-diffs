@@ -17,7 +17,9 @@ import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Colors;
 import net.minecraft.util.math.ColorHelper;
+import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.lwjgl.system.MemoryStack;
@@ -65,18 +67,18 @@ public interface VertexConsumer {
         return this.overlay(uv & 0xFFFF, uv >> 16 & 0xFFFF);
     }
 
-    default public void quad(MatrixStack.Entry matrixEntry, BakedQuad quad, float red, float green, float blue, float i, int j, int k) {
-        this.quad(matrixEntry, quad, new float[]{1.0f, 1.0f, 1.0f, 1.0f}, red, green, blue, i, new int[]{j, j, j, j}, k, false);
+    default public void quad(MatrixStack.Entry matrixEntry, BakedQuad quad, float red, float green, float blue, float alpha, int light, int overlay) {
+        this.quad(matrixEntry, quad, new float[]{1.0f, 1.0f, 1.0f, 1.0f}, red, green, blue, alpha, new int[]{light, light, light, light}, overlay, false);
     }
 
-    default public void quad(MatrixStack.Entry matrixEntry, BakedQuad quad, float[] brightnesses, float red, float green, float blue, float i, int[] is, int j, boolean bl) {
+    default public void quad(MatrixStack.Entry matrixEntry, BakedQuad quad, float[] brightnesses, float red, float green, float blue, float alpha, int[] lights, int overlay, boolean colorize) {
         int[] js = quad.vertexData();
         Vector3fc vector3fc = quad.face().getFloatVector();
         Matrix4f matrix4f = matrixEntry.getPositionMatrix();
         Vector3f vector3f = matrixEntry.transformNormal(vector3fc, new Vector3f());
         int k = 8;
         int l = js.length / 8;
-        int m = (int)(i * 255.0f);
+        int m = (int)(alpha * 255.0f);
         int n = quad.lightEmission();
         try (MemoryStack memoryStack = MemoryStack.stackPush();){
             ByteBuffer byteBuffer = memoryStack.malloc(VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL.getVertexSize());
@@ -91,7 +93,7 @@ public interface VertexConsumer {
                 float p = byteBuffer.getFloat(0);
                 float q = byteBuffer.getFloat(4);
                 float r = byteBuffer.getFloat(8);
-                if (bl) {
+                if (colorize) {
                     float s = byteBuffer.get(12) & 0xFF;
                     float t = byteBuffer.get(13) & 0xFF;
                     u = byteBuffer.get(14) & 0xFF;
@@ -104,11 +106,11 @@ public interface VertexConsumer {
                     x = brightnesses[o] * blue * 255.0f;
                 }
                 int y = ColorHelper.getArgb(m, (int)v, (int)w, (int)x);
-                int z = LightmapTextureManager.applyEmission(is[o], n);
+                int z = LightmapTextureManager.applyEmission(lights[o], n);
                 u = byteBuffer.getFloat(16);
                 float aa = byteBuffer.getFloat(20);
                 Vector3f vector3f2 = matrix4f.transformPosition(p, q, r, new Vector3f());
-                this.vertex(vector3f2.x(), vector3f2.y(), vector3f2.z(), y, u, aa, j, z, vector3f.x(), vector3f.y(), vector3f.z());
+                this.vertex(vector3f2.x(), vector3f2.y(), vector3f2.z(), y, u, aa, overlay, z, vector3f.x(), vector3f.y(), vector3f.z());
             }
         }
     }
@@ -128,6 +130,11 @@ public interface VertexConsumer {
     default public VertexConsumer vertex(Matrix4f matrix, float x, float y, float z) {
         Vector3f vector3f = matrix.transformPosition(x, y, z, new Vector3f());
         return this.vertex(vector3f.x(), vector3f.y(), vector3f.z());
+    }
+
+    default public VertexConsumer vertex(Matrix3x2f matrix, float x, float y, float z) {
+        Vector2f vector2f = matrix.transformPosition(x, y, new Vector2f());
+        return this.vertex(vector2f.x(), vector2f.y(), z);
     }
 
     default public VertexConsumer normal(MatrixStack.Entry matrix, float x, float y, float z) {

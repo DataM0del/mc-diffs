@@ -9,8 +9,9 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.projectile.AbstractFireballEntity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
@@ -59,15 +60,15 @@ extends AbstractFireballEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putByte("ExplosionPower", (byte)this.explosionPower);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putByte("ExplosionPower", (byte)this.explosionPower);
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.explosionPower = nbt.getByte("ExplosionPower", (byte)1);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.explosionPower = view.getByte("ExplosionPower", (byte)1);
     }
 }
 

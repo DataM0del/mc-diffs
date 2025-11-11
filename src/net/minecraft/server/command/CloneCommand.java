@@ -12,8 +12,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -32,21 +32,26 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.text.Text;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.tick.WorldTickScheduler;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 public class CloneCommand {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final SimpleCommandExceptionType OVERLAP_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.clone.overlap"));
     private static final Dynamic2CommandExceptionType TOO_BIG_EXCEPTION = new Dynamic2CommandExceptionType((maxCount, count) -> Text.stringifiedTranslatable("commands.clone.toobig", maxCount, count));
     private static final SimpleCommandExceptionType FAILED_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.clone.failed"));
     public static final Predicate<CachedBlockPosition> IS_AIR_PREDICATE = pos -> !pos.getBlockState().isAir();
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess commandRegistryAccess) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("clone").requires(source -> source.hasPermissionLevel(2))).then(CloneCommand.createSourceArgs(commandRegistryAccess, context -> ((ServerCommandSource)context.getSource()).getWorld()))).then(CommandManager.literal("from").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("sourceDimension", DimensionArgumentType.dimension()).then(CloneCommand.createSourceArgs(commandRegistryAccess, context -> DimensionArgumentType.getDimensionArgument(context, "sourceDimension"))))));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("clone").requires(CommandManager.requirePermissionLevel(2))).then(CloneCommand.createSourceArgs(commandRegistryAccess, context -> ((ServerCommandSource)context.getSource()).getWorld()))).then(CommandManager.literal("from").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("sourceDimension", DimensionArgumentType.dimension()).then(CloneCommand.createSourceArgs(commandRegistryAccess, context -> DimensionArgumentType.getDimensionArgument(context, "sourceDimension"))))));
     }
 
     private static ArgumentBuilder<ServerCommandSource, ?> createSourceArgs(CommandRegistryAccess commandRegistryAccess, ArgumentGetter<CommandContext<ServerCommandSource>, ServerWorld> worldGetter) {
@@ -74,8 +79,6 @@ public class CloneCommand {
     }
 
     private static int execute(ServerCommandSource source, DimensionalPos begin, DimensionalPos end, DimensionalPos destination, Predicate<CachedBlockPosition> filter, Mode mode, boolean strict) throws CommandSyntaxException {
-        int l;
-        int k;
         int j;
         BlockPos lv = begin.position();
         BlockPos lv2 = end.position();
@@ -101,77 +104,83 @@ public class CloneCommand {
         ArrayList<BlockInfo> list = Lists.newArrayList();
         ArrayList<BlockInfo> list2 = Lists.newArrayList();
         ArrayList<BlockInfo> list3 = Lists.newArrayList();
-        LinkedList<Object> deque = Lists.newLinkedList();
-        BlockPos lv9 = new BlockPos(lv6.getMinX() - lv3.getMinX(), lv6.getMinY() - lv3.getMinY(), lv6.getMinZ() - lv3.getMinZ());
-        for (k = lv3.getMinZ(); k <= lv3.getMaxZ(); ++k) {
-            for (l = lv3.getMinY(); l <= lv3.getMaxY(); ++l) {
-                for (int i2 = lv3.getMinX(); i2 <= lv3.getMaxX(); ++i2) {
-                    Object lv10 = new BlockPos(i2, l, k);
-                    BlockPos lv11 = ((BlockPos)lv10).add(lv9);
-                    CachedBlockPosition lv12 = new CachedBlockPosition(lv7, (BlockPos)lv10, false);
-                    BlockState lv13 = lv12.getBlockState();
-                    if (!filter.test(lv12)) continue;
-                    BlockEntity lv14 = lv7.getBlockEntity((BlockPos)lv10);
-                    if (lv14 != null) {
-                        BlockEntityInfo lv15 = new BlockEntityInfo(lv14.createComponentlessNbt(source.getRegistryManager()), lv14.getComponents());
-                        list2.add(new BlockInfo(lv11, lv13, lv15));
-                        deque.addLast(lv10);
-                        continue;
+        LinkedList<BlockPos> deque = Lists.newLinkedList();
+        int k = 0;
+        try (ErrorReporter.Logging lv9 = new ErrorReporter.Logging(LOGGER);){
+            int m;
+            int l;
+            BlockPos lv10 = new BlockPos(lv6.getMinX() - lv3.getMinX(), lv6.getMinY() - lv3.getMinY(), lv6.getMinZ() - lv3.getMinZ());
+            for (l = lv3.getMinZ(); l <= lv3.getMaxZ(); ++l) {
+                for (m = lv3.getMinY(); m <= lv3.getMaxY(); ++m) {
+                    for (int n = lv3.getMinX(); n <= lv3.getMaxX(); ++n) {
+                        BlockPos lv11 = new BlockPos(n, m, l);
+                        BlockPos lv12 = lv11.add(lv10);
+                        CachedBlockPosition lv13 = new CachedBlockPosition(lv7, lv11, false);
+                        BlockState lv14 = lv13.getBlockState();
+                        if (!filter.test(lv13)) continue;
+                        BlockEntity lv15 = lv7.getBlockEntity(lv11);
+                        if (lv15 != null) {
+                            NbtWriteView lv16 = NbtWriteView.create(lv9.makeChild(lv15.getReporterContext()), source.getRegistryManager());
+                            lv15.writeComponentlessData(lv16);
+                            BlockEntityInfo lv17 = new BlockEntityInfo(lv16.getNbt(), lv15.getComponents());
+                            list2.add(new BlockInfo(lv12, lv14, lv17, lv8.getBlockState(lv12)));
+                            deque.addLast(lv11);
+                            continue;
+                        }
+                        if (lv14.isOpaqueFullCube() || lv14.isFullCube(lv7, lv11)) {
+                            list.add(new BlockInfo(lv12, lv14, null, lv8.getBlockState(lv12)));
+                            deque.addLast(lv11);
+                            continue;
+                        }
+                        list3.add(new BlockInfo(lv12, lv14, null, lv8.getBlockState(lv12)));
+                        deque.addFirst(lv11);
                     }
-                    if (lv13.isOpaqueFullCube() || lv13.isFullCube(lv7, (BlockPos)lv10)) {
-                        list.add(new BlockInfo(lv11, lv13, null));
-                        deque.addLast(lv10);
-                        continue;
-                    }
-                    list3.add(new BlockInfo(lv11, lv13, null));
-                    deque.addFirst(lv10);
                 }
             }
-        }
-        k = Block.NOTIFY_LISTENERS | (strict ? Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS : 0);
-        if (mode == Mode.MOVE) {
-            for (BlockPos blockPos : deque) {
-                lv7.setBlockState(blockPos, Blocks.BARRIER.getDefaultState(), k | Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS);
+            l = 2 | (strict ? 816 : 0);
+            if (mode == Mode.MOVE) {
+                for (BlockPos lv18 : deque) {
+                    lv7.setBlockState(lv18, Blocks.BARRIER.getDefaultState(), l | Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS);
+                }
+                m = strict ? l : Block.NOTIFY_ALL;
+                for (BlockPos lv11 : deque) {
+                    lv7.setBlockState(lv11, Blocks.AIR.getDefaultState(), m);
+                }
             }
-            l = strict ? k : Block.NOTIFY_ALL;
-            for (Object lv10 : deque) {
-                lv7.setBlockState((BlockPos)lv10, Blocks.AIR.getDefaultState(), l);
+            ArrayList<BlockInfo> list4 = Lists.newArrayList();
+            list4.addAll(list);
+            list4.addAll(list2);
+            list4.addAll(list3);
+            List<BlockInfo> list5 = Lists.reverse(list4);
+            for (BlockInfo lv19 : list5) {
+                lv8.setBlockState(lv19.pos, Blocks.BARRIER.getDefaultState(), l | Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS);
             }
-        }
-        ArrayList<BlockInfo> list4 = Lists.newArrayList();
-        list4.addAll(list);
-        list4.addAll(list2);
-        list4.addAll(list3);
-        List list5 = Lists.reverse(list4);
-        for (Iterator lv17 : list5) {
-            lv8.setBlockState(((BlockInfo)((Object)lv17)).pos, Blocks.BARRIER.getDefaultState(), k | Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS);
-        }
-        int n = 0;
-        for (BlockInfo lv18 : list4) {
-            if (!lv8.setBlockState(lv18.pos, lv18.state, k)) continue;
-            ++n;
-        }
-        for (BlockInfo lv18 : list2) {
-            BlockEntity lv19 = lv8.getBlockEntity(lv18.pos);
-            if (lv18.blockEntityInfo != null && lv19 != null) {
-                lv19.readComponentlessNbt(lv18.blockEntityInfo.nbt, lv8.getRegistryManager());
-                lv19.setComponents(lv18.blockEntityInfo.components);
-                lv19.markDirty();
+            for (BlockInfo lv19 : list4) {
+                if (!lv8.setBlockState(lv19.pos, lv19.state, l)) continue;
+                ++k;
             }
-            lv8.setBlockState(lv18.pos, lv18.state, k);
-        }
-        if (!strict) {
-            for (BlockInfo lv18 : list5) {
-                lv8.updateNeighbors(lv18.pos, lv18.state.getBlock());
+            for (BlockInfo lv19 : list2) {
+                BlockEntity lv20 = lv8.getBlockEntity(lv19.pos);
+                if (lv19.blockEntityInfo != null && lv20 != null) {
+                    lv20.readComponentlessData(NbtReadView.create(lv9.makeChild(lv20.getReporterContext()), lv8.getRegistryManager(), lv19.blockEntityInfo.nbt));
+                    lv20.setComponents(lv19.blockEntityInfo.components);
+                    lv20.markDirty();
+                }
+                lv8.setBlockState(lv19.pos, lv19.state, l);
             }
+            if (!strict) {
+                for (BlockInfo lv19 : list5) {
+                    lv8.onStateReplacedWithCommands(lv19.pos, lv19.previousStateAtDestination);
+                }
+            }
+            ((WorldTickScheduler)lv8.getBlockTickScheduler()).scheduleTicks(lv7.getBlockTickScheduler(), lv3, lv10);
         }
-        ((WorldTickScheduler)lv8.getBlockTickScheduler()).scheduleTicks(lv7.getBlockTickScheduler(), lv3, lv9);
-        if (n == 0) {
+        if (k == 0) {
             throw FAILED_EXCEPTION.create();
         }
-        int o = n;
+        int o = k;
         source.sendFeedback(() -> Text.translatable("commands.clone.success", o), true);
-        return n;
+        return k;
     }
 
     record DimensionalPos(ServerWorld dimension, BlockPos position) {
@@ -196,7 +205,7 @@ public class CloneCommand {
     record BlockEntityInfo(NbtCompound nbt, ComponentMap components) {
     }
 
-    record BlockInfo(BlockPos pos, BlockState state, @Nullable BlockEntityInfo blockEntityInfo) {
+    record BlockInfo(BlockPos pos, BlockState state, @Nullable BlockEntityInfo blockEntityInfo, BlockState previousStateAtDestination) {
         @Nullable
         public BlockEntityInfo blockEntityInfo() {
             return this.blockEntityInfo;

@@ -187,7 +187,7 @@ public class TestRunContext {
     }
 
     public static interface TestStructureSpawner {
-        public static final TestStructureSpawner REUSE = oldState -> Optional.of(oldState.init().startCountdown(1));
+        public static final TestStructureSpawner REUSE = oldState -> Optional.ofNullable(oldState.init()).map(arg -> arg.startCountdown(1));
         public static final TestStructureSpawner NOOP = oldState -> Optional.empty();
 
         public Optional<GameTestState> spawnStructure(GameTestState var1);

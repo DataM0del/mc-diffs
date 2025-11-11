@@ -75,6 +75,9 @@ public record ChunkBiomeDataS2CPacket(List<Serialized> chunkBiomeData) implement
             for (ChunkSection lv : chunk.getSectionArray()) {
                 lv.getBiomeContainer().writePacket(buf);
             }
+            if (buf.writerIndex() != buf.capacity()) {
+                throw new IllegalStateException("Didn't fill biome buffer: expected " + buf.capacity() + " bytes, got " + buf.writerIndex());
+            }
         }
 
         public void write(PacketByteBuf buf) {

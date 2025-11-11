@@ -138,10 +138,10 @@ SaveProperties {
             levelNbt.put("removed_features", LevelProperties.createStringList(this.removedFeatures));
         }
         NbtCompound lv = new NbtCompound();
-        lv.putString("Name", SharedConstants.getGameVersion().getName());
-        lv.putInt("Id", SharedConstants.getGameVersion().getSaveVersion().getId());
-        lv.putBoolean("Snapshot", !SharedConstants.getGameVersion().isStable());
-        lv.putString("Series", SharedConstants.getGameVersion().getSaveVersion().getSeries());
+        lv.putString("Name", SharedConstants.getGameVersion().name());
+        lv.putInt("Id", SharedConstants.getGameVersion().dataVersion().id());
+        lv.putBoolean("Snapshot", !SharedConstants.getGameVersion().stable());
+        lv.putString("Series", SharedConstants.getGameVersion().dataVersion().series());
         levelNbt.put("Version", lv);
         NbtHelper.putDataVersion(levelNbt);
         RegistryOps<NbtElement> dynamicOps = registryManager.getOps(NbtOps.INSTANCE);

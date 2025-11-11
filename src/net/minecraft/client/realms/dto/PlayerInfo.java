@@ -7,7 +7,9 @@
  */
 package net.minecraft.client.realms.dto;
 
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
+import com.mojang.util.UUIDTypeAdapter;
 import java.util.UUID;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -23,6 +25,7 @@ implements RealmsSerializable {
     @Nullable
     private String name;
     @SerializedName(value="uuid")
+    @JsonAdapter(value=UUIDTypeAdapter.class)
     private UUID uuid;
     @SerializedName(value="operator")
     private boolean operator;

@@ -9,18 +9,12 @@ package net.minecraft.client.gui.screen.ingame;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.SignBlock;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.AbstractSignEditScreen;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.SignBlockEntityRenderer;
-import net.minecraft.client.util.SpriteIdentifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -45,12 +39,8 @@ extends AbstractSignEditScreen {
     }
 
     @Override
-    protected void translateForRender(DrawContext context, BlockState state) {
-        super.translateForRender(context, state);
-        boolean bl = state.getBlock() instanceof SignBlock;
-        if (!bl) {
-            context.getMatrices().translate(0.0f, 35.0f, 0.0f);
-        }
+    protected float getYOffset() {
+        return 90.0f;
     }
 
     @Override
@@ -58,13 +48,12 @@ extends AbstractSignEditScreen {
         if (this.model == null) {
             return;
         }
-        context.getMatrices().translate(0.0f, 31.0f, 0.0f);
-        context.getMatrices().scale(62.500004f, 62.500004f, -62.500004f);
-        context.draw(vertexConsumers -> {
-            SpriteIdentifier lv = TexturedRenderLayers.getSignTextureId(this.signType);
-            VertexConsumer lv2 = lv.getVertexConsumer((VertexConsumerProvider)vertexConsumers, this.model::getLayer);
-            this.model.render(context.getMatrices(), lv2, 0xF000F0, OverlayTexture.DEFAULT_UV);
-        });
+        int i = this.width / 2;
+        int j = i - 48;
+        int k = 66;
+        int l = i + 48;
+        int m = 168;
+        context.addSign(this.model, 62.500004f, this.signType, j, 66, l, 168);
     }
 
     @Override

@@ -79,6 +79,9 @@ implements SoundInstanceListener {
             j = Math.max(j, this.client.textRenderer.getWidth(lv7.getText()));
         }
         j += this.client.textRenderer.getWidth("<") + this.client.textRenderer.getWidth(" ") + this.client.textRenderer.getWidth(">") + this.client.textRenderer.getWidth(" ");
+        if (!this.audibleEntries.isEmpty()) {
+            context.createNewRootLayer();
+        }
         for (SubtitleEntry lv7 : this.audibleEntries) {
             int k = 255;
             Text lv8 = lv7.getText();
@@ -94,9 +97,9 @@ implements SoundInstanceListener {
             float g = 1.0f;
             int o = this.client.textRenderer.getWidth(lv8);
             int p = MathHelper.floor(MathHelper.clampedLerp(255.0f, 75.0f, (float)(Util.getMeasuringTimeMs() - lv9.time) / (float)(3000.0 * d)));
-            context.getMatrices().push();
-            context.getMatrices().translate((float)context.getScaledWindowWidth() - (float)l * 1.0f - 2.0f, (float)(context.getScaledWindowHeight() - 35) - (float)(i * (m + 1)) * 1.0f, 0.0f);
-            context.getMatrices().scale(1.0f, 1.0f, 1.0f);
+            context.getMatrices().pushMatrix();
+            context.getMatrices().translate((float)context.getScaledWindowWidth() - (float)l * 1.0f - 2.0f, (float)(context.getScaledWindowHeight() - 35) - (float)(i * (m + 1)) * 1.0f);
+            context.getMatrices().scale(1.0f, 1.0f);
             context.fill(-l - 1, -n - 1, l + 1, n + 1, this.client.options.getTextBackgroundColor(0.8f));
             int q = ColorHelper.getArgb(255, p, p, p);
             if (!bl) {
@@ -107,7 +110,7 @@ implements SoundInstanceListener {
                 }
             }
             context.drawTextWithShadow(this.client.textRenderer, lv8, -o / 2, -n, q);
-            context.getMatrices().pop();
+            context.getMatrices().popMatrix();
             ++i;
         }
     }

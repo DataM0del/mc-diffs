@@ -59,7 +59,7 @@ extends Screen {
         this.chatField.setText(this.originalChatText);
         this.chatField.setChangedListener(this::onChatFieldUpdate);
         this.chatField.setFocusUnlocked(false);
-        this.addSelectableChild(this.chatField);
+        this.addDrawableChild(this.chatField);
         this.chatInputSuggestor = new ChatInputSuggestor(this.client, this, this.chatField, this.textRenderer, false, false, 1, 10, true, -805306368);
         this.chatInputSuggestor.setCanLeave(false);
         this.chatInputSuggestor.refresh();
@@ -189,14 +189,10 @@ extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.client.inGameHud.getChatHud().render(context, this.client.inGameHud.getTicks(), mouseX, mouseY, true);
         context.fill(2, this.height - 14, this.width - 2, this.height - 2, this.client.options.getTextBackgroundColor(Integer.MIN_VALUE));
-        this.chatField.render(context, mouseX, mouseY, deltaTicks);
+        this.client.inGameHud.getChatHud().render(context, this.client.inGameHud.getTicks(), mouseX, mouseY, true);
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.getMatrices().push();
-        context.getMatrices().translate(0.0f, 0.0f, 200.0f);
         this.chatInputSuggestor.render(context, mouseX, mouseY);
-        context.getMatrices().pop();
         MessageIndicator lv = this.client.inGameHud.getChatHud().getIndicatorAt(mouseX, mouseY);
         if (lv != null && lv.text() != null) {
             context.drawOrderedTooltip(this.textRenderer, this.textRenderer.wrapLines(lv.text(), 210), mouseX, mouseY);

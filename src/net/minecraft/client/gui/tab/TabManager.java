@@ -21,16 +21,24 @@ import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class TabManager {
-    private final Consumer<ClickableWidget> tabLoadConsumer;
-    private final Consumer<ClickableWidget> tabUnloadConsumer;
+    private final Consumer<ClickableWidget> tabLoadWidgetConsumer;
+    private final Consumer<ClickableWidget> tabUnloadWidgetConsumer;
+    private final Consumer<Tab> tabLoadTabConsumer;
+    private final Consumer<Tab> tabUnloadTabConsumer;
     @Nullable
     private Tab currentTab;
     @Nullable
     private ScreenRect tabArea;
 
-    public TabManager(Consumer<ClickableWidget> tabLoadConsumer, Consumer<ClickableWidget> tabUnloadConsumer) {
-        this.tabLoadConsumer = tabLoadConsumer;
-        this.tabUnloadConsumer = tabUnloadConsumer;
+    public TabManager(Consumer<ClickableWidget> tabLoadWidgetConsumer, Consumer<ClickableWidget> tabUnloadWidgetConsumer) {
+        this(tabLoadWidgetConsumer, tabUnloadWidgetConsumer, loadedTab -> {}, unloadedTab -> {});
+    }
+
+    public TabManager(Consumer<ClickableWidget> tabLoadWidgetConsumer, Consumer<ClickableWidget> tabUnloadWidgetConsumer, Consumer<Tab> tabLoadTabConsumer, Consumer<Tab> tabUnloadTabConsumer) {
+        this.tabLoadWidgetConsumer = tabLoadWidgetConsumer;
+        this.tabUnloadWidgetConsumer = tabUnloadWidgetConsumer;
+        this.tabLoadTabConsumer = tabLoadTabConsumer;
+        this.tabUnloadTabConsumer = tabUnloadTabConsumer;
     }
 
     public void setTabArea(ScreenRect tabArea) {
@@ -44,16 +52,19 @@ public class TabManager {
     public void setCurrentTab(Tab tab, boolean clickSound) {
         if (!Objects.equals(this.currentTab, tab)) {
             if (this.currentTab != null) {
-                this.currentTab.forEachChild(this.tabUnloadConsumer);
+                this.currentTab.forEachChild(this.tabUnloadWidgetConsumer);
             }
+            Tab lv = this.currentTab;
             this.currentTab = tab;
-            tab.forEachChild(this.tabLoadConsumer);
+            tab.forEachChild(this.tabLoadWidgetConsumer);
             if (this.tabArea != null) {
                 tab.refreshGrid(this.tabArea);
             }
             if (clickSound) {
                 MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 1.0f));
             }
+            this.tabUnloadTabConsumer.accept(lv);
+            this.tabLoadTabConsumer.accept(this.currentTab);
         }
     }
 

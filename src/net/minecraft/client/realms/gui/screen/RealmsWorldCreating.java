@@ -13,6 +13,7 @@ import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
+import java.util.List;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import net.fabricmc.api.EnvType;
@@ -23,6 +24,8 @@ import net.minecraft.client.gui.screen.NoticeScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.world.CreateWorldScreen;
 import net.minecraft.client.realms.dto.RealmsServer;
+import net.minecraft.client.realms.dto.RealmsSettingDto;
+import net.minecraft.client.realms.dto.RealmsSlot;
 import net.minecraft.client.realms.dto.RealmsWorldOptions;
 import net.minecraft.client.realms.exception.upload.CancelledRealmsUploadException;
 import net.minecraft.client.realms.exception.upload.FailedRealmsUploadException;
@@ -56,13 +59,14 @@ public class RealmsWorldCreating {
                 client.setScreen(new RealmsGenericErrorScreen(Text.translatable("mco.create.world.failed"), realmsScreen));
                 return true;
             }
-            RealmsWorldOptions lv = RealmsWorldOptions.create(levelProperties.getLevelInfo(), levelProperties.getLevelInfo().areCommandsAllowed(), SharedConstants.getGameVersion().getName());
-            RealmsUploader lv2 = new RealmsUploader(path2, lv, client.getSession(), arg3.id, slotId, UploadProgressTracker.create());
-            client.setScreenAndRender(new NoticeScreen(lv2::cancel, Text.translatable("mco.create.world.reset.title"), Text.empty(), ScreenTexts.CANCEL, false));
+            RealmsWorldOptions lv = RealmsWorldOptions.create(levelProperties.getLevelInfo(), levelProperties.getLevelInfo().areCommandsAllowed(), SharedConstants.getGameVersion().name());
+            RealmsSlot lv2 = new RealmsSlot(slotId, lv, List.of(RealmsSettingDto.ofHardcore(levelProperties.getLevelInfo().isHardcore())));
+            RealmsUploader lv3 = new RealmsUploader(path2, lv2, client.getSession(), arg3.id, UploadProgressTracker.create());
+            client.setScreenAndRender(new NoticeScreen(lv3::cancel, Text.translatable("mco.create.world.reset.title"), Text.empty(), ScreenTexts.CANCEL, false));
             if (creationTask != null) {
                 creationTask.run();
             }
-            lv2.upload().handleAsync((v, throwable) -> {
+            lv3.upload().handleAsync((v, throwable) -> {
                 if (throwable != null) {
                     if (throwable instanceof CompletionException) {
                         CompletionException completionException = (CompletionException)throwable;

@@ -10,14 +10,13 @@ package net.minecraft.client.realms.dto;
 import com.google.common.collect.Lists;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
-import java.util.Iterator;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.dto.PendingInvite;
 import net.minecraft.client.realms.dto.ValueObject;
+import net.minecraft.util.LenientJsonParser;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -29,12 +28,10 @@ extends ValueObject {
     public static PendingInvitesList parse(String json) {
         PendingInvitesList lv = new PendingInvitesList();
         try {
-            JsonParser jsonParser = new JsonParser();
-            JsonObject jsonObject = jsonParser.parse(json).getAsJsonObject();
+            JsonObject jsonObject = LenientJsonParser.parse(json).getAsJsonObject();
             if (jsonObject.get("invites").isJsonArray()) {
-                Iterator<JsonElement> iterator = jsonObject.get("invites").getAsJsonArray().iterator();
-                while (iterator.hasNext()) {
-                    lv.pendingInvites.add(PendingInvite.parse(iterator.next().getAsJsonObject()));
+                for (JsonElement jsonElement : jsonObject.get("invites").getAsJsonArray()) {
+                    lv.pendingInvites.add(PendingInvite.parse(jsonElement.getAsJsonObject()));
                 }
             }
         } catch (Exception exception) {

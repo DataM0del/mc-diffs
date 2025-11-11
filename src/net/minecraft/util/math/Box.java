@@ -243,6 +243,10 @@ public class Box {
         return this.intersects(Math.min(pos1.x, pos2.x), Math.min(pos1.y, pos2.y), Math.min(pos1.z, pos2.z), Math.max(pos1.x, pos2.x), Math.max(pos1.y, pos2.y), Math.max(pos1.z, pos2.z));
     }
 
+    public boolean contains(BlockPos pos) {
+        return this.intersects(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 1, pos.getZ() + 1);
+    }
+
     public boolean contains(Vec3d pos) {
         return this.contains(pos.x, pos.y, pos.z);
     }
@@ -349,9 +353,9 @@ public class Box {
         return approachDirection;
     }
 
-    public boolean collides(Vec3d arg, List<Box> boundingBoxes) {
+    public boolean collides(Vec3d pos, List<Box> boundingBoxes) {
         Vec3d lv = this.getCenter();
-        Vec3d lv2 = lv.add(arg);
+        Vec3d lv2 = lv.add(pos);
         for (Box lv3 : boundingBoxes) {
             Box lv4 = lv3.expand(this.getLengthX() * 0.5, this.getLengthY() * 0.5, this.getLengthZ() * 0.5);
             if (lv4.contains(lv2) || lv4.contains(lv)) {
@@ -367,6 +371,13 @@ public class Box {
         double d = Math.max(Math.max(this.minX - pos.x, pos.x - this.maxX), 0.0);
         double e = Math.max(Math.max(this.minY - pos.y, pos.y - this.maxY), 0.0);
         double f = Math.max(Math.max(this.minZ - pos.z, pos.z - this.maxZ), 0.0);
+        return MathHelper.squaredMagnitude(d, e, f);
+    }
+
+    public double squaredMagnitude(Box other) {
+        double d = Math.max(Math.max(this.minX - other.maxX, other.minX - this.maxX), 0.0);
+        double e = Math.max(Math.max(this.minY - other.maxY, other.minY - this.maxY), 0.0);
+        double f = Math.max(Math.max(this.minZ - other.maxZ, other.minZ - this.maxZ), 0.0);
         return MathHelper.squaredMagnitude(d, e, f);
     }
 

@@ -40,8 +40,8 @@ implements Drawable,
 Element,
 Widget,
 Selectable {
-    private static final double field_43055 = 0.5;
-    private static final double field_43056 = 3.0;
+    private static final double FOCUSED_NARRATION_DELAY = 0.5;
+    private static final double UNFOCUSED_NARRATION_DELAY = 3.0;
     protected int width;
     protected int height;
     private int x;
@@ -73,18 +73,13 @@ Selectable {
         if (!this.visible) {
             return;
         }
-        this.hovered = context.scissorContains(mouseX, mouseY) && mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
+        this.hovered = context.scissorContains(mouseX, mouseY) && this.method_72102(mouseX, mouseY);
         this.renderWidget(context, mouseX, mouseY, deltaTicks);
-        this.tooltip.render(this.isHovered(), this.isFocused(), this.getNavigationFocus());
+        this.tooltip.render(context, mouseX, mouseY, this.isHovered(), this.isFocused(), this.getNavigationFocus());
     }
 
     public void setTooltip(@Nullable Tooltip tooltip) {
         this.tooltip.setTooltip(tooltip);
-    }
-
-    @Nullable
-    public Tooltip getTooltip() {
-        return this.tooltip.getTooltip();
     }
 
     public void setTooltipDelay(Duration tooltipDelay) {
@@ -189,7 +184,7 @@ Selectable {
 
     @Override
     public boolean isMouseOver(double mouseX, double mouseY) {
-        return this.active && this.visible && mouseX >= (double)this.getX() && mouseY >= (double)this.getY() && mouseX < (double)this.getRight() && mouseY < (double)this.getBottom();
+        return this.active && this.visible && this.method_72102(mouseX, mouseY);
     }
 
     public void playDownSound(SoundManager soundManager) {
@@ -319,6 +314,10 @@ Selectable {
     @Override
     public ScreenRect getNavigationFocus() {
         return Widget.super.getNavigationFocus();
+    }
+
+    private boolean method_72102(double d, double e) {
+        return d >= (double)this.getX() && e >= (double)this.getY() && d < (double)this.getRight() && e < (double)this.getBottom();
     }
 
     public void setDimensionsAndPosition(int width, int height, int x, int y) {

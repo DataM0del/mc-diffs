@@ -14,7 +14,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.debug.DebugChart;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.TimeHelper;
 import net.minecraft.util.profiler.ServerTickType;
 import net.minecraft.util.profiler.log.MultiValueDebugSampleLog;
@@ -42,13 +41,13 @@ extends DebugChart {
     protected void drawOverlayBar(DrawContext context, int y, int x, int index) {
         long l = this.log.get(index, ServerTickType.TICK_SERVER_METHOD.ordinal());
         int m = this.getHeight(l);
-        context.fill(RenderLayer.getGuiOverlay(), x, y - m, x + 1, y, -6745839);
+        context.fill(x, y - m, x + 1, y, -6745839);
         long n = this.log.get(index, ServerTickType.SCHEDULED_TASKS.ordinal());
         int o = this.getHeight(n);
-        context.fill(RenderLayer.getGuiOverlay(), x, y - m - o, x + 1, y - m, -4548257);
+        context.fill(x, y - m - o, x + 1, y - m, -4548257);
         long p = this.log.get(index) - this.log.get(index, ServerTickType.IDLE.ordinal()) - l - n;
         int q = this.getHeight(p);
-        context.fill(RenderLayer.getGuiOverlay(), x, y - q - o - m, x + 1, y - o - m, -10547572);
+        context.fill(x, y - q - o - m, x + 1, y - o - m, -10547572);
     }
 
     @Override

@@ -17,12 +17,9 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SingleStackInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -83,26 +80,24 @@ implements SingleStackInventory.SingleStackBlockEntityInventory {
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        ItemStack lv2 = nbt.get(RECORD_ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY);
-        if (!this.recordStack.isEmpty() && !ItemStack.areItemsAndComponentsEqual(lv2, this.recordStack)) {
+    protected void readData(ReadView view) {
+        super.readData(view);
+        ItemStack lv = view.read(RECORD_ITEM_NBT_KEY, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        if (!this.recordStack.isEmpty() && !ItemStack.areItemsAndComponentsEqual(lv, this.recordStack)) {
             this.manager.stopPlaying(this.world, this.getCachedState());
         }
-        this.recordStack = lv2;
-        nbt.getLong(TICKS_SINCE_SONG_STARTED_NBT_KEY).ifPresent(ticksSinceSongStarted -> JukeboxSong.getSongEntryFromStack(registries, this.recordStack).ifPresent(song -> this.manager.setValues((RegistryEntry<JukeboxSong>)song, (long)ticksSinceSongStarted)));
+        this.recordStack = lv;
+        view.getOptionalLong(TICKS_SINCE_SONG_STARTED_NBT_KEY).ifPresent(ticksSinceSongStarted -> JukeboxSong.getSongEntryFromStack(view.getRegistries(), this.recordStack).ifPresent(song -> this.manager.setValues((RegistryEntry<JukeboxSong>)song, (long)ticksSinceSongStarted)));
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
+    protected void writeData(WriteView view) {
+        super.writeData(view);
         if (!this.getStack().isEmpty()) {
-            RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-            nbt.put(RECORD_ITEM_NBT_KEY, ItemStack.CODEC, lv, this.getStack());
+            view.put(RECORD_ITEM_NBT_KEY, ItemStack.CODEC, this.getStack());
         }
         if (this.manager.getSong() != null) {
-            nbt.putLong(TICKS_SINCE_SONG_STARTED_NBT_KEY, this.manager.getTicksSinceSongStarted());
+            view.putLong(TICKS_SINCE_SONG_STARTED_NBT_KEY, this.manager.getTicksSinceSongStarted());
         }
     }
 

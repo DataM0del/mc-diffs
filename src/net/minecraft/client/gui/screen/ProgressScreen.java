@@ -13,6 +13,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.ProgressListener;
 import org.jetbrains.annotations.Nullable;
 
@@ -80,10 +81,10 @@ implements ProgressListener {
         }
         super.render(context, mouseX, mouseY, deltaTicks);
         if (this.title != null) {
-            context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 70, 0xFFFFFF);
+            context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 70, Colors.WHITE);
         }
         if (this.task != null && this.progress != 0) {
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.empty().append(this.task).append(" " + this.progress + "%"), this.width / 2, 90, 0xFFFFFF);
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.empty().append(this.task).append(" " + this.progress + "%"), this.width / 2, 90, Colors.WHITE);
         }
     }
 }

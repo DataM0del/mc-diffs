@@ -157,6 +157,36 @@ public record NbtString(String value) implements NbtPrimitive
         builder.append((char)c);
     }
 
+    public static String method_72226(String string) {
+        StringBuilder stringBuilder = new StringBuilder();
+        NbtString.method_72225(string, stringBuilder);
+        return stringBuilder.toString();
+    }
+
+    public static void method_72225(String string, StringBuilder stringBuilder) {
+        block3: for (int i = 0; i < string.length(); ++i) {
+            char c = string.charAt(i);
+            switch (c) {
+                case '\"': 
+                case '\'': 
+                case '\\': {
+                    stringBuilder.append('\\');
+                    stringBuilder.append(c);
+                    continue block3;
+                }
+                default: {
+                    String string2 = SnbtParsing.escapeSpecialChar(c);
+                    if (string2 != null) {
+                        stringBuilder.append('\\');
+                        stringBuilder.append(string2);
+                        continue block3;
+                    }
+                    stringBuilder.append(c);
+                }
+            }
+        }
+    }
+
     @Override
     public NbtScanner.Result doAccept(NbtScanner visitor) {
         return visitor.visitString(this.value);

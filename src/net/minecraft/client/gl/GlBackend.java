@@ -7,8 +7,6 @@
  */
 package net.minecraft.client.gl;
 
-import com.mojang.blaze3d.buffers.BufferType;
-import com.mojang.blaze3d.buffers.BufferUsage;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.opengl.GlConst;
 import com.mojang.blaze3d.opengl.GlStateManager;
@@ -18,6 +16,7 @@ import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.logging.LogUtils;
 import java.nio.ByteBuffer;
@@ -38,14 +37,16 @@ import net.minecraft.client.gl.CompiledShader;
 import net.minecraft.client.gl.CompiledShaderPipeline;
 import net.minecraft.client.gl.DebugLabelManager;
 import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.FramebufferManager;
+import net.minecraft.client.gl.GlCommandEncoder;
 import net.minecraft.client.gl.GlDebug;
 import net.minecraft.client.gl.GlGpuBuffer;
 import net.minecraft.client.gl.GlImportProcessor;
-import net.minecraft.client.gl.GlResourceManager;
+import net.minecraft.client.gl.GpuBufferManager;
 import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.ShaderProgram;
+import net.minecraft.client.gl.VertexBufferManager;
 import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.texture.GlTextureView;
 import net.minecraft.client.util.TextureAllocationException;
 import net.minecraft.util.Identifier;
 import org.apache.commons.lang3.StringUtils;
@@ -54,6 +55,7 @@ import org.lwjgl.glfw.GLFW;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL31;
 import org.lwjgl.opengl.GLCapabilities;
 import org.slf4j.Logger;
 
@@ -66,17 +68,20 @@ implements GpuDevice {
     protected static boolean allowExtDebugLabel = true;
     protected static boolean allowGlArbDebugOutput = true;
     protected static boolean allowGlArbDirectAccess = true;
+    protected static boolean allowGlBufferStorage = true;
     private final CommandEncoder commandEncoder;
     @Nullable
     private final GlDebug glDebug;
     private final DebugLabelManager debugLabelManager;
     private final int maxTextureSize;
-    private final FramebufferManager framebufferManager;
+    private final BufferManager bufferManager;
     private final BiFunction<Identifier, ShaderType, String> defaultShaderSourceGetter;
     private final Map<RenderPipeline, CompiledShaderPipeline> pipelineCompileCache = new IdentityHashMap<RenderPipeline, CompiledShaderPipeline>();
     private final Map<ShaderKey, CompiledShader> shaderCompileCache = new HashMap<ShaderKey, CompiledShader>();
-    private final BufferManager bufferManager;
+    private final VertexBufferManager vertexBufferManager;
+    private final GpuBufferManager gpuBufferManager;
     private final Set<String> usedGlCapabilities = new HashSet<String>();
+    private final int uniformOffsetAlignment;
 
     public GlBackend(long contextId, int debugVerbosity, boolean sync, BiFunction<Identifier, ShaderType, String> shaderSourceGetter, boolean renderDebugLabels) {
         GLFW.glfwMakeContextCurrent(contextId);
@@ -85,11 +90,14 @@ implements GpuDevice {
         GLFW.glfwSetWindowSizeLimits(contextId, -1, -1, j, j);
         this.glDebug = GlDebug.enableDebug(debugVerbosity, sync, this.usedGlCapabilities);
         this.debugLabelManager = DebugLabelManager.create(gLCapabilities, renderDebugLabels, this.usedGlCapabilities);
-        this.bufferManager = BufferManager.create(gLCapabilities, this.debugLabelManager, this.usedGlCapabilities);
-        this.framebufferManager = FramebufferManager.createFramebuffer(gLCapabilities, this.usedGlCapabilities);
+        this.vertexBufferManager = VertexBufferManager.create(gLCapabilities, this.debugLabelManager, this.usedGlCapabilities);
+        this.gpuBufferManager = GpuBufferManager.create(gLCapabilities, this.usedGlCapabilities);
+        this.bufferManager = BufferManager.create(gLCapabilities, this.usedGlCapabilities);
         this.maxTextureSize = j;
         this.defaultShaderSourceGetter = shaderSourceGetter;
-        this.commandEncoder = new GlResourceManager(this);
+        this.commandEncoder = new GlCommandEncoder(this);
+        this.uniformOffsetAlignment = GL11.glGetInteger(GL31.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT);
+        GL11.glEnable(34895);
     }
 
     public DebugLabelManager getDebugLabelManager() {
@@ -102,58 +110,125 @@ implements GpuDevice {
     }
 
     @Override
-    public GpuTexture createTexture(@Nullable Supplier<String> supplier, TextureFormat textureFormat, int i, int j, int k) {
-        return this.createTexture(this.debugLabelManager.isUsable() && supplier != null ? supplier.get() : null, textureFormat, i, j, k);
+    public GpuTexture createTexture(@Nullable Supplier<String> supplier, int i, TextureFormat textureFormat, int j, int k, int l, int m) {
+        return this.createTexture(this.debugLabelManager.isUsable() && supplier != null ? supplier.get() : null, i, textureFormat, j, k, l, m);
     }
 
     @Override
-    public GpuTexture createTexture(@Nullable String string, TextureFormat textureFormat, int i, int j, int k) {
-        int m;
-        if (k < 1) {
+    public GpuTexture createTexture(@Nullable String string, int i, TextureFormat textureFormat, int j, int k, int l, int m) {
+        int r;
+        int o;
+        boolean bl;
+        if (m < 1) {
             throw new IllegalArgumentException("mipLevels must be at least 1");
         }
+        if (l < 1) {
+            throw new IllegalArgumentException("depthOrLayers must be at least 1");
+        }
+        boolean bl2 = bl = (i & 0x10) != 0;
+        if (bl) {
+            if (j != k) {
+                throw new IllegalArgumentException("Cubemap compatible textures must be square, but size is " + j + "x" + k);
+            }
+            if (l % 6 != 0) {
+                throw new IllegalArgumentException("Cubemap compatible textures must have a layer count with a multiple of 6, was " + l);
+            }
+            if (l > 6) {
+                throw new UnsupportedOperationException("Array textures are not yet supported");
+            }
+        } else if (l > 1) {
+            throw new UnsupportedOperationException("Array or 3D textures are not yet supported");
+        }
         GlStateManager.clearGlErrors();
-        int l = GlStateManager._genTexture();
+        int n = GlStateManager._genTexture();
         if (string == null) {
-            string = String.valueOf(l);
+            string = String.valueOf(n);
         }
-        GlStateManager._bindTexture(l);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, k - 1);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MIN_LOD, 0);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LOD, k - 1);
+        if (bl) {
+            GL11.glBindTexture(34067, n);
+            o = 34067;
+        } else {
+            GlStateManager._bindTexture(n);
+            o = GlConst.GL_TEXTURE_2D;
+        }
+        GlStateManager._texParameter(o, GL12.GL_TEXTURE_MAX_LEVEL, m - 1);
+        GlStateManager._texParameter(o, GL12.GL_TEXTURE_MIN_LOD, 0);
+        GlStateManager._texParameter(o, GL12.GL_TEXTURE_MAX_LOD, m - 1);
         if (textureFormat.hasDepthAspect()) {
-            GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_COMPARE_MODE, 0);
+            GlStateManager._texParameter(o, GlConst.GL_TEXTURE_COMPARE_MODE, 0);
         }
-        for (m = 0; m < k; ++m) {
-            GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, m, GlConst.toGlInternalId(textureFormat), i >> m, j >> m, 0, GlConst.toGlExternalId(textureFormat), GlConst.toGlType(textureFormat), null);
+        if (bl) {
+            for (int p : GlConst.CUBEMAP_TARGETS) {
+                for (int q = 0; q < m; ++q) {
+                    GlStateManager._texImage2D(p, q, GlConst.toGlInternalId(textureFormat), j >> q, k >> q, 0, GlConst.toGlExternalId(textureFormat), GlConst.toGlType(textureFormat), null);
+                }
+            }
+        } else {
+            for (int r2 = 0; r2 < m; ++r2) {
+                GlStateManager._texImage2D(o, r2, GlConst.toGlInternalId(textureFormat), j >> r2, k >> r2, 0, GlConst.toGlExternalId(textureFormat), GlConst.toGlType(textureFormat), null);
+            }
         }
-        m = GlStateManager._getError();
-        if (m == GlConst.GL_OUT_OF_MEMORY) {
-            throw new TextureAllocationException("Could not allocate texture of " + i + "x" + j + " for " + string);
+        if ((r = GlStateManager._getError()) == GlConst.GL_OUT_OF_MEMORY) {
+            throw new TextureAllocationException("Could not allocate texture of " + j + "x" + k + " for " + string);
         }
-        if (m != 0) {
-            throw new IllegalStateException("OpenGL error " + m);
+        if (r != 0) {
+            throw new IllegalStateException("OpenGL error " + r);
         }
-        GlTexture lv = new GlTexture(string, textureFormat, i, j, k, l);
+        GlTexture lv = new GlTexture(i, string, textureFormat, j, k, l, m, n);
         this.debugLabelManager.labelGlTexture(lv);
         return lv;
     }
 
     @Override
-    public GpuBuffer createBuffer(@Nullable Supplier<String> supplier, BufferType bufferType, BufferUsage bufferUsage, int i) {
-        if (i <= 0) {
-            throw new IllegalArgumentException("Buffer size must be greater than zero");
-        }
-        return new GlGpuBuffer(this.debugLabelManager, supplier, bufferType, bufferUsage, i, GlStateManager._glGenBuffers());
+    public GpuTextureView createTextureView(GpuTexture gpuTexture) {
+        return this.createTextureView(gpuTexture, 0, gpuTexture.getMipLevels());
     }
 
     @Override
-    public GpuBuffer createBuffer(@Nullable Supplier<String> supplier, BufferType bufferType, BufferUsage bufferUsage, ByteBuffer byteBuffer) {
+    public GpuTextureView createTextureView(GpuTexture gpuTexture, int i, int j) {
+        if (gpuTexture.isClosed()) {
+            throw new IllegalArgumentException("Can't create texture view with closed texture");
+        }
+        if (i < 0 || i + j > gpuTexture.getMipLevels()) {
+            throw new IllegalArgumentException(j + " mip levels starting from " + i + " would be out of range for texture with only " + gpuTexture.getMipLevels() + " mip levels");
+        }
+        return new GlTextureView((GlTexture)gpuTexture, i, j);
+    }
+
+    @Override
+    public GpuBuffer createBuffer(@Nullable Supplier<String> supplier, int i, int j) {
+        if (j <= 0) {
+            throw new IllegalArgumentException("Buffer size must be greater than zero");
+        }
+        GlStateManager.clearGlErrors();
+        GlGpuBuffer lv = this.gpuBufferManager.createBuffer(this.bufferManager, supplier, i, j);
+        int k = GlStateManager._getError();
+        if (k == GlConst.GL_OUT_OF_MEMORY) {
+            throw new TextureAllocationException("Could not allocate buffer of " + j + " for " + String.valueOf(supplier));
+        }
+        if (k != 0) {
+            throw new IllegalStateException("OpenGL error " + k);
+        }
+        this.debugLabelManager.labelGlGpuBuffer(lv);
+        return lv;
+    }
+
+    @Override
+    public GpuBuffer createBuffer(@Nullable Supplier<String> supplier, int i, ByteBuffer byteBuffer) {
         if (!byteBuffer.hasRemaining()) {
             throw new IllegalArgumentException("Buffer source must not be empty");
         }
-        GlGpuBuffer lv = new GlGpuBuffer(this.debugLabelManager, supplier, bufferType, bufferUsage, byteBuffer.remaining(), GlStateManager._glGenBuffers());
-        this.commandEncoder.writeToBuffer(lv, byteBuffer, 0);
+        GlStateManager.clearGlErrors();
+        long l = byteBuffer.remaining();
+        GlGpuBuffer lv = this.gpuBufferManager.createBuffer(this.bufferManager, supplier, i, byteBuffer);
+        int j = GlStateManager._getError();
+        if (j == GlConst.GL_OUT_OF_MEMORY) {
+            throw new TextureAllocationException("Could not allocate buffer of " + l + " for " + String.valueOf(supplier));
+        }
+        if (j != 0) {
+            throw new IllegalStateException("OpenGL error " + j);
+        }
+        this.debugLabelManager.labelGlGpuBuffer(lv);
         return lv;
     }
 
@@ -215,6 +290,11 @@ implements GpuDevice {
     }
 
     @Override
+    public int getUniformOffsetAlignment() {
+        return this.uniformOffsetAlignment;
+    }
+
+    @Override
     public void clearPipelineCache() {
         for (CompiledShaderPipeline lv : this.pipelineCompileCache.values()) {
             if (lv.program() == ShaderProgram.INVALID) continue;
@@ -238,8 +318,8 @@ implements GpuDevice {
         this.clearPipelineCache();
     }
 
-    public FramebufferManager getFramebufferManager() {
-        return this.framebufferManager;
+    public BufferManager getBufferManager() {
+        return this.bufferManager;
     }
 
     protected CompiledShaderPipeline compilePipelineCached(RenderPipeline pipeline) {
@@ -300,8 +380,12 @@ implements GpuDevice {
         return new CompiledShaderPipeline(pipeline, lv3);
     }
 
-    public BufferManager getBufferManager() {
-        return this.bufferManager;
+    public VertexBufferManager getVertexBufferManager() {
+        return this.vertexBufferManager;
+    }
+
+    public GpuBufferManager getGpuBufferManager() {
+        return this.gpuBufferManager;
     }
 
     public /* synthetic */ CompiledRenderPipeline precompilePipeline(RenderPipeline renderPipeline, @Nullable BiFunction biFunction) {

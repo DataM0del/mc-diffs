@@ -23,7 +23,7 @@ public class GameModeCommand {
     public static final int REQUIRED_PERMISSION_LEVEL = 2;
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("gamemode").requires(source -> source.hasPermissionLevel(2))).then(((RequiredArgumentBuilder)CommandManager.argument("gamemode", GameModeArgumentType.gameMode()).executes(commandContext -> GameModeCommand.execute(commandContext, Collections.singleton(((ServerCommandSource)commandContext.getSource()).getPlayerOrThrow()), GameModeArgumentType.getGameMode(commandContext, "gamemode")))).then(CommandManager.argument("target", EntityArgumentType.players()).executes(commandContext -> GameModeCommand.execute(commandContext, EntityArgumentType.getPlayers(commandContext, "target"), GameModeArgumentType.getGameMode(commandContext, "gamemode"))))));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("gamemode").requires(CommandManager.requirePermissionLevel(2))).then(((RequiredArgumentBuilder)CommandManager.argument("gamemode", GameModeArgumentType.gameMode()).executes(context -> GameModeCommand.execute(context, Collections.singleton(((ServerCommandSource)context.getSource()).getPlayerOrThrow()), GameModeArgumentType.getGameMode(context, "gamemode")))).then(CommandManager.argument("target", EntityArgumentType.players()).executes(context -> GameModeCommand.execute(context, EntityArgumentType.getPlayers(context, "target"), GameModeArgumentType.getGameMode(context, "gamemode"))))));
     }
 
     private static void sendFeedback(ServerCommandSource source, ServerPlayerEntity player, GameMode gameMode) {
@@ -41,11 +41,22 @@ public class GameModeCommand {
     private static int execute(CommandContext<ServerCommandSource> context, Collection<ServerPlayerEntity> targets, GameMode gameMode) {
         int i = 0;
         for (ServerPlayerEntity lv : targets) {
-            if (!lv.changeGameMode(gameMode)) continue;
-            GameModeCommand.sendFeedback(context.getSource(), lv, gameMode);
+            if (!GameModeCommand.execute(context.getSource(), lv, gameMode)) continue;
             ++i;
         }
         return i;
+    }
+
+    public static void execute(ServerPlayerEntity target, GameMode gameMode) {
+        GameModeCommand.execute(target.getCommandSource(), target, gameMode);
+    }
+
+    private static boolean execute(ServerCommandSource source, ServerPlayerEntity target, GameMode gameMode) {
+        if (target.changeGameMode(gameMode)) {
+            GameModeCommand.sendFeedback(source, target, gameMode);
+            return true;
+        }
+        return false;
     }
 }
 

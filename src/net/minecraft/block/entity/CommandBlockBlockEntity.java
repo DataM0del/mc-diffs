@@ -12,10 +12,10 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec2f;
@@ -71,21 +71,21 @@ extends BlockEntity {
     }
 
     @Override
-    protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.writeNbt(nbt, registries);
-        this.commandExecutor.writeNbt(nbt, registries);
-        nbt.putBoolean("powered", this.isPowered());
-        nbt.putBoolean("conditionMet", this.isConditionMet());
-        nbt.putBoolean("auto", this.isAuto());
+    protected void writeData(WriteView view) {
+        super.writeData(view);
+        this.commandExecutor.writeData(view);
+        view.putBoolean("powered", this.isPowered());
+        view.putBoolean("conditionMet", this.isConditionMet());
+        view.putBoolean("auto", this.isAuto());
     }
 
     @Override
-    protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        super.readNbt(nbt, registries);
-        this.commandExecutor.readNbt(nbt, registries);
-        this.powered = nbt.getBoolean("powered", false);
-        this.conditionMet = nbt.getBoolean("conditionMet", false);
-        this.setAuto(nbt.getBoolean("auto", false));
+    protected void readData(ReadView view) {
+        super.readData(view);
+        this.commandExecutor.readData(view);
+        this.powered = view.getBoolean("powered", false);
+        this.conditionMet = view.getBoolean("conditionMet", false);
+        this.setAuto(view.getBoolean("auto", false));
     }
 
     public CommandBlockExecutor getCommandExecutor() {
@@ -176,11 +176,11 @@ extends BlockEntity {
     }
 
     @Override
-    public void removeFromCopiedStackNbt(NbtCompound nbt) {
-        super.removeFromCopiedStackNbt(nbt);
-        nbt.remove("CustomName");
-        nbt.remove("conditionMet");
-        nbt.remove("powered");
+    public void removeFromCopiedStackData(WriteView view) {
+        super.removeFromCopiedStackData(view);
+        view.remove("CustomName");
+        view.remove("conditionMet");
+        view.remove("powered");
     }
 
     public static enum Type {

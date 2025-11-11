@@ -10,9 +10,9 @@ package net.minecraft.client.gui.screen.ingame;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.recipe.StonecuttingRecipe;
@@ -65,10 +65,10 @@ extends HandledScreen<StonecutterScreenHandler> {
     protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int k = this.x;
         int l = this.y;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         int m = (int)(41.0f * this.scrollAmount);
         Identifier lv = this.shouldScroll() ? SCROLLER_TEXTURE : SCROLLER_DISABLED_TEXTURE;
-        context.drawGuiTexture(RenderLayer::getGuiTextured, lv, k + 119, l + 15 + m, 12, 15);
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, k + 119, l + 15 + m, 12, 15);
         int n = this.x + 52;
         int o = this.y + 14;
         int p = this.scrollOffset + 12;
@@ -77,8 +77,8 @@ extends HandledScreen<StonecutterScreenHandler> {
     }
 
     @Override
-    protected void drawMouseoverTooltip(DrawContext drawContext, int x, int y) {
-        super.drawMouseoverTooltip(drawContext, x, y);
+    protected void drawMouseoverTooltip(DrawContext context, int x, int y) {
+        super.drawMouseoverTooltip(context, x, y);
         if (this.canCraft) {
             int k = this.x + 52;
             int l = this.y + 14;
@@ -91,7 +91,7 @@ extends HandledScreen<StonecutterScreenHandler> {
                 if (x < p || x >= p + 16 || y < q || y >= q + 18) continue;
                 ContextParameterMap lv2 = SlotDisplayContexts.createParameters(this.client.world);
                 SlotDisplay lv3 = lv.entries().get(n).recipe().optionDisplay();
-                drawContext.drawItemTooltip(this.textRenderer, lv3.getFirst(lv2), x, y);
+                context.drawItemTooltip(this.textRenderer, lv3.getFirst(lv2), x, y);
             }
         }
     }
@@ -103,7 +103,7 @@ extends HandledScreen<StonecutterScreenHandler> {
             int q = o / 4;
             int r = y + q * 18 + 2;
             Identifier lv = n == ((StonecutterScreenHandler)this.handler).getSelectedRecipe() ? RECIPE_SELECTED_TEXTURE : (mouseX >= p && mouseY >= r && mouseX < p + 16 && mouseY < r + 18 ? RECIPE_HIGHLIGHTED_TEXTURE : RECIPE_TEXTURE);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, lv, p, r - 1, 16, 18);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, p, r - 1, 16, 18);
         }
     }
 

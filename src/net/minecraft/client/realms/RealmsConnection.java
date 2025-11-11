@@ -14,11 +14,11 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.QuickPlayLogger;
+import net.minecraft.client.gui.screen.DisconnectedScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.network.ClientLoginNetworkHandler;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.realms.dto.RealmsServer;
-import net.minecraft.client.realms.gui.screen.DisconnectedRealmsScreen;
 import net.minecraft.client.resource.server.ServerResourcePackManager;
 import net.minecraft.client.session.report.ReporterEnvironment;
 import net.minecraft.network.ClientConnection;
@@ -43,7 +43,7 @@ public class RealmsConnection {
     public void connect(final RealmsServer server, ServerAddress address) {
         final MinecraftClient lv = MinecraftClient.getInstance();
         lv.loadBlockList();
-        lv.getNarratorManager().narrate(Text.translatable("mco.connect.success"));
+        lv.getNarratorManager().narrateSystemImmediately(Text.translatable("mco.connect.success"));
         final String string = address.getAddress();
         final int i = address.getPort();
         new Thread("Realms-connect-task"){
@@ -86,7 +86,7 @@ public class RealmsConnection {
                         String string2 = String.valueOf(inetSocketAddress) + ":" + i;
                         string3 = string3.replaceAll(string2, "");
                     }
-                    DisconnectedRealmsScreen lv2 = new DisconnectedRealmsScreen(RealmsConnection.this.onlineScreen, ScreenTexts.CONNECT_FAILED, Text.translatable("disconnect.genericReason", string3));
+                    DisconnectedScreen lv2 = new DisconnectedScreen(RealmsConnection.this.onlineScreen, (Text)Text.translatable("mco.connect.failed"), Text.translatable("disconnect.genericReason", string3), ScreenTexts.BACK);
                     lv.execute(() -> lv.setScreen(lv2));
                 }
             }

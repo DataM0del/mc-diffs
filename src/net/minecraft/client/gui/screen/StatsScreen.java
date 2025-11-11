@@ -17,6 +17,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
@@ -25,7 +26,6 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
 import net.minecraft.client.gui.widget.LoadingWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.component.DataComponentTypes;
@@ -138,11 +138,6 @@ extends Screen {
             this.setInitialFocus();
             this.downloadingStats = false;
         }
-    }
-
-    @Override
-    public boolean shouldPause() {
-        return !this.downloadingStats;
     }
 
     public void selectStatList(@Nullable AlwaysSelectedEntryListWidget<?> list) {
@@ -273,16 +268,16 @@ extends Screen {
             }
             for (k = 0; k < this.headerIconTextures.length; ++k) {
                 lv = this.selectedHeaderColumn == k ? SLOT_TEXTURE : HEADER_TEXTURE;
-                context.drawGuiTexture(RenderLayer::getGuiTextured, lv, x + this.getIconX(k) - 18, y + 1, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, x + this.getIconX(k) - 18, y + 1, 18, 18);
             }
             if (this.selectedStatType != null) {
                 k = this.getIconX(this.getHeaderIndex(this.selectedStatType)) - 36;
                 lv = this.listOrder == 1 ? SORT_UP_TEXTURE : SORT_DOWN_TEXTURE;
-                context.drawGuiTexture(RenderLayer::getGuiTextured, lv, x + k, y + 1, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, x + k, y + 1, 18, 18);
             }
             for (k = 0; k < this.headerIconTextures.length; ++k) {
                 int l = this.selectedHeaderColumn == k ? 1 : 0;
-                context.drawGuiTexture(RenderLayer::getGuiTextured, this.headerIconTextures[k], x + this.getIconX(k) - 18 + l, y + 1 + l, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.headerIconTextures[k], x + this.getIconX(k) - 18 + l, y + 1 + l, 18, 18);
             }
         }
 
@@ -424,7 +419,7 @@ extends Screen {
 
             @Override
             public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_TEXTURE, x, y, 18, 18);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SLOT_TEXTURE, x, y, 18, 18);
                 context.drawItemWithoutEntity(this.item.getDefaultStack(), x + 1, y + 1);
                 if (StatsScreen.this.itemStats != null) {
                     int p;

@@ -142,6 +142,7 @@ public class Properties {
     public static final int CHARGES_MIN = 0;
     public static final int CHARGES_MAX = 4;
     public static final IntProperty CHARGES = IntProperty.of("charges", 0, 4);
+    public static final IntProperty HYDRATION = IntProperty.of("hydration", 0, 3);
     public static final IntProperty ROTATION = IntProperty.of("rotation", 0, RotationPropertyHelper.getMax());
     public static final EnumProperty<BedPart> BED_PART = EnumProperty.of("part", BedPart.class);
     public static final EnumProperty<ChestType> CHEST_TYPE = EnumProperty.of("type", ChestType.class);

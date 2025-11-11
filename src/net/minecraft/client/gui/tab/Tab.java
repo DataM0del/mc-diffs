@@ -18,6 +18,8 @@ import net.minecraft.text.Text;
 public interface Tab {
     public Text getTitle();
 
+    public Text getNarratedHint();
+
     public void forEachChild(Consumer<ClickableWidget> var1);
 
     public void refreshGrid(ScreenRect var1);

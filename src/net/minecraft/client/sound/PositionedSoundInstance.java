@@ -35,11 +35,11 @@ extends AbstractSoundInstance {
     }
 
     public static PositionedSoundInstance master(SoundEvent sound, float pitch, float volume) {
-        return new PositionedSoundInstance(sound.id(), SoundCategory.MASTER, volume, pitch, SoundInstance.createRandom(), false, 0, SoundInstance.AttenuationType.NONE, 0.0, 0.0, 0.0, true);
+        return new PositionedSoundInstance(sound.id(), SoundCategory.UI, volume, pitch, SoundInstance.createRandom(), false, 0, SoundInstance.AttenuationType.NONE, 0.0, 0.0, 0.0, true);
     }
 
-    public static PositionedSoundInstance music(SoundEvent sound) {
-        return new PositionedSoundInstance(sound.id(), SoundCategory.MUSIC, 1.0f, 1.0f, SoundInstance.createRandom(), false, 0, SoundInstance.AttenuationType.NONE, 0.0, 0.0, 0.0, true);
+    public static PositionedSoundInstance music(SoundEvent sound, float volume) {
+        return new PositionedSoundInstance(sound.id(), SoundCategory.MUSIC, volume, 1.0f, SoundInstance.createRandom(), false, 0, SoundInstance.AttenuationType.NONE, 0.0, 0.0, 0.0, true);
     }
 
     public static PositionedSoundInstance record(SoundEvent sound, Vec3d pos) {

@@ -41,10 +41,11 @@ implements ItemModel {
 
     @Override
     public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+        state.addModelKey(this);
         ItemRenderState.LayerRenderState lv = state.newLayer();
         lv.setRenderLayer(TexturedRenderLayers.getEntityCutout());
         this.settings.addSettings(lv, displayContext);
-        lv.setVector(this.vector);
+        lv.setVertices(this.vector);
         lv.getQuads().addAll(this.quads);
     }
 }

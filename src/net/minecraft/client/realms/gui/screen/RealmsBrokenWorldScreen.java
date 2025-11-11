@@ -11,16 +11,18 @@ import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.realms.RealmsClient;
 import net.minecraft.client.realms.dto.RealmsServer;
-import net.minecraft.client.realms.dto.RealmsWorldOptions;
+import net.minecraft.client.realms.dto.RealmsSlot;
 import net.minecraft.client.realms.dto.WorldDownload;
 import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.gui.RealmsPopups;
@@ -33,7 +35,7 @@ import net.minecraft.client.realms.gui.screen.RealmsScreen;
 import net.minecraft.client.realms.task.OpenServerTask;
 import net.minecraft.client.realms.task.SwitchSlotTask;
 import net.minecraft.client.realms.util.RealmsTextureManager;
-import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.realms.util.RealmsUtil;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
@@ -82,14 +84,14 @@ extends RealmsScreen {
     }
 
     private void addButtons() {
-        for (Map.Entry<Integer, RealmsWorldOptions> entry : this.serverData.slots.entrySet()) {
+        for (Map.Entry<Integer, RealmsSlot> entry : this.serverData.slots.entrySet()) {
             ButtonWidget lv;
             boolean bl;
             int i = entry.getKey();
             boolean bl2 = bl = i != this.serverData.activeSlot || this.serverData.isMinigame();
             if (bl) {
                 lv = ButtonWidget.builder(Text.translatable("mco.brokenworld.play"), button -> this.client.setScreen(new RealmsLongRunningMcoTaskScreen(this.parent, new SwitchSlotTask(this.serverData.id, i, this::play)))).dimensions(this.getFramePositionX(i), RealmsBrokenWorldScreen.row(8), 80, 20).build();
-                lv.active = !this.serverData.slots.get((Object)Integer.valueOf((int)i)).empty;
+                lv.active = !this.serverData.slots.get((Object)Integer.valueOf((int)i)).options.empty;
             } else {
                 lv = ButtonWidget.builder(Text.translatable("mco.brokenworld.download"), button -> this.client.setScreen(RealmsPopups.createInfoPopup(this, Text.translatable("mco.configure.world.restore.download.question.line1"), arg -> this.downloadWorld(i)))).dimensions(this.getFramePositionX(i), RealmsBrokenWorldScreen.row(8), 80, 20).build();
             }
@@ -116,12 +118,12 @@ extends RealmsScreen {
         if (this.serverData == null) {
             return;
         }
-        for (Map.Entry<Integer, RealmsWorldOptions> entry : this.serverData.slots.entrySet()) {
-            if (entry.getValue().templateImage != null && entry.getValue().templateId != -1L) {
-                this.drawSlotFrame(context, this.getFramePositionX(entry.getKey()), RealmsBrokenWorldScreen.row(1) + 5, mouseX, mouseY, this.serverData.activeSlot == entry.getKey() && !this.isMinigame(), entry.getValue().getSlotName(entry.getKey()), entry.getKey(), entry.getValue().templateId, entry.getValue().templateImage, entry.getValue().empty);
+        for (Map.Entry<Integer, RealmsSlot> entry : this.serverData.slots.entrySet()) {
+            if (entry.getValue().options.templateImage != null && entry.getValue().options.templateId != -1L) {
+                this.drawSlotFrame(context, this.getFramePositionX(entry.getKey()), RealmsBrokenWorldScreen.row(1) + 5, mouseX, mouseY, this.serverData.activeSlot == entry.getKey() && !this.isMinigame(), entry.getValue().options.getSlotName(entry.getKey()), entry.getKey(), entry.getValue().options.templateId, entry.getValue().options.templateImage, entry.getValue().options.empty);
                 continue;
             }
-            this.drawSlotFrame(context, this.getFramePositionX(entry.getKey()), RealmsBrokenWorldScreen.row(1) + 5, mouseX, mouseY, this.serverData.activeSlot == entry.getKey() && !this.isMinigame(), entry.getValue().getSlotName(entry.getKey()), entry.getKey(), -1L, null, entry.getValue().empty);
+            this.drawSlotFrame(context, this.getFramePositionX(entry.getKey()), RealmsBrokenWorldScreen.row(1) + 5, mouseX, mouseY, this.serverData.activeSlot == entry.getKey() && !this.isMinigame(), entry.getValue().options.getSlotName(entry.getKey()), entry.getKey(), -1L, null, entry.getValue().options.empty);
         }
     }
 
@@ -129,17 +131,15 @@ extends RealmsScreen {
         return this.left_x + (i - 1) * 110;
     }
 
+    public Screen method_72203(RealmsServiceException arg) {
+        return new RealmsGenericErrorScreen(arg, this.parent);
+    }
+
     private void fetchServerData(long worldId) {
-        new Thread(() -> {
-            RealmsClient lv = RealmsClient.create();
-            try {
-                this.serverData = lv.getOwnWorld(worldId);
-                this.addButtons();
-            } catch (RealmsServiceException lv2) {
-                LOGGER.error("Couldn't get own world", lv2);
-                this.client.setScreen(new RealmsGenericErrorScreen(lv2, this.parent));
-            }
-        }).start();
+        RealmsUtil.method_72217(arg -> arg.getOwnWorld(worldId), RealmsUtil.method_72221(this::method_72203, "Couldn't get own world")).thenAcceptAsync(arg -> {
+            this.serverData = arg;
+            this.addButtons();
+        }, (Executor)this.client);
     }
 
     public void play() {
@@ -153,7 +153,7 @@ extends RealmsScreen {
                     this.client.execute(() -> RealmsMainScreen.play(lv2, this));
                 } catch (RealmsServiceException lv3) {
                     LOGGER.error("Couldn't get own world", lv3);
-                    this.client.execute(() -> this.client.setScreen(this.parent));
+                    this.client.execute(() -> this.client.setScreen(this.method_72203(lv3)));
                 }
             }
         }).start();
@@ -192,12 +192,12 @@ extends RealmsScreen {
         Identifier lv = empty ? RealmsWorldSlotButton.EMPTY_FRAME : (templateImage != null && templateId != -1L ? RealmsTextureManager.getTextureId(String.valueOf(templateId), templateImage) : (slotId == 1 ? RealmsWorldSlotButton.PANORAMA_0 : (slotId == 2 ? RealmsWorldSlotButton.PANORAMA_2 : (slotId == 3 ? RealmsWorldSlotButton.PANORAMA_3 : RealmsTextureManager.getTextureId(String.valueOf(this.serverData.minigameId), this.serverData.minigameImage)))));
         if (activeSlot) {
             float f = 0.9f + 0.1f * MathHelper.cos((float)this.animTick * 0.2f);
-            context.drawTexture(RenderLayer::getGuiTextured, lv, x + 3, y + 3, 0.0f, 0.0f, 74, 74, 74, 74, 74, 74, ColorHelper.fromFloats(1.0f, f, f, f));
-            context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_FRAME_TEXTURE, x, y, 80, 80);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, lv, x + 3, y + 3, 0.0f, 0.0f, 74, 74, 74, 74, 74, 74, ColorHelper.fromFloats(1.0f, f, f, f));
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SLOT_FRAME_TEXTURE, x, y, 80, 80);
         } else {
             int o = ColorHelper.fromFloats(1.0f, 0.56f, 0.56f, 0.56f);
-            context.drawTexture(RenderLayer::getGuiTextured, lv, x + 3, y + 3, 0.0f, 0.0f, 74, 74, 74, 74, 74, 74, o);
-            context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_FRAME_TEXTURE, x, y, 80, 80, o);
+            context.drawTexture(RenderPipelines.GUI_TEXTURED, lv, x + 3, y + 3, 0.0f, 0.0f, 74, 74, 74, 74, 74, 74, o);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SLOT_FRAME_TEXTURE, x, y, 80, 80, o);
         }
         context.drawCenteredTextWithShadow(this.textRenderer, slotName, x + 40, y + 66, Colors.WHITE);
     }

@@ -33,6 +33,7 @@ import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.gen.feature.EndPlatformFeature;
+import org.jetbrains.annotations.Nullable;
 
 public class EndPortalBlock
 extends BlockWithEntity
@@ -80,6 +81,7 @@ implements Portal {
     }
 
     @Override
+    @Nullable
     public TeleportTarget createTeleportTarget(ServerWorld world, Entity entity, BlockPos pos) {
         Set<PositionFlag> set;
         float f;
@@ -99,7 +101,7 @@ implements Portal {
                 lv4 = lv4.subtract(0.0, 1.0, 0.0);
             }
         } else {
-            f = 0.0f;
+            f = lv2.getSpawnAngle();
             set = PositionFlag.combine(PositionFlag.DELTA, PositionFlag.ROT);
             if (entity instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv5 = (ServerPlayerEntity)entity;

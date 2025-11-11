@@ -7,7 +7,6 @@ import com.google.common.collect.Maps;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import net.minecraft.block.piston.PistonBehavior;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.ComponentsAccess;
@@ -17,6 +16,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.Ownable;
 import net.minecraft.entity.damage.DamageSource;
@@ -24,15 +24,12 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Uuids;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
@@ -60,6 +57,8 @@ implements Ownable {
     private static final int DEFAULT_WAIT_TIME = 20;
     private static final int DEFAULT_REAPPLICATION_DELAY = 20;
     private static final EntityEffectParticleEffect DEFAULT_PARTICLE_EFFECT = EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1);
+    @Nullable
+    private ParticleEffect customParticle;
     private PotionContentsComponent potionContentsComponent = PotionContentsComponent.DEFAULT;
     private float potionDurationScale = 1.0f;
     private final Map<Entity, Integer> affectedEntities = Maps.newHashMap();
@@ -70,9 +69,7 @@ implements Ownable {
     private float radiusOnUse = 0.0f;
     private float radiusGrowth = 0.0f;
     @Nullable
-    private LivingEntity owner;
-    @Nullable
-    private UUID ownerUuid;
+    private LazyEntityReference<LivingEntity> owner;
 
     public AreaEffectCloudEntity(EntityType<? extends AreaEffectCloudEntity> arg, World arg2) {
         super(arg, arg2);
@@ -112,19 +109,24 @@ implements Ownable {
 
     public void setPotionContents(PotionContentsComponent potionContentsComponent) {
         this.potionContentsComponent = potionContentsComponent;
-        this.updateColor();
+        this.updateParticle();
+    }
+
+    public void setParticleType(@Nullable ParticleEffect customParticle) {
+        this.customParticle = customParticle;
+        this.updateParticle();
     }
 
     public void setPotionDurationScale(float potionDurationScale) {
         this.potionDurationScale = potionDurationScale;
     }
 
-    private void updateColor() {
-        ParticleEffect lv = this.dataTracker.get(PARTICLE);
-        if (lv instanceof EntityEffectParticleEffect) {
-            EntityEffectParticleEffect lv2 = (EntityEffectParticleEffect)lv;
-            int i = this.potionContentsComponent.equals(PotionContentsComponent.DEFAULT) ? 0 : this.potionContentsComponent.getColor();
-            this.dataTracker.set(PARTICLE, EntityEffectParticleEffect.create(lv2.getType(), ColorHelper.fullAlpha(i)));
+    private void updateParticle() {
+        if (this.customParticle != null) {
+            this.dataTracker.set(PARTICLE, this.customParticle);
+        } else {
+            int i = ColorHelper.fullAlpha(this.potionContentsComponent.getColor());
+            this.dataTracker.set(PARTICLE, EntityEffectParticleEffect.create(DEFAULT_PARTICLE_EFFECT.getType(), i));
         }
     }
 
@@ -134,10 +136,6 @@ implements Ownable {
 
     public ParticleEffect getParticleType() {
         return this.getDataTracker().get(PARTICLE);
-    }
-
-    public void setParticleType(ParticleEffect particle) {
-        this.getDataTracker().set(PARTICLE, particle);
     }
 
     protected void setWaiting(boolean waiting) {
@@ -192,7 +190,7 @@ implements Ownable {
             double l = this.getZ() + (double)(MathHelper.sin(h) * k);
             if (lv.getType() == ParticleTypes.ENTITY_EFFECT) {
                 if (bl && this.random.nextBoolean()) {
-                    this.getWorld().addImportantParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, -1), d, e, l, 0.0, 0.0, 0.0);
+                    this.getWorld().addImportantParticleClient(DEFAULT_PARTICLE_EFFECT, d, e, l, 0.0, 0.0, 0.0);
                     continue;
                 }
                 this.getWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
@@ -208,7 +206,7 @@ implements Ownable {
 
     private void serverTick(ServerWorld world) {
         boolean bl2;
-        if (this.duration != -1 && this.age >= this.waitTime + this.duration) {
+        if (this.duration != -1 && this.age - this.waitTime >= this.duration) {
             this.discard();
             return;
         }
@@ -302,61 +300,48 @@ implements Ownable {
     }
 
     public void setOwner(@Nullable LivingEntity owner) {
-        this.owner = owner;
-        this.ownerUuid = owner == null ? null : owner.getUuid();
+        this.owner = owner != null ? new LazyEntityReference<LivingEntity>(owner) : null;
     }
 
     @Override
     @Nullable
     public LivingEntity getOwner() {
-        World world;
-        if (this.owner != null && !this.owner.isRemoved()) {
-            return this.owner;
-        }
-        if (this.ownerUuid != null && (world = this.getWorld()) instanceof ServerWorld) {
-            LivingEntity lv2;
-            ServerWorld lv = (ServerWorld)world;
-            Entity entity = lv.getEntity(this.ownerUuid);
-            this.owner = entity instanceof LivingEntity ? (lv2 = (LivingEntity)entity) : null;
-        }
-        return this.owner;
+        return LazyEntityReference.resolve(this.owner, this.getWorld(), LivingEntity.class);
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.age = nbt.getInt("Age", 0);
-        this.duration = nbt.getInt("Duration", -1);
-        this.waitTime = nbt.getInt("WaitTime", 20);
-        this.reapplicationDelay = nbt.getInt("ReapplicationDelay", 20);
-        this.durationOnUse = nbt.getInt("DurationOnUse", 0);
-        this.radiusOnUse = nbt.getFloat("RadiusOnUse", 0.0f);
-        this.radiusGrowth = nbt.getFloat("RadiusPerTick", 0.0f);
-        this.setRadius(nbt.getFloat("Radius", 3.0f));
-        this.ownerUuid = nbt.get("Owner", Uuids.INT_STREAM_CODEC).orElse(null);
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        this.setParticleType(nbt.get("Particle", ParticleTypes.TYPE_CODEC, lv).orElse(DEFAULT_PARTICLE_EFFECT));
-        this.setPotionContents(nbt.get("potion_contents", PotionContentsComponent.CODEC, lv).orElse(PotionContentsComponent.DEFAULT));
-        this.potionDurationScale = nbt.getFloat("potion_duration_scale", 1.0f);
+    protected void readCustomData(ReadView view) {
+        this.age = view.getInt("Age", 0);
+        this.duration = view.getInt("Duration", -1);
+        this.waitTime = view.getInt("WaitTime", 20);
+        this.reapplicationDelay = view.getInt("ReapplicationDelay", 20);
+        this.durationOnUse = view.getInt("DurationOnUse", 0);
+        this.radiusOnUse = view.getFloat("RadiusOnUse", 0.0f);
+        this.radiusGrowth = view.getFloat("RadiusPerTick", 0.0f);
+        this.setRadius(view.getFloat("Radius", 3.0f));
+        this.owner = LazyEntityReference.fromData(view, "Owner");
+        this.setParticleType(view.read("custom_particle", ParticleTypes.TYPE_CODEC).orElse(null));
+        this.setPotionContents(view.read("potion_contents", PotionContentsComponent.CODEC).orElse(PotionContentsComponent.DEFAULT));
+        this.potionDurationScale = view.getFloat("potion_duration_scale", 1.0f);
     }
 
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
-        nbt.putInt("Age", this.age);
-        nbt.putInt("Duration", this.duration);
-        nbt.putInt("WaitTime", this.waitTime);
-        nbt.putInt("ReapplicationDelay", this.reapplicationDelay);
-        nbt.putInt("DurationOnUse", this.durationOnUse);
-        nbt.putFloat("RadiusOnUse", this.radiusOnUse);
-        nbt.putFloat("RadiusPerTick", this.radiusGrowth);
-        nbt.putFloat("Radius", this.getRadius());
-        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        nbt.put("Particle", ParticleTypes.TYPE_CODEC, lv, this.getParticleType());
-        nbt.putNullable("Owner", Uuids.INT_STREAM_CODEC, this.ownerUuid);
+    protected void writeCustomData(WriteView view) {
+        view.putInt("Age", this.age);
+        view.putInt("Duration", this.duration);
+        view.putInt("WaitTime", this.waitTime);
+        view.putInt("ReapplicationDelay", this.reapplicationDelay);
+        view.putInt("DurationOnUse", this.durationOnUse);
+        view.putFloat("RadiusOnUse", this.radiusOnUse);
+        view.putFloat("RadiusPerTick", this.radiusGrowth);
+        view.putFloat("Radius", this.getRadius());
+        view.putNullable("custom_particle", ParticleTypes.TYPE_CODEC, this.customParticle);
+        LazyEntityReference.writeData(this.owner, view, "Owner");
         if (!this.potionContentsComponent.equals(PotionContentsComponent.DEFAULT)) {
-            nbt.put("potion_contents", PotionContentsComponent.CODEC, lv, this.potionContentsComponent);
+            view.put("potion_contents", PotionContentsComponent.CODEC, this.potionContentsComponent);
         }
         if (this.potionDurationScale != 1.0f) {
-            nbt.putFloat("potion_duration_scale", this.potionDurationScale);
+            view.putFloat("potion_duration_scale", this.potionDurationScale);
         }
     }
 

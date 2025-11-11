@@ -36,11 +36,12 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.raid.Raid;
@@ -84,7 +85,7 @@ extends IllagerEntity {
     protected void mobTick(ServerWorld world) {
         if (!this.isAiDisabled() && NavigationConditions.hasMobNavigation(this)) {
             boolean bl = world.hasRaidAt(this.getBlockPos());
-            ((MobNavigation)this.getNavigation()).setCanPathThroughDoors(bl);
+            ((MobNavigation)this.getNavigation()).setCanOpenDoors(bl);
         }
         super.mobTick(world);
     }
@@ -94,10 +95,10 @@ extends IllagerEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
         if (this.johnny) {
-            nbt.putBoolean(JOHNNY_KEY, true);
+            view.putBoolean(JOHNNY_KEY, true);
         }
     }
 
@@ -113,9 +114,9 @@ extends IllagerEntity {
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.johnny = nbt.getBoolean(JOHNNY_KEY, false);
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.johnny = view.getBoolean(JOHNNY_KEY, false);
     }
 
     @Override
@@ -127,7 +128,7 @@ extends IllagerEntity {
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         EntityData lv = super.initialize(world, difficulty, spawnReason, entityData);
-        ((MobNavigation)this.getNavigation()).setCanPathThroughDoors(true);
+        ((MobNavigation)this.getNavigation()).setCanOpenDoors(true);
         Random lv2 = world.getRandom();
         this.initEquipment(lv2, difficulty);
         this.updateEnchantments(world, lv2, difficulty);

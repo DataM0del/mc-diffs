@@ -35,8 +35,8 @@ public class SystemDetails {
     private final Map<String, String> sections = Maps.newLinkedHashMap();
 
     public SystemDetails() {
-        this.addSection("Minecraft Version", SharedConstants.getGameVersion().getName());
-        this.addSection("Minecraft Version ID", SharedConstants.getGameVersion().getId());
+        this.addSection("Minecraft Version", SharedConstants.getGameVersion().name());
+        this.addSection("Minecraft Version ID", SharedConstants.getGameVersion().id());
         this.addSection("Operating System", OPERATING_SYSTEM);
         this.addSection("Java Version", JAVA_VERSION);
         this.addSection("Java VM Version", JVM_VERSION);

@@ -142,5 +142,9 @@ public class PlayerListEntry {
     public int getListOrder() {
         return this.listOrder;
     }
+
+    private static /* synthetic */ SkinTextures method_71647(SkinTextures arg) {
+        return arg;
+    }
 }
 

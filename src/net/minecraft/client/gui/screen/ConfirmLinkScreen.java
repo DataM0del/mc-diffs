@@ -12,20 +12,23 @@ import java.net.URI;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
+import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Util;
 
 @Environment(value=EnvType.CLIENT)
 public class ConfirmLinkScreen
 extends ConfirmScreen {
     private static final Text COPY = Text.translatable("chat.copy");
-    private static final Text WARNING = Text.translatable("chat.link.warning");
+    private static final Text WARNING = Text.translatable("chat.link.warning").withColor(Colors.LIGHT_PINK);
+    private static final int field_61000 = 100;
     private final String link;
     private final boolean drawWarning;
 
@@ -47,7 +50,7 @@ extends ConfirmScreen {
 
     public ConfirmLinkScreen(BooleanConsumer callback, Text title, Text message, String link, Text noText, boolean linkTrusted) {
         super(callback, title, message);
-        this.yesText = linkTrusted ? Text.translatable("chat.link.open") : ScreenTexts.YES;
+        this.yesText = linkTrusted ? ScreenTexts.OPEN_LINK : ScreenTexts.YES;
         this.noText = noText;
         this.drawWarning = !linkTrusted;
         this.link = link;
@@ -62,25 +65,24 @@ extends ConfirmScreen {
     }
 
     @Override
-    protected void addButtons(int y) {
-        this.addDrawableChild(ButtonWidget.builder(this.yesText, button -> this.callback.accept(true)).dimensions(this.width / 2 - 50 - 105, y, 100, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(COPY, button -> {
+    protected void initExtras() {
+        if (this.drawWarning) {
+            this.layout.add(new TextWidget(WARNING, this.textRenderer));
+        }
+    }
+
+    @Override
+    protected void addButtons(DirectionalLayoutWidget layout) {
+        this.yesButton = layout.add(ButtonWidget.builder(this.yesText, button -> this.callback.accept(true)).width(100).build());
+        layout.add(ButtonWidget.builder(COPY, button -> {
             this.copyToClipboard();
             this.callback.accept(false);
-        }).dimensions(this.width / 2 - 50, y, 100, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(this.noText, button -> this.callback.accept(false)).dimensions(this.width / 2 - 50 + 105, y, 100, 20).build());
+        }).width(100).build());
+        this.noButton = layout.add(ButtonWidget.builder(this.noText, button -> this.callback.accept(false)).width(100).build());
     }
 
     public void copyToClipboard() {
         this.client.keyboard.setClipboard(this.link);
-    }
-
-    @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        super.render(context, mouseX, mouseY, deltaTicks);
-        if (this.drawWarning) {
-            context.drawCenteredTextWithShadow(this.textRenderer, WARNING, this.width / 2, 110, 0xFFCCCC);
-        }
     }
 
     public static void open(Screen parent, String url, boolean linkTrusted) {

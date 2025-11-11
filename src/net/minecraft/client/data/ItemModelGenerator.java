@@ -463,6 +463,7 @@ public class ItemModelGenerator {
         this.register(Items.MUSIC_DISC_OTHERSIDE, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_RELIC, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUSIC_DISC_5, Models.TEMPLATE_MUSIC_DISC);
+        this.register(Items.MUSIC_DISC_TEARS, Models.TEMPLATE_MUSIC_DISC);
         this.register(Items.MUTTON, Models.GENERATED);
         this.register(Items.NAME_TAG, Models.GENERATED);
         this.register(Items.NAUTILUS_SHELL, Models.GENERATED);
@@ -639,6 +640,22 @@ public class ItemModelGenerator {
         this.registerWithInHandModel(Items.SPYGLASS);
         this.registerTrident(Items.TRIDENT);
         this.registerWithDyeableOverlay(Items.WOLF_ARMOR);
+        this.register(Items.WHITE_HARNESS, Models.GENERATED);
+        this.register(Items.ORANGE_HARNESS, Models.GENERATED);
+        this.register(Items.MAGENTA_HARNESS, Models.GENERATED);
+        this.register(Items.LIGHT_BLUE_HARNESS, Models.GENERATED);
+        this.register(Items.YELLOW_HARNESS, Models.GENERATED);
+        this.register(Items.LIME_HARNESS, Models.GENERATED);
+        this.register(Items.PINK_HARNESS, Models.GENERATED);
+        this.register(Items.GRAY_HARNESS, Models.GENERATED);
+        this.register(Items.LIGHT_GRAY_HARNESS, Models.GENERATED);
+        this.register(Items.CYAN_HARNESS, Models.GENERATED);
+        this.register(Items.PURPLE_HARNESS, Models.GENERATED);
+        this.register(Items.BLUE_HARNESS, Models.GENERATED);
+        this.register(Items.BROWN_HARNESS, Models.GENERATED);
+        this.register(Items.GREEN_HARNESS, Models.GENERATED);
+        this.register(Items.RED_HARNESS, Models.GENERATED);
+        this.register(Items.BLACK_HARNESS, Models.GENERATED);
         this.registerBow(Items.BOW);
         this.registerCrossbow(Items.CROSSBOW);
         this.registerWithBrokenCondition(Items.ELYTRA);
@@ -679,6 +696,7 @@ public class ItemModelGenerator {
         this.register(Items.GLOW_SQUID_SPAWN_EGG, Models.GENERATED);
         this.register(Items.GOAT_SPAWN_EGG, Models.GENERATED);
         this.register(Items.GUARDIAN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.HAPPY_GHAST_SPAWN_EGG, Models.GENERATED);
         this.register(Items.HOGLIN_SPAWN_EGG, Models.GENERATED);
         this.register(Items.HORSE_SPAWN_EGG, Models.GENERATED);
         this.register(Items.HUSK_SPAWN_EGG, Models.GENERATED);

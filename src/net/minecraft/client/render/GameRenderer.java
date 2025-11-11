@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render;
 
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.shaders.ShaderType;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.ProjectionType;
@@ -19,6 +20,7 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.BiFunction;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -27,10 +29,21 @@ import net.minecraft.block.enums.CameraSubmersionType;
 import net.minecraft.block.pattern.CachedBlockPosition;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.GlobalSettings;
 import net.minecraft.client.gl.PostEffectProcessor;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.CubeMapRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.RotatingCubeMapRenderer;
 import net.minecraft.client.gui.hud.InGameOverlayRenderer;
+import net.minecraft.client.gui.render.BannerResultGuiElementRenderer;
+import net.minecraft.client.gui.render.BookModelGuiElementRenderer;
+import net.minecraft.client.gui.render.EntityGuiElementRenderer;
+import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.gui.render.PlayerSkinGuiElementRenderer;
+import net.minecraft.client.gui.render.ProfilerChartGuiElementRenderer;
+import net.minecraft.client.gui.render.SignGuiElementRenderer;
+import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.GameOptions;
@@ -40,14 +53,17 @@ import net.minecraft.client.render.DefaultFramebufferSet;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.ProjectionMatrix3;
+import net.minecraft.client.render.RawProjectionMatrix;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.util.Pool;
 import net.minecraft.client.util.ScreenshotRecorder;
-import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -57,13 +73,11 @@ import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.entity.mob.SpiderEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
-import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.resource.ResourceFactory;
-import net.minecraft.resource.ResourceManager;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
@@ -84,29 +98,32 @@ import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.profiler.ScopedProfiler;
 import net.minecraft.world.GameMode;
+import net.minecraft.world.waypoint.TrackedWaypoint;
 import org.apache.commons.io.IOUtils;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class GameRenderer
-implements AutoCloseable {
+implements TrackedWaypoint.PitchProvider,
+AutoCloseable {
     private static final Identifier BLUR_ID = Identifier.ofVanilla("blur");
     public static final int field_49904 = 10;
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final float CAMERA_DEPTH = 0.05f;
-    private static final float field_44940 = 1000.0f;
+    public static final float field_60107 = 100.0f;
     private static final float field_55869 = 20.0f;
     private static final float field_55870 = 7.0f;
     private final MinecraftClient client;
-    private final ResourceManager resourceManager;
     private final Random random = Random.create();
     private float viewDistanceBlocks;
     public final HeldItemRenderer firstPersonRenderer;
+    private final InGameOverlayRenderer overlayRenderer;
     private final BufferBuilderStorage buffers;
     private float nauseaEffectTime;
     private float nauseaEffectSpeed;
@@ -114,7 +131,6 @@ implements AutoCloseable {
     private float lastFovMultiplier;
     private float skyDarkness;
     private float lastSkyDarkness;
-    private boolean renderHand = true;
     private boolean blockOutlineEnabled = true;
     private long lastWorldIconUpdate;
     private boolean hasWorldIcon;
@@ -122,38 +138,44 @@ implements AutoCloseable {
     private final LightmapTextureManager lightmapTextureManager;
     private final OverlayTexture overlayTexture = new OverlayTexture();
     private boolean renderingPanorama;
-    private float zoom = 1.0f;
-    private float zoomX;
-    private float zoomY;
-    public static final int field_32687 = 40;
-    @Nullable
-    private ItemStack floatingItem;
-    private int floatingItemTimeLeft;
-    private float floatingItemWidth;
-    private float floatingItemHeight;
+    protected final CubeMapRenderer panoramaRenderer = new CubeMapRenderer(Identifier.ofVanilla("textures/gui/title/background/panorama"));
+    protected final RotatingCubeMapRenderer rotatingPanoramaRenderer = new RotatingCubeMapRenderer(this.panoramaRenderer);
     private final Pool pool = new Pool(3);
+    private final FogRenderer fogRenderer = new FogRenderer();
+    private final GuiRenderer guiRenderer;
+    private final GuiRenderState guiState;
     @Nullable
     private Identifier postProcessorId;
     private boolean postProcessorEnabled;
     private final Camera camera = new Camera();
+    private final DiffuseLighting diffuseLighting = new DiffuseLighting();
+    private final GlobalSettings globalSettings = new GlobalSettings();
+    private final RawProjectionMatrix worldProjectionMatrix = new RawProjectionMatrix("level");
+    private final ProjectionMatrix3 hudProjectionMatrix = new ProjectionMatrix3("3d hud", 0.05f, 100.0f);
 
-    public GameRenderer(MinecraftClient client, HeldItemRenderer heldItemRenderer, ResourceManager resourceManager, BufferBuilderStorage buffers) {
+    public GameRenderer(MinecraftClient client, HeldItemRenderer firstPersonHeldItemRenderer, BufferBuilderStorage buffers) {
         this.client = client;
-        this.resourceManager = resourceManager;
-        this.firstPersonRenderer = heldItemRenderer;
+        this.firstPersonRenderer = firstPersonHeldItemRenderer;
         this.lightmapTextureManager = new LightmapTextureManager(this, client);
         this.buffers = buffers;
+        this.guiState = new GuiRenderState();
+        VertexConsumerProvider.Immediate lv = buffers.getEntityVertexConsumers();
+        this.guiRenderer = new GuiRenderer(this.guiState, lv, List.of(new EntityGuiElementRenderer(lv, client.getEntityRenderDispatcher()), new PlayerSkinGuiElementRenderer(lv), new BookModelGuiElementRenderer(lv), new BannerResultGuiElementRenderer(lv), new SignGuiElementRenderer(lv), new ProfilerChartGuiElementRenderer(lv)));
+        this.overlayRenderer = new InGameOverlayRenderer(client, lv);
     }
 
     @Override
     public void close() {
+        this.globalSettings.close();
         this.lightmapTextureManager.close();
         this.overlayTexture.close();
         this.pool.close();
-    }
-
-    public void setRenderHand(boolean renderHand) {
-        this.renderHand = renderHand;
+        this.guiRenderer.close();
+        this.worldProjectionMatrix.close();
+        this.hudProjectionMatrix.close();
+        this.diffuseLighting.close();
+        this.panoramaRenderer.close();
+        this.fogRenderer.close();
     }
 
     public void setBlockOutlineEnabled(boolean blockOutlineEnabled) {
@@ -193,13 +215,9 @@ implements AutoCloseable {
     }
 
     public void renderBlur() {
-        float f = this.client.options.getMenuBackgroundBlurrinessValue();
-        if (f < 1.0f) {
-            return;
-        }
         PostEffectProcessor lv = this.client.getShaderLoader().loadPostEffect(BLUR_ID, DefaultFramebufferSet.MAIN_ONLY);
         if (lv != null) {
-            lv.render(this.client.getFramebuffer(), this.pool, pass -> pass.setUniform("Radius", f));
+            lv.render(this.client.getFramebuffer(), this.pool);
         }
     }
 
@@ -233,8 +251,7 @@ implements AutoCloseable {
             return string;
         };
         gpuDevice.precompilePipeline(RenderPipelines.GUI, biFunction);
-        gpuDevice.precompilePipeline(RenderPipelines.GUI_OVERLAY, biFunction);
-        gpuDevice.precompilePipeline(RenderPipelines.GUI_TEXTURED_OVERLAY, biFunction);
+        gpuDevice.precompilePipeline(RenderPipelines.GUI_TEXTURED, biFunction);
         if (TracyClient.isAvailable()) {
             gpuDevice.precompilePipeline(RenderPipelines.TRACY_BLIT, biFunction);
         }
@@ -270,12 +287,7 @@ implements AutoCloseable {
         } else if (this.skyDarkness > 0.0f) {
             this.skyDarkness -= 0.0125f;
         }
-        if (this.floatingItemTimeLeft > 0) {
-            --this.floatingItemTimeLeft;
-            if (this.floatingItemTimeLeft == 0) {
-                this.floatingItem = null;
-            }
-        }
+        this.overlayRenderer.tickFloatingItemTimer();
     }
 
     @Nullable
@@ -420,23 +432,10 @@ implements AutoCloseable {
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(Math.abs(MathHelper.cos(h * (float)Math.PI - 0.2f) * i) * 5.0f));
     }
 
-    public void renderWithZoom(float zoom, float zoomX, float zoomY) {
-        this.zoom = zoom;
-        this.zoomX = zoomX;
-        this.zoomY = zoomY;
-        this.setBlockOutlineEnabled(false);
-        this.setRenderHand(false);
-        this.renderWorld(RenderTickCounter.ZERO);
-        this.zoom = 1.0f;
-    }
-
-    private void renderHand(Camera camera, float tickProgress, Matrix4f positionMatrix) {
-        boolean bl;
+    private void renderHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix) {
         if (this.renderingPanorama) {
             return;
         }
-        Matrix4f matrix4f2 = this.getBasicProjectionMatrix(this.getFov(camera, tickProgress, false));
-        RenderSystem.setProjectionMatrix(matrix4f2, ProjectionType.PERSPECTIVE);
         MatrixStack lv = new MatrixStack();
         lv.push();
         lv.multiplyPositionMatrix(positionMatrix.invert(new Matrix4f()));
@@ -446,32 +445,22 @@ implements AutoCloseable {
         if (this.client.options.getBobView().getValue().booleanValue()) {
             this.bobView(lv, tickProgress);
         }
-        boolean bl2 = bl = this.client.getCameraEntity() instanceof LivingEntity && ((LivingEntity)this.client.getCameraEntity()).isSleeping();
-        if (this.client.options.getPerspective().isFirstPerson() && !bl && !this.client.options.hudHidden && this.client.interactionManager.getCurrentGameMode() != GameMode.SPECTATOR) {
+        if (this.client.options.getPerspective().isFirstPerson() && !sleeping && !this.client.options.hudHidden && this.client.interactionManager.getCurrentGameMode() != GameMode.SPECTATOR) {
             this.lightmapTextureManager.enable();
             this.firstPersonRenderer.renderItem(tickProgress, lv, this.buffers.getEntityVertexConsumers(), this.client.player, this.client.getEntityRenderDispatcher().getLight(this.client.player, tickProgress));
             this.lightmapTextureManager.disable();
         }
         matrix4fStack.popMatrix();
         lv.pop();
-        if (this.client.options.getPerspective().isFirstPerson() && !bl) {
-            VertexConsumerProvider.Immediate lv2 = this.buffers.getEntityVertexConsumers();
-            InGameOverlayRenderer.renderOverlays(this.client, lv, lv2);
-            lv2.draw();
-        }
     }
 
     public Matrix4f getBasicProjectionMatrix(float fovDegrees) {
         Matrix4f matrix4f = new Matrix4f();
-        if (this.zoom != 1.0f) {
-            matrix4f.translate(this.zoomX, -this.zoomY, 0.0f);
-            matrix4f.scale(this.zoom, this.zoom, 1.0f);
-        }
         return matrix4f.perspective(fovDegrees * ((float)Math.PI / 180), (float)this.client.getWindow().getFramebufferWidth() / (float)this.client.getWindow().getFramebufferHeight(), 0.05f, this.getFarPlaneDistance());
     }
 
     public float getFarPlaneDistance() {
-        return this.viewDistanceBlocks * 4.0f;
+        return Math.max(this.viewDistanceBlocks * 4.0f, (float)(this.client.options.getCloudRenderDistance().getValue() * 16));
     }
 
     public static float getNightVisionStrength(LivingEntity entity, float tickProgress) {
@@ -491,12 +480,13 @@ implements AutoCloseable {
         if (this.client.skipGameRender) {
             return;
         }
+        this.globalSettings.set(this.client.getWindow().getFramebufferWidth(), this.client.getWindow().getFramebufferHeight(), this.client.options.getGlintStrength().getValue(), this.client.world == null ? 0L : this.client.world.getTime(), tickCounter, this.client.options.getMenuBackgroundBlurrinessValue());
         Profiler lv = Profilers.get();
         boolean bl2 = this.client.isFinishedLoading();
         int i = (int)this.client.mouse.getScaledX(this.client.getWindow());
         int j = (int)this.client.mouse.getScaledY(this.client.getWindow());
         if (bl2 && tick && this.client.world != null) {
-            lv.push("level");
+            lv.push("world");
             this.renderWorld(tickCounter);
             this.updateWorldIcon();
             this.client.worldRenderer.drawEntityOutlinesFramebuffer();
@@ -504,71 +494,62 @@ implements AutoCloseable {
                 RenderSystem.resetTextureMatrix();
                 PostEffectProcessor lv2 = this.client.getShaderLoader().loadPostEffect(this.postProcessorId, DefaultFramebufferSet.MAIN_ONLY);
                 if (lv2 != null) {
-                    lv2.render(this.client.getFramebuffer(), this.pool, null);
+                    lv2.render(this.client.getFramebuffer(), this.pool);
                 }
             }
         }
-        Window lv3 = this.client.getWindow();
-        Framebuffer lv4 = this.client.getFramebuffer();
-        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(lv4.getDepthAttachment(), 1.0);
-        Matrix4f matrix4f = new Matrix4f().setOrtho(0.0f, (float)((double)lv3.getFramebufferWidth() / lv3.getScaleFactor()), (float)((double)lv3.getFramebufferHeight() / lv3.getScaleFactor()), 0.0f, 1000.0f, 21000.0f);
-        RenderSystem.setProjectionMatrix(matrix4f, ProjectionType.ORTHOGRAPHIC);
-        Matrix4fStack matrix4fStack = RenderSystem.getModelViewStack();
-        matrix4fStack.pushMatrix();
-        matrix4fStack.translation(0.0f, 0.0f, -11000.0f);
-        DiffuseLighting.enableGuiDepthLighting();
-        DrawContext lv5 = new DrawContext(this.client, this.buffers.getEntityVertexConsumers());
+        this.fogRenderer.rotate();
+        Framebuffer lv3 = this.client.getFramebuffer();
+        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(lv3.getDepthAttachment(), 1.0);
+        this.client.gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_3D);
+        this.guiState.clear();
+        DrawContext lv4 = new DrawContext(this.client, this.guiState);
         if (bl2 && tick && this.client.world != null) {
             lv.swap("gui");
-            if (!this.client.options.hudHidden) {
-                this.renderFloatingItem(lv5, tickCounter.getTickProgress(false));
-            }
-            this.client.inGameHud.render(lv5, tickCounter);
-            lv5.draw();
-            RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(lv4.getDepthAttachment(), 1.0);
+            this.client.inGameHud.render(lv4, tickCounter);
             lv.pop();
         }
         if (this.client.getOverlay() != null) {
             try {
-                this.client.getOverlay().render(lv5, i, j, tickCounter.getDynamicDeltaTicks());
+                this.client.getOverlay().render(lv4, i, j, tickCounter.getDynamicDeltaTicks());
             } catch (Throwable throwable) {
-                CrashReport lv6 = CrashReport.create(throwable, "Rendering overlay");
-                CrashReportSection lv7 = lv6.addElement("Overlay render details");
-                lv7.add("Overlay name", () -> this.client.getOverlay().getClass().getCanonicalName());
-                throw new CrashException(lv6);
+                CrashReport lv5 = CrashReport.create(throwable, "Rendering overlay");
+                CrashReportSection lv6 = lv5.addElement("Overlay render details");
+                lv6.add("Overlay name", () -> this.client.getOverlay().getClass().getCanonicalName());
+                throw new CrashException(lv5);
             }
         }
         if (bl2 && this.client.currentScreen != null) {
             try {
-                this.client.currentScreen.renderWithTooltip(lv5, i, j, tickCounter.getDynamicDeltaTicks());
+                this.client.currentScreen.renderWithTooltip(lv4, i, j, tickCounter.getDynamicDeltaTicks());
             } catch (Throwable throwable) {
-                CrashReport lv6 = CrashReport.create(throwable, "Rendering screen");
-                CrashReportSection lv7 = lv6.addElement("Screen render details");
-                lv7.add("Screen name", () -> this.client.currentScreen.getClass().getCanonicalName());
-                this.client.mouse.addCrashReportSection(lv7, this.client.getWindow());
-                throw new CrashException(lv6);
+                CrashReport lv5 = CrashReport.create(throwable, "Rendering screen");
+                CrashReportSection lv6 = lv5.addElement("Screen render details");
+                lv6.add("Screen name", () -> this.client.currentScreen.getClass().getCanonicalName());
+                this.client.mouse.addCrashReportSection(lv6, this.client.getWindow());
+                throw new CrashException(lv5);
             }
             try {
                 if (this.client.currentScreen != null) {
                     this.client.currentScreen.updateNarrator();
                 }
             } catch (Throwable throwable) {
-                CrashReport lv6 = CrashReport.create(throwable, "Narrating screen");
-                CrashReportSection lv7 = lv6.addElement("Screen details");
-                lv7.add("Screen name", () -> this.client.currentScreen.getClass().getCanonicalName());
-                throw new CrashException(lv6);
+                CrashReport lv5 = CrashReport.create(throwable, "Narrating screen");
+                CrashReportSection lv6 = lv5.addElement("Screen details");
+                lv6.add("Screen name", () -> this.client.currentScreen.getClass().getCanonicalName());
+                throw new CrashException(lv5);
             }
         }
         if (bl2 && tick && this.client.world != null) {
-            this.client.inGameHud.renderAutosaveIndicator(lv5, tickCounter);
+            this.client.inGameHud.renderAutosaveIndicator(lv4, tickCounter);
         }
         if (bl2) {
-            try (ScopedProfiler lv8 = lv.scoped("toasts");){
-                this.client.getToastManager().draw(lv5);
+            try (ScopedProfiler lv7 = lv.scoped("toasts");){
+                this.client.getToastManager().draw(lv4);
             }
         }
-        lv5.draw();
-        matrix4fStack.popMatrix();
+        this.guiRenderer.render(this.fogRenderer.getFogBuffer(FogRenderer.FogType.NONE));
+        this.guiRenderer.incrementFrame();
         this.pool.decrementLifespan();
     }
 
@@ -596,9 +577,9 @@ implements AutoCloseable {
 
     private void updateWorldIcon(Path path) {
         if (this.client.worldRenderer.getCompletedChunkCount() > 10 && this.client.worldRenderer.isTerrainRenderComplete()) {
-            ScreenshotRecorder.takeScreenshot(this.client.getFramebuffer(), arg -> Util.getIoWorkerExecutor().execute(() -> {
-                int i = arg.getWidth();
-                int j = arg.getHeight();
+            ScreenshotRecorder.takeScreenshot(this.client.getFramebuffer(), screenshot -> Util.getIoWorkerExecutor().execute(() -> {
+                int i = screenshot.getWidth();
+                int j = screenshot.getHeight();
                 int k = 0;
                 int l = 0;
                 if (i > j) {
@@ -609,12 +590,12 @@ implements AutoCloseable {
                     j = i;
                 }
                 try (NativeImage lv = new NativeImage(64, 64, false);){
-                    arg.resizeSubRectTo(k, l, i, j, lv);
+                    screenshot.resizeSubRectTo(k, l, i, j, lv);
                     lv.writeTo(path);
                 } catch (IOException iOException) {
                     LOGGER.warn("Couldn't save auto screenshot", iOException);
                 } finally {
-                    arg.close();
+                    screenshot.close();
                 }
             }));
         }
@@ -686,55 +667,41 @@ implements AutoCloseable {
         }
         m = Math.max(h, (float)this.client.options.getFov().getValue().intValue());
         Matrix4f matrix4f2 = this.getBasicProjectionMatrix(m);
-        RenderSystem.setProjectionMatrix(matrix4f, ProjectionType.PERSPECTIVE);
+        RenderSystem.setProjectionMatrix(this.worldProjectionMatrix.set(matrix4f), ProjectionType.PERSPECTIVE);
         Quaternionf quaternionf = lv3.getRotation().conjugate(new Quaternionf());
         Matrix4f matrix4f3 = new Matrix4f().rotation(quaternionf);
         this.client.worldRenderer.setupFrustum(lv3.getPos(), matrix4f3, matrix4f2);
-        this.client.worldRenderer.render(this.pool, renderTickCounter, bl, lv3, this, matrix4f3, matrix4f);
+        lv2.swap("fog");
+        boolean bl2 = this.client.world.getDimensionEffects().useThickFog(lv3.getBlockPos().getX(), lv3.getBlockPos().getZ()) || this.client.inGameHud.getBossBarHud().shouldThickenFog();
+        Vector4f vector4f = this.fogRenderer.applyFog(lv3, this.client.options.getClampedViewDistance(), bl2, renderTickCounter, this.getSkyDarkness(f), this.client.world);
+        GpuBufferSlice gpuBufferSlice = this.fogRenderer.getFogBuffer(FogRenderer.FogType.WORLD);
+        lv2.swap("level");
+        this.client.worldRenderer.render(this.pool, renderTickCounter, bl, lv3, matrix4f3, matrix4f, gpuBufferSlice, vector4f, !bl2);
         lv2.swap("hand");
-        if (this.renderHand) {
-            RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(this.client.getFramebuffer().getDepthAttachment(), 1.0);
-            this.renderHand(lv3, f, matrix4f3);
-        }
+        boolean bl3 = this.client.getCameraEntity() instanceof LivingEntity && ((LivingEntity)this.client.getCameraEntity()).isSleeping();
+        RenderSystem.setProjectionMatrix(this.hudProjectionMatrix.set(this.client.getWindow().getFramebufferWidth(), this.client.getWindow().getFramebufferHeight(), this.getFov(lv3, f, false)), ProjectionType.PERSPECTIVE);
+        RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(this.client.getFramebuffer().getDepthAttachment(), 1.0);
+        this.renderHand(f, bl3, matrix4f3);
+        lv2.swap("screen effects");
+        VertexConsumerProvider.Immediate lv6 = this.buffers.getEntityVertexConsumers();
+        this.overlayRenderer.renderOverlays(bl3, f);
+        lv6.draw();
         lv2.pop();
+        RenderSystem.setShaderFog(this.fogRenderer.getFogBuffer(FogRenderer.FogType.NONE));
+        if (this.client.inGameHud.shouldRenderCrosshair()) {
+            this.client.getDebugHud().renderDebugCrosshair(lv3);
+        }
     }
 
     public void reset() {
-        this.floatingItem = null;
+        this.overlayRenderer.clearFloatingItem();
         this.client.getMapTextureManager().clear();
         this.camera.reset();
         this.hasWorldIcon = false;
     }
 
     public void showFloatingItem(ItemStack floatingItem) {
-        this.floatingItem = floatingItem;
-        this.floatingItemTimeLeft = 40;
-        this.floatingItemWidth = this.random.nextFloat() * 2.0f - 1.0f;
-        this.floatingItemHeight = this.random.nextFloat() * 2.0f - 1.0f;
-    }
-
-    private void renderFloatingItem(DrawContext context, float tickProgress) {
-        if (this.floatingItem == null || this.floatingItemTimeLeft <= 0) {
-            return;
-        }
-        int i = 40 - this.floatingItemTimeLeft;
-        float g = ((float)i + tickProgress) / 40.0f;
-        float h = g * g;
-        float j = g * h;
-        float k = 10.25f * j * h - 24.95f * h * h + 25.5f * j - 13.8f * h + 4.0f * g;
-        float l = k * (float)Math.PI;
-        float m = this.floatingItemWidth * (float)(context.getScaledWindowWidth() / 4);
-        float n = this.floatingItemHeight * (float)(context.getScaledWindowHeight() / 4);
-        MatrixStack lv = context.getMatrices();
-        lv.push();
-        lv.translate((float)(context.getScaledWindowWidth() / 2) + m * MathHelper.abs(MathHelper.sin(l * 2.0f)), (float)(context.getScaledWindowHeight() / 2) + n * MathHelper.abs(MathHelper.sin(l * 2.0f)), -50.0f);
-        float o = 50.0f + 175.0f * MathHelper.sin(l);
-        lv.scale(o, -o, o);
-        lv.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(900.0f * MathHelper.abs(MathHelper.sin(l))));
-        lv.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6.0f * MathHelper.cos(g * 8.0f)));
-        lv.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(6.0f * MathHelper.cos(g * 8.0f)));
-        context.draw(vertexConsumers -> this.client.getItemRenderer().renderItem(this.floatingItem, ItemDisplayContext.FIXED, 0xF000F0, OverlayTexture.DEFAULT_UV, lv, (VertexConsumerProvider)vertexConsumers, this.client.world, 0));
-        lv.pop();
+        this.overlayRenderer.setFloatingItem(floatingItem, this.random);
     }
 
     public MinecraftClient getClient() {
@@ -759,6 +726,49 @@ implements AutoCloseable {
 
     public OverlayTexture getOverlayTexture() {
         return this.overlayTexture;
+    }
+
+    @Override
+    public Vec3d project(Vec3d sourcePos) {
+        Matrix4f matrix4f = this.getBasicProjectionMatrix(this.getFov(this.camera, 0.0f, true));
+        Quaternionf quaternionf = this.camera.getRotation().conjugate(new Quaternionf());
+        Matrix4f matrix4f2 = new Matrix4f().rotation(quaternionf);
+        Matrix4f matrix4f3 = matrix4f.mul(matrix4f2);
+        Vec3d lv = this.camera.getPos();
+        Vec3d lv2 = sourcePos.subtract(lv);
+        Vector3f vector3f = matrix4f3.transformProject(lv2.toVector3f());
+        return new Vec3d(vector3f);
+    }
+
+    @Override
+    public double getPitch() {
+        float f = this.camera.getPitch();
+        if (f <= -90.0f) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        if (f >= 90.0f) {
+            return Double.POSITIVE_INFINITY;
+        }
+        float g = this.getFov(this.camera, 0.0f, true);
+        return Math.tan(f * ((float)Math.PI / 180)) / Math.tan(g / 2.0f * ((float)Math.PI / 180));
+    }
+
+    public GlobalSettings getGlobalSettings() {
+        return this.globalSettings;
+    }
+
+    public DiffuseLighting getDiffuseLighting() {
+        return this.diffuseLighting;
+    }
+
+    public void setWorld(@Nullable ClientWorld world) {
+        if (world != null) {
+            this.diffuseLighting.updateLevelBuffer(world.getDimensionEffects().isDarkened());
+        }
+    }
+
+    public RotatingCubeMapRenderer getRotatingPanoramaRenderer() {
+        return this.rotatingPanoramaRenderer;
     }
 }
 

@@ -42,7 +42,7 @@ extends Record {
     }
 
     public TeleportTarget(ServerWorld world, Entity entity, PostDimensionTransition postDimensionTransition) {
-        this(world, TeleportTarget.getWorldSpawnPos(world, entity), Vec3d.ZERO, 0.0f, 0.0f, false, false, Set.of(), postDimensionTransition);
+        this(world, TeleportTarget.getWorldSpawnPos(world, entity), Vec3d.ZERO, world.getSpawnAngle(), 0.0f, false, false, Set.of(), postDimensionTransition);
     }
 
     public TeleportTarget(ServerWorld arg, Vec3d arg2, Vec3d arg3, float f, float g, boolean bl, boolean bl2, Set<PositionFlag> set, PostDimensionTransition arg4) {
@@ -69,7 +69,7 @@ extends Record {
     }
 
     public static TeleportTarget missingSpawnBlock(ServerWorld world, Entity entity, PostDimensionTransition postDimensionTransition) {
-        return new TeleportTarget(world, TeleportTarget.getWorldSpawnPos(world, entity), Vec3d.ZERO, 0.0f, 0.0f, true, false, Set.of(), postDimensionTransition);
+        return new TeleportTarget(world, TeleportTarget.getWorldSpawnPos(world, entity), Vec3d.ZERO, world.getSpawnAngle(), 0.0f, true, false, Set.of(), postDimensionTransition);
     }
 
     private static Vec3d getWorldSpawnPos(ServerWorld world, Entity entity) {

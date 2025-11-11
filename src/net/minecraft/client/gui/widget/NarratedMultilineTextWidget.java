@@ -17,12 +17,14 @@ import net.minecraft.client.gui.widget.MultilineTextWidget;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
+import net.minecraft.util.math.ColorHelper;
 
 @Environment(value=EnvType.CLIENT)
 public class NarratedMultilineTextWidget
 extends MultilineTextWidget {
-    private static final int DEFAULT_MARGIN = 4;
+    public static final int DEFAULT_MARGIN = 4;
     private final boolean alwaysShowBorders;
+    private final boolean fillBackground;
     private final int margin;
 
     public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer) {
@@ -30,15 +32,16 @@ extends MultilineTextWidget {
     }
 
     public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer, int margin) {
-        this(maxWidth, message, textRenderer, true, margin);
+        this(maxWidth, message, textRenderer, true, true, margin);
     }
 
-    public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer, boolean alwaysShowBorders, int margin) {
+    public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer, boolean alwaysShowBorders, boolean fillBackground, int margin) {
         super(message, textRenderer);
         this.setMaxWidth(maxWidth);
         this.setCentered(true);
         this.active = true;
         this.alwaysShowBorders = alwaysShowBorders;
+        this.fillBackground = fillBackground;
         this.margin = margin;
     }
 
@@ -53,13 +56,15 @@ extends MultilineTextWidget {
 
     @Override
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        int k = this.getX() - this.margin;
+        int l = this.getY() - this.margin;
+        int m = this.getWidth() + this.margin * 2;
+        int n = this.getHeight() + this.margin * 2;
+        int o = ColorHelper.withAlpha(this.alpha, this.alwaysShowBorders ? (this.isFocused() ? Colors.WHITE : Colors.LIGHT_GRAY) : Colors.WHITE);
+        if (this.fillBackground) {
+            context.fill(k + 1, l, k + m, l + n, ColorHelper.withAlpha(this.alpha, Colors.BLACK));
+        }
         if (this.isFocused() || this.alwaysShowBorders) {
-            int k = this.getX() - this.margin;
-            int l = this.getY() - this.margin;
-            int m = this.getWidth() + this.margin * 2;
-            int n = this.getHeight() + this.margin * 2;
-            int o = this.alwaysShowBorders ? (this.isFocused() ? Colors.WHITE : Colors.LIGHT_GRAY) : Colors.WHITE;
-            context.fill(k + 1, l, k + m, l + n, Colors.BLACK);
             context.drawBorder(k, l, m, n, o);
         }
         super.renderWidget(context, mouseX, mouseY, deltaTicks);

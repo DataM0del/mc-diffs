@@ -260,7 +260,7 @@ public class IntegratedServerLoader {
             if (lv.isDangerous()) {
                 lv2.withColor(Colors.LIGHT_RED);
             }
-            MutableText lv3 = Text.translatable(string2, summary.getVersion(), SharedConstants.getGameVersion().getName());
+            MutableText lv3 = Text.translatable(string2, summary.getVersion(), SharedConstants.getGameVersion().name());
             this.client.setScreen(new BackupPromptScreen(() -> {
                 session.tryClose();
                 onCancel.run();

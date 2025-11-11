@@ -8,40 +8,40 @@ import java.util.List;
 import net.minecraft.server.function.CommandFunction;
 
 public record MacroInvocation(List<String> segments, List<String> variables) {
-    public static MacroInvocation parse(String command, int lineNumber) {
+    public static MacroInvocation parse(String command) {
         ImmutableList.Builder builder = ImmutableList.builder();
         ImmutableList.Builder builder2 = ImmutableList.builder();
-        int j = command.length();
-        int k = 0;
-        int l = command.indexOf(36);
-        while (l != -1) {
-            if (l == j - 1 || command.charAt(l + 1) != '(') {
-                l = command.indexOf(36, l + 1);
+        int i = command.length();
+        int j = 0;
+        int k = command.indexOf(36);
+        while (k != -1) {
+            if (k == i - 1 || command.charAt(k + 1) != '(') {
+                k = command.indexOf(36, k + 1);
                 continue;
             }
-            builder.add(command.substring(k, l));
-            int m = command.indexOf(41, l + 1);
-            if (m == -1) {
-                throw new IllegalArgumentException("Unterminated macro variable in macro '" + command + "' on line " + lineNumber);
+            builder.add(command.substring(j, k));
+            int l = command.indexOf(41, k + 1);
+            if (l == -1) {
+                throw new IllegalArgumentException("Unterminated macro variable");
             }
-            String string2 = command.substring(l + 2, m);
+            String string2 = command.substring(k + 2, l);
             if (!MacroInvocation.isValidMacroName(string2)) {
-                throw new IllegalArgumentException("Invalid macro variable name '" + string2 + "' on line " + lineNumber);
+                throw new IllegalArgumentException("Invalid macro variable name '" + string2 + "'");
             }
             builder2.add(string2);
-            k = m + 1;
-            l = command.indexOf(36, k);
+            j = l + 1;
+            k = command.indexOf(36, j);
         }
-        if (k == 0) {
-            throw new IllegalArgumentException("Macro without variables on line " + lineNumber);
+        if (j == 0) {
+            throw new IllegalArgumentException("No variables in macro");
         }
-        if (k != j) {
-            builder.add(command.substring(k));
+        if (j != i) {
+            builder.add(command.substring(j));
         }
         return new MacroInvocation((List<String>)((Object)builder.build()), (List<String>)((Object)builder2.build()));
     }
 
-    private static boolean isValidMacroName(String name) {
+    public static boolean isValidMacroName(String name) {
         for (int i = 0; i < name.length(); ++i) {
             char c = name.charAt(i);
             if (Character.isLetterOrDigit(c) || c == '_') continue;
@@ -57,7 +57,7 @@ public record MacroInvocation(List<String> segments, List<String> variables) {
             CommandFunction.validateCommandLength(stringBuilder);
         }
         if (this.segments.size() > this.variables.size()) {
-            stringBuilder.append(this.segments.get(this.segments.size() - 1));
+            stringBuilder.append(this.segments.getLast());
         }
         CommandFunction.validateCommandLength(stringBuilder);
         return stringBuilder.toString();

@@ -13,16 +13,17 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.network.packet.c2s.play.ChangeGameModeC2SPacket;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
@@ -80,14 +81,8 @@ extends Screen {
         if (this.checkForClose()) {
             return;
         }
-        context.getMatrices().push();
-        int k = this.width / 2 - 62;
-        int l = this.height / 2 - 31 - 27;
-        context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, 125, 75, 128, 128);
-        context.getMatrices().pop();
-        super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.gameMode.getText(), this.width / 2, this.height / 2 - 31 - 20, Colors.WHITE);
-        context.drawCenteredTextWithShadow(this.textRenderer, SELECT_NEXT_TEXT, this.width / 2, this.height / 2 + 5, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.gameMode.text, this.width / 2, this.height / 2 - 31 - 20, Colors.WHITE);
+        context.drawCenteredTextWithShadow(this.textRenderer, SELECT_NEXT_TEXT, this.width / 2, this.height / 2 + 5, Colors.WHITE);
         if (!this.mouseUsedForSelection) {
             this.lastMouseX = mouseX;
             this.lastMouseY = mouseY;
@@ -104,6 +99,9 @@ extends Screen {
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        int k = this.width / 2 - 62;
+        int l = this.height / 2 - 31 - 27;
+        context.drawTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, k, l, 0.0f, 0.0f, 125, 75, 128, 128);
     }
 
     private void apply() {
@@ -115,9 +113,8 @@ extends Screen {
             return;
         }
         GameModeSelection lv = GameModeSelection.of(client.interactionManager.getCurrentGameMode());
-        GameModeSelection lv2 = gameModeSelection;
-        if (client.player.hasPermissionLevel(2) && lv2 != lv) {
-            client.player.networkHandler.sendCommand(lv2.getCommand());
+        if (client.player.hasPermissionLevel(2) && gameModeSelection != lv) {
+            client.player.networkHandler.sendPacket(new ChangeGameModeC2SPacket(gameModeSelection.gameMode));
         }
     }
 
@@ -147,34 +144,26 @@ extends Screen {
 
     @Environment(value=EnvType.CLIENT)
     static enum GameModeSelection {
-        CREATIVE(Text.translatable("gameMode.creative"), "gamemode creative", new ItemStack(Blocks.GRASS_BLOCK)),
-        SURVIVAL(Text.translatable("gameMode.survival"), "gamemode survival", new ItemStack(Items.IRON_SWORD)),
-        ADVENTURE(Text.translatable("gameMode.adventure"), "gamemode adventure", new ItemStack(Items.MAP)),
-        SPECTATOR(Text.translatable("gameMode.spectator"), "gamemode spectator", new ItemStack(Items.ENDER_EYE));
+        CREATIVE(Text.translatable("gameMode.creative"), GameMode.CREATIVE, new ItemStack(Blocks.GRASS_BLOCK)),
+        SURVIVAL(Text.translatable("gameMode.survival"), GameMode.SURVIVAL, new ItemStack(Items.IRON_SWORD)),
+        ADVENTURE(Text.translatable("gameMode.adventure"), GameMode.ADVENTURE, new ItemStack(Items.MAP)),
+        SPECTATOR(Text.translatable("gameMode.spectator"), GameMode.SPECTATOR, new ItemStack(Items.ENDER_EYE));
 
-        protected static final GameModeSelection[] VALUES;
+        static final GameModeSelection[] VALUES;
         private static final int field_32317 = 16;
-        protected static final int field_32316 = 5;
+        private static final int field_32316 = 5;
         final Text text;
-        final String command;
-        final ItemStack icon;
+        final GameMode gameMode;
+        private final ItemStack icon;
 
-        private GameModeSelection(Text text, String command, ItemStack icon) {
+        private GameModeSelection(Text text, GameMode gameMode, ItemStack icon) {
             this.text = text;
-            this.command = command;
+            this.gameMode = gameMode;
             this.icon = icon;
         }
 
         void renderIcon(DrawContext context, int x, int y) {
             context.drawItem(this.icon, x, y);
-        }
-
-        Text getText() {
-            return this.text;
-        }
-
-        String getCommand() {
-            return this.command;
         }
 
         GameModeSelection next() {
@@ -209,17 +198,17 @@ extends Screen {
         private boolean selected;
 
         public ButtonWidget(GameModeSelection gameMode, int x, int y) {
-            super(x, y, 26, 26, gameMode.getText());
+            super(x, y, 26, 26, gameMode.text);
             this.gameMode = gameMode;
         }
 
         @Override
         public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
             this.drawBackground(context);
-            this.gameMode.renderIcon(context, this.getX() + 5, this.getY() + 5);
             if (this.selected) {
                 this.drawSelectionBox(context);
             }
+            this.gameMode.renderIcon(context, this.getX() + 5, this.getY() + 5);
         }
 
         @Override
@@ -237,11 +226,11 @@ extends Screen {
         }
 
         private void drawBackground(DrawContext context) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, SLOT_TEXTURE, this.getX(), this.getY(), 26, 26);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SLOT_TEXTURE, this.getX(), this.getY(), 26, 26);
         }
 
         private void drawSelectionBox(DrawContext context) {
-            context.drawGuiTexture(RenderLayer::getGuiTextured, SELECTION_TEXTURE, this.getX(), this.getY(), 26, 26);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SELECTION_TEXTURE, this.getX(), this.getY(), 26, 26);
         }
     }
 }

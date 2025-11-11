@@ -7,8 +7,7 @@
  */
 package com.mojang.blaze3d.opengl;
 
-import com.mojang.blaze3d.buffers.BufferType;
-import com.mojang.blaze3d.buffers.BufferUsage;
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.platform.DestFactor;
 import com.mojang.blaze3d.platform.PolygonMode;
@@ -22,8 +21,10 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.util.annotation.DeobfuscateClass;
+import org.lwjgl.opengl.ARBBufferStorage;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
+import org.lwjgl.opengl.GL30;
 
 @Environment(value=EnvType.CLIENT)
 @DeobfuscateClass
@@ -40,7 +41,9 @@ public class GlConst {
     public static final int GL_TRIANGLES = 4;
     public static final int GL_WRITE_ONLY = 35001;
     public static final int GL_READ_ONLY = 35000;
+    public static final int GL_READ_WRITE = 35002;
     public static final int GL_MAP_READ_BIT = 1;
+    public static final int GL_MAP_WRITE_BIT = 2;
     public static final int GL_EQUAL = 514;
     public static final int GL_LEQUAL = 515;
     public static final int GL_LESS = 513;
@@ -114,6 +117,7 @@ public class GlConst {
     public static final int GL_PACK_ROW_LENGTH = 3330;
     public static final int GL_MAX_TEXTURE_SIZE = 3379;
     public static final int GL_TEXTURE_2D = 3553;
+    public static final int[] CUBEMAP_TARGETS = new int[]{34069, 34070, 34071, 34072, 34073, 34074};
     public static final int GL_DEPTH_COMPONENT = 6402;
     public static final int GL_DEPTH_COMPONENT32 = 33191;
     public static final int GL_FRAMEBUFFER = 36160;
@@ -207,19 +211,6 @@ public class GlConst {
         };
     }
 
-    public static int toGl(BufferType type) {
-        return switch (type) {
-            default -> throw new MatchException(null, null);
-            case BufferType.VERTICES -> GL_ARRAY_BUFFER;
-            case BufferType.INDICES -> GL_ELEMENT_ARRAY_BUFFER;
-            case BufferType.PIXEL_PACK -> GL_PIXEL_PACK_BUFFER;
-            case BufferType.COPY_READ -> GL_COPY_READ_BUFFER;
-            case BufferType.COPY_WRITE -> GL_COPY_WRITE_BUFFER;
-            case BufferType.PIXEL_UNPACK -> GL_PIXEL_UNPACK_BUFFER;
-            case BufferType.UNIFORM -> GL_UNIFORM_BUFFER;
-        };
-    }
-
     public static int toGl(VertexFormat.DrawMode drawMode) {
         return switch (drawMode) {
             default -> throw new MatchException(null, null);
@@ -252,21 +243,6 @@ public class GlConst {
         };
     }
 
-    public static int toGl(BufferUsage usage) {
-        return switch (usage) {
-            default -> throw new MatchException(null, null);
-            case BufferUsage.DYNAMIC_WRITE -> GL_DYNAMIC_DRAW;
-            case BufferUsage.STATIC_WRITE -> GL_STATIC_DRAW;
-            case BufferUsage.STREAM_WRITE -> GL_STREAM_DRAW;
-            case BufferUsage.STATIC_READ -> GL_STATIC_READ;
-            case BufferUsage.DYNAMIC_READ -> GL_DYNAMIC_READ;
-            case BufferUsage.STREAM_READ -> GL_STREAM_READ;
-            case BufferUsage.DYNAMIC_COPY -> GL_DYNAMIC_COPY;
-            case BufferUsage.STATIC_COPY -> GL_STATIC_COPY;
-            case BufferUsage.STREAM_COPY -> GL_STREAM_COPY;
-        };
-    }
-
     public static int toGl(AddressMode addressMode) {
         return switch (addressMode) {
             default -> throw new MatchException(null, null);
@@ -293,6 +269,7 @@ public class GlConst {
             default -> throw new MatchException(null, null);
             case TextureFormat.RGBA8 -> GL_RGBA8;
             case TextureFormat.RED8 -> GL_R8;
+            case TextureFormat.RED8I -> GL30.GL_R8I;
             case TextureFormat.DEPTH32 -> GL_DEPTH_COMPONENT32;
         };
     }
@@ -302,6 +279,7 @@ public class GlConst {
             default -> throw new MatchException(null, null);
             case TextureFormat.RGBA8 -> GL_RGBA;
             case TextureFormat.RED8 -> GL_RED;
+            case TextureFormat.RED8I -> GL_RED;
             case TextureFormat.DEPTH32 -> GL_DEPTH_COMPONENT;
         };
     }
@@ -311,6 +289,7 @@ public class GlConst {
             default -> throw new MatchException(null, null);
             case TextureFormat.RGBA8 -> GL_UNSIGNED_BYTE;
             case TextureFormat.RED8 -> GL_UNSIGNED_BYTE;
+            case TextureFormat.RED8I -> GL_UNSIGNED_BYTE;
             case TextureFormat.DEPTH32 -> GL_FLOAT;
         };
     }
@@ -321,6 +300,41 @@ public class GlConst {
             case ShaderType.VERTEX -> GL_VERTEX_SHADER;
             case ShaderType.FRAGMENT -> GL_FRAGMENT_SHADER;
         };
+    }
+
+    public static int bufferUsageToGlFlag(int usage) {
+        int j = 0;
+        if ((usage & GpuBuffer.USAGE_MAP_READ) != 0) {
+            j |= GL30.GL_MAP_READ_BIT | ARBBufferStorage.GL_MAP_PERSISTENT_BIT;
+        }
+        if ((usage & GpuBuffer.USAGE_MAP_WRITE) != 0) {
+            j |= GL30.GL_MAP_WRITE_BIT | ARBBufferStorage.GL_MAP_PERSISTENT_BIT;
+        }
+        if ((usage & GpuBuffer.USAGE_COPY_DST) != 0) {
+            j |= ARBBufferStorage.GL_DYNAMIC_STORAGE_BIT;
+        }
+        if ((usage & GpuBuffer.USAGE_HINT_CLIENT_STORAGE) != 0) {
+            j |= ARBBufferStorage.GL_CLIENT_STORAGE_BIT;
+        }
+        return j;
+    }
+
+    public static int bufferUsageToGlEnum(int usage) {
+        boolean bl;
+        boolean bl2 = bl = (usage & GpuBuffer.USAGE_HINT_CLIENT_STORAGE) != 0;
+        if ((usage & GpuBuffer.USAGE_MAP_WRITE) != 0) {
+            if (bl) {
+                return GL_STREAM_DRAW;
+            }
+            return GL_STATIC_DRAW;
+        }
+        if ((usage & GpuBuffer.USAGE_MAP_READ) != 0) {
+            if (bl) {
+                return GL_STREAM_READ;
+            }
+            return GL_STATIC_READ;
+        }
+        return GL_STATIC_DRAW;
     }
 }
 

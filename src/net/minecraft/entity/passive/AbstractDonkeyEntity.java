@@ -9,6 +9,7 @@ import net.minecraft.entity.EntityAttachments;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.Leashable;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.data.DataTracker;
@@ -17,14 +18,16 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.StackReference;
+import net.minecraft.inventory.StackWithSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 
@@ -78,34 +81,28 @@ extends AbstractHorseEntity {
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        nbt.putBoolean("ChestedHorse", this.hasChest());
+    protected void writeCustomData(WriteView view) {
+        super.writeCustomData(view);
+        view.putBoolean("ChestedHorse", this.hasChest());
         if (this.hasChest()) {
-            NbtList lv = new NbtList();
+            WriteView.ListAppender<StackWithSlot> lv = view.getListAppender("Items", StackWithSlot.CODEC);
             for (int i = 0; i < this.items.size(); ++i) {
                 ItemStack lv2 = this.items.getStack(i);
                 if (lv2.isEmpty()) continue;
-                NbtCompound lv3 = new NbtCompound();
-                lv3.putByte("Slot", (byte)i);
-                lv.add(lv2.toNbt(this.getRegistryManager(), lv3));
+                lv.add(new StackWithSlot(i, lv2));
             }
-            nbt.put("Items", lv);
         }
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        this.setHasChest(nbt.getBoolean("ChestedHorse", false));
+    protected void readCustomData(ReadView view) {
+        super.readCustomData(view);
+        this.setHasChest(view.getBoolean("ChestedHorse", false));
         this.onChestedStatusChanged();
         if (this.hasChest()) {
-            NbtList lv = nbt.getListOrEmpty("Items");
-            for (int i = 0; i < lv.size(); ++i) {
-                NbtCompound lv2 = lv.getCompoundOrEmpty(i);
-                int j = lv2.getByte("Slot", (byte)0) & 0xFF;
-                if (j >= this.items.size()) continue;
-                this.items.setStack(j, ItemStack.fromNbt(this.getRegistryManager(), lv2).orElse(ItemStack.EMPTY));
+            for (StackWithSlot lv : view.getTypedListView("Items", StackWithSlot.CODEC)) {
+                if (!lv.isValidSlot(this.items.size())) continue;
+                this.items.setStack(lv.slot(), lv.stack());
             }
         }
     }
@@ -172,6 +169,11 @@ extends AbstractHorseEntity {
         this.playAddChestSound();
         chest.decrementUnlessCreative(1, player);
         this.onChestedStatusChanged();
+    }
+
+    @Override
+    public Vec3d[] getQuadLeashOffsets() {
+        return Leashable.createQuadLeashOffsets(this, 0.04, 0.41, 0.18, 0.73);
     }
 
     protected void playAddChestSound() {

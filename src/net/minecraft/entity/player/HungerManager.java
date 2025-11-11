@@ -5,9 +5,10 @@ package net.minecraft.entity.player;
 
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.player.HungerConstants;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.ReadView;
+import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameRules;
@@ -35,7 +36,7 @@ public class HungerManager {
 
     public void update(ServerPlayerEntity player) {
         boolean bl;
-        ServerWorld lv = player.getServerWorld();
+        ServerWorld lv = player.getWorld();
         Difficulty lv2 = lv.getDifficulty();
         if (this.exhaustion > 4.0f) {
             this.exhaustion -= 4.0f;
@@ -73,18 +74,18 @@ public class HungerManager {
         }
     }
 
-    public void readNbt(NbtCompound nbt) {
-        this.foodLevel = nbt.getInt("foodLevel", 20);
-        this.foodTickTimer = nbt.getInt("foodTickTimer", 0);
-        this.saturationLevel = nbt.getFloat("foodSaturationLevel", 5.0f);
-        this.exhaustion = nbt.getFloat("foodExhaustionLevel", 0.0f);
+    public void readData(ReadView view) {
+        this.foodLevel = view.getInt("foodLevel", 20);
+        this.foodTickTimer = view.getInt("foodTickTimer", 0);
+        this.saturationLevel = view.getFloat("foodSaturationLevel", 5.0f);
+        this.exhaustion = view.getFloat("foodExhaustionLevel", 0.0f);
     }
 
-    public void writeNbt(NbtCompound nbt) {
-        nbt.putInt("foodLevel", this.foodLevel);
-        nbt.putInt("foodTickTimer", this.foodTickTimer);
-        nbt.putFloat("foodSaturationLevel", this.saturationLevel);
-        nbt.putFloat("foodExhaustionLevel", this.exhaustion);
+    public void writeData(WriteView view) {
+        view.putInt("foodLevel", this.foodLevel);
+        view.putInt("foodTickTimer", this.foodTickTimer);
+        view.putFloat("foodSaturationLevel", this.saturationLevel);
+        view.putFloat("foodExhaustionLevel", this.exhaustion);
     }
 
     public int getFoodLevel() {

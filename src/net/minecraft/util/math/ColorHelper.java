@@ -84,6 +84,10 @@ public class ColorHelper {
         return alpha << 24 | rgb & 0xFFFFFF;
     }
 
+    public static int withAlpha(float alpha, int color) {
+        return ColorHelper.channelFromFloat(alpha) << 24 | color & 0xFFFFFF;
+    }
+
     public static int getWhite(float alpha) {
         return ColorHelper.channelFromFloat(alpha) << 24 | 0xFFFFFF;
     }
@@ -133,6 +137,80 @@ public class ColorHelper {
 
     public static int fromAbgr(int abgr) {
         return ColorHelper.toAbgr(abgr);
+    }
+
+    public static int withBrightness(int argb, float brightness) {
+        float s;
+        float r;
+        float q;
+        float p;
+        int j = ColorHelper.getRed(argb);
+        int k = ColorHelper.getGreen(argb);
+        int l = ColorHelper.getBlue(argb);
+        int m = ColorHelper.getAlpha(argb);
+        int n = Math.max(Math.max(j, k), l);
+        int o = Math.min(Math.min(j, k), l);
+        float g = n - o;
+        float h = n != 0 ? g / (float)n : 0.0f;
+        if (h == 0.0f) {
+            p = 0.0f;
+        } else {
+            q = (float)(n - j) / g;
+            r = (float)(n - k) / g;
+            s = (float)(n - l) / g;
+            p = j == n ? s - r : (k == n ? 2.0f + q - s : 4.0f + r - q);
+            if ((p /= 6.0f) < 0.0f) {
+                p += 1.0f;
+            }
+        }
+        if (h == 0.0f) {
+            k = l = Math.round(brightness * 255.0f);
+            j = l;
+            return ColorHelper.getArgb(m, j, k, l);
+        }
+        q = (p - (float)Math.floor(p)) * 6.0f;
+        r = q - (float)Math.floor(q);
+        s = brightness * (1.0f - h);
+        float t = brightness * (1.0f - h * r);
+        float u = brightness * (1.0f - h * (1.0f - r));
+        switch ((int)q) {
+            case 0: {
+                j = Math.round(brightness * 255.0f);
+                k = Math.round(u * 255.0f);
+                l = Math.round(s * 255.0f);
+                break;
+            }
+            case 1: {
+                j = Math.round(t * 255.0f);
+                k = Math.round(brightness * 255.0f);
+                l = Math.round(s * 255.0f);
+                break;
+            }
+            case 2: {
+                j = Math.round(s * 255.0f);
+                k = Math.round(brightness * 255.0f);
+                l = Math.round(u * 255.0f);
+                break;
+            }
+            case 3: {
+                j = Math.round(s * 255.0f);
+                k = Math.round(t * 255.0f);
+                l = Math.round(brightness * 255.0f);
+                break;
+            }
+            case 4: {
+                j = Math.round(u * 255.0f);
+                k = Math.round(s * 255.0f);
+                l = Math.round(brightness * 255.0f);
+                break;
+            }
+            case 5: {
+                j = Math.round(brightness * 255.0f);
+                k = Math.round(s * 255.0f);
+                l = Math.round(t * 255.0f);
+            }
+        }
+        return ColorHelper.getArgb(m, j, k, l);
     }
 }
 

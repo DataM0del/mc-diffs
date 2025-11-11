@@ -22,6 +22,7 @@ import net.minecraft.loot.function.ConditionalLootFunction;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.loot.function.LootFunctionType;
 import net.minecraft.loot.function.LootFunctionTypes;
+import net.minecraft.util.ErrorReporter;
 
 public class SetContentsLootFunction
 extends ConditionalLootFunction {
@@ -54,7 +55,7 @@ extends ConditionalLootFunction {
     public void validate(LootTableReporter reporter) {
         super.validate(reporter);
         for (int i = 0; i < this.entries.size(); ++i) {
-            this.entries.get(i).validate(reporter.makeChild(".entry[" + i + "]"));
+            this.entries.get(i).validate(reporter.makeChild(new ErrorReporter.NamedListElementContext("entries", i)));
         }
     }
 

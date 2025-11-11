@@ -940,6 +940,7 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.MANGROVE_PROPAGULE, this.applyExplosionDecay(Blocks.MANGROVE_PROPAGULE, LootTable.builder().pool(LootPool.builder().conditionally(lv6).with(ItemEntry.builder(Items.MANGROVE_PROPAGULE)))));
         this.addDrop(Blocks.TORCHFLOWER_CROP, this.applyExplosionDecay(Blocks.TORCHFLOWER_CROP, LootTable.builder().pool(LootPool.builder().with(ItemEntry.builder(Items.TORCHFLOWER_SEEDS)))));
         this.addDrop(Blocks.SNIFFER_EGG);
+        this.addDrop(Blocks.DRIED_GHAST);
         this.addDrop(Blocks.PITCHER_CROP, (Block block) -> this.pitcherCropDrops());
         this.addDrop(Blocks.PITCHER_PLANT);
         this.addDrop(Blocks.PITCHER_PLANT, this.applyExplosionDecay(Blocks.PITCHER_PLANT, LootTable.builder().pool(LootPool.builder().with((LootPoolEntry.Builder<?>)ItemEntry.builder(Items.PITCHER_PLANT).conditionally(BlockStatePropertyLootCondition.builder(Blocks.PITCHER_PLANT).properties(StatePredicate.Builder.create().exactMatch(TallPlantBlock.HALF, DoubleBlockHalf.LOWER)))))));

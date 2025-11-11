@@ -15,8 +15,8 @@ import net.minecraft.advancement.AdvancementDisplay;
 import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.advancement.AdvancementFrame;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.toast.Toast;
 import net.minecraft.client.toast.ToastManager;
 import net.minecraft.sound.SoundEvent;
@@ -24,6 +24,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.OrderedText;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 
@@ -69,7 +70,7 @@ implements Toast {
     public void draw(DrawContext context, TextRenderer textRenderer, long startTime) {
         int i;
         AdvancementDisplay lv = this.advancement.value().display().orElse(null);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, TEXTURE, 0, 0, this.getWidth(), this.getHeight());
+        context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, this.getWidth(), this.getHeight());
         if (lv == null) {
             return;
         }
@@ -82,13 +83,13 @@ implements Toast {
             int j = 1500;
             float f = 300.0f;
             if (startTime < 1500L) {
-                int k = MathHelper.floor(MathHelper.clamp((float)(1500L - startTime) / 300.0f, 0.0f, 1.0f) * 255.0f) << 24 | 0x4000000;
-                context.drawText(textRenderer, lv.getFrame().getToastText(), 30, 11, i | k, false);
+                int k = MathHelper.floor(MathHelper.clamp((float)(1500L - startTime) / 300.0f, 0.0f, 1.0f) * 255.0f);
+                context.drawText(textRenderer, lv.getFrame().getToastText(), 30, 11, ColorHelper.withAlpha(k, i), false);
             } else {
-                int k = MathHelper.floor(MathHelper.clamp((float)(startTime - 1500L) / 300.0f, 0.0f, 1.0f) * 252.0f) << 24 | 0x4000000;
+                int k = MathHelper.floor(MathHelper.clamp((float)(startTime - 1500L) / 300.0f, 0.0f, 1.0f) * 252.0f);
                 int m = this.getHeight() / 2 - list.size() * textRenderer.fontHeight / 2;
                 for (OrderedText lv2 : list) {
-                    context.drawText(textRenderer, lv2, 30, m, 0xFFFFFF | k, false);
+                    context.drawText(textRenderer, lv2, 30, m, ColorHelper.withAlpha(k, Colors.WHITE), false);
                     m += textRenderer.fontHeight;
                 }
             }

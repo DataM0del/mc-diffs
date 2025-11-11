@@ -36,17 +36,22 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 
-public record EquippableComponent(EquipmentSlot slot, RegistryEntry<SoundEvent> equipSound, Optional<RegistryKey<EquipmentAsset>> assetId, Optional<Identifier> cameraOverlay, Optional<RegistryEntryList<EntityType<?>>> allowedEntities, boolean dispensable, boolean swappable, boolean damageOnHurt, boolean equipOnInteract) {
-    public static final Codec<EquippableComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)EquipmentSlot.CODEC.fieldOf("slot")).forGetter(EquippableComponent::slot), SoundEvent.ENTRY_CODEC.optionalFieldOf("equip_sound", SoundEvents.ITEM_ARMOR_EQUIP_GENERIC).forGetter(EquippableComponent::equipSound), RegistryKey.createCodec(EquipmentAssetKeys.REGISTRY_KEY).optionalFieldOf("asset_id").forGetter(EquippableComponent::assetId), Identifier.CODEC.optionalFieldOf("camera_overlay").forGetter(EquippableComponent::cameraOverlay), RegistryCodecs.entryList(RegistryKeys.ENTITY_TYPE).optionalFieldOf("allowed_entities").forGetter(EquippableComponent::allowedEntities), Codec.BOOL.optionalFieldOf("dispensable", true).forGetter(EquippableComponent::dispensable), Codec.BOOL.optionalFieldOf("swappable", true).forGetter(EquippableComponent::swappable), Codec.BOOL.optionalFieldOf("damage_on_hurt", true).forGetter(EquippableComponent::damageOnHurt), Codec.BOOL.optionalFieldOf("equip_on_interact", false).forGetter(EquippableComponent::equipOnInteract)).apply((Applicative<EquippableComponent, ?>)instance, EquippableComponent::new));
-    public static final PacketCodec<RegistryByteBuf, EquippableComponent> PACKET_CODEC = PacketCodec.tuple(EquipmentSlot.PACKET_CODEC, EquippableComponent::slot, SoundEvent.ENTRY_PACKET_CODEC, EquippableComponent::equipSound, RegistryKey.createPacketCodec(EquipmentAssetKeys.REGISTRY_KEY).collect(PacketCodecs::optional), EquippableComponent::assetId, Identifier.PACKET_CODEC.collect(PacketCodecs::optional), EquippableComponent::cameraOverlay, PacketCodecs.registryEntryList(RegistryKeys.ENTITY_TYPE).collect(PacketCodecs::optional), EquippableComponent::allowedEntities, PacketCodecs.BOOLEAN, EquippableComponent::dispensable, PacketCodecs.BOOLEAN, EquippableComponent::swappable, PacketCodecs.BOOLEAN, EquippableComponent::damageOnHurt, PacketCodecs.BOOLEAN, EquippableComponent::equipOnInteract, EquippableComponent::new);
+public record EquippableComponent(EquipmentSlot slot, RegistryEntry<SoundEvent> equipSound, Optional<RegistryKey<EquipmentAsset>> assetId, Optional<Identifier> cameraOverlay, Optional<RegistryEntryList<EntityType<?>>> allowedEntities, boolean dispensable, boolean swappable, boolean damageOnHurt, boolean equipOnInteract, boolean canBeSheared, RegistryEntry<SoundEvent> shearingSound) {
+    public static final Codec<EquippableComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)EquipmentSlot.CODEC.fieldOf("slot")).forGetter(EquippableComponent::slot), SoundEvent.ENTRY_CODEC.optionalFieldOf("equip_sound", SoundEvents.ITEM_ARMOR_EQUIP_GENERIC).forGetter(EquippableComponent::equipSound), RegistryKey.createCodec(EquipmentAssetKeys.REGISTRY_KEY).optionalFieldOf("asset_id").forGetter(EquippableComponent::assetId), Identifier.CODEC.optionalFieldOf("camera_overlay").forGetter(EquippableComponent::cameraOverlay), RegistryCodecs.entryList(RegistryKeys.ENTITY_TYPE).optionalFieldOf("allowed_entities").forGetter(EquippableComponent::allowedEntities), Codec.BOOL.optionalFieldOf("dispensable", true).forGetter(EquippableComponent::dispensable), Codec.BOOL.optionalFieldOf("swappable", true).forGetter(EquippableComponent::swappable), Codec.BOOL.optionalFieldOf("damage_on_hurt", true).forGetter(EquippableComponent::damageOnHurt), Codec.BOOL.optionalFieldOf("equip_on_interact", false).forGetter(EquippableComponent::equipOnInteract), Codec.BOOL.optionalFieldOf("can_be_sheared", false).forGetter(EquippableComponent::canBeSheared), SoundEvent.ENTRY_CODEC.optionalFieldOf("shearing_sound", Registries.SOUND_EVENT.getEntry(SoundEvents.ITEM_SHEARS_SNIP)).forGetter(EquippableComponent::shearingSound)).apply((Applicative<EquippableComponent, ?>)instance, EquippableComponent::new));
+    public static final PacketCodec<RegistryByteBuf, EquippableComponent> PACKET_CODEC = PacketCodec.tuple(EquipmentSlot.PACKET_CODEC, EquippableComponent::slot, SoundEvent.ENTRY_PACKET_CODEC, EquippableComponent::equipSound, RegistryKey.createPacketCodec(EquipmentAssetKeys.REGISTRY_KEY).collect(PacketCodecs::optional), EquippableComponent::assetId, Identifier.PACKET_CODEC.collect(PacketCodecs::optional), EquippableComponent::cameraOverlay, PacketCodecs.registryEntryList(RegistryKeys.ENTITY_TYPE).collect(PacketCodecs::optional), EquippableComponent::allowedEntities, PacketCodecs.BOOLEAN, EquippableComponent::dispensable, PacketCodecs.BOOLEAN, EquippableComponent::swappable, PacketCodecs.BOOLEAN, EquippableComponent::damageOnHurt, PacketCodecs.BOOLEAN, EquippableComponent::equipOnInteract, PacketCodecs.BOOLEAN, EquippableComponent::canBeSheared, SoundEvent.ENTRY_PACKET_CODEC, EquippableComponent::shearingSound, EquippableComponent::new);
 
     public static EquippableComponent ofCarpet(DyeColor color) {
-        return EquippableComponent.builder(EquipmentSlot.BODY).equipSound(SoundEvents.ENTITY_LLAMA_SWAG).model(EquipmentAssetKeys.CARPET_FROM_COLOR.get(color)).allowedEntities(EntityType.LLAMA, EntityType.TRADER_LLAMA).build();
+        return EquippableComponent.builder(EquipmentSlot.BODY).equipSound(SoundEvents.ENTITY_LLAMA_SWAG).model(EquipmentAssetKeys.CARPET_FROM_COLOR.get(color)).allowedEntities(EntityType.LLAMA, EntityType.TRADER_LLAMA).canBeSheared(true).shearingSound(SoundEvents.ITEM_LLAMA_CARPET_UNEQUIP).build();
     }
 
     public static EquippableComponent ofSaddle() {
         RegistryEntryLookup<EntityType<?>> lv = Registries.createEntryLookup(Registries.ENTITY_TYPE);
-        return EquippableComponent.builder(EquipmentSlot.SADDLE).equipSound(SoundEvents.ENTITY_HORSE_SADDLE).model(EquipmentAssetKeys.SADDLE).allowedEntities(lv.getOrThrow(EntityTypeTags.CAN_EQUIP_SADDLE)).equipOnInteract(true).build();
+        return EquippableComponent.builder(EquipmentSlot.SADDLE).equipSound(SoundEvents.ENTITY_HORSE_SADDLE).model(EquipmentAssetKeys.SADDLE).allowedEntities(lv.getOrThrow(EntityTypeTags.CAN_EQUIP_SADDLE)).equipOnInteract(true).canBeSheared(true).shearingSound(SoundEvents.ITEM_SADDLE_UNEQUIP).build();
+    }
+
+    public static EquippableComponent ofHarness(DyeColor color) {
+        RegistryEntryLookup<EntityType<?>> lv = Registries.createEntryLookup(Registries.ENTITY_TYPE);
+        return EquippableComponent.builder(EquipmentSlot.BODY).equipSound(SoundEvents.ENTITY_HAPPY_GHAST_EQUIP).model(EquipmentAssetKeys.HARNESS_FROM_COLOR.get(color)).allowedEntities(lv.getOrThrow(EntityTypeTags.CAN_EQUIP_HARNESS)).equipOnInteract(true).canBeSheared(true).shearingSound(Registries.SOUND_EVENT.getEntry(SoundEvents.ENTITY_HAPPY_GHAST_UNEQUIP)).build();
     }
 
     public static Builder builder(EquipmentSlot slot) {
@@ -107,6 +112,8 @@ public record EquippableComponent(EquipmentSlot slot, RegistryEntry<SoundEvent> 
         private boolean swappable = true;
         private boolean damageOnHurt = true;
         private boolean equipOnInteract;
+        private boolean canBeSheared;
+        private RegistryEntry<SoundEvent> shearingSound = Registries.SOUND_EVENT.getEntry(SoundEvents.ITEM_SHEARS_SNIP);
 
         Builder(EquipmentSlot slot) {
             this.slot = slot;
@@ -156,8 +163,18 @@ public record EquippableComponent(EquipmentSlot slot, RegistryEntry<SoundEvent> 
             return this;
         }
 
+        public Builder canBeSheared(boolean canBeSheared) {
+            this.canBeSheared = canBeSheared;
+            return this;
+        }
+
+        public Builder shearingSound(RegistryEntry<SoundEvent> shearingSound) {
+            this.shearingSound = shearingSound;
+            return this;
+        }
+
         public EquippableComponent build() {
-            return new EquippableComponent(this.slot, this.equipSound, this.model, this.cameraOverlay, this.allowedEntities, this.dispensable, this.swappable, this.damageOnHurt, this.equipOnInteract);
+            return new EquippableComponent(this.slot, this.equipSound, this.model, this.cameraOverlay, this.allowedEntities, this.dispensable, this.swappable, this.damageOnHurt, this.equipOnInteract, this.canBeSheared, this.shearingSound);
         }
     }
 }
