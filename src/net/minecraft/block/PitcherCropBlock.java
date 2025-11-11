@@ -118,7 +118,7 @@ implements Fertilizable {
     }
 
     @Override
-    public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (entity instanceof RavagerEntity && lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {

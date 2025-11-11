@@ -56,14 +56,16 @@ implements FluidDrainable {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
-        boolean bl;
-        BlockState lv = world.getBlockState(pos.up());
-        boolean bl2 = bl = lv.getCollisionShape(world, pos).isEmpty() && lv.getFluidState().isEmpty();
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (bl) {
-            entity.onBubbleColumnSurfaceCollision(state.get(DRAG), pos);
-        } else {
-            entity.onBubbleColumnCollision(state.get(DRAG));
+            boolean bl2;
+            BlockState lv = world.getBlockState(pos.up());
+            boolean bl3 = bl2 = lv.getCollisionShape(world, pos).isEmpty() && lv.getFluidState().isEmpty();
+            if (bl2) {
+                entity.onBubbleColumnSurfaceCollision(state.get(DRAG), pos);
+            } else {
+                entity.onBubbleColumnCollision(state.get(DRAG));
+            }
         }
     }
 

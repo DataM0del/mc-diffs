@@ -18,13 +18,13 @@ public class SharedConstants {
     @Deprecated
     public static final boolean IS_DEVELOPMENT_VERSION = false;
     @Deprecated
-    public static final int WORLD_VERSION = 4554;
+    public static final int WORLD_VERSION = 4556;
     @Deprecated
     public static final String CURRENT_SERIES = "main";
     @Deprecated
     public static final int RELEASE_TARGET_PROTOCOL_VERSION = 773;
     @Deprecated
-    public static final int field_29736 = 273;
+    public static final int field_29736 = 274;
     public static final int SNBT_TOO_OLD_THRESHOLD = 4531;
     private static final int field_29708 = 30;
     public static final boolean CRASH_ON_UNCAUGHT_THREAD_EXCEPTION = false;

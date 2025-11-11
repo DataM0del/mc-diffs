@@ -423,7 +423,7 @@ implements DedicatedServer {
     public void executeQueuedCommands() {
         while (!this.commandQueue.isEmpty()) {
             PendingServerCommand lv = this.commandQueue.remove(0);
-            this.getCommandManager().executeWithPrefix(lv.source, lv.command);
+            this.getCommandManager().parseAndExecute(lv.source, lv.command);
         }
     }
 
@@ -678,7 +678,7 @@ implements DedicatedServer {
     @Override
     public String executeRconCommand(String command) {
         this.rconCommandOutput.clear();
-        this.submitAndJoin(() -> this.getCommandManager().executeWithPrefix(this.rconCommandOutput.createRconCommandSource(), command));
+        this.submitAndJoin(() -> this.getCommandManager().parseAndExecute(this.rconCommandOutput.createRconCommandSource(), command));
         return this.rconCommandOutput.asString();
     }
 

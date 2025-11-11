@@ -69,7 +69,7 @@ implements Portal {
      * Enabled aggressive block sorting
      */
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (!entity.canUsePortals(false)) return;
         if (!world.isClient() && world.getRegistryKey() == World.END && entity instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)entity;

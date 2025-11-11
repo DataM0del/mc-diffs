@@ -17,7 +17,7 @@ import net.minecraft.client.gui.ScreenPos;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.RecipeBookScreen;
 import net.minecraft.client.gui.screen.ingame.StatusEffectsDisplay;
-import net.minecraft.client.gui.screen.recipebook.AbstractCraftingRecipeBookWidget;
+import net.minecraft.client.gui.screen.recipebook.CraftingRecipeBookWidget;
 import net.minecraft.client.render.entity.EntityRenderManager;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
@@ -39,7 +39,7 @@ extends RecipeBookScreen<PlayerScreenHandler> {
     private final StatusEffectsDisplay statusEffectsDisplay;
 
     public InventoryScreen(PlayerEntity player) {
-        super(player.playerScreenHandler, new AbstractCraftingRecipeBookWidget(player.playerScreenHandler), player.getInventory(), Text.translatable("container.crafting"));
+        super(player.playerScreenHandler, new CraftingRecipeBookWidget(player.playerScreenHandler), player.getInventory(), Text.translatable("container.crafting"));
         this.titleX = 97;
         this.statusEffectsDisplay = new StatusEffectsDisplay(this);
     }

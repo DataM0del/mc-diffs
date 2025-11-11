@@ -70,14 +70,14 @@ implements FluidDrainable {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (!(entity instanceof LivingEntity) || entity.getBlockStateAtPos().isOf(this)) {
             entity.slowMovement(state, new Vec3d(0.9f, 1.5, 0.9f));
             if (world.isClient()) {
-                boolean bl;
+                boolean bl2;
                 Random lv = world.getRandom();
-                boolean bl2 = bl = entity.lastRenderX != entity.getX() || entity.lastRenderZ != entity.getZ();
-                if (bl && lv.nextBoolean()) {
+                boolean bl3 = bl2 = entity.lastRenderX != entity.getX() || entity.lastRenderZ != entity.getZ();
+                if (bl2 && lv.nextBoolean()) {
                     world.addParticleClient(ParticleTypes.SNOWFLAKE, entity.getX(), pos.getY() + 1, entity.getZ(), MathHelper.nextBetween(lv, -1.0f, 1.0f) * 0.083333336f, 0.05f, MathHelper.nextBetween(lv, -1.0f, 1.0f) * 0.083333336f);
                 }
             }

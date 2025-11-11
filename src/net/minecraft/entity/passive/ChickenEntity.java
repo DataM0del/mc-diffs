@@ -199,7 +199,7 @@ extends AnimalEntity {
         view.getOptionalInt("EggLayTime").ifPresent(eggLayTime -> {
             this.eggLayTime = eggLayTime;
         });
-        Variants.readVariantFromNbt(view, RegistryKeys.CHICKEN_VARIANT).ifPresent(this::setVariant);
+        Variants.fromData(view, RegistryKeys.CHICKEN_VARIANT).ifPresent(this::setVariant);
     }
 
     @Override
@@ -207,7 +207,7 @@ extends AnimalEntity {
         super.writeCustomData(view);
         view.putBoolean("IsChickenJockey", this.hasJockey);
         view.putInt("EggLayTime", this.eggLayTime);
-        Variants.writeVariantToNbt(view, this.getVariant());
+        Variants.writeData(view, this.getVariant());
     }
 
     public void setVariant(RegistryEntry<ChickenVariant> variant) {

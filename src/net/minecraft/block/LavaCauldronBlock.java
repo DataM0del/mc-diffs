@@ -49,7 +49,7 @@ extends AbstractCauldronBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         handler.addEvent(CollisionEvent.CLEAR_FREEZE);
         handler.addEvent(CollisionEvent.LAVA_IGNITE);
         handler.addPostCallback(CollisionEvent.LAVA_IGNITE, Entity::setOnFireFromLava);

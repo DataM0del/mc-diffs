@@ -24,23 +24,23 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.context.ContextParameterMap;
 
 @Environment(value=EnvType.CLIENT)
-public class AbstractFurnaceRecipeBookWidget
+public class FurnaceRecipeBookWidget
 extends RecipeBookWidget<AbstractFurnaceScreenHandler> {
-    private static final ButtonTextures TEXTURES = new ButtonTextures(Identifier.ofVanilla("recipe_book/furnace_filter_enabled"), Identifier.ofVanilla("recipe_book/furnace_filter_disabled"), Identifier.ofVanilla("recipe_book/furnace_filter_enabled_highlighted"), Identifier.ofVanilla("recipe_book/furnace_filter_disabled_highlighted"));
+    private static final ButtonTextures FILTER_BUTTON_TEXTURES = new ButtonTextures(Identifier.ofVanilla("recipe_book/furnace_filter_enabled"), Identifier.ofVanilla("recipe_book/furnace_filter_disabled"), Identifier.ofVanilla("recipe_book/furnace_filter_enabled_highlighted"), Identifier.ofVanilla("recipe_book/furnace_filter_disabled_highlighted"));
     private final Text toggleCraftableButtonText;
 
-    public AbstractFurnaceRecipeBookWidget(AbstractFurnaceScreenHandler screenHandler, Text toggleCraftableButtonText, List<RecipeBookWidget.Tab> tabs) {
+    public FurnaceRecipeBookWidget(AbstractFurnaceScreenHandler screenHandler, Text toggleCraftableButtonText, List<RecipeBookWidget.Tab> tabs) {
         super(screenHandler, tabs);
         this.toggleCraftableButtonText = toggleCraftableButtonText;
     }
 
     @Override
     protected void setBookButtonTexture() {
-        this.toggleCraftableButton.setTextures(TEXTURES);
+        this.toggleCraftableButton.setTextures(FILTER_BUTTON_TEXTURES);
     }
 
     @Override
-    protected boolean isValid(Slot slot) {
+    protected boolean isCraftingSlot(Slot slot) {
         return switch (slot.id) {
             case 0, 1, 2 -> true;
             default -> false;

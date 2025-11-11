@@ -28,7 +28,7 @@ extends Block {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         LivingEntity lv2;
         Vec3d lv = new Vec3d(0.25, 0.05f, 0.25);
         if (entity instanceof LivingEntity && (lv2 = (LivingEntity)entity).hasStatusEffect(StatusEffects.WEAVING)) {

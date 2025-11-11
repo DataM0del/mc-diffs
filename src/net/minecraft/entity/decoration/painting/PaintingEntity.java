@@ -138,7 +138,7 @@ extends AbstractDecorationEntity {
     protected void writeCustomData(WriteView view) {
         view.put("facing", Direction.HORIZONTAL_QUARTER_TURNS_CODEC, this.getHorizontalFacing());
         super.writeCustomData(view);
-        Variants.writeVariantToNbt(view, this.getVariant());
+        Variants.writeData(view, this.getVariant());
     }
 
     @Override
@@ -146,7 +146,7 @@ extends AbstractDecorationEntity {
         Direction lv = view.read("facing", Direction.HORIZONTAL_QUARTER_TURNS_CODEC).orElse(Direction.SOUTH);
         super.readCustomData(view);
         this.setFacing(lv);
-        Variants.readVariantFromNbt(view, RegistryKeys.PAINTING_VARIANT).ifPresent(this::setVariant);
+        Variants.fromData(view, RegistryKeys.PAINTING_VARIANT).ifPresent(this::setVariant);
     }
 
     @Override

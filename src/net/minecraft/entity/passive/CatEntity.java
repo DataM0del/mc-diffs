@@ -199,14 +199,14 @@ extends TameableEntity {
     @Override
     protected void writeCustomData(WriteView view) {
         super.writeCustomData(view);
-        Variants.writeVariantToNbt(view, this.getVariant());
+        Variants.writeData(view, this.getVariant());
         view.put("CollarColor", DyeColor.INDEX_CODEC, this.getCollarColor());
     }
 
     @Override
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
-        Variants.readVariantFromNbt(view, RegistryKeys.CAT_VARIANT).ifPresent(this::setVariant);
+        Variants.fromData(view, RegistryKeys.CAT_VARIANT).ifPresent(this::setVariant);
         this.setCollarColor(view.read("CollarColor", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLLAR_COLOR));
     }
 

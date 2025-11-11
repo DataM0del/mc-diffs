@@ -131,7 +131,7 @@ extends Block {
     protected abstract boolean isFlammable(BlockState var1);
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         handler.addEvent(CollisionEvent.CLEAR_FREEZE);
         handler.addEvent(CollisionEvent.FIRE_IGNITE);
         handler.addPostCallback(CollisionEvent.FIRE_IGNITE, arg -> arg.serverDamage(arg.getEntityWorld().getDamageSources().inFire(), this.damage));

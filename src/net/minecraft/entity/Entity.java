@@ -720,7 +720,9 @@ ComponentsAccess {
         Profiler lv = Profilers.get();
         lv.push("move");
         if (this.movementMultiplier.lengthSquared() > 1.0E-7) {
-            movement = movement.multiply(this.movementMultiplier);
+            if (type != MovementType.PISTON) {
+                movement = movement.multiply(this.movementMultiplier);
+            }
             this.movementMultiplier = Vec3d.ZERO;
             this.setVelocity(Vec3d.ZERO);
         }
@@ -1143,50 +1145,52 @@ ComponentsAccess {
     private int checkBlockCollision(Vec3d from, Vec3d to, EntityCollisionHandler.Impl collisionHandler, LongSet collidedBlockPositions, int i) {
         ServerWorld lv2;
         Box lv = this.calculateDefaultBoundingBox(to).contract(1.0E-5f);
+        boolean bl = from.squaredDistanceTo(to) > MathHelper.square(0.9999900000002526);
         World world = this.world;
-        boolean bl = world instanceof ServerWorld && (lv2 = (ServerWorld)world).getServer().getSubscriberTracker().hasSubscriber(DebugSubscriptionTypes.ENTITY_BLOCK_INTERSECTIONS);
+        boolean bl2 = world instanceof ServerWorld && (lv2 = (ServerWorld)world).getServer().getSubscriberTracker().hasSubscriber(DebugSubscriptionTypes.ENTITY_BLOCK_INTERSECTIONS);
         AtomicInteger atomicInteger = new AtomicInteger();
-        BlockView.collectCollisionsBetween(from, to, lv, (pos, version) -> {
+        BlockView.collectCollisionsBetween(from, to, lv, (arg5, j) -> {
             if (!this.isAlive()) {
                 return false;
             }
-            if (version >= i) {
+            if (j >= i) {
                 return false;
             }
-            atomicInteger.set(version);
-            BlockState lv = this.getEntityWorld().getBlockState(pos);
+            atomicInteger.set(j);
+            BlockState lv = this.getEntityWorld().getBlockState(arg5);
             if (lv.isAir()) {
-                if (bl) {
-                    this.afterCollisionCheck((ServerWorld)this.getEntityWorld(), pos.toImmutable(), false, false);
+                if (bl2) {
+                    this.afterCollisionCheck((ServerWorld)this.getEntityWorld(), arg5.toImmutable(), false, false);
                 }
                 return true;
             }
-            VoxelShape lv2 = lv.getInsideCollisionShape(this.getEntityWorld(), pos, this);
-            boolean bl2 = lv2 == VoxelShapes.fullCube() || this.collides(from, to, lv2.offset(new Vec3d(pos)).getBoundingBoxes());
-            boolean bl3 = this.collidesWithFluid(lv.getFluidState(), pos, from, to);
-            if (!bl2 && !bl3 || !collidedBlockPositions.add(pos.asLong())) {
+            VoxelShape lv2 = lv.getInsideCollisionShape(this.getEntityWorld(), arg5, this);
+            boolean bl3 = lv2 == VoxelShapes.fullCube() || this.collides(from, to, lv2.offset(new Vec3d(arg5)).getBoundingBoxes());
+            boolean bl4 = this.collidesWithFluid(lv.getFluidState(), arg5, from, to);
+            if (!bl3 && !bl4 || !collidedBlockPositions.add(arg5.asLong())) {
                 return true;
             }
-            if (bl2) {
+            if (bl3) {
                 try {
-                    collisionHandler.updateIfNecessary(version);
-                    lv.onEntityCollision(this.getEntityWorld(), pos, this, collisionHandler);
+                    boolean bl5 = bl || lv.contains(arg5);
+                    collisionHandler.updateIfNecessary(j);
+                    lv.onEntityCollision(this.getEntityWorld(), arg5, this, collisionHandler, bl5);
                     this.onBlockCollision(lv);
                 } catch (Throwable throwable) {
                     CrashReport lv3 = CrashReport.create(throwable, "Colliding entity with block");
                     CrashReportSection lv4 = lv3.addElement("Block being collided with");
-                    CrashReportSection.addBlockInfo(lv4, this.getEntityWorld(), pos, lv);
+                    CrashReportSection.addBlockInfo(lv4, this.getEntityWorld(), arg5, lv);
                     CrashReportSection lv5 = lv3.addElement("Entity being checked for collision");
                     this.populateCrashReport(lv5);
                     throw new CrashException(lv3);
                 }
             }
-            if (bl3) {
-                collisionHandler.updateIfNecessary(version);
-                lv.getFluidState().onEntityCollision(this.getEntityWorld(), pos, this, collisionHandler);
+            if (bl4) {
+                collisionHandler.updateIfNecessary(j);
+                lv.getFluidState().onEntityCollision(this.getEntityWorld(), arg5, this, collisionHandler);
             }
-            if (bl) {
-                this.afterCollisionCheck((ServerWorld)this.getEntityWorld(), pos.toImmutable(), bl2, bl3);
+            if (bl2) {
+                this.afterCollisionCheck((ServerWorld)this.getEntityWorld(), arg5.toImmutable(), bl3, bl4);
             }
             return true;
         });

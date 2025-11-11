@@ -107,7 +107,7 @@ public abstract class CommandBlockExecutor {
                             ++this.successCount;
                         }
                     });
-                    minecraftServer.getCommandManager().executeWithPrefix(lv3, this.command);
+                    minecraftServer.getCommandManager().parseAndExecute(lv3, this.command);
                 }
             } catch (Throwable throwable) {
                 CrashReport lv4 = CrashReport.create(throwable, "Executing command block");

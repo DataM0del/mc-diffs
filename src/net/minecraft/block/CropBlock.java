@@ -149,14 +149,14 @@ implements Fertilizable {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (entity instanceof RavagerEntity && lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 lv.breakBlock(pos, true, entity);
             }
         }
-        super.onEntityCollision(state, world, pos, entity, handler);
+        super.onEntityCollision(state, world, pos, entity, handler, bl);
     }
 
     protected ItemConvertible getSeedsItem() {

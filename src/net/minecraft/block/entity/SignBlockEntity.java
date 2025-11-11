@@ -196,7 +196,7 @@ extends BlockEntity {
             switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{ClickEvent.RunCommand.class, ClickEvent.ShowDialog.class, ClickEvent.Custom.class}, (Object)clickEvent, n)) {
                 case 0: {
                     ClickEvent.RunCommand lv4 = (ClickEvent.RunCommand)clickEvent;
-                    world.getServer().getCommandManager().executeWithPrefix(SignBlockEntity.createCommandSource(player, world, pos), lv4.command());
+                    world.getServer().getCommandManager().parseAndExecute(SignBlockEntity.createCommandSource(player, world, pos), lv4.command());
                     bl2 = true;
                     continue block5;
                 }

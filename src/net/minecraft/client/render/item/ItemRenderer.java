@@ -64,8 +64,8 @@ public class ItemRenderer {
         return vertexConsumers.getBuffer(layer);
     }
 
-    public static List<RenderLayer> getGlintRenderLayers(RenderLayer renderLayer, boolean solid, boolean transparent) {
-        if (transparent) {
+    public static List<RenderLayer> getGlintRenderLayers(RenderLayer renderLayer, boolean solid, boolean glint) {
+        if (glint) {
             if (ItemRenderer.useTransparentGlint(renderLayer)) {
                 return List.of(renderLayer, RenderLayer.getGlintTranslucent());
             }

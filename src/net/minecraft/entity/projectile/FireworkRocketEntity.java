@@ -188,7 +188,7 @@ implements FlyingItemEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         BlockPos lv = new BlockPos(blockHitResult.getBlockPos());
-        this.getEntityWorld().getBlockState(lv).onEntityCollision(this.getEntityWorld(), lv, this, EntityCollisionHandler.DUMMY);
+        this.getEntityWorld().getBlockState(lv).onEntityCollision(this.getEntityWorld(), lv, this, EntityCollisionHandler.DUMMY, true);
         World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;

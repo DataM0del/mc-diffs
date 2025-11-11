@@ -28,7 +28,7 @@ public class MinecraftVersion {
     }
 
     public static GameVersion create(String id, String name, boolean stable) {
-        return new GameVersion.Impl(id, name, new SaveVersion(4554, "main"), SharedConstants.getProtocolVersion(), PackVersion.of(69, 0), PackVersion.of(88, 0), new Date(), stable);
+        return new GameVersion.Impl(id, name, new SaveVersion(4556, "main"), SharedConstants.getProtocolVersion(), PackVersion.of(69, 0), PackVersion.of(88, 0), new Date(), stable);
     }
 
     private static GameVersion fromJson(JsonObject json) {

@@ -13,7 +13,7 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenPos;
 import net.minecraft.client.gui.screen.ingame.RecipeBookScreen;
-import net.minecraft.client.gui.screen.recipebook.AbstractCraftingRecipeBookWidget;
+import net.minecraft.client.gui.screen.recipebook.CraftingRecipeBookWidget;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.CraftingScreenHandler;
 import net.minecraft.text.Text;
@@ -25,7 +25,7 @@ extends RecipeBookScreen<CraftingScreenHandler> {
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/gui/container/crafting_table.png");
 
     public CraftingScreen(CraftingScreenHandler handler, PlayerInventory inventory, Text title) {
-        super(handler, new AbstractCraftingRecipeBookWidget(handler), inventory, title);
+        super(handler, new CraftingRecipeBookWidget(handler), inventory, title);
     }
 
     @Override

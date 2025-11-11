@@ -91,7 +91,7 @@ implements Portal {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (entity.canUsePortals(false)) {
             EndGatewayBlockEntity lv2;
             BlockEntity lv = world.getBlockEntity(pos);

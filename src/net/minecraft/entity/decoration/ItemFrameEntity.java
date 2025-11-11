@@ -106,12 +106,20 @@ extends AbstractDecorationEntity {
 
     @Override
     protected Box calculateBoundingBox(BlockPos pos, Direction side) {
+        return this.method_74964(pos, side, this.containsMap());
+    }
+
+    @Override
+    protected Box method_74963() {
+        return this.method_74964(this.attachedBlockPos, this.getHorizontalFacing(), false);
+    }
+
+    private Box method_74964(BlockPos arg, Direction arg2, boolean bl) {
         float f = 0.46875f;
-        Vec3d lv = Vec3d.ofCenter(pos).offset(side, -0.46875);
-        boolean bl = this.containsMap();
+        Vec3d lv = Vec3d.ofCenter(arg).offset(arg2, -0.46875);
         float g = bl ? 1.0f : 0.75f;
         float h = bl ? 1.0f : 0.75f;
-        Direction.Axis lv2 = side.getAxis();
+        Direction.Axis lv2 = arg2.getAxis();
         double d = lv2 == Direction.Axis.X ? 0.0625 : (double)g;
         double e = lv2 == Direction.Axis.Y ? 0.0625 : (double)h;
         double i = lv2 == Direction.Axis.Z ? 0.0625 : (double)g;
@@ -123,7 +131,7 @@ extends AbstractDecorationEntity {
         if (this.fixed) {
             return true;
         }
-        if (!this.getEntityWorld().isSpaceEmpty(this)) {
+        if (!this.getEntityWorld().isSpaceEmpty(this, this.method_74963())) {
             return false;
         }
         BlockState lv = this.getEntityWorld().getBlockState(this.attachedBlockPos.offset(this.getHorizontalFacing().getOpposite()));

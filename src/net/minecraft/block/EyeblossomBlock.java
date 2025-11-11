@@ -101,7 +101,7 @@ extends FlowerBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (!world.isClient() && world.getDifficulty() != Difficulty.PEACEFUL && entity instanceof BeeEntity) {
             BeeEntity lv = (BeeEntity)entity;
             if (BeeEntity.isAttractive(state) && !lv.hasStatusEffect(StatusEffects.POISON)) {

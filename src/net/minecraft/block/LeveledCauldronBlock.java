@@ -79,7 +79,7 @@ extends AbstractCauldronBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             BlockPos lv2 = pos.toImmutable();

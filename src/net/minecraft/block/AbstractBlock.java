@@ -350,7 +350,7 @@ implements ToggleableFeature {
         return 0;
     }
 
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
     }
 
     protected int getStrongRedstonePower(BlockState state, BlockView world, BlockPos pos, Direction direction) {
@@ -1072,8 +1072,8 @@ implements ToggleableFeature {
             this.getBlock().randomTick(this.asBlockState(), world, pos, random);
         }
 
-        public void onEntityCollision(World world, BlockPos pos, Entity entity, EntityCollisionHandler arg4) {
-            this.getBlock().onEntityCollision(this.asBlockState(), world, pos, entity, arg4);
+        public void onEntityCollision(World world, BlockPos pos, Entity entity, EntityCollisionHandler arg4, boolean bl) {
+            this.getBlock().onEntityCollision(this.asBlockState(), world, pos, entity, arg4, bl);
         }
 
         public void onStacksDropped(ServerWorld world, BlockPos pos, ItemStack tool, boolean dropExperience) {

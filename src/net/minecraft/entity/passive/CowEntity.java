@@ -45,13 +45,13 @@ extends AbstractCowEntity {
     @Override
     protected void writeCustomData(WriteView view) {
         super.writeCustomData(view);
-        Variants.writeVariantToNbt(view, this.getVariant());
+        Variants.writeData(view, this.getVariant());
     }
 
     @Override
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
-        Variants.readVariantFromNbt(view, RegistryKeys.COW_VARIANT).ifPresent(this::setVariant);
+        Variants.fromData(view, RegistryKeys.COW_VARIANT).ifPresent(this::setVariant);
     }
 
     @Override

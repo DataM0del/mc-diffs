@@ -9,16 +9,16 @@ import net.minecraft.recipe.ShapedRecipe;
 import net.minecraft.util.math.MathHelper;
 
 public interface RecipeGridAligner {
-    public static <T> void alignRecipeToGrid(int width, int height, Recipe<?> recipe, Iterable<T> slots, Filler<T> filter) {
+    public static <T> void alignRecipeToGrid(int width, int height, Recipe<?> recipe, Iterable<T> slots, Filler<T> filler) {
         if (recipe instanceof ShapedRecipe) {
             ShapedRecipe lv = (ShapedRecipe)recipe;
-            RecipeGridAligner.alignRecipeToGrid(width, height, lv.getWidth(), lv.getHeight(), slots, filter);
+            RecipeGridAligner.alignRecipeToGrid(width, height, lv.getWidth(), lv.getHeight(), slots, filler);
         } else {
-            RecipeGridAligner.alignRecipeToGrid(width, height, width, height, slots, filter);
+            RecipeGridAligner.alignRecipeToGrid(width, height, width, height, slots, filler);
         }
     }
 
-    public static <T> void alignRecipeToGrid(int width, int height, int recipeWidth, int recipeHeight, Iterable<T> slots, Filler<T> filter) {
+    public static <T> void alignRecipeToGrid(int width, int height, int recipeWidth, int recipeHeight, Iterable<T> slots, Filler<T> filler) {
         Iterator<T> iterator = slots.iterator();
         int m = 0;
         block0: for (int n = 0; n < height; ++n) {
@@ -42,7 +42,7 @@ public interface RecipeGridAligner {
                     boolean bl4 = bl2 = o <= p && p < o + recipeWidth;
                 }
                 if (bl2) {
-                    filter.addItemToSlot(iterator.next(), m, p, n);
+                    filler.addItemToSlot(iterator.next(), m, p, n);
                 } else if (q == p) {
                     m += width - p;
                     continue block0;

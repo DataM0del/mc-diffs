@@ -713,6 +713,9 @@ ChunkErrorHandler {
                     Profiler lv2 = Profilers.get();
                     lv2.push("tick");
                     this.discontinuousFrame.start();
+                    lv2.push("scheduledPacketProcessing");
+                    this.packetApplyBatcher.apply();
+                    lv2.pop();
                     this.tick(bl ? () -> false : this::shouldKeepTicking);
                     this.discontinuousFrame.end();
                     lv2.swap("nextTickWait");

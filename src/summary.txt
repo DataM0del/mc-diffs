@@ -1,4 +1,4 @@
-Summary for /home/catloaf/Documents/mc/yarn/build/1.21.9-named.jar
+Summary for /home/catloaf/Documents/mc/yarn/build/1.21.10-named.jar
 Decompiled with CFR 0.2.2 (FabricMC 7c48b8c4)
 
 

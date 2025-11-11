@@ -14,7 +14,7 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenPos;
 import net.minecraft.client.gui.screen.ingame.RecipeBookScreen;
-import net.minecraft.client.gui.screen.recipebook.AbstractFurnaceRecipeBookWidget;
+import net.minecraft.client.gui.screen.recipebook.FurnaceRecipeBookWidget;
 import net.minecraft.client.gui.screen.recipebook.RecipeBookWidget;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.AbstractFurnaceScreenHandler;
@@ -30,7 +30,7 @@ extends RecipeBookScreen<T> {
     private final Identifier burnProgressTexture;
 
     public AbstractFurnaceScreen(T handler, PlayerInventory playerInventory, Text title, Text toggleCraftableButtonText, Identifier background, Identifier litProgressTexture, Identifier burnProgressTexture, List<RecipeBookWidget.Tab> recipeBookTabs) {
-        super(handler, new AbstractFurnaceRecipeBookWidget((AbstractFurnaceScreenHandler)handler, toggleCraftableButtonText, recipeBookTabs), playerInventory, title);
+        super(handler, new FurnaceRecipeBookWidget((AbstractFurnaceScreenHandler)handler, toggleCraftableButtonText, recipeBookTabs), playerInventory, title);
         this.background = background;
         this.litProgressTexture = litProgressTexture;
         this.burnProgressTexture = burnProgressTexture;

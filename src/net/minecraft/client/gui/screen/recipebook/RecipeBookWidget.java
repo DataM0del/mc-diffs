@@ -210,10 +210,10 @@ Selectable {
         this.sendBookDataPacket();
     }
 
-    protected abstract boolean isValid(Slot var1);
+    protected abstract boolean isCraftingSlot(Slot var1);
 
     public void onMouseClick(@Nullable Slot slot) {
-        if (slot != null && this.isValid(slot)) {
+        if (slot != null && this.isCraftingSlot(slot)) {
             this.selectedRecipeId = null;
             this.ghostRecipe.clear();
             if (this.isOpen()) {

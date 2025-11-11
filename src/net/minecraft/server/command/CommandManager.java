@@ -302,7 +302,7 @@ public class CommandManager {
         return new ParseResults<S>(commandContextBuilder2, parseResults.getReader(), parseResults.getExceptions());
     }
 
-    public void executeWithPrefix(ServerCommandSource source, String command) {
+    public void parseAndExecute(ServerCommandSource source, String command) {
         command = CommandManager.stripLeadingSlash(command);
         this.execute(this.dispatcher.parse(command, source), command);
     }

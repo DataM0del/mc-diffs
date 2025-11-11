@@ -66,13 +66,13 @@ extends TranslucentBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler, boolean bl) {
         if (this.isSliding(pos, entity)) {
             this.triggerAdvancement(entity, pos);
             this.updateSlidingVelocity(entity);
             this.addCollisionEffects(world, entity);
         }
-        super.onEntityCollision(state, world, pos, entity, handler);
+        super.onEntityCollision(state, world, pos, entity, handler, bl);
     }
 
     private static double getOldVelocityY(double d) {

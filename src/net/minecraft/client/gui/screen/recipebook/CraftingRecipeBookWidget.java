@@ -32,18 +32,18 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.context.ContextParameterMap;
 
 @Environment(value=EnvType.CLIENT)
-public class AbstractCraftingRecipeBookWidget
+public class CraftingRecipeBookWidget
 extends RecipeBookWidget<AbstractCraftingScreenHandler> {
-    private static final ButtonTextures TEXTURES = new ButtonTextures(Identifier.ofVanilla("recipe_book/filter_enabled"), Identifier.ofVanilla("recipe_book/filter_disabled"), Identifier.ofVanilla("recipe_book/filter_enabled_highlighted"), Identifier.ofVanilla("recipe_book/filter_disabled_highlighted"));
+    private static final ButtonTextures FILTER_BUTTON_TEXTURES = new ButtonTextures(Identifier.ofVanilla("recipe_book/filter_enabled"), Identifier.ofVanilla("recipe_book/filter_disabled"), Identifier.ofVanilla("recipe_book/filter_enabled_highlighted"), Identifier.ofVanilla("recipe_book/filter_disabled_highlighted"));
     private static final Text TOGGLE_CRAFTABLE_TEXT = Text.translatable("gui.recipebook.toggleRecipes.craftable");
     private static final List<RecipeBookWidget.Tab> TABS = List.of(new RecipeBookWidget.Tab(RecipeBookType.CRAFTING), new RecipeBookWidget.Tab(Items.IRON_AXE, Items.GOLDEN_SWORD, RecipeBookCategories.CRAFTING_EQUIPMENT), new RecipeBookWidget.Tab(Items.BRICKS, RecipeBookCategories.CRAFTING_BUILDING_BLOCKS), new RecipeBookWidget.Tab(Items.LAVA_BUCKET, Items.APPLE, RecipeBookCategories.CRAFTING_MISC), new RecipeBookWidget.Tab(Items.REDSTONE, RecipeBookCategories.CRAFTING_REDSTONE));
 
-    public AbstractCraftingRecipeBookWidget(AbstractCraftingScreenHandler screenHandler) {
+    public CraftingRecipeBookWidget(AbstractCraftingScreenHandler screenHandler) {
         super(screenHandler, TABS);
     }
 
     @Override
-    protected boolean isValid(Slot slot) {
+    protected boolean isCraftingSlot(Slot slot) {
         return ((AbstractCraftingScreenHandler)this.craftingScreenHandler).getOutputSlot() == slot || ((AbstractCraftingScreenHandler)this.craftingScreenHandler).getInputSlots().contains(slot);
     }
 
@@ -104,7 +104,7 @@ extends RecipeBookWidget<AbstractCraftingScreenHandler> {
 
     @Override
     protected void setBookButtonTexture() {
-        this.toggleCraftableButton.setTextures(TEXTURES);
+        this.toggleCraftableButton.setTextures(FILTER_BUTTON_TEXTURES);
     }
 
     @Override

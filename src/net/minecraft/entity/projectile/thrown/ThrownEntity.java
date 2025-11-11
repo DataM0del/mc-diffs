@@ -82,7 +82,7 @@ extends ProjectileEntity {
             for (BlockPos lv : BlockPos.iterate(this.getBoundingBox())) {
                 BlockState lv2 = this.getEntityWorld().getBlockState(lv);
                 if (!lv2.isOf(Blocks.BUBBLE_COLUMN)) continue;
-                lv2.onEntityCollision(this.getEntityWorld(), lv, this, EntityCollisionHandler.DUMMY);
+                lv2.onEntityCollision(this.getEntityWorld(), lv, this, EntityCollisionHandler.DUMMY, true);
             }
         }
     }

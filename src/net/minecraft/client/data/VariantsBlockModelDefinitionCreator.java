@@ -53,9 +53,9 @@ implements BlockModelDefinitionCreator {
         return set2;
     }
 
-    public VariantsBlockModelDefinitionCreator coordinate(BlockStateVariantMap<ModelVariantOperator> variantMap) {
-        Set<Property<?>> set = VariantsBlockModelDefinitionCreator.validateAndAddProperties(this.definedProperties, this.block, variantMap);
-        List<Entry> list = this.variants.stream().flatMap(variant -> variant.apply(variantMap)).toList();
+    public VariantsBlockModelDefinitionCreator apply(BlockStateVariantMap<ModelVariantOperator> operators) {
+        Set<Property<?>> set = VariantsBlockModelDefinitionCreator.validateAndAddProperties(this.definedProperties, this.block, operators);
+        List<Entry> list = this.variants.stream().flatMap(variant -> variant.apply(operators)).toList();
         return new VariantsBlockModelDefinitionCreator(this.block, list, set);
     }
 
