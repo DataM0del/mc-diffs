@@ -21,6 +21,8 @@ extends EntityRenderState {
     public float lerpProgress;
     public float yaw;
     public float pitch;
+    public float cameraYaw;
+    public float cameraPitch;
 
     public abstract boolean canRender();
 }

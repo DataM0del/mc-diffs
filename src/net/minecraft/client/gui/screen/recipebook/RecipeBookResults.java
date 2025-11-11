@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.recipebook.AnimatedResultButton;
@@ -24,6 +25,7 @@ import net.minecraft.client.gui.screen.recipebook.RecipeResultCollection;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ToggleButtonWidget;
 import net.minecraft.client.recipebook.ClientRecipeBook;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.NetworkRecipeId;
@@ -149,11 +151,11 @@ public class RecipeBookResults {
         this.alternatesWidget.setVisible(false);
     }
 
-    public boolean mouseClicked(double mouseX, double mouseY, int button, int areaLeft, int areaTop, int areaWidth, int areaHeight) {
+    public boolean mouseClicked(Click click, int left, int top, int width, int height, boolean bl) {
         this.lastClickedRecipe = null;
         this.resultCollection = null;
         if (this.alternatesWidget.isVisible()) {
-            if (this.alternatesWidget.mouseClicked(mouseX, mouseY, button)) {
+            if (this.alternatesWidget.mouseClicked(click, bl)) {
                 this.lastClickedRecipe = this.alternatesWidget.getLastClickedRecipe();
                 this.resultCollection = this.alternatesWidget.getResults();
             } else {
@@ -161,24 +163,24 @@ public class RecipeBookResults {
             }
             return true;
         }
-        if (this.nextPageButton.mouseClicked(mouseX, mouseY, button)) {
+        if (this.nextPageButton.mouseClicked(click, bl)) {
             ++this.currentPage;
             this.refreshResultButtons();
             return true;
         }
-        if (this.prevPageButton.mouseClicked(mouseX, mouseY, button)) {
+        if (this.prevPageButton.mouseClicked(click, bl)) {
             --this.currentPage;
             this.refreshResultButtons();
             return true;
         }
         ContextParameterMap lv = SlotDisplayContexts.createParameters(this.client.world);
         for (AnimatedResultButton lv2 : this.resultButtons) {
-            if (!lv2.mouseClicked(mouseX, mouseY, button)) continue;
-            if (button == 0) {
+            if (!lv2.mouseClicked(click, bl)) continue;
+            if (click.button() == 0) {
                 this.lastClickedRecipe = lv2.getCurrentId();
                 this.resultCollection = lv2.getResultCollection();
-            } else if (button == 1 && !this.alternatesWidget.isVisible() && !lv2.hasSingleResult()) {
-                this.alternatesWidget.showAlternativesForResult(lv2.getResultCollection(), lv, this.filteringCraftable, lv2.getX(), lv2.getY(), areaLeft + areaWidth / 2, areaTop + 13 + areaHeight / 2, lv2.getWidth());
+            } else if (click.button() == InputUtil.GLFW_MOUSE_BUTTON_RIGHT && !this.alternatesWidget.isVisible() && !lv2.hasSingleResult()) {
+                this.alternatesWidget.showAlternativesForResult(lv2.getResultCollection(), lv, this.filteringCraftable, lv2.getX(), lv2.getY(), left + width / 2, top + 13 + height / 2, lv2.getWidth());
             }
             return true;
         }

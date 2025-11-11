@@ -9,19 +9,18 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.particle.DragonBreathParticleEffect;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class DragonBreathParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private static final int MIN_COLOR = 11993298;
     private static final int MAX_COLOR = 14614777;
     private static final float MIN_RED = 0.7176471f;
@@ -34,7 +33,7 @@ extends SpriteBillboardParticle {
     private final SpriteProvider spriteProvider;
 
     DragonBreathParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-        super(world, x, y, z);
+        super(world, x, y, z, spriteProvider.getFirst());
         this.velocityMultiplier = 0.96f;
         this.velocityX = velocityX;
         this.velocityY = velocityY;
@@ -47,7 +46,7 @@ extends SpriteBillboardParticle {
         this.reachedGround = false;
         this.collidesWithWorld = false;
         this.spriteProvider = spriteProvider;
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
     }
 
     @Override
@@ -59,7 +58,7 @@ extends SpriteBillboardParticle {
             this.markDead();
             return;
         }
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
         if (this.onGround) {
             this.velocityY = 0.0;
             this.reachedGround = true;
@@ -80,8 +79,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -91,7 +90,7 @@ extends SpriteBillboardParticle {
 
     @Environment(value=EnvType.CLIENT)
     public static class Factory
-    implements ParticleFactory<SimpleParticleType> {
+    implements ParticleFactory<DragonBreathParticleEffect> {
         private final SpriteProvider spriteProvider;
 
         public Factory(SpriteProvider spriteProvider) {
@@ -99,13 +98,10 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new DragonBreathParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(DragonBreathParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            DragonBreathParticle lv = new DragonBreathParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
+            lv.move(arg.getPower());
+            return lv;
         }
     }
 }

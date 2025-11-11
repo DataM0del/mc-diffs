@@ -77,7 +77,7 @@ implements AutoCloseable {
     }
 
     private static GpuBuffer upload() {
-        try (BufferAllocator lv = BufferAllocator.method_72201(VertexFormats.POSITION.getVertexSize() * 4 * 6);){
+        try (BufferAllocator lv = BufferAllocator.fixedSized(VertexFormats.POSITION.getVertexSize() * 4 * 6);){
             BufferBuilder lv2 = new BufferBuilder(lv, VertexFormat.DrawMode.QUADS, VertexFormats.POSITION);
             lv2.vertex(-1.0f, -1.0f, 1.0f);
             lv2.vertex(-1.0f, 1.0f, 1.0f);
@@ -105,7 +105,7 @@ implements AutoCloseable {
             lv2.vertex(1.0f, 1.0f, 1.0f);
             BuiltBuffer lv3 = lv2.end();
             try {
-                GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Cube map vertex buffer", 32, lv3.getBuffer());
+                GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Cube map vertex buffer", GpuBuffer.USAGE_VERTEX, lv3.getBuffer());
                 if (lv3 != null) {
                     lv3.close();
                 }

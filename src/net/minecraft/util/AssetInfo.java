@@ -9,13 +9,31 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.util.Identifier;
 
-public record AssetInfo(Identifier id, Identifier texturePath) {
-    public static final Codec<AssetInfo> CODEC = Identifier.CODEC.xmap(AssetInfo::new, AssetInfo::id);
-    public static final MapCodec<AssetInfo> MAP_CODEC = CODEC.fieldOf("asset_id");
-    public static final PacketCodec<ByteBuf, AssetInfo> PACKET_CODEC = PacketCodec.tuple(Identifier.PACKET_CODEC, AssetInfo::id, AssetInfo::new);
+public interface AssetInfo {
+    public Identifier id();
 
-    public AssetInfo(Identifier id) {
-        this(id, id.withPath(path -> "textures/" + path + ".png"));
+    public record SkinAssetInfo(Identifier texturePath, String url) implements TextureAsset
+    {
+        @Override
+        public Identifier id() {
+            return this.texturePath;
+        }
+    }
+
+    public record TextureAssetInfo(Identifier id, Identifier texturePath) implements TextureAsset
+    {
+        public static final Codec<TextureAssetInfo> CODEC = Identifier.CODEC.xmap(TextureAssetInfo::new, TextureAssetInfo::id);
+        public static final MapCodec<TextureAssetInfo> MAP_CODEC = CODEC.fieldOf("asset_id");
+        public static final PacketCodec<ByteBuf, TextureAssetInfo> PACKET_CODEC = Identifier.PACKET_CODEC.xmap(TextureAssetInfo::new, TextureAssetInfo::id);
+
+        public TextureAssetInfo(Identifier id) {
+            this(id, id.withPath(path -> "textures/" + path + ".png"));
+        }
+    }
+
+    public static interface TextureAsset
+    extends AssetInfo {
+        public Identifier texturePath();
     }
 }
 

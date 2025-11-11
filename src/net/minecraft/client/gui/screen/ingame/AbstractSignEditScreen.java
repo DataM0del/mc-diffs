@@ -17,6 +17,8 @@ import net.minecraft.block.entity.SignText;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.render.block.entity.AbstractSignBlockEntityRenderer;
 import net.minecraft.client.util.SelectionManager;
@@ -27,7 +29,6 @@ import net.minecraft.util.Colors;
 import net.minecraft.util.math.ColorHelper;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class AbstractSignEditScreen
@@ -74,26 +75,26 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_UP) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.isUp()) {
             this.currentRow = this.currentRow - 1 & 3;
             this.selectionManager.putCursorAtEnd();
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (input.isDown() || input.isEnter()) {
             this.currentRow = this.currentRow + 1 & 3;
             this.selectionManager.putCursorAtEnd();
             return true;
         }
-        if (this.selectionManager.handleSpecialKey(keyCode)) {
+        if (this.selectionManager.handleSpecialKey(input)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        this.selectionManager.insert(chr);
+    public boolean charTyped(CharInput input) {
+        this.selectionManager.insert(input);
         return true;
     }
 
@@ -102,11 +103,6 @@ extends Screen {
         super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 40, Colors.WHITE);
         this.renderSign(context);
-    }
-
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderInGameBackground(context);
     }
 
     @Override
@@ -125,6 +121,11 @@ extends Screen {
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    @Override
+    public boolean deferSubtitles() {
+        return true;
     }
 
     protected abstract void renderSignBackground(DrawContext var1);

@@ -20,6 +20,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
@@ -39,9 +40,9 @@ import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.ScreenNarrator;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.NarratorMode;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
@@ -56,7 +57,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -117,7 +117,7 @@ implements Drawable {
         this.renderBackground(context, mouseX, mouseY, deltaTicks);
         context.createNewRootLayer();
         this.render(context, mouseX, mouseY, deltaTicks);
-        context.renderTooltip();
+        context.drawDeferredElements();
     }
 
     @Override
@@ -128,16 +128,16 @@ implements Drawable {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        GuiNavigation.Tab lv;
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && this.shouldCloseOnEsc()) {
+    public boolean keyPressed(KeyInput input) {
+        GuiNavigation.Arrow lv;
+        if (input.isEscape() && this.shouldCloseOnEsc()) {
             this.close();
             return true;
         }
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        if (super.keyPressed(input)) {
             return true;
         }
-        switch (keyCode) {
+        switch (input.key()) {
             case 263: {
                 Record record = this.getArrowNavigation(NavigationDirection.LEFT);
                 break;
@@ -155,7 +155,7 @@ implements Drawable {
                 break;
             }
             case 258: {
-                Record record = this.getTabNavigation();
+                Record record = this.getTabNavigation(!input.hasShift());
                 break;
             }
             default: {
@@ -175,8 +175,7 @@ implements Drawable {
         return false;
     }
 
-    private GuiNavigation.Tab getTabNavigation() {
-        boolean bl = !Screen.hasShiftDown();
+    private GuiNavigation.Tab getTabNavigation(boolean bl) {
         return new GuiNavigation.Tab(bl);
     }
 
@@ -243,6 +242,9 @@ implements Drawable {
         if (child instanceof Selectable) {
             this.selectables.remove((Selectable)((Object)child));
         }
+        if (this.getFocused() == child) {
+            this.blur();
+        }
         this.children.remove(child);
     }
 
@@ -261,7 +263,7 @@ implements Drawable {
 
     public boolean handleTextClick(Style style) {
         ClickEvent lv = style.getClickEvent();
-        if (Screen.hasShiftDown()) {
+        if (this.client.isShiftPressed()) {
             if (style.getInsertion() != null) {
                 this.insertText(style.getInsertion(), false);
             }
@@ -408,7 +410,11 @@ implements Drawable {
         }
         this.screenInitialized = true;
         this.narrateScreenIfNarrationEnabled(false);
-        this.setElementNarrationDelay(SCREEN_INIT_NARRATION_DELAY);
+        if (client.getNavigationType().isKeyboard()) {
+            this.setElementNarrationStartTime(Long.MAX_VALUE);
+        } else {
+            this.setElementNarrationDelay(SCREEN_INIT_NARRATION_DELAY);
+        }
     }
 
     protected void clearAndInit() {
@@ -444,11 +450,16 @@ implements Drawable {
     }
 
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        if (this.client.world == null) {
-            this.renderPanoramaBackground(context, deltaTicks);
+        if (this.deferSubtitles()) {
+            this.renderInGameBackground(context);
+        } else {
+            if (this.client.world == null) {
+                this.renderPanoramaBackground(context, deltaTicks);
+            }
+            this.applyBlur(context);
+            this.renderDarkening(context);
         }
-        this.applyBlur(context);
-        this.renderDarkening(context);
+        this.client.inGameHud.renderDeferredSubtitles();
     }
 
     protected void applyBlur(DrawContext context) {
@@ -459,7 +470,7 @@ implements Drawable {
     }
 
     protected void renderPanoramaBackground(DrawContext context, float deltaTicks) {
-        this.client.gameRenderer.getRotatingPanoramaRenderer().render(context, this.width, this.height, true);
+        this.client.gameRenderer.getRotatingPanoramaRenderer().render(context, this.width, this.height, this.allowRotatingPanorama());
     }
 
     protected void renderDarkening(DrawContext context) {
@@ -483,35 +494,16 @@ implements Drawable {
         return true;
     }
 
-    public static boolean hasControlDown() {
-        if (MinecraftClient.IS_SYSTEM_MAC) {
-            return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_SUPER) || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SUPER);
-        }
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_CONTROL) || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_CONTROL);
+    public boolean deferSubtitles() {
+        return false;
     }
 
-    public static boolean hasShiftDown() {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_SHIFT) || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT);
+    protected boolean allowRotatingPanorama() {
+        return true;
     }
 
-    public static boolean hasAltDown() {
-        return InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_ALT) || InputUtil.isKeyPressed(MinecraftClient.getInstance().getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_ALT);
-    }
-
-    public static boolean isCut(int code) {
-        return code == 88 && Screen.hasControlDown() && !Screen.hasShiftDown() && !Screen.hasAltDown();
-    }
-
-    public static boolean isPaste(int code) {
-        return code == 86 && Screen.hasControlDown() && !Screen.hasShiftDown() && !Screen.hasAltDown();
-    }
-
-    public static boolean isCopy(int code) {
-        return code == 67 && Screen.hasControlDown() && !Screen.hasShiftDown() && !Screen.hasAltDown();
-    }
-
-    public static boolean isSelectAll(int code) {
-        return code == 65 && Screen.hasControlDown() && !Screen.hasShiftDown() && !Screen.hasAltDown();
+    public boolean keepOpenThroughPortal() {
+        return this.shouldPause();
     }
 
     protected void refreshWidgetPositions() {
@@ -529,20 +521,20 @@ implements Drawable {
         lv.add("Screen name", () -> this.getClass().getCanonicalName());
     }
 
-    protected boolean isValidCharacterForName(String name, char character, int cursorPos) {
-        int j = name.indexOf(58);
-        int k = name.indexOf(47);
-        if (character == ':') {
-            return (k == -1 || cursorPos <= k) && j == -1;
+    protected boolean isValidCharacterForName(String name, int codepoint, int cursorPos) {
+        int k = name.indexOf(58);
+        int l = name.indexOf(47);
+        if (codepoint == 58) {
+            return (l == -1 || cursorPos <= l) && k == -1;
         }
-        if (character == '/') {
-            return cursorPos > j;
+        if (codepoint == 47) {
+            return cursorPos > k;
         }
-        return character == '_' || character == '-' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || character == '.';
+        return codepoint == 95 || codepoint == 45 || codepoint >= 97 && codepoint <= 122 || codepoint >= 48 && codepoint <= 57 || codepoint == 46;
     }
 
     @Override
-    public boolean isMouseOver(double mouseX, double mouseY) {
+    public boolean isMouseOver(double d, double e) {
         return true;
     }
 
@@ -557,7 +549,11 @@ implements Drawable {
     }
 
     private void setElementNarrationDelay(long delayMs) {
-        this.elementNarrationStartTime = Util.getMeasuringTimeMs() + delayMs;
+        this.setElementNarrationStartTime(Util.getMeasuringTimeMs() + delayMs);
+    }
+
+    private void setElementNarrationStartTime(long startTimeMs) {
+        this.elementNarrationStartTime = startTimeMs;
     }
 
     public void applyMouseMoveNarratorDelay() {
@@ -573,7 +569,7 @@ implements Drawable {
     }
 
     private boolean isNarratorActive() {
-        return this.client.getNarratorManager().isActive();
+        return SharedConstants.UI_NARRATION || this.client.getNarratorManager().isActive();
     }
 
     public void updateNarrator() {
@@ -611,7 +607,7 @@ implements Drawable {
     }
 
     protected void addElementNarrations(NarrationMessageBuilder builder) {
-        List<Selectable> list = this.selectables.stream().flatMap(selectable -> selectable.getNarratedParts().stream()).filter(Selectable::isNarratable).sorted(Comparator.comparingInt(Navigable::getNavigationOrder)).toList();
+        List<Selectable> list = this.selectables.stream().flatMap(selectable -> selectable.getNarratedParts().stream()).filter(Selectable::isInteractable).sorted(Comparator.comparingInt(Navigable::getNavigationOrder)).toList();
         SelectedElementNarrationData lv = Screen.findSelectedElementData(list, this.selected);
         if (lv != null) {
             if (lv.selectType.isFocused()) {
@@ -669,6 +665,10 @@ implements Drawable {
         return false;
     }
 
+    public boolean canInterruptOtherScreen() {
+        return this.shouldCloseOnEsc();
+    }
+
     @Override
     public ScreenRect getNavigationFocus() {
         return new ScreenRect(0, 0, this.width, this.height);
@@ -684,16 +684,7 @@ implements Drawable {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class SelectedElementNarrationData {
-        public final Selectable selectable;
-        public final int index;
-        public final Selectable.SelectionType selectType;
-
-        public SelectedElementNarrationData(Selectable selectable, int index, Selectable.SelectionType selectType) {
-            this.selectable = selectable;
-            this.index = index;
-            this.selectType = selectType;
-        }
+    public record SelectedElementNarrationData(Selectable selectable, int index, Selectable.SelectionType selectType) {
     }
 }
 

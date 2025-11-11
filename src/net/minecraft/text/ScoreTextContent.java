@@ -30,11 +30,9 @@ public record ScoreTextContent(Either<ParsedSelector, String> name, String objec
 {
     public static final MapCodec<ScoreTextContent> INNER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.either(ParsedSelector.CODEC, Codec.STRING).fieldOf("name")).forGetter(ScoreTextContent::name), ((MapCodec)Codec.STRING.fieldOf("objective")).forGetter(ScoreTextContent::objective)).apply((Applicative<ScoreTextContent, ?>)instance, ScoreTextContent::new));
     public static final MapCodec<ScoreTextContent> CODEC = INNER_CODEC.fieldOf("score");
-    public static final TextContent.Type<ScoreTextContent> TYPE = new TextContent.Type<ScoreTextContent>(CODEC, "score");
 
-    @Override
-    public TextContent.Type<?> getType() {
-        return TYPE;
+    public MapCodec<ScoreTextContent> getCodec() {
+        return CODEC;
     }
 
     private ScoreHolder getScoreHolder(ServerCommandSource source) throws CommandSyntaxException {

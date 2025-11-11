@@ -16,9 +16,10 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Unit;
 
 @Environment(value=EnvType.CLIENT)
-public abstract class Model {
+public abstract class Model<S> {
     protected final ModelPart root;
     protected final Function<Identifier, RenderLayer> layerFactory;
     private final List<ModelPart> parts;
@@ -49,6 +50,10 @@ public abstract class Model {
         return this.parts;
     }
 
+    public void setAngles(S state) {
+        this.resetTransforms();
+    }
+
     public final void resetTransforms() {
         for (ModelPart lv : this.parts) {
             lv.resetTransform();
@@ -57,9 +62,13 @@ public abstract class Model {
 
     @Environment(value=EnvType.CLIENT)
     public static class SinglePartModel
-    extends Model {
+    extends Model<Unit> {
         public SinglePartModel(ModelPart part, Function<Identifier, RenderLayer> layerFactory) {
             super(part, layerFactory);
+        }
+
+        @Override
+        public void setAngles(Unit arg) {
         }
     }
 }

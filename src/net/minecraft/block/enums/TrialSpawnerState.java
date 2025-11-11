@@ -192,7 +192,7 @@ public enum TrialSpawnerState implements StringIdentifiable
 
     private static Optional<Vec3d> getPosAbove(Entity entity, ServerWorld world) {
         Vec3d lv2;
-        Vec3d lv = entity.getPos();
+        Vec3d lv = entity.getEntityPos();
         BlockHitResult lv3 = world.raycast(new RaycastContext(lv, lv2 = lv.offset(Direction.UP, entity.getHeight() + 2.0f + (float)world.random.nextInt(4)), RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, ShapeContext.absent()));
         Vec3d lv4 = lv3.getBlockPos().toCenterPos().offset(Direction.DOWN, 1.0);
         BlockPos lv5 = BlockPos.ofFloored(lv4);

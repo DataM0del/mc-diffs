@@ -89,7 +89,7 @@ implements Ownable {
     }
 
     public void setRadius(float radius) {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.getDataTracker().set(RADIUS, Float.valueOf(MathHelper.clamp(radius, 0.0f, 32.0f)));
         }
     }
@@ -157,7 +157,7 @@ implements Ownable {
     @Override
     public void tick() {
         super.tick();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.serverTick(lv);
@@ -190,17 +190,17 @@ implements Ownable {
             double l = this.getZ() + (double)(MathHelper.sin(h) * k);
             if (lv.getType() == ParticleTypes.ENTITY_EFFECT) {
                 if (bl && this.random.nextBoolean()) {
-                    this.getWorld().addImportantParticleClient(DEFAULT_PARTICLE_EFFECT, d, e, l, 0.0, 0.0, 0.0);
+                    this.getEntityWorld().addImportantParticleClient(DEFAULT_PARTICLE_EFFECT, d, e, l, 0.0, 0.0, 0.0);
                     continue;
                 }
-                this.getWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
+                this.getEntityWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
                 continue;
             }
             if (bl) {
-                this.getWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
+                this.getEntityWorld().addImportantParticleClient(lv, d, e, l, 0.0, 0.0, 0.0);
                 continue;
             }
-            this.getWorld().addImportantParticleClient(lv, d, e, l, (0.5 - this.random.nextDouble()) * 0.15, 0.01f, (0.5 - this.random.nextDouble()) * 0.15);
+            this.getEntityWorld().addImportantParticleClient(lv, d, e, l, (0.5 - this.random.nextDouble()) * 0.15, 0.01f, (0.5 - this.random.nextDouble()) * 0.15);
         }
     }
 
@@ -233,7 +233,7 @@ implements Ownable {
             } else {
                 ArrayList list = new ArrayList();
                 this.potionContentsComponent.forEachEffect(list::add, this.potionDurationScale);
-                List<LivingEntity> list2 = this.getWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox());
+                List<LivingEntity> list2 = this.getEntityWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox());
                 if (!list2.isEmpty()) {
                     for (LivingEntity lv : list2) {
                         double e;
@@ -300,13 +300,13 @@ implements Ownable {
     }
 
     public void setOwner(@Nullable LivingEntity owner) {
-        this.owner = owner != null ? new LazyEntityReference<LivingEntity>(owner) : null;
+        this.owner = LazyEntityReference.of(owner);
     }
 
     @Override
     @Nullable
     public LivingEntity getOwner() {
-        return LazyEntityReference.resolve(this.owner, this.getWorld(), LivingEntity.class);
+        return LazyEntityReference.getLivingEntity(this.owner, this.getEntityWorld());
     }
 
     @Override

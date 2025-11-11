@@ -11,6 +11,7 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.block.entity.TrappedChestBlockEntity;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stat;
 import net.minecraft.stat.Stats;
 import net.minecraft.util.Identifier;
@@ -29,7 +30,7 @@ extends ChestBlock {
     }
 
     public TrappedChestBlock(AbstractBlock.Settings arg) {
-        super(() -> BlockEntityType.TRAPPED_CHEST, arg);
+        super(() -> BlockEntityType.TRAPPED_CHEST, SoundEvents.BLOCK_CHEST_OPEN, SoundEvents.BLOCK_CHEST_CLOSE, arg);
     }
 
     @Override

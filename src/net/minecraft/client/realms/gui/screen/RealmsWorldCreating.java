@@ -50,7 +50,7 @@ public class RealmsWorldCreating {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static void showCreateWorldScreen(MinecraftClient client, Screen parent, Screen realmsScreen, int slotId, RealmsServer server, @Nullable WorldCreationTask creationTask) {
-        CreateWorldScreen.show(client, parent, (screen, dynamicRegistries, levelProperties, dataPackTempDir) -> {
+        CreateWorldScreen.show(client, () -> client.setScreen(parent), (screen, dynamicRegistries, levelProperties, dataPackTempDir) -> {
             Path path2;
             try {
                 path2 = RealmsWorldCreating.saveTempWorld(dynamicRegistries, levelProperties, dataPackTempDir);
@@ -59,7 +59,7 @@ public class RealmsWorldCreating {
                 client.setScreen(new RealmsGenericErrorScreen(Text.translatable("mco.create.world.failed"), realmsScreen));
                 return true;
             }
-            RealmsWorldOptions lv = RealmsWorldOptions.create(levelProperties.getLevelInfo(), levelProperties.getLevelInfo().areCommandsAllowed(), SharedConstants.getGameVersion().name());
+            RealmsWorldOptions lv = RealmsWorldOptions.create(levelProperties.getLevelInfo(), SharedConstants.getGameVersion().name());
             RealmsSlot lv2 = new RealmsSlot(slotId, lv, List.of(RealmsSettingDto.ofHardcore(levelProperties.getLevelInfo().isHardcore())));
             RealmsUploader lv3 = new RealmsUploader(path2, lv2, client.getSession(), arg3.id, UploadProgressTracker.create());
             client.setScreenAndRender(new NoticeScreen(lv3::cancel, Text.translatable("mco.create.world.reset.title"), Text.empty(), ScreenTexts.CANCEL, false));

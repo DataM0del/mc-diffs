@@ -19,6 +19,7 @@ import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.ModelWithHat;
 import net.minecraft.client.render.entity.state.ZombieVillagerRenderState;
 import net.minecraft.client.util.math.MatrixStack;
@@ -27,12 +28,9 @@ import net.minecraft.util.Arm;
 @Environment(value=EnvType.CLIENT)
 public class ZombieVillagerEntityModel<S extends ZombieVillagerRenderState>
 extends BipedEntityModel<S>
-implements ModelWithHat {
-    private final ModelPart hatRim;
-
+implements ModelWithHat<S> {
     public ZombieVillagerEntityModel(ModelPart arg) {
         super(arg);
-        this.hatRim = this.hat.getChild(EntityModelPartNames.HAT_RIM);
     }
 
     public static TexturedModelData getTexturedModelData() {
@@ -49,7 +47,18 @@ implements ModelWithHat {
         return TexturedModelData.of(lv, 64, 64);
     }
 
-    public static TexturedModelData getArmorTexturedModelData(Dilation dilation) {
+    public static TexturedModelData getTexturedModelDataWithoutHead() {
+        return ZombieVillagerEntityModel.getTexturedModelData().transform(data -> {
+            data.getRoot().resetChildrenParts(EntityModelPartNames.HEAD).resetChildrenParts();
+            return data;
+        });
+    }
+
+    public static EquipmentModelData<TexturedModelData> getEquipmentModelData(Dilation hatDilation, Dilation armorDilation) {
+        return ZombieVillagerEntityModel.createEquipmentModelData(ZombieVillagerEntityModel::getArmorTexturedModelData, hatDilation, armorDilation).map(modelData -> TexturedModelData.of(modelData, 64, 32));
+    }
+
+    private static ModelData getArmorTexturedModelData(Dilation dilation) {
         ModelData lv = BipedEntityModel.getModelData(dilation, 0.0f);
         ModelPartData lv2 = lv.getRoot();
         ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -10.0f, -4.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.NONE);
@@ -57,7 +66,7 @@ implements ModelWithHat {
         lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation.add(0.1f)), ModelTransform.origin(-2.0f, 12.0f, 0.0f));
         lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation.add(0.1f)), ModelTransform.origin(2.0f, 12.0f, 0.0f));
         lv3.getChild(EntityModelPartNames.HAT).addChild(EntityModelPartNames.HAT_RIM, ModelPartBuilder.create(), ModelTransform.NONE);
-        return TexturedModelData.of(lv, 64, 32);
+        return lv;
     }
 
     @Override
@@ -68,15 +77,8 @@ implements ModelWithHat {
     }
 
     @Override
-    public void setHatVisible(boolean visible) {
-        this.head.visible = visible;
-        this.hat.visible = visible;
-        this.hatRim.visible = visible;
-    }
-
-    @Override
-    public void rotateArms(MatrixStack stack) {
-        this.setArmAngle(Arm.RIGHT, stack);
+    public void rotateArms(ZombieVillagerRenderState arg, MatrixStack arg2) {
+        this.setArmAngle(arg, Arm.RIGHT, arg2);
     }
 }
 

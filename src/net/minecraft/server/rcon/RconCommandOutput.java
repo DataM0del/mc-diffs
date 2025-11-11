@@ -32,7 +32,7 @@ implements CommandOutput {
 
     public ServerCommandSource createRconCommandSource() {
         ServerWorld lv = this.server.getOverworld();
-        return new ServerCommandSource(this, Vec3d.of(lv.getSpawnPos()), Vec2f.ZERO, lv, 4, RCON_NAME, RCON_NAME_TEXT, this.server, null);
+        return new ServerCommandSource(this, Vec3d.of(lv.getSpawnPoint().getPos()), Vec2f.ZERO, lv, 4, RCON_NAME, RCON_NAME_TEXT, this.server, null);
     }
 
     @Override

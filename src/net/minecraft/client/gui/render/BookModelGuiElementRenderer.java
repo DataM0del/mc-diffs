@@ -13,6 +13,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.render.SpecialGuiElementRenderer;
 import net.minecraft.client.gui.render.state.special.BookModelGuiElementRenderState;
 import net.minecraft.client.render.DiffuseLighting;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -47,10 +48,10 @@ extends SpecialGuiElementRenderer<BookModelGuiElementRenderState> {
         float h = MathHelper.clamp(MathHelper.fractionalPart(g + 0.25f) * 1.6f - 0.3f, 0.0f, 1.0f);
         float i = MathHelper.clamp(MathHelper.fractionalPart(g + 0.75f) * 1.6f - 0.3f, 0.0f, 1.0f);
         BookModel lv = arg.bookModel();
-        lv.setPageAngles(0.0f, h, i, f);
+        lv.setAngles(new BookModel.BookModelState(0.0f, h, i, f));
         Identifier lv2 = arg.texture();
         VertexConsumer lv3 = this.vertexConsumers.getBuffer(lv.getLayer(lv2));
-        lv.render(arg2, lv3, 0xF000F0, OverlayTexture.DEFAULT_UV);
+        lv.render(arg2, lv3, LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV);
     }
 
     @Override

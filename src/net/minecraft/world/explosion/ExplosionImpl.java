@@ -21,8 +21,10 @@ import net.minecraft.entity.TntEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.ItemStack;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Util;
 import net.minecraft.util.hit.HitResult;
@@ -91,7 +93,7 @@ implements Explosion {
                     double o = MathHelper.lerp(l, lv.minY, lv.maxY);
                     double p = MathHelper.lerp(m, lv.minZ, lv.maxZ);
                     Vec3d lv2 = new Vec3d(n + g, o, p + h);
-                    if (entity.getWorld().raycast(new RaycastContext(lv2, pos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, entity)).getType() == HitResult.Type.MISS) {
+                    if (entity.getEntityWorld().raycast(new RaycastContext(lv2, pos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, entity)).getType() == HitResult.Type.MISS) {
                         ++i;
                     }
                     ++j;
@@ -161,35 +163,34 @@ implements Explosion {
         int n = MathHelper.floor(this.pos.z + (double)f + 1.0);
         List<Entity> list = this.world.getOtherEntities(this.entity, new Box(i, k, m, j, l, n));
         for (Entity lv : list) {
-            PlayerEntity lv4;
-            double s;
-            float q;
-            double h;
-            double g;
-            double e;
-            double o;
+            PlayerEntity lv7;
             double d;
-            if (lv.isImmuneToExplosion(this) || !((d = Math.sqrt(lv.squaredDistanceTo(this.pos)) / (double)f) <= 1.0) || (o = Math.sqrt((e = lv.getX() - this.pos.x) * e + (g = (lv instanceof TntEntity ? lv.getY() : lv.getEyeY()) - this.pos.y) * g + (h = lv.getZ() - this.pos.z) * h)) == 0.0) continue;
-            e /= o;
-            g /= o;
-            h /= o;
+            float h;
+            double d2;
+            if (lv.isImmuneToExplosion(this) || (d2 = Math.sqrt(lv.squaredDistanceTo(this.pos)) / (double)f) > 1.0) continue;
+            Vec3d lv2 = lv instanceof TntEntity ? lv.getEntityPos() : lv.getEyePos();
+            Vec3d lv3 = lv2.subtract(this.pos).normalize();
             boolean bl = this.behavior.shouldDamage(this, lv);
-            float p = this.behavior.getKnockbackModifier(lv);
-            float f2 = q = bl || p != 0.0f ? ExplosionImpl.calculateReceivedDamage(this.pos, lv) : 0.0f;
+            float g = this.behavior.getKnockbackModifier(lv);
+            float f2 = h = bl || g != 0.0f ? ExplosionImpl.calculateReceivedDamage(this.pos, lv) : 0.0f;
             if (bl) {
-                lv.damage(this.world, this.damageSource, this.behavior.calculateDamage(this, lv, q));
+                lv.damage(this.world, this.damageSource, this.behavior.calculateDamage(this, lv, h));
             }
-            double r = (1.0 - d) * (double)q * (double)p;
             if (lv instanceof LivingEntity) {
-                LivingEntity lv2 = (LivingEntity)lv;
-                s = r * (1.0 - lv2.getAttributeValue(EntityAttributes.EXPLOSION_KNOCKBACK_RESISTANCE));
+                LivingEntity lv4 = (LivingEntity)lv;
+                d = lv4.getAttributeValue(EntityAttributes.EXPLOSION_KNOCKBACK_RESISTANCE);
             } else {
-                s = r;
+                d = 0.0;
             }
-            Vec3d lv3 = new Vec3d(e *= s, g *= s, h *= s);
-            lv.addVelocity(lv3);
-            if (!(!(lv instanceof PlayerEntity) || (lv4 = (PlayerEntity)lv).isSpectator() || lv4.isCreative() && lv4.getAbilities().flying)) {
-                this.knockbackByPlayer.put(lv4, lv3);
+            double e = d;
+            double o = (1.0 - d2) * (double)h * (double)g * (1.0 - e);
+            Vec3d lv5 = lv3.multiply(o);
+            lv.addVelocity(lv5);
+            if (lv.getType().isIn(EntityTypeTags.REDIRECTABLE_PROJECTILE) && lv instanceof ProjectileEntity) {
+                ProjectileEntity lv6 = (ProjectileEntity)lv;
+                lv6.setOwner(this.damageSource.getAttacker());
+            } else if (!(!(lv instanceof PlayerEntity) || (lv7 = (PlayerEntity)lv).isSpectator() || lv7.isCreative() && lv7.getAbilities().flying)) {
+                this.knockbackByPlayer.put(lv7, lv5);
             }
             lv.onExplodedBy(this.entity);
         }
@@ -213,7 +214,7 @@ implements Explosion {
         }
     }
 
-    public void explode() {
+    public int explode() {
         this.world.emitGameEvent(this.entity, GameEvent.EXPLODE, this.pos);
         List<BlockPos> list = this.getBlocksToDestroy();
         this.damageEntities();
@@ -226,6 +227,7 @@ implements Explosion {
         if (this.createFire) {
             this.createFire(list);
         }
+        return list.size();
     }
 
     private static void addDroppedItem(List<DroppedItem> droppedItemsOut, ItemStack item, BlockPos pos) {

@@ -51,7 +51,7 @@ extends GpuBuffer {
         }
         this.closed = true;
         if (this.backingBuffer != null) {
-            this.bufferManager.unmapBuffer(this.id);
+            this.bufferManager.unmapBuffer(this.id, this.usage());
             this.backingBuffer = null;
         }
         GlStateManager._glDeleteBuffers(this.id);

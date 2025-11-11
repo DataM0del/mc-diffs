@@ -10,8 +10,7 @@ package net.minecraft.client.render.entity.feature;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -38,21 +37,19 @@ extends FeatureRenderer<SheepEntityRenderState, SheepEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, SheepEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, SheepEntityRenderState arg3, float f, float g) {
         EntityModel<SheepEntityRenderState> lv;
         if (arg3.sheared) {
             return;
         }
         EntityModel<SheepEntityRenderState> entityModel = lv = arg3.baby ? this.babyWoolModel : this.woolModel;
         if (arg3.invisible) {
-            if (arg3.hasOutline) {
-                lv.setAngles(arg3);
-                VertexConsumer lv2 = arg2.getBuffer(RenderLayer.getOutline(TEXTURE));
-                lv.render(arg, lv2, i, LivingEntityRenderer.getOverlay(arg3, 0.0f), -16777216);
+            if (arg3.hasOutline()) {
+                arg2.submitModel(lv, arg3, arg, RenderLayer.getOutline(TEXTURE), i, LivingEntityRenderer.getOverlay(arg3, 0.0f), -16777216, null, arg3.outlineColor, null);
             }
             return;
         }
-        SheepWoolFeatureRenderer.render(lv, TEXTURE, arg, arg2, i, arg3, arg3.getRgbColor());
+        SheepWoolFeatureRenderer.render(lv, TEXTURE, arg, arg2, i, arg3, arg3.getRgbColor(), 0);
     }
 }
 

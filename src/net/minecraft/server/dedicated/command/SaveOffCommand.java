@@ -8,7 +8,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 
 public class SaveOffCommand {
@@ -17,12 +16,7 @@ public class SaveOffCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("save-off").requires(CommandManager.requirePermissionLevel(4))).executes(context -> {
             ServerCommandSource lv = (ServerCommandSource)context.getSource();
-            boolean bl = false;
-            for (ServerWorld lv2 : lv.getServer().getWorlds()) {
-                if (lv2 == null || lv2.savingDisabled) continue;
-                lv2.savingDisabled = true;
-                bl = true;
-            }
+            boolean bl = lv.getServer().setAutosave(false);
             if (!bl) {
                 throw ALREADY_OFF_EXCEPTION.create();
             }

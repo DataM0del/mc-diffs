@@ -33,6 +33,7 @@ import net.minecraft.entity.passive.OcelotEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.loot.LootTables;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
@@ -59,7 +60,7 @@ extends HostileEntity {
     private int currentFuseTime;
     private int fuseTime = 30;
     private int explosionRadius = 3;
-    private int headsDropped;
+    private boolean headsDropped;
 
     public CreeperEntity(EntityType<? extends CreeperEntity> arg, World arg2) {
         super((EntityType<? extends HostileEntity>)arg, arg2);
@@ -172,14 +173,14 @@ extends HostileEntity {
     }
 
     @Override
-    protected void dropEquipment(ServerWorld world, DamageSource source, boolean causedByPlayer) {
-        CreeperEntity lv2;
-        super.dropEquipment(world, source, causedByPlayer);
-        Entity lv = source.getAttacker();
-        if (lv != this && lv instanceof CreeperEntity && (lv2 = (CreeperEntity)lv).shouldDropHead()) {
-            lv2.onHeadDropped();
-            this.dropItem(world, Items.CREEPER_HEAD);
+    public boolean onKilledOther(ServerWorld world, LivingEntity other, DamageSource damageSource) {
+        if (this.shouldDropLoot(world) && this.isCharged() && !this.headsDropped) {
+            other.generateLoot(world, damageSource, false, LootTables.ROOT_CHARGED_CREEPER, stack -> {
+                other.dropStack(world, (ItemStack)stack);
+                this.headsDropped = true;
+            });
         }
+        return super.onKilledOther(world, other, damageSource);
     }
 
     @Override
@@ -214,13 +215,13 @@ extends HostileEntity {
         ItemStack lv = player.getStackInHand(hand);
         if (lv.isIn(ItemTags.CREEPER_IGNITERS)) {
             SoundEvent lv2 = lv.isOf(Items.FIRE_CHARGE) ? SoundEvents.ITEM_FIRECHARGE_USE : SoundEvents.ITEM_FLINTANDSTEEL_USE;
-            this.getWorld().playSound((Entity)player, this.getX(), this.getY(), this.getZ(), lv2, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.4f + 0.8f);
-            if (!this.getWorld().isClient) {
+            this.getEntityWorld().playSound((Entity)player, this.getX(), this.getY(), this.getZ(), lv2, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.4f + 0.8f);
+            if (!this.getEntityWorld().isClient()) {
                 this.ignite();
                 if (!lv.isDamageable()) {
                     lv.decrement(1);
                 } else {
-                    lv.damage(1, (LivingEntity)player, CreeperEntity.getSlotForHand(hand));
+                    lv.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
                 }
             }
             return ActionResult.SUCCESS;
@@ -229,7 +230,7 @@ extends HostileEntity {
     }
 
     private void explode() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             float f = this.isCharged() ? 2.0f : 1.0f;
@@ -244,7 +245,7 @@ extends HostileEntity {
     private void spawnEffectsCloud() {
         Collection<StatusEffectInstance> collection = this.getStatusEffects();
         if (!collection.isEmpty()) {
-            AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getWorld(), this.getX(), this.getY(), this.getZ());
+            AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ());
             lv.setRadius(2.5f);
             lv.setRadiusOnUse(-0.5f);
             lv.setWaitTime(10);
@@ -254,7 +255,7 @@ extends HostileEntity {
             for (StatusEffectInstance lv2 : collection) {
                 lv.addEffect(new StatusEffectInstance(lv2));
             }
-            this.getWorld().spawnEntity(lv);
+            this.getEntityWorld().spawnEntity(lv);
         }
     }
 
@@ -264,14 +265,6 @@ extends HostileEntity {
 
     public void ignite() {
         this.dataTracker.set(IGNITED, true);
-    }
-
-    public boolean shouldDropHead() {
-        return this.isCharged() && this.headsDropped < 1;
-    }
-
-    public void onHeadDropped() {
-        ++this.headsDropped;
     }
 }
 

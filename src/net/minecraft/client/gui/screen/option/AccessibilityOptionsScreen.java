@@ -7,11 +7,15 @@
  */
 package net.minecraft.client.gui.screen.option;
 
+import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.screen.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.option.ControlsOptionsScreen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
+import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
@@ -29,7 +33,7 @@ extends GameOptionsScreen {
     public static final Text TITLE_TEXT = Text.translatable("options.accessibility.title");
 
     private static SimpleOption<?>[] getOptions(GameOptions gameOptions) {
-        return new SimpleOption[]{gameOptions.getNarrator(), gameOptions.getShowSubtitles(), gameOptions.getHighContrast(), gameOptions.getAutoJump(), gameOptions.getMenuBackgroundBlurriness(), gameOptions.getTextBackgroundOpacity(), gameOptions.getBackgroundForChatOnly(), gameOptions.getChatOpacity(), gameOptions.getChatLineSpacing(), gameOptions.getChatDelay(), gameOptions.getNotificationDisplayTime(), gameOptions.getBobView(), gameOptions.getSneakToggled(), gameOptions.getSprintToggled(), gameOptions.getDistortionEffectScale(), gameOptions.getFovEffectScale(), gameOptions.getDarknessEffectScale(), gameOptions.getDamageTiltStrength(), gameOptions.getGlintSpeed(), gameOptions.getGlintStrength(), gameOptions.getHideLightningFlashes(), gameOptions.getMonochromeLogo(), gameOptions.getPanoramaSpeed(), gameOptions.getHideSplashTexts(), gameOptions.getNarratorHotkey(), gameOptions.getRotateWithMinecart(), gameOptions.getHighContrastBlockOutline()};
+        return new SimpleOption[]{gameOptions.getNarrator(), gameOptions.getShowSubtitles(), gameOptions.getHighContrast(), gameOptions.getMenuBackgroundBlurriness(), gameOptions.getTextBackgroundOpacity(), gameOptions.getBackgroundForChatOnly(), gameOptions.getChatOpacity(), gameOptions.getChatLineSpacing(), gameOptions.getChatDelay(), gameOptions.getNotificationDisplayTime(), gameOptions.getBobView(), gameOptions.getDistortionEffectScale(), gameOptions.getFovEffectScale(), gameOptions.getDarknessEffectScale(), gameOptions.getDamageTiltStrength(), gameOptions.getGlintSpeed(), gameOptions.getGlintStrength(), gameOptions.getHideLightningFlashes(), gameOptions.getMonochromeLogo(), gameOptions.getPanoramaSpeed(), gameOptions.getHideSplashTexts(), gameOptions.getNarratorHotkey(), gameOptions.getRotateWithMinecart(), gameOptions.getHighContrastBlockOutline()};
     }
 
     public AccessibilityOptionsScreen(Screen parent, GameOptions gameOptions) {
@@ -52,7 +56,11 @@ extends GameOptionsScreen {
 
     @Override
     protected void addOptions() {
-        this.body.addAll(AccessibilityOptionsScreen.getOptions(this.gameOptions));
+        SimpleOption<?>[] lvs = AccessibilityOptionsScreen.getOptions(this.gameOptions);
+        ButtonWidget lv = ButtonWidget.builder(OptionsScreen.CONTROL_TEXT, arg -> this.client.setScreen(new ControlsOptionsScreen(this, this.gameOptions))).build();
+        SimpleOption<?> lv2 = lvs[0];
+        this.body.addWidgetEntry(lv2.createWidget(this.gameOptions), lv);
+        this.body.addAll((SimpleOption[])Arrays.stream(lvs).filter(arg2 -> arg2 != lv2).toArray(SimpleOption[]::new));
     }
 
     @Override
@@ -60,6 +68,11 @@ extends GameOptionsScreen {
         DirectionalLayoutWidget lv = this.layout.addFooter(DirectionalLayoutWidget.horizontal().spacing(8));
         lv.add(ButtonWidget.builder(Text.translatable("options.accessibility.link"), ConfirmLinkScreen.opening((Screen)this, Urls.JAVA_ACCESSIBILITY)).build());
         lv.add(ButtonWidget.builder(ScreenTexts.DONE, button -> this.client.setScreen(this.parent)).build());
+    }
+
+    @Override
+    protected boolean allowRotatingPanorama() {
+        return !(this.parent instanceof AccessibilityOnboardingScreen);
     }
 
     private boolean isMinecartImprovementsExperimentEnabled() {

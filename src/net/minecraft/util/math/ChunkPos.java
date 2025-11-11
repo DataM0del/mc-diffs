@@ -180,6 +180,10 @@ public class ChunkPos {
         return new BlockPos(this.getCenterX(), y, this.getCenterZ());
     }
 
+    public boolean contains(BlockPos pos) {
+        return pos.getX() >= this.getStartX() && pos.getZ() >= this.getStartZ() && pos.getX() <= this.getEndX() && pos.getZ() <= this.getEndZ();
+    }
+
     public String toString() {
         return "[" + this.x + ", " + this.z + "]";
     }

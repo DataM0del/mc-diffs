@@ -10,13 +10,12 @@ package net.minecraft.client.particle;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleGroup;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.util.math.MathHelper;
@@ -24,11 +23,10 @@ import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class WaterSuspendParticle
-extends SpriteBillboardParticle {
-    WaterSuspendParticle(ClientWorld world, SpriteProvider spriteProvider, double x, double y, double z) {
-        super(world, x, y - 0.125, z);
+extends BillboardParticle {
+    WaterSuspendParticle(ClientWorld arg, double d, double e, double f, Sprite arg2) {
+        super(arg, d, e - 0.125, f, arg2);
         this.setBoundingBoxSpacing(0.01f, 0.01f);
-        this.setSprite(spriteProvider);
         this.scale *= this.random.nextFloat() * 0.6f + 0.2f;
         this.maxAge = (int)(16.0 / (Math.random() * 0.8 + 0.2));
         this.collidesWithWorld = false;
@@ -36,10 +34,9 @@ extends SpriteBillboardParticle {
         this.gravityStrength = 0.0f;
     }
 
-    WaterSuspendParticle(ClientWorld world, SpriteProvider spriteProvider, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        super(world, x, y - 0.125, z, velocityX, velocityY, velocityZ);
+    WaterSuspendParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i, Sprite arg2) {
+        super(arg, d, e - 0.125, f, g, h, i, arg2);
         this.setBoundingBoxSpacing(0.01f, 0.01f);
-        this.setSprite(spriteProvider);
         this.scale *= this.random.nextFloat() * 0.6f + 0.6f;
         this.maxAge = (int)(16.0 / (Math.random() * 0.8 + 0.2));
         this.collidesWithWorld = false;
@@ -48,8 +45,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -62,17 +59,12 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            double j = (double)arg2.random.nextFloat() * -1.9 * (double)arg2.random.nextFloat() * 0.1;
-            WaterSuspendParticle lv = new WaterSuspendParticle(arg2, this.spriteProvider, d, e, f, 0.0, j, 0.0);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            double j = (double)arg3.nextFloat() * -1.9 * (double)arg3.nextFloat() * 0.1;
+            WaterSuspendParticle lv = new WaterSuspendParticle(arg2, d, e, f, 0.0, j, 0.0, this.spriteProvider.getSprite(arg3));
             lv.setColor(0.1f, 0.1f, 0.3f);
             lv.setBoundingBoxSpacing(0.001f, 0.001f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -86,19 +78,13 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            Random lv = arg2.random;
-            double j = lv.nextGaussian() * (double)1.0E-6f;
-            double k = lv.nextGaussian() * (double)1.0E-4f;
-            double l = lv.nextGaussian() * (double)1.0E-6f;
-            WaterSuspendParticle lv2 = new WaterSuspendParticle(arg2, this.spriteProvider, d, e, f, j, k, l);
-            lv2.setColor(0.9f, 0.4f, 0.5f);
-            return lv2;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            double j = arg3.nextGaussian() * (double)1.0E-6f;
+            double k = arg3.nextGaussian() * (double)1.0E-4f;
+            double l = arg3.nextGaussian() * (double)1.0E-6f;
+            WaterSuspendParticle lv = new WaterSuspendParticle(arg2, d, e, f, j, k, l, this.spriteProvider.getSprite(arg3));
+            lv.setColor(0.9f, 0.4f, 0.5f);
+            return lv;
         }
     }
 
@@ -112,23 +98,18 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            WaterSuspendParticle lv = new WaterSuspendParticle(this, arg2, this.spriteProvider, d, e, f, 0.0, -0.8f, 0.0){
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            WaterSuspendParticle lv = new WaterSuspendParticle(this, arg2, d, e, f, 0.0, -0.8f, 0.0, this.spriteProvider.getSprite(arg3)){
 
                 @Override
                 public Optional<ParticleGroup> getGroup() {
                     return Optional.of(ParticleGroup.SPORE_BLOSSOM_AIR);
                 }
             };
-            lv.maxAge = MathHelper.nextBetween(arg2.random, 500, 1000);
+            lv.maxAge = MathHelper.nextBetween(arg3, 500, 1000);
             lv.gravityStrength = 0.01f;
             lv.setColor(0.32f, 0.5f, 0.22f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -142,15 +123,10 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            WaterSuspendParticle lv = new WaterSuspendParticle(arg2, this.spriteProvider, d, e, f);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            WaterSuspendParticle lv = new WaterSuspendParticle(arg2, d, e, f, this.spriteProvider.getSprite(arg3));
             lv.setColor(0.4f, 0.4f, 0.7f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

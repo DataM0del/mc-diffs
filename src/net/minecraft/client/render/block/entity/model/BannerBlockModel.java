@@ -17,10 +17,11 @@ import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.util.Unit;
 
 @Environment(value=EnvType.CLIENT)
 public class BannerBlockModel
-extends Model {
+extends Model<Unit> {
     public static final int field_55108 = 20;
     public static final int field_55109 = 40;
     public static final String FLAG = "flag";

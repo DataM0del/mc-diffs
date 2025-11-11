@@ -23,6 +23,7 @@ import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.NbtDataSource;
+import net.minecraft.text.NbtDataSourceTypes;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.text.TextContent;
@@ -33,8 +34,7 @@ import org.slf4j.Logger;
 public class NbtTextContent
 implements TextContent {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final MapCodec<NbtTextContent> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("nbt")).forGetter(NbtTextContent::getPath), Codec.BOOL.lenientOptionalFieldOf("interpret", false).forGetter(NbtTextContent::shouldInterpret), TextCodecs.CODEC.lenientOptionalFieldOf("separator").forGetter(NbtTextContent::getSeparator), NbtDataSource.CODEC.forGetter(NbtTextContent::getDataSource)).apply((Applicative<NbtTextContent, ?>)instance, NbtTextContent::new));
-    public static final TextContent.Type<NbtTextContent> TYPE = new TextContent.Type<NbtTextContent>(CODEC, "nbt");
+    public static final MapCodec<NbtTextContent> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("nbt")).forGetter(NbtTextContent::getPath), Codec.BOOL.lenientOptionalFieldOf("interpret", false).forGetter(NbtTextContent::shouldInterpret), TextCodecs.CODEC.lenientOptionalFieldOf("separator").forGetter(NbtTextContent::getSeparator), NbtDataSourceTypes.CODEC.forGetter(NbtTextContent::getDataSource)).apply((Applicative<NbtTextContent, ?>)instance, NbtTextContent::new));
     private final boolean interpret;
     private final Optional<Text> separator;
     private final String rawPath;
@@ -152,9 +152,8 @@ implements TextContent {
         }
     }
 
-    @Override
-    public TextContent.Type<?> getType() {
-        return TYPE;
+    public MapCodec<NbtTextContent> getCodec() {
+        return CODEC;
     }
 }
 

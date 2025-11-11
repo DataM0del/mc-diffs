@@ -16,6 +16,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.LogoDrawer;
 import net.minecraft.client.gui.RotatingCubeMapRenderer;
@@ -137,7 +138,7 @@ extends Screen {
 
     private int addDevelopmentWidgets(int y, int spacingY) {
         if (SharedConstants.isDevelopment) {
-            this.addDrawableChild(ButtonWidget.builder(Text.literal("Create Test World"), button -> CreateWorldScreen.showTestWorld(this.client, this)).dimensions(this.width / 2 - 100, y += spacingY, 200, 20).build());
+            this.addDrawableChild(ButtonWidget.builder(Text.literal("Create Test World"), button -> CreateWorldScreen.showTestWorld(this.client, () -> this.client.setScreen(this))).dimensions(this.width / 2 - 100, y += spacingY, 200, 20).build());
         }
         return y;
     }
@@ -261,11 +262,11 @@ extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (super.mouseClicked(click, doubled)) {
             return true;
         }
-        return this.isRealmsNotificationsGuiDisplayed() && this.realmsNotificationGui.mouseClicked(mouseX, mouseY, button);
+        return this.isRealmsNotificationsGuiDisplayed() && this.realmsNotificationGui.mouseClicked(click, doubled);
     }
 
     @Override
@@ -293,6 +294,11 @@ extends Screen {
             }
         }
         this.client.setScreen(this);
+    }
+
+    @Override
+    public boolean canInterruptOtherScreen() {
+        return true;
     }
 
     private /* synthetic */ void method_55814(ButtonWidget button) {

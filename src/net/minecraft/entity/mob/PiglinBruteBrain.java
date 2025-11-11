@@ -59,7 +59,7 @@ public class PiglinBruteBrain {
     }
 
     protected static void setCurrentPosAsHome(PiglinBruteEntity piglinBrute) {
-        GlobalPos lv = GlobalPos.create(piglinBrute.getWorld().getRegistryKey(), piglinBrute.getBlockPos());
+        GlobalPos lv = GlobalPos.create(piglinBrute.getEntityWorld().getRegistryKey(), piglinBrute.getBlockPos());
         piglinBrute.getBrain().remember(MemoryModuleType.HOME, lv);
     }
 
@@ -123,7 +123,7 @@ public class PiglinBruteBrain {
     }
 
     protected static void playSoundRandomly(PiglinBruteEntity piglinBrute) {
-        if ((double)piglinBrute.getWorld().random.nextFloat() < 0.0125) {
+        if ((double)piglinBrute.getEntityWorld().random.nextFloat() < 0.0125) {
             PiglinBruteBrain.playSoundIfAngry(piglinBrute);
         }
     }

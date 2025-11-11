@@ -41,8 +41,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.world.Difficulty;
-import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.apache.commons.lang3.mutable.MutableObject;
@@ -133,10 +131,7 @@ extends BlockEntity {
         if (lv5.get(CreakingHeartBlock.ACTIVE) != CreakingHeartState.AWAKE) {
             return;
         }
-        if (world.getDifficulty() == Difficulty.PEACEFUL) {
-            return;
-        }
-        if (!lv.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
+        if (!lv.method_74962()) {
             return;
         }
         PlayerEntity lv7 = world.getClosestPlayer((double)pos.getX(), (double)pos.getY(), (double)pos.getZ(), 32.0, false);
@@ -214,7 +209,7 @@ extends BlockEntity {
             return null;
         }
         CreakingEntity lv2 = optional.get();
-        world.emitGameEvent((Entity)lv2, GameEvent.ENTITY_PLACE, lv2.getPos());
+        world.emitGameEvent((Entity)lv2, GameEvent.ENTITY_PLACE, lv2.getEntityPos());
         world.sendEntityStatus(lv2, EntityStatuses.ADD_DEATH_PARTICLES);
         lv2.initHomePos(lv);
         return lv2;

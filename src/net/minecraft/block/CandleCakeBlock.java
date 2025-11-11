@@ -122,7 +122,7 @@ extends AbstractCandleBlock {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return CakeBlock.DEFAULT_COMPARATOR_OUTPUT;
     }
 

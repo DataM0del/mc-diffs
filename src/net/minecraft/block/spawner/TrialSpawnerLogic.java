@@ -154,6 +154,9 @@ public final class TrialSpawnerLogic {
     }
 
     public boolean canActivate(ServerWorld world) {
+        if (!world.getServer().getGameRules().getBoolean(GameRules.SPAWNER_BLOCKS_ENABLED)) {
+            return false;
+        }
         if (this.forceActivate) {
             return true;
         }
@@ -272,7 +275,7 @@ public final class TrialSpawnerLogic {
 
     private static boolean shouldRemoveMobFromData(ServerWorld world, BlockPos pos, UUID uuid) {
         Entity lv = world.getEntity(uuid);
-        return lv == null || !lv.isAlive() || !lv.getWorld().getRegistryKey().equals(world.getRegistryKey()) || lv.getBlockPos().getSquaredDistance(pos) > (double)MAX_ENTITY_DISTANCE_SQUARED;
+        return lv == null || !lv.isAlive() || !lv.getEntityWorld().getRegistryKey().equals(world.getRegistryKey()) || lv.getBlockPos().getSquaredDistance(pos) > (double)MAX_ENTITY_DISTANCE_SQUARED;
     }
 
     private static boolean hasLineOfSight(World world, Vec3d spawnerPos, Vec3d spawnPos) {

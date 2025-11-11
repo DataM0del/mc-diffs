@@ -3,10 +3,12 @@
  */
 package net.minecraft.server.dedicated;
 
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
-import com.mojang.authlib.GameProfile;
+import com.google.common.net.HostAndPort;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
+import io.netty.handler.ssl.SslContext;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -16,23 +18,26 @@ import java.net.Proxy;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
-import net.minecraft.block.entity.SkullBlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.network.encryption.BearerToken;
 import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
-import net.minecraft.server.SampleSubscriptionTracker;
 import net.minecraft.server.SaveLoader;
 import net.minecraft.server.ServerConfigHandler;
 import net.minecraft.server.ServerLinks;
-import net.minecraft.server.WorldGenerationProgressListenerFactory;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.dedicated.DedicatedPlayerManager;
 import net.minecraft.server.dedicated.DedicatedServer;
@@ -42,6 +47,11 @@ import net.minecraft.server.dedicated.ServerMBean;
 import net.minecraft.server.dedicated.ServerPropertiesHandler;
 import net.minecraft.server.dedicated.ServerPropertiesLoader;
 import net.minecraft.server.dedicated.gui.DedicatedServerGui;
+import net.minecraft.server.dedicated.management.ManagementServer;
+import net.minecraft.server.dedicated.management.ManagementServerEncryption;
+import net.minecraft.server.dedicated.management.dispatch.ManagementHandlerDispatcher;
+import net.minecraft.server.dedicated.management.listener.NotificationManagementListener;
+import net.minecraft.server.dedicated.management.network.BearerAuthenticationHandler;
 import net.minecraft.server.filter.AbstractTextFilterer;
 import net.minecraft.server.filter.TextStream;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -50,8 +60,9 @@ import net.minecraft.server.rcon.RconCommandOutput;
 import net.minecraft.server.rcon.RconListener;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.ApiServices;
+import net.minecraft.util.StringHelper;
 import net.minecraft.util.SystemDetails;
-import net.minecraft.util.UserCache;
+import net.minecraft.util.TimeHelper;
 import net.minecraft.util.Util;
 import net.minecraft.util.logging.UncaughtExceptionHandler;
 import net.minecraft.util.logging.UncaughtExceptionLogger;
@@ -61,9 +72,12 @@ import net.minecraft.util.profiler.ServerTickType;
 import net.minecraft.util.profiler.log.DebugSampleLog;
 import net.minecraft.util.profiler.log.DebugSampleType;
 import net.minecraft.util.profiler.log.SubscribableDebugSampleLog;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
-import net.minecraft.world.World;
+import net.minecraft.world.WorldProperties;
+import net.minecraft.world.chunk.LoggingChunkLoadProgress;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.level.storage.LevelStorage;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -87,20 +101,87 @@ implements DedicatedServer {
     private final AbstractTextFilterer filterer;
     @Nullable
     private SubscribableDebugSampleLog debugSampleLog;
-    @Nullable
-    private SampleSubscriptionTracker subscriptionTracker;
+    private boolean shouldPushTickTimeLog;
     private final ServerLinks serverLinks;
+    private final Map<String, String> codeOfConductLanguages;
+    @Nullable
+    private ManagementServer managementServer;
+    private long lastManagementHeartbeatTime;
 
-    public MinecraftDedicatedServer(Thread serverThread, LevelStorage.Session session, ResourcePackManager dataPackManager, SaveLoader saveLoader, ServerPropertiesLoader propertiesLoader, DataFixer dataFixer, ApiServices apiServices, WorldGenerationProgressListenerFactory worldGenerationProgressListenerFactory) {
-        super(serverThread, session, dataPackManager, saveLoader, Proxy.NO_PROXY, dataFixer, apiServices, worldGenerationProgressListenerFactory);
+    public MinecraftDedicatedServer(Thread serverThread, LevelStorage.Session session, ResourcePackManager dataPackManager, SaveLoader saveLoader, ServerPropertiesLoader propertiesLoader, DataFixer dataFixer, ApiServices apiServices) {
+        super(serverThread, session, dataPackManager, saveLoader, Proxy.NO_PROXY, dataFixer, apiServices, LoggingChunkLoadProgress.withoutPlayer());
         this.propertiesLoader = propertiesLoader;
         this.rconCommandOutput = new RconCommandOutput(this);
         this.filterer = AbstractTextFilterer.createTextFilter(propertiesLoader.getPropertiesHandler());
         this.serverLinks = MinecraftDedicatedServer.loadServerLinks(propertiesLoader);
+        this.codeOfConductLanguages = propertiesLoader.getPropertiesHandler().enableCodeOfConduct ? MinecraftDedicatedServer.loadCodeOfConductLanguages() : Map.of();
+    }
+
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    private static Map<String, String> loadCodeOfConductLanguages() {
+        Path path = Path.of("codeofconduct", new String[0]);
+        if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("Code of Conduct folder does not exist: " + String.valueOf(path));
+        }
+        try {
+            ImmutableMap.Builder<String, String> builder = ImmutableMap.builder();
+            try (Stream<Path> stream = Files.list(path);){
+                for (Path path2 : stream.toList()) {
+                    String string = path2.getFileName().toString();
+                    if (!string.endsWith(".txt")) continue;
+                    String string2 = string.substring(0, string.length() - 4).toLowerCase(Locale.ROOT);
+                    if (!path2.toRealPath(new LinkOption[0]).getParent().equals(path.toAbsolutePath())) {
+                        throw new IllegalArgumentException("Failed to read Code of Conduct file \"" + string + "\" because it links to a file outside the allowed directory");
+                    }
+                    try {
+                        String string3 = String.join((CharSequence)"\n", Files.readAllLines(path2, StandardCharsets.UTF_8));
+                        builder.put(string2, StringHelper.stripTextFormat(string3));
+                    } catch (IOException iOException) {
+                        throw new IllegalArgumentException("Failed to read Code of Conduct file " + string, iOException);
+                        return builder.build();
+                    }
+                }
+            }
+        } catch (IOException iOException2) {
+            throw new IllegalArgumentException("Failed to read Code of Conduct folder", iOException2);
+        }
+    }
+
+    private SslContext createManagementSslContext() {
+        try {
+            return ManagementServerEncryption.createContext(this.getProperties().managementServerTlsKeystore, this.getProperties().managementServerKeystorePassword);
+        } catch (Exception exception) {
+            ManagementServerEncryption.logInstructions();
+            throw new IllegalStateException("Failed to configure TLS for the server management protocol", exception);
+        }
     }
 
     @Override
     public boolean setupServer() throws IOException {
+        int i = this.getProperties().managementServerPort;
+        if (this.getProperties().managementServerEnabled) {
+            String string = this.propertiesLoader.getPropertiesHandler().managementServerSecret;
+            if (!BearerToken.isValid(string)) {
+                throw new IllegalStateException("Invalid management server secret, must be 40 alphanumeric characters");
+            }
+            String string2 = this.getProperties().managementServerHost;
+            HostAndPort hostAndPort = HostAndPort.fromParts(string2, i);
+            BearerToken lv = new BearerToken(string);
+            BearerAuthenticationHandler lv2 = new BearerAuthenticationHandler(lv);
+            LOGGER.info("Starting json RPC server on {}", (Object)hostAndPort);
+            this.managementServer = new ManagementServer(hostAndPort, lv2);
+            ManagementHandlerDispatcher lv3 = ManagementHandlerDispatcher.create(this);
+            lv3.getListener().addListener(new NotificationManagementListener(lv3, this.managementServer));
+            if (this.getProperties().managementServerTlsEnabled) {
+                SslContext sslContext = this.createManagementSslContext();
+                this.managementServer.listenEncrypted(lv3, sslContext);
+            } else {
+                this.managementServer.listenUnencrypted(lv3);
+            }
+        }
         Thread thread = new Thread("Server console handler"){
 
             @Override
@@ -124,27 +205,22 @@ implements DedicatedServer {
             LOGGER.warn("To start the server with more ram, launch it as \"java -Xmx1024M -Xms1024M -jar minecraft_server.jar\"");
         }
         LOGGER.info("Loading properties");
-        ServerPropertiesHandler lv = this.propertiesLoader.getPropertiesHandler();
+        ServerPropertiesHandler lv4 = this.propertiesLoader.getPropertiesHandler();
         if (this.isSingleplayer()) {
             this.setServerIp("127.0.0.1");
         } else {
-            this.setOnlineMode(lv.onlineMode);
-            this.setPreventProxyConnections(lv.preventProxyConnections);
-            this.setServerIp(lv.serverIp);
+            this.setOnlineMode(lv4.onlineMode);
+            this.setPreventProxyConnections(lv4.preventProxyConnections);
+            this.setServerIp(lv4.serverIp);
         }
-        this.setPvpEnabled(lv.pvp);
-        this.setFlightEnabled(lv.allowFlight);
-        this.setMotd(lv.motd);
-        super.setPlayerIdleTimeout(lv.playerIdleTimeout.get());
-        this.setEnforceWhitelist(lv.enforceWhitelist);
-        this.saveProperties.setGameMode(lv.gameMode);
-        LOGGER.info("Default game type: {}", (Object)lv.gameMode);
+        this.saveProperties.setGameMode(lv4.gameMode.get());
+        LOGGER.info("Default game type: {}", (Object)lv4.gameMode.get());
         InetAddress inetAddress = null;
         if (!this.getServerIp().isEmpty()) {
             inetAddress = InetAddress.getByName(this.getServerIp());
         }
         if (this.getServerPort() < 0) {
-            this.setServerPort(lv.serverPort);
+            this.setServerPort(lv4.serverPort);
         }
         this.generateKeyPair();
         LOGGER.info("Starting Minecraft server on {}:{}", (Object)(this.getServerIp().isEmpty() ? "*" : this.getServerIp()), (Object)this.getServerPort());
@@ -163,30 +239,28 @@ implements DedicatedServer {
             LOGGER.warn("To change this, set \"online-mode\" to \"true\" in the server.properties file.");
         }
         if (this.convertData()) {
-            this.getUserCache().save();
+            this.apiServices.nameToIdCache().save();
         }
         if (!ServerConfigHandler.checkSuccess(this)) {
             return false;
         }
         this.setPlayerManager(new DedicatedPlayerManager(this, this.getCombinedDynamicRegistries(), this.saveHandler));
-        this.subscriptionTracker = new SampleSubscriptionTracker(this.getPlayerManager());
-        this.debugSampleLog = new SubscribableDebugSampleLog(ServerTickType.values().length, this.subscriptionTracker, DebugSampleType.TICK_TIME);
+        this.debugSampleLog = new SubscribableDebugSampleLog(ServerTickType.values().length, this.getSubscriberTracker(), DebugSampleType.TICK_TIME);
         long l = Util.getMeasuringTimeNano();
-        SkullBlockEntity.setServices(this.apiServices, this);
-        UserCache.setUseRemote(this.isOnlineMode());
+        this.apiServices.nameToIdCache().setOfflineMode(!this.isOnlineMode());
         LOGGER.info("Preparing level \"{}\"", (Object)this.getLevelName());
         this.loadWorld();
         long m = Util.getMeasuringTimeNano() - l;
-        String string = String.format(Locale.ROOT, "%.3fs", (double)m / 1.0E9);
-        LOGGER.info("Done ({})! For help, type \"help\"", (Object)string);
-        if (lv.announcePlayerAchievements != null) {
-            this.getGameRules().get(GameRules.ANNOUNCE_ADVANCEMENTS).set(lv.announcePlayerAchievements, this);
+        String string3 = String.format(Locale.ROOT, "%.3fs", (double)m / 1.0E9);
+        LOGGER.info("Done ({})! For help, type \"help\"", (Object)string3);
+        if (lv4.announcePlayerAchievements != null) {
+            this.getGameRules().get(GameRules.ANNOUNCE_ADVANCEMENTS).set(lv4.announcePlayerAchievements, this);
         }
-        if (lv.enableQuery) {
+        if (lv4.enableQuery) {
             LOGGER.info("Starting GS4 status listener");
             this.queryResponseHandler = QueryResponseHandler.create(this);
         }
-        if (lv.enableRcon) {
+        if (lv4.enableRcon) {
             LOGGER.info("Starting remote control listener");
             this.rconServer = RconListener.create(this);
         }
@@ -197,16 +271,64 @@ implements DedicatedServer {
             thread2.setDaemon(true);
             thread2.start();
         }
-        if (lv.enableJmxMonitoring) {
+        if (lv4.enableJmxMonitoring) {
             ServerMBean.register(this);
             LOGGER.info("JMX monitoring enabled");
         }
+        this.getManagementListener().onServerStarted();
         return true;
     }
 
     @Override
-    public boolean isMonsterSpawningEnabled() {
-        return this.propertiesLoader.getPropertiesHandler().spawnMonsters && super.isMonsterSpawningEnabled();
+    public boolean isEnforceWhitelist() {
+        return this.propertiesLoader.getPropertiesHandler().enforceWhitelist.get();
+    }
+
+    @Override
+    public void setEnforceWhitelist(boolean enforceWhitelist) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.enforceWhitelist.set(this.getRegistryManager(), enforceWhitelist));
+    }
+
+    @Override
+    public boolean getUseAllowlist() {
+        return this.propertiesLoader.getPropertiesHandler().whiteList.get();
+    }
+
+    @Override
+    public void setUseAllowlist(boolean useAllowlist) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.whiteList.set(this.getRegistryManager(), useAllowlist));
+    }
+
+    @Override
+    public void tick(BooleanSupplier shouldKeepTicking) {
+        long m;
+        super.tick(shouldKeepTicking);
+        if (this.managementServer != null) {
+            this.managementServer.processTimeouts();
+        }
+        long l = Util.getMeasuringTimeMs();
+        int i = this.getStatusHeartbeatInterval();
+        if (i > 0 && l - this.lastManagementHeartbeatTime >= (m = (long)i * TimeHelper.SECOND_IN_MILLIS)) {
+            this.lastManagementHeartbeatTime = l;
+            this.getManagementListener().onServerStatusHeartbeat();
+        }
+    }
+
+    @Override
+    public boolean save(boolean suppressLogs, boolean flush, boolean force) {
+        this.getManagementListener().onServerSaving();
+        boolean bl4 = super.save(suppressLogs, flush, force);
+        this.getManagementListener().onServerSaved();
+        return bl4;
+    }
+
+    @Override
+    public boolean isFlightEnabled() {
+        return this.propertiesLoader.getPropertiesHandler().allowFlight.get();
+    }
+
+    public void setAllowFlight(boolean allowFlight) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.allowFlight.set(this.getRegistryManager(), allowFlight));
     }
 
     @Override
@@ -214,9 +336,32 @@ implements DedicatedServer {
         return this.propertiesLoader.getPropertiesHandler();
     }
 
+    public void setDifficulty(Difficulty difficulty) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.difficulty.set(this.getRegistryManager(), difficulty));
+        this.updateDifficulty();
+    }
+
     @Override
     public void updateDifficulty() {
-        this.setDifficulty(this.getProperties().difficulty, true);
+        this.setDifficulty(this.getProperties().difficulty.get(), true);
+    }
+
+    public int getViewDistance() {
+        return this.propertiesLoader.getPropertiesHandler().viewDistance.get();
+    }
+
+    public void setViewDistance(int viewDistance) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.viewDistance.set(this.getRegistryManager(), viewDistance));
+        this.getPlayerManager().setViewDistance(viewDistance);
+    }
+
+    public int getSimulationDistance() {
+        return this.propertiesLoader.getPropertiesHandler().simulationDistance.get();
+    }
+
+    public void setSimulationDistance(int simulationDistance) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.simulationDistance.set(this.getRegistryManager(), simulationDistance));
+        this.getPlayerManager().setSimulationDistance(simulationDistance);
     }
 
     @Override
@@ -231,12 +376,11 @@ implements DedicatedServer {
         ServerPropertiesHandler lv = this.getProperties();
         try (BufferedWriter writer = Files.newBufferedWriter(file, new OpenOption[0]);){
             writer.write(String.format(Locale.ROOT, "sync-chunk-writes=%s%n", lv.syncChunkWrites));
-            writer.write(String.format(Locale.ROOT, "gamemode=%s%n", lv.gameMode));
-            writer.write(String.format(Locale.ROOT, "spawn-monsters=%s%n", lv.spawnMonsters));
-            writer.write(String.format(Locale.ROOT, "entity-broadcast-range-percentage=%d%n", lv.entityBroadcastRangePercentage));
+            writer.write(String.format(Locale.ROOT, "gamemode=%s%n", lv.gameMode.get()));
+            writer.write(String.format(Locale.ROOT, "entity-broadcast-range-percentage=%d%n", lv.entityBroadcastRangePercentage.get()));
             writer.write(String.format(Locale.ROOT, "max-world-size=%d%n", lv.maxWorldSize));
-            writer.write(String.format(Locale.ROOT, "view-distance=%d%n", lv.viewDistance));
-            writer.write(String.format(Locale.ROOT, "simulation-distance=%d%n", lv.simulationDistance));
+            writer.write(String.format(Locale.ROOT, "view-distance=%d%n", lv.viewDistance.get()));
+            writer.write(String.format(Locale.ROOT, "simulation-distance=%d%n", lv.simulationDistance.get()));
             writer.write(String.format(Locale.ROOT, "generate-structures=%s%n", lv.generatorOptions.shouldGenerateStructures()));
             writer.write(String.format(Locale.ROOT, "use-native=%s%n", lv.useNativeTransport));
             writer.write(String.format(Locale.ROOT, "rate-limit=%d%n", lv.rateLimit));
@@ -257,20 +401,19 @@ implements DedicatedServer {
         if (this.queryResponseHandler != null) {
             this.queryResponseHandler.stop();
         }
+        if (this.managementServer != null) {
+            try {
+                this.managementServer.stop(true);
+            } catch (InterruptedException interruptedException) {
+                LOGGER.error("Interrupted while stopping the management server", interruptedException);
+            }
+        }
     }
 
     @Override
     public void tickNetworkIo() {
         super.tickNetworkIo();
         this.executeQueuedCommands();
-    }
-
-    @Override
-    public boolean isWorldAllowed(World world) {
-        if (world.getRegistryKey() == World.NETHER) {
-            return this.getProperties().allowNether;
-        }
-        return true;
     }
 
     public void enqueueCommand(String command, ServerCommandSource commandSource) {
@@ -305,6 +448,15 @@ implements DedicatedServer {
     }
 
     @Override
+    public int getMaxPlayerCount() {
+        return this.propertiesLoader.getPropertiesHandler().maxPlayers.get();
+    }
+
+    public void setMaxPlayers(int maxPlayers) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.maxPlayers.set(this.getRegistryManager(), maxPlayers));
+    }
+
+    @Override
     public boolean isRemote() {
         return true;
     }
@@ -335,50 +487,61 @@ implements DedicatedServer {
         return this.gui != null;
     }
 
-    @Override
-    public boolean areCommandBlocksEnabled() {
-        return this.getProperties().enableCommandBlock;
+    public int getSpawnProtectionRadius() {
+        return this.getProperties().spawnProtection.get();
     }
 
-    @Override
-    public int getSpawnProtectionRadius() {
-        return this.getProperties().spawnProtection;
+    public void setSpawnProtectionRadius(int spawnProtectionRadius) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.spawnProtection.set(this.getRegistryManager(), spawnProtectionRadius));
     }
 
     @Override
     public boolean isSpawnProtected(ServerWorld world, BlockPos pos, PlayerEntity player) {
         int j;
-        if (world.getRegistryKey() != World.OVERWORLD) {
+        WorldProperties.SpawnPoint lv = world.getSpawnPoint();
+        if (world.getRegistryKey() != lv.getDimension()) {
             return false;
         }
         if (this.getPlayerManager().getOpList().isEmpty()) {
             return false;
         }
-        if (this.getPlayerManager().isOperator(player.getGameProfile())) {
+        if (this.getPlayerManager().isOperator(player.getPlayerConfigEntry())) {
             return false;
         }
         if (this.getSpawnProtectionRadius() <= 0) {
             return false;
         }
-        BlockPos lv = world.getSpawnPos();
-        int i = MathHelper.abs(pos.getX() - lv.getX());
-        int k = Math.max(i, j = MathHelper.abs(pos.getZ() - lv.getZ()));
+        BlockPos lv2 = lv.getPos();
+        int i = MathHelper.abs(pos.getX() - lv2.getX());
+        int k = Math.max(i, j = MathHelper.abs(pos.getZ() - lv2.getZ()));
         return k <= this.getSpawnProtectionRadius();
     }
 
     @Override
     public boolean acceptsStatusQuery() {
-        return this.getProperties().enableStatus;
+        return this.getProperties().enableStatus.get();
+    }
+
+    public void setStatusReplies(boolean statusReplies) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.enableStatus.set(this.getRegistryManager(), statusReplies));
     }
 
     @Override
     public boolean hideOnlinePlayers() {
-        return this.getProperties().hideOnlinePlayers;
+        return this.getProperties().hideOnlinePlayers.get();
+    }
+
+    public void setHideOnlinePlayers(boolean hideOnlinePlayers) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.hideOnlinePlayers.set(this.getRegistryManager(), hideOnlinePlayers));
     }
 
     @Override
     public int getOpPermissionLevel() {
-        return this.getProperties().opPermissionLevel;
+        return this.getProperties().opPermissionLevel.get();
+    }
+
+    public void setOperatorUserPermissionLevel(int operatorUserPermissionLevel) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.opPermissionLevel.set(this.getRegistryManager(), operatorUserPermissionLevel));
     }
 
     @Override
@@ -387,9 +550,31 @@ implements DedicatedServer {
     }
 
     @Override
+    public int getPlayerIdleTimeout() {
+        return this.propertiesLoader.getPropertiesHandler().playerIdleTimeout.get();
+    }
+
+    @Override
     public void setPlayerIdleTimeout(int playerIdleTimeout) {
-        super.setPlayerIdleTimeout(playerIdleTimeout);
         this.propertiesLoader.apply(serverPropertiesHandler -> (ServerPropertiesHandler)serverPropertiesHandler.playerIdleTimeout.set(this.getRegistryManager(), playerIdleTimeout));
+    }
+
+    public int getStatusHeartbeatInterval() {
+        return this.propertiesLoader.getPropertiesHandler().statusHeartbeatInterval.get();
+    }
+
+    public void setStatusHeartbeatInterval(int statusHeartbeatInterval) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.statusHeartbeatInterval.set(this.getRegistryManager(), statusHeartbeatInterval));
+    }
+
+    @Override
+    public String getServerMotd() {
+        return this.propertiesLoader.getPropertiesHandler().motd.get();
+    }
+
+    @Override
+    public void setMotd(String motd) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.motd.set(this.getRegistryManager(), motd));
     }
 
     @Override
@@ -497,25 +682,29 @@ implements DedicatedServer {
         return this.rconCommandOutput.asString();
     }
 
-    public void setUseWhitelist(boolean useWhitelist) {
-        this.propertiesLoader.apply(serverPropertiesHandler -> (ServerPropertiesHandler)serverPropertiesHandler.whiteList.set(this.getRegistryManager(), useWhitelist));
-    }
-
     @Override
     public void shutdown() {
+        this.getManagementListener().onServerStopping();
         super.shutdown();
         Util.shutdownExecutors();
-        SkullBlockEntity.clearServices();
     }
 
     @Override
-    public boolean isHost(GameProfile profile) {
+    public boolean isHost(PlayerConfigEntry player) {
         return false;
     }
 
     @Override
     public int adjustTrackingDistance(int initialDistance) {
-        return this.getProperties().entityBroadcastRangePercentage * initialDistance / 100;
+        return this.getEntityBroadcastRange() * initialDistance / 100;
+    }
+
+    public int getEntityBroadcastRange() {
+        return this.getProperties().entityBroadcastRangePercentage.get();
+    }
+
+    public void setEntityBroadcastRange(int entityBroadcastRange) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.entityBroadcastRangePercentage.set(this.getRegistryManager(), entityBroadcastRange));
     }
 
     @Override
@@ -539,7 +728,26 @@ implements DedicatedServer {
     @Override
     @Nullable
     public GameMode getForcedGameMode() {
-        return this.propertiesLoader.getPropertiesHandler().forceGameMode ? this.saveProperties.getGameMode() : null;
+        return this.getForceGameMode() ? this.saveProperties.getGameMode() : null;
+    }
+
+    public boolean getForceGameMode() {
+        return this.propertiesLoader.getPropertiesHandler().forceGameMode.get();
+    }
+
+    public void setForceGameMode(boolean forceGameMode) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.forceGameMode.set(this.getRegistryManager(), forceGameMode));
+        this.changeGameModeGlobally(this.getForcedGameMode());
+    }
+
+    public GameMode getGameMode() {
+        return this.getProperties().gameMode.get();
+    }
+
+    public void setGameMode(GameMode gameMode) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.gameMode.set(this.getRegistryManager(), gameMode));
+        this.saveProperties.setGameMode(this.getGameMode());
+        this.changeGameModeGlobally(this.getForcedGameMode());
     }
 
     @Override
@@ -550,7 +758,7 @@ implements DedicatedServer {
     @Override
     public void endTickMetrics() {
         super.endTickMetrics();
-        this.subscriptionTracker.tick(this.getTicks());
+        this.shouldPushTickTimeLog = this.getSubscriberTracker().hasSubscriber(DebugSubscriptionTypes.DEDICATED_SERVER_TICK_TIME);
     }
 
     @Override
@@ -560,17 +768,16 @@ implements DedicatedServer {
 
     @Override
     public boolean shouldPushTickTimeLog() {
-        return this.subscriptionTracker.shouldPush(DebugSampleType.TICK_TIME);
-    }
-
-    @Override
-    public void subscribeToDebugSample(ServerPlayerEntity player, DebugSampleType type) {
-        this.subscriptionTracker.addPlayer(player, type);
+        return this.shouldPushTickTimeLog;
     }
 
     @Override
     public boolean acceptsTransfers() {
-        return this.propertiesLoader.getPropertiesHandler().acceptsTransfers;
+        return this.propertiesLoader.getPropertiesHandler().acceptsTransfers.get();
+    }
+
+    public void setAcceptTransfers(boolean acceptTransfers) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.acceptsTransfers.set(this.getRegistryManager(), acceptTransfers));
     }
 
     @Override
@@ -580,7 +787,11 @@ implements DedicatedServer {
 
     @Override
     public int getPauseWhenEmptySeconds() {
-        return this.propertiesLoader.getPropertiesHandler().pauseWhenEmptySeconds;
+        return this.propertiesLoader.getPropertiesHandler().pauseWhenEmptySeconds.get();
+    }
+
+    public void setPauseWhenEmptySeconds(int pauseWhenEmptySeconds) {
+        this.propertiesLoader.apply(handler -> (ServerPropertiesHandler)handler.pauseWhenEmptySeconds.set(this.getRegistryManager(), pauseWhenEmptySeconds));
     }
 
     private static ServerLinks loadServerLinks(ServerPropertiesLoader propertiesLoader) {
@@ -599,6 +810,11 @@ implements DedicatedServer {
             LOGGER.warn("Failed to parse bug link {}", (Object)string, (Object)exception);
             return Optional.empty();
         }
+    }
+
+    @Override
+    public Map<String, String> getCodeOfConductLanguages() {
+        return this.codeOfConductLanguages;
     }
 
     @Override

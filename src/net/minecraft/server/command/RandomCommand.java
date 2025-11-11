@@ -50,8 +50,8 @@ public class RandomCommand {
 
     private static int execute(ServerCommandSource source, NumberRange.IntRange range, @Nullable Identifier sequenceId, boolean roll) throws CommandSyntaxException {
         Random lv = sequenceId != null ? source.getWorld().getOrCreateRandom(sequenceId) : source.getWorld().getRandom();
-        int i = range.min().orElse(Integer.MIN_VALUE);
-        int j = range.max().orElse(Integer.MAX_VALUE);
+        int i = range.getMin().orElse(Integer.MIN_VALUE);
+        int j = range.getMax().orElse(Integer.MAX_VALUE);
         long l = (long)j - (long)i;
         if (l == 0L) {
             throw RANGE_TOO_SMALL_EXCEPTION.create();

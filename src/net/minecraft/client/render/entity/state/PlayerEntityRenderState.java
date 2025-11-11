@@ -12,8 +12,8 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.state.BipedEntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
 import net.minecraft.entity.passive.ParrotEntity;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -27,7 +27,6 @@ extends BipedEntityRenderState {
     public float field_53538;
     public int stuckArrowCount;
     public int stingerCount;
-    public int itemUseTimeLeft;
     public boolean spectator;
     public boolean hatVisible = true;
     public boolean jacketVisible = true;
@@ -39,7 +38,6 @@ extends BipedEntityRenderState {
     public float glidingTicks;
     public boolean applyFlyingRotation;
     public float flyingRotation;
-    public boolean handSwinging;
     @Nullable
     public Text playerName;
     @Nullable
@@ -47,7 +45,7 @@ extends BipedEntityRenderState {
     @Nullable
     public ParrotEntity.Variant rightShoulderParrotVariant;
     public int id;
-    public String name = "Steve";
+    public boolean extraEars = false;
     public final ItemRenderState spyglassState = new ItemRenderState();
 
     public float getGlidingProgress() {

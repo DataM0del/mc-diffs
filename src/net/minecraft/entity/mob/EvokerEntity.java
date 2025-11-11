@@ -161,7 +161,7 @@ extends SpellcastingIllagerEntity {
             if (!super.canStart()) {
                 return false;
             }
-            int i = SummonVexGoal.castToServerWorld(EvokerEntity.this.getWorld()).getTargets(VexEntity.class, this.closeVexPredicate, EvokerEntity.this, EvokerEntity.this.getBoundingBox().expand(16.0)).size();
+            int i = SummonVexGoal.castToServerWorld(EvokerEntity.this.getEntityWorld()).getTargets(VexEntity.class, this.closeVexPredicate, EvokerEntity.this, EvokerEntity.this.getBoundingBox().expand(16.0)).size();
             return EvokerEntity.this.random.nextInt(8) + 1 > i;
         }
 
@@ -177,14 +177,14 @@ extends SpellcastingIllagerEntity {
 
         @Override
         protected void castSpell() {
-            ServerWorld lv = (ServerWorld)EvokerEntity.this.getWorld();
+            ServerWorld lv = (ServerWorld)EvokerEntity.this.getEntityWorld();
             Team lv2 = EvokerEntity.this.getScoreboardTeam();
             for (int i = 0; i < 3; ++i) {
                 BlockPos lv3 = EvokerEntity.this.getBlockPos().add(-2 + EvokerEntity.this.random.nextInt(5), 1, -2 + EvokerEntity.this.random.nextInt(5));
-                VexEntity lv4 = EntityType.VEX.create(EvokerEntity.this.getWorld(), SpawnReason.MOB_SUMMONED);
+                VexEntity lv4 = EntityType.VEX.create(EvokerEntity.this.getEntityWorld(), SpawnReason.MOB_SUMMONED);
                 if (lv4 == null) continue;
                 lv4.refreshPositionAndAngles(lv3, 0.0f, 0.0f);
-                lv4.initialize(lv, EvokerEntity.this.getWorld().getLocalDifficulty(lv3), SpawnReason.MOB_SUMMONED, null);
+                lv4.initialize(lv, EvokerEntity.this.getEntityWorld().getLocalDifficulty(lv3), SpawnReason.MOB_SUMMONED, null);
                 lv4.setOwner(EvokerEntity.this);
                 lv4.setBounds(lv3);
                 lv4.setLifeTicks(20 * (30 + EvokerEntity.this.random.nextInt(90)));
@@ -257,17 +257,17 @@ extends SpellcastingIllagerEntity {
                 BlockState lv4;
                 VoxelShape lv5;
                 BlockPos lv2 = lv.down();
-                BlockState lv3 = EvokerEntity.this.getWorld().getBlockState(lv2);
-                if (!lv3.isSideSolidFullSquare(EvokerEntity.this.getWorld(), lv2, Direction.UP)) continue;
-                if (!EvokerEntity.this.getWorld().isAir(lv) && !(lv5 = (lv4 = EvokerEntity.this.getWorld().getBlockState(lv)).getCollisionShape(EvokerEntity.this.getWorld(), lv)).isEmpty()) {
+                BlockState lv3 = EvokerEntity.this.getEntityWorld().getBlockState(lv2);
+                if (!lv3.isSideSolidFullSquare(EvokerEntity.this.getEntityWorld(), lv2, Direction.UP)) continue;
+                if (!EvokerEntity.this.getEntityWorld().isAir(lv) && !(lv5 = (lv4 = EvokerEntity.this.getEntityWorld().getBlockState(lv)).getCollisionShape(EvokerEntity.this.getEntityWorld(), lv)).isEmpty()) {
                     j = lv5.getMax(Direction.Axis.Y);
                 }
                 bl = true;
                 break;
             } while ((lv = lv.down()).getY() >= MathHelper.floor(maxY) - 1);
             if (bl) {
-                EvokerEntity.this.getWorld().spawnEntity(new EvokerFangsEntity(EvokerEntity.this.getWorld(), x, (double)lv.getY() + j, z, yaw, warmup, EvokerEntity.this));
-                EvokerEntity.this.getWorld().emitGameEvent(GameEvent.ENTITY_PLACE, new Vec3d(x, (double)lv.getY() + j, z), GameEvent.Emitter.of(EvokerEntity.this));
+                EvokerEntity.this.getEntityWorld().spawnEntity(new EvokerFangsEntity(EvokerEntity.this.getEntityWorld(), x, (double)lv.getY() + j, z, yaw, warmup, EvokerEntity.this));
+                EvokerEntity.this.getEntityWorld().emitGameEvent(GameEvent.ENTITY_PLACE, new Vec3d(x, (double)lv.getY() + j, z), GameEvent.Emitter.of(EvokerEntity.this));
             }
         }
 
@@ -302,7 +302,7 @@ extends SpellcastingIllagerEntity {
             if (EvokerEntity.this.age < this.startTime) {
                 return false;
             }
-            ServerWorld lv = WololoGoal.castToServerWorld(EvokerEntity.this.getWorld());
+            ServerWorld lv = WololoGoal.castToServerWorld(EvokerEntity.this.getEntityWorld());
             if (!lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 return false;
             }

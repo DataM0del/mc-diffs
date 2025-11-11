@@ -14,7 +14,6 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.random.Random;
@@ -41,17 +40,11 @@ extends AscendingParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            Random lv = arg2.random;
-            double j = (double)lv.nextFloat() * -1.9 * (double)lv.nextFloat() * 0.1;
-            double k = (double)lv.nextFloat() * -0.5 * (double)lv.nextFloat() * 0.1 * 5.0;
-            double l = (double)lv.nextFloat() * -1.9 * (double)lv.nextFloat() * 0.1;
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            double j = (double)arg3.nextFloat() * -1.9 * (double)arg3.nextFloat() * 0.1;
+            double k = (double)arg3.nextFloat() * -0.5 * (double)arg3.nextFloat() * 0.1 * 5.0;
+            double l = (double)arg3.nextFloat() * -1.9 * (double)arg3.nextFloat() * 0.1;
             return new WhiteAshParticle(arg2, d, e, f, j, k, l, 1.0f, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

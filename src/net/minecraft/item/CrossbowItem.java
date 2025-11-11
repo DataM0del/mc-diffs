@@ -130,7 +130,7 @@ extends RangedWeaponItem {
         }
         projectile.setVelocity(vector3f.x(), vector3f.y(), vector3f.z(), speed, divergence);
         float l = CrossbowItem.getSoundPitch(shooter.getRandom(), index);
-        shooter.getWorld().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), SoundEvents.ITEM_CROSSBOW_SHOOT, shooter.getSoundCategory(), 1.0f, l);
+        shooter.getEntityWorld().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), SoundEvents.ITEM_CROSSBOW_SHOOT, shooter.getSoundCategory(), 1.0f, l);
     }
 
     private static Vector3f calcVelocity(LivingEntity shooter, Vec3d direction, float yaw) {
@@ -193,7 +193,7 @@ extends RangedWeaponItem {
 
     @Override
     public void usageTick(World world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             LoadingSounds lv = this.getLoadingSounds(stack);
             float f = (float)(stack.getMaxUseTime(user) - remainingUseTicks) / (float)CrossbowItem.getPullTime(stack, user);
             if (f < 0.2f) {

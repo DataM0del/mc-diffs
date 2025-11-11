@@ -44,13 +44,11 @@ import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.SaveLoader;
 import net.minecraft.server.SaveLoading;
-import net.minecraft.server.WorldGenerationProgressLogger;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.dedicated.EulaReader;
 import net.minecraft.server.dedicated.MinecraftDedicatedServer;
 import net.minecraft.server.dedicated.ServerPropertiesHandler;
 import net.minecraft.server.dedicated.ServerPropertiesLoader;
-import net.minecraft.test.TestManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.ApiServices;
 import net.minecraft.util.Util;
@@ -176,29 +174,14 @@ public class Main {
             ResourcePackManager lv8 = VanillaDataPackProvider.createManager(lv5);
             try {
                 SaveLoading.ServerConfig lv9 = Main.createServerConfig(lv.getPropertiesHandler(), dynamic2, bl, lv8);
-                lv10 = (SaveLoader)Util.waitAndApply(applyExecutor -> SaveLoading.load(lv9, context -> {
-                    DimensionOptionsRegistryHolder lv5;
-                    GeneratorOptions lv4;
-                    LevelInfo lv3;
-                    RegistryWrapper.Impl lv = context.dimensionsRegistryManager().getOrThrow(RegistryKeys.DIMENSION);
+                lv10 = (SaveLoader)Util.waitAndApply(applyExecutor -> SaveLoading.load(lv9, arg2 -> {
+                    RegistryWrapper.Impl lv = arg2.dimensionsRegistryManager().getOrThrow(RegistryKeys.DIMENSION);
                     if (dynamic2 != null) {
-                        ParsedSaveProperties lv2 = LevelStorage.parseSaveProperties(dynamic2, context.dataConfiguration(), (Registry<DimensionOptions>)lv, context.worldGenRegistryManager());
+                        ParsedSaveProperties lv2 = LevelStorage.parseSaveProperties(dynamic2, arg2.dataConfiguration(), (Registry<DimensionOptions>)lv, arg2.worldGenRegistryManager());
                         return new SaveLoading.LoadContext<SaveProperties>(lv2.properties(), lv2.dimensions().toDynamicRegistryManager());
                     }
                     LOGGER.info("No existing world data, creating new world");
-                    if (optionSet.has(optionSpec3)) {
-                        lv3 = MinecraftServer.DEMO_LEVEL_INFO;
-                        lv4 = GeneratorOptions.DEMO_OPTIONS;
-                        lv5 = WorldPresets.createDemoOptions(context.worldGenRegistryManager());
-                    } else {
-                        ServerPropertiesHandler lv6 = lv.getPropertiesHandler();
-                        lv3 = new LevelInfo(lv6.levelName, lv6.gameMode, lv6.hardcore, lv6.difficulty, false, new GameRules(context.dataConfiguration().enabledFeatures()), context.dataConfiguration());
-                        lv4 = optionSet.has(optionSpec4) ? lv6.generatorOptions.withBonusChest(true) : lv6.generatorOptions;
-                        lv5 = lv6.createDimensionsRegistryHolder(context.worldGenRegistryManager());
-                    }
-                    DimensionOptionsRegistryHolder.DimensionsConfig lv7 = lv5.toConfig((Registry<DimensionOptions>)lv);
-                    Lifecycle lifecycle = lv7.getLifecycle().add(context.worldGenRegistryManager().getLifecycle());
-                    return new SaveLoading.LoadContext<LevelProperties>(new LevelProperties(lv3, lv4, lv7.specialWorldProperty(), lifecycle), lv7.toDynamicRegistryManager());
+                    return Main.createWorld(lv, arg2, (Registry<DimensionOptions>)lv, optionSet.has(optionSpec3), optionSet.has(optionSpec4));
                 }, SaveLoader::new, Util.getMainWorkerExecutor(), applyExecutor)).get();
             } catch (Exception exception3) {
                 LOGGER.warn("Failed to load datapacks, can't proceed with server load. You can either fix your datapacks or reset to vanilla with --safeMode", exception3);
@@ -213,7 +196,7 @@ public class Main {
             lv5.backupLevelDataFile(lv11, lv12);
             final MinecraftDedicatedServer lv13 = MinecraftServer.startServer(thread -> {
                 boolean bl;
-                MinecraftDedicatedServer lv = new MinecraftDedicatedServer((Thread)thread, lv5, lv8, lv10, lv, Schemas.getFixer(), lv3, WorldGenerationProgressLogger::create);
+                MinecraftDedicatedServer lv = new MinecraftDedicatedServer((Thread)thread, lv5, lv8, lv10, lv, Schemas.getFixer(), lv3);
                 lv.setServerPort((Integer)optionSet.valueOf(optionSpec12));
                 lv.setDemo(optionSet.has(optionSpec3));
                 lv.setServerId((String)optionSet.valueOf(optionSpec13));
@@ -221,7 +204,6 @@ public class Main {
                 if (bl && !GraphicsEnvironment.isHeadless()) {
                     lv.createGui();
                 }
-                TestManager.INSTANCE.startTicking();
                 return lv;
             });
             Thread thread2 = new Thread("Server Shutdown Thread"){
@@ -236,6 +218,25 @@ public class Main {
         } catch (Exception exception4) {
             LOGGER.error(LogUtils.FATAL_MARKER, "Failed to start the minecraft server", exception4);
         }
+    }
+
+    private static SaveLoading.LoadContext<SaveProperties> createWorld(ServerPropertiesLoader arg, SaveLoading.LoadContextSupplierContext arg2, Registry<DimensionOptions> arg3, boolean bl, boolean bl2) {
+        DimensionOptionsRegistryHolder lv3;
+        GeneratorOptions lv2;
+        LevelInfo lv;
+        if (bl) {
+            lv = MinecraftServer.DEMO_LEVEL_INFO;
+            lv2 = GeneratorOptions.DEMO_OPTIONS;
+            lv3 = WorldPresets.createDemoOptions(arg2.worldGenRegistryManager());
+        } else {
+            ServerPropertiesHandler lv4 = arg.getPropertiesHandler();
+            lv = new LevelInfo(lv4.levelName, lv4.gameMode.get(), lv4.hardcore, lv4.difficulty.get(), false, new GameRules(arg2.dataConfiguration().enabledFeatures()), arg2.dataConfiguration());
+            lv2 = bl2 ? lv4.generatorOptions.withBonusChest(true) : lv4.generatorOptions;
+            lv3 = lv4.createDimensionsRegistryHolder(arg2.worldGenRegistryManager());
+        }
+        DimensionOptionsRegistryHolder.DimensionsConfig lv5 = lv3.toConfig(arg3);
+        Lifecycle lifecycle = lv5.getLifecycle().add(arg2.worldGenRegistryManager().getLifecycle());
+        return new SaveLoading.LoadContext<SaveProperties>(new LevelProperties(lv, lv2, lv5.specialWorldProperty(), lifecycle), lv5.toDynamicRegistryManager());
     }
 
     private static void writePidFile(Path path) {

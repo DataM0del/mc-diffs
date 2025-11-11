@@ -153,7 +153,7 @@ extends HostileEntity {
 
         @Override
         public boolean canStart() {
-            boolean bl = ((Entity)this.entity).getWorld().getTime() < this.nextPatrolSearchTime;
+            boolean bl = ((Entity)this.entity).getEntityWorld().getTime() < this.nextPatrolSearchTime;
             return ((PatrolEntity)this.entity).isRaidCenterSet() && ((MobEntity)this.entity).getTarget() == null && !((Entity)this.entity).hasControllingPassenger() && ((PatrolEntity)this.entity).hasPatrolTarget() && !bl;
         }
 
@@ -173,17 +173,17 @@ extends HostileEntity {
                 List<PatrolEntity> list = this.findPatrolTargets();
                 if (((PatrolEntity)this.entity).isRaidCenterSet() && list.isEmpty()) {
                     ((PatrolEntity)this.entity).setPatrolling(false);
-                } else if (!bl || !((PatrolEntity)this.entity).getPatrolTarget().isWithinDistance(((Entity)this.entity).getPos(), 10.0)) {
+                } else if (!bl || !((PatrolEntity)this.entity).getPatrolTarget().isWithinDistance(((Entity)this.entity).getEntityPos(), 10.0)) {
                     Vec3d lv2 = Vec3d.ofBottomCenter(((PatrolEntity)this.entity).getPatrolTarget());
-                    Vec3d lv3 = ((Entity)this.entity).getPos();
+                    Vec3d lv3 = ((Entity)this.entity).getEntityPos();
                     Vec3d lv4 = lv3.subtract(lv2);
                     lv2 = lv4.rotateY(90.0f).multiply(0.4).add(lv2);
                     Vec3d lv5 = lv2.subtract(lv3).normalize().multiply(10.0).add(lv3);
                     BlockPos lv6 = BlockPos.ofFloored(lv5);
-                    lv6 = ((Entity)this.entity).getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, lv6);
+                    lv6 = ((Entity)this.entity).getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, lv6);
                     if (!lv.startMovingTo(lv6.getX(), lv6.getY(), lv6.getZ(), bl ? this.followSpeed : this.leaderSpeed)) {
                         this.wander();
-                        this.nextPatrolSearchTime = ((Entity)this.entity).getWorld().getTime() + 200L;
+                        this.nextPatrolSearchTime = ((Entity)this.entity).getEntityWorld().getTime() + 200L;
                     } else if (bl) {
                         for (PatrolEntity lv7 : list) {
                             lv7.setPatrolTarget(lv6);
@@ -196,12 +196,12 @@ extends HostileEntity {
         }
 
         private List<PatrolEntity> findPatrolTargets() {
-            return ((Entity)this.entity).getWorld().getEntitiesByClass(PatrolEntity.class, ((Entity)this.entity).getBoundingBox().expand(16.0), arg -> arg.hasNoRaid() && !arg.isPartOf((Entity)this.entity));
+            return ((Entity)this.entity).getEntityWorld().getEntitiesByClass(PatrolEntity.class, ((Entity)this.entity).getBoundingBox().expand(16.0), arg -> arg.hasNoRaid() && !arg.isPartOf((Entity)this.entity));
         }
 
         private boolean wander() {
             Random lv = ((Entity)this.entity).getRandom();
-            BlockPos lv2 = ((Entity)this.entity).getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, ((Entity)this.entity).getBlockPos().add(-8 + lv.nextInt(16), 0, -8 + lv.nextInt(16)));
+            BlockPos lv2 = ((Entity)this.entity).getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, ((Entity)this.entity).getBlockPos().add(-8 + lv.nextInt(16), 0, -8 + lv.nextInt(16)));
             return ((MobEntity)this.entity).getNavigation().startMovingTo(lv2.getX(), lv2.getY(), lv2.getZ(), this.leaderSpeed);
         }
     }

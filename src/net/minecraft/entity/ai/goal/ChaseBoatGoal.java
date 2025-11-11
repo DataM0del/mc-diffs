@@ -31,7 +31,7 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        List<AbstractBoatEntity> list = this.mob.getWorld().getNonSpectatingEntities(AbstractBoatEntity.class, this.mob.getBoundingBox().expand(5.0));
+        List<AbstractBoatEntity> list = this.mob.getEntityWorld().getNonSpectatingEntities(AbstractBoatEntity.class, this.mob.getBoundingBox().expand(5.0));
         boolean bl = false;
         for (AbstractBoatEntity lv : list) {
             LivingEntity lv2 = lv.getControllingPassenger();
@@ -56,7 +56,7 @@ extends Goal {
 
     @Override
     public void start() {
-        List<AbstractBoatEntity> list = this.mob.getWorld().getNonSpectatingEntities(AbstractBoatEntity.class, this.mob.getBoundingBox().expand(5.0));
+        List<AbstractBoatEntity> list = this.mob.getEntityWorld().getNonSpectatingEntities(AbstractBoatEntity.class, this.mob.getBoundingBox().expand(5.0));
         for (AbstractBoatEntity lv : list) {
             PlayerEntity lv2;
             LivingEntity livingEntity = lv.getControllingPassenger();

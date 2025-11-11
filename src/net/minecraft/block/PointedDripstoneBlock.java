@@ -134,7 +134,7 @@ Waterloggable {
     @Override
     protected void onProjectileHit(World world, BlockState state, BlockHitResult hit, ProjectileEntity projectile) {
         ServerWorld lv2;
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         BlockPos lv = hit.getBlockPos();

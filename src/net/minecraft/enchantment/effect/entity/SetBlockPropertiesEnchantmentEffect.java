@@ -32,8 +32,8 @@ public record SetBlockPropertiesEnchantmentEffect(BlockStateComponent properties
     public void apply(ServerWorld world, int level, EnchantmentEffectContext context, Entity user, Vec3d pos) {
         BlockState lv3;
         BlockPos lv = BlockPos.ofFloored(pos).add(this.offset);
-        BlockState lv2 = user.getWorld().getBlockState(lv);
-        if (lv2 != (lv3 = this.properties.applyToState(lv2)) && user.getWorld().setBlockState(lv, lv3, Block.NOTIFY_ALL)) {
+        BlockState lv2 = user.getEntityWorld().getBlockState(lv);
+        if (lv2 != (lv3 = this.properties.applyToState(lv2)) && user.getEntityWorld().setBlockState(lv, lv3, Block.NOTIFY_ALL)) {
             this.triggerGameEvent.ifPresent(gameEvent -> world.emitGameEvent(user, (RegistryEntry<GameEvent>)gameEvent, lv));
         }
     }

@@ -11,7 +11,7 @@ import com.google.common.collect.ImmutableMap;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.IronGolemEntityModel;
@@ -30,7 +30,7 @@ extends FeatureRenderer<IronGolemEntityRenderState, IronGolemEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, IronGolemEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, IronGolemEntityRenderState arg3, float f, float g) {
         if (arg3.invisible) {
             return;
         }
@@ -39,7 +39,7 @@ extends FeatureRenderer<IronGolemEntityRenderState, IronGolemEntityModel> {
             return;
         }
         Identifier lv2 = CRACK_TEXTURES.get((Object)lv);
-        IronGolemCrackFeatureRenderer.renderModel(this.getContextModel(), lv2, arg, arg2, i, arg3, -1);
+        IronGolemCrackFeatureRenderer.renderModel(this.getContextModel(), lv2, arg, arg2, i, arg3, -1, 1);
     }
 }
 

@@ -12,18 +12,19 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
 import net.minecraft.text.Text;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class SleepingChatScreen
 extends ChatScreen {
     private ButtonWidget stopSleepingButton;
 
-    public SleepingChatScreen() {
-        super("");
+    public SleepingChatScreen(String string, boolean bl) {
+        super(string, bl);
     }
 
     @Override
@@ -48,28 +49,28 @@ extends ChatScreen {
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharInput input) {
         if (!this.client.getChatRestriction().allowsChat(this.client.isInSingleplayer())) {
             return true;
         }
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(input);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.isEscape()) {
             this.stopSleeping();
         }
         if (!this.client.getChatRestriction().allowsChat(this.client.isInSingleplayer())) {
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (input.isEnter()) {
             this.sendMessage(this.chatField.getText(), true);
             this.chatField.setText("");
             this.client.inGameHud.getChatHud().resetScroll();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     private void stopSleeping() {
@@ -78,10 +79,13 @@ extends ChatScreen {
     }
 
     public void closeChatIfEmpty() {
-        if (this.chatField.getText().isEmpty()) {
+        String string = this.chatField.getText();
+        if (this.draft || string.isEmpty()) {
+            this.closeReason = ChatScreen.CloseReason.INTERRUPTED;
             this.client.setScreen(null);
         } else {
-            this.client.setScreen(new ChatScreen(this.chatField.getText()));
+            this.closeReason = ChatScreen.CloseReason.DONE;
+            this.client.setScreen(new ChatScreen(string, false));
         }
     }
 }

@@ -132,8 +132,9 @@ extends Block {
 
     @Override
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+        handler.addEvent(CollisionEvent.CLEAR_FREEZE);
         handler.addEvent(CollisionEvent.FIRE_IGNITE);
-        handler.addPostCallback(CollisionEvent.FIRE_IGNITE, arg -> arg.serverDamage(arg.getWorld().getDamageSources().inFire(), this.damage));
+        handler.addPostCallback(CollisionEvent.FIRE_IGNITE, arg -> arg.serverDamage(arg.getEntityWorld().getDamageSources().inFire(), this.damage));
     }
 
     public static void igniteEntity(Entity entity) {
@@ -141,7 +142,7 @@ extends Block {
             if (entity.getFireTicks() < 0) {
                 entity.setFireTicks(entity.getFireTicks() + 1);
             } else if (entity instanceof ServerPlayerEntity) {
-                int i = entity.getWorld().getRandom().nextBetweenExclusive(1, 3);
+                int i = entity.getEntityWorld().getRandom().nextBetweenExclusive(1, 3);
                 entity.setFireTicks(entity.getFireTicks() + i);
             }
             if (entity.getFireTicks() >= 0) {

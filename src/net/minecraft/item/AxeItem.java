@@ -10,8 +10,10 @@ import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ChestBlock;
 import net.minecraft.block.Oxidizable;
 import net.minecraft.block.PillarBlock;
+import net.minecraft.block.enums.ChestType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -23,12 +25,12 @@ import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.ToolMaterial;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldEvents;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -59,7 +61,7 @@ extends Item {
         lv.setBlockState(lv2, optional.get(), Block.NOTIFY_ALL_AND_REDRAW);
         lv.emitGameEvent(GameEvent.BLOCK_CHANGE, lv2, GameEvent.Emitter.of(lv3, optional.get()));
         if (lv3 != null) {
-            lv4.damage(1, (LivingEntity)lv3, LivingEntity.getSlotForHand(context.getHand()));
+            lv4.damage(1, (LivingEntity)lv3, context.getHand().getEquipmentSlot());
         }
         return ActionResult.SUCCESS;
     }
@@ -77,17 +79,25 @@ extends Item {
         }
         Optional<BlockState> optional2 = Oxidizable.getDecreasedOxidationState(state);
         if (optional2.isPresent()) {
-            world.playSound((Entity)player, pos, SoundEvents.ITEM_AXE_SCRAPE, SoundCategory.BLOCKS, 1.0f, 1.0f);
-            world.syncWorldEvent(player, WorldEvents.BLOCK_SCRAPED, pos, 0);
+            AxeItem.strip(world, pos, player, state, SoundEvents.ITEM_AXE_SCRAPE, 3005);
             return optional2;
         }
         Optional<BlockState> optional3 = Optional.ofNullable((Block)HoneycombItem.WAXED_TO_UNWAXED_BLOCKS.get().get(state.getBlock())).map(block -> block.getStateWithProperties(state));
         if (optional3.isPresent()) {
-            world.playSound((Entity)player, pos, SoundEvents.ITEM_AXE_WAX_OFF, SoundCategory.BLOCKS, 1.0f, 1.0f);
-            world.syncWorldEvent(player, WorldEvents.WAX_REMOVED, pos, 0);
+            AxeItem.strip(world, pos, player, state, SoundEvents.ITEM_AXE_WAX_OFF, 3004);
             return optional3;
         }
         return Optional.empty();
+    }
+
+    private static void strip(World world, BlockPos pos, @Nullable PlayerEntity player, BlockState state, SoundEvent sound, int worldEvent) {
+        world.playSound((Entity)player, pos, sound, SoundCategory.BLOCKS, 1.0f, 1.0f);
+        world.syncWorldEvent(player, worldEvent, pos, 0);
+        if (state.getBlock() instanceof ChestBlock && state.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE) {
+            BlockPos lv = ChestBlock.getPosInFrontOf(pos, state);
+            world.emitGameEvent(GameEvent.BLOCK_CHANGE, lv, GameEvent.Emitter.of(player, world.getBlockState(lv)));
+            world.syncWorldEvent(player, worldEvent, lv, 0);
+        }
     }
 
     private Optional<BlockState> getStrippedState(BlockState state) {

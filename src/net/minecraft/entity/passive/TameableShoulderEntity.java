@@ -27,7 +27,7 @@ extends TameableEntity {
             NbtWriteView lv2 = NbtWriteView.create(lv, this.getRegistryManager());
             this.writeData(lv2);
             lv2.putString("id", this.getSavedEntityId());
-            if (player.addShoulderEntity(lv2.getNbt())) {
+            if (player.mountOntoShoulder(lv2.getNbt())) {
                 this.discard();
                 boolean bl = true;
                 return bl;

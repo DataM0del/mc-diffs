@@ -180,7 +180,7 @@ implements Fertilizable {
 
     @Override
     public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         Random lv = world.getRandom();

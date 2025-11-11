@@ -44,14 +44,14 @@ extends Goal {
         this((MobEntity)entity, speed, temptItemPredicate, canBeScared, range);
     }
 
-    TemptGoal(MobEntity entity, double speed, Predicate<ItemStack> temptItemPredicate, boolean canBeScared, double range) {
-        this.mob = entity;
+    TemptGoal(MobEntity mob, double speed, Predicate<ItemStack> temptItemPredicate, boolean canBeScared, double range) {
+        this.mob = mob;
         this.speed = speed;
         this.temptItemPredicate = temptItemPredicate;
         this.canBeScared = canBeScared;
         this.range = range;
         this.setControls(EnumSet.of(Goal.Control.MOVE, Goal.Control.LOOK));
-        this.predicate = TEMPTING_ENTITY_PREDICATE.copy().setPredicate((entityx, world) -> this.isTemptedBy(entityx));
+        this.predicate = TEMPTING_ENTITY_PREDICATE.copy().setPredicate((target, world) -> this.isTemptedBy(target));
     }
 
     @Override
@@ -144,7 +144,7 @@ extends Goal {
 
         @Override
         protected void startMovingTo(PlayerEntity player) {
-            Vec3d lv = player.getEyePos().subtract(this.mob.getPos()).multiply(this.mob.getRandom().nextDouble()).add(this.mob.getPos());
+            Vec3d lv = player.getEyePos().subtract(this.mob.getEntityPos()).multiply(this.mob.getRandom().nextDouble()).add(this.mob.getEntityPos());
             this.mob.getMoveControl().moveTo(lv.x, lv.y, lv.z, this.speed);
         }
     }

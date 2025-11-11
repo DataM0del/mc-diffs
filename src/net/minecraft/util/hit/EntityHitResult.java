@@ -12,7 +12,7 @@ extends HitResult {
     private final Entity entity;
 
     public EntityHitResult(Entity entity) {
-        this(entity, entity.getPos());
+        this(entity, entity.getEntityPos());
     }
 
     public EntityHitResult(Entity entity, Vec3d pos) {

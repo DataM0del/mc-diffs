@@ -26,6 +26,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 @Environment(value=EnvType.CLIENT)
 public final class ModelPart {
@@ -76,18 +77,6 @@ public final class ModelPart {
         this.xScale = transform.xScale();
         this.yScale = transform.yScale();
         this.zScale = transform.zScale();
-    }
-
-    public void copyTransform(ModelPart part) {
-        this.xScale = part.xScale;
-        this.yScale = part.yScale;
-        this.zScale = part.zScale;
-        this.pitch = part.pitch;
-        this.yaw = part.yaw;
-        this.roll = part.roll;
-        this.originX = part.originX;
-        this.originY = part.originY;
-        this.originZ = part.originZ;
     }
 
     public boolean hasChild(String child) {
@@ -147,9 +136,9 @@ public final class ModelPart {
         this.forEachCuboid(matrices, (matrix, path, index, cuboid) -> {
             for (Quad lv : cuboid.sides) {
                 for (Vertex lv2 : lv.vertices()) {
-                    float f = lv2.pos().x() / 16.0f;
-                    float g = lv2.pos().y() / 16.0f;
-                    float h = lv2.pos().z() / 16.0f;
+                    float f = lv2.worldX();
+                    float g = lv2.worldY();
+                    float h = lv2.worldZ();
                     Vector3f vector3f = matrix.getPositionMatrix().transformPosition(f, g, h, new Vector3f());
                     vertices.add(vector3f);
                 }
@@ -326,9 +315,9 @@ public final class ModelPart {
                 float g = vector3f2.y();
                 float h = vector3f2.z();
                 for (Vertex lv2 : lv.vertices) {
-                    float l = lv2.pos.x() / 16.0f;
-                    float m = lv2.pos.y() / 16.0f;
-                    float n = lv2.pos.z() / 16.0f;
+                    float l = lv2.worldX();
+                    float m = lv2.worldY();
+                    float n = lv2.worldZ();
                     Vector3f vector3f3 = matrix4f.transformPosition(l, m, n, vector3f);
                     vertexConsumer.vertex(vector3f3.x(), vector3f3.y(), vector3f3.z(), color, lv2.u, lv2.v, overlay, light, f, g, h);
                 }
@@ -337,9 +326,9 @@ public final class ModelPart {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record Quad(Vertex[] vertices, Vector3f direction) {
+    public record Quad(Vertex[] vertices, Vector3fc direction) {
         public Quad(Vertex[] vertices, float u1, float v1, float u2, float v2, float squishU, float squishV, boolean flip, Direction direction) {
-            this(vertices, direction.getUnitVector());
+            this(vertices, (flip ? Quad.getMirrorDirection(direction) : direction).getFloatVector());
             float l = 0.0f / squishU;
             float m = 0.0f / squishV;
             vertices[0] = vertices[0].remap(u2 / squishU - l, v1 / squishV + m);
@@ -354,20 +343,31 @@ public final class ModelPart {
                     vertices[n - 1 - o] = lv;
                 }
             }
-            if (flip) {
-                this.direction.mul(-1.0f, 1.0f, 1.0f);
-            }
+        }
+
+        private static Direction getMirrorDirection(Direction direction) {
+            return direction.getAxis() == Direction.Axis.X ? direction.getOpposite() : direction;
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record Vertex(Vector3f pos, float u, float v) {
-        public Vertex(float x, float y, float z, float u, float v) {
-            this(new Vector3f(x, y, z), u, v);
-        }
+    public record Vertex(float x, float y, float z, float u, float v) {
+        public static final float SCALE_FACTOR = 16.0f;
 
         public Vertex remap(float u, float v) {
-            return new Vertex(this.pos, u, v);
+            return new Vertex(this.x, this.y, this.z, u, v);
+        }
+
+        public float worldX() {
+            return this.x / 16.0f;
+        }
+
+        public float worldY() {
+            return this.y / 16.0f;
+        }
+
+        public float worldZ() {
+            return this.z / 16.0f;
         }
     }
 }

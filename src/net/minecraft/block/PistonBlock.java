@@ -83,14 +83,14 @@ extends FacingBlock {
 
     @Override
     public void onPlaced(World world, BlockPos pos, BlockState state, LivingEntity placer, ItemStack itemStack) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             this.tryMove(world, pos, state);
         }
     }
 
     @Override
     protected void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, @Nullable WireOrientation wireOrientation, boolean notify) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             this.tryMove(world, pos, state);
         }
     }
@@ -100,7 +100,7 @@ extends FacingBlock {
         if (oldState.isOf(state.getBlock())) {
             return;
         }
-        if (!world.isClient && world.getBlockEntity(pos) == null) {
+        if (!world.isClient() && world.getBlockEntity(pos) == null) {
             this.tryMove(world, pos, state);
         }
     }
@@ -154,7 +154,7 @@ extends FacingBlock {
     protected boolean onSyncedBlockEvent(BlockState state, World world, BlockPos pos, int type, int data) {
         Direction lv = (Direction)state.get(FACING);
         BlockState lv2 = (BlockState)state.with(EXTENDED, true);
-        if (!world.isClient) {
+        if (!world.isClient()) {
             boolean bl = this.shouldExtend(world, pos, lv);
             if (bl && (type == 1 || type == 2)) {
                 world.setBlockState(pos, lv2, Block.NOTIFY_LISTENERS);
@@ -307,7 +307,7 @@ extends FacingBlock {
         }
         BlockState lv12 = Blocks.AIR.getDefaultState();
         for (BlockPos blockPos : map.keySet()) {
-            world.setBlockState(blockPos, lv12, Block.NOTIFY_LISTENERS | Block.FORCE_STATE | Block.MOVED);
+            world.setBlockState(blockPos, lv12, Block.MOVED | Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
         }
         for (Map.Entry entry : map.entrySet()) {
             BlockPos lv14 = (BlockPos)entry.getKey();

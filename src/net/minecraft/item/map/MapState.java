@@ -151,18 +151,18 @@ extends PersistentState {
         }
         Predicate<ItemStack> predicate = MapState.getEqualPredicate(stack);
         if (!player.getInventory().contains(predicate)) {
-            this.removeDecoration(player.getName().getString());
+            this.removeDecoration(player.getStringifiedName());
         }
         for (int i = 0; i < this.updateTrackers.size(); ++i) {
             PlayerUpdateTracker lv2 = this.updateTrackers.get(i);
             PlayerEntity lv3 = lv2.player;
-            String string = lv3.getName().getString();
+            String string = lv3.getStringifiedName();
             if (lv3.isRemoved() || !lv3.getInventory().contains(predicate) && !stack.isInFrame()) {
                 this.updateTrackersByPlayer.remove(lv3);
                 this.updateTrackers.remove(lv2);
                 this.removeDecoration(string);
-            } else if (!stack.isInFrame() && lv3.getWorld().getRegistryKey() == this.dimension && this.showDecorations) {
-                this.addDecoration(MapDecorationTypes.PLAYER, lv3.getWorld(), string, lv3.getX(), lv3.getZ(), lv3.getYaw(), null);
+            } else if (!stack.isInFrame() && lv3.getEntityWorld().getRegistryKey() == this.dimension && this.showDecorations) {
+                this.addDecoration(MapDecorationTypes.PLAYER, lv3.getEntityWorld(), string, lv3.getX(), lv3.getZ(), lv3.getYaw(), null);
             }
             if (lv3.equals(player) || !MapState.hasMapInvisibilityEquipment(lv3)) continue;
             this.removeDecoration(string);
@@ -175,7 +175,7 @@ extends PersistentState {
                 this.removeDecoration(MapState.getFrameDecorationKey(lv6.entityId()));
             }
             MapFrameMarker lv7 = new MapFrameMarker(lv5, lv4.getHorizontalFacing().getHorizontalQuarterTurns() * 90, lv4.getId());
-            this.addDecoration(MapDecorationTypes.FRAME, player.getWorld(), MapState.getFrameDecorationKey(lv4.getId()), lv5.getX(), lv5.getZ(), lv4.getHorizontalFacing().getHorizontalQuarterTurns() * 90, null);
+            this.addDecoration(MapDecorationTypes.FRAME, player.getEntityWorld(), MapState.getFrameDecorationKey(lv4.getId()), lv5.getX(), lv5.getZ(), lv4.getHorizontalFacing().getHorizontalQuarterTurns() * 90, null);
             MapFrameMarker lv8 = this.frames.put(lv7.getKey(), lv7);
             if (!lv7.equals(lv8)) {
                 this.markDirty();
@@ -185,7 +185,7 @@ extends PersistentState {
         if (!this.decorations.keySet().containsAll(lv9.decorations().keySet())) {
             lv9.decorations().forEach((id, decoration) -> {
                 if (!this.decorations.containsKey(id)) {
-                    this.addDecoration(decoration.type(), player.getWorld(), (String)id, decoration.x(), decoration.z(), decoration.rotation(), null);
+                    this.addDecoration(decoration.type(), player.getEntityWorld(), (String)id, decoration.x(), decoration.z(), decoration.rotation(), null);
                 }
             });
         }

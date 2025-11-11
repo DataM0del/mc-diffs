@@ -15,7 +15,6 @@ import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 
@@ -36,7 +35,6 @@ public class DebugPathCommand {
         MobEntity lv2 = (MobEntity)lv;
         MobNavigation lv3 = new MobNavigation(lv2, source.getWorld());
         Path lv4 = ((EntityNavigation)lv3).findPathTo(pos, 0);
-        DebugInfoSender.sendPathfindingData(source.getWorld(), lv2, lv4, lv3.getNodeReachProximity());
         if (lv4 == null) {
             throw PATH_NOT_FOUND_EXCEPTION.create();
         }

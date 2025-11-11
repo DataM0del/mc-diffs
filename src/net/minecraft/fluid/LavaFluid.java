@@ -111,6 +111,7 @@ extends FlowableFluid {
 
     @Override
     protected void onEntityCollision(World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+        handler.addEvent(CollisionEvent.CLEAR_FREEZE);
         handler.addEvent(CollisionEvent.LAVA_IGNITE);
         handler.addPostCallback(CollisionEvent.LAVA_IGNITE, Entity::setOnFireFromLava);
     }

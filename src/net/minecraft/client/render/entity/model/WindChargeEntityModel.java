@@ -46,10 +46,10 @@ extends EntityModel<EntityRenderState> {
     }
 
     @Override
-    public void setAngles(EntityRenderState state) {
-        super.setAngles(state);
-        this.windCharge.yaw = -state.age * 16.0f * ((float)Math.PI / 180);
-        this.wind.yaw = state.age * 16.0f * ((float)Math.PI / 180);
+    public void setAngles(EntityRenderState arg) {
+        super.setAngles(arg);
+        this.windCharge.yaw = -arg.age * 16.0f * ((float)Math.PI / 180);
+        this.wind.yaw = arg.age * 16.0f * ((float)Math.PI / 180);
     }
 }
 

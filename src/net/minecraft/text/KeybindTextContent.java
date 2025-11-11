@@ -19,7 +19,6 @@ import org.jetbrains.annotations.Nullable;
 public class KeybindTextContent
 implements TextContent {
     public static final MapCodec<KeybindTextContent> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("keybind")).forGetter(content -> content.key)).apply((Applicative<KeybindTextContent, ?>)instance, KeybindTextContent::new));
-    public static final TextContent.Type<KeybindTextContent> TYPE = new TextContent.Type<KeybindTextContent>(CODEC, "keybind");
     private final String key;
     @Nullable
     private Supplier<Text> translated;
@@ -71,9 +70,8 @@ implements TextContent {
         return this.key;
     }
 
-    @Override
-    public TextContent.Type<?> getType() {
-        return TYPE;
+    public MapCodec<KeybindTextContent> getCodec() {
+        return CODEC;
     }
 }
 

@@ -8,6 +8,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
+import net.minecraft.SharedConstants;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtSizeTracker;
@@ -73,6 +74,9 @@ implements AutoCloseable {
     }
 
     protected void write(ChunkPos pos, @Nullable NbtCompound nbt) throws IOException {
+        if (SharedConstants.DONT_SAVE_WORLD) {
+            return;
+        }
         RegionFile lv = this.getRegionFile(pos);
         if (nbt == null) {
             lv.delete(pos);

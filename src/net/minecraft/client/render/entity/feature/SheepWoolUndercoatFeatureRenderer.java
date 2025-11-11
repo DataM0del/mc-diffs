@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModel;
@@ -36,12 +36,12 @@ extends FeatureRenderer<SheepEntityRenderState, SheepEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, SheepEntityRenderState arg3, float f, float g) {
-        if (arg3.invisible || !arg3.isJeb() && arg3.color == DyeColor.WHITE) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, SheepEntityRenderState arg3, float f, float g) {
+        if (arg3.invisible || !arg3.rainbow && arg3.color == DyeColor.WHITE) {
             return;
         }
         EntityModel<SheepEntityRenderState> lv = arg3.baby ? this.babyModel : this.model;
-        SheepWoolUndercoatFeatureRenderer.render(lv, TEXTURE, arg, arg2, i, arg3, arg3.getRgbColor());
+        SheepWoolUndercoatFeatureRenderer.render(lv, TEXTURE, arg, arg2, i, arg3, arg3.getRgbColor(), 1);
     }
 }
 

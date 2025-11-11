@@ -23,7 +23,7 @@ import org.joml.Vector4f;
 
 @Environment(value=EnvType.CLIENT)
 public interface UniformValue {
-    public static final Codec<UniformValue> CODEC = Type.CODEC.dispatch(UniformValue::getType, arg -> arg.mapCodec);
+    public static final Codec<UniformValue> CODEC = Type.CODEC.dispatch(UniformValue::getType, val -> val.mapCodec);
 
     public void write(Std140Builder var1);
 

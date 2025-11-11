@@ -29,46 +29,45 @@ public class VertexRendering {
         });
     }
 
-    public static void drawBox(MatrixStack matrices, VertexConsumer vertexConsumers, Box box, float red, float green, float blue, float alpha) {
-        VertexRendering.drawBox(matrices, vertexConsumers, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, red, green, blue, alpha, red, green, blue);
+    public static void drawBox(MatrixStack.Entry arg, VertexConsumer vertexConsumers, Box box, float red, float green, float blue, float alpha) {
+        VertexRendering.drawBox(arg, vertexConsumers, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, red, green, blue, alpha, red, green, blue);
     }
 
-    public static void drawBox(MatrixStack matrices, VertexConsumer vertexConsumers, double x1, double y1, double z1, double x2, double y2, double z2, float red, float green, float blue, float alpha) {
-        VertexRendering.drawBox(matrices, vertexConsumers, x1, y1, z1, x2, y2, z2, red, green, blue, alpha, red, green, blue);
+    public static void drawBox(MatrixStack.Entry arg, VertexConsumer vertexConsumers, double x1, double y1, double z1, double x2, double y2, double z2, float red, float green, float blue, float alpha) {
+        VertexRendering.drawBox(arg, vertexConsumers, x1, y1, z1, x2, y2, z2, red, green, blue, alpha, red, green, blue);
     }
 
-    public static void drawBox(MatrixStack matrices, VertexConsumer vertexConsumers, double x1, double y1, double z1, double x2, double y2, double z2, float red, float green, float blue, float alpha, float xAxisRed, float yAxisGreen, float zAxisBlue) {
-        MatrixStack.Entry lv = matrices.peek();
+    public static void drawBox(MatrixStack.Entry arg, VertexConsumer vertexConsumers, double x1, double y1, double z1, double x2, double y2, double z2, float red, float green, float blue, float alpha, float xAxisRed, float yAxisGreen, float zAxisBlue) {
         float q = (float)x1;
         float r = (float)y1;
         float s = (float)z1;
         float t = (float)x2;
         float u = (float)y2;
         float v = (float)z2;
-        vertexConsumers.vertex(lv, q, r, s).color(red, yAxisGreen, zAxisBlue, alpha).normal(lv, 1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, r, s).color(red, yAxisGreen, zAxisBlue, alpha).normal(lv, 1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, r, s).color(xAxisRed, green, zAxisBlue, alpha).normal(lv, 0.0f, 1.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, u, s).color(xAxisRed, green, zAxisBlue, alpha).normal(lv, 0.0f, 1.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, r, s).color(xAxisRed, yAxisGreen, blue, alpha).normal(lv, 0.0f, 0.0f, 1.0f);
-        vertexConsumers.vertex(lv, q, r, v).color(xAxisRed, yAxisGreen, blue, alpha).normal(lv, 0.0f, 0.0f, 1.0f);
-        vertexConsumers.vertex(lv, t, r, s).color(red, green, blue, alpha).normal(lv, 0.0f, 1.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, u, s).color(red, green, blue, alpha).normal(lv, 0.0f, 1.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, u, s).color(red, green, blue, alpha).normal(lv, -1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, u, s).color(red, green, blue, alpha).normal(lv, -1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, u, s).color(red, green, blue, alpha).normal(lv, 0.0f, 0.0f, 1.0f);
-        vertexConsumers.vertex(lv, q, u, v).color(red, green, blue, alpha).normal(lv, 0.0f, 0.0f, 1.0f);
-        vertexConsumers.vertex(lv, q, u, v).color(red, green, blue, alpha).normal(lv, 0.0f, -1.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, r, v).color(red, green, blue, alpha).normal(lv, 0.0f, -1.0f, 0.0f);
-        vertexConsumers.vertex(lv, q, r, v).color(red, green, blue, alpha).normal(lv, 1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, r, v).color(red, green, blue, alpha).normal(lv, 1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, r, v).color(red, green, blue, alpha).normal(lv, 0.0f, 0.0f, -1.0f);
-        vertexConsumers.vertex(lv, t, r, s).color(red, green, blue, alpha).normal(lv, 0.0f, 0.0f, -1.0f);
-        vertexConsumers.vertex(lv, q, u, v).color(red, green, blue, alpha).normal(lv, 1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, u, v).color(red, green, blue, alpha).normal(lv, 1.0f, 0.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, r, v).color(red, green, blue, alpha).normal(lv, 0.0f, 1.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, u, v).color(red, green, blue, alpha).normal(lv, 0.0f, 1.0f, 0.0f);
-        vertexConsumers.vertex(lv, t, u, s).color(red, green, blue, alpha).normal(lv, 0.0f, 0.0f, 1.0f);
-        vertexConsumers.vertex(lv, t, u, v).color(red, green, blue, alpha).normal(lv, 0.0f, 0.0f, 1.0f);
+        vertexConsumers.vertex(arg, q, r, s).color(red, yAxisGreen, zAxisBlue, alpha).normal(arg, 1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, r, s).color(red, yAxisGreen, zAxisBlue, alpha).normal(arg, 1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, r, s).color(xAxisRed, green, zAxisBlue, alpha).normal(arg, 0.0f, 1.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, u, s).color(xAxisRed, green, zAxisBlue, alpha).normal(arg, 0.0f, 1.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, r, s).color(xAxisRed, yAxisGreen, blue, alpha).normal(arg, 0.0f, 0.0f, 1.0f);
+        vertexConsumers.vertex(arg, q, r, v).color(xAxisRed, yAxisGreen, blue, alpha).normal(arg, 0.0f, 0.0f, 1.0f);
+        vertexConsumers.vertex(arg, t, r, s).color(red, green, blue, alpha).normal(arg, 0.0f, 1.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, u, s).color(red, green, blue, alpha).normal(arg, 0.0f, 1.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, u, s).color(red, green, blue, alpha).normal(arg, -1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, u, s).color(red, green, blue, alpha).normal(arg, -1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, u, s).color(red, green, blue, alpha).normal(arg, 0.0f, 0.0f, 1.0f);
+        vertexConsumers.vertex(arg, q, u, v).color(red, green, blue, alpha).normal(arg, 0.0f, 0.0f, 1.0f);
+        vertexConsumers.vertex(arg, q, u, v).color(red, green, blue, alpha).normal(arg, 0.0f, -1.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, r, v).color(red, green, blue, alpha).normal(arg, 0.0f, -1.0f, 0.0f);
+        vertexConsumers.vertex(arg, q, r, v).color(red, green, blue, alpha).normal(arg, 1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, r, v).color(red, green, blue, alpha).normal(arg, 1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, r, v).color(red, green, blue, alpha).normal(arg, 0.0f, 0.0f, -1.0f);
+        vertexConsumers.vertex(arg, t, r, s).color(red, green, blue, alpha).normal(arg, 0.0f, 0.0f, -1.0f);
+        vertexConsumers.vertex(arg, q, u, v).color(red, green, blue, alpha).normal(arg, 1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, u, v).color(red, green, blue, alpha).normal(arg, 1.0f, 0.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, r, v).color(red, green, blue, alpha).normal(arg, 0.0f, 1.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, u, v).color(red, green, blue, alpha).normal(arg, 0.0f, 1.0f, 0.0f);
+        vertexConsumers.vertex(arg, t, u, s).color(red, green, blue, alpha).normal(arg, 0.0f, 0.0f, 1.0f);
+        vertexConsumers.vertex(arg, t, u, v).color(red, green, blue, alpha).normal(arg, 0.0f, 0.0f, 1.0f);
     }
 
     public static void drawFilledBox(MatrixStack matrices, VertexConsumer vertexConsumers, double minX, double minY, double minZ, double maxX, double maxY, double maxZ, float red, float green, float blue, float alpha) {
@@ -109,8 +108,7 @@ public class VertexRendering {
         vertexConsumers.vertex(matrix4f, maxX, maxY, maxZ).color(red, green, blue, alpha);
     }
 
-    public static void drawSide(MatrixStack matrices, VertexConsumer vertexConsumers, Direction side, float minX, float minY, float minZ, float maxX, float maxY, float maxZ, float red, float green, float blue, float alpha) {
-        Matrix4f matrix4f = matrices.peek().getPositionMatrix();
+    public static void drawSide(Matrix4f matrix4f, VertexConsumer vertexConsumers, Direction side, float minX, float minY, float minZ, float maxX, float maxY, float maxZ, float red, float green, float blue, float alpha) {
         switch (side) {
             case DOWN: {
                 vertexConsumers.vertex(matrix4f, minX, minY, minZ).color(red, green, blue, alpha);

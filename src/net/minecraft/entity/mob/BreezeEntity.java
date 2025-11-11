@@ -27,7 +27,6 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -36,6 +35,9 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.World;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.DebugTrackable;
+import net.minecraft.world.debug.data.BreezeDebugData;
 import org.jetbrains.annotations.Nullable;
 
 public class BreezeEntity
@@ -58,7 +60,7 @@ extends HostileEntity {
     private int longJumpingParticleAddCount = 0;
     private int ticksUntilWhirlSound = 0;
     private static final ProjectileDeflection PROJECTILE_DEFLECTOR = (projectile, hitEntity, random) -> {
-        hitEntity.getWorld().playSoundFromEntity(null, hitEntity, SoundEvents.ENTITY_BREEZE_DEFLECT, hitEntity.getSoundCategory(), 1.0f, 1.0f);
+        hitEntity.getEntityWorld().playSoundFromEntity(null, hitEntity, SoundEvents.ENTITY_BREEZE_DEFLECT, hitEntity.getSoundCategory(), 1.0f, 1.0f);
         ProjectileDeflection.SIMPLE.deflect(projectile, hitEntity, random);
     };
 
@@ -88,7 +90,7 @@ extends HostileEntity {
 
     @Override
     public void onTrackedDataSet(TrackedData<?> data) {
-        if (this.getWorld().isClient() && POSE.equals(data)) {
+        if (this.getEntityWorld().isClient() && POSE.equals(data)) {
             this.stopAnimations();
             EntityPose lv = this.getPose();
             switch (lv) {
@@ -157,9 +159,9 @@ extends HostileEntity {
         }
         BlockState lv = !this.getBlockStateAtPos().isAir() ? this.getBlockStateAtPos() : this.getSteppingBlockState();
         Vec3d lv2 = this.getVelocity();
-        Vec3d lv3 = this.getPos().add(lv2).add(0.0, 0.1f, 0.0);
+        Vec3d lv3 = this.getEntityPos().add(lv2).add(0.0, 0.1f, 0.0);
         for (int i = 0; i < 3; ++i) {
-            this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
         }
     }
 
@@ -169,13 +171,13 @@ extends HostileEntity {
             return;
         }
         Vec3d lv = this.getBoundingBox().getCenter();
-        Vec3d lv2 = new Vec3d(lv.x, this.getPos().y, lv.z);
+        Vec3d lv2 = new Vec3d(lv.x, this.getEntityPos().y, lv.z);
         BlockState blockState = lv3 = !this.getBlockStateAtPos().isAir() ? this.getBlockStateAtPos() : this.getSteppingBlockState();
         if (lv3.getRenderType() == BlockRenderType.INVISIBLE) {
             return;
         }
         for (int j = 0; j < count; ++j) {
-            this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv3), lv2.x, lv2.y, lv2.z, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv3), lv2.x, lv2.y, lv2.z, 0.0, 0.0, 0.0);
         }
     }
 
@@ -184,13 +186,13 @@ extends HostileEntity {
         if (this.getTarget() != null && this.isOnGround()) {
             return;
         }
-        this.getWorld().playSoundFromEntityClient(this, this.getAmbientSound(), this.getSoundCategory(), 1.0f, 1.0f);
+        this.getEntityWorld().playSoundFromEntityClient(this, this.getAmbientSound(), this.getSoundCategory(), 1.0f, 1.0f);
     }
 
     public void playWhirlSound() {
         float f = 0.7f + 0.4f * this.random.nextFloat();
         float g = 0.8f + 0.2f * this.random.nextFloat();
-        this.getWorld().playSoundFromEntityClient(this, SoundEvents.ENTITY_BREEZE_WHIRL, this.getSoundCategory(), g, f);
+        this.getEntityWorld().playSoundFromEntityClient(this, SoundEvents.ENTITY_BREEZE_WHIRL, this.getSoundCategory(), g, f);
     }
 
     @Override
@@ -242,13 +244,6 @@ extends HostileEntity {
     }
 
     @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-        DebugInfoSender.sendBreezeDebugData(this);
-    }
-
-    @Override
     public boolean canTarget(EntityType<?> type) {
         return type == EntityType.PLAYER || type == EntityType.IRON_GOLEM;
     }
@@ -294,6 +289,12 @@ extends HostileEntity {
     @Nullable
     public LivingEntity getTarget() {
         return this.getTargetInBrain();
+    }
+
+    @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
+        super.registerTracking(world, tracker);
+        tracker.track(DebugSubscriptionTypes.BREEZES, () -> new BreezeDebugData(this.getBrain().getOptionalRegisteredMemory(MemoryModuleType.ATTACK_TARGET).map(Entity::getId), this.getBrain().getOptionalRegisteredMemory(MemoryModuleType.BREEZE_JUMP_TARGET)));
     }
 }
 

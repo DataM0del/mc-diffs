@@ -11,13 +11,15 @@ import net.minecraft.util.math.BlockPos;
 
 public class DropperBlockEntity
 extends DispenserBlockEntity {
+    private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.dropper");
+
     public DropperBlockEntity(BlockPos arg, BlockState arg2) {
         super(BlockEntityType.DROPPER, arg, arg2);
     }
 
     @Override
     protected Text getContainerName() {
-        return Text.translatable("container.dropper");
+        return CONTAINER_NAME_TEXT;
     }
 }
 

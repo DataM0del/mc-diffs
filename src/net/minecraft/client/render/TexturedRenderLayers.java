@@ -20,11 +20,9 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.DecoratedPotPattern;
 import net.minecraft.block.WoodType;
 import net.minecraft.block.entity.BannerPattern;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.EnderChestBlockEntity;
-import net.minecraft.block.entity.TrappedChestBlockEntity;
 import net.minecraft.block.enums.ChestType;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.block.entity.state.ChestBlockEntityRenderState;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.SpriteMapper;
@@ -45,6 +43,9 @@ public class TexturedRenderLayers {
     public static final Identifier CHEST_ATLAS_TEXTURE = Identifier.ofVanilla("textures/atlas/chest.png");
     public static final Identifier ARMOR_TRIMS_ATLAS_TEXTURE = Identifier.ofVanilla("textures/atlas/armor_trims.png");
     public static final Identifier DECORATED_POT_ATLAS_TEXTURE = Identifier.ofVanilla("textures/atlas/decorated_pot.png");
+    public static final Identifier GUI_ATLAS_TEXTURE = Identifier.ofVanilla("textures/atlas/gui.png");
+    public static final Identifier MAP_DECORATIONS_ATLAS_TEXTURE = Identifier.ofVanilla("textures/atlas/map_decorations.png");
+    public static final Identifier PAINTINGS_ATLAS_TEXTURE = Identifier.ofVanilla("textures/atlas/paintings.png");
     private static final RenderLayer SHULKER_BOXES_RENDER_LAYER = RenderLayer.getEntityCutoutNoCull(SHULKER_BOXES_ATLAS_TEXTURE);
     private static final RenderLayer BEDS_RENDER_LAYER = RenderLayer.getEntitySolid(BEDS_ATLAS_TEXTURE);
     private static final RenderLayer BANNER_PATTERNS_RENDER_LAYER = RenderLayer.getEntityNoOutline(BANNER_PATTERNS_ATLAS_TEXTURE);
@@ -58,6 +59,7 @@ public class TexturedRenderLayers {
     private static final RenderLayer ITEM_ENTITY_TRANSLUCENT_CULL = RenderLayer.getItemEntityTranslucentCull(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
     public static final SpriteMapper ITEM_SPRITE_MAPPER = new SpriteMapper(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, "item");
     public static final SpriteMapper BLOCK_SPRITE_MAPPER = new SpriteMapper(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, "block");
+    public static final SpriteMapper ENTITY_SPRITE_MAPPER = new SpriteMapper(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, "entity");
     public static final SpriteMapper BANNER_PATTERN_SPRITE_MAPPER = new SpriteMapper(BANNER_PATTERNS_ATLAS_TEXTURE, "entity/banner");
     public static final SpriteMapper SHIELD_PATTERN_SPRITE_MAPPER = new SpriteMapper(SHIELD_PATTERNS_ATLAS_TEXTURE, "entity/shield");
     public static final SpriteMapper CHEST_SPRITE_MAPPER = new SpriteMapper(CHEST_ATLAS_TEXTURE, "entity/chest");
@@ -88,6 +90,18 @@ public class TexturedRenderLayers {
     public static final SpriteIdentifier CHEST_LEFT = CHEST_SPRITE_MAPPER.mapVanilla("normal_left");
     public static final SpriteIdentifier CHEST_RIGHT = CHEST_SPRITE_MAPPER.mapVanilla("normal_right");
     public static final SpriteIdentifier ENDER_CHEST = CHEST_SPRITE_MAPPER.mapVanilla("ender");
+    public static final SpriteIdentifier COPPER_CHEST = CHEST_SPRITE_MAPPER.mapVanilla("copper");
+    public static final SpriteIdentifier COPPER_CHEST_LEFT = CHEST_SPRITE_MAPPER.mapVanilla("copper_left");
+    public static final SpriteIdentifier COPPER_CHEST_RIGHT = CHEST_SPRITE_MAPPER.mapVanilla("copper_right");
+    public static final SpriteIdentifier EXPOSED_COPPER_CHEST = CHEST_SPRITE_MAPPER.mapVanilla("copper_exposed");
+    public static final SpriteIdentifier EXPOSED_COPPER_CHEST_LEFT = CHEST_SPRITE_MAPPER.mapVanilla("copper_exposed_left");
+    public static final SpriteIdentifier EXPOSED_COPPER_CHEST_RIGHT = CHEST_SPRITE_MAPPER.mapVanilla("copper_exposed_right");
+    public static final SpriteIdentifier WEATHERED_COPPER_CHEST = CHEST_SPRITE_MAPPER.mapVanilla("copper_weathered");
+    public static final SpriteIdentifier WEATHERED_COPPER_CHEST_LEFT = CHEST_SPRITE_MAPPER.mapVanilla("copper_weathered_left");
+    public static final SpriteIdentifier WEATHERED_COPPER_CHEST_RIGHT = CHEST_SPRITE_MAPPER.mapVanilla("copper_weathered_right");
+    public static final SpriteIdentifier OXIDIZED_COPPER_CHEST = CHEST_SPRITE_MAPPER.mapVanilla("copper_oxidized");
+    public static final SpriteIdentifier OXIDIZED_COPPER_CHEST_LEFT = CHEST_SPRITE_MAPPER.mapVanilla("copper_oxidized_left");
+    public static final SpriteIdentifier OXIDIZED_COPPER_CHEST_RIGHT = CHEST_SPRITE_MAPPER.mapVanilla("copper_oxidized_right");
 
     public static RenderLayer getBannerPatterns() {
         return BANNER_PATTERNS_RENDER_LAYER;
@@ -189,17 +203,18 @@ public class TexturedRenderLayers {
         return DECORATED_POT_PATTERN_TEXTURES.get(potPatternKey);
     }
 
-    public static SpriteIdentifier getChestTextureId(BlockEntity blockEntity, ChestType type, boolean christmas) {
-        if (blockEntity instanceof EnderChestBlockEntity) {
-            return ENDER_CHEST;
-        }
-        if (christmas) {
-            return TexturedRenderLayers.getChestTextureId(type, CHRISTMAS_CHEST, CHRISTMAS_CHEST_LEFT, CHRISTMAS_CHEST_RIGHT);
-        }
-        if (blockEntity instanceof TrappedChestBlockEntity) {
-            return TexturedRenderLayers.getChestTextureId(type, TRAPPED_CHEST, TRAPPED_CHEST_LEFT, TRAPPED_CHEST_RIGHT);
-        }
-        return TexturedRenderLayers.getChestTextureId(type, CHEST, CHEST_LEFT, CHEST_RIGHT);
+    public static SpriteIdentifier getChestTextureId(ChestBlockEntityRenderState.Variant variant, ChestType type) {
+        return switch (variant) {
+            default -> throw new MatchException(null, null);
+            case ChestBlockEntityRenderState.Variant.ENDER_CHEST -> ENDER_CHEST;
+            case ChestBlockEntityRenderState.Variant.CHRISTMAS -> TexturedRenderLayers.getChestTextureId(type, CHRISTMAS_CHEST, CHRISTMAS_CHEST_LEFT, CHRISTMAS_CHEST_RIGHT);
+            case ChestBlockEntityRenderState.Variant.TRAPPED -> TexturedRenderLayers.getChestTextureId(type, TRAPPED_CHEST, TRAPPED_CHEST_LEFT, TRAPPED_CHEST_RIGHT);
+            case ChestBlockEntityRenderState.Variant.COPPER_UNAFFECTED -> TexturedRenderLayers.getChestTextureId(type, COPPER_CHEST, COPPER_CHEST_LEFT, COPPER_CHEST_RIGHT);
+            case ChestBlockEntityRenderState.Variant.COPPER_EXPOSED -> TexturedRenderLayers.getChestTextureId(type, EXPOSED_COPPER_CHEST, EXPOSED_COPPER_CHEST_LEFT, EXPOSED_COPPER_CHEST_RIGHT);
+            case ChestBlockEntityRenderState.Variant.COPPER_WEATHERED -> TexturedRenderLayers.getChestTextureId(type, WEATHERED_COPPER_CHEST, WEATHERED_COPPER_CHEST_LEFT, WEATHERED_COPPER_CHEST_RIGHT);
+            case ChestBlockEntityRenderState.Variant.COPPER_OXIDIZED -> TexturedRenderLayers.getChestTextureId(type, OXIDIZED_COPPER_CHEST, OXIDIZED_COPPER_CHEST_LEFT, OXIDIZED_COPPER_CHEST_RIGHT);
+            case ChestBlockEntityRenderState.Variant.REGULAR -> TexturedRenderLayers.getChestTextureId(type, CHEST, CHEST_LEFT, CHEST_RIGHT);
+        };
     }
 
     private static SpriteIdentifier getChestTextureId(ChestType type, SpriteIdentifier single, SpriteIdentifier left, SpriteIdentifier right) {

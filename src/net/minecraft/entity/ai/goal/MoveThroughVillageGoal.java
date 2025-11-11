@@ -56,10 +56,10 @@ extends Goal {
             return false;
         }
         this.forgetOldTarget();
-        if (this.requiresNighttime && this.mob.getWorld().isDay()) {
+        if (this.requiresNighttime && this.mob.getEntityWorld().isDay()) {
             return false;
         }
-        ServerWorld lv = (ServerWorld)this.mob.getWorld();
+        ServerWorld lv = (ServerWorld)this.mob.getEntityWorld();
         if (!lv.isNearOccupiedPointOfInterest(lv2 = this.mob.getBlockPos(), 6)) {
             return false;
         }
@@ -97,7 +97,7 @@ extends Goal {
         for (int i = 0; i < this.targetPath.getLength(); ++i) {
             PathNode lv6 = this.targetPath.getNode(i);
             BlockPos lv7 = new BlockPos(lv6.x, lv6.y + 1, lv6.z);
-            if (!DoorBlock.canOpenByHand(this.mob.getWorld(), lv7)) continue;
+            if (!DoorBlock.canOpenByHand(this.mob.getEntityWorld(), lv7)) continue;
             this.targetPath = this.mob.getNavigation().findPathTo(lv6.x, (double)lv6.y, lv6.z, 0);
             break;
         }
@@ -109,7 +109,7 @@ extends Goal {
         if (this.mob.getNavigation().isIdle()) {
             return false;
         }
-        return !this.target.isWithinDistance(this.mob.getPos(), (double)(this.mob.getWidth() + (float)this.distance));
+        return !this.target.isWithinDistance(this.mob.getEntityPos(), (double)(this.mob.getWidth() + (float)this.distance));
     }
 
     @Override
@@ -119,7 +119,7 @@ extends Goal {
 
     @Override
     public void stop() {
-        if (this.mob.getNavigation().isIdle() || this.target.isWithinDistance(this.mob.getPos(), (double)this.distance)) {
+        if (this.mob.getNavigation().isIdle() || this.target.isWithinDistance(this.mob.getEntityPos(), (double)this.distance)) {
             this.visitedTargets.add(this.target);
         }
     }

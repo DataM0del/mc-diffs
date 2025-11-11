@@ -21,7 +21,7 @@ extends JList<String> {
         if (this.tick++ % 20 == 0) {
             Vector<String> vector = new Vector<String>();
             for (int i = 0; i < this.server.getPlayerManager().getPlayerList().size(); ++i) {
-                vector.add(this.server.getPlayerManager().getPlayerList().get(i).getGameProfile().getName());
+                vector.add(this.server.getPlayerManager().getPlayerList().get(i).getGameProfile().name());
             }
             this.setListData(vector);
         }

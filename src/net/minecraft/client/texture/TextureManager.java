@@ -138,15 +138,16 @@ AutoCloseable {
     }
 
     @Override
-    public CompletableFuture<Void> reload(ResourceReloader.Synchronizer synchronizer, ResourceManager manager, Executor prepareExecutor, Executor applyExecutor) {
+    public CompletableFuture<Void> reload(ResourceReloader.Store store, Executor prepareExecutor, ResourceReloader.Synchronizer reloadSynchronizer, Executor applyExecutor) {
+        ResourceManager lv = store.getResourceManager();
         ArrayList list = new ArrayList();
         this.textures.forEach((id, texture) -> {
             if (texture instanceof ReloadableTexture) {
                 ReloadableTexture lv = (ReloadableTexture)texture;
-                list.add(TextureManager.reloadTexture(manager, id, lv, prepareExecutor));
+                list.add(TextureManager.reloadTexture(lv, id, lv, prepareExecutor));
             }
         });
-        return ((CompletableFuture)CompletableFuture.allOf((CompletableFuture[])list.stream().map(ReloadedTexture::newContents).toArray(CompletableFuture[]::new)).thenCompose(synchronizer::whenPrepared)).thenAcceptAsync(v -> {
+        return ((CompletableFuture)CompletableFuture.allOf((CompletableFuture[])list.stream().map(ReloadedTexture::newContents).toArray(CompletableFuture[]::new)).thenCompose(reloadSynchronizer::whenPrepared)).thenAcceptAsync(v -> {
             BuyRealmsScreen.refreshImages(this.resourceContainer);
             for (ReloadedTexture lv : list) {
                 lv.texture.reload(lv.newContents.join());

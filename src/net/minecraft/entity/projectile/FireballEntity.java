@@ -35,11 +35,11 @@ extends AbstractFireballEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             boolean bl = lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING);
-            this.getWorld().createExplosion((Entity)this, this.getX(), this.getY(), this.getZ(), (float)this.explosionPower, bl, World.ExplosionSourceType.MOB);
+            this.getEntityWorld().createExplosion((Entity)this, this.getX(), this.getY(), this.getZ(), (float)this.explosionPower, bl, World.ExplosionSourceType.MOB);
             this.discard();
         }
     }
@@ -47,7 +47,7 @@ extends AbstractFireballEntity {
     @Override
     protected void onEntityHit(EntityHitResult entityHitResult) {
         super.onEntityHit(entityHitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }

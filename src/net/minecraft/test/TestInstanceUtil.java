@@ -89,12 +89,11 @@ public class TestInstanceUtil {
 
     public static void clearArea(BlockBox area, ServerWorld world) {
         int i = area.getMinY() - 1;
-        BlockBox lv = new BlockBox(area.getMinX() - 2, area.getMinY() - 3, area.getMinZ() - 3, area.getMaxX() + 3, area.getMaxY() + 20, area.getMaxZ() + 3);
-        BlockPos.stream(lv).forEach(pos -> TestInstanceUtil.resetBlock(i, pos, world));
-        ((WorldTickScheduler)world.getBlockTickScheduler()).clearNextTicks(lv);
-        world.clearUpdatesInArea(lv);
-        Box lv2 = Box.from(lv);
-        List<Entity> list = world.getEntitiesByClass(Entity.class, lv2, entity -> !(entity instanceof PlayerEntity));
+        BlockPos.stream(area).forEach(pos -> TestInstanceUtil.resetBlock(i, pos, world));
+        ((WorldTickScheduler)world.getBlockTickScheduler()).clearNextTicks(area);
+        world.clearUpdatesInArea(area);
+        Box lv = Box.from(area);
+        List<Entity> list = world.getEntitiesByClass(Entity.class, lv, entity -> !(entity instanceof PlayerEntity));
         list.forEach(Entity::discard);
     }
 
@@ -125,10 +124,10 @@ public class TestInstanceUtil {
     }
 
     public static Stream<BlockPos> findTargetedTestInstanceBlock(BlockPos pos, Entity entity, ServerWorld world) {
-        int i = 200;
+        int i = 250;
         Vec3d lv = entity.getEyePos();
-        Vec3d lv2 = lv.add(entity.getRotationVector().multiply(200.0));
-        return TestInstanceUtil.findTestInstanceBlocks(pos, 200, world).map(blockPos -> world.getBlockEntity((BlockPos)blockPos, BlockEntityType.TEST_INSTANCE_BLOCK)).flatMap(Optional::stream).filter(testInstanceBlockEntity -> testInstanceBlockEntity.getBox().raycast(lv, lv2).isPresent()).map(BlockEntity::getPos).sorted(Comparator.comparing(pos::getSquaredDistance)).limit(1L);
+        Vec3d lv2 = lv.add(entity.getRotationVector().multiply(250.0));
+        return TestInstanceUtil.findTestInstanceBlocks(pos, 250, world).map(blockPos -> world.getBlockEntity((BlockPos)blockPos, BlockEntityType.TEST_INSTANCE_BLOCK)).flatMap(Optional::stream).filter(testInstanceBlockEntity -> testInstanceBlockEntity.getBox().raycast(lv, lv2).isPresent()).map(BlockEntity::getPos).sorted(Comparator.comparing(pos::getSquaredDistance)).limit(1L);
     }
 
     private static void resetBlock(int altitude, BlockPos pos, ServerWorld world) {

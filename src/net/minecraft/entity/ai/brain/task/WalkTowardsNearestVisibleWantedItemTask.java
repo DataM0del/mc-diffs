@@ -22,7 +22,7 @@ public class WalkTowardsNearestVisibleWantedItemTask {
             TaskTriggerer lv = requiresWalkTarget ? context.queryMemoryOptional(MemoryModuleType.WALK_TARGET) : context.queryMemoryAbsent(MemoryModuleType.WALK_TARGET);
             return context.group(context.queryMemoryOptional(MemoryModuleType.LOOK_TARGET), lv, context.queryMemoryValue(MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM), context.queryMemoryOptional(MemoryModuleType.ITEM_PICKUP_COOLDOWN_TICKS)).apply(context, (lookTarget, walkTarget, nearestVisibleWantedItem, itemPickupCooldownTicks) -> (world, entity, time) -> {
                 ItemEntity lv = (ItemEntity)context.getValue(nearestVisibleWantedItem);
-                if (context.getOptionalValue(itemPickupCooldownTicks).isEmpty() && startCondition.test(entity) && lv.isInRange(entity, radius) && entity.getWorld().getWorldBorder().contains(lv.getBlockPos()) && entity.canPickUpLoot()) {
+                if (context.getOptionalValue(itemPickupCooldownTicks).isEmpty() && startCondition.test(entity) && lv.isInRange(entity, radius) && entity.getEntityWorld().getWorldBorder().contains(lv.getBlockPos()) && entity.canPickUpLoot()) {
                     WalkTarget lv2 = new WalkTarget(new EntityLookTarget(lv, false), speed, 0);
                     lookTarget.remember(new EntityLookTarget(lv, true));
                     walkTarget.remember(lv2);

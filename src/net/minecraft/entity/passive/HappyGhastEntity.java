@@ -35,7 +35,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.EntityPositionSyncS2CPacket;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -78,13 +77,13 @@ extends AnimalEntity {
 
     public HappyGhastEntity(EntityType<? extends HappyGhastEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
-        this.moveControl = new GhastEntity.GhastMoveControl(this, true, this::method_72227);
+        this.moveControl = new GhastEntity.GhastMoveControl(this, true, this::isStill);
         this.lookControl = new HappyGhastLookControl();
     }
 
     private void setStillTimeout(int stillTimeout) {
         World world;
-        if (this.stillTimeout <= 0 && stillTimeout > 0 && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.stillTimeout <= 0 && stillTimeout > 0 && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.updateTrackedPosition(this.getX(), this.getY(), this.getZ());
             lv.getChunkManager().chunkLoadingManager.sendToOtherNearbyPlayers(this, EntityPositionSyncS2CPacket.create(this));
@@ -105,10 +104,10 @@ extends AnimalEntity {
     }
 
     private void initAdultHappyGhast() {
-        this.moveControl = new GhastEntity.GhastMoveControl(this, true, this::method_72227);
+        this.moveControl = new GhastEntity.GhastMoveControl(this, true, this::isStill);
         this.lookControl = new HappyGhastLookControl();
-        this.navigation = this.createNavigation(this.getWorld());
-        World world = this.getWorld();
+        this.navigation = this.createNavigation(this.getEntityWorld());
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.clearGoals(goal -> true);
@@ -121,7 +120,7 @@ extends AnimalEntity {
     private void initGhastling() {
         this.moveControl = new FlightMoveControl(this, 180, true);
         this.lookControl = new LookControl(this);
-        this.navigation = this.createGhastlingNavigation(this.getWorld());
+        this.navigation = this.createGhastlingNavigation(this.getEntityWorld());
         this.setStillTimeout(0);
         this.clearGoals(goal -> true);
     }
@@ -223,6 +222,11 @@ extends AnimalEntity {
     }
 
     @Override
+    protected float getSoundVolume() {
+        return this.isBaby() ? 1.0f : 4.0f;
+    }
+
+    @Override
     public int getLimitPerChunk() {
         return 1;
     }
@@ -279,7 +283,7 @@ extends AnimalEntity {
     }
 
     private void addPassenger(PlayerEntity player) {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             player.startRiding(this);
         }
     }
@@ -287,10 +291,10 @@ extends AnimalEntity {
     @Override
     protected void addPassenger(Entity passenger) {
         if (!this.hasPassengers()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_DOWN, this.getSoundCategory(), 1.0f, 1.0f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_DOWN, this.getSoundCategory(), 1.0f, 1.0f);
         }
         super.addPassenger(passenger);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (!this.hasPlayerOnTop()) {
                 this.setStillTimeout(0);
             } else if (this.stillTimeout > 10) {
@@ -302,12 +306,12 @@ extends AnimalEntity {
     @Override
     protected void removePassenger(Entity passenger) {
         super.removePassenger(passenger);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.setStillTimeout(10);
         }
         if (!this.hasPassengers()) {
             this.clearPositionTarget();
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_UP, this.getSoundCategory(), 1.0f, 1.0f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_HAPPY_GHAST_HARNESS_GOGGLES_UP, this.getSoundCategory(), 1.0f, 1.0f);
         }
     }
 
@@ -320,7 +324,7 @@ extends AnimalEntity {
     @Nullable
     public LivingEntity getControllingPassenger() {
         Entity lv = this.getFirstPassenger();
-        if (this.isWearingBodyArmor() && !this.method_72227() && lv instanceof PlayerEntity) {
+        if (this.isWearingBodyArmor() && !this.isStill() && lv instanceof PlayerEntity) {
             PlayerEntity lv2 = (PlayerEntity)lv;
             return lv2;
         }
@@ -391,7 +395,7 @@ extends AnimalEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         if (this.ropeRemovalTimer > 0) {
@@ -411,8 +415,8 @@ extends AnimalEntity {
 
     @Override
     public void tickMovement() {
-        if (!this.getWorld().isClient) {
-            this.setAlwaysSyncAbsolute(this.method_72227());
+        if (!this.getEntityWorld().isClient()) {
+            this.setAlwaysSyncAbsolute(this.isStill());
         }
         super.tickMovement();
         this.tickRegeneration();
@@ -440,7 +444,7 @@ extends AnimalEntity {
         ServerWorld lv;
         block5: {
             block4: {
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (!(world instanceof ServerWorld)) break block4;
                 lv = (ServerWorld)world;
                 if (this.isAlive() && this.deathTime == 0 && this.getMaxHealth() != this.getHealth()) break block5;
@@ -451,12 +455,6 @@ extends AnimalEntity {
         if (this.age % (bl ? 20 : 600) == 0) {
             this.heal(1.0f);
         }
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override
@@ -532,16 +530,16 @@ extends AnimalEntity {
         this.setStillTimeout(view.getInt("still_timeout", 0));
     }
 
-    public boolean method_72227() {
+    public boolean isStill() {
         return this.isStayingStill() || this.stillTimeout > 0;
     }
 
     private boolean hasPlayerOnTop() {
         Box lv = this.getBoundingBox();
         Box lv2 = new Box(lv.minX - 1.0, lv.maxY - (double)1.0E-5f, lv.minZ - 1.0, lv.maxX + 1.0, lv.maxY + lv.getLengthY() / 2.0, lv.maxZ + 1.0);
-        for (PlayerEntity playerEntity : this.getWorld().getPlayers()) {
+        for (PlayerEntity playerEntity : this.getEntityWorld().getPlayers()) {
             Entity lv4;
-            if (playerEntity.isSpectator() || (lv4 = playerEntity.getRootVehicle()) instanceof HappyGhastEntity || !lv2.contains(lv4.getPos())) continue;
+            if (playerEntity.isSpectator() || (lv4 = playerEntity.getRootVehicle()) instanceof HappyGhastEntity || !lv2.contains(lv4.getEntityPos())) continue;
             return true;
         }
         return false;
@@ -557,13 +555,13 @@ extends AnimalEntity {
         if (this.isBaby() || !this.isAlive()) {
             return false;
         }
-        if (this.getWorld().isClient() && entity instanceof PlayerEntity && entity.getPos().y >= this.getBoundingBox().maxY) {
+        if (this.getEntityWorld().isClient() && entity instanceof PlayerEntity && entity.getEntityPos().y >= this.getBoundingBox().maxY) {
             return true;
         }
         if (this.hasPassengers() && entity instanceof HappyGhastEntity) {
             return true;
         }
-        return this.method_72227();
+        return this.isStill();
     }
 
     @Override
@@ -579,7 +577,7 @@ extends AnimalEntity {
 
         @Override
         public void tick() {
-            if (HappyGhastEntity.this.method_72227()) {
+            if (HappyGhastEntity.this.isStill()) {
                 float f = HappyGhastLookControl.getYawToSubtract(HappyGhastEntity.this.getYaw());
                 HappyGhastEntity.this.setYaw(HappyGhastEntity.this.getYaw() - f);
                 HappyGhastEntity.this.setHeadYaw(HappyGhastEntity.this.getYaw());
@@ -631,7 +629,7 @@ extends AnimalEntity {
 
         @Override
         public boolean canStart() {
-            return !HappyGhastEntity.this.method_72227() && super.canStart();
+            return !HappyGhastEntity.this.isStill() && super.canStart();
         }
     }
 

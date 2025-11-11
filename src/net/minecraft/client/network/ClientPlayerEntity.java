@@ -26,9 +26,6 @@ import net.minecraft.block.entity.StructureBlockBlockEntity;
 import net.minecraft.block.entity.TestBlockEntity;
 import net.minecraft.block.entity.TestInstanceBlockEntity;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.CreditsScreen;
-import net.minecraft.client.gui.screen.DeathScreen;
-import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
 import net.minecraft.client.gui.screen.ingame.BookEditScreen;
 import net.minecraft.client.gui.screen.ingame.CommandBlockScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -39,6 +36,7 @@ import net.minecraft.client.gui.screen.ingame.SignEditScreen;
 import net.minecraft.client.gui.screen.ingame.StructureBlockScreen;
 import net.minecraft.client.gui.screen.ingame.TestBlockScreen;
 import net.minecraft.client.gui.screen.ingame.TestInstanceBlockScreen;
+import net.minecraft.client.gui.screen.world.LevelLoadingScreen;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
@@ -143,7 +141,7 @@ extends AbstractClientPlayerEntity {
     public float renderPitch;
     public float lastRenderYaw;
     public float lastRenderPitch;
-    private int field_3938;
+    private int mountJumpTicks;
     private float mountJumpStrength;
     public float nauseaIntensity;
     public float lastNauseaIntensity;
@@ -176,8 +174,8 @@ extends AbstractClientPlayerEntity {
     }
 
     @Override
-    public boolean startRiding(Entity entity, boolean force) {
-        if (!super.startRiding(entity, force)) {
+    public boolean startRiding(Entity entity, boolean force, boolean emitEvent) {
+        if (!super.startRiding(entity, force, emitEvent)) {
             return false;
         }
         if (entity instanceof AbstractMinecartEntity) {
@@ -256,9 +254,9 @@ extends AbstractClientPlayerEntity {
             boolean bl = MathHelper.squaredMagnitude(d, e, f) > MathHelper.square(2.0E-4) || this.ticksSinceLastPositionPacketSent >= 20;
             boolean bl3 = bl2 = g != 0.0 || h != 0.0;
             if (bl && bl2) {
-                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(this.getPos(), this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision));
+                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(this.getEntityPos(), this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision));
             } else if (bl) {
-                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(this.getPos(), this.isOnGround(), this.horizontalCollision));
+                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(this.getEntityPos(), this.isOnGround(), this.horizontalCollision));
             } else if (bl2) {
                 this.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision));
             } else if (this.lastOnGround != this.isOnGround() || this.lastHorizontalCollision != this.horizontalCollision) {
@@ -345,6 +343,12 @@ extends AbstractClientPlayerEntity {
     }
 
     @Override
+    public void setReducedDebugInfo(boolean reducedDebugInfo) {
+        super.setReducedDebugInfo(reducedDebugInfo);
+        this.client.debugHudEntryList.updateVisibleEntries();
+    }
+
+    @Override
     public boolean isMainPlayer() {
         return true;
     }
@@ -427,7 +431,7 @@ extends AbstractClientPlayerEntity {
     private boolean wouldCollideAt(BlockPos pos) {
         Box lv = this.getBoundingBox();
         Box lv2 = new Box(pos.getX(), lv.minY, pos.getZ(), (double)pos.getX() + 1.0, lv.maxY, (double)pos.getZ() + 1.0).contract(1.0E-7);
-        return this.getWorld().canCollide(this, lv2);
+        return this.getEntityWorld().canCollide(this, lv2);
     }
 
     public void setExperience(float progress, int total, int level) {
@@ -464,12 +468,12 @@ extends AbstractClientPlayerEntity {
 
     @Override
     public void playSound(SoundEvent sound, float volume, float pitch) {
-        this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), sound, this.getSoundCategory(), volume, pitch, false);
+        this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), sound, this.getSoundCategory(), volume, pitch, false);
     }
 
     @Override
     public void playSoundToPlayer(SoundEvent sound, SoundCategory category, float volume, float pitch) {
-        this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), sound, category, volume, pitch, false);
+        this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), sound, category, volume, pitch, false);
     }
 
     @Override
@@ -665,10 +669,10 @@ extends AbstractClientPlayerEntity {
 
     public void init() {
         this.setPose(EntityPose.STANDING);
-        if (this.getWorld() != null) {
-            for (double d = this.getY(); d > (double)this.getWorld().getBottomY() && d <= (double)this.getWorld().getTopYInclusive(); d += 1.0) {
+        if (this.getEntityWorld() != null) {
+            for (double d = this.getY(); d > (double)this.getEntityWorld().getBottomY() && d <= (double)this.getEntityWorld().getTopYInclusive(); d += 1.0) {
                 this.setPosition(this.getX(), d, this.getZ());
-                if (this.getWorld().isSpaceEmpty(this)) break;
+                if (this.getEntityWorld().isSpaceEmpty(this)) break;
             }
             this.setVelocity(Vec3d.ZERO);
             this.setPitch(0.0f);
@@ -684,7 +688,7 @@ extends AbstractClientPlayerEntity {
         if (this.ticksLeftToDoubleTapSprint > 0) {
             --this.ticksLeftToDoubleTapSprint;
         }
-        if (!(this.client.currentScreen instanceof DownloadingTerrainScreen)) {
+        if (!(this.client.currentScreen instanceof LevelLoadingScreen)) {
             this.tickNausea(this.getCurrentPortalEffect() == Portal.Effect.CONFUSION);
             this.tickPortalCooldown();
         }
@@ -715,7 +719,7 @@ extends AbstractClientPlayerEntity {
                 if (this.ticksLeftToDoubleTapSprint > 0) {
                     this.setSprinting(true);
                 } else {
-                    this.ticksLeftToDoubleTapSprint = 7;
+                    this.ticksLeftToDoubleTapSprint = this.client.options.getSprintWindow().getValue();
                 }
             }
             if (this.input.playerInput.sprint()) {
@@ -780,22 +784,22 @@ extends AbstractClientPlayerEntity {
             }
         }
         if ((lv2 = this.getJumpingMount()) != null && lv2.getJumpCooldown() == 0) {
-            if (this.field_3938 < 0) {
-                ++this.field_3938;
-                if (this.field_3938 == 0) {
+            if (this.mountJumpTicks < 0) {
+                ++this.mountJumpTicks;
+                if (this.mountJumpTicks == 0) {
                     this.mountJumpStrength = 0.0f;
                 }
             }
             if (bl && !this.input.playerInput.jump()) {
-                this.field_3938 = -10;
+                this.mountJumpTicks = -10;
                 lv2.setJumpStrength(MathHelper.floor(this.getMountJumpStrength() * 100.0f));
                 this.startRidingJump();
             } else if (!bl && this.input.playerInput.jump()) {
-                this.field_3938 = 0;
+                this.mountJumpTicks = 0;
                 this.mountJumpStrength = 0.0f;
             } else if (bl) {
-                ++this.field_3938;
-                this.mountJumpStrength = this.field_3938 < 10 ? (float)this.field_3938 * 0.1f : 0.8f + 2.0f / (float)(this.field_3938 - 9) * 0.1f;
+                ++this.mountJumpTicks;
+                this.mountJumpStrength = this.mountJumpTicks < 10 ? (float)this.mountJumpTicks * 0.1f : 0.8f + 2.0f / (float)(this.mountJumpTicks - 9) * 0.1f;
             }
         } else {
             this.mountJumpStrength = 0.0f;
@@ -808,15 +812,11 @@ extends AbstractClientPlayerEntity {
     }
 
     private boolean shouldStopSprinting() {
-        return this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || !this.input.hasForwardMovement() || !this.canSprint() || this.horizontalCollision && !this.collidedSoftly || this.isTouchingWater() && !this.isSubmergedInWater();
+        return !this.canSprint(this.getAbilities().flying) || !this.input.hasForwardMovement() || this.horizontalCollision && !this.collidedSoftly;
     }
 
     private boolean shouldStopSwimSprinting() {
-        return this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || !this.isTouchingWater() || !this.input.hasForwardMovement() && !this.isOnGround() && !this.input.playerInput.sneak() || !this.canSprint();
-    }
-
-    private boolean isBlind() {
-        return this.hasStatusEffect(StatusEffects.BLINDNESS);
+        return !this.canSprint(true) || !this.isTouchingWater() || !this.input.hasForwardMovement() && !this.isOnGround() && !this.input.playerInput.sneak();
     }
 
     public Portal.Effect getCurrentPortalEffect() {
@@ -835,7 +835,7 @@ extends AbstractClientPlayerEntity {
         this.lastNauseaIntensity = this.nauseaIntensity;
         float f = 0.0f;
         if (fromPortalEffect && this.portalManager != null && this.portalManager.isInPortal()) {
-            if (!(this.client.currentScreen == null || this.client.currentScreen.shouldPause() || this.client.currentScreen instanceof DeathScreen || this.client.currentScreen instanceof CreditsScreen)) {
+            if (this.client.currentScreen != null && !this.client.currentScreen.keepOpenThroughPortal()) {
                 if (this.client.currentScreen instanceof HandledScreen) {
                     this.closeHandledScreen();
                 }
@@ -876,7 +876,7 @@ extends AbstractClientPlayerEntity {
         float f = (float)(this.getX() - d);
         float g = (float)(this.getZ() - e);
         this.autoJump(f, g);
-        this.distanceMoved += MathHelper.hypot(f, g) * 0.6f;
+        this.addDistanceMoved(MathHelper.hypot(f, g) * 0.6f);
     }
 
     public boolean isAutoJumpEnabled() {
@@ -893,7 +893,7 @@ extends AbstractClientPlayerEntity {
         if (!this.shouldAutoJump()) {
             return;
         }
-        Vec3d lv = this.getPos();
+        Vec3d lv = this.getEntityPos();
         Vec3d lv2 = lv.add(dx, 0.0, dz);
         Vec3d lv3 = new Vec3d(dx, 0.0, dz);
         float h = this.getMovementSpeed();
@@ -919,13 +919,13 @@ extends AbstractClientPlayerEntity {
         }
         ShapeContext lv7 = ShapeContext.of(this);
         BlockPos lv8 = BlockPos.ofFloored(this.getX(), this.getBoundingBox().maxY, this.getZ());
-        BlockState lv9 = this.getWorld().getBlockState(lv8);
-        if (!lv9.getCollisionShape(this.getWorld(), lv8, lv7).isEmpty()) {
+        BlockState lv9 = this.getEntityWorld().getBlockState(lv8);
+        if (!lv9.getCollisionShape(this.getEntityWorld(), lv8, lv7).isEmpty()) {
             return;
         }
         lv8 = lv8.up();
-        BlockState lv10 = this.getWorld().getBlockState(lv8);
-        if (!lv10.getCollisionShape(this.getWorld(), lv8, lv7).isEmpty()) {
+        BlockState lv10 = this.getEntityWorld().getBlockState(lv8);
+        if (!lv10.getCollisionShape(this.getEntityWorld(), lv8, lv7).isEmpty()) {
             return;
         }
         float o = 7.0f;
@@ -947,7 +947,7 @@ extends AbstractClientPlayerEntity {
         Vec3d lv17 = lv12.subtract(lv15);
         Vec3d lv18 = lv11.add(lv15);
         Vec3d lv19 = lv12.add(lv15);
-        Iterable<VoxelShape> iterable = this.getWorld().getCollisions(this, lv13);
+        Iterable<VoxelShape> iterable = this.getEntityWorld().getCollisions(this, lv13);
         Iterator iterator = StreamSupport.stream(iterable.spliterator(), false).flatMap(shape -> shape.getBoundingBoxes().stream()).iterator();
         float t = Float.MIN_VALUE;
         while (iterator.hasNext()) {
@@ -959,15 +959,15 @@ extends AbstractClientPlayerEntity {
             int u = 1;
             while ((float)u < p) {
                 BlockPos lv23 = lv22.up(u);
-                BlockState lv24 = this.getWorld().getBlockState(lv23);
-                VoxelShape lv25 = lv24.getCollisionShape(this.getWorld(), lv23, lv7);
+                BlockState lv24 = this.getEntityWorld().getBlockState(lv23);
+                VoxelShape lv25 = lv24.getCollisionShape(this.getEntityWorld(), lv23, lv7);
                 if (!lv25.isEmpty() && (double)(t = (float)lv25.getMax(Direction.Axis.Y) + (float)lv23.getY()) - this.getY() > (double)p) {
                     return;
                 }
                 if (u > 1) {
                     lv8 = lv8.up();
-                    BlockState lv26 = this.getWorld().getBlockState(lv8);
-                    if (!lv26.getCollisionShape(this.getWorld(), lv8, lv7).isEmpty()) {
+                    BlockState lv26 = this.getEntityWorld().getBlockState(lv8);
+                    if (!lv26.getCollisionShape(this.getEntityWorld(), lv8, lv7).isEmpty()) {
                         return;
                     }
                 }
@@ -1010,8 +1010,12 @@ extends AbstractClientPlayerEntity {
         return this.input.getMovementInput().lengthSquared() > 0.0f;
     }
 
+    private boolean canSprint(boolean allowTouchingWater) {
+        return !(this.hasBlindnessEffect() || !this.canSprint() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || !allowTouchingWater && this.isPartlyTouchingWater());
+    }
+
     private boolean canStartSprinting() {
-        return !(this.isSprinting() || !this.input.hasForwardMovement() || !this.canSprint() || this.isUsingItem() || this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || this.isGliding() && !this.isSubmergedInWater() || this.shouldSlowDown() && !this.isSubmergedInWater() || this.isTouchingWater() && !this.isSubmergedInWater());
+        return !(this.isSprinting() || !this.input.hasForwardMovement() || !this.canSprint(this.getAbilities().flying) || this.isUsingItem() || this.isGliding() && !this.isSubmergedInWater() || this.shouldSlowDown() && !this.isSubmergedInWater());
     }
 
     private boolean canVehicleSprint(Entity vehicle) {
@@ -1055,11 +1059,11 @@ extends AbstractClientPlayerEntity {
             return this.isSubmergedInWater;
         }
         if (!bl && bl2) {
-            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_ENTER, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
+            this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_ENTER, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
             this.client.getSoundManager().play(new AmbientSoundLoops.Underwater(this));
         }
         if (bl && !bl2) {
-            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_EXIT, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
+            this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_EXIT, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
         }
         return this.isSubmergedInWater;
     }

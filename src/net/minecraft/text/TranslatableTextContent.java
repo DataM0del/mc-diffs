@@ -47,7 +47,6 @@ implements TextContent {
         return either;
     });
     public static final MapCodec<TranslatableTextContent> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("translate")).forGetter(content -> content.key), Codec.STRING.lenientOptionalFieldOf("fallback").forGetter(content -> Optional.ofNullable(content.fallback)), ARGUMENT_CODEC.listOf().optionalFieldOf("with").forGetter(content -> TranslatableTextContent.toOptionalList(content.args))).apply((Applicative<TranslatableTextContent, ?>)instance, TranslatableTextContent::of));
-    public static final TextContent.Type<TranslatableTextContent> TYPE = new TextContent.Type<TranslatableTextContent>(CODEC, "translatable");
     private static final StringVisitable LITERAL_PERCENT_SIGN = StringVisitable.plain("%");
     private static final StringVisitable NULL_ARGUMENT = StringVisitable.plain("null");
     private final String key;
@@ -88,9 +87,8 @@ implements TextContent {
         this.args = args;
     }
 
-    @Override
-    public TextContent.Type<?> getType() {
-        return TYPE;
+    public MapCodec<TranslatableTextContent> getCodec() {
+        return CODEC;
     }
 
     private void updateTranslations() {

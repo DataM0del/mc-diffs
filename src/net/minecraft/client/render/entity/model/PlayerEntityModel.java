@@ -19,6 +19,7 @@ import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Arm;
@@ -28,10 +29,10 @@ import net.minecraft.util.math.random.Random;
 @Environment(value=EnvType.CLIENT)
 public class PlayerEntityModel
 extends BipedEntityModel<PlayerEntityRenderState> {
-    private static final String LEFT_SLEEVE = "left_sleeve";
-    private static final String RIGHT_SLEEVE = "right_sleeve";
-    private static final String LEFT_PANTS = "left_pants";
-    private static final String RIGHT_PANTS = "right_pants";
+    protected static final String LEFT_SLEEVE = "left_sleeve";
+    protected static final String RIGHT_SLEEVE = "right_sleeve";
+    protected static final String LEFT_PANTS = "left_pants";
+    protected static final String RIGHT_PANTS = "right_pants";
     private final List<ModelPart> parts;
     public final ModelPart leftSleeve;
     public final ModelPart rightSleeve;
@@ -40,8 +41,8 @@ extends BipedEntityModel<PlayerEntityRenderState> {
     public final ModelPart jacket;
     private final boolean thinArms;
 
-    public PlayerEntityModel(ModelPart arg, boolean thinArms) {
-        super(arg, RenderLayer::getEntityTranslucent);
+    public PlayerEntityModel(ModelPart root, boolean thinArms) {
+        super(root, RenderLayer::getEntityTranslucent);
         this.thinArms = thinArms;
         this.leftSleeve = this.leftArm.getChild(LEFT_SLEEVE);
         this.rightSleeve = this.rightArm.getChild(RIGHT_SLEEVE);
@@ -77,6 +78,23 @@ extends BipedEntityModel<PlayerEntityRenderState> {
         return lv;
     }
 
+    public static EquipmentModelData<ModelData> createEquipmentModelData(Dilation hatDilation, Dilation armorDilation) {
+        return BipedEntityModel.createEquipmentModelData(hatDilation, armorDilation).map(modelData -> {
+            ModelPartData lv = modelData.getRoot();
+            ModelPartData lv2 = lv.getChild(EntityModelPartNames.LEFT_ARM);
+            ModelPartData lv3 = lv.getChild(EntityModelPartNames.RIGHT_ARM);
+            lv2.addChild(LEFT_SLEEVE, ModelPartBuilder.create(), ModelTransform.NONE);
+            lv3.addChild(RIGHT_SLEEVE, ModelPartBuilder.create(), ModelTransform.NONE);
+            ModelPartData lv4 = lv.getChild(EntityModelPartNames.LEFT_LEG);
+            ModelPartData lv5 = lv.getChild(EntityModelPartNames.RIGHT_LEG);
+            lv4.addChild(LEFT_PANTS, ModelPartBuilder.create(), ModelTransform.NONE);
+            lv5.addChild(RIGHT_PANTS, ModelPartBuilder.create(), ModelTransform.NONE);
+            ModelPartData lv6 = lv.getChild(EntityModelPartNames.BODY);
+            lv6.addChild(EntityModelPartNames.JACKET, ModelPartBuilder.create(), ModelTransform.NONE);
+            return modelData;
+        });
+    }
+
     @Override
     public void setAngles(PlayerEntityRenderState arg) {
         boolean bl;
@@ -105,16 +123,16 @@ extends BipedEntityModel<PlayerEntityRenderState> {
     }
 
     @Override
-    public void setArmAngle(Arm arm, MatrixStack matrices) {
-        this.getRootPart().applyTransform(matrices);
-        ModelPart lv = this.getArm(arm);
+    public void setArmAngle(PlayerEntityRenderState arg, Arm arg2, MatrixStack arg3) {
+        this.getRootPart().applyTransform(arg3);
+        ModelPart lv = this.getArm(arg2);
         if (this.thinArms) {
-            float f = 0.5f * (float)(arm == Arm.RIGHT ? 1 : -1);
+            float f = 0.5f * (float)(arg2 == Arm.RIGHT ? 1 : -1);
             lv.originX += f;
-            lv.applyTransform(matrices);
+            lv.applyTransform(arg3);
             lv.originX -= f;
         } else {
-            lv.applyTransform(matrices);
+            lv.applyTransform(arg3);
         }
     }
 

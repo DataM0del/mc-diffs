@@ -78,7 +78,7 @@ extends PersistentProjectileEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.isInGround()) {
                 if (this.inGroundTime % 5 == 0) {
                     this.spawnParticles(1);
@@ -87,7 +87,7 @@ extends PersistentProjectileEntity {
                 this.spawnParticles(2);
             }
         } else if (this.isInGround() && this.inGroundTime != 0 && !this.getPotionContents().equals(PotionContentsComponent.DEFAULT) && this.inGroundTime >= 600) {
-            this.getWorld().sendEntityStatus(this, (byte)0);
+            this.getEntityWorld().sendEntityStatus(this, (byte)0);
             this.setStack(new ItemStack(Items.ARROW));
         }
     }
@@ -98,7 +98,7 @@ extends PersistentProjectileEntity {
             return;
         }
         for (int k = 0; k < amount; ++k) {
-            this.getWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, j), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, j), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
         }
     }
 
@@ -129,7 +129,7 @@ extends PersistentProjectileEntity {
                 float g = (float)(i >> 8 & 0xFF) / 255.0f;
                 float h = (float)(i >> 0 & 0xFF) / 255.0f;
                 for (int j = 0; j < 20; ++j) {
-                    this.getWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
+                    this.getEntityWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
                 }
             }
         } else {

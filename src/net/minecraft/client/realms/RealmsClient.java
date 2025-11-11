@@ -60,7 +60,6 @@ import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.exception.RetryCallException;
 import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.realms.util.UploadTokenCache;
-import net.minecraft.client.session.Session;
 import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
@@ -164,8 +163,7 @@ public class RealmsClient {
     }
 
     private Set<String> fetchFeatureFlags() {
-        Session lv = MinecraftClient.getInstance().getSession();
-        if (lv.getAccountType() != Session.AccountType.MSA) {
+        if (MinecraftClient.getInstance().isOfflineDeveloperMode()) {
             return Set.of();
         }
         String string = RealmsClient.url(FEATURE_ENDPOINT, null, false);
@@ -175,8 +173,8 @@ public class RealmsClient {
             Set<String> set = jsonArray.asList().stream().map(JsonElement::getAsString).collect(Collectors.toSet());
             LOGGER.debug("Fetched Realms feature flags: {}", (Object)set);
             return set;
-        } catch (RealmsServiceException lv2) {
-            LOGGER.error("Failed to fetch Realms feature flags", lv2);
+        } catch (RealmsServiceException lv) {
+            LOGGER.error("Failed to fetch Realms feature flags", lv);
         } catch (Exception exception) {
             LOGGER.error("Could not parse Realms feature flags", exception);
         }

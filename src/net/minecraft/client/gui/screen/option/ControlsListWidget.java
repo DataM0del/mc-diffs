@@ -9,7 +9,6 @@ package net.minecraft.client.gui.screen.option;
 
 import com.google.common.collect.ImmutableList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -17,21 +16,17 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.navigation.GuiNavigation;
-import net.minecraft.client.gui.navigation.GuiNavigationPath;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.option.KeybindsScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
+import net.minecraft.client.gui.widget.NarratedMultilineTextWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import org.apache.commons.lang3.ArrayUtils;
-import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class ControlsListWidget
@@ -45,19 +40,19 @@ extends ElementListWidget<Entry> {
         this.parent = parent;
         Object[] lvs = ArrayUtils.clone(client.options.allKeys);
         Arrays.sort(lvs);
-        String string = null;
-        for (Object lv : lvs) {
-            MutableText lv2;
+        KeyBinding.Category lv = null;
+        for (Object lv2 : lvs) {
+            MutableText lv4;
             int i;
-            String string2 = ((KeyBinding)lv).getCategory();
-            if (!string2.equals(string)) {
-                string = string2;
-                this.addEntry(new CategoryEntry(Text.translatable(string2)));
+            KeyBinding.Category lv3 = ((KeyBinding)lv2).getCategory();
+            if (lv3 != lv) {
+                lv = lv3;
+                this.addEntry(new CategoryEntry(lv3));
             }
-            if ((i = client.textRenderer.getWidth(lv2 = Text.translatable(((KeyBinding)lv).getTranslationKey()))) > this.maxKeyNameLength) {
+            if ((i = client.textRenderer.getWidth(lv4 = Text.translatable(((KeyBinding)lv2).getId()))) > this.maxKeyNameLength) {
                 this.maxKeyNameLength = i;
             }
-            this.addEntry(new KeyBindingEntry((KeyBinding)lv, lv2));
+            this.addEntry(new KeyBindingEntry((KeyBinding)lv2, lv4));
         }
     }
 
@@ -78,44 +73,26 @@ extends ElementListWidget<Entry> {
     @Environment(value=EnvType.CLIENT)
     public class CategoryEntry
     extends Entry {
-        final Text text;
-        private final int textWidth;
+        private final NarratedMultilineTextWidget field_62179;
 
-        public CategoryEntry(Text text) {
-            this.text = text;
-            this.textWidth = ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.getWidth(this.text);
+        public CategoryEntry(KeyBinding.Category arg2) {
+            this.field_62179 = new NarratedMultilineTextWidget(ControlsListWidget.this.getRowWidth(), arg2.getLabel(), ((ControlsListWidget)ControlsListWidget.this).client.textRenderer, false, NarratedMultilineTextWidget.BackgroundRendering.ON_FOCUS, 4);
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            context.drawTextWithShadow(((ControlsListWidget)ControlsListWidget.this).client.textRenderer, this.text, ControlsListWidget.this.width / 2 - this.textWidth / 2, y + entryHeight - ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.fontHeight - 1, Colors.WHITE);
-        }
-
-        @Override
-        @Nullable
-        public GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
-            return null;
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            this.field_62179.setPosition(ControlsListWidget.this.width / 2 - this.field_62179.getWidth() / 2, this.getContentBottomEnd() - ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.fontHeight - 1);
+            this.field_62179.render(context, mouseX, mouseY, deltaTicks);
         }
 
         @Override
         public List<? extends Element> children() {
-            return Collections.emptyList();
+            return List.of(this.field_62179);
         }
 
         @Override
         public List<? extends Selectable> selectableChildren() {
-            return ImmutableList.of(new Selectable(){
-
-                @Override
-                public Selectable.SelectionType getType() {
-                    return Selectable.SelectionType.HOVERED;
-                }
-
-                @Override
-                public void appendNarrations(NarrationMessageBuilder builder) {
-                    builder.put(NarrationPart.TITLE, CategoryEntry.this.text);
-                }
-            });
+            return List.of(this.field_62179);
         }
 
         @Override
@@ -154,19 +131,19 @@ extends ElementListWidget<Entry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            int p = ControlsListWidget.this.getScrollbarX() - this.resetButton.getWidth() - 10;
-            int q = y - 2;
-            this.resetButton.setPosition(p, q);
-            this.resetButton.render(context, mouseX, mouseY, tickProgress);
-            int r = p - 5 - this.editButton.getWidth();
-            this.editButton.setPosition(r, q);
-            this.editButton.render(context, mouseX, mouseY, tickProgress);
-            context.drawTextWithShadow(((ControlsListWidget)ControlsListWidget.this).client.textRenderer, this.bindingName, x, y + entryHeight / 2 - ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.fontHeight / 2, Colors.WHITE);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            int k = ControlsListWidget.this.getScrollbarX() - this.resetButton.getWidth() - 10;
+            int l = this.getContentY() - 2;
+            this.resetButton.setPosition(k, l);
+            this.resetButton.render(context, mouseX, mouseY, deltaTicks);
+            int m = k - 5 - this.editButton.getWidth();
+            this.editButton.setPosition(m, l);
+            this.editButton.render(context, mouseX, mouseY, deltaTicks);
+            context.drawTextWithShadow(((ControlsListWidget)ControlsListWidget.this).client.textRenderer, this.bindingName, this.getContentX(), this.getContentMiddleY() - ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.fontHeight / 2, Colors.WHITE);
             if (this.duplicate) {
-                int s = 3;
-                int t = this.editButton.getX() - 6;
-                context.fill(t, y - 1, t + 3, y + entryHeight, Colors.RED);
+                int n = 3;
+                int o = this.editButton.getX() - 6;
+                context.fill(o, this.getContentY() - 1, o + 3, this.getContentBottomEnd(), Colors.YELLOW);
             }
         }
 
@@ -188,16 +165,16 @@ extends ElementListWidget<Entry> {
             MutableText lv = Text.empty();
             if (!this.binding.isUnbound()) {
                 for (KeyBinding lv2 : ((ControlsListWidget)ControlsListWidget.this).client.options.allKeys) {
-                    if (lv2 == this.binding || !this.binding.equals(lv2)) continue;
+                    if (lv2 == this.binding || !this.binding.equals(lv2) || lv2.isDefault() && this.binding.isDefault()) continue;
                     if (this.duplicate) {
                         lv.append(", ");
                     }
                     this.duplicate = true;
-                    lv.append(Text.translatable(lv2.getTranslationKey()));
+                    lv.append(Text.translatable(lv2.getId()));
                 }
             }
             if (this.duplicate) {
-                this.editButton.setMessage(Text.literal("[ ").append(this.editButton.getMessage().copy().formatted(Formatting.WHITE)).append(" ]").formatted(Formatting.RED));
+                this.editButton.setMessage(Text.literal("[ ").append(this.editButton.getMessage().copy().formatted(Formatting.WHITE)).append(" ]").formatted(Formatting.YELLOW));
                 this.editButton.setTooltip(Tooltip.of(Text.translatable("controls.keybinds.duplicateKeybinds", lv)));
             } else {
                 this.editButton.setTooltip(null);

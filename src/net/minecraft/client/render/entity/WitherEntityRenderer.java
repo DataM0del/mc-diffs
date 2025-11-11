@@ -69,7 +69,7 @@ extends MobEntityRenderer<WitherEntity, WitherEntityRenderState, WitherEntityMod
         arg2.invulnerableTimer = i > 0 ? (float)i - f : 0.0f;
         System.arraycopy(arg.getSideHeadPitches(), 0, arg2.sideHeadPitches, 0, arg2.sideHeadPitches.length);
         System.arraycopy(arg.getSideHeadYaws(), 0, arg2.sideHeadYaws, 0, arg2.sideHeadYaws.length);
-        arg2.renderOverlay = arg.shouldRenderOverlay();
+        arg2.armored = arg.isArmored();
     }
 
     @Override

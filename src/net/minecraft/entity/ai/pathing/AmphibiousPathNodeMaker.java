@@ -72,7 +72,7 @@ extends LandPathNodeMaker {
         }
         for (int k = 0; k < i; ++k) {
             PathNode lv5 = successors[k];
-            if (lv5.type != PathNodeType.WATER || !this.penalizeDeepWater || lv5.y >= this.entity.getWorld().getSeaLevel() - 10) continue;
+            if (lv5.type != PathNodeType.WATER || !this.penalizeDeepWater || lv5.y >= this.entity.getEntityWorld().getSeaLevel() - 10) continue;
             lv5.penalty += 1.0f;
         }
         return i;

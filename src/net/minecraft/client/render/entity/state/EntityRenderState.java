@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity.state;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
@@ -17,10 +18,12 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.text.Text;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class EntityRenderState {
+    public static final int NO_OUTLINE = 0;
     public EntityType<?> entityType;
     public double x;
     public double y;
@@ -33,6 +36,8 @@ public class EntityRenderState {
     public boolean invisible;
     public boolean sneaking;
     public boolean onFire;
+    public int light;
+    public int outlineColor = 0;
     @Nullable
     public Vec3d positionOffset;
     @Nullable
@@ -45,10 +50,20 @@ public class EntityRenderState {
     public EntityHitboxAndView hitbox;
     @Nullable
     public EntityDebugInfo debugInfo;
+    public float shadowRadius;
+    public final List<ShadowPiece> shadowPieces = new ArrayList<ShadowPiece>();
+
+    public boolean hasOutline() {
+        return this.outlineColor != 0;
+    }
 
     public void addCrashReportDetails(CrashReportSection crashReportSection) {
         crashReportSection.add("EntityRenderState", this.getClass().getCanonicalName());
         crashReportSection.add("Entity's Exact location", String.format(Locale.ROOT, "%.2f, %.2f, %.2f", this.x, this.y, this.z));
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record ShadowPiece(float relativeX, float relativeY, float relativeZ, VoxelShape shapeBelow, float alpha) {
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -60,7 +75,7 @@ public class EntityRenderState {
         public int leashHolderBlockLight = 0;
         public int leashedEntitySkyLight = 15;
         public int leashHolderSkyLight = 15;
-        public boolean field_60161 = true;
+        public boolean slack = true;
     }
 }
 

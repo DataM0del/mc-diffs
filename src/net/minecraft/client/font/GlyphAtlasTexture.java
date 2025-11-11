@@ -16,9 +16,10 @@ import java.nio.file.Path;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.font.BakedGlyph;
-import net.minecraft.client.font.RenderableGlyph;
+import net.minecraft.client.font.BakedGlyphImpl;
+import net.minecraft.client.font.GlyphMetrics;
 import net.minecraft.client.font.TextRenderLayerSet;
+import net.minecraft.client.font.UploadableGlyph;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.DynamicTexture;
 import net.minecraft.util.Identifier;
@@ -44,17 +45,17 @@ implements DynamicTexture {
     }
 
     @Nullable
-    public BakedGlyph bake(RenderableGlyph glyph) {
+    public BakedGlyphImpl bake(GlyphMetrics metrics, UploadableGlyph glyph) {
         if (glyph.hasColor() != this.hasColor) {
             return null;
         }
         Slot lv = this.rootSlot.findSlotFor(glyph);
-        if (lv != null && this.glTexture != null && this.glTextureView != null) {
-            glyph.upload(lv.x, lv.y, this.glTexture);
+        if (lv != null) {
+            glyph.upload(lv.x, lv.y, this.getGlTexture());
             float f = 256.0f;
             float g = 256.0f;
             float h = 0.01f;
-            return new BakedGlyph(this.textRenderLayers, this.glTextureView, ((float)lv.x + 0.01f) / 256.0f, ((float)lv.x - 0.01f + (float)glyph.getWidth()) / 256.0f, ((float)lv.y + 0.01f) / 256.0f, ((float)lv.y - 0.01f + (float)glyph.getHeight()) / 256.0f, glyph.getXMin(), glyph.getXMax(), glyph.getYMin(), glyph.getYMax());
+            return new BakedGlyphImpl(metrics, this.textRenderLayers, this.getGlTextureView(), ((float)lv.x + 0.01f) / 256.0f, ((float)lv.x - 0.01f + (float)glyph.getWidth()) / 256.0f, ((float)lv.y + 0.01f) / 256.0f, ((float)lv.y - 0.01f + (float)glyph.getHeight()) / 256.0f, glyph.getXMin(), glyph.getXMax(), glyph.getYMin(), glyph.getYMax());
         }
         return null;
     }
@@ -88,7 +89,7 @@ implements DynamicTexture {
         }
 
         @Nullable
-        Slot findSlotFor(RenderableGlyph glyph) {
+        Slot findSlotFor(UploadableGlyph glyph) {
             if (this.subSlot1 != null && this.subSlot2 != null) {
                 Slot lv = this.subSlot1.findSlotFor(glyph);
                 if (lv == null) {

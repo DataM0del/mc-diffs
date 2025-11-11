@@ -25,6 +25,7 @@ import net.minecraft.client.gui.widget.NarratedMultilineTextWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
@@ -101,7 +102,9 @@ extends Screen {
 
     @Override
     public void close() {
-        this.closeTime = Util.getMeasuringTimeMs();
+        if (this.closeTime == 0.0f) {
+            this.closeTime = Util.getMeasuringTimeMs();
+        }
     }
 
     private void setScreen(Screen screen) {
@@ -153,8 +156,8 @@ extends Screen {
     }
 
     @Override
-    protected void renderPanoramaBackground(DrawContext context, float deltaTicks) {
-        this.client.gameRenderer.getRotatingPanoramaRenderer().render(context, this.width, this.height, false);
+    protected boolean allowRotatingPanorama() {
+        return false;
     }
 
     private void tickNarratorPrompt() {
@@ -162,7 +165,7 @@ extends Screen {
             if (this.narratorPromptTimer < 40.0f) {
                 this.narratorPromptTimer += 1.0f;
             } else if (this.client.isWindowFocused()) {
-                Narrator.getNarrator().say(NARRATOR_PROMPT.getString(), true, 1.0f);
+                Narrator.getNarrator().say(NARRATOR_PROMPT.getString(), true, this.client.options.getSoundVolume(SoundCategory.VOICE));
                 this.narratorPrompted = true;
             }
         }

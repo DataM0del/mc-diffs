@@ -78,8 +78,8 @@ implements LayoutWidget {
     }
 
     @Override
-    public void setX(int x) {
-        this.grid.setX(x);
+    public void setX(int i) {
+        this.grid.setX(i);
     }
 
     @Override

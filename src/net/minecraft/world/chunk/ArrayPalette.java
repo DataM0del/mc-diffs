@@ -15,38 +15,32 @@ import org.apache.commons.lang3.Validate;
 
 public class ArrayPalette<T>
 implements Palette<T> {
-    private final IndexedIterable<T> idList;
     private final T[] array;
-    private final PaletteResizeListener<T> listener;
     private final int indexBits;
     private int size;
 
-    private ArrayPalette(IndexedIterable<T> idList, int bits, PaletteResizeListener<T> listener, List<T> list) {
-        this.idList = idList;
-        this.array = new Object[1 << bits];
-        this.indexBits = bits;
-        this.listener = listener;
-        Validate.isTrue(list.size() <= this.array.length, "Can't initialize LinearPalette of size %d with %d entries", this.array.length, list.size());
-        for (int j = 0; j < list.size(); ++j) {
-            this.array[j] = list.get(j);
+    private ArrayPalette(int indexBits, List<T> values) {
+        this.array = new Object[1 << indexBits];
+        this.indexBits = indexBits;
+        Validate.isTrue(values.size() <= this.array.length, "Can't initialize LinearPalette of size %d with %d entries", this.array.length, values.size());
+        for (int j = 0; j < values.size(); ++j) {
+            this.array[j] = values.get(j);
         }
-        this.size = list.size();
+        this.size = values.size();
     }
 
-    private ArrayPalette(IndexedIterable<T> idList, T[] array, PaletteResizeListener<T> listener, int indexBits, int size) {
-        this.idList = idList;
+    private ArrayPalette(T[] array, int indexBits, int size) {
         this.array = array;
-        this.listener = listener;
         this.indexBits = indexBits;
         this.size = size;
     }
 
-    public static <A> Palette<A> create(int bits, IndexedIterable<A> idList, PaletteResizeListener<A> listener, List<A> list) {
-        return new ArrayPalette<A>(idList, bits, listener, list);
+    public static <A> Palette<A> create(int bits, List<A> values) {
+        return new ArrayPalette<A>(bits, values);
     }
 
     @Override
-    public int index(T object) {
+    public int index(T object, PaletteResizeListener<T> listener) {
         int i;
         for (i = 0; i < this.size; ++i) {
             if (this.array[i] != object) continue;
@@ -56,7 +50,7 @@ implements Palette<T> {
             this.array[i] = object;
             return i;
         }
-        return this.listener.onResize(this.indexBits + 1, object);
+        return listener.onResize(this.indexBits + 1, object);
     }
 
     @Override
@@ -77,26 +71,26 @@ implements Palette<T> {
     }
 
     @Override
-    public void readPacket(PacketByteBuf buf) {
+    public void readPacket(PacketByteBuf buf, IndexedIterable<T> idList) {
         this.size = buf.readVarInt();
         for (int i = 0; i < this.size; ++i) {
-            this.array[i] = this.idList.getOrThrow(buf.readVarInt());
+            this.array[i] = idList.getOrThrow(buf.readVarInt());
         }
     }
 
     @Override
-    public void writePacket(PacketByteBuf buf) {
+    public void writePacket(PacketByteBuf buf, IndexedIterable<T> idList) {
         buf.writeVarInt(this.size);
         for (int i = 0; i < this.size; ++i) {
-            buf.writeVarInt(this.idList.getRawId(this.array[i]));
+            buf.writeVarInt(idList.getRawId(this.array[i]));
         }
     }
 
     @Override
-    public int getPacketSize() {
+    public int getPacketSize(IndexedIterable<T> idList) {
         int i = VarInts.getSizeInBytes(this.getSize());
         for (int j = 0; j < this.getSize(); ++j) {
-            i += VarInts.getSizeInBytes(this.idList.getRawId(this.array[j]));
+            i += VarInts.getSizeInBytes(idList.getRawId(this.array[j]));
         }
         return i;
     }
@@ -107,8 +101,8 @@ implements Palette<T> {
     }
 
     @Override
-    public Palette<T> copy(PaletteResizeListener<T> resizeListener) {
-        return new ArrayPalette<Object>(this.idList, (Object[])this.array.clone(), resizeListener, this.indexBits, this.size);
+    public Palette<T> copy() {
+        return new ArrayPalette<Object>((Object[])this.array.clone(), this.indexBits, this.size);
     }
 }
 

@@ -13,7 +13,6 @@ import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.SpriteAtlasTexture;
@@ -62,21 +61,6 @@ public enum BlockRenderLayer {
         AbstractTexture lv2 = lv.getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
         lv2.setUseMipmaps(this.mipmap);
         return lv2.getGlTextureView();
-    }
-
-    public Framebuffer getFramebuffer() {
-        MinecraftClient lv = MinecraftClient.getInstance();
-        switch (this.ordinal()) {
-            case 4: {
-                Framebuffer lv2 = lv.worldRenderer.getWeatherFramebuffer();
-                return lv2 != null ? lv2 : lv.getFramebuffer();
-            }
-            case 3: {
-                Framebuffer lv2 = lv.worldRenderer.getTranslucentFramebuffer();
-                return lv2 != null ? lv2 : lv.getFramebuffer();
-            }
-        }
-        return lv.getFramebuffer();
     }
 }
 

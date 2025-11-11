@@ -37,6 +37,7 @@ import net.minecraft.world.SectionDistanceLevelPropagator;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.debug.data.PoiDebugData;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestSet;
 import net.minecraft.world.poi.PointOfInterestType;
@@ -44,6 +45,7 @@ import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.world.storage.ChunkPosKeyedStorage;
 import net.minecraft.world.storage.SerializingRegionBasedStorage;
 import net.minecraft.world.storage.StorageKey;
+import org.jetbrains.annotations.Nullable;
 
 public class PointOfInterestStorage
 extends SerializingRegionBasedStorage<PointOfInterestSet, PointOfInterestSet.Serialized> {
@@ -57,8 +59,9 @@ extends SerializingRegionBasedStorage<PointOfInterestSet, PointOfInterestSet.Ser
         this.pointOfInterestDistanceTracker = new PointOfInterestDistanceTracker();
     }
 
-    public void add(BlockPos pos, RegistryEntry<PointOfInterestType> type) {
-        ((PointOfInterestSet)this.getOrCreate(ChunkSectionPos.toLong(pos))).add(pos, type);
+    @Nullable
+    public PointOfInterest add(BlockPos pos, RegistryEntry<PointOfInterestType> type) {
+        return ((PointOfInterestSet)this.getOrCreate(ChunkSectionPos.toLong(pos))).add(pos, type);
     }
 
     public void remove(BlockPos pos) {
@@ -143,10 +146,10 @@ extends SerializingRegionBasedStorage<PointOfInterestSet, PointOfInterestSet.Ser
         return this.get(ChunkSectionPos.toLong(pos)).flatMap(poiSet -> poiSet.getType(pos));
     }
 
-    @Deprecated
+    @Nullable
     @Debug
-    public int getFreeTickets(BlockPos pos) {
-        return this.get(ChunkSectionPos.toLong(pos)).map(poiSet -> poiSet.getFreeTickets(pos)).orElse(0);
+    public PoiDebugData getDebugData(BlockPos pos) {
+        return this.get(ChunkSectionPos.toLong(pos)).flatMap(poiSet -> poiSet.getDebugData(pos)).orElse(null);
     }
 
     public int getDistanceFromNearestOccupied(ChunkSectionPos pos) {

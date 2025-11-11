@@ -143,7 +143,7 @@ implements Ownable {
     @Override
     @Nullable
     public MobEntity getOwner() {
-        return LazyEntityReference.resolve(this.owner, this.getWorld(), MobEntity.class);
+        return LazyEntityReference.resolve(this.owner, this.getEntityWorld(), MobEntity.class);
     }
 
     @Nullable
@@ -163,7 +163,7 @@ implements Ownable {
     private void setVexFlag(int mask, boolean value) {
         int j = this.dataTracker.get(VEX_FLAGS).byteValue();
         j = value ? (j |= mask) : (j &= ~mask);
-        this.dataTracker.set(VEX_FLAGS, (byte)(j & 0xFF));
+        this.dataTracker.set(VEX_FLAGS, (byte)(j & (CHARGING_FLAG | 0xFE)));
     }
 
     public boolean isCharging() {
@@ -175,7 +175,7 @@ implements Ownable {
     }
 
     public void setOwner(MobEntity owner) {
-        this.owner = new LazyEntityReference<MobEntity>(owner);
+        this.owner = LazyEntityReference.of(owner);
     }
 
     public void setLifeTicks(int lifeTicks) {
@@ -304,7 +304,7 @@ implements Ownable {
                 return;
             }
             if (VexEntity.this.getBoundingBox().intersects(lv.getBoundingBox())) {
-                VexEntity.this.tryAttack(ChargeTargetGoal.castToServerWorld(VexEntity.this.getWorld()), lv);
+                VexEntity.this.tryAttack(ChargeTargetGoal.castToServerWorld(VexEntity.this.getEntityWorld()), lv);
                 VexEntity.this.setCharging(false);
             } else {
                 double d = VexEntity.this.squaredDistanceTo(lv);
@@ -340,7 +340,7 @@ implements Ownable {
             }
             for (int i = 0; i < 3; ++i) {
                 BlockPos lv2 = lv.add(VexEntity.this.random.nextInt(15) - 7, VexEntity.this.random.nextInt(11) - 5, VexEntity.this.random.nextInt(15) - 7);
-                if (!VexEntity.this.getWorld().isAir(lv2)) continue;
+                if (!VexEntity.this.getEntityWorld().isAir(lv2)) continue;
                 VexEntity.this.moveControl.moveTo((double)lv2.getX() + 0.5, (double)lv2.getY() + 0.5, (double)lv2.getZ() + 0.5, 0.25);
                 if (VexEntity.this.getTarget() != null) break;
                 VexEntity.this.getLookControl().lookAt((double)lv2.getX() + 0.5, (double)lv2.getY() + 0.5, (double)lv2.getZ() + 0.5, 180.0f, 20.0f);

@@ -10,8 +10,7 @@ package net.minecraft.client.render.entity.feature;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -34,15 +33,12 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, PlayerEntityRenderState arg3, float f, float g) {
-        if (!"deadmau5".equals(arg3.name) || arg3.invisible) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, PlayerEntityRenderState arg3, float f, float g) {
+        if (!arg3.extraEars || arg3.invisible) {
             return;
         }
-        VertexConsumer lv = arg2.getBuffer(RenderLayer.getEntitySolid(arg3.skinTextures.texture()));
         int j = LivingEntityRenderer.getOverlay(arg3, 0.0f);
-        ((PlayerEntityModel)this.getContextModel()).copyTransforms(this.model);
-        this.model.setAngles(arg3);
-        this.model.render(arg, lv, i, j);
+        arg2.submitModel(this.model, arg3, arg, RenderLayer.getEntitySolid(arg3.skinTextures.body().texturePath()), i, j, arg3.outlineColor, null);
     }
 }
 

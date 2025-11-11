@@ -15,11 +15,16 @@ import net.minecraft.client.render.RenderLayer;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class SkullBlockEntityModel
-extends Model {
+extends Model<SkullModelState> {
     public SkullBlockEntityModel(ModelPart root) {
         super(root, RenderLayer::getEntityTranslucent);
     }
 
-    public abstract void setHeadRotation(float var1, float var2, float var3);
+    @Environment(value=EnvType.CLIENT)
+    public static class SkullModelState {
+        public float poweredTicks;
+        public float yaw;
+        public float pitch;
+    }
 }
 

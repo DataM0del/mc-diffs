@@ -48,7 +48,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.GameEventTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -218,7 +217,7 @@ Vibrations {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!this.getWorld().isClient && this.isAlive() && this.age % 10 == 0) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && this.age % 10 == 0) {
             this.heal(1.0f);
         }
         if (this.isDancing() && this.shouldStopDancing() && this.age % 20 == 0) {
@@ -231,7 +230,7 @@ Vibrations {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.lastItemHoldAnimationTicks = this.itemHoldAnimationTicks;
             this.itemHoldAnimationTicks = this.isHoldingItem() ? MathHelper.clamp(this.itemHoldAnimationTicks + 1.0f, 0.0f, 5.0f) : MathHelper.clamp(this.itemHoldAnimationTicks - 1.0f, 0.0f, 5.0f);
             if (this.isDancing()) {
@@ -245,7 +244,7 @@ Vibrations {
                 this.lastSpinningAnimationTicks = 0.0f;
             }
         } else {
-            Vibrations.Ticker.tick(this.getWorld(), this.vibrationListenerData, this.vibrationCallback);
+            Vibrations.Ticker.tick(this.getEntityWorld(), this.vibrationListenerData, this.vibrationCallback);
             if (this.isPanicking()) {
                 this.setDancing(false);
             }
@@ -276,8 +275,8 @@ Vibrations {
         ItemStack lv2 = this.getStackInHand(Hand.MAIN_HAND);
         if (this.isDancing() && lv.isIn(ItemTags.DUPLICATES_ALLAYS) && this.canDuplicate()) {
             this.duplicate();
-            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_BREEDING_PARTICLES);
-            this.getWorld().playSoundFromEntity(player, this, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.NEUTRAL, 2.0f, 1.0f);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_BREEDING_PARTICLES);
+            this.getEntityWorld().playSoundFromEntity(player, this, SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.NEUTRAL, 2.0f, 1.0f);
             this.decrementStackUnlessInCreative(player, lv);
             return ActionResult.SUCCESS;
         }
@@ -285,16 +284,16 @@ Vibrations {
             ItemStack lv3 = lv.copyWithCount(1);
             this.setStackInHand(Hand.MAIN_HAND, lv3);
             this.decrementStackUnlessInCreative(player, lv);
-            this.getWorld().playSoundFromEntity(player, this, SoundEvents.ENTITY_ALLAY_ITEM_GIVEN, SoundCategory.NEUTRAL, 2.0f, 1.0f);
+            this.getEntityWorld().playSoundFromEntity(player, this, SoundEvents.ENTITY_ALLAY_ITEM_GIVEN, SoundCategory.NEUTRAL, 2.0f, 1.0f);
             this.getBrain().remember(MemoryModuleType.LIKED_PLAYER, player.getUuid());
             return ActionResult.SUCCESS;
         }
         if (!lv2.isEmpty() && hand == Hand.MAIN_HAND && lv.isEmpty()) {
             this.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-            this.getWorld().playSoundFromEntity(player, this, SoundEvents.ENTITY_ALLAY_ITEM_TAKEN, SoundCategory.NEUTRAL, 2.0f, 1.0f);
+            this.getEntityWorld().playSoundFromEntity(player, this, SoundEvents.ENTITY_ALLAY_ITEM_TAKEN, SoundCategory.NEUTRAL, 2.0f, 1.0f);
             this.swingHand(Hand.MAIN_HAND);
             for (ItemStack lv4 : this.getInventory().clearToList()) {
-                TargetUtil.give(this, lv4, this.getPos());
+                TargetUtil.give(this, lv4, this.getEntityPos());
             }
             this.getBrain().forget(MemoryModuleType.LIKED_PLAYER);
             player.giveItemStack(lv2);
@@ -347,19 +346,13 @@ Vibrations {
     }
 
     @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-    }
-
-    @Override
     public boolean isFlappingWings() {
         return !this.isOnGround();
     }
 
     @Override
     public void updateEventHandler(BiConsumer<EntityGameEventHandler<?>, ServerWorld> callback) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             callback.accept(this.gameEventHandler, lv);
@@ -372,14 +365,14 @@ Vibrations {
     }
 
     public void setDancing(boolean dancing) {
-        if (this.getWorld().isClient || !this.canActVoluntarily() || dancing && this.isPanicking()) {
+        if (this.getEntityWorld().isClient() || !this.canActVoluntarily() || dancing && this.isPanicking()) {
             return;
         }
         this.dataTracker.set(DANCING, dancing);
     }
 
     private boolean shouldStopDancing() {
-        return this.jukeboxPos == null || !this.jukeboxPos.isWithinDistance(this.getPos(), (double)GameEvent.JUKEBOX_PLAY.value().notificationRadius()) || !this.getWorld().getBlockState(this.jukeboxPos).isOf(Blocks.JUKEBOX);
+        return this.jukeboxPos == null || !this.jukeboxPos.isWithinDistance(this.getEntityPos(), (double)GameEvent.JUKEBOX_PLAY.value().notificationRadius()) || !this.getEntityWorld().getBlockState(this.jukeboxPos).isOf(Blocks.JUKEBOX);
     }
 
     public float getItemHoldAnimationTicks(float tickProgress) {
@@ -438,7 +431,7 @@ Vibrations {
     }
 
     private void tickDuplicationCooldown() {
-        if (!this.getWorld().isClient() && this.duplicationCooldown > 0L) {
+        if (!this.getEntityWorld().isClient() && this.duplicationCooldown > 0L) {
             this.setDuplicationCooldown(this.duplicationCooldown - 1L);
         }
     }
@@ -449,13 +442,13 @@ Vibrations {
     }
 
     private void duplicate() {
-        AllayEntity lv = EntityType.ALLAY.create(this.getWorld(), SpawnReason.BREEDING);
+        AllayEntity lv = EntityType.ALLAY.create(this.getEntityWorld(), SpawnReason.BREEDING);
         if (lv != null) {
-            lv.refreshPositionAfterTeleport(this.getPos());
+            lv.refreshPositionAfterTeleport(this.getEntityPos());
             lv.setPersistent();
             lv.startDuplicationCooldown();
             this.startDuplicationCooldown();
-            this.getWorld().spawnEntity(lv);
+            this.getEntityWorld().spawnEntity(lv);
         }
     }
 
@@ -491,7 +484,7 @@ Vibrations {
         double d = this.random.nextGaussian() * 0.02;
         double e = this.random.nextGaussian() * 0.02;
         double f = this.random.nextGaussian() * 0.02;
-        this.getWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+        this.getEntityWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
     }
 
     @Override

@@ -237,10 +237,8 @@ implements AutoCloseable {
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", gpuBufferSlice);
             renderPass.setIndexBuffer(gpuBuffer, lv4.getIndexType());
-            renderPass.setVertexBuffer(0, RenderSystem.getQuadVertexBuffer());
             renderPass.setUniform("CloudInfo", this.cloudInfoBuffer.getBlocking());
             renderPass.setUniform("CloudFaces", this.cloudFacesBuffer.getBlocking());
-            renderPass.setPipeline(renderPipeline);
             renderPass.drawIndexed(0, 0, 6 * this.instanceCount, 1);
         }
     }

@@ -9,20 +9,20 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class SuspendParticle
-extends SpriteBillboardParticle {
-    SuspendParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i) {
-        super(arg, d, e, f, g, h, i);
+extends BillboardParticle {
+    SuspendParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i, Sprite arg2) {
+        super(arg, d, e, f, g, h, i, arg2);
         float j;
         this.red = j = this.random.nextFloat() * 0.1f + 0.2f;
         this.green = j;
@@ -36,8 +36,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -71,16 +71,10 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i);
-            lv.setSprite(this.spriteProvider);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i, this.spriteProvider.getSprite(arg3));
             lv.setColor(1.0f, 1.0f, 1.0f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -94,18 +88,12 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i, this.spriteProvider.getSprite(arg3));
             lv.setColor(0.3f, 0.5f, 1.0f);
-            lv.setSprite(this.spriteProvider);
-            lv.setAlpha(1.0f - arg2.random.nextFloat() * 0.7f);
+            lv.setAlpha(1.0f - arg3.nextFloat() * 0.7f);
             lv.setMaxAge(lv.getMaxAge() / 2);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -119,17 +107,11 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i);
-            lv.setSprite(this.spriteProvider);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i, this.spriteProvider.getSprite(arg3));
             lv.setColor(1.0f, 1.0f, 1.0f);
             lv.setMaxAge(3 + arg2.getRandom().nextInt(5));
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -143,16 +125,10 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i);
-            lv.setSprite(this.spriteProvider);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i, this.spriteProvider.getSprite(arg3));
             lv.setColor(1.0f, 1.0f, 1.0f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -166,15 +142,8 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            SuspendParticle lv = new SuspendParticle(arg2, d, e, f, g, h, i);
-            lv.setSprite(this.spriteProvider);
-            return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new SuspendParticle(arg2, d, e, f, g, h, i, this.spriteProvider.getSprite(arg3));
         }
     }
 }

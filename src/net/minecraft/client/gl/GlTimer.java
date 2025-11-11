@@ -8,12 +8,9 @@
 package net.minecraft.client.gl;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jetbrains.annotations.Nullable;
 import org.lwjgl.opengl.ARBTimerQuery;
-import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL32C;
 import org.lwjgl.opengl.GL33;
@@ -22,8 +19,12 @@ import org.lwjgl.opengl.GL33;
 public class GlTimer {
     private int queryId;
 
-    public static Optional<GlTimer> getInstance() {
+    public static GlTimer getInstance() {
         return InstanceHolder.INSTANCE;
+    }
+
+    public boolean isRunning() {
+        return this.queryId != 0;
     }
 
     public void beginProfile() {
@@ -48,16 +49,12 @@ public class GlTimer {
 
     @Environment(value=EnvType.CLIENT)
     static class InstanceHolder {
-        static final Optional<GlTimer> INSTANCE = Optional.ofNullable(InstanceHolder.create());
+        static final GlTimer INSTANCE = InstanceHolder.create();
 
         private InstanceHolder() {
         }
 
-        @Nullable
         private static GlTimer create() {
-            if (!GL.getCapabilities().GL_ARB_timer_query) {
-                return null;
-            }
             return new GlTimer();
         }
     }

@@ -40,7 +40,7 @@ public enum EntityConversionType {
             }
             if ((lv3 = oldEntity.getVehicle()) != null) {
                 oldEntity.stopRiding();
-                newEntity.startRiding(lv3);
+                newEntity.startRiding(lv3, false, false);
             }
             if (context.keepEquipment()) {
                 for (EquipmentSlot lv4 : EquipmentSlot.VALUES) {
@@ -136,7 +136,7 @@ public enum EntityConversionType {
             EntityConversionType.copyComponent(oldEntity, newEntity, lv6);
         }
         if (context.team() != null) {
-            Scoreboard lv7 = newEntity.getWorld().getScoreboard();
+            Scoreboard lv7 = newEntity.getEntityWorld().getScoreboard();
             lv7.addScoreHolderToTeam(newEntity.getUuidAsString(), context.team());
             if (oldEntity.getScoreboardTeam() != null && oldEntity.getScoreboardTeam() == context.team()) {
                 lv7.removeScoreHolderFromTeam(oldEntity.getUuidAsString(), oldEntity.getScoreboardTeam());

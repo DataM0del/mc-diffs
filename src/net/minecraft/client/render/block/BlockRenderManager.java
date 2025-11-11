@@ -25,9 +25,9 @@ import net.minecraft.client.render.block.FluidRenderer;
 import net.minecraft.client.render.block.entity.LoadedBlockEntityModels;
 import net.minecraft.client.render.model.BlockModelPart;
 import net.minecraft.client.render.model.BlockStateModel;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.fluid.FluidState;
-import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SynchronousResourceReloader;
 import net.minecraft.util.crash.CrashException;
@@ -41,6 +41,7 @@ import net.minecraft.world.BlockRenderView;
 public class BlockRenderManager
 implements SynchronousResourceReloader {
     private final BlockModels models;
+    private final SpriteHolder spriteHolder;
     private final BlockModelRenderer blockModelRenderer;
     private final Supplier<LoadedBlockEntityModels> blockEntityModelsGetter;
     private final FluidRenderer fluidRenderer;
@@ -48,8 +49,9 @@ implements SynchronousResourceReloader {
     private final List<BlockModelPart> parts = new ArrayList<BlockModelPart>();
     private final BlockColors blockColors;
 
-    public BlockRenderManager(BlockModels models, Supplier<LoadedBlockEntityModels> blockEntityModelsGetter, BlockColors blockColors) {
+    public BlockRenderManager(BlockModels models, SpriteHolder spriteHolder, Supplier<LoadedBlockEntityModels> blockEntityModelsGetter, BlockColors blockColors) {
         this.models = models;
+        this.spriteHolder = spriteHolder;
         this.blockEntityModelsGetter = blockEntityModelsGetter;
         this.blockColors = blockColors;
         this.blockModelRenderer = new BlockModelRenderer(this.blockColors);
@@ -112,12 +114,11 @@ implements SynchronousResourceReloader {
         float g = (float)(k >> 8 & 0xFF) / 255.0f;
         float h = (float)(k & 0xFF) / 255.0f;
         BlockModelRenderer.render(matrices.peek(), vertexConsumers.getBuffer(RenderLayers.getEntityBlockLayer(state)), lv2, f, g, h, light, overlay);
-        this.blockEntityModelsGetter.get().render(state.getBlock(), ItemDisplayContext.NONE, matrices, vertexConsumers, light, overlay);
     }
 
     @Override
     public void reload(ResourceManager manager) {
-        this.fluidRenderer.onResourceReload();
+        this.fluidRenderer.onResourceReload(this.models, this.spriteHolder);
     }
 }
 

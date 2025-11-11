@@ -34,7 +34,7 @@ extends Sensor<LivingEntity> {
             lv.forget(MemoryModuleType.HURT_BY);
         }
         lv.getOptionalRegisteredMemory(MemoryModuleType.HURT_BY_ENTITY).ifPresent(hurtByEntity -> {
-            if (!hurtByEntity.isAlive() || hurtByEntity.getWorld() != world) {
+            if (!hurtByEntity.isAlive() || hurtByEntity.getEntityWorld() != world) {
                 lv.forget(MemoryModuleType.HURT_BY_ENTITY);
             }
         });

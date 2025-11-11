@@ -165,16 +165,16 @@ extends VehicleEntity {
         for (EntityPose lv4 : immutableList) {
             EntityDimensions lv5 = passenger.getDimensions(lv4);
             float f = Math.min(lv5.width(), 1.0f) / 2.0f;
-            Iterator iterator = DISMOUNT_FREE_Y_SPACES_NEEDED.get((Object)lv4).iterator();
+            Iterator iterator = DISMOUNT_FREE_Y_SPACES_NEEDED.get(lv4).iterator();
             while (iterator.hasNext()) {
                 int i = (Integer)iterator.next();
                 for (int[] js : is) {
                     lv3.set(lv2.getX() + js[0], lv2.getY() + i, lv2.getZ() + js[1]);
-                    double d = this.getWorld().getDismountHeight(Dismounting.getCollisionShape(this.getWorld(), lv3), () -> Dismounting.getCollisionShape(this.getWorld(), (BlockPos)lv3.down()));
+                    double d = this.getEntityWorld().getDismountHeight(Dismounting.getCollisionShape(this.getEntityWorld(), lv3), () -> Dismounting.getCollisionShape(this.getEntityWorld(), (BlockPos)lv3.down()));
                     if (!Dismounting.canDismountInBlock(d)) continue;
                     Box lv6 = new Box(-f, 0.0, -f, f, lv5.height(), f);
                     Vec3d lv7 = Vec3d.ofCenter(lv3, d);
-                    if (!Dismounting.canPlaceEntityAt(this.getWorld(), passenger, lv6.offset(lv7))) continue;
+                    if (!Dismounting.canPlaceEntityAt(this.getEntityWorld(), passenger, lv6.offset(lv7))) continue;
                     passenger.setPose(lv4);
                     return lv7;
                 }
@@ -186,7 +186,7 @@ extends VehicleEntity {
             int j;
             double h;
             double g = passenger.getDimensions(lv8).height();
-            if (!(e + g <= (h = Dismounting.getCeilingHeight(lv3, j = MathHelper.ceil(e - (double)lv3.getY() + g), pos -> this.getWorld().getBlockState((BlockPos)pos).getCollisionShape(this.getWorld(), (BlockPos)pos))))) continue;
+            if (!(e + g <= (h = Dismounting.getCeilingHeight(lv3, j = MathHelper.ceil(e - (double)lv3.getY() + g), pos -> this.getEntityWorld().getBlockState((BlockPos)pos).getCollisionShape(this.getEntityWorld(), (BlockPos)pos))))) continue;
             passenger.setPose(lv8);
             break;
         }
@@ -195,7 +195,7 @@ extends VehicleEntity {
 
     @Override
     protected float getVelocityMultiplier() {
-        BlockState lv = this.getWorld().getBlockState(this.getBlockPos());
+        BlockState lv = this.getEntityWorld().getBlockState(this.getBlockPos());
         if (lv.isIn(BlockTags.RAILS)) {
             return 1.0f;
         }
@@ -256,12 +256,12 @@ extends VehicleEntity {
         int i = MathHelper.floor(this.getX());
         int j = MathHelper.floor(this.getY());
         int k = MathHelper.floor(this.getZ());
-        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
+        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getEntityWorld())) {
             double d = this.getY() - 0.1 - (double)1.0E-5f;
-            if (this.getWorld().getBlockState(BlockPos.ofFloored(i, d, k)).isIn(BlockTags.RAILS)) {
+            if (this.getEntityWorld().getBlockState(BlockPos.ofFloored(i, d, k)).isIn(BlockTags.RAILS)) {
                 j = MathHelper.floor(d);
             }
-        } else if (this.getWorld().getBlockState(new BlockPos(i, j - 1, k)).isIn(BlockTags.RAILS)) {
+        } else if (this.getEntityWorld().getBlockState(new BlockPos(i, j - 1, k)).isIn(BlockTags.RAILS)) {
             --j;
         }
         return new BlockPos(i, j, k);
@@ -307,13 +307,12 @@ extends VehicleEntity {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        Vec3d lv = this.getVelocity();
-        this.controller.setLerpTargetVelocity(lv.x, lv.y, lv.z);
+        this.controller.setLerpTargetVelocity(this.getVelocity());
     }
 
     @Override
-    public void setVelocityClient(double x, double y, double z) {
-        this.controller.setLerpTargetVelocity(x, y, z);
+    public void setVelocityClient(Vec3d clientVelocity) {
+        this.controller.setLerpTargetVelocity(clientVelocity);
     }
 
     protected void moveOnRail(ServerWorld world) {
@@ -339,12 +338,12 @@ extends VehicleEntity {
 
     @Override
     public void move(MovementType type, Vec3d movement) {
-        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
-            Vec3d lv = this.getPos().add(movement);
+        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getEntityWorld())) {
+            Vec3d lv = this.getEntityPos().add(movement);
             super.move(type, movement);
             boolean bl = this.controller.handleCollision();
             if (bl) {
-                super.move(type, lv.subtract(this.getPos()));
+                super.move(type, lv.subtract(this.getEntityPos()));
             }
             if (type.equals((Object)MovementType.PISTON)) {
                 this.onRail = false;
@@ -357,10 +356,10 @@ extends VehicleEntity {
 
     @Override
     public void tickBlockCollision() {
-        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
+        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getEntityWorld())) {
             super.tickBlockCollision();
         } else {
-            this.tickBlockCollision(this.getPos(), this.getPos());
+            this.tickBlockCollision(this.getEntityPos(), this.getEntityPos());
             this.clearQueuedCollisionChecks();
         }
     }
@@ -383,7 +382,7 @@ extends VehicleEntity {
     }
 
     public Vec3d getLaunchDirection(BlockPos railPos) {
-        BlockState lv = this.getWorld().getBlockState(railPos);
+        BlockState lv = this.getEntityWorld().getBlockState(railPos);
         if (!lv.isOf(Blocks.POWERED_RAIL) || !lv.get(PoweredRailBlock.POWERED).booleanValue()) {
             return Vec3d.ZERO;
         }
@@ -407,7 +406,7 @@ extends VehicleEntity {
     }
 
     public boolean willHitBlockAt(BlockPos pos) {
-        return this.getWorld().getBlockState(pos).isSolidBlock(this.getWorld(), pos);
+        return this.getEntityWorld().getBlockState(pos).isSolidBlock(this.getEntityWorld(), pos);
     }
 
     protected Vec3d applySlowdown(Vec3d velocity) {
@@ -441,7 +440,7 @@ extends VehicleEntity {
     @Override
     public void pushAwayFrom(Entity entity) {
         double e;
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         if (entity.noClip || this.noClip) {
@@ -479,7 +478,7 @@ extends VehicleEntity {
     private void pushAwayFromMinecart(AbstractMinecartEntity entity, double xDiff, double zDiff) {
         double g;
         double f;
-        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
+        if (AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getEntityWorld())) {
             f = this.getVelocity().x;
             g = this.getVelocity().z;
         } else {
@@ -489,7 +488,7 @@ extends VehicleEntity {
         Vec3d lv = new Vec3d(f, 0.0, g).normalize();
         Vec3d lv2 = new Vec3d(MathHelper.cos(this.getYaw() * ((float)Math.PI / 180)), 0.0, MathHelper.sin(this.getYaw() * ((float)Math.PI / 180))).normalize();
         double h = Math.abs(lv.dotProduct(lv2));
-        if (h < (double)0.8f && !AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
+        if (h < (double)0.8f && !AbstractMinecartEntity.areMinecartImprovementsEnabled(this.getEntityWorld())) {
             return;
         }
         Vec3d lv3 = this.getVelocity();

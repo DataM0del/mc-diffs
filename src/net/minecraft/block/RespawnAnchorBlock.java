@@ -38,6 +38,7 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.CollisionView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProperties;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.explosion.ExplosionBehavior;
@@ -83,7 +84,7 @@ extends Block {
             if (player instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv = (ServerPlayerEntity)player;
                 ServerPlayerEntity.Respawn lv2 = lv.getRespawn();
-                ServerPlayerEntity.Respawn lv3 = new ServerPlayerEntity.Respawn(world.getRegistryKey(), pos, 0.0f, false);
+                ServerPlayerEntity.Respawn lv3 = new ServerPlayerEntity.Respawn(WorldProperties.SpawnPoint.create(world.getRegistryKey(), pos, 0.0f, 0.0f), false);
                 if (lv2 == null || !lv2.posEquals(lv3)) {
                     lv.setSpawnPoint(lv3, true);
                     world.playSound(null, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_RESPAWN_ANCHOR_SET_SPAWN, SoundCategory.BLOCKS, 1.0f, 1.0f);
@@ -92,7 +93,7 @@ extends Block {
             }
             return ActionResult.CONSUME;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             this.explode(state, world, pos);
         }
         return ActionResult.SUCCESS;
@@ -181,7 +182,7 @@ extends Block {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return RespawnAnchorBlock.getLightLevel(state, 15);
     }
 

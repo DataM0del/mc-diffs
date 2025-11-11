@@ -26,10 +26,12 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
 
 public class SummonCommand {
     private static final SimpleCommandExceptionType FAILED_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.summon.failed"));
+    private static final SimpleCommandExceptionType FAILED_PEACEFUL_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.summon.failed.peaceful"));
     private static final SimpleCommandExceptionType FAILED_UUID_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.summon.failed.uuid"));
     private static final SimpleCommandExceptionType INVALID_POSITION_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.summon.invalidPosition"));
 
@@ -42,6 +44,9 @@ public class SummonCommand {
         if (!World.isValid(lv)) {
             throw INVALID_POSITION_EXCEPTION.create();
         }
+        if (source.getWorld().getDifficulty() == Difficulty.PEACEFUL && !entityType.value().isAllowedInPeaceful()) {
+            throw FAILED_PEACEFUL_EXCEPTION.create();
+        }
         NbtCompound lv2 = nbt.copy();
         lv2.putString("id", entityType.registryKey().getValue().toString());
         ServerWorld lv3 = source.getWorld();
@@ -53,7 +58,8 @@ public class SummonCommand {
             throw FAILED_EXCEPTION.create();
         }
         if (initialize && lv4 instanceof MobEntity) {
-            ((MobEntity)lv4).initialize(source.getWorld(), source.getWorld().getLocalDifficulty(lv4.getBlockPos()), SpawnReason.COMMAND, null);
+            MobEntity lv5 = (MobEntity)lv4;
+            lv5.initialize(source.getWorld(), source.getWorld().getLocalDifficulty(lv4.getBlockPos()), SpawnReason.COMMAND, null);
         }
         if (!lv3.spawnNewEntityAndPassengers(lv4)) {
             throw FAILED_UUID_EXCEPTION.create();

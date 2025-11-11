@@ -21,6 +21,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.dynamic.CodecHolder;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.function.ToFloatFunction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.noise.DoublePerlinNoiseSampler;
@@ -70,7 +71,8 @@ public final class DensityFunctionTypes {
         }
         DensityFunctionTypes.register(registry, "spline", Spline.CODEC_HOLDER);
         DensityFunctionTypes.register(registry, "constant", Constant.CODEC_HOLDER);
-        return DensityFunctionTypes.register(registry, "y_clamped_gradient", YClampedGradient.CODEC_HOLDER);
+        DensityFunctionTypes.register(registry, "y_clamped_gradient", YClampedGradient.CODEC_HOLDER);
+        return DensityFunctionTypes.register(registry, "find_top_surface", FindTopSurface.CODEC_HOLDER);
     }
 
     private static MapCodec<? extends DensityFunction> register(Registry<MapCodec<? extends DensityFunction>> registry, String id, CodecHolder<? extends DensityFunction> codecHolder) {
@@ -234,6 +236,10 @@ public final class DensityFunctionTypes {
 
     public static DensityFunction lerp(DensityFunction delta, double start, DensityFunction end) {
         return DensityFunctionTypes.add(DensityFunctionTypes.mul(delta, DensityFunctionTypes.add(end, DensityFunctionTypes.constant(-start))), DensityFunctionTypes.constant(start));
+    }
+
+    public static DensityFunction findTopSurface(DensityFunction density, DensityFunction upperBound, int lowerBound, int cellHeight) {
+        return new FindTopSurface(density, upperBound, lowerBound, cellHeight);
     }
 
     protected static enum BlendAlpha implements DensityFunction.Base
@@ -731,12 +737,19 @@ public final class DensityFunctionTypes {
     {
         public static UnaryOperation create(Type type, DensityFunction input) {
             double d = input.minValue();
-            double e = UnaryOperation.apply(type, d);
-            double f = UnaryOperation.apply(type, input.maxValue());
-            if (type == Type.ABS || type == Type.SQUARE) {
-                return new UnaryOperation(type, input, Math.max(0.0, d), Math.max(e, f));
+            double e = input.maxValue();
+            double f = UnaryOperation.apply(type, d);
+            double g = UnaryOperation.apply(type, e);
+            if (type == Type.INVERT) {
+                if (d < 0.0 && e > 0.0) {
+                    return new UnaryOperation(type, input, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
+                }
+                return new UnaryOperation(type, input, g, f);
             }
-            return new UnaryOperation(type, input, e, f);
+            if (type == Type.ABS || type == Type.SQUARE) {
+                return new UnaryOperation(type, input, Math.max(0.0, d), Math.max(f, g));
+            }
+            return new UnaryOperation(type, input, f, g);
         }
 
         private static double apply(Type type, double density) {
@@ -757,7 +770,8 @@ public final class DensityFunctionTypes {
                     }
                     yield density * 0.25;
                 }
-                case 5 -> {
+                case 5 -> 1.0 / density;
+                case 6 -> {
                     double e = MathHelper.clamp(density, -1.0, 1.0);
                     yield e / 2.0 - e * e * e / 24.0;
                 }
@@ -791,6 +805,7 @@ public final class DensityFunctionTypes {
             CUBE("cube"),
             HALF_NEGATIVE("half_negative"),
             QUARTER_NEGATIVE("quarter_negative"),
+            INVERT("invert"),
             SQUEEZE("squeeze");
 
             private final String name;
@@ -822,7 +837,7 @@ public final class DensityFunctionTypes {
                 boolean bl = d >= g;
                 boolean bl3 = bl2 = e >= f;
                 if (bl || bl2) {
-                    LOGGER.warn("Creating a " + String.valueOf(type) + " function between two non-overlapping inputs: " + String.valueOf(argument1) + " and " + String.valueOf(argument2));
+                    LOGGER.warn("Creating a {} function between two non-overlapping inputs: {} and {}", type, argument1, argument2);
                 }
             }
             double h = switch (type.ordinal()) {
@@ -1031,6 +1046,51 @@ public final class DensityFunctionTypes {
         @Override
         public double maxValue() {
             return Math.max(this.fromValue, this.toValue);
+        }
+
+        @Override
+        public CodecHolder<? extends DensityFunction> getCodecHolder() {
+            return CODEC_HOLDER;
+        }
+    }
+
+    record FindTopSurface(DensityFunction density, DensityFunction upperBound, int lowerBound, int cellHeight) implements DensityFunction
+    {
+        private static final MapCodec<FindTopSurface> FIND_TOP_SURFACE_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)DensityFunction.FUNCTION_CODEC.fieldOf("density")).forGetter(FindTopSurface::density), ((MapCodec)DensityFunction.FUNCTION_CODEC.fieldOf("upper_bound")).forGetter(FindTopSurface::upperBound), ((MapCodec)Codec.intRange(DimensionType.MIN_HEIGHT * 2, DimensionType.MAX_COLUMN_HEIGHT * 2).fieldOf("lower_bound")).forGetter(FindTopSurface::lowerBound), ((MapCodec)Codecs.POSITIVE_INT.fieldOf("cell_height")).forGetter(FindTopSurface::cellHeight)).apply((Applicative<FindTopSurface, ?>)instance, FindTopSurface::new));
+        public static final CodecHolder<FindTopSurface> CODEC_HOLDER = DensityFunctionTypes.holderOf(FIND_TOP_SURFACE_CODEC);
+
+        @Override
+        public double sample(DensityFunction.NoisePos pos) {
+            int i = MathHelper.floor(this.upperBound.sample(pos) / (double)this.cellHeight) * this.cellHeight;
+            if (i <= this.lowerBound) {
+                return this.lowerBound;
+            }
+            for (int j = i; j >= this.lowerBound; j -= this.cellHeight) {
+                DensityFunction.UnblendedNoisePos unblendedNoisePos = new DensityFunction.UnblendedNoisePos(pos.blockX(), j, pos.blockZ());
+                if (!(this.density.sample(unblendedNoisePos) > 0.0)) continue;
+                return j;
+            }
+            return this.lowerBound;
+        }
+
+        @Override
+        public void fill(double[] densities, DensityFunction.EachApplier applier) {
+            applier.fill(densities, this);
+        }
+
+        @Override
+        public DensityFunction apply(DensityFunction.DensityFunctionVisitor visitor) {
+            return visitor.apply(new FindTopSurface(this.density.apply(visitor), this.upperBound.apply(visitor), this.lowerBound, this.cellHeight));
+        }
+
+        @Override
+        public double minValue() {
+            return this.lowerBound;
+        }
+
+        @Override
+        public double maxValue() {
+            return Math.max((double)this.lowerBound, this.upperBound.maxValue());
         }
 
         @Override

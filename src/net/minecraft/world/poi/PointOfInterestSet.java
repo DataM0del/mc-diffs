@@ -26,9 +26,11 @@ import net.minecraft.util.Util;
 import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.world.debug.data.PoiDebugData;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestType;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class PointOfInterestSet {
@@ -56,11 +58,15 @@ public class PointOfInterestSet {
         return this.pointsOfInterestByType.entrySet().stream().filter(entry -> predicate.test((RegistryEntry)entry.getKey())).flatMap(entry -> ((Set)entry.getValue()).stream()).filter(occupationStatus.getPredicate());
     }
 
-    public void add(BlockPos pos, RegistryEntry<PointOfInterestType> type) {
-        if (this.add(new PointOfInterest(pos, type, this.updateListener))) {
+    @Nullable
+    public PointOfInterest add(BlockPos pos, RegistryEntry<PointOfInterestType> type) {
+        PointOfInterest lv = new PointOfInterest(pos, type, this.updateListener);
+        if (this.add(lv)) {
             LOGGER.debug("Added POI of type {} @ {}", (Object)type.getIdAsString(), (Object)pos);
             this.updateListener.run();
+            return lv;
         }
+        return null;
     }
 
     private boolean add(PointOfInterest poi) {
@@ -116,6 +122,10 @@ public class PointOfInterestSet {
 
     private Optional<PointOfInterest> get(BlockPos pos) {
         return Optional.ofNullable((PointOfInterest)this.pointsOfInterestByPos.get(ChunkSectionPos.packLocal(pos)));
+    }
+
+    public Optional<PoiDebugData> getDebugData(BlockPos pos) {
+        return this.get(pos).map(PoiDebugData::new);
     }
 
     public void updatePointsOfInterest(Consumer<BiConsumer<BlockPos, RegistryEntry<PointOfInterestType>>> updater) {

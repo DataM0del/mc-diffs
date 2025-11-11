@@ -88,13 +88,13 @@ public class TargetUtil {
 
     public static void give(LivingEntity entity, ItemStack stack, Vec3d targetLocation, Vec3d velocityFactor, float yOffset) {
         double d = entity.getEyeY() - (double)yOffset;
-        ItemEntity lv = new ItemEntity(entity.getWorld(), entity.getX(), d, entity.getZ(), stack);
+        ItemEntity lv = new ItemEntity(entity.getEntityWorld(), entity.getX(), d, entity.getZ(), stack);
         lv.setThrower(entity);
-        Vec3d lv2 = targetLocation.subtract(entity.getPos());
+        Vec3d lv2 = targetLocation.subtract(entity.getEntityPos());
         lv2 = lv2.normalize().multiply(velocityFactor.x, velocityFactor.y, velocityFactor.z);
         lv.setVelocity(lv2);
         lv.setToDefaultPickupDelay();
-        entity.getWorld().spawnEntity(lv);
+        entity.getEntityWorld().spawnEntity(lv);
     }
 
     public static ChunkSectionPos getPosClosestToOccupiedPointOfInterest(ServerWorld world, ChunkSectionPos center, int radius) {
@@ -117,8 +117,8 @@ public class TargetUtil {
         if (optional.isEmpty()) {
             return false;
         }
-        double e = source.squaredDistanceTo(optional.get().getPos());
-        double f = source.squaredDistanceTo(target.getPos());
+        double e = source.squaredDistanceTo(optional.get().getEntityPos());
+        double f = source.squaredDistanceTo(target.getEntityPos());
         return f > e + extraDistance * extraDistance;
     }
 
@@ -138,14 +138,14 @@ public class TargetUtil {
     }
 
     public static LivingEntity getCloserEntity(LivingEntity source, LivingEntity first, LivingEntity second) {
-        Vec3d lv = first.getPos();
-        Vec3d lv2 = second.getPos();
+        Vec3d lv = first.getEntityPos();
+        Vec3d lv2 = second.getEntityPos();
         return source.squaredDistanceTo(lv) < source.squaredDistanceTo(lv2) ? first : second;
     }
 
     public static Optional<LivingEntity> getEntity(LivingEntity entity, MemoryModuleType<UUID> uuidMemoryModule) {
         Optional<UUID> optional = entity.getBrain().getOptionalRegisteredMemory(uuidMemoryModule);
-        return optional.map(uuid -> ((ServerWorld)entity.getWorld()).getEntity((UUID)uuid)).map(target -> {
+        return optional.map(uuid -> ((ServerWorld)entity.getEntityWorld()).getEntity((UUID)uuid)).map(target -> {
             LivingEntity lv;
             return target instanceof LivingEntity ? (lv = (LivingEntity)target) : null;
         });
@@ -155,7 +155,7 @@ public class TargetUtil {
     public static Vec3d find(PathAwareEntity entity, int horizontalRange, int verticalRange) {
         Vec3d lv = NoPenaltyTargeting.find(entity, horizontalRange, verticalRange);
         int k = 0;
-        while (lv != null && !entity.getWorld().getBlockState(BlockPos.ofFloored(lv)).canPathfindThrough(NavigationType.WATER) && k++ < 10) {
+        while (lv != null && !entity.getEntityWorld().getBlockState(BlockPos.ofFloored(lv)).canPathfindThrough(NavigationType.WATER) && k++ < 10) {
             lv = NoPenaltyTargeting.find(entity, horizontalRange, verticalRange);
         }
         return lv;

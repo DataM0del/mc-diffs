@@ -64,7 +64,7 @@ extends IllagerEntity {
     }
 
     public boolean isSpellcasting() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return this.dataTracker.get(SPELL) > 0;
         }
         return this.spellTicks > 0;
@@ -76,7 +76,7 @@ extends IllagerEntity {
     }
 
     protected Spell getSpell() {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             return this.spell;
         }
         return Spell.byId(this.dataTracker.get(SPELL).byteValue());
@@ -93,7 +93,7 @@ extends IllagerEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient && this.isSpellcasting()) {
+        if (this.getEntityWorld().isClient() && this.isSpellcasting()) {
             Spell lv = this.getSpell();
             float f = (float)lv.particleVelocity[0];
             float g = (float)lv.particleVelocity[1];
@@ -103,8 +103,8 @@ extends IllagerEntity {
             float k = MathHelper.sin(i);
             double d = 0.6 * (double)this.getScale();
             double e = 1.8 * (double)this.getScale();
-            this.getWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() + (double)j * d, this.getY() + e, this.getZ() + (double)k * d, 0.0, 0.0, 0.0);
-            this.getWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() - (double)j * d, this.getY() + e, this.getZ() - (double)k * d, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() + (double)j * d, this.getY() + e, this.getZ() + (double)k * d, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() - (double)j * d, this.getY() + e, this.getZ() - (double)k * d, 0.0, 0.0, 0.0);
         }
     }
 

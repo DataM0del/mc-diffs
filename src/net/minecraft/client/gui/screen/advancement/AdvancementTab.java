@@ -100,7 +100,7 @@ public class AdvancementTab {
         context.enableScissor(x, y, x + 234, y + 113);
         context.getMatrices().pushMatrix();
         context.getMatrices().translate(x, y);
-        Identifier lv = this.display.getBackground().map(AssetInfo::texturePath).orElse(TextureManager.MISSING_IDENTIFIER);
+        Identifier lv = this.display.getBackground().map(AssetInfo.TextureAssetInfo::texturePath).orElse(TextureManager.MISSING_IDENTIFIER);
         int k = MathHelper.floor(this.originX);
         int l = MathHelper.floor(this.originY);
         int m = k % 16;

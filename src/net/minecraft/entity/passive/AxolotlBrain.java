@@ -82,7 +82,7 @@ public class AxolotlBrain {
     }
 
     private static boolean canGoToLookTarget(LivingEntity entity) {
-        World lv = entity.getWorld();
+        World lv = entity.getEntityWorld();
         Optional<LookTarget> optional = entity.getBrain().getOptionalRegisteredMemory(MemoryModuleType.LOOK_TARGET);
         if (optional.isPresent()) {
             BlockPos lv2 = optional.get().getBlockPos();

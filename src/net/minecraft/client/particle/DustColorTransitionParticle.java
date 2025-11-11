@@ -10,14 +10,14 @@ package net.minecraft.client.particle;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.particle.AbstractDustParticle;
+import net.minecraft.client.particle.BillboardParticleSubmittable;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.DustColorTransitionParticleEffect;
-import net.minecraft.particle.ParticleEffect;
+import net.minecraft.util.math.random.Random;
 import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
@@ -46,9 +46,9 @@ extends AbstractDustParticle<DustColorTransitionParticleEffect> {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+    public void render(BillboardParticleSubmittable submittable, Camera camera, float tickProgress) {
         this.updateColor(tickProgress);
-        super.render(vertexConsumer, camera, tickProgress);
+        super.render(submittable, camera, tickProgress);
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -61,13 +61,8 @@ extends AbstractDustParticle<DustColorTransitionParticleEffect> {
         }
 
         @Override
-        public Particle createParticle(DustColorTransitionParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(DustColorTransitionParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             return new DustColorTransitionParticle(arg2, d, e, f, g, h, i, arg, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((DustColorTransitionParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

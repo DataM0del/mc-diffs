@@ -23,7 +23,7 @@ extends AbstractSkeletonEntityRenderer<SkeletonEntity, SkeletonEntityRenderState
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/skeleton/skeleton.png");
 
     public SkeletonEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, EntityModelLayers.SKELETON, EntityModelLayers.SKELETON_INNER_ARMOR, EntityModelLayers.SKELETON_OUTER_ARMOR);
+        super(arg, EntityModelLayers.SKELETON, EntityModelLayers.SKELETON_EQUIPMENT);
     }
 
     @Override

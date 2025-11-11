@@ -375,7 +375,7 @@ public class Brain<E extends LivingEntity> {
     }
 
     public void stopAllTasks(ServerWorld world, E entity) {
-        long l = ((Entity)entity).getWorld().getTime();
+        long l = ((Entity)entity).getEntityWorld().getTime();
         for (Task<E> lv : this.getRunningTasks()) {
             lv.stop(world, entity, l);
         }
@@ -427,6 +427,10 @@ public class Brain<E extends LivingEntity> {
             builder.add(Pair.of(j++, task));
         }
         return builder.build();
+    }
+
+    public boolean isEmpty() {
+        return this.memories.isEmpty() && this.sensors.isEmpty() && this.tasks.isEmpty();
     }
 
     public static final class Profile<E extends LivingEntity> {

@@ -28,8 +28,6 @@ import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ReferenceImmutableList;
 import java.io.File;
 import java.io.IOException;
-import java.lang.management.ManagementFactory;
-import java.lang.management.RuntimeMXBean;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.CopyOption;
@@ -473,11 +471,6 @@ public class Util {
         return uRI;
     }
 
-    public static Stream<String> getJVMFlags() {
-        RuntimeMXBean runtimeMXBean = ManagementFactory.getRuntimeMXBean();
-        return runtimeMXBean.getInputArguments().stream().filter(runtimeArg -> runtimeArg.startsWith("-X"));
-    }
-
     public static <T> T getLast(List<T> list) {
         return list.get(list.size() - 1);
     }
@@ -592,11 +585,39 @@ public class Util {
         return optional;
     }
 
-    public static <T> Supplier<T> debugSupplier(Supplier<T> supplier, Supplier<String> messageSupplier) {
+    public static <T> Supplier<T> debugSupplier(final Supplier<T> supplier, Supplier<String> messageSupplier) {
+        if (SharedConstants.NAMED_RUNNABLES) {
+            final String string = messageSupplier.get();
+            return new Supplier<T>(){
+
+                @Override
+                public T get() {
+                    return supplier.get();
+                }
+
+                public String toString() {
+                    return string;
+                }
+            };
+        }
         return supplier;
     }
 
-    public static Runnable debugRunnable(Runnable runnable, Supplier<String> messageSupplier) {
+    public static Runnable debugRunnable(final Runnable runnable, Supplier<String> messageSupplier) {
+        if (SharedConstants.NAMED_RUNNABLES) {
+            final String string = messageSupplier.get();
+            return new Runnable(){
+
+                @Override
+                public void run() {
+                    runnable.run();
+                }
+
+                public String toString() {
+                    return string;
+                }
+            };
+        }
         return runnable;
     }
 

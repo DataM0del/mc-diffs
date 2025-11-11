@@ -3,6 +3,7 @@
  */
 package net.minecraft.entity.decoration;
 
+import java.util.Objects;
 import net.minecraft.block.AbstractRedstoneGateBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -42,7 +43,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
-import org.apache.commons.lang3.Validate;
 import org.jetbrains.annotations.Nullable;
 
 public class ItemFrameEntity
@@ -84,7 +84,7 @@ extends AbstractDecorationEntity {
 
     @Override
     protected void setFacing(Direction facing) {
-        Validate.notNull(facing);
+        Objects.requireNonNull(facing);
         super.setFacingInternal(facing);
         if (facing.getAxis().isHorizontal()) {
             this.setPitch(0.0f);
@@ -108,11 +108,14 @@ extends AbstractDecorationEntity {
     protected Box calculateBoundingBox(BlockPos pos, Direction side) {
         float f = 0.46875f;
         Vec3d lv = Vec3d.ofCenter(pos).offset(side, -0.46875);
+        boolean bl = this.containsMap();
+        float g = bl ? 1.0f : 0.75f;
+        float h = bl ? 1.0f : 0.75f;
         Direction.Axis lv2 = side.getAxis();
-        double d = lv2 == Direction.Axis.X ? 0.0625 : 0.75;
-        double e = lv2 == Direction.Axis.Y ? 0.0625 : 0.75;
-        double g = lv2 == Direction.Axis.Z ? 0.0625 : 0.75;
-        return Box.of(lv, d, e, g);
+        double d = lv2 == Direction.Axis.X ? 0.0625 : (double)g;
+        double e = lv2 == Direction.Axis.Y ? 0.0625 : (double)h;
+        double i = lv2 == Direction.Axis.Z ? 0.0625 : (double)g;
+        return Box.of(lv, d, e, i);
     }
 
     @Override
@@ -120,14 +123,14 @@ extends AbstractDecorationEntity {
         if (this.fixed) {
             return true;
         }
-        if (!this.getWorld().isSpaceEmpty(this)) {
+        if (!this.getEntityWorld().isSpaceEmpty(this)) {
             return false;
         }
-        BlockState lv = this.getWorld().getBlockState(this.attachedBlockPos.offset(this.getHorizontalFacing().getOpposite()));
+        BlockState lv = this.getEntityWorld().getBlockState(this.attachedBlockPos.offset(this.getHorizontalFacing().getOpposite()));
         if (!(lv.isSolid() || this.getHorizontalFacing().getAxis().isHorizontal() && AbstractRedstoneGateBlock.isRedstoneGate(lv))) {
             return false;
         }
-        return this.getWorld().getOtherEntities(this, this.getBoundingBox(), PREDICATE).isEmpty();
+        return this.hasNoIntersectingDecoration(true);
     }
 
     @Override
@@ -245,7 +248,7 @@ extends AbstractDecorationEntity {
     private void removeFromFrame(ItemStack stack) {
         MapState lv2;
         MapIdComponent lv = this.getMapId(stack);
-        if (lv != null && (lv2 = FilledMapItem.getMapState(lv, this.getWorld())) != null) {
+        if (lv != null && (lv2 = FilledMapItem.getMapState(lv, this.getEntityWorld())) != null) {
             lv2.removeFrame(this.attachedBlockPos, this.getId());
         }
         stack.setHolder(null);
@@ -278,7 +281,7 @@ extends AbstractDecorationEntity {
             this.playSound(this.getAddItemSound(), 1.0f, 1.0f);
         }
         if (update && this.attachedBlockPos != null) {
-            this.getWorld().updateComparators(this.attachedBlockPos, Blocks.AIR);
+            this.getEntityWorld().updateComparators(this.attachedBlockPos, Blocks.AIR);
         }
     }
 
@@ -320,7 +323,7 @@ extends AbstractDecorationEntity {
     private void setRotation(int value, boolean updateComparators) {
         this.getDataTracker().set(ROTATION, value % 8);
         if (updateComparators && this.attachedBlockPos != null) {
-            this.getWorld().updateComparators(this.attachedBlockPos, Blocks.AIR);
+            this.getEntityWorld().updateComparators(this.attachedBlockPos, Blocks.AIR);
         }
     }
 
@@ -363,12 +366,12 @@ extends AbstractDecorationEntity {
         if (this.fixed) {
             return ActionResult.PASS;
         }
-        if (player.getWorld().isClient) {
+        if (player.getEntityWorld().isClient()) {
             return bl || bl2 ? ActionResult.SUCCESS : ActionResult.PASS;
         }
         if (!bl) {
             if (bl2 && !this.isRemoved()) {
-                MapState lv2 = FilledMapItem.getMapState(lv, this.getWorld());
+                MapState lv2 = FilledMapItem.getMapState(lv, this.getEntityWorld());
                 if (lv2 != null && lv2.decorationCountNotLessThan(256)) {
                     return ActionResult.FAIL;
                 }

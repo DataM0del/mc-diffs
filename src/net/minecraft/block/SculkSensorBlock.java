@@ -112,7 +112,7 @@ implements Waterloggable {
             if (world instanceof ServerWorld) {
                 ServerWorld lv3 = (ServerWorld)world;
                 if (lv2.getVibrationCallback().accepts(lv3, pos, GameEvent.STEP, GameEvent.Emitter.of(state))) {
-                    lv2.getEventListener().forceListen(lv3, GameEvent.STEP, GameEvent.Emitter.of(entity), entity.getPos());
+                    lv2.getEventListener().forceListen(lv3, GameEvent.STEP, GameEvent.Emitter.of(entity), entity.getEntityPos());
                 }
             }
         }
@@ -159,7 +159,7 @@ implements Waterloggable {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             return SculkSensorBlock.validateTicker(type, BlockEntityType.SCULK_SENSOR, (worldx, pos, statex, blockEntity) -> Vibrations.Ticker.tick(worldx, blockEntity.getVibrationListenerData(), blockEntity.getVibrationCallback()));
         }
         return null;
@@ -256,7 +256,7 @@ implements Waterloggable {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         BlockEntity lv = world.getBlockEntity(pos);
         if (lv instanceof SculkSensorBlockEntity) {
             SculkSensorBlockEntity lv2 = (SculkSensorBlockEntity)lv;

@@ -321,9 +321,13 @@ public class DefaultBiomeFeatures {
     public static void addDefaultVegetation(GenerationSettings.LookupBackedBuilder builder, boolean includeNearWater) {
         builder.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_PUMPKIN);
         if (includeNearWater) {
-            builder.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_SUGAR_CANE);
-            builder.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_FIREFLY_BUSH_NEAR_WATER);
+            DefaultBiomeFeatures.addDefaultVegetationNearWater(builder);
         }
+    }
+
+    public static void addDefaultVegetationNearWater(GenerationSettings.LookupBackedBuilder builder) {
+        builder.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_SUGAR_CANE);
+        builder.feature(GenerationStep.Feature.VEGETAL_DECORATION, VegetationPlacedFeatures.PATCH_FIREFLY_BUSH_NEAR_WATER);
     }
 
     public static void addLeafLitter(GenerationSettings.LookupBackedBuilder builder) {

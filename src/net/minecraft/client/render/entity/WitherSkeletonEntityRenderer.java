@@ -23,7 +23,7 @@ extends AbstractSkeletonEntityRenderer<WitherSkeletonEntity, SkeletonEntityRende
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/skeleton/wither_skeleton.png");
 
     public WitherSkeletonEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, EntityModelLayers.WITHER_SKELETON, EntityModelLayers.WITHER_SKELETON_INNER_ARMOR, EntityModelLayers.WITHER_SKELETON_OUTER_ARMOR);
+        super(arg, EntityModelLayers.WITHER_SKELETON, EntityModelLayers.WITHER_SKELETON_EQUIPMENT);
     }
 
     @Override

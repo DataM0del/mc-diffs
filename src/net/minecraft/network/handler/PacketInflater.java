@@ -29,9 +29,6 @@ extends ByteToMessageDecoder {
 
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf buf, List<Object> objects) throws Exception {
-        if (buf.readableBytes() == 0) {
-            return;
-        }
         int i = VarInts.read(buf);
         if (i == 0) {
             objects.add(buf.readBytes(buf.readableBytes()));

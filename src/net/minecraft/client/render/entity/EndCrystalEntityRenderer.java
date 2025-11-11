@@ -12,7 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EnderDragonEntityRenderer;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
@@ -20,6 +20,7 @@ import net.minecraft.client.render.entity.model.EndCrystalEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.EndCrystalEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.util.Identifier;
@@ -41,23 +42,22 @@ extends EntityRenderer<EndCrystalEntity, EndCrystalEntityRenderState> {
     }
 
     @Override
-    public void render(EndCrystalEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(EndCrystalEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         arg2.scale(2.0f, 2.0f, 2.0f);
         arg2.translate(0.0f, -0.5f, 0.0f);
-        this.model.setAngles(arg);
-        this.model.render(arg2, arg3.getBuffer(END_CRYSTAL), i, OverlayTexture.DEFAULT_UV);
+        arg3.submitModel(this.model, arg, arg2, END_CRYSTAL, arg.light, OverlayTexture.DEFAULT_UV, arg.outlineColor, null);
         arg2.pop();
         Vec3d lv = arg.beamOffset;
         if (lv != null) {
             float f = EndCrystalEntityRenderer.getYOffset(arg.age);
             float g = (float)lv.x;
             float h = (float)lv.y;
-            float j = (float)lv.z;
+            float i = (float)lv.z;
             arg2.translate(lv);
-            EnderDragonEntityRenderer.renderCrystalBeam(-g, -h + f, -j, arg.age, arg2, arg3, i);
+            EnderDragonEntityRenderer.renderCrystalBeam(-g, -h + f, -i, arg.age, arg2, arg3, arg.light);
         }
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     public static float getYOffset(float f) {

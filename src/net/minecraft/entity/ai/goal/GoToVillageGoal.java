@@ -36,13 +36,13 @@ extends Goal {
         if (this.mob.hasControllingPassenger()) {
             return false;
         }
-        if (this.mob.getWorld().isDay()) {
+        if (this.mob.getEntityWorld().isDay()) {
             return false;
         }
         if (this.mob.getRandom().nextInt(this.searchRange) != 0) {
             return false;
         }
-        ServerWorld lv = (ServerWorld)this.mob.getWorld();
+        ServerWorld lv = (ServerWorld)this.mob.getEntityWorld();
         if (!lv.isNearOccupiedPointOfInterest(lv2 = this.mob.getBlockPos(), 6)) {
             return false;
         }
@@ -62,14 +62,14 @@ extends Goal {
             return;
         }
         EntityNavigation lv = this.mob.getNavigation();
-        if (lv.isIdle() && !this.targetPosition.isWithinDistance(this.mob.getPos(), 10.0)) {
+        if (lv.isIdle() && !this.targetPosition.isWithinDistance(this.mob.getEntityPos(), 10.0)) {
             Vec3d lv2 = Vec3d.ofBottomCenter(this.targetPosition);
-            Vec3d lv3 = this.mob.getPos();
+            Vec3d lv3 = this.mob.getEntityPos();
             Vec3d lv4 = lv3.subtract(lv2);
             lv2 = lv4.multiply(0.4).add(lv2);
             Vec3d lv5 = lv2.subtract(lv3).normalize().multiply(10.0).add(lv3);
             BlockPos lv6 = BlockPos.ofFloored(lv5);
-            lv6 = this.mob.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, lv6);
+            lv6 = this.mob.getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, lv6);
             if (!lv.startMovingTo(lv6.getX(), lv6.getY(), lv6.getZ(), 1.0)) {
                 this.findOtherWaypoint();
             }
@@ -78,7 +78,7 @@ extends Goal {
 
     private void findOtherWaypoint() {
         Random lv = this.mob.getRandom();
-        BlockPos lv2 = this.mob.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, this.mob.getBlockPos().add(-8 + lv.nextInt(16), 0, -8 + lv.nextInt(16)));
+        BlockPos lv2 = this.mob.getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, this.mob.getBlockPos().add(-8 + lv.nextInt(16), 0, -8 + lv.nextInt(16)));
         this.mob.getNavigation().startMovingTo(lv2.getX(), lv2.getY(), lv2.getZ(), 1.0);
     }
 }

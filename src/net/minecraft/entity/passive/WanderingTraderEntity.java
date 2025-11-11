@@ -66,8 +66,8 @@ implements ConsumableComponent.ConsumableSoundProvider {
     @Override
     protected void initGoals() {
         this.goalSelector.add(0, new SwimGoal(this));
-        this.goalSelector.add(0, new HoldInHandsGoal<WanderingTraderEntity>(this, PotionContentsComponent.createStack(Items.POTION, Potions.INVISIBILITY), SoundEvents.ENTITY_WANDERING_TRADER_DISAPPEARED, wanderingTrader -> this.getWorld().isNight() && !wanderingTrader.isInvisible()));
-        this.goalSelector.add(0, new HoldInHandsGoal<WanderingTraderEntity>(this, new ItemStack(Items.MILK_BUCKET), SoundEvents.ENTITY_WANDERING_TRADER_REAPPEARED, wanderingTrader -> this.getWorld().isDay() && wanderingTrader.isInvisible()));
+        this.goalSelector.add(0, new HoldInHandsGoal<WanderingTraderEntity>(this, PotionContentsComponent.createStack(Items.POTION, Potions.INVISIBILITY), SoundEvents.ENTITY_WANDERING_TRADER_DISAPPEARED, wanderingTrader -> this.getEntityWorld().isNight() && !wanderingTrader.isInvisible()));
+        this.goalSelector.add(0, new HoldInHandsGoal<WanderingTraderEntity>(this, new ItemStack(Items.MILK_BUCKET), SoundEvents.ENTITY_WANDERING_TRADER_REAPPEARED, wanderingTrader -> this.getEntityWorld().isDay() && wanderingTrader.isInvisible()));
         this.goalSelector.add(1, new StopFollowingCustomerGoal(this));
         this.goalSelector.add(1, new FleeEntityGoal<ZombieEntity>(this, ZombieEntity.class, 8.0f, 0.5, 0.5));
         this.goalSelector.add(1, new FleeEntityGoal<EvokerEntity>(this, EvokerEntity.class, 12.0f, 0.5, 0.5));
@@ -103,7 +103,7 @@ implements ConsumableComponent.ConsumableSoundProvider {
             if (hand == Hand.MAIN_HAND) {
                 player.incrementStat(Stats.TALKED_TO_VILLAGER);
             }
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 if (this.getOffers().isEmpty()) {
                     return ActionResult.CONSUME;
                 }
@@ -148,7 +148,7 @@ implements ConsumableComponent.ConsumableSoundProvider {
     protected void afterUsing(TradeOffer offer) {
         if (offer.shouldRewardPlayerExperience()) {
             int i = 3 + this.random.nextInt(4);
-            this.getWorld().spawnEntity(new ExperienceOrbEntity(this.getWorld(), this.getX(), this.getY() + 0.5, this.getZ(), i));
+            this.getEntityWorld().spawnEntity(new ExperienceOrbEntity(this.getEntityWorld(), this.getX(), this.getY() + 0.5, this.getZ(), i));
         }
     }
 
@@ -199,7 +199,7 @@ implements ConsumableComponent.ConsumableSoundProvider {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.tickDespawnDelay();
         }
     }
@@ -259,7 +259,7 @@ implements ConsumableComponent.ConsumableSoundProvider {
         }
 
         private boolean isTooFarFrom(BlockPos pos, double proximityDistance) {
-            return !pos.isWithinDistance(this.trader.getPos(), proximityDistance);
+            return !pos.isWithinDistance(this.trader.getEntityPos(), proximityDistance);
         }
     }
 }

@@ -12,18 +12,19 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ItemModelManager;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.MapRenderer;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ItemFrameEntityRenderState;
 import net.minecraft.client.render.model.BlockStateManagers;
 import net.minecraft.client.render.model.BlockStateModel;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.type.MapIdComponent;
@@ -65,10 +66,10 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
     }
 
     @Override
-    public void render(ItemFrameEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(ItemFrameEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         float g;
         float f;
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
         arg2.push();
         Direction lv = arg.facing;
         Vec3d lv2 = this.getPositionOffset(arg);
@@ -89,7 +90,7 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
             BlockStateModel lv4 = this.blockRenderManager.getModel(lv3);
             arg2.push();
             arg2.translate(-0.5f, -0.5f, -0.5f);
-            BlockModelRenderer.render(arg2.peek(), arg3.getBuffer(RenderLayer.getEntitySolidZOffsetForward(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)), lv4, 1.0f, 1.0f, 1.0f, i, OverlayTexture.DEFAULT_UV);
+            arg3.submitBlockStateModel(arg2, RenderLayer.getEntitySolidZOffsetForward(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE), lv4, 1.0f, 1.0f, 1.0f, arg.light, OverlayTexture.DEFAULT_UV, arg.outlineColor);
             arg2.pop();
         }
         if (arg.invisible) {
@@ -98,20 +99,20 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
             arg2.translate(0.0f, 0.0f, 0.4375f);
         }
         if (arg.mapId != null) {
-            int j = arg.rotation % 4 * 2;
-            arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)j * 360.0f / 8.0f));
+            int i = arg.rotation % 4 * 2;
+            arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)i * 360.0f / 8.0f));
             arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0f));
             float h = 0.0078125f;
             arg2.scale(0.0078125f, 0.0078125f, 0.0078125f);
             arg2.translate(-64.0f, -64.0f, 0.0f);
             arg2.translate(0.0f, 0.0f, -1.0f);
-            int k = this.getLight(arg.glow, 15728850, i);
-            this.mapRenderer.draw(arg.mapRenderState, arg2, arg3, true, k);
+            int j = this.getLight(arg.glow, LightmapTextureManager.MAX_SKY_LIGHT_COORDINATE | 0xD2, arg.light);
+            this.mapRenderer.draw(arg.mapRenderState, arg2, arg3, true, j);
         } else if (!arg.itemRenderState.isEmpty()) {
             arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)arg.rotation * 360.0f / 8.0f));
-            int j = this.getLight(arg.glow, 0xF000F0, i);
+            int i = this.getLight(arg.glow, LightmapTextureManager.MAX_LIGHT_COORDINATE, arg.light);
             arg2.scale(0.5f, 0.5f, 0.5f);
-            arg.itemRenderState.render(arg2, arg3, j, OverlayTexture.DEFAULT_UV);
+            arg.itemRenderState.render(arg2, arg3, i, OverlayTexture.DEFAULT_UV, arg.outlineColor);
         }
         arg2.pop();
     }
@@ -151,7 +152,7 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
         arg2.rotation = ((ItemFrameEntity)arg).getRotation();
         arg2.glow = ((Entity)arg).getType() == EntityType.GLOW_ITEM_FRAME;
         arg2.mapId = null;
-        if (!lv.isEmpty() && (lv2 = ((ItemFrameEntity)arg).getMapId(lv)) != null && (lv3 = ((Entity)arg).getWorld().getMapState(lv2)) != null) {
+        if (!lv.isEmpty() && (lv2 = ((ItemFrameEntity)arg).getMapId(lv)) != null && (lv3 = ((Entity)arg).getEntityWorld().getMapState(lv2)) != null) {
             this.mapRenderer.update(lv2, lv3, arg2.mapRenderState);
             arg2.mapId = lv2;
         }

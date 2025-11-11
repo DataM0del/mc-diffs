@@ -12,11 +12,7 @@ import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.particle.ParticleGroup;
@@ -51,12 +47,6 @@ public abstract class Particle {
     protected int age;
     protected int maxAge;
     protected float gravityStrength;
-    protected float red = 1.0f;
-    protected float green = 1.0f;
-    protected float blue = 1.0f;
-    protected float alpha = 1.0f;
-    protected float angle;
-    protected float lastAngle;
     protected float velocityMultiplier = 0.98f;
     protected boolean ascending = false;
 
@@ -100,16 +90,6 @@ public abstract class Particle {
         return this;
     }
 
-    public void setColor(float red, float green, float blue) {
-        this.red = red;
-        this.green = green;
-        this.blue = blue;
-    }
-
-    protected void setAlpha(float alpha) {
-        this.alpha = alpha;
-    }
-
     public void setMaxAge(int maxAge) {
         this.maxAge = maxAge;
     }
@@ -141,15 +121,10 @@ public abstract class Particle {
         }
     }
 
-    public abstract void render(VertexConsumer var1, Camera var2, float var3);
-
-    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickProgress) {
-    }
-
-    public abstract ParticleTextureSheet getType();
+    public abstract ParticleTextureSheet textureSheet();
 
     public String toString() {
-        return this.getClass().getSimpleName() + ", Pos (" + this.x + "," + this.y + "," + this.z + "), RGBA (" + this.red + "," + this.green + "," + this.blue + "," + this.alpha + "), Age " + this.age;
+        return this.getClass().getSimpleName() + ", Pos (" + this.x + "," + this.y + "," + this.z + "), Age " + this.age;
     }
 
     public void markDead() {

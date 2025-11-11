@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -256,7 +257,7 @@ public class StructureTemplate {
                 o = Math.max(o, lv4.getZ());
                 list4.add(Pair.of(lv4, lv3.nbt));
                 if (lv3.nbt != null && (lv7 = world.getBlockEntity(lv4)) != null) {
-                    if (lv7 instanceof LootableInventory) {
+                    if (!SharedConstants.STRUCTURE_EDIT_MODE && lv7 instanceof LootableInventory) {
                         lv3.nbt.putLong("LootTableSeed", random.nextLong());
                     }
                     lv7.read(NbtReadView.create(lv2.makeChild(lv7.getReporterContext()), world.getRegistryManager(), lv3.nbt));
@@ -386,8 +387,11 @@ public class StructureTemplate {
             StructureTemplate.getEntity(errorReporter, world, lv3).ifPresent(entity -> {
                 float f = entity.applyRotation(rotation);
                 entity.refreshPositionAndAngles(arg3.x, arg3.y, arg3.z, f += entity.applyMirror(mirror) - entity.getYaw(), entity.getPitch());
+                entity.setBodyYaw(f);
+                entity.setHeadYaw(f);
                 if (initializeMobs && entity instanceof MobEntity) {
-                    ((MobEntity)entity).initialize(world, world.getLocalDifficulty(BlockPos.ofFloored(lv5)), SpawnReason.STRUCTURE, null);
+                    MobEntity lv = (MobEntity)entity;
+                    lv.initialize(world, world.getLocalDifficulty(BlockPos.ofFloored(lv5)), SpawnReason.STRUCTURE, null);
                 }
                 world.spawnEntityAndPassengers((Entity)entity);
             });

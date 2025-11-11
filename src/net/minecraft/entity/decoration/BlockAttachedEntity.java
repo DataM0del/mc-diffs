@@ -41,7 +41,7 @@ extends Entity {
 
     @Override
     public void tick() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.attemptTickInVoid();
@@ -66,7 +66,7 @@ extends Entity {
     public boolean handleAttack(Entity attacker) {
         if (attacker instanceof PlayerEntity) {
             PlayerEntity lv = (PlayerEntity)attacker;
-            if (!this.getWorld().canEntityModifyAt(lv, this.attachedBlockPos)) {
+            if (!this.getEntityWorld().canEntityModifyAt(lv, this.attachedBlockPos)) {
                 return true;
             }
             return this.sidedDamage(this.getDamageSources().playerAttack(lv), 0.0f);
@@ -109,7 +109,7 @@ extends Entity {
 
     @Override
     public void move(MovementType type, Vec3d movement) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (!this.isRemoved() && movement.lengthSquared() > 0.0) {
@@ -121,7 +121,7 @@ extends Entity {
 
     @Override
     public void addVelocity(double deltaX, double deltaY, double deltaZ) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (!this.isRemoved() && deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ > 0.0) {

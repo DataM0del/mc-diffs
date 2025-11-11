@@ -100,7 +100,7 @@ extends MultiTickTask<VillagerEntity> {
     @Override
     protected void keepRunning(ServerWorld arg, VillagerEntity arg2, long l) {
         BlockPos lv = this.pos.get();
-        if (l < this.startTime || !lv.isWithinDistance(arg2.getPos(), 1.0)) {
+        if (l < this.startTime || !lv.isWithinDistance(arg2.getEntityPos(), 1.0)) {
             return;
         }
         ItemStack lv2 = ItemStack.EMPTY;

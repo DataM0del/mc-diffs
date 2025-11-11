@@ -474,6 +474,16 @@ extends AbstractFireBlock {
         lv.registerFlammableBlock(Blocks.GLOW_LICHEN, 15, 100);
         lv.registerFlammableBlock(Blocks.FIREFLY_BUSH, 60, 100);
         lv.registerFlammableBlock(Blocks.BUSH, 60, 100);
+        lv.registerFlammableBlock(Blocks.ACACIA_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.BAMBOO_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.BIRCH_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.CHERRY_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.DARK_OAK_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.JUNGLE_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.MANGROVE_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.OAK_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.PALE_OAK_SHELF, 30, 20);
+        lv.registerFlammableBlock(Blocks.SPRUCE_SHELF, 30, 20);
     }
 }
 

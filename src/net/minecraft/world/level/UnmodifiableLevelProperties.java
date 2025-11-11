@@ -3,15 +3,16 @@
  */
 package net.minecraft.world.level;
 
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.crash.CrashReportSection;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.SaveProperties;
+import net.minecraft.world.WorldProperties;
 import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.level.ServerWorldProperties;
 import net.minecraft.world.timer.Timer;
@@ -27,13 +28,8 @@ implements ServerWorldProperties {
     }
 
     @Override
-    public BlockPos getSpawnPos() {
-        return this.worldProperties.getSpawnPos();
-    }
-
-    @Override
-    public float getSpawnAngle() {
-        return this.worldProperties.getSpawnAngle();
+    public WorldProperties.SpawnPoint getSpawnPoint() {
+        return this.worldProperties.getSpawnPoint();
     }
 
     @Override
@@ -94,7 +90,8 @@ implements ServerWorldProperties {
     }
 
     @Override
-    public void setSpawnPos(BlockPos pos, float angle) {
+    public void setSpawnPoint(WorldProperties.SpawnPoint spawnPoint) {
+        this.worldProperties.setSpawnPoint(spawnPoint);
     }
 
     @Override
@@ -142,12 +139,12 @@ implements ServerWorldProperties {
     }
 
     @Override
-    public WorldBorder.Properties getWorldBorder() {
+    public Optional<WorldBorder.Properties> getWorldBorder() {
         return this.worldProperties.getWorldBorder();
     }
 
     @Override
-    public void setWorldBorder(WorldBorder.Properties worldBorder) {
+    public void setWorldBorder(Optional<WorldBorder.Properties> worldBorder) {
     }
 
     @Override

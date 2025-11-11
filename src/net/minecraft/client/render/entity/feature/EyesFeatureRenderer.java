@@ -9,15 +9,15 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.Model;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
 
 @Environment(value=EnvType.CLIENT)
@@ -28,9 +28,8 @@ extends FeatureRenderer<S, M> {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, S state, float limbAngle, float limbDistance) {
-        VertexConsumer lv = vertexConsumers.getBuffer(this.getEyesTexture());
-        ((Model)this.getContextModel()).render(matrices, lv, light, OverlayTexture.DEFAULT_UV);
+    public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, S state, float limbAngle, float limbDistance) {
+        queue.getBatchingQueue(1).submitModel(this.getContextModel(), state, matrices, this.getEyesTexture(), light, OverlayTexture.DEFAULT_UV, -1, (Sprite)null, ((EntityRenderState)state).outlineColor, (ModelCommandRenderer.CrumblingOverlayCommand)null);
     }
 
     public abstract RenderLayer getEyesTexture();

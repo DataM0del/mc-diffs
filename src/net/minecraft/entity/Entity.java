@@ -52,9 +52,11 @@ import net.minecraft.component.type.NbtComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityAttachmentType;
 import net.minecraft.entity.EntityAttachments;
+import net.minecraft.entity.EntityBlockIntersectionType;
 import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityDimensions;
 import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.EntityPosition;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
@@ -74,7 +76,6 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerPosition;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import net.minecraft.fluid.Fluid;
@@ -103,7 +104,6 @@ import net.minecraft.registry.tag.TagKey;
 import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.scoreboard.Team;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.EntityTrackerEntry;
@@ -128,6 +128,7 @@ import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Hand;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Nameable;
 import net.minecraft.util.Util;
@@ -160,6 +161,8 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 import net.minecraft.world.border.WorldBorder;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.DebugTrackable;
 import net.minecraft.world.dimension.NetherPortal;
 import net.minecraft.world.dimension.PortalManager;
 import net.minecraft.world.entity.EntityChangeListener;
@@ -174,7 +177,9 @@ import org.slf4j.Logger;
 
 public abstract class Entity
 implements DataTracked,
+DebugTrackable,
 Nameable,
+HeldItemContext,
 EntityLike,
 ScoreHolder,
 ComponentsAccess {
@@ -195,6 +200,7 @@ ComponentsAccess {
     public static final String SILENT_KEY = "Silent";
     public static final String GLOWING_KEY = "Glowing";
     public static final String INVULNERABLE_KEY = "Invulnerable";
+    public static final String CUSTOM_NAME_KEY = "CustomName";
     private static final AtomicInteger CURRENT_ID = new AtomicInteger();
     public static final int field_49791 = 0;
     public static final int MAX_RIDING_COOLDOWN = 60;
@@ -207,12 +213,12 @@ ComponentsAccess {
     public static final int DEFAULT_MIN_FREEZE_DAMAGE_TICKS = 140;
     public static final int FREEZING_DAMAGE_INTERVAL = 40;
     public static final int field_49073 = 3;
-    private static final ImmutableList<Direction.Axis> X_THEN_Z = ImmutableList.of(Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z);
-    private static final ImmutableList<Direction.Axis> Z_THEN_X = ImmutableList.of(Direction.Axis.Y, Direction.Axis.Z, Direction.Axis.X);
     private static final Box NULL_BOX = new Box(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     private static final double SPEED_IN_WATER = 0.014;
     private static final double SPEED_IN_LAVA_IN_NETHER = 0.007;
     private static final double SPEED_IN_LAVA = 0.0023333333333333335;
+    private static final int field_61895 = 16;
+    private static final double field_61894 = 8.0;
     private static double renderDistanceMultiplier = 1.0;
     private final EntityType<?> type;
     private boolean alwaysSyncAbsolute;
@@ -333,7 +339,7 @@ ComponentsAccess {
     }
 
     public boolean collidesWithStateAtPos(BlockPos pos, BlockState state) {
-        VoxelShape lv = state.getCollisionShape(this.getWorld(), pos, ShapeContext.of(this)).offset(pos);
+        VoxelShape lv = state.getCollisionShape(this.getEntityWorld(), pos, ShapeContext.of(this)).offset(pos);
         return VoxelShapes.matchesAnywhere(lv, VoxelShapes.cuboid(this.getBoundingBox()), BooleanBiFunction.AND);
     }
 
@@ -347,6 +353,10 @@ ComponentsAccess {
 
     public boolean isSpectator() {
         return false;
+    }
+
+    public boolean isInteractable() {
+        return this.isAlive() && !this.isRemoved() && !this.isSpectator();
     }
 
     public final void detach() {
@@ -451,7 +461,7 @@ ComponentsAccess {
     }
 
     public boolean isInRange(Entity entity, double radius) {
-        return this.getPos().isInRange(entity.getPos(), radius);
+        return this.getEntityPos().isInRange(entity.getEntityPos(), radius);
     }
 
     public boolean isInRange(Entity entity, double horizontalRadius, double verticalRadius) {
@@ -525,12 +535,12 @@ ComponentsAccess {
         this.updateWaterState();
         this.updateSubmergedInWaterState();
         this.updateSwimming();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             lv2 = (ServerWorld)world;
             if (this.fireTicks > 0) {
                 if (this.isFireImmune()) {
-                    this.setFireTicks(this.fireTicks - 4);
+                    this.extinguish();
                 } else {
                     if (this.fireTicks % 20 == 0 && !this.isInLava()) {
                         this.damage(lv2, this.getDamageSources().onFire(), 1.0f);
@@ -545,11 +555,11 @@ ComponentsAccess {
             this.fallDistance *= 0.5;
         }
         this.attemptTickInVoid();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.setOnFire(this.fireTicks > 0);
         }
         this.firstUpdate = false;
-        world = this.getWorld();
+        world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             lv2 = (ServerWorld)world;
             if (this instanceof Leashable) {
@@ -564,7 +574,7 @@ ComponentsAccess {
     }
 
     public void attemptTickInVoid() {
-        if (this.getY() < (double)(this.getWorld().getBottomY() - 64)) {
+        if (this.getY() < (double)(this.getEntityWorld().getBottomY() - 64)) {
             this.tickInVoid();
         }
     }
@@ -603,7 +613,7 @@ ComponentsAccess {
         if (this.isFireImmune()) {
             return;
         }
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld && this.damage(lv = (ServerWorld)world, this.getDamageSources().lava(), 4.0f) && this.shouldPlayBurnSoundInLava() && !this.isSilent()) {
             lv.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_GENERIC_BURN, this.getSoundCategory(), 0.4f, 2.0f + this.random.nextFloat() * 0.4f);
         }
@@ -633,7 +643,7 @@ ComponentsAccess {
     }
 
     public void extinguish() {
-        this.setFireTicks(0);
+        this.setFireTicks(Math.min(0, this.getFireTicks()));
     }
 
     protected void tickInVoid() {
@@ -645,7 +655,7 @@ ComponentsAccess {
     }
 
     private boolean doesNotCollide(Box box) {
-        return this.getWorld().isSpaceEmpty(this, box) && !this.getWorld().containsFluid(box);
+        return this.getEntityWorld().isSpaceEmpty(this, box) && !this.getEntityWorld().containsFluid(box);
     }
 
     public void setOnGround(boolean onGround) {
@@ -693,11 +703,15 @@ ComponentsAccess {
     }
 
     public void move(MovementType type, Vec3d movement) {
-        MoveEffect lv10;
+        MoveEffect lv11;
         Vec3d lv2;
         double d;
         if (this.noClip) {
             this.setPosition(this.getX() + movement.x, this.getY() + movement.y, this.getZ() + movement.z);
+            this.horizontalCollision = false;
+            this.verticalCollision = false;
+            this.groundCollision = false;
+            this.collidedSoftly = false;
             return;
         }
         if (type == MovementType.PISTON && (movement = this.adjustMovementForPiston(movement)).equals(Vec3d.ZERO)) {
@@ -711,14 +725,18 @@ ComponentsAccess {
             this.setVelocity(Vec3d.ZERO);
         }
         if ((d = (lv2 = this.adjustMovementForCollisions(movement = this.adjustMovementForSneaking(movement, type))).lengthSquared()) > 1.0E-7 || movement.lengthSquared() - d < 1.0E-7) {
-            BlockHitResult lv3;
-            if (this.fallDistance != 0.0 && d >= 1.0 && (lv3 = this.getWorld().raycast(new RaycastContext(this.getPos(), this.getPos().add(lv2), RaycastContext.ShapeType.FALLDAMAGE_RESETTING, RaycastContext.FluidHandling.WATER, this))).getType() != HitResult.Type.MISS) {
-                this.onLanding();
+            if (this.fallDistance != 0.0 && d >= 1.0) {
+                double e = Math.min(lv2.length(), 8.0);
+                Vec3d lv3 = this.getEntityPos().add(lv2.normalize().multiply(e));
+                BlockHitResult lv4 = this.getEntityWorld().raycast(new RaycastContext(this.getEntityPos(), lv3, RaycastContext.ShapeType.FALLDAMAGE_RESETTING, RaycastContext.FluidHandling.WATER, this));
+                if (lv4.getType() != HitResult.Type.MISS) {
+                    this.onLanding();
+                }
             }
-            Vec3d lv4 = this.getPos();
-            Vec3d lv5 = lv4.add(lv2);
-            this.addQueuedCollisionChecks(new QueuedCollisionCheck(lv4, lv5, true));
-            this.setPosition(lv5);
+            Vec3d lv5 = this.getEntityPos();
+            Vec3d lv6 = lv5.add(lv2);
+            this.addQueuedCollisionChecks(new QueuedCollisionCheck(lv5, lv6, movement));
+            this.setPosition(lv6);
         }
         lv.pop();
         lv.push("rest");
@@ -731,27 +749,27 @@ ComponentsAccess {
             this.setMovement(this.groundCollision, this.horizontalCollision, lv2);
         }
         this.collidedSoftly = this.horizontalCollision ? this.hasCollidedSoftly(lv2) : false;
-        BlockPos lv6 = this.getLandingPos();
-        BlockState lv7 = this.getWorld().getBlockState(lv6);
+        BlockPos lv7 = this.getLandingPos();
+        BlockState lv8 = this.getEntityWorld().getBlockState(lv7);
         if (this.isLogicalSideForUpdatingMovement()) {
-            this.fall(lv2.y, this.isOnGround(), lv7, lv6);
+            this.fall(lv2.y, this.isOnGround(), lv8, lv7);
         }
         if (this.isRemoved()) {
             lv.pop();
             return;
         }
         if (this.horizontalCollision) {
-            Vec3d lv8 = this.getVelocity();
-            this.setVelocity(bl ? 0.0 : lv8.x, lv8.y, bl2 ? 0.0 : lv8.z);
+            Vec3d lv9 = this.getVelocity();
+            this.setVelocity(bl ? 0.0 : lv9.x, lv9.y, bl2 ? 0.0 : lv9.z);
         }
         if (this.canMoveVoluntarily()) {
-            Block lv9 = lv7.getBlock();
+            Block lv10 = lv8.getBlock();
             if (movement.y != lv2.y) {
-                lv9.onEntityLand(this.getWorld(), this);
+                lv10.onEntityLand(this.getEntityWorld(), this);
             }
         }
-        if ((!this.getWorld().isClient() || this.isLogicalSideForUpdatingMovement()) && (lv10 = this.getMoveEffect()).hasAny() && !this.hasVehicle()) {
-            this.applyMoveEffect(lv10, lv2, lv6, lv7);
+        if ((!this.getEntityWorld().isClient() || this.isLogicalSideForUpdatingMovement()) && (lv11 = this.getMoveEffect()).hasAny() && !this.hasVehicle()) {
+            this.applyMoveEffect(lv11, lv2, lv7, lv8);
         }
         float f = this.getVelocityMultiplier();
         this.setVelocity(this.getVelocity().multiply(f, 1.0, f));
@@ -763,7 +781,7 @@ ComponentsAccess {
         float g = (float)(movement.length() * (double)0.6f);
         float h = (float)(movement.horizontalLength() * (double)0.6f);
         BlockPos lv = this.getSteppingPos();
-        BlockState lv2 = this.getWorld().getBlockState(lv);
+        BlockState lv2 = this.getEntityWorld().getBlockState(lv);
         boolean bl = this.canClimb(lv2);
         this.distanceTraveled += bl ? g : h;
         this.speed += g;
@@ -794,9 +812,9 @@ ComponentsAccess {
         this.currentlyCheckedCollisions.addAll(this.queuedCollisionChecks);
         this.queuedCollisionChecks.clear();
         if (this.currentlyCheckedCollisions.isEmpty()) {
-            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.getLastRenderPos(), this.getPos(), false));
-        } else if (this.currentlyCheckedCollisions.getLast().to.squaredDistanceTo(this.getPos()) > 9.999999439624929E-11) {
-            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.currentlyCheckedCollisions.getLast().to, this.getPos(), false));
+            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.getLastRenderPos(), this.getEntityPos()));
+        } else if (this.currentlyCheckedCollisions.getLast().to.squaredDistanceTo(this.getEntityPos()) > 9.999999439624929E-11) {
+            this.currentlyCheckedCollisions.add(new QueuedCollisionCheck(this.currentlyCheckedCollisions.getLast().to, this.getEntityPos()));
         }
         this.tickBlockCollisions(this.currentlyCheckedCollisions);
     }
@@ -805,7 +823,7 @@ ComponentsAccess {
         if (this.queuedCollisionChecks.size() >= 100) {
             QueuedCollisionCheck lv = this.queuedCollisionChecks.removeFirst();
             QueuedCollisionCheck lv2 = this.queuedCollisionChecks.removeFirst();
-            QueuedCollisionCheck lv3 = new QueuedCollisionCheck(lv.from(), lv2.to(), false);
+            QueuedCollisionCheck lv3 = new QueuedCollisionCheck(lv.from(), lv2.to());
             this.queuedCollisionChecks.addFirst(lv3);
         }
         this.queuedCollisionChecks.add(queuedCollisionCheck);
@@ -822,7 +840,7 @@ ComponentsAccess {
     }
 
     public void tickBlockCollision(Vec3d lastRenderPos, Vec3d pos) {
-        this.tickBlockCollisions(List.of(new QueuedCollisionCheck(lastRenderPos, pos, false)));
+        this.tickBlockCollisions(List.of(new QueuedCollisionCheck(lastRenderPos, pos)));
     }
 
     private void tickBlockCollisions(List<QueuedCollisionCheck> checks) {
@@ -832,8 +850,8 @@ ComponentsAccess {
         }
         if (this.isOnGround()) {
             BlockPos lv = this.getLandingPos();
-            BlockState lv2 = this.getWorld().getBlockState(lv);
-            lv2.getBlock().onSteppedOn(this.getWorld(), lv, lv2, this);
+            BlockState lv2 = this.getEntityWorld().getBlockState(lv);
+            lv2.getBlock().onSteppedOn(this.getEntityWorld(), lv, lv2, this);
         }
         boolean bl = this.isOnFire();
         boolean bl2 = this.shouldEscapePowderSnow();
@@ -847,7 +865,7 @@ ComponentsAccess {
             this.playExtinguishSound();
         }
         boolean bl4 = bl3 = this.getFireTicks() > i;
-        if (!(this.world.isClient || this.isOnFire() || bl3)) {
+        if (!(this.getEntityWorld().isClient() || this.isOnFire() || bl3)) {
             this.setFireTicks(-this.getBurningDuration());
         }
     }
@@ -870,7 +888,7 @@ ComponentsAccess {
                 this.playStepSounds(pos, state);
             }
             if (emitEvent) {
-                this.getWorld().emitGameEvent(GameEvent.STEP, this.getPos(), GameEvent.Emitter.of(this, state));
+                this.getEntityWorld().emitGameEvent(GameEvent.STEP, this.getEntityPos(), GameEvent.Emitter.of(this, state));
             }
             return true;
         }
@@ -883,7 +901,7 @@ ComponentsAccess {
 
     protected void playExtinguishSound() {
         if (!this.world.isClient()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_GENERIC_EXTINGUISH_FIRE, this.getSoundCategory(), 0.7f, 1.6f + (this.random.nextFloat() - this.random.nextFloat()) * 0.4f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_GENERIC_EXTINGUISH_FIRE, this.getSoundCategory(), 0.7f, 1.6f + (this.random.nextFloat() - this.random.nextFloat()) * 0.4f);
         }
     }
 
@@ -920,7 +938,7 @@ ComponentsAccess {
         if (this.supportingBlockPos.isPresent()) {
             BlockPos lv = this.supportingBlockPos.get();
             if (offset > 1.0E-5f) {
-                BlockState lv2 = this.getWorld().getBlockState(lv);
+                BlockState lv2 = this.getEntityWorld().getBlockState(lv);
                 if ((double)offset <= 0.5 && lv2.isIn(BlockTags.FENCES) || lv2.isIn(BlockTags.WALLS) || lv2.getBlock() instanceof FenceGateBlock) {
                     return lv;
                 }
@@ -935,18 +953,18 @@ ComponentsAccess {
     }
 
     protected float getJumpVelocityMultiplier() {
-        float f = this.getWorld().getBlockState(this.getBlockPos()).getBlock().getJumpVelocityMultiplier();
-        float g = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getJumpVelocityMultiplier();
+        float f = this.getEntityWorld().getBlockState(this.getBlockPos()).getBlock().getJumpVelocityMultiplier();
+        float g = this.getEntityWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getJumpVelocityMultiplier();
         return (double)f == 1.0 ? g : f;
     }
 
     protected float getVelocityMultiplier() {
-        BlockState lv = this.getWorld().getBlockState(this.getBlockPos());
+        BlockState lv = this.getEntityWorld().getBlockState(this.getBlockPos());
         float f = lv.getBlock().getVelocityMultiplier();
         if (lv.isOf(Blocks.WATER) || lv.isOf(Blocks.BUBBLE_COLUMN)) {
             return f;
         }
-        return (double)f == 1.0 ? this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getVelocityMultiplier() : f;
+        return (double)f == 1.0 ? this.getEntityWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getVelocityMultiplier() : f;
     }
 
     protected Vec3d adjustMovementForSneaking(Vec3d movement, MovementType type) {
@@ -957,7 +975,7 @@ ComponentsAccess {
         if (movement.lengthSquared() <= 1.0E-7) {
             return movement;
         }
-        long l = this.getWorld().getTime();
+        long l = this.getEntityWorld().getTime();
         if (l != this.pistonMovementTick) {
             Arrays.fill(this.pistonMovementDelta, 0.0);
             this.pistonMovementTick = l;
@@ -985,11 +1003,21 @@ ComponentsAccess {
         return offsetFactor;
     }
 
+    public double calcDistanceFromBottomCollision(double checkedDistance) {
+        Box lv = this.getBoundingBox();
+        Box lv2 = lv.withMinY(lv.minY - checkedDistance).withMaxY(lv.minY);
+        List<VoxelShape> list = Entity.findCollisions(this, this.world, lv2);
+        if (list.isEmpty()) {
+            return checkedDistance;
+        }
+        return -VoxelShapes.calculateMaxOffset(Direction.Axis.Y, lv, list, -checkedDistance);
+    }
+
     private Vec3d adjustMovementForCollisions(Vec3d movement) {
         boolean bl4;
         Box lv = this.getBoundingBox();
-        List<VoxelShape> list = this.getWorld().getEntityCollisions(this, lv.stretch(movement));
-        Vec3d lv2 = movement.lengthSquared() == 0.0 ? movement : Entity.adjustMovementForCollisions(this, movement, lv, this.getWorld(), list);
+        List<VoxelShape> list = this.getEntityWorld().getEntityCollisions(this, lv.stretch(movement));
+        Vec3d lv2 = movement.lengthSquared() == 0.0 ? movement : Entity.adjustMovementForCollisions(this, movement, lv, this.getEntityWorld(), list);
         boolean bl = movement.x != lv2.x;
         boolean bl2 = movement.y != lv2.y;
         boolean bl3 = movement.z != lv2.z;
@@ -1036,6 +1064,11 @@ ComponentsAccess {
         return Entity.adjustMovementForCollisions(movement, entityBoundingBox, list2);
     }
 
+    public static List<VoxelShape> findCollisions(@Nullable Entity entity, World world, Box box) {
+        List<VoxelShape> list = world.getEntityCollisions(entity, box);
+        return Entity.findCollisionsForMovement(entity, world, list, box);
+    }
+
     private static List<VoxelShape> findCollisionsForMovement(@Nullable Entity entity, World world, List<VoxelShape> regularCollisions, Box movingEntityBoundingBox) {
         boolean bl;
         ImmutableList.Builder builder = ImmutableList.builderWithExpectedSize(regularCollisions.size() + 1);
@@ -1056,20 +1089,13 @@ ComponentsAccess {
             return movement;
         }
         Vec3d lv = Vec3d.ZERO;
-        for (Direction.Axis lv2 : Entity.getAxisCheckOrder(movement)) {
+        for (Direction.Axis lv2 : Direction.method_73163(movement)) {
             double d = movement.getComponentAlongAxis(lv2);
             if (d == 0.0) continue;
             double e = VoxelShapes.calculateMaxOffset(lv2, entityBoundingBox.offset(lv), collisions, d);
             lv = lv.withAxis(lv2, e);
         }
         return lv;
-    }
-
-    private static Iterable<Direction.Axis> getAxisCheckOrder(Vec3d movement) {
-        if (Math.abs(movement.x) < Math.abs(movement.z)) {
-            return Z_THEN_X;
-        }
-        return X_THEN_Z;
     }
 
     protected float calculateNextStepSoundDistance() {
@@ -1096,67 +1122,84 @@ ComponentsAccess {
         for (QueuedCollisionCheck lv : queuedCollisionChecks) {
             Vec3d lv2 = lv.from;
             Vec3d lv3 = lv.to().subtract(lv.from());
-            if (lv.axisIndependant && lv3.lengthSquared() > 0.0) {
-                for (Direction.Axis lv4 : Entity.getAxisCheckOrder(lv3)) {
+            int i = 16;
+            if (lv.axisDependentOriginalMovement().isPresent() && lv3.lengthSquared() > 0.0) {
+                for (Direction.Axis lv4 : Direction.method_73163(lv.axisDependentOriginalMovement().get())) {
                     double d = lv3.getComponentAlongAxis(lv4);
                     if (d == 0.0) continue;
                     Vec3d lv5 = lv2.offset(lv4.getPositiveDirection(), d);
-                    this.checkBlockCollision(lv2, lv5, collisionHandler, longSet);
+                    i -= this.checkBlockCollision(lv2, lv5, collisionHandler, longSet, i);
                     lv2 = lv5;
                 }
-                continue;
+            } else {
+                i -= this.checkBlockCollision(lv.from(), lv.to(), collisionHandler, longSet, 16);
             }
-            this.checkBlockCollision(lv.from(), lv.to(), collisionHandler, longSet);
+            if (i > 0) continue;
+            this.checkBlockCollision(lv.to(), lv.to(), collisionHandler, longSet, 1);
         }
         longSet.clear();
     }
 
-    private void checkBlockCollision(Vec3d from, Vec3d to, EntityCollisionHandler.Impl collisionHandler, LongSet collidedBlockPositions) {
+    private int checkBlockCollision(Vec3d from, Vec3d to, EntityCollisionHandler.Impl collisionHandler, LongSet collidedBlockPositions, int i) {
+        ServerWorld lv2;
         Box lv = this.calculateDefaultBoundingBox(to).contract(1.0E-5f);
+        World world = this.world;
+        boolean bl = world instanceof ServerWorld && (lv2 = (ServerWorld)world).getServer().getSubscriberTracker().hasSubscriber(DebugSubscriptionTypes.ENTITY_BLOCK_INTERSECTIONS);
+        AtomicInteger atomicInteger = new AtomicInteger();
         BlockView.collectCollisionsBetween(from, to, lv, (pos, version) -> {
-            boolean bl2;
-            boolean bl;
             if (!this.isAlive()) {
                 return false;
             }
-            BlockState lv = this.getWorld().getBlockState(pos);
+            if (version >= i) {
+                return false;
+            }
+            atomicInteger.set(version);
+            BlockState lv = this.getEntityWorld().getBlockState(pos);
             if (lv.isAir()) {
-                this.afterCollisionCheck(pos, false, false);
+                if (bl) {
+                    this.afterCollisionCheck((ServerWorld)this.getEntityWorld(), pos.toImmutable(), false, false);
+                }
                 return true;
             }
-            if (!collidedBlockPositions.add(pos.asLong())) {
+            VoxelShape lv2 = lv.getInsideCollisionShape(this.getEntityWorld(), pos, this);
+            boolean bl2 = lv2 == VoxelShapes.fullCube() || this.collides(from, to, lv2.offset(new Vec3d(pos)).getBoundingBoxes());
+            boolean bl3 = this.collidesWithFluid(lv.getFluidState(), pos, from, to);
+            if (!bl2 && !bl3 || !collidedBlockPositions.add(pos.asLong())) {
                 return true;
             }
-            VoxelShape lv2 = lv.getInsideCollisionShape(this.getWorld(), pos, this);
-            boolean bl3 = bl = lv2 == VoxelShapes.fullCube() || this.collides(from, to, lv2.offset(new Vec3d(pos)).getBoundingBoxes());
-            if (bl) {
+            if (bl2) {
                 try {
                     collisionHandler.updateIfNecessary(version);
-                    lv.onEntityCollision(this.getWorld(), pos, this, collisionHandler);
+                    lv.onEntityCollision(this.getEntityWorld(), pos, this, collisionHandler);
                     this.onBlockCollision(lv);
                 } catch (Throwable throwable) {
                     CrashReport lv3 = CrashReport.create(throwable, "Colliding entity with block");
                     CrashReportSection lv4 = lv3.addElement("Block being collided with");
-                    CrashReportSection.addBlockInfo(lv4, this.getWorld(), pos, lv);
+                    CrashReportSection.addBlockInfo(lv4, this.getEntityWorld(), pos, lv);
                     CrashReportSection lv5 = lv3.addElement("Entity being checked for collision");
                     this.populateCrashReport(lv5);
                     throw new CrashException(lv3);
                 }
             }
-            if (bl2 = this.collidesWithFluid(lv.getFluidState(), pos, from, to)) {
+            if (bl3) {
                 collisionHandler.updateIfNecessary(version);
-                lv.getFluidState().onEntityCollision(this.getWorld(), pos, this, collisionHandler);
+                lv.getFluidState().onEntityCollision(this.getEntityWorld(), pos, this, collisionHandler);
             }
-            this.afterCollisionCheck(pos, bl, bl2);
+            if (bl) {
+                this.afterCollisionCheck((ServerWorld)this.getEntityWorld(), pos.toImmutable(), bl2, bl3);
+            }
             return true;
         });
+        return atomicInteger.get() + 1;
     }
 
-    private void afterCollisionCheck(BlockPos pos, boolean blockCollision, boolean fluidCollision) {
+    private void afterCollisionCheck(ServerWorld world, BlockPos pos, boolean blockCollision, boolean fluidCollision) {
+        EntityBlockIntersectionType lv = fluidCollision ? EntityBlockIntersectionType.IN_FLUID : (blockCollision ? EntityBlockIntersectionType.IN_BLOCK : EntityBlockIntersectionType.IN_AIR);
+        world.getSubscriptionTracker().sendBlockDebugData(pos, DebugSubscriptionTypes.ENTITY_BLOCK_INTERSECTIONS, lv);
     }
 
     public boolean collidesWithFluid(FluidState state, BlockPos fluidPos, Vec3d oldPos, Vec3d newPos) {
-        Box lv = state.getCollisionBox(this.getWorld(), fluidPos);
+        Box lv = state.getCollisionBox(this.getEntityWorld(), fluidPos);
         return lv != null && this.collides(oldPos, newPos, List.of(lv));
     }
 
@@ -1170,14 +1213,14 @@ ComponentsAccess {
     }
 
     public BlockPos getWorldSpawnPos(ServerWorld world, BlockPos basePos) {
-        BlockPos lv = world.getSpawnPos();
+        BlockPos lv = world.getSpawnPoint().getPos();
         Vec3d lv2 = lv.toCenterPos();
         int i = world.getWorldChunk(lv).sampleHeightmap(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, lv.getX(), lv.getZ()) + 1;
         return BlockPos.ofFloored(lv2.x, i, lv2.z);
     }
 
     public void emitGameEvent(RegistryEntry<GameEvent> event, @Nullable Entity entity) {
-        this.getWorld().emitGameEvent(entity, event, this.pos);
+        this.getEntityWorld().emitGameEvent(entity, event, this.pos);
     }
 
     public void emitGameEvent(RegistryEntry<GameEvent> event) {
@@ -1201,7 +1244,7 @@ ComponentsAccess {
 
     protected BlockPos getStepSoundPos(BlockPos pos) {
         BlockPos lv = pos.up();
-        BlockState lv2 = this.getWorld().getBlockState(lv);
+        BlockState lv2 = this.getEntityWorld().getBlockState(lv);
         if (lv2.isIn(BlockTags.INSIDE_STEP_SOUND_BLOCKS) || lv2.isIn(BlockTags.COMBINATION_STEP_SOUND_BLOCKS)) {
             return lv;
         }
@@ -1250,7 +1293,7 @@ ComponentsAccess {
 
     public void playSound(SoundEvent sound, float volume, float pitch) {
         if (!this.isSilent()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), sound, this.getSoundCategory(), volume, pitch);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), sound, this.getSoundCategory(), volume, pitch);
         }
     }
 
@@ -1305,7 +1348,7 @@ ComponentsAccess {
         }
         this.updateSupportingBlockPos(onGround, new Vec3d(xDifference, yDifference, zDifference));
         BlockPos lv = this.getLandingPos();
-        BlockState lv2 = this.getWorld().getBlockState(lv);
+        BlockState lv2 = this.getEntityWorld().getBlockState(lv);
         this.fall(yDifference, onGround, lv2, lv);
     }
 
@@ -1315,8 +1358,8 @@ ComponentsAccess {
         }
         if (onGround) {
             if (this.fallDistance > 0.0) {
-                state.getBlock().onLandedUpon(this.getWorld(), state, landedPosition, this, this.fallDistance);
-                this.getWorld().emitGameEvent(GameEvent.HIT_GROUND, this.pos, GameEvent.Emitter.of(this, this.supportingBlockPos.map(pos -> this.getWorld().getBlockState((BlockPos)pos)).orElse(state)));
+                state.getBlock().onLandedUpon(this.getEntityWorld(), state, landedPosition, this, this.fallDistance);
+                this.getEntityWorld().emitGameEvent(GameEvent.HIT_GROUND, this.pos, GameEvent.Emitter.of(this, this.supportingBlockPos.map(pos -> this.getEntityWorld().getBlockState((BlockPos)pos)).orElse(state)));
             }
             this.onLanding();
         }
@@ -1348,7 +1391,7 @@ ComponentsAccess {
 
     boolean isBeingRainedOn() {
         BlockPos lv = this.getBlockPos();
-        return this.getWorld().hasRain(lv) || this.getWorld().hasRain(BlockPos.ofFloored(lv.getX(), this.getBoundingBox().maxY, lv.getZ()));
+        return this.getEntityWorld().hasRain(lv) || this.getEntityWorld().hasRain(BlockPos.ofFloored(lv.getX(), this.getBoundingBox().maxY, lv.getZ()));
     }
 
     public boolean isTouchingWaterOrRain() {
@@ -1361,6 +1404,10 @@ ComponentsAccess {
 
     public boolean isSubmergedInWater() {
         return this.submergedInWater && this.isTouchingWater();
+    }
+
+    public boolean isPartlyTouchingWater() {
+        return this.isTouchingWater() && !this.isSubmergedInWater();
     }
 
     public boolean isAtCloudHeight() {
@@ -1380,14 +1427,14 @@ ComponentsAccess {
         if (this.isSwimming()) {
             this.setSwimming(this.isSprinting() && this.isTouchingWater() && !this.hasVehicle());
         } else {
-            this.setSwimming(this.isSprinting() && this.isSubmergedInWater() && !this.hasVehicle() && this.getWorld().getFluidState(this.blockPos).isIn(FluidTags.WATER));
+            this.setSwimming(this.isSprinting() && this.isSubmergedInWater() && !this.hasVehicle() && this.getEntityWorld().getFluidState(this.blockPos).isIn(FluidTags.WATER));
         }
     }
 
     protected boolean updateWaterState() {
         this.fluidHeight.clear();
         this.checkWaterState();
-        double d = this.getWorld().getDimension().ultrawarm() ? 0.007 : 0.0023333333333333335;
+        double d = this.getEntityWorld().getDimension().ultrawarm() ? 0.007 : 0.0023333333333333335;
         boolean bl = this.updateMovementInFluid(FluidTags.LAVA, d);
         return this.isTouchingWater() || bl;
     }
@@ -1418,8 +1465,8 @@ ComponentsAccess {
             return;
         }
         BlockPos lv3 = BlockPos.ofFloored(this.getX(), d, this.getZ());
-        FluidState lv4 = this.getWorld().getFluidState(lv3);
-        double e = (float)lv3.getY() + lv4.getHeight(this.getWorld(), lv3);
+        FluidState lv4 = this.getEntityWorld().getFluidState(lv3);
+        double e = (float)lv3.getY() + lv4.getHeight(this.getEntityWorld(), lv3);
         if (e > d) {
             lv4.streamTags().forEach(this.submergedFluidTag::add);
         }
@@ -1442,14 +1489,14 @@ ComponentsAccess {
         while ((float)i < 1.0f + this.dimensions.width() * 20.0f) {
             d = (this.random.nextDouble() * 2.0 - 1.0) * (double)this.dimensions.width();
             e = (this.random.nextDouble() * 2.0 - 1.0) * (double)this.dimensions.width();
-            this.getWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + d, h + 1.0f, this.getZ() + e, lv2.x, lv2.y - this.random.nextDouble() * (double)0.2f, lv2.z);
+            this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + d, h + 1.0f, this.getZ() + e, lv2.x, lv2.y - this.random.nextDouble() * (double)0.2f, lv2.z);
             ++i;
         }
         i = 0;
         while ((float)i < 1.0f + this.dimensions.width() * 20.0f) {
             d = (this.random.nextDouble() * 2.0 - 1.0) * (double)this.dimensions.width();
             e = (this.random.nextDouble() * 2.0 - 1.0) * (double)this.dimensions.width();
-            this.getWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + d, h + 1.0f, this.getZ() + e, lv2.x, lv2.y, lv2.z);
+            this.getEntityWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + d, h + 1.0f, this.getZ() + e, lv2.x, lv2.y, lv2.z);
             ++i;
         }
         this.emitGameEvent(GameEvent.SPLASH);
@@ -1457,11 +1504,11 @@ ComponentsAccess {
 
     @Deprecated
     protected BlockState getLandingBlockState() {
-        return this.getWorld().getBlockState(this.getLandingPos());
+        return this.getEntityWorld().getBlockState(this.getLandingPos());
     }
 
     public BlockState getSteppingBlockState() {
-        return this.getWorld().getBlockState(this.getSteppingPos());
+        return this.getEntityWorld().getBlockState(this.getSteppingPos());
     }
 
     public boolean shouldSpawnSprintingParticles() {
@@ -1470,7 +1517,7 @@ ComponentsAccess {
 
     protected void spawnSprintingParticles() {
         BlockPos lv = this.getLandingPos();
-        BlockState lv2 = this.getWorld().getBlockState(lv);
+        BlockState lv2 = this.getEntityWorld().getBlockState(lv);
         if (lv2.getRenderType() != BlockRenderType.INVISIBLE) {
             Vec3d lv3 = this.getVelocity();
             BlockPos lv4 = this.getBlockPos();
@@ -1482,7 +1529,7 @@ ComponentsAccess {
             if (lv4.getZ() != lv.getZ()) {
                 e = MathHelper.clamp(e, (double)lv.getZ(), (double)lv.getZ() + 1.0);
             }
-            this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), d, this.getY() + 0.1, e, lv3.x * -4.0, 1.5, lv3.z * -4.0);
+            this.getEntityWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), d, this.getY() + 0.1, e, lv3.x * -4.0, 1.5, lv3.z * -4.0);
         }
     }
 
@@ -1512,8 +1559,8 @@ ComponentsAccess {
 
     @Deprecated
     public float getBrightnessAtEyes() {
-        if (this.getWorld().isPosLoaded(this.getBlockX(), this.getBlockZ())) {
-            return this.getWorld().getBrightness(BlockPos.ofFloored(this.getX(), this.getEyeY(), this.getZ()));
+        if (this.getEntityWorld().isPosLoaded(this.getBlockX(), this.getBlockZ())) {
+            return this.getEntityWorld().getBrightness(BlockPos.ofFloored(this.getX(), this.getEyeY(), this.getZ()));
         }
         return 0.0f;
     }
@@ -1611,7 +1658,7 @@ ComponentsAccess {
     }
 
     public double squaredDistanceTo(Entity entity) {
-        return this.squaredDistanceTo(entity.getPos());
+        return this.squaredDistanceTo(entity.getEntityPos());
     }
 
     public double squaredDistanceTo(Vec3d vector) {
@@ -1767,7 +1814,7 @@ ComponentsAccess {
         Vec3d lv = this.getCameraPosVec(tickProgress);
         Vec3d lv2 = this.getRotationVec(tickProgress);
         Vec3d lv3 = lv.add(lv2.x * maxDistance, lv2.y * maxDistance, lv2.z * maxDistance);
-        return this.getWorld().raycast(new RaycastContext(lv, lv3, RaycastContext.ShapeType.OUTLINE, includeFluids ? RaycastContext.FluidHandling.ANY : RaycastContext.FluidHandling.NONE, this));
+        return this.getEntityWorld().raycast(new RaycastContext(lv, lv3, RaycastContext.ShapeType.OUTLINE, includeFluids ? RaycastContext.FluidHandling.ANY : RaycastContext.FluidHandling.NONE, this));
     }
 
     public boolean canBeHitByProjectile() {
@@ -1830,7 +1877,7 @@ ComponentsAccess {
             if (this.vehicle != null) {
                 view.put(POS_KEY, Vec3d.CODEC, new Vec3d(this.vehicle.getX(), this.getY(), this.vehicle.getZ()));
             } else {
-                view.put(POS_KEY, Vec3d.CODEC, this.getPos());
+                view.put(POS_KEY, Vec3d.CODEC, this.getEntityPos());
             }
             view.put(MOTION_KEY, Vec3d.CODEC, this.getVelocity());
             view.put(ROTATION_KEY, Vec2f.CODEC, new Vec2f(this.getYaw(), this.getPitch()));
@@ -1841,7 +1888,7 @@ ComponentsAccess {
             view.putBoolean(INVULNERABLE_KEY, this.invulnerable);
             view.putInt(PORTAL_COOLDOWN_KEY, this.portalCooldown);
             view.put(UUID_KEY, Uuids.INT_STREAM_CODEC, this.getUuid());
-            view.putNullable("CustomName", TextCodecs.CODEC, this.getCustomName());
+            view.putNullable(CUSTOM_NAME_KEY, TextCodecs.CODEC, this.getCustomName());
             if (this.isCustomNameVisible()) {
                 view.putBoolean("CustomNameVisible", this.isCustomNameVisible());
             }
@@ -1918,7 +1965,7 @@ ComponentsAccess {
             }
             this.refreshPosition();
             this.setRotation(this.getYaw(), this.getPitch());
-            this.setCustomName(view.read("CustomName", TextCodecs.CODEC).orElse(null));
+            this.setCustomName(view.read(CUSTOM_NAME_KEY, TextCodecs.CODEC).orElse(null));
             this.setCustomNameVisible(view.getBoolean("CustomNameVisible", false));
             this.setSilent(view.getBoolean(SILENT_KEY, false));
             this.setNoGravity(view.getBoolean(NO_GRAVITY_KEY, false));
@@ -1948,7 +1995,7 @@ ComponentsAccess {
     protected final String getSavedEntityId() {
         EntityType<?> lv = this.getType();
         Identifier lv2 = EntityType.getId(lv);
-        return !lv.isSaveable() || lv2 == null ? null : lv2.toString();
+        return !lv.isSaveable() ? null : lv2.toString();
     }
 
     protected abstract void readCustomData(ReadView var1);
@@ -1957,12 +2004,7 @@ ComponentsAccess {
 
     @Nullable
     public ItemEntity dropItem(ServerWorld world, ItemConvertible item) {
-        return this.dropItem(world, item, 0);
-    }
-
-    @Nullable
-    public ItemEntity dropItem(ServerWorld world, ItemConvertible item, int offsetY) {
-        return this.dropStack(world, new ItemStack(item), offsetY);
+        return this.dropStack(world, new ItemStack(item), 0.0f);
     }
 
     @Nullable
@@ -1997,8 +2039,8 @@ ComponentsAccess {
         float f = this.dimensions.width() * 0.8f;
         Box lv = Box.of(this.getEyePos(), f, 1.0E-6, f);
         return BlockPos.stream(lv).anyMatch(pos -> {
-            BlockState lv = this.getWorld().getBlockState((BlockPos)pos);
-            return !lv.isAir() && lv.shouldSuffocate(this.getWorld(), (BlockPos)pos) && VoxelShapes.matchesAnywhere(lv.getCollisionShape(this.getWorld(), (BlockPos)pos).offset((Vec3i)pos), VoxelShapes.cuboid(lv), BooleanBiFunction.AND);
+            BlockState lv = this.getEntityWorld().getBlockState((BlockPos)pos);
+            return !lv.isAir() && lv.shouldSuffocate(this.getEntityWorld(), (BlockPos)pos) && VoxelShapes.matchesAnywhere(lv.getCollisionShape(this.getEntityWorld(), (BlockPos)pos).offset((Vec3i)pos), VoxelShapes.cuboid(lv), BooleanBiFunction.AND);
         });
     }
 
@@ -2009,7 +2051,7 @@ ComponentsAccess {
         Entity entity;
         Leashable lv;
         Entity entity2;
-        if (!this.getWorld().isClient && player.shouldCancelInteraction() && (entity2 = this) instanceof Leashable && (lv = (Leashable)((Object)entity2)).canBeLeashed() && this.isAlive() && (!((entity = this) instanceof LivingEntity) || !(lv2 = (LivingEntity)entity).isBaby()) && !(list = Leashable.collectLeashablesAround(this, leashable -> leashable.getLeashHolder() == player)).isEmpty()) {
+        if (!this.getEntityWorld().isClient() && player.shouldCancelInteraction() && (entity2 = this) instanceof Leashable && (lv = (Leashable)((Object)entity2)).canBeLeashed() && this.isAlive() && (!((entity = this) instanceof LivingEntity) || !(lv2 = (LivingEntity)entity).isBaby()) && !(list = Leashable.collectLeashablesAround(this, leashable -> leashable.getLeashHolder() == player)).isEmpty()) {
             boolean bl = false;
             Iterator iterator = list.iterator();
             while (iterator.hasNext()) {
@@ -2019,7 +2061,7 @@ ComponentsAccess {
                 bl = true;
             }
             if (bl) {
-                this.getWorld().emitGameEvent(GameEvent.ENTITY_ACTION, this.getBlockPos(), GameEvent.Emitter.of(player));
+                this.getEntityWorld().emitGameEvent(GameEvent.ENTITY_ACTION, this.getBlockPos(), GameEvent.Emitter.of(player));
                 this.playSoundIfNotSilent(SoundEvents.ITEM_LEAD_TIED);
                 return ActionResult.SUCCESS_SERVER.noIncrementStat();
             }
@@ -2038,7 +2080,7 @@ ComponentsAccess {
         if (this.isAlive() && (list = this) instanceof Leashable) {
             Leashable lv6 = (Leashable)list;
             if (lv6.getLeashHolder() == player) {
-                if (!this.getWorld().isClient()) {
+                if (!this.getEntityWorld().isClient()) {
                     if (player.isInCreativeMode()) {
                         lv6.detachLeashWithoutDrop();
                     } else {
@@ -2051,7 +2093,7 @@ ComponentsAccess {
             }
             ItemStack lv7 = player.getStackInHand(hand);
             if (lv7.isOf(Items.LEAD) && !(lv6.getLeashHolder() instanceof PlayerEntity)) {
-                if (!this.getWorld().isClient() && lv6.canBeLeashedTo(player)) {
+                if (!this.getEntityWorld().isClient() && lv6.canBeLeashedTo(player)) {
                     if (lv6.isLeashed()) {
                         lv6.detachLeash();
                     }
@@ -2068,7 +2110,7 @@ ComponentsAccess {
     public boolean snipAllHeldLeashes(@Nullable PlayerEntity player) {
         World world;
         boolean bl = this.detachAllHeldLeashes(player);
-        if (bl && (world = this.getWorld()) instanceof ServerWorld) {
+        if (bl && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             lv.playSound(null, this.getBlockPos(), SoundEvents.ITEM_SHEARS_SNIP, player != null ? player.getSoundCategory() : this.getSoundCategory());
         }
@@ -2099,12 +2141,12 @@ ComponentsAccess {
             ItemStack lv2 = entity.getEquippedStack(lv);
             EquippableComponent lv3 = lv2.get(DataComponentTypes.EQUIPPABLE);
             if (lv3 == null || !lv3.canBeSheared() || EnchantmentHelper.hasAnyEnchantmentsWith(lv2, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE) && !player.isCreative()) continue;
-            shears.damage(1, (LivingEntity)player, LivingEntity.getSlotForHand(hand));
+            shears.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
             Vec3d lv4 = this.dimensions.attachments().getPointOrDefault(EntityAttachmentType.PASSENGER);
             entity.equipLootStack(lv, ItemStack.EMPTY);
             this.emitGameEvent(GameEvent.SHEAR, player);
             this.playSoundIfNotSilent(lv3.shearingSound().value());
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv5 = (ServerWorld)world;
                 this.dropStack(lv5, lv2, lv4);
@@ -2153,7 +2195,7 @@ ComponentsAccess {
     }
 
     public Vec3d getPassengerRidingPos(Entity passenger) {
-        return this.getPos().add(this.getPassengerAttachmentPos(passenger, this.dimensions, 1.0f));
+        return this.getEntityPos().add(this.getPassengerAttachmentPos(passenger, this.dimensions, 1.0f));
     }
 
     protected Vec3d getPassengerAttachmentPos(Entity passenger, EntityDimensions dimensions, float scaleFactor) {
@@ -2165,22 +2207,22 @@ ComponentsAccess {
         return attachments.getPointOrDefault(EntityAttachmentType.PASSENGER, i, vehicle.yaw);
     }
 
-    public boolean startRiding(Entity entity) {
-        return this.startRiding(entity, false);
+    public final boolean startRiding(Entity entity) {
+        return this.startRiding(entity, false, true);
     }
 
     public boolean isLiving() {
         return this instanceof LivingEntity;
     }
 
-    public boolean startRiding(Entity entity, boolean force) {
+    public boolean startRiding(Entity entity, boolean force, boolean emitEvent) {
         if (entity == this.vehicle) {
             return false;
         }
         if (!entity.couldAcceptPassenger()) {
             return false;
         }
-        if (!this.getWorld().isClient() && !entity.type.isSaveable()) {
+        if (!this.getEntityWorld().isClient() && !entity.type.isSaveable()) {
             return false;
         }
         Entity lv = entity;
@@ -2199,7 +2241,10 @@ ComponentsAccess {
         this.setPose(EntityPose.STANDING);
         this.vehicle = entity;
         this.vehicle.addPassenger(this);
-        entity.streamIntoPassengers().filter(passenger -> passenger instanceof ServerPlayerEntity).forEach(player -> Criteria.STARTED_RIDING.trigger((ServerPlayerEntity)player));
+        if (emitEvent) {
+            this.getEntityWorld().emitGameEvent(this, GameEvent.ENTITY_MOUNT, this.vehicle.pos);
+            entity.streamIntoPassengers().filter(passenger -> passenger instanceof ServerPlayerEntity).forEach(player -> Criteria.STARTED_RIDING.trigger((ServerPlayerEntity)player));
+        }
         return true;
     }
 
@@ -2218,6 +2263,10 @@ ComponentsAccess {
             Entity lv = this.vehicle;
             this.vehicle = null;
             lv.removePassenger(this);
+            RemovalReason lv2 = this.getRemovalReason();
+            if (lv2 == null || lv2.shouldDestroy()) {
+                this.getEntityWorld().emitGameEvent(this, GameEvent.ENTITY_DISMOUNT, lv.pos);
+            }
         }
     }
 
@@ -2233,14 +2282,13 @@ ComponentsAccess {
             this.passengerList = ImmutableList.of(passenger);
         } else {
             ArrayList<Entity> list = Lists.newArrayList(this.passengerList);
-            if (!this.getWorld().isClient && passenger instanceof PlayerEntity && !(this.getFirstPassenger() instanceof PlayerEntity)) {
+            if (!this.getEntityWorld().isClient() && passenger instanceof PlayerEntity && !(this.getFirstPassenger() instanceof PlayerEntity)) {
                 list.add(0, passenger);
             } else {
                 list.add(passenger);
             }
             this.passengerList = ImmutableList.copyOf(list);
         }
-        this.emitGameEvent(GameEvent.ENTITY_MOUNT, passenger);
     }
 
     protected void removePassenger(Entity passenger) {
@@ -2249,7 +2297,6 @@ ComponentsAccess {
         }
         this.passengerList = this.passengerList.size() == 1 && this.passengerList.get(0) == passenger ? ImmutableList.of() : this.passengerList.stream().filter(entity -> entity != passenger).collect(ImmutableList.toImmutableList());
         passenger.ridingCooldown = 60;
-        this.emitGameEvent(GameEvent.ENTITY_DISMOUNT, passenger);
     }
 
     protected boolean canAddPassenger(Entity passenger) {
@@ -2264,13 +2311,26 @@ ComponentsAccess {
         return this.getInterpolator() != null && this.getInterpolator().isInterpolating();
     }
 
-    public final void updateTrackedPositionAndAngles(Vec3d pos, float yaw, float pitch) {
+    public final void updateTrackedPositionAndAngles(Vec3d pos, float f, float g) {
+        this.updateTrackedPositionAndAngles(Optional.of(pos), Optional.of(Float.valueOf(f)), Optional.of(Float.valueOf(g)));
+    }
+
+    public final void updateTrackedAngles(float f, float g) {
+        this.updateTrackedPositionAndAngles(Optional.empty(), Optional.of(Float.valueOf(f)), Optional.of(Float.valueOf(g)));
+    }
+
+    public final void updateTrackedPosition(Vec3d arg) {
+        this.updateTrackedPositionAndAngles(Optional.of(arg), Optional.empty(), Optional.empty());
+    }
+
+    public final void updateTrackedPositionAndAngles(Optional<Vec3d> optional, Optional<Float> optional2, Optional<Float> optional3) {
         PositionInterpolator lv = this.getInterpolator();
         if (lv != null) {
-            lv.refreshPositionAndAngles(pos, yaw, pitch);
+            lv.refreshPositionAndAngles(optional.orElse(lv.getLerpedPos()), optional2.orElse(Float.valueOf(lv.getLerpedYaw())).floatValue(), optional3.orElse(Float.valueOf(lv.getLerpedPitch())).floatValue());
         } else {
-            this.setPosition(pos);
-            this.setRotation(yaw, pitch);
+            optional.ifPresent(this::setPosition);
+            optional2.ifPresent(float_ -> this.setYaw(float_.floatValue() % 360.0f));
+            optional3.ifPresent(float_ -> this.setPitch(float_.floatValue() % 360.0f));
         }
     }
 
@@ -2324,7 +2384,7 @@ ComponentsAccess {
     }
 
     protected void tickPortalTeleportation() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -2340,7 +2400,7 @@ ComponentsAccess {
             TeleportTarget lv3 = this.portalManager.createTeleportTarget(lv, this);
             if (lv3 != null) {
                 ServerWorld lv4 = lv3.world();
-                if (lv.getServer().isWorldAllowed(lv4) && (lv4.getRegistryKey() == lv.getRegistryKey() || this.canTeleportBetween(lv, lv4))) {
+                if (lv.getServer().isEnterableWithPortal(lv4) && (lv4.getRegistryKey() == lv.getRegistryKey() || this.canTeleportBetween(lv, lv4))) {
                     this.teleportTo(lv3);
                 }
             }
@@ -2355,8 +2415,8 @@ ComponentsAccess {
         return lv instanceof ServerPlayerEntity ? lv.getDefaultPortalCooldown() : 300;
     }
 
-    public void setVelocityClient(double x, double y, double z) {
-        this.setVelocity(x, y, z);
+    public void setVelocityClient(Vec3d clientVelocity) {
+        this.setVelocity(clientVelocity);
     }
 
     public void onDamaged(DamageSource damageSource) {
@@ -2374,7 +2434,7 @@ ComponentsAccess {
     }
 
     public boolean isOnFire() {
-        boolean bl = this.getWorld() != null && this.getWorld().isClient;
+        boolean bl = this.getEntityWorld() != null && this.getEntityWorld().isClient();
         return !this.isFireImmune() && (this.fireTicks > 0 || bl && this.getFlag(ON_FIRE_FLAG_INDEX));
     }
 
@@ -2456,7 +2516,7 @@ ComponentsAccess {
     }
 
     public boolean isGlowing() {
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             return this.getFlag(GLOWING_FLAG_INDEX);
         }
         return this.glowing;
@@ -2486,7 +2546,7 @@ ComponentsAccess {
 
     @Nullable
     public Team getScoreboardTeam() {
-        return this.getWorld().getScoreboard().getScoreHolderTeam(this.getNameForScoreboard());
+        return this.getEntityWorld().getScoreboard().getScoreHolderTeam(this.getNameForScoreboard());
     }
 
     public final boolean isTeammate(@Nullable Entity other) {
@@ -2601,7 +2661,7 @@ ComponentsAccess {
         entity.onLanding();
     }
 
-    public boolean onKilledOther(ServerWorld world, LivingEntity other) {
+    public boolean onKilledOther(ServerWorld world, LivingEntity other, DamageSource damageSource) {
         return true;
     }
 
@@ -2624,7 +2684,7 @@ ComponentsAccess {
         for (Direction lv5 : new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP}) {
             double i;
             lv3.set((Vec3i)lv, lv5);
-            if (this.getWorld().getBlockState(lv3).isFullCube(this.getWorld(), lv3)) continue;
+            if (this.getEntityWorld().getBlockState(lv3).isFullCube(this.getEntityWorld(), lv3)) continue;
             double h = lv2.getComponentAlongAxis(lv5.getAxis());
             double d = i = lv5.getDirection() == Direction.AxisDirection.POSITIVE ? 1.0 - h : h;
             if (!(i < g)) continue;
@@ -2693,11 +2753,11 @@ ComponentsAccess {
 
     public String toString() {
         String string;
-        String string2 = string = this.getWorld() == null ? "~NULL~" : this.getWorld().toString();
+        String string2 = string = this.getEntityWorld() == null ? "~NULL~" : this.getEntityWorld().toString();
         if (this.removalReason != null) {
-            return String.format(Locale.ROOT, "%s['%s'/%d, l='%s', x=%.2f, y=%.2f, z=%.2f, removed=%s]", new Object[]{this.getClass().getSimpleName(), this.getName().getString(), this.id, string, this.getX(), this.getY(), this.getZ(), this.removalReason});
+            return String.format(Locale.ROOT, "%s['%s'/%d, l='%s', x=%.2f, y=%.2f, z=%.2f, removed=%s]", new Object[]{this.getClass().getSimpleName(), this.getStringifiedName(), this.id, string, this.getX(), this.getY(), this.getZ(), this.removalReason});
         }
-        return String.format(Locale.ROOT, "%s['%s'/%d, l='%s', x=%.2f, y=%.2f, z=%.2f]", this.getClass().getSimpleName(), this.getName().getString(), this.id, string, this.getX(), this.getY(), this.getZ());
+        return String.format(Locale.ROOT, "%s['%s'/%d, l='%s', x=%.2f, y=%.2f, z=%.2f]", this.getClass().getSimpleName(), this.getStringifiedName(), this.id, string, this.getX(), this.getY(), this.getZ());
     }
 
     protected final boolean isAlwaysInvulnerableTo(DamageSource damageSource) {
@@ -2732,7 +2792,7 @@ ComponentsAccess {
         ServerWorld lv;
         block6: {
             block5: {
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (!(world instanceof ServerWorld)) break block5;
                 lv = (ServerWorld)world;
                 if (!this.isRemoved()) break block6;
@@ -2756,7 +2816,7 @@ ComponentsAccess {
         }
         Profiler lv2 = Profilers.get();
         lv2.push("teleportSameDimension");
-        this.setPosition(PlayerPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives());
+        this.setPosition(EntityPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives());
         if (!teleportTarget.asPassenger()) {
             this.sendTeleportPacket(teleportTarget);
         }
@@ -2765,6 +2825,7 @@ ComponentsAccess {
         return this;
     }
 
+    @Nullable
     private Entity teleportCrossDimension(ServerWorld from, ServerWorld to, TeleportTarget teleportTarget) {
         Entity lv2;
         List<Entity> list = this.getPassengerList();
@@ -2784,10 +2845,10 @@ ComponentsAccess {
         }
         lv2.copyFrom(this);
         this.removeFromDimension();
-        lv2.setPosition(PlayerPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives());
+        lv2.setPosition(EntityPosition.fromEntity(this), EntityPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives());
         to.onDimensionChanged(lv2);
         for (Entity lv4 : list2) {
-            lv4.startRiding(lv2, true);
+            lv4.startRiding(lv2, true, false);
         }
         to.resetIdleTimeout();
         teleportTarget.postTeleportTransition().onTransition(lv2);
@@ -2808,7 +2869,7 @@ ComponentsAccess {
     private TeleportTarget getPassengerTeleportTarget(TeleportTarget teleportTarget, Entity passenger) {
         float f = teleportTarget.yaw() + (teleportTarget.relatives().contains((Object)PositionFlag.Y_ROT) ? 0.0f : passenger.getYaw() - this.getYaw());
         float g = teleportTarget.pitch() + (teleportTarget.relatives().contains((Object)PositionFlag.X_ROT) ? 0.0f : passenger.getPitch() - this.getPitch());
-        Vec3d lv = passenger.getPos().subtract(this.getPos());
+        Vec3d lv = passenger.getEntityPos().subtract(this.getEntityPos());
         Vec3d lv2 = teleportTarget.position().add(teleportTarget.relatives().contains((Object)PositionFlag.X) ? 0.0 : lv.getX(), teleportTarget.relatives().contains((Object)PositionFlag.Y) ? 0.0 : lv.getY(), teleportTarget.relatives().contains((Object)PositionFlag.Z) ? 0.0 : lv.getZ());
         return teleportTarget.withPosition(lv2).withRotation(f, g).asPassenger();
     }
@@ -2819,35 +2880,42 @@ ComponentsAccess {
             if (!(lv2 instanceof ServerPlayerEntity)) continue;
             ServerPlayerEntity lv3 = (ServerPlayerEntity)lv2;
             if (lv != null && lv3.getId() == lv.getId()) {
-                lv3.networkHandler.sendPacket(EntityPositionS2CPacket.create(this.getId(), PlayerPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives(), this.onGround));
+                lv3.networkHandler.sendPacket(EntityPositionS2CPacket.create(this.getId(), EntityPosition.fromTeleportTarget(teleportTarget), teleportTarget.relatives(), this.onGround));
                 continue;
             }
-            lv3.networkHandler.sendPacket(EntityPositionS2CPacket.create(this.getId(), PlayerPosition.fromEntity(this), Set.of(), this.onGround));
+            lv3.networkHandler.sendPacket(EntityPositionS2CPacket.create(this.getId(), EntityPosition.fromEntity(this), Set.of(), this.onGround));
         }
     }
 
-    public void setPosition(PlayerPosition pos, Set<PositionFlag> flags) {
-        PlayerPosition lv = PlayerPosition.fromEntity(this);
-        PlayerPosition lv2 = PlayerPosition.apply(lv, pos, flags);
-        this.setPos(lv2.position().x, lv2.position().y, lv2.position().z);
-        this.setYaw(lv2.yaw());
-        this.setHeadYaw(lv2.yaw());
-        this.setPitch(lv2.pitch());
+    public void setPosition(EntityPosition pos, Set<PositionFlag> flags) {
+        this.setPosition(EntityPosition.fromEntity(this), pos, flags);
+    }
+
+    public void setPosition(EntityPosition currentPos, EntityPosition newPos, Set<PositionFlag> flags) {
+        EntityPosition lv = EntityPosition.apply(currentPos, newPos, flags);
+        this.setPos(lv.position().x, lv.position().y, lv.position().z);
+        this.setYaw(lv.yaw());
+        this.setHeadYaw(lv.yaw());
+        this.setPitch(lv.pitch());
         this.refreshPosition();
         this.resetPosition();
-        this.setVelocity(lv2.deltaMovement());
+        this.setVelocity(lv.deltaMovement());
         this.clearQueuedCollisionChecks();
     }
 
-    public void rotate(float yaw, float pitch) {
-        this.setYaw(yaw);
-        this.setHeadYaw(yaw);
-        this.setPitch(pitch);
+    public void rotate(float yaw, boolean relativeYaw, float pitch, boolean relativePitch) {
+        Set<PositionFlag> set = PositionFlag.ofRot(relativeYaw, relativePitch);
+        EntityPosition lv = EntityPosition.fromEntity(this);
+        EntityPosition lv2 = lv.withRotation(yaw, pitch);
+        EntityPosition lv3 = EntityPosition.apply(lv, lv2, set);
+        this.setYaw(lv3.yaw());
+        this.setHeadYaw(lv3.yaw());
+        this.setPitch(lv3.pitch());
         this.updateLastAngles();
     }
 
     public void addPortalChunkTicketAt(BlockPos pos) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             lv.getChunkManager().addTicket(ChunkTicketType.PORTAL, new ChunkPos(pos), 3);
@@ -2873,7 +2941,7 @@ ComponentsAccess {
     }
 
     public Vec3d positionInPortal(Direction.Axis portalAxis, BlockLocating.Rectangle portalRect) {
-        return NetherPortal.entityPosInPortal(portalRect, portalAxis, this.getPos(), this.getDimensions(this.getPose()));
+        return NetherPortal.entityPosInPortal(portalRect, portalAxis, this.getEntityPos(), this.getDimensions(this.getPose()));
     }
 
     public boolean canUsePortals(boolean allowVehicles) {
@@ -2911,9 +2979,9 @@ ComponentsAccess {
     public void populateCrashReport(CrashReportSection section) {
         section.add("Entity Type", () -> String.valueOf(EntityType.getId(this.getType())) + " (" + this.getClass().getCanonicalName() + ")");
         section.add("Entity ID", this.id);
-        section.add("Entity Name", () -> this.getName().getString());
+        section.add("Entity Name", () -> this.getStringifiedName());
         section.add("Entity's Exact location", String.format(Locale.ROOT, "%.2f, %.2f, %.2f", this.getX(), this.getY(), this.getZ()));
-        section.add("Entity's Block location", CrashReportSection.createPositionString((HeightLimitView)this.getWorld(), MathHelper.floor(this.getX()), MathHelper.floor(this.getY()), MathHelper.floor(this.getZ())));
+        section.add("Entity's Block location", CrashReportSection.createPositionString((HeightLimitView)this.getEntityWorld(), MathHelper.floor(this.getX()), MathHelper.floor(this.getY()), MathHelper.floor(this.getZ())));
         Vec3d lv = this.getVelocity();
         section.add("Entity's Momentum", String.format(Locale.ROOT, "%.2f, %.2f, %.2f", lv.x, lv.y, lv.z));
         section.add("Entity's Passengers", () -> this.getPassengerList().toString());
@@ -2993,7 +3061,7 @@ ComponentsAccess {
     }
 
     public void requestTeleport(double destX, double destY, double destZ) {
-        if (!(this.getWorld() instanceof ServerWorld)) {
+        if (!(this.getEntityWorld() instanceof ServerWorld)) {
             return;
         }
         this.refreshPositionAndAngles(destX, destY, destZ, this.getYaw(), this.getPitch());
@@ -3044,7 +3112,7 @@ ComponentsAccess {
         this.standingEyeHeight = lv3.eyeHeight();
         this.refreshPosition();
         boolean bl2 = bl = lv3.width() <= 4.0f && lv3.height() <= 4.0f;
-        if (!(this.world.isClient || this.firstUpdate || this.noClip || !bl || !(lv3.width() > lv.width()) && !(lv3.height() > lv.height()) || this instanceof PlayerEntity)) {
+        if (!(this.world.isClient() || this.firstUpdate || this.noClip || !bl || !(lv3.width() > lv.width()) && !(lv3.height() > lv.height()) || this instanceof PlayerEntity)) {
             this.recalculateDimensions(lv);
         }
     }
@@ -3055,7 +3123,7 @@ ComponentsAccess {
         double e;
         double d;
         EntityDimensions lv = this.getDimensions(this.getPose());
-        Vec3d lv2 = this.getPos().add(0.0, (double)previous.height() / 2.0, 0.0);
+        Vec3d lv2 = this.getEntityPos().add(0.0, (double)previous.height() / 2.0, 0.0);
         VoxelShape lv3 = VoxelShapes.cuboid(Box.of(lv2, d = (double)Math.max(0.0f, lv.width() - previous.width()) + 1.0E-6, e = (double)Math.max(0.0f, lv.height() - previous.height()) + 1.0E-6, d));
         Optional<Vec3d> optional = this.world.findClosestCollision(this, lv3, lv2, lv.width(), lv.height(), lv.width());
         if (optional.isPresent()) {
@@ -3106,11 +3174,6 @@ ComponentsAccess {
         return StackReference.EMPTY;
     }
 
-    @Nullable
-    public MinecraftServer getServer() {
-        return this.getWorld().getServer();
-    }
-
     public ActionResult interactAt(PlayerEntity player, Vec3d hitPos, Hand hand) {
         return ActionResult.PASS;
     }
@@ -3127,31 +3190,21 @@ ComponentsAccess {
 
     public float applyRotation(BlockRotation rotation) {
         float f = MathHelper.wrapDegrees(this.getYaw());
-        switch (rotation) {
-            case CLOCKWISE_180: {
-                return f + 180.0f;
-            }
-            case COUNTERCLOCKWISE_90: {
-                return f + 270.0f;
-            }
-            case CLOCKWISE_90: {
-                return f + 90.0f;
-            }
-        }
-        return f;
+        return switch (rotation) {
+            case BlockRotation.CLOCKWISE_180 -> f + 180.0f;
+            case BlockRotation.COUNTERCLOCKWISE_90 -> f + 270.0f;
+            case BlockRotation.CLOCKWISE_90 -> f + 90.0f;
+            default -> f;
+        };
     }
 
     public float applyMirror(BlockMirror mirror) {
         float f = MathHelper.wrapDegrees(this.getYaw());
-        switch (mirror) {
-            case FRONT_BACK: {
-                return -f;
-            }
-            case LEFT_RIGHT: {
-                return 180.0f - f;
-            }
-        }
-        return f;
+        return switch (mirror) {
+            case BlockMirror.FRONT_BACK -> -f;
+            case BlockMirror.LEFT_RIGHT -> 180.0f - f;
+            default -> f;
+        };
     }
 
     public ProjectileDeflection getProjectileDeflection(ProjectileEntity projectile) {
@@ -3295,7 +3348,7 @@ ComponentsAccess {
     }
 
     public ServerCommandSource getCommandSource(ServerWorld world) {
-        return new ServerCommandSource(CommandOutput.DUMMY, this.getPos(), this.getRotationClient(), world, 0, this.getName().getString(), this.getDisplayName(), world.getServer(), this);
+        return new ServerCommandSource(CommandOutput.DUMMY, this.getEntityPos(), this.getRotationClient(), world, 0, this.getStringifiedName(), this.getDisplayName(), world.getServer(), this);
     }
 
     public void lookAt(EntityAnchorArgumentType.EntityAnchor anchorPoint, Vec3d target) {
@@ -3337,12 +3390,12 @@ ComponentsAccess {
                 for (int r = m; r < n; ++r) {
                     double f;
                     lv3.set(p, q, r);
-                    FluidState lv4 = this.getWorld().getFluidState(lv3);
-                    if (!lv4.isIn(tag) || !((f = (double)((float)q + lv4.getHeight(this.getWorld(), lv3))) >= lv.minY)) continue;
+                    FluidState lv4 = this.getEntityWorld().getFluidState(lv3);
+                    if (!lv4.isIn(tag) || !((f = (double)((float)q + lv4.getHeight(this.getEntityWorld(), lv3))) >= lv.minY)) continue;
                     bl2 = true;
                     e = Math.max(f - lv.minY, e);
                     if (!bl) continue;
-                    Vec3d lv5 = lv4.getVelocity(this.getWorld(), lv3);
+                    Vec3d lv5 = lv4.getVelocity(this.getEntityWorld(), lv3);
                     if (e < 0.4) {
                         lv5 = lv5.multiply(e);
                     }
@@ -3376,7 +3429,7 @@ ComponentsAccess {
         int j = MathHelper.ceil(lv.maxX);
         int k = MathHelper.floor(lv.minZ);
         int l = MathHelper.ceil(lv.maxZ);
-        return !this.getWorld().isRegionLoaded(i, k, j, l);
+        return !this.getEntityWorld().isRegionLoaded(i, k, j, l);
     }
 
     public double getFluidHeight(TagKey<Fluid> fluid) {
@@ -3407,12 +3460,13 @@ ComponentsAccess {
         return this.dimensions.attachments();
     }
 
-    public Vec3d getPos() {
+    @Override
+    public Vec3d getEntityPos() {
         return this.pos;
     }
 
     public Vec3d getSyncedPos() {
-        return this.getPos();
+        return this.getEntityPos();
     }
 
     @Override
@@ -3422,7 +3476,7 @@ ComponentsAccess {
 
     public BlockState getBlockStateAtPos() {
         if (this.stateAtPos == null) {
-            this.stateAtPos = this.getWorld().getBlockState(this.getBlockPos());
+            this.stateAtPos = this.getEntityWorld().getBlockState(this.getBlockPos());
         }
         return this.stateAtPos;
     }
@@ -3561,8 +3615,7 @@ ComponentsAccess {
         this.refreshPositionAndAngles(d, e, f, packet.getYaw(), packet.getPitch());
         this.setId(i);
         this.setUuid(packet.getUuid());
-        Vec3d lv = new Vec3d(packet.getVelocityX(), packet.getVelocityY(), packet.getVelocityZ());
-        this.setVelocity(lv);
+        this.setVelocity(packet.getVelocity());
     }
 
     @Nullable
@@ -3586,6 +3639,7 @@ ComponentsAccess {
         return this.yaw;
     }
 
+    @Override
     public float getBodyYaw() {
         return this.getYaw();
     }
@@ -3677,7 +3731,8 @@ ComponentsAccess {
         return false;
     }
 
-    public World getWorld() {
+    @Override
+    public World getEntityWorld() {
         return this.world;
     }
 
@@ -3686,11 +3741,11 @@ ComponentsAccess {
     }
 
     public DamageSources getDamageSources() {
-        return this.getWorld().getDamageSources();
+        return this.getEntityWorld().getDamageSources();
     }
 
     public DynamicRegistryManager getRegistryManager() {
-        return this.getWorld().getRegistryManager();
+        return this.getEntityWorld().getRegistryManager();
     }
 
     protected void lerpPosAndRotation(int step, double x, double y, double z, double yaw, double pitch) {
@@ -3783,6 +3838,10 @@ ComponentsAccess {
         return new ErrorReporterContext(this);
     }
 
+    @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
+    }
+
     public static enum RemovalReason {
         KILLED(true, false),
         DISCARDED(true, false),
@@ -3807,7 +3866,14 @@ ComponentsAccess {
         }
     }
 
-    record QueuedCollisionCheck(Vec3d from, Vec3d to, boolean axisIndependant) {
+    record QueuedCollisionCheck(Vec3d from, Vec3d to, Optional<Vec3d> axisDependentOriginalMovement) {
+        public QueuedCollisionCheck(Vec3d arg, Vec3d arg2, Vec3d arg3) {
+            this(arg, arg2, Optional.of(arg3));
+        }
+
+        public QueuedCollisionCheck(Vec3d arg, Vec3d arg2) {
+            this(arg, arg2, Optional.empty());
+        }
     }
 
     public static enum MoveEffect {

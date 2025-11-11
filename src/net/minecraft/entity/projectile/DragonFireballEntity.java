@@ -11,6 +11,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
+import net.minecraft.particle.DragonBreathParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.hit.EntityHitResult;
@@ -37,14 +38,14 @@ extends ExplosiveProjectileEntity {
         if (hitResult.getType() == HitResult.Type.ENTITY && this.isOwner(((EntityHitResult)hitResult).getEntity())) {
             return;
         }
-        if (!this.getWorld().isClient) {
-            List<LivingEntity> list = this.getWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox().expand(4.0, 2.0, 4.0));
-            AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getWorld(), this.getX(), this.getY(), this.getZ());
+        if (!this.getEntityWorld().isClient()) {
+            List<LivingEntity> list = this.getEntityWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox().expand(4.0, 2.0, 4.0));
+            AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ());
             Entity lv2 = this.getOwner();
             if (lv2 instanceof LivingEntity) {
                 lv.setOwner((LivingEntity)lv2);
             }
-            lv.setParticleType(ParticleTypes.DRAGON_BREATH);
+            lv.setParticleType(DragonBreathParticleEffect.of(ParticleTypes.DRAGON_BREATH, 1.0f));
             lv.setRadius(3.0f);
             lv.setDuration(600);
             lv.setRadiusGrowth((7.0f - lv.getRadius()) / (float)lv.getDuration());
@@ -58,15 +59,15 @@ extends ExplosiveProjectileEntity {
                     break;
                 }
             }
-            this.getWorld().syncWorldEvent(WorldEvents.DRAGON_BREATH_CLOUD_SPAWNS, this.getBlockPos(), this.isSilent() ? -1 : 1);
-            this.getWorld().spawnEntity(lv);
+            this.getEntityWorld().syncWorldEvent(WorldEvents.DRAGON_BREATH_CLOUD_SPAWNS, this.getBlockPos(), this.isSilent() ? -1 : 1);
+            this.getEntityWorld().spawnEntity(lv);
             this.discard();
         }
     }
 
     @Override
     protected ParticleEffect getParticleType() {
-        return ParticleTypes.DRAGON_BREATH;
+        return DragonBreathParticleEffect.of(ParticleTypes.DRAGON_BREATH, 1.0f);
     }
 
     @Override

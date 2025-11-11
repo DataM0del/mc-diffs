@@ -120,12 +120,16 @@ Executor {
         }
     }
 
+    protected boolean isExecutionInProgress() {
+        return this.executionsInProgress > 0;
+    }
+
     public boolean runTask() {
         Runnable runnable = (Runnable)this.tasks.peek();
         if (runnable == null) {
             return false;
         }
-        if (this.executionsInProgress == 0 && !this.canExecute(runnable)) {
+        if (!this.isExecutionInProgress() && !this.canExecute(runnable)) {
             return false;
         }
         this.executeTask((Runnable)this.tasks.remove());

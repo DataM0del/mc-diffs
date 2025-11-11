@@ -42,7 +42,6 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.Hoglin;
 import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -218,7 +217,7 @@ implements Hoglin {
     @Override
     public void setBaby(boolean baby) {
         this.getDataTracker().set(BABY, baby);
-        if (!this.getWorld().isClient && baby) {
+        if (!this.getEntityWorld().isClient() && baby) {
             this.getAttributeInstance(EntityAttributes.ATTACK_DAMAGE).setBaseValue(0.5);
         }
     }
@@ -253,7 +252,7 @@ implements Hoglin {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return null;
         }
         if (this.brain.hasMemoryModule(MemoryModuleType.ATTACK_TARGET)) {
@@ -285,12 +284,6 @@ implements Hoglin {
     @Nullable
     public LivingEntity getTarget() {
         return this.getTargetInBrain();
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override

@@ -76,24 +76,24 @@ implements RealmsUpdatableTab {
         this.serverData = server;
         GridWidget.Adder lv = this.grid.setRowSpacing(6).createAdder(1);
         TextRenderer lv2 = screen.getTextRenderer();
-        lv.add(new TextWidget(200, lv2.fontHeight, SUBSCRIPTION_START_LABEL_TEXT, lv2).alignLeft());
-        this.startDateTextWidget = lv.add(new TextWidget(200, lv2.fontHeight, this.startDate, lv2).alignLeft());
+        lv.add(new TextWidget(200, lv2.fontHeight, SUBSCRIPTION_START_LABEL_TEXT, lv2));
+        this.startDateTextWidget = lv.add(new TextWidget(200, lv2.fontHeight, this.startDate, lv2));
         lv.add(EmptyWidget.ofHeight(2));
-        this.timeLeftLabelTextWidget = lv.add(new TextWidget(200, lv2.fontHeight, TIME_LEFT_LABEL_TEXT, lv2).alignLeft());
-        this.daysLeftTextWidget = lv.add(new TextWidget(200, lv2.fontHeight, this.daysLeft, lv2).alignLeft());
+        this.timeLeftLabelTextWidget = lv.add(new TextWidget(200, lv2.fontHeight, TIME_LEFT_LABEL_TEXT, lv2));
+        this.daysLeftTextWidget = lv.add(new TextWidget(200, lv2.fontHeight, this.daysLeft, lv2));
         lv.add(EmptyWidget.ofHeight(2));
         lv.add(ButtonWidget.builder(Text.translatable("mco.configure.world.subscription.extend"), button -> ConfirmLinkScreen.open((Screen)screen, Urls.getExtendJavaRealmsUrl(arg2.remoteSubscriptionId, client.getSession().getUuidOrNull()))).dimensions(0, 0, 200, 20).build());
         lv.add(EmptyWidget.ofHeight(2));
         this.deleteWorldButton = lv.add(ButtonWidget.builder(Text.translatable("mco.configure.world.delete.button"), button -> client.setScreen(RealmsPopups.createContinuableWarningPopup(screen, Text.translatable("mco.configure.world.delete.question.line1"), arg -> this.onDeletionConfirmed()))).dimensions(0, 0, 200, 20).build());
         lv.add(EmptyWidget.ofHeight(2));
-        this.subscriptionInfoTextWidget = lv.add(new NarratedMultilineTextWidget(200, Text.empty(), lv2, true, true, 4), Positioner.create().alignHorizontalCenter());
+        this.subscriptionInfoTextWidget = lv.add(new NarratedMultilineTextWidget(200, Text.empty(), lv2), Positioner.create().alignHorizontalCenter());
         this.subscriptionInfoTextWidget.setMaxWidth(200);
         this.subscriptionInfoTextWidget.setCentered(false);
         this.update(server);
     }
 
     private void onDeletionConfirmed() {
-        RealmsUtil.method_72216(arg -> arg.deleteWorld(this.serverData.id), RealmsUtil.method_72221(this.screen::method_72205, "Couldn't delete world")).thenRunAsync(() -> this.client.setScreen(this.screen.getParent()), this.client);
+        RealmsUtil.runAsync(client -> client.deleteWorld(this.serverData.id), RealmsUtil.openingScreenAndLogging(this.screen::createErrorScreen, "Couldn't delete world")).thenRunAsync(() -> this.client.setScreen(this.screen.getParent()), this.client);
         this.client.setScreen(this.screen);
     }
 
@@ -106,7 +106,7 @@ implements RealmsUpdatableTab {
             this.type = lv2.type;
         } catch (RealmsServiceException lv3) {
             LOGGER.error("Couldn't get subscription", lv3);
-            this.client.setScreen(this.screen.method_72205(lv3));
+            this.client.setScreen(this.screen.createErrorScreen(lv3));
         }
     }
 

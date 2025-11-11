@@ -91,11 +91,11 @@ public class RaidCommand {
     private static int executeStart(ServerCommandSource source, int level) throws CommandSyntaxException {
         ServerPlayerEntity lv = source.getPlayerOrThrow();
         BlockPos lv2 = lv.getBlockPos();
-        if (lv.getWorld().hasRaidAt(lv2)) {
+        if (lv.getEntityWorld().hasRaidAt(lv2)) {
             source.sendError(Text.literal("Raid already started close by"));
             return -1;
         }
-        RaidManager lv3 = lv.getWorld().getRaidManager();
+        RaidManager lv3 = lv.getEntityWorld().getRaidManager();
         Raid lv4 = lv3.startRaid(lv, lv.getBlockPos());
         if (lv4 != null) {
             lv4.setBadOmenLevel(level);
@@ -110,7 +110,7 @@ public class RaidCommand {
     private static int executeStop(ServerCommandSource source) throws CommandSyntaxException {
         ServerPlayerEntity lv = source.getPlayerOrThrow();
         BlockPos lv2 = lv.getBlockPos();
-        Raid lv3 = lv.getWorld().getRaidAt(lv2);
+        Raid lv3 = lv.getEntityWorld().getRaidAt(lv2);
         if (lv3 != null) {
             lv3.invalidate();
             source.sendFeedback(() -> Text.literal("Stopped raid"), false);
@@ -146,7 +146,7 @@ public class RaidCommand {
 
     @Nullable
     private static Raid getRaid(ServerPlayerEntity player) {
-        return player.getWorld().getRaidAt(player.getBlockPos());
+        return player.getEntityWorld().getRaidAt(player.getBlockPos());
     }
 }
 

@@ -174,7 +174,7 @@ Waterloggable {
 
     @Override
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         if (state.get(TILT) == Tilt.NONE && BigDripleafBlock.isEntityAbove(pos, entity) && !world.isReceivingRedstonePower(pos)) {
@@ -211,7 +211,7 @@ Waterloggable {
     }
 
     private static boolean isEntityAbove(BlockPos pos, Entity entity) {
-        return entity.isOnGround() && entity.getPos().y > (double)((float)pos.getY() + 0.6875f);
+        return entity.isOnGround() && entity.getEntityPos().y > (double)((float)pos.getY() + 0.6875f);
     }
 
     private void changeTilt(BlockState state, World world, BlockPos pos, Tilt tilt, @Nullable SoundEvent sound) {

@@ -54,7 +54,7 @@ extends Item {
     public void postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (MaceItem.shouldDealAdditionalDamage(attacker)) {
             ServerPlayerEntity lv2;
-            ServerWorld lv = (ServerWorld)attacker.getWorld();
+            ServerWorld lv = (ServerWorld)attacker.getEntityWorld();
             attacker.setVelocity(attacker.getVelocity().withAxis(Direction.Axis.Y, 0.01f));
             if (attacker instanceof ServerPlayerEntity) {
                 lv2 = (ServerPlayerEntity)attacker;
@@ -77,10 +77,10 @@ extends Item {
     }
 
     private Vec3d getCurrentExplosionImpactPos(ServerPlayerEntity player) {
-        if (player.shouldIgnoreFallDamageFromCurrentExplosion() && player.currentExplosionImpactPos != null && player.currentExplosionImpactPos.y <= player.getPos().y) {
+        if (player.shouldIgnoreFallDamageFromCurrentExplosion() && player.currentExplosionImpactPos != null && player.currentExplosionImpactPos.y <= player.getEntityPos().y) {
             return player.currentExplosionImpactPos;
         }
-        return player.getPos();
+        return player.getEntityPos();
     }
 
     @Override
@@ -104,7 +104,7 @@ extends Item {
         double e = 8.0;
         double g = lv.fallDistance;
         double h = g <= 3.0 ? 4.0 * g : (g <= 8.0 ? 12.0 + 2.0 * (g - 3.0) : 22.0 + g - 8.0);
-        World world = lv.getWorld();
+        World world = lv.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             return (float)(h + (double)EnchantmentHelper.getSmashDamagePerFallenBlock(lv2, lv.getWeaponStack(), target, damageSource, 0.0f) * g);
@@ -115,7 +115,7 @@ extends Item {
     private static void knockbackNearbyEntities(World world, Entity attacker, Entity attacked) {
         world.syncWorldEvent(WorldEvents.SMASH_ATTACK, attacked.getSteppingPos(), 750);
         world.getEntitiesByClass(LivingEntity.class, attacked.getBoundingBox().expand(3.5), MaceItem.getKnockbackPredicate(attacker, attacked)).forEach(entity -> {
-            Vec3d lv = entity.getPos().subtract(attacked.getPos());
+            Vec3d lv = entity.getEntityPos().subtract(attacked.getEntityPos());
             double d = MaceItem.getKnockback(attacker, entity, lv);
             Vec3d lv2 = lv.normalize().multiply(d);
             if (d > 0.0) {

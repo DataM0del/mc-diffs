@@ -35,10 +35,7 @@ extends Goal {
         if (lv == null) {
             return false;
         }
-        if (this.merchant.squaredDistanceTo(lv) > 16.0) {
-            return false;
-        }
-        return lv.currentScreenHandler != null;
+        return !(this.merchant.squaredDistanceTo(lv) > 16.0);
     }
 
     @Override

@@ -10,6 +10,7 @@ package net.minecraft.client.gui.widget;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Narratable;
 import net.minecraft.client.gui.navigation.GuiNavigation;
 import net.minecraft.client.gui.navigation.GuiNavigationPath;
@@ -28,10 +29,6 @@ extends EntryListWidget<E> {
         super(arg, i, j, k, l);
     }
 
-    public AlwaysSelectedEntryListWidget(MinecraftClient arg, int i, int j, int k, int l, int m) {
-        super(arg, i, j, k, l, m);
-    }
-
     @Override
     @Nullable
     public GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
@@ -44,6 +41,7 @@ extends EntryListWidget<E> {
             if (lv2 != null) {
                 return GuiNavigationPath.of(this, GuiNavigationPath.of(lv2));
             }
+            this.setFocused(null);
             this.setSelected(null);
             return null;
         }
@@ -85,7 +83,7 @@ extends EntryListWidget<E> {
         public abstract Text getNarration();
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(Click click, boolean doubled) {
             return true;
         }
 

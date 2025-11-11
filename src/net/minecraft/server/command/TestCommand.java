@@ -36,13 +36,14 @@ import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.IdentifierArgumentType;
 import net.minecraft.command.argument.RegistryEntryReferenceArgumentType;
 import net.minecraft.command.argument.RegistrySelectorArgumentType;
+import net.minecraft.network.packet.s2c.play.GameTestHighlightPosS2CPacket;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.command.TestFinder;
-import net.minecraft.server.network.DebugInfoSender;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.BatchListener;
 import net.minecraft.test.Batches;
@@ -69,7 +70,6 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
@@ -79,13 +79,12 @@ import org.apache.commons.lang3.mutable.MutableInt;
 
 public class TestCommand {
     public static final int field_33180 = 15;
-    public static final int field_33181 = 200;
+    public static final int field_33181 = 250;
     public static final int field_53735 = 10;
     public static final int field_53736 = 100;
-    private static final int field_33178 = 200;
+    private static final int field_33178 = 250;
     private static final int field_33179 = 1024;
     private static final int field_33182 = 3;
-    private static final int field_33183 = 10000;
     private static final int field_33184 = 5;
     private static final int field_33185 = 5;
     private static final int field_33186 = 5;
@@ -111,9 +110,12 @@ public class TestCommand {
         TestCommand.stop();
         ServerCommandSource lv = finder.getCommandSource();
         ServerWorld lv2 = lv.getWorld();
-        TestRunContext.clearDebugMarkers(lv2);
-        List<BlockBox> list = finder.findTestPos().flatMap(pos -> lv2.getBlockEntity((BlockPos)pos, BlockEntityType.TEST_INSTANCE_BLOCK).stream()).map(TestInstanceBlockEntity::getBlockBox).toList();
-        list.forEach(box -> TestInstanceUtil.clearArea(box, lv2));
+        List list = finder.findTestPos().flatMap(pos -> lv2.getBlockEntity((BlockPos)pos, BlockEntityType.TEST_INSTANCE_BLOCK).stream()).toList();
+        for (TestInstanceBlockEntity lv3 : list) {
+            TestInstanceUtil.clearArea(lv3.getBlockBox(), lv2);
+            lv3.clearBarriers();
+            lv2.breakBlock(lv3.getPos(), false);
+        }
         if (list.isEmpty()) {
             throw NO_TESTS_TO_CLEAR_EXCEPTION.create();
         }
@@ -154,7 +156,6 @@ public class TestCommand {
         ServerWorld lv2 = lv.getWorld();
         BlockPos lv3 = TestCommand.getStructurePos(lv);
         List<GameTestState> collection = Stream.concat(TestCommand.stream(lv, TestAttemptConfig.once(), finder), TestCommand.stream(lv, TestAttemptConfig.once(), finder, 0)).toList();
-        TestRunContext.clearDebugMarkers(lv2);
         RuntimeTestInstances.clear();
         ArrayList<GameTestBatch> collection2 = new ArrayList<GameTestBatch>();
         for (GameTestState lv4 : collection) {
@@ -170,7 +171,7 @@ public class TestCommand {
             }
         }
         TestStructurePlacer lv8 = new TestStructurePlacer(lv3, 10, true);
-        TestRunContext lv9 = TestRunContext.Builder.of(collection2, lv2).batcher(Batches.batcher(100)).initialSpawner(lv8).reuseSpawner(lv8).stopAfterFailure(true).build();
+        TestRunContext lv9 = TestRunContext.Builder.of(collection2, lv2).batcher(Batches.batcher(100)).initialSpawner(lv8).reuseSpawner(lv8).stopAfterFailure().clearBetweenBatches().build();
         return TestCommand.start(lv, lv9);
     }
 
@@ -184,7 +185,6 @@ public class TestCommand {
             lv.sendFeedback(() -> Text.translatable("commands.test.no_tests"), false);
             return 0;
         }
-        TestRunContext.clearDebugMarkers(lv2);
         RuntimeTestInstances.clear();
         lv.sendFeedback(() -> Text.translatable("commands.test.run.running", collection.size()), false);
         TestRunContext lv4 = TestRunContext.Builder.ofStates(collection, lv2).initialSpawner(new TestStructurePlacer(lv3, testsPerRow, false)).build();
@@ -234,7 +234,7 @@ public class TestCommand {
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess registryAccess) {
         ArgumentBuilder<ServerCommandSource, ?> argumentBuilder = TestCommand.testAttemptAndPlacementConfig(CommandManager.argument("onlyRequiredTests", BoolArgumentType.bool()), context -> TestFinder.builder().failed((CommandContext<ServerCommandSource>)context, BoolArgumentType.getBool(context, "onlyRequiredTests")));
-        LiteralArgumentBuilder literalArgumentBuilder = (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("test").requires(CommandManager.requirePermissionLevel(2))).then(CommandManager.literal("run").then(TestCommand.testAttemptAndPlacementConfig(CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)), context -> TestFinder.builder().selector((CommandContext<ServerCommandSource>)context, RegistrySelectorArgumentType.getEntries(context, "tests")))))).then(CommandManager.literal("runmultiple").then((ArgumentBuilder<ServerCommandSource, ?>)((RequiredArgumentBuilder)CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.start(TestFinder.builder().selector(context, RegistrySelectorArgumentType.getEntries(context, "tests")), TestAttemptConfig.once(), 0, 8))).then(CommandManager.argument("amount", IntegerArgumentType.integer()).executes(context -> TestCommand.start(TestFinder.builder().repeat(IntegerArgumentType.getInteger(context, "amount")).selector(context, RegistrySelectorArgumentType.getEntries(context, "tests")), TestAttemptConfig.once(), 0, 8)))))).then(TestCommand.testAttemptConfig(CommandManager.literal("runthese"), TestFinder.builder()::allStructures))).then(TestCommand.testAttemptConfig(CommandManager.literal("runclosest"), TestFinder.builder()::nearest))).then(TestCommand.testAttemptConfig(CommandManager.literal("runthat"), TestFinder.builder()::targeted))).then(TestCommand.testAttemptAndPlacementConfig(CommandManager.literal("runfailed").then(argumentBuilder), TestFinder.builder()::failed))).then(CommandManager.literal("verify").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.start(TestFinder.builder().selector(context, RegistrySelectorArgumentType.getEntries(context, "tests"))))))).then(CommandManager.literal("locate").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.locate(TestFinder.builder().selector(context, RegistrySelectorArgumentType.getEntries(context, "tests"))))))).then(CommandManager.literal("resetclosest").executes(context -> TestCommand.reset(TestFinder.builder().nearest(context))))).then(CommandManager.literal("resetthese").executes(context -> TestCommand.reset(TestFinder.builder().allStructures(context))))).then(CommandManager.literal("resetthat").executes(context -> TestCommand.reset(TestFinder.builder().targeted(context))))).then(CommandManager.literal("clearthat").executes(context -> TestCommand.clear(TestFinder.builder().targeted(context))))).then(CommandManager.literal("clearthese").executes(context -> TestCommand.clear(TestFinder.builder().allStructures(context))))).then(((LiteralArgumentBuilder)CommandManager.literal("clearall").executes(context -> TestCommand.clear(TestFinder.builder().surface(context, 200)))).then(CommandManager.argument("radius", IntegerArgumentType.integer()).executes(context -> TestCommand.clear(TestFinder.builder().surface(context, MathHelper.clamp(IntegerArgumentType.getInteger(context, "radius"), 0, 1024))))))).then(CommandManager.literal("stop").executes(context -> TestCommand.stop()))).then(((LiteralArgumentBuilder)CommandManager.literal("pos").executes(context -> TestCommand.executePos((ServerCommandSource)context.getSource(), "pos"))).then(CommandManager.argument("var", StringArgumentType.word()).executes(context -> TestCommand.executePos((ServerCommandSource)context.getSource(), StringArgumentType.getString(context, "var")))))).then(CommandManager.literal("create").then((ArgumentBuilder<ServerCommandSource, ?>)((RequiredArgumentBuilder)CommandManager.argument("id", IdentifierArgumentType.identifier()).suggests(TestCommand::suggestTestFunctions).executes(context -> TestCommand.executeCreate((ServerCommandSource)context.getSource(), IdentifierArgumentType.getIdentifier(context, "id"), 5, 5, 5))).then(((RequiredArgumentBuilder)CommandManager.argument("width", IntegerArgumentType.integer()).executes(context -> TestCommand.executeCreate((ServerCommandSource)context.getSource(), IdentifierArgumentType.getIdentifier(context, "id"), IntegerArgumentType.getInteger(context, "width"), IntegerArgumentType.getInteger(context, "width"), IntegerArgumentType.getInteger(context, "width")))).then(CommandManager.argument("height", IntegerArgumentType.integer()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("depth", IntegerArgumentType.integer()).executes(context -> TestCommand.executeCreate((ServerCommandSource)context.getSource(), IdentifierArgumentType.getIdentifier(context, "id"), IntegerArgumentType.getInteger(context, "width"), IntegerArgumentType.getInteger(context, "height"), IntegerArgumentType.getInteger(context, "depth"))))))));
+        LiteralArgumentBuilder literalArgumentBuilder = (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("test").requires(CommandManager.requirePermissionLevel(2))).then(CommandManager.literal("run").then(TestCommand.testAttemptAndPlacementConfig(CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)), context -> TestFinder.builder().selector((CommandContext<ServerCommandSource>)context, RegistrySelectorArgumentType.getEntries(context, "tests")))))).then(CommandManager.literal("runmultiple").then((ArgumentBuilder<ServerCommandSource, ?>)((RequiredArgumentBuilder)CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.start(TestFinder.builder().selector(context, RegistrySelectorArgumentType.getEntries(context, "tests")), TestAttemptConfig.once(), 0, 8))).then(CommandManager.argument("amount", IntegerArgumentType.integer()).executes(context -> TestCommand.start(TestFinder.builder().repeat(IntegerArgumentType.getInteger(context, "amount")).selector(context, RegistrySelectorArgumentType.getEntries(context, "tests")), TestAttemptConfig.once(), 0, 8)))))).then(TestCommand.testAttemptConfig(CommandManager.literal("runthese"), TestFinder.builder()::allStructures))).then(TestCommand.testAttemptConfig(CommandManager.literal("runclosest"), TestFinder.builder()::nearest))).then(TestCommand.testAttemptConfig(CommandManager.literal("runthat"), TestFinder.builder()::targeted))).then(TestCommand.testAttemptAndPlacementConfig(CommandManager.literal("runfailed").then(argumentBuilder), TestFinder.builder()::failed))).then(CommandManager.literal("verify").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.start(TestFinder.builder().selector(context, RegistrySelectorArgumentType.getEntries(context, "tests"))))))).then(CommandManager.literal("locate").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("tests", RegistrySelectorArgumentType.selector(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.locate(TestFinder.builder().selector(context, RegistrySelectorArgumentType.getEntries(context, "tests"))))))).then(CommandManager.literal("resetclosest").executes(context -> TestCommand.reset(TestFinder.builder().nearest(context))))).then(CommandManager.literal("resetthese").executes(context -> TestCommand.reset(TestFinder.builder().allStructures(context))))).then(CommandManager.literal("resetthat").executes(context -> TestCommand.reset(TestFinder.builder().targeted(context))))).then(CommandManager.literal("clearthat").executes(context -> TestCommand.clear(TestFinder.builder().targeted(context))))).then(CommandManager.literal("clearthese").executes(context -> TestCommand.clear(TestFinder.builder().allStructures(context))))).then(((LiteralArgumentBuilder)CommandManager.literal("clearall").executes(context -> TestCommand.clear(TestFinder.builder().surface(context, 250)))).then(CommandManager.argument("radius", IntegerArgumentType.integer()).executes(context -> TestCommand.clear(TestFinder.builder().surface(context, MathHelper.clamp(IntegerArgumentType.getInteger(context, "radius"), 0, 1024))))))).then(CommandManager.literal("stop").executes(context -> TestCommand.stop()))).then(((LiteralArgumentBuilder)CommandManager.literal("pos").executes(context -> TestCommand.executePos((ServerCommandSource)context.getSource(), "pos"))).then(CommandManager.argument("var", StringArgumentType.word()).executes(context -> TestCommand.executePos((ServerCommandSource)context.getSource(), StringArgumentType.getString(context, "var")))))).then(CommandManager.literal("create").then((ArgumentBuilder<ServerCommandSource, ?>)((RequiredArgumentBuilder)CommandManager.argument("id", IdentifierArgumentType.identifier()).suggests(TestCommand::suggestTestFunctions).executes(context -> TestCommand.executeCreate((ServerCommandSource)context.getSource(), IdentifierArgumentType.getIdentifier(context, "id"), 5, 5, 5))).then(((RequiredArgumentBuilder)CommandManager.argument("width", IntegerArgumentType.integer()).executes(context -> TestCommand.executeCreate((ServerCommandSource)context.getSource(), IdentifierArgumentType.getIdentifier(context, "id"), IntegerArgumentType.getInteger(context, "width"), IntegerArgumentType.getInteger(context, "width"), IntegerArgumentType.getInteger(context, "width")))).then(CommandManager.argument("height", IntegerArgumentType.integer()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("depth", IntegerArgumentType.integer()).executes(context -> TestCommand.executeCreate((ServerCommandSource)context.getSource(), IdentifierArgumentType.getIdentifier(context, "id"), IntegerArgumentType.getInteger(context, "width"), IntegerArgumentType.getInteger(context, "height"), IntegerArgumentType.getInteger(context, "depth"))))))));
         if (SharedConstants.isDevelopment) {
             literalArgumentBuilder = (LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)literalArgumentBuilder.then(CommandManager.literal("export").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("test", RegistryEntryReferenceArgumentType.registryEntry(registryAccess, RegistryKeys.TEST_INSTANCE)).executes(context -> TestCommand.executeExport((ServerCommandSource)context.getSource(), RegistryEntryReferenceArgumentType.getRegistryEntry(context, "test", RegistryKeys.TEST_INSTANCE)))))).then(CommandManager.literal("exportclosest").executes(context -> TestCommand.export(TestFinder.builder().nearest(context))))).then(CommandManager.literal("exportthese").executes(context -> TestCommand.export(TestFinder.builder().allStructures(context))))).then(CommandManager.literal("exportthat").executes(context -> TestCommand.export(TestFinder.builder().targeted(context))));
         }
@@ -297,28 +297,29 @@ public class TestCommand {
     }
 
     private static int executePos(ServerCommandSource source, String variableName) throws CommandSyntaxException {
-        ServerWorld lv3;
-        BlockHitResult lv = (BlockHitResult)source.getPlayerOrThrow().raycast(10.0, 1.0f, false);
-        BlockPos lv2 = lv.getBlockPos();
-        Optional<BlockPos> optional = TestInstanceUtil.findContainingTestInstanceBlock(lv2, 15, lv3 = source.getWorld());
+        ServerWorld lv4;
+        ServerPlayerEntity lv = source.getPlayerOrThrow();
+        BlockHitResult lv2 = (BlockHitResult)lv.raycast(10.0, 1.0f, false);
+        BlockPos lv3 = lv2.getBlockPos();
+        Optional<BlockPos> optional = TestInstanceUtil.findContainingTestInstanceBlock(lv3, 15, lv4 = source.getWorld());
         if (optional.isEmpty()) {
-            optional = TestInstanceUtil.findContainingTestInstanceBlock(lv2, 200, lv3);
+            optional = TestInstanceUtil.findContainingTestInstanceBlock(lv3, 250, lv4);
         }
         if (optional.isEmpty()) {
-            throw NO_TEST_CONTAINING_POS_EXCEPTION.create(lv2.getX(), lv2.getY(), lv2.getZ());
+            throw NO_TEST_CONTAINING_POS_EXCEPTION.create(lv3.getX(), lv3.getY(), lv3.getZ());
         }
-        BlockEntity blockEntity = lv3.getBlockEntity(optional.get());
+        BlockEntity blockEntity = lv4.getBlockEntity(optional.get());
         if (!(blockEntity instanceof TestInstanceBlockEntity)) {
             throw TEST_INSTANCE_NOT_FOUND_EXCEPTION.create();
         }
-        TestInstanceBlockEntity lv4 = (TestInstanceBlockEntity)blockEntity;
-        BlockPos lv5 = lv4.getStructurePos();
-        BlockPos lv6 = lv2.subtract(lv5);
-        String string2 = lv6.getX() + ", " + lv6.getY() + ", " + lv6.getZ();
-        String string3 = lv4.getTestName().getString();
-        MutableText lv7 = Text.translatable("commands.test.coordinates", lv6.getX(), lv6.getY(), lv6.getZ()).setStyle(Style.EMPTY.withBold(true).withColor(Formatting.GREEN).withHoverEvent(new HoverEvent.ShowText(Text.translatable("commands.test.coordinates.copy"))).withClickEvent(new ClickEvent.CopyToClipboard("final BlockPos " + variableName + " = new BlockPos(" + string2 + ");")));
-        source.sendFeedback(() -> Text.translatable("commands.test.relative_position", string3, lv7), false);
-        DebugInfoSender.addGameTestMarker(lv3, new BlockPos(lv2), string2, -2147418368, 10000);
+        TestInstanceBlockEntity lv5 = (TestInstanceBlockEntity)blockEntity;
+        BlockPos lv6 = lv5.getStructurePos();
+        BlockPos lv7 = lv3.subtract(lv6);
+        String string2 = lv7.getX() + ", " + lv7.getY() + ", " + lv7.getZ();
+        String string3 = lv5.getTestName().getString();
+        MutableText lv8 = Text.translatable("commands.test.coordinates", lv7.getX(), lv7.getY(), lv7.getZ()).setStyle(Style.EMPTY.withBold(true).withColor(Formatting.GREEN).withHoverEvent(new HoverEvent.ShowText(Text.translatable("commands.test.coordinates.copy"))).withClickEvent(new ClickEvent.CopyToClipboard("final BlockPos " + variableName + " = new BlockPos(" + string2 + ");")));
+        source.sendFeedback(() -> Text.translatable("commands.test.relative_position", string3, lv8), false);
+        lv.networkHandler.sendPacket(new GameTestHighlightPosS2CPacket(lv3, lv7));
         return 1;
     }
 

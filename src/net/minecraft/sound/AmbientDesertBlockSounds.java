@@ -21,8 +21,8 @@ public class AmbientDesertBlockSounds {
     private static final int DEAD_BUSH_BADLANDS_PENALTY_CHANCE = 3;
     private static final int REQUIRED_SAND_CHECK_DIRECTIONS = 3;
     private static final int SAND_CHECK_HORIZONTAL_DISTANCE = 8;
-    private static final int field_59764 = 5;
-    private static final int field_59765 = 4;
+    private static final int SAND_CHECK_VERTICAL_DISTANCE = 5;
+    private static final int HORIZONTAL_DIRECTIONS = 4;
 
     public static void tryPlaySandSounds(World world, BlockPos pos, Random random) {
         if (!world.getBlockState(pos.up()).isOf(Blocks.AIR)) {

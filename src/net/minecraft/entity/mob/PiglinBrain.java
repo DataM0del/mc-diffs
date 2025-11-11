@@ -321,7 +321,7 @@ public class PiglinBrain {
     }
 
     private static void dropBarteredItem(PiglinEntity piglin, PlayerEntity player, List<ItemStack> items) {
-        PiglinBrain.drop(piglin, items, player.getPos());
+        PiglinBrain.drop(piglin, items, player.getEntityPos());
     }
 
     private static void drop(PiglinEntity piglin, List<ItemStack> items, Vec3d pos) {
@@ -334,8 +334,8 @@ public class PiglinBrain {
     }
 
     private static List<ItemStack> getBarteredItem(PiglinEntity piglin) {
-        LootTable lv = piglin.getWorld().getServer().getReloadableRegistries().getLootTable(LootTables.PIGLIN_BARTERING_GAMEPLAY);
-        ObjectArrayList<ItemStack> list = lv.generateLoot(new LootWorldContext.Builder((ServerWorld)piglin.getWorld()).add(LootContextParameters.THIS_ENTITY, piglin).build(LootContextTypes.BARTER));
+        LootTable lv = piglin.getEntityWorld().getServer().getReloadableRegistries().getLootTable(LootTables.PIGLIN_BARTERING_GAMEPLAY);
+        ObjectArrayList<ItemStack> list = lv.generateLoot(new LootWorldContext.Builder((ServerWorld)piglin.getEntityWorld()).add(LootContextParameters.THIS_ENTITY, piglin).build(LootContextTypes.BARTER));
         return list;
     }
 
@@ -343,7 +343,7 @@ public class PiglinBrain {
         if (target.getType() != EntityType.HOGLIN) {
             return false;
         }
-        return Random.create(piglin.getWorld().getTime()).nextFloat() < 0.1f;
+        return Random.create(piglin.getEntityWorld().getTime()).nextFloat() < 0.1f;
     }
 
     protected static boolean canGather(PiglinEntity piglin, ItemStack stack) {
@@ -422,7 +422,7 @@ public class PiglinBrain {
     }
 
     public static void onGuardedBlockInteracted(ServerWorld world, PlayerEntity player, boolean blockOpen) {
-        List<PiglinEntity> list = player.getWorld().getNonSpectatingEntities(PiglinEntity.class, player.getBoundingBox().expand(16.0));
+        List<PiglinEntity> list = player.getEntityWorld().getNonSpectatingEntities(PiglinEntity.class, player.getBoundingBox().expand(16.0));
         list.stream().filter(PiglinBrain::hasIdleActivity).filter(piglin -> !blockOpen || TargetUtil.isVisibleInMemory(piglin, player)).forEach(nearbyPiglin -> {
             if (world.getGameRules().getBoolean(GameRules.UNIVERSAL_ANGER)) {
                 PiglinBrain.becomeAngryWithPlayer(world, nearbyPiglin, player);
@@ -561,7 +561,7 @@ public class PiglinBrain {
 
     private static Task<LivingEntity> makeRememberRideableHoglinTask() {
         LookAtMobWithIntervalTask.Interval lv = new LookAtMobWithIntervalTask.Interval(MEMORY_TRANSFER_TASK_DURATION);
-        return MemoryTransferTask.create(entity -> entity.isBaby() && lv.shouldRun(entity.getWorld().random), MemoryModuleType.NEAREST_VISIBLE_BABY_HOGLIN, MemoryModuleType.RIDE_TARGET, RIDE_TARGET_MEMORY_DURATION);
+        return MemoryTransferTask.create(entity -> entity.isBaby() && lv.shouldRun(entity.getEntityWorld().random), MemoryModuleType.NEAREST_VISIBLE_BABY_HOGLIN, MemoryModuleType.RIDE_TARGET, RIDE_TARGET_MEMORY_DURATION);
     }
 
     protected static void angerAtCloserTargets(ServerWorld world, AbstractPiglinEntity piglin, LivingEntity target) {
@@ -669,12 +669,12 @@ public class PiglinBrain {
         piglin.getBrain().forget(MemoryModuleType.ANGRY_AT);
         piglin.getBrain().forget(MemoryModuleType.ATTACK_TARGET);
         piglin.getBrain().forget(MemoryModuleType.WALK_TARGET);
-        piglin.getBrain().remember(MemoryModuleType.AVOID_TARGET, target, AVOID_MEMORY_DURATION.get(piglin.getWorld().random));
+        piglin.getBrain().remember(MemoryModuleType.AVOID_TARGET, target, AVOID_MEMORY_DURATION.get(piglin.getEntityWorld().random));
         PiglinBrain.rememberHunting(piglin);
     }
 
     protected static void rememberHunting(AbstractPiglinEntity piglin) {
-        piglin.getBrain().remember(MemoryModuleType.HUNTED_RECENTLY, true, HUNT_MEMORY_DURATION.get(piglin.getWorld().random));
+        piglin.getBrain().remember(MemoryModuleType.HUNTED_RECENTLY, true, HUNT_MEMORY_DURATION.get(piglin.getEntityWorld().random));
     }
 
     private static void setEatenRecently(PiglinEntity piglin) {
@@ -683,7 +683,7 @@ public class PiglinBrain {
 
     private static Vec3d findGround(PiglinEntity piglin) {
         Vec3d lv = FuzzyTargeting.find(piglin, 4, 2);
-        return lv == null ? piglin.getPos() : lv;
+        return lv == null ? piglin.getEntityPos() : lv;
     }
 
     private static boolean hasAteRecently(PiglinEntity piglin) {

@@ -10,12 +10,14 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.pathing.PathNode;
 import net.minecraft.entity.ai.pathing.TargetPathNode;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
-public class Path {
+public final class Path {
+    public static final PacketCodec<PacketByteBuf, Path> PACKET_CODEC = PacketCodec.ofStatic((buf, path) -> path.toBuf((PacketByteBuf)buf), Path::fromBuf);
     private final List<PathNode> nodes;
     @Nullable
     private DebugNodeInfo debugNodeInfos;
@@ -106,20 +108,20 @@ public class Path {
         return this.currentNodeIndex > 0 ? this.nodes.get(this.currentNodeIndex - 1) : null;
     }
 
-    public boolean equalsPath(@Nullable Path o) {
-        if (o == null) {
+    public boolean equalsPath(@Nullable Path path) {
+        return path != null && this.nodes.equals(path.nodes);
+    }
+
+    public boolean equals(Object o) {
+        if (!(o instanceof Path)) {
             return false;
         }
-        if (o.nodes.size() != this.nodes.size()) {
-            return false;
-        }
-        for (int i = 0; i < this.nodes.size(); ++i) {
-            PathNode lv = this.nodes.get(i);
-            PathNode lv2 = o.nodes.get(i);
-            if (lv.x == lv2.x && lv.y == lv2.y && lv.z == lv2.z) continue;
-            return false;
-        }
-        return true;
+        Path lv = (Path)o;
+        return this.currentNodeIndex == lv.currentNodeIndex && this.debugNodeInfos == lv.debugNodeInfos && this.reachesTarget == lv.reachesTarget && this.target.equals(lv.target) && this.nodes.equals(lv.nodes);
+    }
+
+    public int hashCode() {
+        return this.currentNodeIndex + this.nodes.hashCode() * 31;
     }
 
     public boolean reachesTarget() {
@@ -138,7 +140,7 @@ public class Path {
 
     public void toBuf(PacketByteBuf buf2) {
         if (this.debugNodeInfos == null || this.debugNodeInfos.targetNodes.isEmpty()) {
-            return;
+            throw new IllegalStateException("Missing debug data");
         }
         buf2.writeBoolean(this.reachesTarget);
         buf2.writeInt(this.currentNodeIndex);

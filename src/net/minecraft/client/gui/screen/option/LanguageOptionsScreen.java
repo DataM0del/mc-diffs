@@ -10,7 +10,9 @@ package net.minecraft.client.gui.screen.option;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.FontOptionsScreen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
@@ -18,14 +20,13 @@ import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
 import net.minecraft.client.gui.widget.TextWidget;
-import net.minecraft.client.input.KeyCodes;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.resource.language.LanguageDefinition;
 import net.minecraft.client.resource.language.LanguageManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
-import net.minecraft.util.Util;
 
 @Environment(value=EnvType.CLIENT)
 public class LanguageOptionsScreen
@@ -76,6 +77,11 @@ extends GameOptionsScreen {
         this.client.setScreen(this.parent);
     }
 
+    @Override
+    protected boolean allowRotatingPanorama() {
+        return !(this.parent instanceof AccessibilityOnboardingScreen);
+    }
+
     @Environment(value=EnvType.CLIENT)
     class LanguageSelectionListWidget
     extends AlwaysSelectedEntryListWidget<LanguageEntry> {
@@ -104,7 +110,6 @@ extends GameOptionsScreen {
         extends AlwaysSelectedEntryListWidget.Entry<LanguageEntry> {
             final String languageCode;
             private final Text languageDefinition;
-            private long clickTime;
 
             public LanguageEntry(String languageCode, LanguageDefinition languageDefinition) {
                 this.languageCode = languageCode;
@@ -112,28 +117,27 @@ extends GameOptionsScreen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                context.drawCenteredTextWithShadow(LanguageOptionsScreen.this.textRenderer, this.languageDefinition, LanguageSelectionListWidget.this.width / 2, y + entryHeight / 2 - ((LanguageOptionsScreen)LanguageOptionsScreen.this).textRenderer.fontHeight / 2, Colors.WHITE);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                context.drawCenteredTextWithShadow(LanguageOptionsScreen.this.textRenderer, this.languageDefinition, LanguageSelectionListWidget.this.width / 2, this.getContentMiddleY() - ((LanguageOptionsScreen)LanguageOptionsScreen.this).textRenderer.fontHeight / 2, Colors.WHITE);
             }
 
             @Override
-            public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-                if (KeyCodes.isToggle(keyCode)) {
+            public boolean keyPressed(KeyInput input) {
+                if (input.isEnterOrSpace()) {
                     this.onPressed();
                     LanguageOptionsScreen.this.onDone();
                     return true;
                 }
-                return super.keyPressed(keyCode, scanCode, modifiers);
+                return super.keyPressed(input);
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(Click click, boolean doubled) {
                 this.onPressed();
-                if (Util.getMeasuringTimeMs() - this.clickTime < 250L) {
+                if (doubled) {
                     LanguageOptionsScreen.this.onDone();
                 }
-                this.clickTime = Util.getMeasuringTimeMs();
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(click, doubled);
             }
 
             private void onPressed() {

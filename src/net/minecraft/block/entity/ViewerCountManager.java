@@ -4,10 +4,12 @@
 package net.minecraft.block.entity;
 
 import java.util.List;
+import java.util.stream.Collectors;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.TypeFilter;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
@@ -24,40 +26,48 @@ public abstract class ViewerCountManager {
 
     protected abstract void onViewerCountUpdate(World var1, BlockPos var2, BlockState var3, int var4, int var5);
 
-    protected abstract boolean isPlayerViewing(PlayerEntity var1);
+    public abstract boolean isPlayerViewing(PlayerEntity var1);
 
-    public void openContainer(PlayerEntity player, World world, BlockPos pos, BlockState state) {
+    public void openContainer(LivingEntity user, World world, BlockPos pos, BlockState state, double userInteractionRange) {
         int i;
         if ((i = this.viewerCount++) == 0) {
             this.onContainerOpen(world, pos, state);
-            world.emitGameEvent((Entity)player, GameEvent.CONTAINER_OPEN, pos);
+            world.emitGameEvent((Entity)user, GameEvent.CONTAINER_OPEN, pos);
             ViewerCountManager.scheduleBlockTick(world, pos, state);
         }
         this.onViewerCountUpdate(world, pos, state, i, this.viewerCount);
-        this.maxBlockInteractionRange = Math.max(player.getBlockInteractionRange(), this.maxBlockInteractionRange);
+        this.maxBlockInteractionRange = Math.max(userInteractionRange, this.maxBlockInteractionRange);
     }
 
-    public void closeContainer(PlayerEntity player, World world, BlockPos pos, BlockState state) {
+    public void closeContainer(LivingEntity user, World world, BlockPos pos, BlockState state) {
         int i = this.viewerCount--;
         if (this.viewerCount == 0) {
             this.onContainerClose(world, pos, state);
-            world.emitGameEvent((Entity)player, GameEvent.CONTAINER_CLOSE, pos);
+            world.emitGameEvent((Entity)user, GameEvent.CONTAINER_CLOSE, pos);
             this.maxBlockInteractionRange = 0.0;
         }
         this.onViewerCountUpdate(world, pos, state, i, this.viewerCount);
     }
 
-    private List<PlayerEntity> getViewingPlayers(World world, BlockPos pos) {
+    public List<ContainerUser> getViewingUsers(World world, BlockPos pos) {
         double d = this.maxBlockInteractionRange + 4.0;
         Box lv = new Box(pos).expand(d);
-        return world.getEntitiesByType(TypeFilter.instanceOf(PlayerEntity.class), lv, this::isPlayerViewing);
+        return world.getOtherEntities(null, lv, entity -> this.hasViewingUsers((Entity)entity, pos)).stream().map(arg -> (ContainerUser)((Object)arg)).collect(Collectors.toList());
+    }
+
+    private boolean hasViewingUsers(Entity entity, BlockPos blockPos) {
+        ContainerUser lv;
+        if (entity instanceof ContainerUser && !(lv = (ContainerUser)((Object)entity)).asLivingEntity().isSpectator()) {
+            return lv.isViewingContainerAt(this, blockPos);
+        }
+        return false;
     }
 
     public void updateViewerCount(World world, BlockPos pos, BlockState state) {
-        List<PlayerEntity> list = this.getViewingPlayers(world, pos);
+        List<ContainerUser> list = this.getViewingUsers(world, pos);
         this.maxBlockInteractionRange = 0.0;
-        for (PlayerEntity lv : list) {
-            this.maxBlockInteractionRange = Math.max(lv.getBlockInteractionRange(), this.maxBlockInteractionRange);
+        for (ContainerUser lv : list) {
+            this.maxBlockInteractionRange = Math.max(lv.getContainerInteractionRange(), this.maxBlockInteractionRange);
         }
         int j = this.viewerCount;
         int i = list.size();

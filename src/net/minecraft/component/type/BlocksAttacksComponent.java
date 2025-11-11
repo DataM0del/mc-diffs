@@ -57,11 +57,11 @@ public record BlocksAttacksComponent(float blockDelaySeconds, float disableCoold
             return;
         }
         PlayerEntity lv = (PlayerEntity)entity;
-        if (!world.isClient) {
+        if (!world.isClient()) {
             lv.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
         }
         if ((i = this.itemDamage.calculate(itemDamage)) > 0) {
-            stack.damage(i, entity, LivingEntity.getSlotForHand(hand));
+            stack.damage(i, entity, hand.getEquipmentSlot());
         }
     }
 

@@ -52,7 +52,7 @@ extends Entity {
     @Override
     public void tick() {
         super.tick();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.tickServer(lv);
@@ -72,14 +72,14 @@ extends Entity {
     }
 
     private void tickClient() {
-        if (this.getWorld().getTime() % 5L == 0L) {
+        if (this.getEntityWorld().getTime() % 5L == 0L) {
             this.addParticles();
         }
     }
 
     private void spawnItem() {
         Entity lv4;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -97,7 +97,7 @@ extends Entity {
             lv.spawnEntity(lv4);
         }
         lv.syncWorldEvent(WorldEvents.OMINOUS_ITEM_SPAWNER_SPAWNS_ITEM, this.getBlockPos(), 1);
-        lv.emitGameEvent(lv4, GameEvent.ENTITY_PLACE, this.getPos());
+        lv.emitGameEvent(lv4, GameEvent.ENTITY_PLACE, this.getEntityPos());
         this.setItem(ItemStack.EMPTY);
     }
 
@@ -105,7 +105,7 @@ extends Entity {
         ProjectileItem.Settings lv = item.getProjectileSettings();
         lv.overrideDispenseEvent().ifPresent(dispenseEvent -> world.syncWorldEvent(dispenseEvent, this.getBlockPos(), 0));
         Direction lv2 = Direction.DOWN;
-        ProjectileEntity lv3 = ProjectileEntity.spawnWithVelocity(item.createEntity(world, this.getPos(), stack, lv2), world, stack, lv2.getOffsetX(), lv2.getOffsetY(), lv2.getOffsetZ(), lv.power(), lv.uncertainty());
+        ProjectileEntity lv3 = ProjectileEntity.spawnWithVelocity(item.createEntity(world, this.getEntityPos(), stack, lv2), world, stack, lv2.getOffsetX(), lv2.getOffsetY(), lv2.getOffsetZ(), lv.power(), lv.uncertainty());
         lv3.setOwner(this);
         return lv3;
     }
@@ -155,13 +155,13 @@ extends Entity {
     }
 
     public void addParticles() {
-        Vec3d lv = this.getPos();
+        Vec3d lv = this.getEntityPos();
         int i = this.random.nextBetween(1, 3);
         for (int j = 0; j < i; ++j) {
             double d = 0.4;
             Vec3d lv2 = new Vec3d(this.getX() + 0.4 * (this.random.nextGaussian() - this.random.nextGaussian()), this.getY() + 0.4 * (this.random.nextGaussian() - this.random.nextGaussian()), this.getZ() + 0.4 * (this.random.nextGaussian() - this.random.nextGaussian()));
             Vec3d lv3 = lv.relativize(lv2);
-            this.getWorld().addParticleClient(ParticleTypes.OMINOUS_SPAWNING, lv.getX(), lv.getY(), lv.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
+            this.getEntityWorld().addParticleClient(ParticleTypes.OMINOUS_SPAWNING, lv.getX(), lv.getY(), lv.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
         }
     }
 

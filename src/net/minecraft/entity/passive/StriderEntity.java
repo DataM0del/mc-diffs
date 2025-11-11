@@ -107,7 +107,7 @@ implements ItemSteerable {
 
     @Override
     public void onTrackedDataSet(TrackedData<?> data) {
-        if (BOOST_TIME.equals(data) && this.getWorld().isClient) {
+        if (BOOST_TIME.equals(data) && this.getEntityWorld().isClient()) {
             this.saddledComponent.boost();
         }
         super.onTrackedDataSet(data);
@@ -178,7 +178,7 @@ implements ItemSteerable {
 
     @Override
     protected Vec3d getPassengerAttachmentPos(Entity passenger, EntityDimensions dimensions, float scaleFactor) {
-        if (!this.getWorld().isClient()) {
+        if (!this.getEntityWorld().isClient()) {
             return super.getPassengerAttachmentPos(passenger, dimensions, scaleFactor);
         }
         float g = Math.min(0.25f, this.limbAnimator.getSpeed());
@@ -219,11 +219,11 @@ implements ItemSteerable {
         }
         for (BlockPos lv3 : set) {
             double g;
-            if (this.getWorld().getFluidState(lv3).isIn(FluidTags.LAVA) || !Dismounting.canDismountInBlock(g = this.getWorld().getDismountHeight(lv3))) continue;
+            if (this.getEntityWorld().getFluidState(lv3).isIn(FluidTags.LAVA) || !Dismounting.canDismountInBlock(g = this.getEntityWorld().getDismountHeight(lv3))) continue;
             Vec3d lv4 = Vec3d.ofCenter(lv3, g);
             for (EntityPose lv5 : passenger.getPoses()) {
                 Box lv6 = passenger.getBoundingBox(lv5);
-                if (!Dismounting.canPlaceEntityAt(this.getWorld(), passenger, lv6.offset(lv4))) continue;
+                if (!Dismounting.canPlaceEntityAt(this.getEntityWorld(), passenger, lv6.offset(lv4))) continue;
                 passenger.setPose(lv5);
                 return lv4;
             }
@@ -283,7 +283,7 @@ implements ItemSteerable {
         }
         if (!this.isAiDisabled()) {
             StriderEntity lv3;
-            BlockState lv = this.getWorld().getBlockState(this.getBlockPos());
+            BlockState lv = this.getEntityWorld().getBlockState(this.getBlockPos());
             BlockState lv2 = this.getLandingBlockState();
             boolean bl = lv.isIn(BlockTags.STRIDER_WARM_BLOCKS) || lv2.isIn(BlockTags.STRIDER_WARM_BLOCKS) || this.getFluidHeight(FluidTags.LAVA) > 0.0;
             Entity entity = this.getVehicle();
@@ -306,7 +306,7 @@ implements ItemSteerable {
     private void updateFloating() {
         if (this.isInLava()) {
             ShapeContext lv = ShapeContext.of(this);
-            if (!lv.isAbove(FluidBlock.COLLISION_SHAPE, this.getBlockPos(), true) || this.getWorld().getFluidState(this.getBlockPos().up()).isIn(FluidTags.LAVA)) {
+            if (!lv.isAbove(FluidBlock.COLLISION_SHAPE, this.getBlockPos(), true) || this.getEntityWorld().getFluidState(this.getBlockPos().up()).isIn(FluidTags.LAVA)) {
                 this.setVelocity(this.getVelocity().multiply(0.5).add(0.0, 0.05, 0.0));
             } else {
                 this.setOnGround(true);
@@ -319,6 +319,7 @@ implements ItemSteerable {
     }
 
     @Override
+    @Nullable
     protected SoundEvent getAmbientSound() {
         if (this.isPanicking() || this.isBeingTempted()) {
             return null;
@@ -379,7 +380,7 @@ implements ItemSteerable {
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         boolean bl = this.isBreedingItem(player.getStackInHand(hand));
         if (!bl && this.hasSaddleEquipped() && !this.hasPassengers() && !player.shouldCancelInteraction()) {
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 player.startRiding(this);
             }
             return ActionResult.SUCCESS;
@@ -393,7 +394,7 @@ implements ItemSteerable {
             return ActionResult.PASS;
         }
         if (bl && !this.isSilent()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_STRIDER_EAT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_STRIDER_EAT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
         return lv;
     }
@@ -433,7 +434,7 @@ implements ItemSteerable {
     private EntityData initializeRider(ServerWorldAccess world, LocalDifficulty difficulty, MobEntity rider, @Nullable EntityData entityData) {
         rider.refreshPositionAndAngles(this.getX(), this.getY(), this.getZ(), this.getYaw(), 0.0f);
         rider.initialize(world, difficulty, SpawnReason.JOCKEY, entityData);
-        rider.startRiding(this, true);
+        rider.startRiding(this, true, false);
         return new PassiveEntity.PassiveData(0.0f);
     }
 
@@ -459,7 +460,7 @@ implements ItemSteerable {
 
         @Override
         public boolean shouldContinue() {
-            return !this.strider.isInLava() && this.isTargetPos(this.strider.getWorld(), this.targetPos);
+            return !this.strider.isInLava() && this.isTargetPos(this.strider.getEntityWorld(), this.targetPos);
         }
 
         @Override

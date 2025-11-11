@@ -209,18 +209,18 @@ implements RangedAttackMob {
             bl = true;
         }
         if (this.isBaby() && i > 0) {
-            this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
-            if (!this.getWorld().isClient) {
+            this.getEntityWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+            if (!this.getEntityWorld().isClient()) {
                 this.growUp(i);
                 bl = true;
             }
         }
-        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || this.getWorld().isClient)) {
+        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || this.getEntityWorld().isClient())) {
             this.addTemper(j);
             bl = true;
         }
         if (bl && !this.isSilent() && (lv = this.getEatSound()) != null) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), this.getEatSound(), this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), this.getEatSound(), this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
         return bl;
     }
@@ -326,22 +326,22 @@ implements RangedAttackMob {
 
     @Nullable
     protected LlamaEntity createChild() {
-        return EntityType.LLAMA.create(this.getWorld(), SpawnReason.BREEDING);
+        return EntityType.LLAMA.create(this.getEntityWorld(), SpawnReason.BREEDING);
     }
 
     private void spitAt(LivingEntity target) {
-        LlamaSpitEntity lv = new LlamaSpitEntity(this.getWorld(), this);
+        LlamaSpitEntity lv = new LlamaSpitEntity(this.getEntityWorld(), this);
         double d = target.getX() - this.getX();
         double e = target.getBodyY(0.3333333333333333) - lv.getY();
         double f = target.getZ() - this.getZ();
         double g = Math.sqrt(d * d + f * f) * (double)0.2f;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             ProjectileEntity.spawnWithVelocity(lv, lv2, ItemStack.EMPTY, d, e + g, f, 1.5f, 10.0f);
         }
         if (!this.isSilent()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LLAMA_SPIT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LLAMA_SPIT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
         this.spit = true;
     }

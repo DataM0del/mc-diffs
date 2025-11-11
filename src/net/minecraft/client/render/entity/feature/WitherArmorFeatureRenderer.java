@@ -32,7 +32,7 @@ extends EnergySwirlOverlayFeatureRenderer<WitherEntityRenderState, WitherEntityM
 
     @Override
     protected boolean shouldRender(WitherEntityRenderState arg) {
-        return arg.renderOverlay;
+        return arg.armored;
     }
 
     @Override

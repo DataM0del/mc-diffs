@@ -17,6 +17,7 @@ import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.text.Text;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class MobEntityRenderer<T extends MobEntity, S extends LivingEntityRenderState, M extends EntityModel<? super S>>
@@ -33,6 +34,11 @@ extends LivingEntityRenderer<T, S, M> {
     @Override
     protected float getShadowRadius(S arg) {
         return super.getShadowRadius(arg) * ((LivingEntityRenderState)arg).ageScale;
+    }
+
+    protected static boolean nameEquals(Entity entity, String name) {
+        Text lv = entity.getCustomName();
+        return lv != null && name.equals(lv.getString());
     }
 
     @Override

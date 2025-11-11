@@ -82,7 +82,7 @@ implements FlyingItemEntity {
         DamageSource lv5;
         LivingEntity lv2;
         super.onEntityHit(entityHitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -97,7 +97,7 @@ implements FlyingItemEntity {
             LivingEntity lv6 = (LivingEntity)lv4;
             EnchantmentHelper.onTargetDamaged(lv, lv6, lv5);
         }
-        this.createExplosion(this.getPos());
+        this.createExplosion(this.getEntityPos());
     }
 
     @Override
@@ -109,7 +109,7 @@ implements FlyingItemEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         super.onBlockHit(blockHitResult);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             Vec3i lv = blockHitResult.getSide().getVector();
             Vec3d lv2 = Vec3d.of(lv).multiply(0.25, 0.25, 0.25);
             Vec3d lv3 = blockHitResult.getPos().add(lv2);
@@ -121,7 +121,7 @@ implements FlyingItemEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.discard();
         }
     }
@@ -154,8 +154,8 @@ implements FlyingItemEntity {
 
     @Override
     public void tick() {
-        if (!this.getWorld().isClient && this.getBlockY() > this.getWorld().getTopYInclusive() + 30) {
-            this.createExplosion(this.getPos());
+        if (!this.getEntityWorld().isClient() && this.getBlockY() > this.getEntityWorld().getTopYInclusive() + 30) {
+            this.createExplosion(this.getEntityPos());
             this.discard();
         } else {
             super.tick();

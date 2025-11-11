@@ -19,8 +19,8 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
@@ -30,14 +30,14 @@ import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.state.EntityHitbox;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerModelPart;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemDisplayContext;
@@ -45,8 +45,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.scoreboard.Team;
+import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ColorHelper;
@@ -91,7 +91,7 @@ implements FeatureRendererContext<S, M> {
     }
 
     @Override
-    public void render(S arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(S arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         Direction lv;
         arg2.push();
         if (((LivingEntityRenderState)arg).isInPose(EntityPose.SLEEPING) && (lv = ((LivingEntityRenderState)arg).sleepingDirection) != null) {
@@ -104,24 +104,23 @@ implements FeatureRendererContext<S, M> {
         arg2.scale(-1.0f, -1.0f, 1.0f);
         this.scale(arg, arg2);
         arg2.translate(0.0f, -1.501f, 0.0f);
-        ((EntityModel)this.model).setAngles(arg);
         boolean bl = this.isVisible(arg);
         boolean bl2 = !bl && !((LivingEntityRenderState)arg).invisibleToPlayer;
-        RenderLayer lv2 = this.getRenderLayer(arg, bl, bl2, ((LivingEntityRenderState)arg).hasOutline);
+        RenderLayer lv2 = this.getRenderLayer(arg, bl, bl2, ((EntityRenderState)arg).hasOutline());
         if (lv2 != null) {
-            VertexConsumer lv3 = arg3.getBuffer(lv2);
-            int j = LivingEntityRenderer.getOverlay(arg, this.getAnimationCounter(arg));
-            int k = bl2 ? 0x26FFFFFF : Colors.WHITE;
-            int l = ColorHelper.mix(k, this.getMixColor(arg));
-            ((Model)this.model).render(arg2, lv3, i, j, l);
+            int i = LivingEntityRenderer.getOverlay(arg, this.getAnimationCounter(arg));
+            int j = bl2 ? 0x26FFFFFF : Colors.WHITE;
+            int k = ColorHelper.mix(j, this.getMixColor(arg));
+            arg3.submitModel(this.model, arg, arg2, lv2, ((LivingEntityRenderState)arg).light, i, k, (Sprite)null, ((LivingEntityRenderState)arg).outlineColor, (ModelCommandRenderer.CrumblingOverlayCommand)null);
         }
-        if (this.shouldRenderFeatures(arg)) {
-            for (FeatureRenderer<S, M> lv4 : this.features) {
-                lv4.render(arg2, arg3, i, arg, ((LivingEntityRenderState)arg).relativeHeadYaw, ((LivingEntityRenderState)arg).pitch);
+        if (this.shouldRenderFeatures(arg) && !this.features.isEmpty()) {
+            ((Model)this.model).setAngles(arg);
+            for (FeatureRenderer<S, M> lv3 : this.features) {
+                lv3.render(arg2, arg3, ((LivingEntityRenderState)arg).light, arg, ((LivingEntityRenderState)arg).relativeHeadYaw, ((LivingEntityRenderState)arg).pitch);
             }
         }
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     protected boolean shouldRenderFeatures(S state) {
@@ -255,13 +254,13 @@ implements FeatureRendererContext<S, M> {
         return MinecraftClient.isHudEnabled() && arg != lv.getCameraEntity() && bl && !((Entity)arg).hasPassengers();
     }
 
-    public static boolean shouldFlipUpsideDown(LivingEntity entity) {
-        String string;
-        if ((entity instanceof PlayerEntity || entity.hasCustomName()) && ("Dinnerbone".equals(string = Formatting.strip(entity.getName().getString())) || "Grumm".equals(string))) {
-            PlayerEntity lv;
-            return !(entity instanceof PlayerEntity) || (lv = (PlayerEntity)entity).isPartVisible(PlayerModelPart.CAPE);
-        }
-        return false;
+    public boolean shouldFlipUpsideDown(T entity) {
+        Text lv = ((Entity)entity).getCustomName();
+        return lv != null && LivingEntityRenderer.shouldFlipUpsideDown(lv.getString());
+    }
+
+    protected static boolean shouldFlipUpsideDown(String name) {
+        return "Dinnerbone".equals(name) || "Grumm".equals(name);
     }
 
     @Override
@@ -277,8 +276,7 @@ implements FeatureRendererContext<S, M> {
         ((LivingEntityRenderState)arg2).bodyYaw = LivingEntityRenderer.clampBodyYaw(arg, g, f);
         ((LivingEntityRenderState)arg2).relativeHeadYaw = MathHelper.wrapDegrees(g - ((LivingEntityRenderState)arg2).bodyYaw);
         ((LivingEntityRenderState)arg2).pitch = ((Entity)arg).getLerpedPitch(f);
-        ((LivingEntityRenderState)arg2).customName = ((Entity)arg).getCustomName();
-        ((LivingEntityRenderState)arg2).flipUpsideDown = LivingEntityRenderer.shouldFlipUpsideDown(arg);
+        ((LivingEntityRenderState)arg2).flipUpsideDown = this.shouldFlipUpsideDown(arg);
         if (((LivingEntityRenderState)arg2).flipUpsideDown) {
             ((LivingEntityRenderState)arg2).pitch *= -1.0f;
             ((LivingEntityRenderState)arg2).relativeHeadYaw *= -1.0f;
@@ -328,7 +326,6 @@ implements FeatureRendererContext<S, M> {
         ((LivingEntityRenderState)arg2).deathTime = ((LivingEntity)arg).deathTime > 0 ? (float)((LivingEntity)arg).deathTime + f : 0.0f;
         MinecraftClient lv5 = MinecraftClient.getInstance();
         ((LivingEntityRenderState)arg2).invisibleToPlayer = ((LivingEntityRenderState)arg2).invisible && ((Entity)arg).isInvisibleTo(lv5.player);
-        ((LivingEntityRenderState)arg2).hasOutline = lv5.hasOutline((Entity)arg);
     }
 
     @Override

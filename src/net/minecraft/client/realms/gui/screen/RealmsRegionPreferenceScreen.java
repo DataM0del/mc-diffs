@@ -13,6 +13,7 @@ import java.util.function.BiConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
@@ -127,18 +128,18 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                context.drawTextWithShadow(RealmsRegionPreferenceScreen.this.textRenderer, this.name, x + 5, y + 2, Colors.WHITE);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                context.drawTextWithShadow(RealmsRegionPreferenceScreen.this.textRenderer, this.name, this.getContentX() + 5, this.getContentY() + 2, Colors.WHITE);
                 if (this.region.region() != null && RealmsRegionPreferenceScreen.this.availableRegions.containsKey((Object)this.region.region())) {
                     ServiceQuality lv = RealmsRegionPreferenceScreen.this.availableRegions.getOrDefault((Object)this.region.region(), ServiceQuality.UNKNOWN);
-                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv.getIcon(), x + entryWidth - 18, y + 2, 10, 8);
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv.getIcon(), this.getContentRightEnd() - 18, this.getContentY() + 2, 10, 8);
                 }
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(Click click, boolean doubled) {
                 RegionListWidget.this.setSelected(this);
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(click, doubled);
             }
         }
     }

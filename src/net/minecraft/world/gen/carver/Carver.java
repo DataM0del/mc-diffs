@@ -8,6 +8,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import java.util.Set;
 import java.util.function.Function;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.fluid.Fluid;
@@ -188,7 +189,7 @@ public abstract class Carver<C extends CarverConfig> {
     }
 
     private static boolean isDebug(CarverConfig config) {
-        return config.debugConfig.isDebugMode();
+        return SharedConstants.CARVERS || config.debugConfig.isDebugMode();
     }
 
     public static interface SkipPredicate {

@@ -37,8 +37,9 @@ import net.minecraft.client.render.model.ModelSettings;
 import net.minecraft.client.render.model.ModelTextures;
 import net.minecraft.client.render.model.SimpleBlockStateModel;
 import net.minecraft.client.render.model.json.ModelTransformation;
+import net.minecraft.client.texture.PlayerSkinCache;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.thread.AsyncHelper;
@@ -46,11 +47,11 @@ import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class ModelBaker {
-    public static final SpriteIdentifier FIRE_0 = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, Identifier.ofVanilla("block/fire_0"));
-    public static final SpriteIdentifier FIRE_1 = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, Identifier.ofVanilla("block/fire_1"));
-    public static final SpriteIdentifier LAVA_FLOW = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, Identifier.ofVanilla("block/lava_flow"));
-    public static final SpriteIdentifier WATER_FLOW = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, Identifier.ofVanilla("block/water_flow"));
-    public static final SpriteIdentifier WATER_OVERLAY = new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, Identifier.ofVanilla("block/water_overlay"));
+    public static final SpriteIdentifier FIRE_0 = TexturedRenderLayers.BLOCK_SPRITE_MAPPER.mapVanilla("fire_0");
+    public static final SpriteIdentifier FIRE_1 = TexturedRenderLayers.BLOCK_SPRITE_MAPPER.mapVanilla("fire_1");
+    public static final SpriteIdentifier LAVA_FLOW = TexturedRenderLayers.BLOCK_SPRITE_MAPPER.mapVanilla("lava_flow");
+    public static final SpriteIdentifier WATER_FLOW = TexturedRenderLayers.BLOCK_SPRITE_MAPPER.mapVanilla("water_flow");
+    public static final SpriteIdentifier WATER_OVERLAY = TexturedRenderLayers.BLOCK_SPRITE_MAPPER.mapVanilla("water_overlay");
     public static final SpriteIdentifier BANNER_BASE = new SpriteIdentifier(TexturedRenderLayers.BANNER_PATTERNS_ATLAS_TEXTURE, Identifier.ofVanilla("entity/banner_base"));
     public static final SpriteIdentifier SHIELD_BASE = new SpriteIdentifier(TexturedRenderLayers.SHIELD_PATTERNS_ATLAS_TEXTURE, Identifier.ofVanilla("entity/shield_base"));
     public static final SpriteIdentifier SHIELD_BASE_NO_PATTERN = new SpriteIdentifier(TexturedRenderLayers.SHIELD_PATTERNS_ATLAS_TEXTURE, Identifier.ofVanilla("entity/shield_base_nopattern"));
@@ -60,17 +61,21 @@ public class ModelBaker {
     public static final List<RenderLayer> BLOCK_DESTRUCTION_RENDER_LAYERS = BLOCK_DESTRUCTION_STAGE_TEXTURES.stream().map(RenderLayer::getBlockBreaking).collect(Collectors.toList());
     static final Logger LOGGER = LogUtils.getLogger();
     private final LoadedEntityModels entityModels;
+    private final SpriteHolder field_61869;
+    private final PlayerSkinCache field_62265;
     private final Map<BlockState, BlockStateModel.UnbakedGrouped> blockModels;
     private final Map<Identifier, ItemAsset> itemAssets;
     final Map<Identifier, BakedSimpleModel> simpleModels;
     final BakedSimpleModel missingModel;
 
-    public ModelBaker(LoadedEntityModels entityModels, Map<BlockState, BlockStateModel.UnbakedGrouped> blockModels, Map<Identifier, ItemAsset> itemModels, Map<Identifier, BakedSimpleModel> simpleModels, BakedSimpleModel missingModel) {
+    public ModelBaker(LoadedEntityModels entityModels, SpriteHolder arg2, PlayerSkinCache arg3, Map<BlockState, BlockStateModel.UnbakedGrouped> map, Map<Identifier, ItemAsset> map2, Map<Identifier, BakedSimpleModel> map3, BakedSimpleModel arg4) {
         this.entityModels = entityModels;
-        this.blockModels = blockModels;
-        this.itemAssets = itemModels;
-        this.simpleModels = simpleModels;
-        this.missingModel = missingModel;
+        this.field_61869 = arg2;
+        this.field_62265 = arg3;
+        this.blockModels = map;
+        this.itemAssets = map2;
+        this.simpleModels = map3;
+        this.missingModel = arg4;
     }
 
     public CompletableFuture<BakedModels> bake(ErrorCollectingSpriteGetter spriteGetter, Executor executor) {
@@ -86,7 +91,7 @@ public class ModelBaker {
         }, executor);
         CompletableFuture<Map<Identifier, ItemModel>> completableFuture2 = AsyncHelper.mapValues(this.itemAssets, (state, asset) -> {
             try {
-                return asset.model().bake(new ItemModel.BakeContext(lv2, this.entityModels, arg2.item, asset.registrySwapper()));
+                return asset.model().bake(new ItemModel.BakeContext(lv2, this.entityModels, this.field_61869, this.field_62265, arg2.item, asset.registrySwapper()));
             } catch (Exception exception) {
                 LOGGER.warn("Unable to bake item model: '{}'", state, (Object)exception);
                 return null;

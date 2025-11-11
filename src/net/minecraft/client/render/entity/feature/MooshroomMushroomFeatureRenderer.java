@@ -11,9 +11,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -35,12 +34,12 @@ extends FeatureRenderer<MooshroomEntityRenderState, CowEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, MooshroomEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, MooshroomEntityRenderState arg3, float f, float g) {
         boolean bl;
         if (arg3.baby) {
             return;
         }
-        boolean bl2 = bl = arg3.hasOutline && arg3.invisible;
+        boolean bl2 = bl = arg3.hasOutline() && arg3.invisible;
         if (arg3.invisible && !bl) {
             return;
         }
@@ -52,7 +51,7 @@ extends FeatureRenderer<MooshroomEntityRenderState, CowEntityModel> {
         arg.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-48.0f));
         arg.scale(-1.0f, -1.0f, 1.0f);
         arg.translate(-0.5f, -0.5f, -0.5f);
-        this.renderMushroom(arg, arg2, i, bl, lv, j, lv2);
+        this.renderMushroom(arg, arg2, i, bl, arg3.outlineColor, lv, j, lv2);
         arg.pop();
         arg.push();
         arg.translate(0.2f, -0.35f, 0.5f);
@@ -61,7 +60,7 @@ extends FeatureRenderer<MooshroomEntityRenderState, CowEntityModel> {
         arg.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-48.0f));
         arg.scale(-1.0f, -1.0f, 1.0f);
         arg.translate(-0.5f, -0.5f, -0.5f);
-        this.renderMushroom(arg, arg2, i, bl, lv, j, lv2);
+        this.renderMushroom(arg, arg2, i, bl, arg3.outlineColor, lv, j, lv2);
         arg.pop();
         arg.push();
         ((CowEntityModel)this.getContextModel()).getHead().applyTransform(arg);
@@ -69,15 +68,15 @@ extends FeatureRenderer<MooshroomEntityRenderState, CowEntityModel> {
         arg.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-78.0f));
         arg.scale(-1.0f, -1.0f, 1.0f);
         arg.translate(-0.5f, -0.5f, -0.5f);
-        this.renderMushroom(arg, arg2, i, bl, lv, j, lv2);
+        this.renderMushroom(arg, arg2, i, bl, arg3.outlineColor, lv, j, lv2);
         arg.pop();
     }
 
-    private void renderMushroom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, boolean renderAsModel, BlockState mushroomState, int overlay, BlockStateModel mushroomModel) {
+    private void renderMushroom(MatrixStack matrices, OrderedRenderCommandQueue arg2, int light, boolean renderAsModel, int j, BlockState arg3, int k, BlockStateModel arg4) {
         if (renderAsModel) {
-            BlockModelRenderer.render(matrices.peek(), vertexConsumers.getBuffer(RenderLayer.getOutline(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)), mushroomModel, 0.0f, 0.0f, 0.0f, light, overlay);
+            arg2.submitBlockStateModel(matrices, RenderLayer.getOutline(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE), arg4, 0.0f, 0.0f, 0.0f, light, k, j);
         } else {
-            this.blockRenderManager.renderBlockAsEntity(mushroomState, matrices, vertexConsumers, light, overlay);
+            arg2.submitBlock(matrices, arg3, light, k, j);
         }
     }
 }

@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MultifaceBlock;
@@ -111,6 +112,15 @@ public class SculkSpreadManager {
 
     public void writeData(WriteView view) {
         view.put("cursors", Cursor.CODEC.listOf(), this.cursors);
+        if (SharedConstants.SCULK_CATALYST) {
+            int i = this.getCursors().stream().map(Cursor::getCharge).reduce(0, Integer::sum);
+            int j = this.getCursors().stream().map(cursor -> 1).reduce(0, Integer::sum);
+            int k = this.getCursors().stream().map(Cursor::getCharge).reduce(0, Math::max);
+            view.putInt("stats.total", i);
+            view.putInt("stats.count", j);
+            view.putInt("stats.max", k);
+            view.putInt("stats.avg", i / (j + 1));
+        }
     }
 
     public void spread(BlockPos pos, int charge) {
@@ -171,10 +181,6 @@ public class SculkSpreadManager {
             world.syncWorldEvent(WorldEvents.SCULK_CHARGE, lv2, k);
         }
         this.cursors = list;
-    }
-
-    private static /* synthetic */ Integer method_51355(Cursor arg) {
-        return 1;
     }
 
     public static class Cursor {

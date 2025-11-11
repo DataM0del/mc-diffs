@@ -13,26 +13,25 @@ import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class BlockFallingDustParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final float rotationSpeed;
     private final SpriteProvider spriteProvider;
 
     BlockFallingDustParticle(ClientWorld world, double x, double y, double z, float red, float green, float blue, SpriteProvider spriteProvider) {
-        super(world, x, y, z);
+        super(world, x, y, z, spriteProvider.getFirst());
         this.spriteProvider = spriteProvider;
         this.red = red;
         this.green = green;
@@ -41,14 +40,14 @@ extends SpriteBillboardParticle {
         this.scale *= 0.67499995f;
         int k = (int)(32.0 / (Math.random() * 0.8 + 0.2));
         this.maxAge = (int)Math.max((float)k * 0.9f, 1.0f);
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
         this.rotationSpeed = ((float)Math.random() - 0.5f) * 0.1f;
-        this.angle = (float)Math.random() * ((float)Math.PI * 2);
+        this.zRotation = (float)Math.random() * ((float)Math.PI * 2);
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -65,12 +64,12 @@ extends SpriteBillboardParticle {
             this.markDead();
             return;
         }
-        this.setSpriteForAge(this.spriteProvider);
-        this.lastAngle = this.angle;
-        this.angle += (float)Math.PI * this.rotationSpeed * 2.0f;
+        this.updateSprite(this.spriteProvider);
+        this.lastZRotation = this.zRotation;
+        this.zRotation += (float)Math.PI * this.rotationSpeed * 2.0f;
         if (this.onGround) {
-            this.angle = 0.0f;
-            this.lastAngle = 0.0f;
+            this.zRotation = 0.0f;
+            this.lastZRotation = 0.0f;
         }
         this.move(this.velocityX, this.velocityY, this.velocityZ);
         this.velocityY -= (double)0.003f;
@@ -88,7 +87,7 @@ extends SpriteBillboardParticle {
 
         @Override
         @Nullable
-        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             BlockState lv = arg.getBlockState();
             if (!lv.isAir() && lv.getRenderType() == BlockRenderType.INVISIBLE) {
                 return null;
@@ -102,12 +101,6 @@ extends SpriteBillboardParticle {
             float l = (float)(j >> 8 & 0xFF) / 255.0f;
             float m = (float)(j & 0xFF) / 255.0f;
             return new BlockFallingDustParticle(arg2, d, e, f, k, l, m, this.spriteProvider);
-        }
-
-        @Override
-        @Nullable
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((BlockStateParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

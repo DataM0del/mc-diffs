@@ -9,27 +9,26 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SculkChargeParticleEffect;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class SculkChargeParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final SpriteProvider spriteProvider;
 
     SculkChargeParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-        super(world, x, y, z, velocityX, velocityY, velocityZ);
+        super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider.getFirst());
         this.velocityMultiplier = 0.96f;
         this.spriteProvider = spriteProvider;
         this.scale(1.5f);
         this.collidesWithWorld = false;
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
     }
 
     @Override
@@ -38,33 +37,28 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
     }
 
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
     }
 
     @Environment(value=EnvType.CLIENT)
     public record Factory(SpriteProvider spriteProvider) implements ParticleFactory<SculkChargeParticleEffect>
     {
         @Override
-        public Particle createParticle(SculkChargeParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SculkChargeParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             SculkChargeParticle lv = new SculkChargeParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
             lv.setAlpha(1.0f);
             lv.setVelocity(g, h, i);
-            lv.lastAngle = arg.roll();
-            lv.angle = arg.roll();
-            lv.setMaxAge(arg2.random.nextInt(12) + 8);
+            lv.lastZRotation = arg.roll();
+            lv.zRotation = arg.roll();
+            lv.setMaxAge(arg3.nextInt(12) + 8);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SculkChargeParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

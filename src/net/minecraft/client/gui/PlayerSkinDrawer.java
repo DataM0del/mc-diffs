@@ -11,7 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -32,7 +32,7 @@ public class PlayerSkinDrawer {
     }
 
     public static void draw(DrawContext context, SkinTextures textures, int x, int y, int size, int color) {
-        PlayerSkinDrawer.draw(context, textures.texture(), x, y, size, true, false, color);
+        PlayerSkinDrawer.draw(context, textures.body().texturePath(), x, y, size, true, false, color);
     }
 
     public static void draw(DrawContext context, Identifier texture, int x, int y, int size, boolean hatVisible, boolean upsideDown, int color) {

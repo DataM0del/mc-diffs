@@ -21,8 +21,6 @@ import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.mob.CreakingEntity;
-import net.minecraft.entity.mob.WaterCreatureEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.vehicle.VehicleEntity;
@@ -155,7 +153,7 @@ implements Leashable {
 
     @Override
     public void onBubbleColumnSurfaceCollision(boolean drag, BlockPos pos) {
-        if (this.getWorld() instanceof ServerWorld) {
+        if (this.getEntityWorld() instanceof ServerWorld) {
             this.onBubbleColumnSurface = true;
             this.bubbleColumnIsDrag = drag;
             if (this.getBubbleWobbleTicks() == 0) {
@@ -163,8 +161,8 @@ implements Leashable {
             }
         }
         if (!this.isSubmergedInWater() && this.random.nextInt(100) == 0) {
-            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), this.getSplashSound(), this.getSoundCategory(), 1.0f, 0.8f + 0.4f * this.random.nextFloat(), false);
-            this.getWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + (double)this.random.nextFloat(), this.getY() + 0.7, this.getZ() + (double)this.random.nextFloat(), 0.0, 0.0, 0.0);
+            this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), this.getSplashSound(), this.getSoundCategory(), 1.0f, 0.8f + 0.4f * this.random.nextFloat(), false);
+            this.getEntityWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + (double)this.random.nextFloat(), this.getY() + 0.7, this.getZ() + (double)this.random.nextFloat(), 0.0, 0.0, 0.0);
             this.emitGameEvent(GameEvent.SPLASH, this.getControllingPassenger());
         }
     }
@@ -207,7 +205,7 @@ implements Leashable {
         this.lastLocation = this.location;
         this.location = this.checkLocation();
         this.ticksUnderwater = this.location == Location.UNDER_WATER || this.location == Location.UNDER_FLOWING_WATER ? (this.ticksUnderwater += 1.0f) : 0.0f;
-        if (!this.getWorld().isClient && this.ticksUnderwater >= 60.0f) {
+        if (!this.getEntityWorld().isClient() && this.ticksUnderwater >= 60.0f) {
             this.removeAllPassengers();
         }
         if (this.getDamageWobbleTicks() > 0) {
@@ -223,9 +221,9 @@ implements Leashable {
                 this.setPaddlesMoving(false, false);
             }
             this.updateVelocity();
-            if (this.getWorld().isClient) {
+            if (this.getEntityWorld().isClient()) {
                 this.updatePaddles();
-                this.getWorld().sendPacket(new BoatPaddleStateC2SPacket(this.isPaddleMoving(0), this.isPaddleMoving(1)));
+                this.getEntityWorld().sendPacket(new BoatPaddleStateC2SPacket(this.isPaddleMoving(0), this.isPaddleMoving(1)));
             }
             this.move(MovementType.SELF, this.getVelocity());
         } else {
@@ -241,7 +239,7 @@ implements Leashable {
                     Vec3d lv2 = this.getRotationVec(1.0f);
                     double d = i == 1 ? -lv2.z : lv2.z;
                     double e = i == 1 ? lv2.x : -lv2.x;
-                    this.getWorld().playSound(null, this.getX() + d, this.getY(), this.getZ() + e, lv, this.getSoundCategory(), 1.0f, 0.8f + 0.4f * this.random.nextFloat());
+                    this.getEntityWorld().playSound(null, this.getX() + d, this.getY(), this.getZ() + e, lv, this.getSoundCategory(), 1.0f, 0.8f + 0.4f * this.random.nextFloat());
                 }
                 int n = i;
                 this.paddlePhases[n] = this.paddlePhases[n] + 0.3926991f;
@@ -249,12 +247,12 @@ implements Leashable {
             }
             this.paddlePhases[i] = 0.0f;
         }
-        List<Entity> list = this.getWorld().getOtherEntities(this, this.getBoundingBox().expand(0.2f, -0.01f, 0.2f), EntityPredicates.canBePushedBy(this));
+        List<Entity> list = this.getEntityWorld().getOtherEntities(this, this.getBoundingBox().expand(0.2f, -0.01f, 0.2f), EntityPredicates.canBePushedBy(this));
         if (!list.isEmpty()) {
-            boolean bl = !this.getWorld().isClient && !(this.getControllingPassenger() instanceof PlayerEntity);
+            boolean bl = !this.getEntityWorld().isClient() && !(this.getControllingPassenger() instanceof PlayerEntity);
             for (Entity lv3 : list) {
                 if (lv3.hasPassenger(this)) continue;
-                if (bl && this.getPassengerList().size() < this.getMaxPassengers() && !lv3.hasVehicle() && this.isSmallerThanBoat(lv3) && lv3 instanceof LivingEntity && !(lv3 instanceof WaterCreatureEntity) && !(lv3 instanceof PlayerEntity) && !(lv3 instanceof CreakingEntity)) {
+                if (bl && this.getPassengerList().size() < this.getMaxPassengers() && !lv3.hasVehicle() && this.isSmallerThanBoat(lv3) && lv3 instanceof LivingEntity && !lv3.getType().isIn(EntityTypeTags.CANNOT_BE_PUSHED_ONTO_BOATS)) {
                     lv3.startRiding(this);
                     continue;
                 }
@@ -264,7 +262,7 @@ implements Leashable {
     }
 
     private void handleBubbleColumn() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             int i = this.getBubbleWobbleTicks();
             this.bubbleWobbleStrength = i > 0 ? (this.bubbleWobbleStrength += 0.05f) : (this.bubbleWobbleStrength -= 0.1f);
             this.bubbleWobbleStrength = MathHelper.clamp(this.bubbleWobbleStrength, 0.0f, 1.0f);
@@ -371,9 +369,9 @@ implements Leashable {
             for (int p = i; p < j; ++p) {
                 for (int q = m; q < n; ++q) {
                     lv2.set(p, o, q);
-                    FluidState lv3 = this.getWorld().getFluidState(lv2);
+                    FluidState lv3 = this.getEntityWorld().getFluidState(lv2);
                     if (lv3.isIn(FluidTags.WATER)) {
-                        f = Math.max(f, lv3.getHeight(this.getWorld(), lv2));
+                        f = Math.max(f, lv3.getHeight(this.getEntityWorld(), lv2));
                     }
                     if (f >= 1.0f) continue block0;
                 }
@@ -404,8 +402,8 @@ implements Leashable {
                 for (int s = k; s < l; ++s) {
                     if (r > 0 && (s == k || s == l - 1)) continue;
                     lv4.set(p, s, q);
-                    BlockState lv5 = this.getWorld().getBlockState(lv4);
-                    if (lv5.getBlock() instanceof LilyPadBlock || !VoxelShapes.matchesAnywhere(lv5.getCollisionShape(this.getWorld(), lv4).offset(lv4), lv3, BooleanBiFunction.AND)) continue;
+                    BlockState lv5 = this.getEntityWorld().getBlockState(lv4);
+                    if (lv5.getBlock() instanceof LilyPadBlock || !VoxelShapes.matchesAnywhere(lv5.getCollisionShape(this.getEntityWorld(), lv4).offset(lv4), lv3, BooleanBiFunction.AND)) continue;
                     f += lv5.getBlock().getSlipperiness();
                     ++o;
                 }
@@ -429,9 +427,9 @@ implements Leashable {
             for (int p = k; p < l; ++p) {
                 for (int q = m; q < n; ++q) {
                     lv2.set(o, p, q);
-                    FluidState lv3 = this.getWorld().getFluidState(lv2);
+                    FluidState lv3 = this.getEntityWorld().getFluidState(lv2);
                     if (!lv3.isIn(FluidTags.WATER)) continue;
-                    float f = (float)p + lv3.getHeight(this.getWorld(), lv2);
+                    float f = (float)p + lv3.getHeight(this.getEntityWorld(), lv2);
                     this.waterLevel = Math.max((double)f, this.waterLevel);
                     bl |= lv.minY < (double)f;
                 }
@@ -456,8 +454,8 @@ implements Leashable {
             for (int p = k; p < l; ++p) {
                 for (int q = m; q < n; ++q) {
                     lv2.set(o, p, q);
-                    FluidState lv3 = this.getWorld().getFluidState(lv2);
-                    if (!lv3.isIn(FluidTags.WATER) || !(d < (double)((float)lv2.getY() + lv3.getHeight(this.getWorld(), lv2)))) continue;
+                    FluidState lv3 = this.getEntityWorld().getFluidState(lv2);
+                    if (!lv3.isIn(FluidTags.WATER) || !(d < (double)((float)lv2.getY() + lv3.getHeight(this.getEntityWorld(), lv2)))) continue;
                     if (lv3.isStill()) {
                         bl = true;
                         continue;
@@ -481,7 +479,7 @@ implements Leashable {
         if (this.lastLocation == Location.IN_AIR && this.location != Location.IN_AIR && this.location != Location.ON_LAND) {
             this.waterLevel = this.getBodyY(1.0);
             double g = (double)(this.getWaterHeightBelow() - this.getHeight()) + 0.101;
-            if (this.getWorld().isSpaceEmpty(this, this.getBoundingBox().offset(0.0, g - this.getY(), 0.0))) {
+            if (this.getEntityWorld().isSpaceEmpty(this, this.getBoundingBox().offset(0.0, g - this.getY(), 0.0))) {
                 this.setPosition(this.getX(), g, this.getZ());
                 this.setVelocity(this.getVelocity().multiply(1.0, 0.0, 1.0));
                 this.fallVelocity = 0.0;
@@ -571,19 +569,19 @@ implements Leashable {
         double e = this.getZ() + lv.z;
         BlockPos lv2 = BlockPos.ofFloored(d, this.getBoundingBox().maxY, e);
         BlockPos lv3 = lv2.down();
-        if (!this.getWorld().isWater(lv3)) {
+        if (!this.getEntityWorld().isWater(lv3)) {
             double g;
             ArrayList<Vec3d> list = Lists.newArrayList();
-            double f = this.getWorld().getDismountHeight(lv2);
+            double f = this.getEntityWorld().getDismountHeight(lv2);
             if (Dismounting.canDismountInBlock(f)) {
                 list.add(new Vec3d(d, (double)lv2.getY() + f, e));
             }
-            if (Dismounting.canDismountInBlock(g = this.getWorld().getDismountHeight(lv3))) {
+            if (Dismounting.canDismountInBlock(g = this.getEntityWorld().getDismountHeight(lv3))) {
                 list.add(new Vec3d(d, (double)lv3.getY() + g, e));
             }
             for (EntityPose lv4 : passenger.getPoses()) {
                 for (Vec3d lv5 : list) {
-                    if (!Dismounting.canPlaceEntityAt(this.getWorld(), lv5, passenger, lv4)) continue;
+                    if (!Dismounting.canPlaceEntityAt(this.getEntityWorld(), lv5, passenger, lv4)) continue;
                     passenger.setPose(lv4);
                     return lv5;
                 }
@@ -622,7 +620,7 @@ implements Leashable {
         if (lv != ActionResult.PASS) {
             return lv;
         }
-        if (!player.shouldCancelInteraction() && this.ticksUnderwater < 60.0f && (this.getWorld().isClient || player.startRiding(this))) {
+        if (!player.shouldCancelInteraction() && this.ticksUnderwater < 60.0f && (this.getEntityWorld().isClient() || player.startRiding(this))) {
             return ActionResult.SUCCESS;
         }
         return ActionResult.PASS;
@@ -630,7 +628,7 @@ implements Leashable {
 
     @Override
     public void remove(Entity.RemovalReason reason) {
-        if (!this.getWorld().isClient && reason.shouldDestroy() && this.isLeashed()) {
+        if (!this.getEntityWorld().isClient() && reason.shouldDestroy() && this.isLeashed()) {
             this.detachLeash();
         }
         super.remove(reason);
@@ -644,7 +642,7 @@ implements Leashable {
         }
         if (onGround) {
             this.onLanding();
-        } else if (!this.getWorld().getFluidState(this.getBlockPos().down()).isIn(FluidTags.WATER) && heightDifference < 0.0) {
+        } else if (!this.getEntityWorld().getFluidState(this.getBlockPos().down()).isIn(FluidTags.WATER) && heightDifference < 0.0) {
             this.fallDistance -= (double)((float)heightDifference);
         }
     }

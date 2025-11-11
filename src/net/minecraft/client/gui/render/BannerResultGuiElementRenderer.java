@@ -16,14 +16,20 @@ import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BannerBlockEntityRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
+import net.minecraft.client.render.command.RenderDispatcher;
 import net.minecraft.client.render.model.ModelBaker;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.math.MatrixStack;
 
 @Environment(value=EnvType.CLIENT)
 public class BannerResultGuiElementRenderer
 extends SpecialGuiElementRenderer<BannerResultGuiElementRenderState> {
-    public BannerResultGuiElementRenderer(VertexConsumerProvider.Immediate arg) {
-        super(arg);
+    private final SpriteHolder sprite;
+
+    public BannerResultGuiElementRenderer(VertexConsumerProvider.Immediate immediate, SpriteHolder sprite) {
+        super(immediate);
+        this.sprite = sprite;
     }
 
     @Override
@@ -35,7 +41,10 @@ extends SpecialGuiElementRenderer<BannerResultGuiElementRenderState> {
     protected void render(BannerResultGuiElementRenderState arg, MatrixStack arg2) {
         MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_FLAT);
         arg2.translate(0.0f, 0.25f, 0.0f);
-        BannerBlockEntityRenderer.renderCanvas(arg2, this.vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV, arg.flag(), ModelBaker.BANNER_BASE, true, arg.baseColor(), arg.resultBannerPatterns());
+        RenderDispatcher lv = MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher();
+        OrderedRenderCommandQueueImpl lv2 = lv.getQueue();
+        BannerBlockEntityRenderer.renderCanvas(this.sprite, arg2, lv2, 0xF000F0, OverlayTexture.DEFAULT_UV, arg.flag(), Float.valueOf(0.0f), ModelBaker.BANNER_BASE, true, arg.baseColor(), arg.resultBannerPatterns(), false, null, 0);
+        lv.render();
     }
 
     @Override

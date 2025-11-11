@@ -10,6 +10,7 @@ package net.minecraft.client.render.debug;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.hud.debug.DebugHudEntries;
 import net.minecraft.client.render.ChunkRenderingDataPreparer;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
@@ -23,6 +24,7 @@ import net.minecraft.util.Colors;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.debug.DebugDataStore;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -37,10 +39,12 @@ implements DebugRenderer.Renderer {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
         Frustum lv11;
         WorldRenderer lv = this.client.worldRenderer;
-        if (this.client.debugChunkInfo || this.client.debugChunkOcclusion) {
+        boolean bl = this.client.debugHudEntryList.isEntryVisible(DebugHudEntries.CHUNK_SECTION_PATHS);
+        boolean bl2 = this.client.debugHudEntryList.isEntryVisible(DebugHudEntries.CHUNK_SECTION_VISIBILITY);
+        if (bl || bl2) {
             ChunkRenderingDataPreparer lv2 = lv.getChunkRenderingDataPreparer();
             for (ChunkBuilder.BuiltChunk lv3 : lv.getBuiltChunks()) {
                 int i;
@@ -51,7 +55,7 @@ implements DebugRenderer.Renderer {
                 matrices.push();
                 matrices.translate((double)lv5.getX() - cameraX, (double)lv5.getY() - cameraY, (double)lv5.getZ() - cameraZ);
                 Matrix4f matrix4f = matrices.peek().getPositionMatrix();
-                if (this.client.debugChunkInfo) {
+                if (bl) {
                     lv6 = vertexConsumers.getBuffer(RenderLayer.getLines());
                     i = lv4.propagationLevel == 0 ? 0 : MathHelper.hsvToRgb((float)lv4.propagationLevel / 50.0f, 0.9f, 0.9f);
                     int j = i >> 16 & 0xFF;
@@ -64,13 +68,13 @@ implements DebugRenderer.Renderer {
                         lv6.vertex(matrix4f, (float)(8 - 16 * lv7.getOffsetX()), (float)(8 - 16 * lv7.getOffsetY()), (float)(8 - 16 * lv7.getOffsetZ())).color(j, k, l, 255).normal(lv7.getOffsetX(), lv7.getOffsetY(), lv7.getOffsetZ());
                     }
                 }
-                if (this.client.debugChunkOcclusion && lv3.getCurrentRenderData().hasData()) {
+                if (bl2 && lv3.getCurrentRenderData().hasData()) {
                     lv6 = vertexConsumers.getBuffer(RenderLayer.getLines());
                     i = 0;
                     for (Direction lv8 : DIRECTIONS) {
                         for (Direction lv9 : DIRECTIONS) {
-                            boolean bl = lv3.getCurrentRenderData().isVisibleThrough(lv8, lv9);
-                            if (bl) continue;
+                            boolean bl3 = lv3.getCurrentRenderData().isVisibleThrough(lv8, lv9);
+                            if (bl3) continue;
                             ++i;
                             lv6.vertex(matrix4f, (float)(8 + 8 * lv8.getOffsetX()), (float)(8 + 8 * lv8.getOffsetY()), (float)(8 + 8 * lv8.getOffsetZ())).color(255, 0, 0, 255).normal(lv8.getOffsetX(), lv8.getOffsetY(), lv8.getOffsetZ());
                             lv6.vertex(matrix4f, (float)(8 + 8 * lv9.getOffsetX()), (float)(8 + 8 * lv9.getOffsetY()), (float)(8 + 8 * lv9.getOffsetZ())).color(255, 0, 0, 255).normal(lv9.getOffsetX(), lv9.getOffsetY(), lv9.getOffsetZ());

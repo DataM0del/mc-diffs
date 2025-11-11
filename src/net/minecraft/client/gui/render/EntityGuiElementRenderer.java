@@ -14,7 +14,9 @@ import net.minecraft.client.gui.render.SpecialGuiElementRenderer;
 import net.minecraft.client.gui.render.state.special.EntityGuiElementRenderState;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.client.render.command.RenderDispatcher;
+import net.minecraft.client.render.entity.EntityRenderManager;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -22,9 +24,9 @@ import org.joml.Vector3f;
 @Environment(value=EnvType.CLIENT)
 public class EntityGuiElementRenderer
 extends SpecialGuiElementRenderer<EntityGuiElementRenderState> {
-    private final EntityRenderDispatcher entityRenderDispatcher;
+    private final EntityRenderManager entityRenderDispatcher;
 
-    public EntityGuiElementRenderer(VertexConsumerProvider.Immediate vertexConsumers, EntityRenderDispatcher entityRenderDispatcher) {
+    public EntityGuiElementRenderer(VertexConsumerProvider.Immediate vertexConsumers, EntityRenderManager entityRenderDispatcher) {
         super(vertexConsumers);
         this.entityRenderDispatcher = entityRenderDispatcher;
     }
@@ -41,12 +43,13 @@ extends SpecialGuiElementRenderer<EntityGuiElementRenderState> {
         arg2.translate(vector3f.x, vector3f.y, vector3f.z);
         arg2.multiply(arg.rotation());
         Quaternionf quaternionf = arg.overrideCameraAngle();
+        RenderDispatcher lv = MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher();
+        CameraRenderState lv2 = new CameraRenderState();
         if (quaternionf != null) {
-            this.entityRenderDispatcher.setRotation(quaternionf.conjugate(new Quaternionf()).rotateY((float)Math.PI));
+            lv2.orientation = quaternionf.conjugate(new Quaternionf()).rotateY((float)Math.PI);
         }
-        this.entityRenderDispatcher.setRenderShadows(false);
-        this.entityRenderDispatcher.render(arg.renderState(), 0.0, 0.0, 0.0, arg2, this.vertexConsumers, 0xF000F0);
-        this.entityRenderDispatcher.setRenderShadows(true);
+        this.entityRenderDispatcher.render(arg.renderState(), lv2, 0.0, 0.0, 0.0, arg2, lv.getQueue());
+        lv.render();
     }
 
     @Override

@@ -22,6 +22,8 @@ import net.minecraft.client.gui.screen.recipebook.CurrentIndexProvider;
 import net.minecraft.client.gui.screen.recipebook.RecipeBookResults;
 import net.minecraft.client.gui.screen.recipebook.RecipeResultCollection;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.MouseInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.NetworkRecipeId;
 import net.minecraft.recipe.RecipeDisplayEntry;
@@ -152,8 +154,8 @@ extends ClickableWidget {
     }
 
     @Override
-    protected boolean isValidClickButton(int button) {
-        return button == 0 || button == 1;
+    protected boolean isValidClickButton(MouseInput input) {
+        return input.button() == 0 || input.button() == InputUtil.GLFW_MOUSE_BUTTON_RIGHT;
     }
 
     @Environment(value=EnvType.CLIENT)

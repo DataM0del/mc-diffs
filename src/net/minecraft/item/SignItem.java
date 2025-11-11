@@ -30,7 +30,7 @@ extends VerticallyAttachableBlockItem {
     protected boolean postPlacement(BlockPos pos, World world, @Nullable PlayerEntity player, ItemStack stack, BlockState state) {
         Object object;
         boolean bl = super.postPlacement(pos, world, player, stack, state);
-        if (!world.isClient && !bl && player != null && (object = world.getBlockEntity(pos)) instanceof SignBlockEntity) {
+        if (!world.isClient() && !bl && player != null && (object = world.getBlockEntity(pos)) instanceof SignBlockEntity) {
             SignBlockEntity lv = (SignBlockEntity)object;
             object = world.getBlockState(pos).getBlock();
             if (object instanceof AbstractSignBlock) {

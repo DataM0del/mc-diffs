@@ -11,11 +11,14 @@ import com.google.common.collect.Lists;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.sound.Sound;
 import net.minecraft.client.sound.SoundContainer;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.client.sound.SoundSystem;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.Nullable;
@@ -28,7 +31,15 @@ implements SoundContainer<Sound> {
     private final Text subtitle;
 
     public WeightedSoundSet(Identifier id, @Nullable String subtitle) {
-        this.subtitle = subtitle == null ? null : Text.translatable(subtitle);
+        if (SharedConstants.SUBTITLES) {
+            MutableText lv = Text.literal(id.getPath());
+            if ("FOR THE DEBUG!".equals(subtitle)) {
+                lv = lv.append(Text.literal(" missing").formatted(Formatting.RED));
+            }
+            this.subtitle = lv;
+        } else {
+            this.subtitle = subtitle == null ? null : Text.translatable(subtitle);
+        }
     }
 
     @Override

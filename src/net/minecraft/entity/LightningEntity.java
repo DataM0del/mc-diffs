@@ -10,8 +10,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.AbstractFireBlock;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.block.LightningRodBlock;
 import net.minecraft.block.Oxidizable;
 import net.minecraft.entity.Entity;
@@ -26,7 +26,6 @@ import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameRules;
@@ -75,9 +74,11 @@ extends Entity {
 
     private void powerLightningRod() {
         BlockPos lv = this.getAffectedBlockPos();
-        BlockState lv2 = this.getWorld().getBlockState(lv);
-        if (lv2.isOf(Blocks.LIGHTNING_ROD)) {
-            ((LightningRodBlock)lv2.getBlock()).setPowered(lv2, this.getWorld(), lv);
+        BlockState lv2 = this.getEntityWorld().getBlockState(lv);
+        Block block = lv2.getBlock();
+        if (block instanceof LightningRodBlock) {
+            LightningRodBlock lv3 = (LightningRodBlock)block;
+            lv3.setPowered(lv2, this.getEntityWorld(), lv);
         }
     }
 
@@ -86,25 +87,25 @@ extends Entity {
         List<Entity> list;
         super.tick();
         if (this.ambientTick == 2) {
-            if (this.getWorld().isClient()) {
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.WEATHER, 10000.0f, 0.8f + this.random.nextFloat() * 0.2f, false);
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT, SoundCategory.WEATHER, 2.0f, 0.5f + this.random.nextFloat() * 0.2f, false);
+            if (this.getEntityWorld().isClient()) {
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, SoundCategory.WEATHER, 10000.0f, 0.8f + this.random.nextFloat() * 0.2f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT, SoundCategory.WEATHER, 2.0f, 0.5f + this.random.nextFloat() * 0.2f, false);
             } else {
-                Difficulty lv = this.getWorld().getDifficulty();
+                Difficulty lv = this.getEntityWorld().getDifficulty();
                 if (lv == Difficulty.NORMAL || lv == Difficulty.HARD) {
                     this.spawnFire(4);
                 }
                 this.powerLightningRod();
-                LightningEntity.cleanOxidation(this.getWorld(), this.getAffectedBlockPos());
+                LightningEntity.cleanOxidation(this.getEntityWorld(), this.getAffectedBlockPos());
                 this.emitGameEvent(GameEvent.LIGHTNING_STRIKE);
             }
         }
         --this.ambientTick;
         if (this.ambientTick < 0) {
             if (this.remainingActions == 0) {
-                if (this.getWorld() instanceof ServerWorld) {
-                    list = this.getWorld().getOtherEntities(this, new Box(this.getX() - 15.0, this.getY() - 15.0, this.getZ() - 15.0, this.getX() + 15.0, this.getY() + 6.0 + 15.0, this.getZ() + 15.0), arg -> arg.isAlive() && !this.struckEntities.contains(arg));
-                    for (ServerPlayerEntity lv2 : ((ServerWorld)this.getWorld()).getPlayers(arg -> arg.distanceTo(this) < 256.0f)) {
+                if (this.getEntityWorld() instanceof ServerWorld) {
+                    list = this.getEntityWorld().getOtherEntities(this, new Box(this.getX() - 15.0, this.getY() - 15.0, this.getZ() - 15.0, this.getX() + 15.0, this.getY() + 6.0 + 15.0, this.getZ() + 15.0), arg -> arg.isAlive() && !this.struckEntities.contains(arg));
+                    for (ServerPlayerEntity lv2 : ((ServerWorld)this.getEntityWorld()).getPlayers(arg -> arg.distanceTo(this) < 256.0f)) {
                         Criteria.LIGHTNING_STRIKE.trigger(lv2, this, list);
                     }
                 }
@@ -117,12 +118,12 @@ extends Entity {
             }
         }
         if (this.ambientTick >= 0) {
-            if (!(this.getWorld() instanceof ServerWorld)) {
-                this.getWorld().setLightningTicksLeft(2);
+            if (!(this.getEntityWorld() instanceof ServerWorld)) {
+                this.getEntityWorld().setLightningTicksLeft(2);
             } else if (!this.cosmetic) {
-                list = this.getWorld().getOtherEntities(this, new Box(this.getX() - 3.0, this.getY() - 3.0, this.getZ() - 3.0, this.getX() + 3.0, this.getY() + 6.0 + 3.0, this.getZ() + 3.0), Entity::isAlive);
+                list = this.getEntityWorld().getOtherEntities(this, new Box(this.getX() - 3.0, this.getY() - 3.0, this.getZ() - 3.0, this.getX() + 3.0, this.getY() + 6.0 + 3.0, this.getZ() + 3.0), Entity::isAlive);
                 for (Entity lv3 : list) {
-                    lv3.onStruckByLightning((ServerWorld)this.getWorld(), this);
+                    lv3.onStruckByLightning((ServerWorld)this.getEntityWorld(), this);
                 }
                 this.struckEntities.addAll(list);
                 if (this.channeler != null) {
@@ -133,51 +134,42 @@ extends Entity {
     }
 
     private BlockPos getAffectedBlockPos() {
-        Vec3d lv = this.getPos();
+        Vec3d lv = this.getEntityPos();
         return BlockPos.ofFloored(lv.x, lv.y - 1.0E-6, lv.z);
     }
 
     private void spawnFire(int spreadAttempts) {
         ServerWorld lv;
         World world;
-        if (this.cosmetic || !((world = this.getWorld()) instanceof ServerWorld) || !(lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.DO_FIRE_TICK)) {
+        if (this.cosmetic || !((world = this.getEntityWorld()) instanceof ServerWorld) || !(lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.DO_FIRE_TICK)) {
             return;
         }
         BlockPos lv2 = this.getBlockPos();
-        BlockState lv3 = AbstractFireBlock.getState(this.getWorld(), lv2);
-        if (this.getWorld().getBlockState(lv2).isAir() && lv3.canPlaceAt(this.getWorld(), lv2)) {
-            this.getWorld().setBlockState(lv2, lv3);
+        BlockState lv3 = AbstractFireBlock.getState(this.getEntityWorld(), lv2);
+        if (this.getEntityWorld().getBlockState(lv2).isAir() && lv3.canPlaceAt(this.getEntityWorld(), lv2)) {
+            this.getEntityWorld().setBlockState(lv2, lv3);
             ++this.blocksSetOnFire;
         }
         for (int j = 0; j < spreadAttempts; ++j) {
             BlockPos lv4 = lv2.add(this.random.nextInt(3) - 1, this.random.nextInt(3) - 1, this.random.nextInt(3) - 1);
-            lv3 = AbstractFireBlock.getState(this.getWorld(), lv4);
-            if (!this.getWorld().getBlockState(lv4).isAir() || !lv3.canPlaceAt(this.getWorld(), lv4)) continue;
-            this.getWorld().setBlockState(lv4, lv3);
+            lv3 = AbstractFireBlock.getState(this.getEntityWorld(), lv4);
+            if (!this.getEntityWorld().getBlockState(lv4).isAir() || !lv3.canPlaceAt(this.getEntityWorld(), lv4)) continue;
+            this.getEntityWorld().setBlockState(lv4, lv3);
             ++this.blocksSetOnFire;
         }
     }
 
     private static void cleanOxidation(World world, BlockPos pos) {
-        BlockState lv3;
-        BlockPos lv2;
         BlockState lv = world.getBlockState(pos);
-        if (lv.isOf(Blocks.LIGHTNING_ROD)) {
-            lv2 = pos.offset(((Direction)lv.get(LightningRodBlock.FACING)).getOpposite());
-            lv3 = world.getBlockState(lv2);
-        } else {
-            lv2 = pos;
-            lv3 = lv;
-        }
-        if (!(lv3.getBlock() instanceof Oxidizable)) {
+        if (!(lv.getBlock() instanceof Oxidizable)) {
             return;
         }
-        world.setBlockState(lv2, Oxidizable.getUnaffectedOxidationState(world.getBlockState(lv2)));
-        BlockPos.Mutable lv4 = pos.mutableCopy();
+        world.setBlockState(pos, Oxidizable.getUnaffectedOxidationState(world.getBlockState(pos)));
+        BlockPos.Mutable lv2 = pos.mutableCopy();
         int i = world.random.nextInt(3) + 3;
         for (int j = 0; j < i; ++j) {
             int k = world.random.nextInt(8) + 1;
-            LightningEntity.cleanOxidationAround(world, lv2, lv4, k);
+            LightningEntity.cleanOxidationAround(world, pos, lv2, k);
         }
     }
 

@@ -49,7 +49,7 @@ public final class StatusEffectUtil {
 
     public static List<ServerPlayerEntity> addEffectToPlayersWithinDistance(ServerWorld world, @Nullable Entity entity, Vec3d origin, double range, StatusEffectInstance statusEffectInstance, int duration) {
         RegistryEntry<StatusEffect> lv = statusEffectInstance.getEffectType();
-        List<ServerPlayerEntity> list = world.getPlayers(player -> !(!player.interactionManager.isSurvivalLike() || entity != null && entity.isTeammate((Entity)player) || !origin.isInRange(player.getPos(), range) || player.hasStatusEffect(lv) && player.getStatusEffect(lv).getAmplifier() >= statusEffectInstance.getAmplifier() && !player.getStatusEffect(lv).isDurationBelow(duration - 1)));
+        List<ServerPlayerEntity> list = world.getPlayers(player -> !(!player.interactionManager.isSurvivalLike() || entity != null && entity.isTeammate((Entity)player) || !origin.isInRange(player.getEntityPos(), range) || player.hasStatusEffect(lv) && player.getStatusEffect(lv).getAmplifier() >= statusEffectInstance.getAmplifier() && !player.getStatusEffect(lv).isDurationBelow(duration - 1)));
         list.forEach(player -> player.addStatusEffect(new StatusEffectInstance(statusEffectInstance), entity));
         return list;
     }

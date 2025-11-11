@@ -40,7 +40,7 @@ extends AgeableMobEntityRenderer<T, S, M> {
 
     public BipedEntityRenderer(EntityRendererFactory.Context context, M model, M babyModel, float scale, HeadFeatureRenderer.HeadTransformation headTransformation) {
         super(context, model, babyModel, scale);
-        this.addFeature(new HeadFeatureRenderer(this, context.getEntityModels(), headTransformation));
+        this.addFeature(new HeadFeatureRenderer(this, context.getEntityModels(), context.getPlayerSkinCache(), headTransformation));
         this.addFeature(new ElytraFeatureRenderer(this, context.getEntityModels(), context.getEquipmentRenderer()));
         this.addFeature(new HeldItemFeatureRenderer(this));
     }

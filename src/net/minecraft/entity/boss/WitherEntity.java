@@ -157,9 +157,9 @@ implements RangedAttackMob {
         int i;
         Entity lv2;
         Vec3d lv = this.getVelocity().multiply(1.0, 0.6, 1.0);
-        if (!this.getWorld().isClient && this.getTrackedEntityId(0) > 0 && (lv2 = this.getWorld().getEntityById(this.getTrackedEntityId(0))) != null) {
+        if (!this.getEntityWorld().isClient() && this.getTrackedEntityId(0) > 0 && (lv2 = this.getEntityWorld().getEntityById(this.getTrackedEntityId(0))) != null) {
             double d = lv.y;
-            if (this.getY() < lv2.getY() || !this.shouldRenderOverlay() && this.getY() < lv2.getY() + 5.0) {
+            if (this.getY() < lv2.getY() || !this.isArmored() && this.getY() < lv2.getY() + 5.0) {
                 d = Math.max(0.0, d);
                 d += 0.3 - d * (double)0.6f;
             }
@@ -183,7 +183,7 @@ implements RangedAttackMob {
             int j = this.getTrackedEntityId(i + 1);
             Entity lv5 = null;
             if (j > 0) {
-                lv5 = this.getWorld().getEntityById(j);
+                lv5 = this.getEntityWorld().getEntityById(j);
             }
             if (lv5 != null) {
                 double e = this.getHeadX(i + 1);
@@ -201,20 +201,20 @@ implements RangedAttackMob {
             }
             this.sideHeadYaws[i] = this.getNextAngle(this.sideHeadYaws[i], this.bodyYaw, 10.0f);
         }
-        boolean bl = this.shouldRenderOverlay();
+        boolean bl = this.isArmored();
         for (int j = 0; j < 3; ++j) {
             double p = this.getHeadX(j);
             double q = this.getHeadY(j);
             double r = this.getHeadZ(j);
             float s = 0.3f * this.getScale();
-            this.getWorld().addParticleClient(ParticleTypes.SMOKE, p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
-            if (!bl || this.getWorld().random.nextInt(4) != 0) continue;
-            this.getWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.5f), p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(ParticleTypes.SMOKE, p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
+            if (!bl || this.getEntityWorld().random.nextInt(4) != 0) continue;
+            this.getEntityWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.5f), p + this.random.nextGaussian() * (double)s, q + this.random.nextGaussian() * (double)s, r + this.random.nextGaussian() * (double)s, 0.0, 0.0, 0.0);
         }
         if (this.getInvulnerableTimer() > 0) {
             float t = 3.3f * this.getScale();
             for (int u = 0; u < 3; ++u) {
-                this.getWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.9f), this.getX() + this.random.nextGaussian(), this.getY() + (double)(this.random.nextFloat() * t), this.getZ() + this.random.nextGaussian(), 0.0, 0.0, 0.0);
+                this.getEntityWorld().addParticleClient(TintedParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.7f, 0.7f, 0.9f), this.getX() + this.random.nextGaussian(), this.getY() + (double)(this.random.nextFloat() * t), this.getZ() + this.random.nextGaussian(), 0.0, 0.0, 0.0);
             }
         }
     }
@@ -364,7 +364,7 @@ implements RangedAttackMob {
 
     private void shootSkullAt(int headIndex, double targetX, double targetY, double targetZ, boolean charged) {
         if (!this.isSilent()) {
-            this.getWorld().syncWorldEvent(null, WorldEvents.WITHER_SHOOTS, this.getBlockPos(), 0);
+            this.getEntityWorld().syncWorldEvent(null, WorldEvents.WITHER_SHOOTS, this.getBlockPos(), 0);
         }
         double g = this.getHeadX(headIndex);
         double h = this.getHeadY(headIndex);
@@ -373,13 +373,13 @@ implements RangedAttackMob {
         double l = targetY - h;
         double m = targetZ - j;
         Vec3d lv = new Vec3d(k, l, m);
-        WitherSkullEntity lv2 = new WitherSkullEntity(this.getWorld(), this, lv.normalize());
+        WitherSkullEntity lv2 = new WitherSkullEntity(this.getEntityWorld(), this, lv.normalize());
         lv2.setOwner(this);
         if (charged) {
             lv2.setCharged(true);
         }
         lv2.setPosition(g, h, j);
-        this.getWorld().spawnEntity(lv2);
+        this.getEntityWorld().spawnEntity(lv2);
     }
 
     @Override
@@ -399,7 +399,7 @@ implements RangedAttackMob {
         if (this.getInvulnerableTimer() > 0 && !source.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
-        if (this.shouldRenderOverlay() && ((lv = source.getSource()) instanceof PersistentProjectileEntity || lv instanceof WindChargeEntity)) {
+        if (this.isArmored() && ((lv = source.getSource()) instanceof PersistentProjectileEntity || lv instanceof WindChargeEntity)) {
             return false;
         }
         lv = source.getAttacker();
@@ -428,7 +428,7 @@ implements RangedAttackMob {
 
     @Override
     public void checkDespawn() {
-        if (this.getWorld().getDifficulty() == Difficulty.PEACEFUL && this.isDisallowedInPeaceful()) {
+        if (this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL && !this.getType().isAllowedInPeaceful()) {
             this.discard();
             return;
         }
@@ -468,7 +468,7 @@ implements RangedAttackMob {
         this.dataTracker.set(TRACKED_ENTITY_IDS.get(headIndex), id);
     }
 
-    public boolean shouldRenderOverlay() {
+    public boolean isArmored() {
         return this.getHealth() <= this.getMaxHealth() / 2.0f;
     }
 

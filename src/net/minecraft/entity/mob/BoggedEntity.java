@@ -80,12 +80,12 @@ implements Shearable {
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
         if (lv.isOf(Items.SHEARS) && this.isShearable()) {
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
                 this.sheared(lv2, SoundCategory.PLAYERS, lv);
                 this.emitGameEvent(GameEvent.SHEAR, player);
-                lv.damage(1, (LivingEntity)player, BoggedEntity.getSlotForHand(hand));
+                lv.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
             }
             return ActionResult.SUCCESS;
         }

@@ -79,11 +79,11 @@ extends ArmorStandArmorEntityModel {
     }
 
     @Override
-    public void setArmAngle(Arm arm, MatrixStack matrices) {
-        ModelPart lv = this.getArm(arm);
+    public void setArmAngle(ArmorStandEntityRenderState arg, Arm arg2, MatrixStack arg3) {
+        ModelPart lv = this.getArm(arg2);
         boolean bl = lv.visible;
         lv.visible = true;
-        super.setArmAngle(arm, matrices);
+        super.setArmAngle(arg, arg2, arg3);
         lv.visible = bl;
     }
 }

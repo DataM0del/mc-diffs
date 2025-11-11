@@ -8,7 +8,6 @@
 package net.minecraft.client.network;
 
 import com.google.common.collect.Lists;
-import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.channel.Channel;
@@ -40,6 +39,8 @@ import net.minecraft.network.packet.c2s.query.QueryRequestC2SPacket;
 import net.minecraft.network.packet.s2c.query.PingResultS2CPacket;
 import net.minecraft.network.packet.s2c.query.QueryResponseS2CPacket;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.ServerMetadata;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -92,8 +93,9 @@ public class MultiplayerServerListPinger {
                     arg.players = players;
                     if (!players.sample().isEmpty()) {
                         ArrayList<Text> list = new ArrayList<Text>(players.sample().size());
-                        for (GameProfile gameProfile : players.sample()) {
-                            list.add(Text.literal(gameProfile.getName()));
+                        for (PlayerConfigEntry lv3 : players.sample()) {
+                            MutableText lv22 = lv3.equals(MinecraftServer.ANONYMOUS_PLAYER_PROFILE) ? Text.translatable("multiplayer.status.anonymous_player") : Text.literal(lv3.name());
+                            list.add(lv22);
                         }
                         if (players.sample().size() < players.online()) {
                             list.add(Text.translatable("multiplayer.status.and_more", players.online() - players.sample().size()));

@@ -30,7 +30,7 @@ public interface RecipeUnlocker {
     }
 
     default public boolean shouldCraftRecipe(ServerPlayerEntity player, RecipeEntry<?> recipe) {
-        if (recipe.value().isIgnoredInRecipeBook() || !player.getWorld().getGameRules().getBoolean(GameRules.DO_LIMITED_CRAFTING) || player.getRecipeBook().isUnlocked(recipe.id())) {
+        if (recipe.value().isIgnoredInRecipeBook() || !player.getEntityWorld().getGameRules().getBoolean(GameRules.DO_LIMITED_CRAFTING) || player.getRecipeBook().isUnlocked(recipe.id())) {
             this.setLastRecipe(recipe);
             return true;
         }

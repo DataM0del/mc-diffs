@@ -50,7 +50,7 @@ extends AmbientEntity {
 
     public BatEntity(EntityType<? extends BatEntity> arg, World arg2) {
         super((EntityType<? extends AmbientEntity>)arg, arg2);
-        if (!arg2.isClient) {
+        if (!arg2.isClient()) {
             this.setRoosting(true);
         }
     }
@@ -164,7 +164,7 @@ extends AmbientEntity {
             if (!(this.hangingPosition == null || world.isAir(this.hangingPosition) && this.hangingPosition.getY() > world.getBottomY())) {
                 this.hangingPosition = null;
             }
-            if (this.hangingPosition == null || this.random.nextInt(30) == 0 || this.hangingPosition.isWithinDistance(this.getPos(), 2.0)) {
+            if (this.hangingPosition == null || this.random.nextInt(30) == 0 || this.hangingPosition.isWithinDistance(this.getEntityPos(), 2.0)) {
                 this.hangingPosition = BlockPos.ofFloored(this.getX() + (double)this.random.nextInt(7) - (double)this.random.nextInt(7), this.getY() + (double)this.random.nextInt(6) - 2.0, this.getZ() + (double)this.random.nextInt(7) - (double)this.random.nextInt(7));
             }
             double d = (double)this.hangingPosition.getX() + 0.5 - this.getX();

@@ -159,28 +159,31 @@ extends DataFix {
         }))).map(dynamic::createMap), dynamic);
     }
 
-    private static Dynamic<?> fixDisplay(StackData data, Dynamic<?> dynamic, int hideFlags) {
+    private static Dynamic<?> fixDisplay(StackData data, Dynamic<?> dynamic2, int hideFlags) {
         Optional<String> optional2;
         boolean bl;
-        data.setComponent("minecraft:custom_name", dynamic.get("Name"));
-        data.setComponent("minecraft:lore", dynamic.get("Lore"));
-        Optional<Integer> optional = dynamic.get("color").asNumber().result().map(Number::intValue);
+        dynamic2.get("Name").result().filter(TextFixes::method_74084).ifPresent(dynamic -> data.setComponent("minecraft:custom_name", (Dynamic<?>)dynamic));
+        OptionalDynamic<?> optionalDynamic = dynamic2.get("Lore");
+        if (optionalDynamic.result().isPresent()) {
+            data.setComponent("minecraft:lore", dynamic2.createList(dynamic2.get("Lore").asStream().filter(TextFixes::method_74084)));
+        }
+        Optional<Integer> optional = dynamic2.get("color").asNumber().result().map(Number::intValue);
         boolean bl2 = bl = (hideFlags & 0x40) != 0;
         if (optional.isPresent() || bl) {
-            Dynamic dynamic2 = dynamic.emptyMap().set("rgb", dynamic.createInt(optional.orElse(10511680)));
+            Dynamic dynamic22 = dynamic2.emptyMap().set("rgb", dynamic2.createInt(optional.orElse(10511680)));
             if (bl) {
-                dynamic2 = dynamic2.set("show_in_tooltip", dynamic.createBoolean(false));
+                dynamic22 = dynamic22.set("show_in_tooltip", dynamic2.createBoolean(false));
             }
-            data.setComponent("minecraft:dyed_color", dynamic2);
+            data.setComponent("minecraft:dyed_color", dynamic22);
         }
-        if ((optional2 = dynamic.get("LocName").asString().result()).isPresent()) {
-            data.setComponent("minecraft:item_name", TextFixes.translate(dynamic.getOps(), optional2.get()));
+        if ((optional2 = dynamic2.get("LocName").asString().result()).isPresent()) {
+            data.setComponent("minecraft:item_name", TextFixes.translate(dynamic2.getOps(), optional2.get()));
         }
         if (data.itemEquals("minecraft:filled_map")) {
-            data.setComponent("minecraft:map_color", dynamic.get("MapColor"));
-            dynamic = dynamic.remove("MapColor");
+            data.setComponent("minecraft:map_color", dynamic2.get("MapColor"));
+            dynamic2 = dynamic2.remove("MapColor");
         }
-        return dynamic.remove("Name").remove("Lore").remove("color").remove("LocName");
+        return dynamic2.remove("Name").remove("Lore").remove("color").remove("LocName");
     }
 
     private static <T> Dynamic<T> fixBlockEntityData(StackData data, Dynamic<T> dynamic, String blockEntityId) {
@@ -234,12 +237,12 @@ extends DataFix {
 
     private static void fixEnchantments(StackData data, Dynamic<?> dynamic, String nbtKey, String componentId, boolean hideInTooltip) {
         OptionalDynamic<?> optionalDynamic = data.getAndRemove(nbtKey);
-        List list = optionalDynamic.asList(Function.identity()).stream().flatMap(enchantmentsDynamic -> ItemStackComponentizationFix.getEnchantmentAndLevelPair(enchantmentsDynamic).stream()).toList();
+        List<Pair> list = optionalDynamic.asList(Function.identity()).stream().flatMap(enchantmentsDynamic -> ItemStackComponentizationFix.getEnchantmentAndLevelPair(enchantmentsDynamic).stream()).filter(pair -> (Integer)pair.getSecond() > 0).toList();
         if (!list.isEmpty() || hideInTooltip) {
             Dynamic dynamic2 = dynamic.emptyMap();
             Dynamic dynamic3 = dynamic.emptyMap();
-            for (Pair pair : list) {
-                dynamic3 = dynamic3.set((String)pair.getFirst(), dynamic.createInt((Integer)pair.getSecond()));
+            for (Pair pair2 : list) {
+                dynamic3 = dynamic3.set((String)pair2.getFirst(), dynamic.createInt((Integer)pair2.getSecond()));
             }
             dynamic2 = dynamic2.set("levels", dynamic3);
             if (hideInTooltip) {

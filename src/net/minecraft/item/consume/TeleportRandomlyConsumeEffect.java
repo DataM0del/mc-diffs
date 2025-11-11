@@ -50,7 +50,7 @@ public record TeleportRandomlyConsumeEffect(float diameter) implements ConsumeEf
             if (user.hasVehicle()) {
                 user.stopRiding();
             }
-            Vec3d lv = user.getPos();
+            Vec3d lv = user.getEntityPos();
             if (!user.teleport(d, e, f, true)) continue;
             world.emitGameEvent(GameEvent.TELEPORT, lv, GameEvent.Emitter.of(user));
             if (user instanceof FoxEntity) {

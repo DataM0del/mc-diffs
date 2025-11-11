@@ -277,7 +277,7 @@ extends PathNodeMaker {
     @Nullable
     private PathNode getNonWaterNodeBelow(int x, int y, int z, @Nullable PathNode node) {
         --y;
-        while (y > this.entity.getWorld().getBottomY()) {
+        while (y > this.entity.getEntityWorld().getBottomY()) {
             PathNodeType lv = this.getNodeType(x, y, z);
             if (lv != PathNodeType.WATER) {
                 return node;
@@ -289,7 +289,7 @@ extends PathNodeMaker {
     }
 
     private PathNode getOpenNode(int x, int y, int z) {
-        for (int l = y - 1; l >= this.entity.getWorld().getBottomY(); --l) {
+        for (int l = y - 1; l >= this.entity.getEntityWorld().getBottomY(); --l) {
             if (y - l > this.entity.getSafeFallDistance()) {
                 return this.getBlockedNode(x, l, z);
             }
@@ -368,7 +368,7 @@ extends PathNodeMaker {
     }
 
     public static PathNodeType getLandNodeType(MobEntity entity, BlockPos pos) {
-        return LandPathNodeMaker.getLandNodeType(new PathContext(entity.getWorld(), entity), pos.mutableCopy());
+        return LandPathNodeMaker.getLandNodeType(new PathContext(entity.getEntityWorld(), entity), pos.mutableCopy());
     }
 
     public static PathNodeType getLandNodeType(PathContext context, BlockPos.Mutable pos) {

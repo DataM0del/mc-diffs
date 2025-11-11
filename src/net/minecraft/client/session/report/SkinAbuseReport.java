@@ -21,7 +21,8 @@ import net.minecraft.client.gui.screen.report.SkinReportScreen;
 import net.minecraft.client.session.report.AbuseReport;
 import net.minecraft.client.session.report.AbuseReportContext;
 import net.minecraft.client.session.report.AbuseReportType;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.util.AssetInfo;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 
@@ -88,15 +89,23 @@ extends AbuseReport {
 
         @Override
         public Either<AbuseReport.ReportWithId, AbuseReport.ValidationError> build(AbuseReportContext context) {
+            String string;
             AbuseReport.ValidationError lv = this.validate();
             if (lv != null) {
                 return Either.right(lv);
             }
-            String string = Objects.requireNonNull(((SkinAbuseReport)this.report).reason).getId();
+            String string2 = Objects.requireNonNull(((SkinAbuseReport)this.report).reason).getId();
             ReportedEntity reportedEntity = new ReportedEntity(((SkinAbuseReport)this.report).reportedPlayerUuid);
             SkinTextures lv2 = ((SkinAbuseReport)this.report).skinSupplier.get();
-            String string2 = lv2.textureUrl();
-            com.mojang.authlib.minecraft.report.AbuseReport abuseReport = com.mojang.authlib.minecraft.report.AbuseReport.skin(((SkinAbuseReport)this.report).opinionComments, string, string2, reportedEntity, ((SkinAbuseReport)this.report).currentTime);
+            AssetInfo.TextureAsset textureAsset = lv2.body();
+            if (textureAsset instanceof AssetInfo.SkinAssetInfo) {
+                AssetInfo.SkinAssetInfo lv3 = (AssetInfo.SkinAssetInfo)textureAsset;
+                string = lv3.url();
+            } else {
+                string = null;
+            }
+            String string22 = string;
+            com.mojang.authlib.minecraft.report.AbuseReport abuseReport = com.mojang.authlib.minecraft.report.AbuseReport.skin(((SkinAbuseReport)this.report).opinionComments, string2, string22, reportedEntity, ((SkinAbuseReport)this.report).currentTime);
             return Either.left(new AbuseReport.ReportWithId(((SkinAbuseReport)this.report).reportId, AbuseReportType.SKIN, abuseReport));
         }
     }

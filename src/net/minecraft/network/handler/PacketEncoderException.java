@@ -9,8 +9,8 @@ import net.minecraft.network.handler.PacketException;
 
 public class PacketEncoderException
 extends EncoderException
-implements PacketException,
-PacketCodecDispatcher.UndecoratedException {
+implements PacketCodecDispatcher.UndecoratedException,
+PacketException {
     public PacketEncoderException(String message) {
         super(message);
     }

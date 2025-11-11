@@ -9,28 +9,11 @@ import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.WorldProperties;
 
-public class PlayerSpawnPositionS2CPacket
-implements Packet<ClientPlayPacketListener> {
-    public static final PacketCodec<PacketByteBuf, PlayerSpawnPositionS2CPacket> CODEC = Packet.createCodec(PlayerSpawnPositionS2CPacket::write, PlayerSpawnPositionS2CPacket::new);
-    private final BlockPos pos;
-    private final float angle;
-
-    public PlayerSpawnPositionS2CPacket(BlockPos pos, float angle) {
-        this.pos = pos;
-        this.angle = angle;
-    }
-
-    private PlayerSpawnPositionS2CPacket(PacketByteBuf buf) {
-        this.pos = buf.readBlockPos();
-        this.angle = buf.readFloat();
-    }
-
-    private void write(PacketByteBuf buf) {
-        buf.writeBlockPos(this.pos);
-        buf.writeFloat(this.angle);
-    }
+public record PlayerSpawnPositionS2CPacket(WorldProperties.SpawnPoint respawnData) implements Packet<ClientPlayPacketListener>
+{
+    public static final PacketCodec<PacketByteBuf, PlayerSpawnPositionS2CPacket> CODEC = PacketCodec.tuple(WorldProperties.SpawnPoint.PACKET_CODEC, PlayerSpawnPositionS2CPacket::respawnData, PlayerSpawnPositionS2CPacket::new);
 
     @Override
     public PacketType<PlayerSpawnPositionS2CPacket> getPacketType() {
@@ -40,14 +23,6 @@ implements Packet<ClientPlayPacketListener> {
     @Override
     public void apply(ClientPlayPacketListener arg) {
         arg.onPlayerSpawnPosition(this);
-    }
-
-    public BlockPos getPos() {
-        return this.pos;
-    }
-
-    public float getAngle() {
-        return this.angle;
     }
 }
 

@@ -11,10 +11,10 @@ import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.LootableContainerBlockEntity;
 import net.minecraft.block.piston.PistonBehavior;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.mob.ShulkerEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.SidedInventory;
@@ -48,6 +48,7 @@ implements SidedInventory {
     public static final float field_31359 = 0.5f;
     public static final float field_31360 = 270.0f;
     private static final int[] AVAILABLE_SLOTS = IntStream.range(0, 27).toArray();
+    private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.shulkerBox");
     private DefaultedList<ItemStack> inventory = DefaultedList.ofSize(27, ItemStack.EMPTY);
     private int viewerCount;
     private AnimationStage animationStage = AnimationStage.CLOSED;
@@ -170,27 +171,27 @@ implements SidedInventory {
     }
 
     @Override
-    public void onOpen(PlayerEntity player) {
-        if (!this.removed && !player.isSpectator()) {
+    public void onOpen(ContainerUser user) {
+        if (!this.removed && !user.asLivingEntity().isSpectator()) {
             if (this.viewerCount < 0) {
                 this.viewerCount = 0;
             }
             ++this.viewerCount;
             this.world.addSyncedBlockEvent(this.pos, this.getCachedState().getBlock(), 1, this.viewerCount);
             if (this.viewerCount == 1) {
-                this.world.emitGameEvent((Entity)player, GameEvent.CONTAINER_OPEN, this.pos);
+                this.world.emitGameEvent((Entity)user.asLivingEntity(), GameEvent.CONTAINER_OPEN, this.pos);
                 this.world.playSound(null, this.pos, SoundEvents.BLOCK_SHULKER_BOX_OPEN, SoundCategory.BLOCKS, 0.5f, this.world.random.nextFloat() * 0.1f + 0.9f);
             }
         }
     }
 
     @Override
-    public void onClose(PlayerEntity player) {
-        if (!this.removed && !player.isSpectator()) {
+    public void onClose(ContainerUser user) {
+        if (!this.removed && !user.asLivingEntity().isSpectator()) {
             --this.viewerCount;
             this.world.addSyncedBlockEvent(this.pos, this.getCachedState().getBlock(), 1, this.viewerCount);
             if (this.viewerCount <= 0) {
-                this.world.emitGameEvent((Entity)player, GameEvent.CONTAINER_CLOSE, this.pos);
+                this.world.emitGameEvent((Entity)user.asLivingEntity(), GameEvent.CONTAINER_CLOSE, this.pos);
                 this.world.playSound(null, this.pos, SoundEvents.BLOCK_SHULKER_BOX_CLOSE, SoundCategory.BLOCKS, 0.5f, this.world.random.nextFloat() * 0.1f + 0.9f);
             }
         }
@@ -198,7 +199,7 @@ implements SidedInventory {
 
     @Override
     protected Text getContainerName() {
-        return Text.translatable("container.shulkerBox");
+        return CONTAINER_NAME_TEXT;
     }
 
     @Override

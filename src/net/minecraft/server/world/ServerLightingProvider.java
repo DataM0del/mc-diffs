@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.world.ChunkTaskScheduler;
 import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.util.Util;
@@ -138,6 +139,9 @@ implements AutoCloseable {
         this.enqueue(lv.x, lv.z, Stage.PRE_UPDATE, Util.debugRunnable(() -> {
             if (!excludeBlocks) {
                 super.propagateLight(lv);
+            }
+            if (SharedConstants.VERBOSE_SERVER_EVENTS) {
+                LOGGER.debug("LIT {}", (Object)lv);
             }
         }, () -> "lightChunk " + String.valueOf(lv) + " " + excludeBlocks));
         return CompletableFuture.supplyAsync(() -> {

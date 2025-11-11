@@ -7,38 +7,23 @@
  */
 package net.minecraft.client.font;
 
-import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.BakedGlyph;
-import net.minecraft.client.font.EmptyBakedGlyph;
-import net.minecraft.client.font.RenderableGlyph;
+import net.minecraft.client.font.GlyphMetrics;
+import net.minecraft.client.font.UploadableGlyph;
 
 @Environment(value=EnvType.CLIENT)
 public interface Glyph {
-    public float getAdvance();
+    public GlyphMetrics getMetrics();
 
-    default public float getAdvance(boolean bold) {
-        return this.getAdvance() + (bold ? this.getBoldOffset() : 0.0f);
-    }
-
-    default public float getBoldOffset() {
-        return 1.0f;
-    }
-
-    default public float getShadowOffset() {
-        return 1.0f;
-    }
-
-    public BakedGlyph bake(Function<RenderableGlyph, BakedGlyph> var1);
+    public BakedGlyph bake(AbstractGlyphBaker var1);
 
     @Environment(value=EnvType.CLIENT)
-    public static interface EmptyGlyph
-    extends Glyph {
-        @Override
-        default public BakedGlyph bake(Function<RenderableGlyph, BakedGlyph> function) {
-            return EmptyBakedGlyph.INSTANCE;
-        }
+    public static interface AbstractGlyphBaker {
+        public BakedGlyph bake(GlyphMetrics var1, UploadableGlyph var2);
+
+        public BakedGlyph getBlankGlyph();
     }
 }
 

@@ -48,26 +48,26 @@ public interface VertexConsumerProvider {
         }
 
         @Override
-        public VertexConsumer getBuffer(RenderLayer arg) {
-            BufferBuilder lv = this.pending.get(arg);
-            if (lv != null && !arg.areVerticesNotShared()) {
-                this.draw(arg, lv);
+        public VertexConsumer getBuffer(RenderLayer layer) {
+            BufferBuilder lv = this.pending.get(layer);
+            if (lv != null && !layer.areVerticesNotShared()) {
+                this.draw(layer, lv);
                 lv = null;
             }
             if (lv != null) {
                 return lv;
             }
-            BufferAllocator lv2 = (BufferAllocator)this.layerBuffers.get(arg);
+            BufferAllocator lv2 = (BufferAllocator)this.layerBuffers.get(layer);
             if (lv2 != null) {
-                lv = new BufferBuilder(lv2, arg.getDrawMode(), arg.getVertexFormat());
+                lv = new BufferBuilder(lv2, layer.getDrawMode(), layer.getVertexFormat());
             } else {
                 if (this.currentLayer != null) {
                     this.draw(this.currentLayer);
                 }
-                lv = new BufferBuilder(this.allocator, arg.getDrawMode(), arg.getVertexFormat());
-                this.currentLayer = arg;
+                lv = new BufferBuilder(this.allocator, layer.getDrawMode(), layer.getVertexFormat());
+                this.currentLayer = layer;
             }
-            this.pending.put(arg, lv);
+            this.pending.put(layer, lv);
             return lv;
         }
 

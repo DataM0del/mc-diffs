@@ -9,6 +9,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.Lifecycle;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -27,12 +28,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.crash.CrashReportSection;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.SaveProperties;
+import net.minecraft.world.WorldProperties;
 import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.gen.GeneratorOptions;
 import net.minecraft.world.level.LevelInfo;
@@ -55,8 +56,7 @@ SaveProperties {
     private final GeneratorOptions generatorOptions;
     private final SpecialProperty specialProperty;
     private final Lifecycle lifecycle;
-    private BlockPos spawnPos;
-    private float spawnAngle;
+    private WorldProperties.SpawnPoint spawnPoint;
     private long time;
     private long timeOfDay;
     @Nullable
@@ -69,7 +69,8 @@ SaveProperties {
     private int thunderTime;
     private boolean initialized;
     private boolean difficultyLocked;
-    private WorldBorder.Properties worldBorder;
+    @Deprecated
+    private Optional<WorldBorder.Properties> worldBorder;
     private EnderDragonFight.Data dragonFight;
     @Nullable
     private NbtCompound customBossEvents;
@@ -82,10 +83,9 @@ SaveProperties {
     private final Set<String> removedFeatures;
     private final Timer<MinecraftServer> scheduledEvents;
 
-    private LevelProperties(@Nullable NbtCompound playerData, boolean modded, BlockPos spawnPos, float spawnAngle, long time, long timeOfDay, int version, int clearWeatherTime, int rainTime, boolean raining, int thunderTime, boolean thundering, boolean initialized, boolean difficultyLocked, WorldBorder.Properties worldBorder, int wanderingTraderSpawnDelay, int wanderingTraderSpawnChance, @Nullable UUID wanderingTraderId, Set<String> serverBrands, Set<String> removedFeatures, Timer<MinecraftServer> scheduledEvents, @Nullable NbtCompound customBossEvents, EnderDragonFight.Data dragonFight, LevelInfo levelInfo, GeneratorOptions generatorOptions, SpecialProperty specialProperty, Lifecycle lifecycle) {
+    private LevelProperties(@Nullable NbtCompound playerData, boolean modded, WorldProperties.SpawnPoint spawnPoint, long time, long timeOfDay, int version, int clearWeatherTime, int rainTime, boolean raining, int thunderTime, boolean thundering, boolean initialized, boolean difficultyLocked, Optional<WorldBorder.Properties> worldBorder, int wanderingTraderSpawnDelay, int wanderingTraderSpawnChance, @Nullable UUID wanderingTraderId, Set<String> serverBrands, Set<String> removedFeatures, Timer<MinecraftServer> scheduledEvents, @Nullable NbtCompound customBossEvents, EnderDragonFight.Data dragonFight, LevelInfo levelInfo, GeneratorOptions generatorOptions, SpecialProperty specialProperty, Lifecycle lifecycle) {
         this.modded = modded;
-        this.spawnPos = spawnPos;
-        this.spawnAngle = spawnAngle;
+        this.spawnPoint = spawnPoint;
         this.time = time;
         this.timeOfDay = timeOfDay;
         this.version = version;
@@ -113,12 +113,12 @@ SaveProperties {
     }
 
     public LevelProperties(LevelInfo levelInfo, GeneratorOptions generatorOptions, SpecialProperty specialProperty, Lifecycle lifecycle) {
-        this(null, false, BlockPos.ORIGIN, 0.0f, 0L, 0L, 19133, 0, 0, false, 0, false, false, false, WorldBorder.DEFAULT_BORDER, 0, 0, null, Sets.newLinkedHashSet(), new HashSet<String>(), new Timer<MinecraftServer>(TimerCallbackSerializer.INSTANCE), null, EnderDragonFight.Data.DEFAULT, levelInfo.withCopiedGameRules(), generatorOptions, specialProperty, lifecycle);
+        this(null, false, WorldProperties.SpawnPoint.DEFAULT, 0L, 0L, 19133, 0, 0, false, 0, false, false, false, Optional.empty(), 0, 0, null, Sets.newLinkedHashSet(), new HashSet<String>(), new Timer<MinecraftServer>(TimerCallbackSerializer.INSTANCE), null, EnderDragonFight.Data.DEFAULT, levelInfo.withCopiedGameRules(), generatorOptions, specialProperty, lifecycle);
     }
 
-    public static <T> LevelProperties readProperties(Dynamic<T> dynamic2, LevelInfo info, SpecialProperty specialProperty, GeneratorOptions generatorOptions, Lifecycle lifecycle) {
-        long l = dynamic2.get("Time").asLong(0L);
-        return new LevelProperties(dynamic2.get(PLAYER_KEY).flatMap(NbtCompound.CODEC::parse).result().orElse(null), dynamic2.get("WasModded").asBoolean(false), new BlockPos(dynamic2.get("SpawnX").asInt(0), dynamic2.get("SpawnY").asInt(0), dynamic2.get("SpawnZ").asInt(0)), dynamic2.get("SpawnAngle").asFloat(0.0f), l, dynamic2.get("DayTime").asLong(l), SaveVersionInfo.fromDynamic(dynamic2).getLevelFormatVersion(), dynamic2.get("clearWeatherTime").asInt(0), dynamic2.get("rainTime").asInt(0), dynamic2.get("raining").asBoolean(false), dynamic2.get("thunderTime").asInt(0), dynamic2.get("thundering").asBoolean(false), dynamic2.get("initialized").asBoolean(true), dynamic2.get("DifficultyLocked").asBoolean(false), WorldBorder.Properties.fromDynamic(dynamic2, WorldBorder.DEFAULT_BORDER), dynamic2.get("WanderingTraderSpawnDelay").asInt(0), dynamic2.get("WanderingTraderSpawnChance").asInt(0), dynamic2.get("WanderingTraderId").read(Uuids.INT_STREAM_CODEC).result().orElse(null), dynamic2.get("ServerBrands").asStream().flatMap(dynamic -> dynamic.asString().result().stream()).collect(Collectors.toCollection(Sets::newLinkedHashSet)), dynamic2.get("removed_features").asStream().flatMap(dynamic -> dynamic.asString().result().stream()).collect(Collectors.toSet()), new Timer<MinecraftServer>(TimerCallbackSerializer.INSTANCE, dynamic2.get("ScheduledEvents").asStream()), (NbtCompound)dynamic2.get("CustomBossEvents").orElseEmptyMap().getValue(), dynamic2.get("DragonFight").read(EnderDragonFight.Data.CODEC).resultOrPartial(LOGGER::error).orElse(EnderDragonFight.Data.DEFAULT), info, generatorOptions, specialProperty, lifecycle);
+    public static <T> LevelProperties readProperties(Dynamic<T> dynamic, LevelInfo info, SpecialProperty specialProperty, GeneratorOptions generatorOptions, Lifecycle lifecycle) {
+        long l = dynamic.get("Time").asLong(0L);
+        return new LevelProperties(dynamic.get(PLAYER_KEY).flatMap(NbtCompound.CODEC::parse).result().orElse(null), dynamic.get("WasModded").asBoolean(false), dynamic.get("spawn").read(WorldProperties.SpawnPoint.CODEC).result().orElse(WorldProperties.SpawnPoint.DEFAULT), l, dynamic.get("DayTime").asLong(l), SaveVersionInfo.fromDynamic(dynamic).getLevelFormatVersion(), dynamic.get("clearWeatherTime").asInt(0), dynamic.get("rainTime").asInt(0), dynamic.get("raining").asBoolean(false), dynamic.get("thunderTime").asInt(0), dynamic.get("thundering").asBoolean(false), dynamic.get("initialized").asBoolean(true), dynamic.get("DifficultyLocked").asBoolean(false), WorldBorder.Properties.CODEC.parse(dynamic.get("world_border").orElseEmptyMap()).result(), dynamic.get("WanderingTraderSpawnDelay").asInt(0), dynamic.get("WanderingTraderSpawnChance").asInt(0), dynamic.get("WanderingTraderId").read(Uuids.INT_STREAM_CODEC).result().orElse(null), dynamic.get("ServerBrands").asStream().flatMap(serverBrands -> serverBrands.asString().result().stream()).collect(Collectors.toCollection(Sets::newLinkedHashSet)), dynamic.get("removed_features").asStream().flatMap(removedFeatures -> removedFeatures.asString().result().stream()).collect(Collectors.toSet()), new Timer<MinecraftServer>(TimerCallbackSerializer.INSTANCE, dynamic.get("ScheduledEvents").asStream()), (NbtCompound)dynamic.get("CustomBossEvents").orElseEmptyMap().getValue(), dynamic.get("DragonFight").read(EnderDragonFight.Data.CODEC).resultOrPartial(LOGGER::error).orElse(EnderDragonFight.Data.DEFAULT), info, generatorOptions, specialProperty, lifecycle);
     }
 
     @Override
@@ -145,12 +145,9 @@ SaveProperties {
         levelNbt.put("Version", lv);
         NbtHelper.putDataVersion(levelNbt);
         RegistryOps<NbtElement> dynamicOps = registryManager.getOps(NbtOps.INSTANCE);
-        WorldGenSettings.encode(dynamicOps, this.generatorOptions, registryManager).resultOrPartial(Util.addPrefix("WorldGenSettings: ", LOGGER::error)).ifPresent(arg2 -> levelNbt.put(WORLD_GEN_SETTINGS_KEY, (NbtElement)arg2));
+        WorldGenSettings.encode(dynamicOps, this.generatorOptions, registryManager).resultOrPartial(Util.addPrefix("WorldGenSettings: ", LOGGER::error)).ifPresent(worldGenSettings -> levelNbt.put(WORLD_GEN_SETTINGS_KEY, (NbtElement)worldGenSettings));
         levelNbt.putInt("GameType", this.levelInfo.getGameMode().getIndex());
-        levelNbt.putInt("SpawnX", this.spawnPos.getX());
-        levelNbt.putInt("SpawnY", this.spawnPos.getY());
-        levelNbt.putInt("SpawnZ", this.spawnPos.getZ());
-        levelNbt.putFloat("SpawnAngle", this.spawnAngle);
+        levelNbt.put("spawn", WorldProperties.SpawnPoint.CODEC, this.spawnPoint);
         levelNbt.putLong("Time", this.time);
         levelNbt.putLong("DayTime", this.timeOfDay);
         levelNbt.putLong("LastPlayed", Util.getEpochTimeMs());
@@ -164,7 +161,7 @@ SaveProperties {
         levelNbt.putBoolean("hardcore", this.levelInfo.isHardcore());
         levelNbt.putBoolean("allowCommands", this.levelInfo.areCommandsAllowed());
         levelNbt.putBoolean("initialized", this.initialized);
-        this.worldBorder.writeNbt(levelNbt);
+        this.worldBorder.ifPresent(worldBorder -> levelNbt.put("world_border", WorldBorder.Properties.CODEC, worldBorder));
         levelNbt.putByte("Difficulty", (byte)this.levelInfo.getDifficulty().getId());
         levelNbt.putBoolean("DifficultyLocked", this.difficultyLocked);
         levelNbt.put("GameRules", this.levelInfo.getGameRules().toNbt());
@@ -189,13 +186,8 @@ SaveProperties {
     }
 
     @Override
-    public BlockPos getSpawnPos() {
-        return this.spawnPos;
-    }
-
-    @Override
-    public float getSpawnAngle() {
-        return this.spawnAngle;
+    public WorldProperties.SpawnPoint getSpawnPoint() {
+        return this.spawnPoint;
     }
 
     @Override
@@ -225,9 +217,8 @@ SaveProperties {
     }
 
     @Override
-    public void setSpawnPos(BlockPos pos, float angle) {
-        this.spawnPos = pos.toImmutable();
-        this.spawnAngle = angle;
+    public void setSpawnPoint(WorldProperties.SpawnPoint spawnPoint) {
+        this.spawnPoint = spawnPoint;
     }
 
     @Override
@@ -326,12 +317,12 @@ SaveProperties {
     }
 
     @Override
-    public WorldBorder.Properties getWorldBorder() {
+    public Optional<WorldBorder.Properties> getWorldBorder() {
         return this.worldBorder;
     }
 
     @Override
-    public void setWorldBorder(WorldBorder.Properties worldBorder) {
+    public void setWorldBorder(Optional<WorldBorder.Properties> worldBorder) {
         this.worldBorder = worldBorder;
     }
 

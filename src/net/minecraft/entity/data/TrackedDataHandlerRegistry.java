@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Oxidizable;
+import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
@@ -17,6 +19,7 @@ import net.minecraft.entity.decoration.painting.PaintingVariant;
 import net.minecraft.entity.passive.ArmadilloEntity;
 import net.minecraft.entity.passive.CatVariant;
 import net.minecraft.entity.passive.ChickenVariant;
+import net.minecraft.entity.passive.CopperGolemState;
 import net.minecraft.entity.passive.CowVariant;
 import net.minecraft.entity.passive.FrogVariant;
 import net.minecraft.entity.passive.PigVariant;
@@ -24,7 +27,6 @@ import net.minecraft.entity.passive.SnifferEntity;
 import net.minecraft.entity.passive.WolfSoundVariant;
 import net.minecraft.entity.passive.WolfVariant;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -111,23 +113,6 @@ public class TrackedDataHandlerRegistry {
     public static final TrackedDataHandler<Direction> FACING = TrackedDataHandler.create(Direction.PACKET_CODEC);
     public static final TrackedDataHandler<Optional<LazyEntityReference<LivingEntity>>> LAZY_ENTITY_REFERENCE = TrackedDataHandler.create(LazyEntityReference.createPacketCodec().collect(PacketCodecs::optional));
     public static final TrackedDataHandler<Optional<GlobalPos>> OPTIONAL_GLOBAL_POS = TrackedDataHandler.create(GlobalPos.PACKET_CODEC.collect(PacketCodecs::optional));
-    public static final TrackedDataHandler<NbtCompound> NBT_COMPOUND = new TrackedDataHandler<NbtCompound>(){
-
-        @Override
-        public PacketCodec<? super RegistryByteBuf, NbtCompound> codec() {
-            return PacketCodecs.UNLIMITED_NBT_COMPOUND;
-        }
-
-        @Override
-        public NbtCompound copy(NbtCompound arg) {
-            return arg.copy();
-        }
-
-        @Override
-        public /* synthetic */ Object copy(Object value) {
-            return this.copy((NbtCompound)value);
-        }
-    };
     public static final TrackedDataHandler<VillagerData> VILLAGER_DATA = TrackedDataHandler.create(VillagerData.PACKET_CODEC);
     private static final PacketCodec<ByteBuf, OptionalInt> OPTIONAL_INT_CODEC = new PacketCodec<ByteBuf, OptionalInt>(){
 
@@ -164,8 +149,11 @@ public class TrackedDataHandlerRegistry {
     public static final TrackedDataHandler<RegistryEntry<PaintingVariant>> PAINTING_VARIANT = TrackedDataHandler.create(PaintingVariant.ENTRY_PACKET_CODEC);
     public static final TrackedDataHandler<ArmadilloEntity.State> ARMADILLO_STATE = TrackedDataHandler.create(ArmadilloEntity.State.PACKET_CODEC);
     public static final TrackedDataHandler<SnifferEntity.State> SNIFFER_STATE = TrackedDataHandler.create(SnifferEntity.State.PACKET_CODEC);
+    public static final TrackedDataHandler<Oxidizable.OxidationLevel> OXIDATION_LEVEL = TrackedDataHandler.create(Oxidizable.OxidationLevel.PACKET_CODEC);
+    public static final TrackedDataHandler<CopperGolemState> COPPER_GOLEM_STATE = TrackedDataHandler.create(CopperGolemState.PACKET_CODEC);
     public static final TrackedDataHandler<Vector3f> VECTOR_3F = TrackedDataHandler.create(PacketCodecs.VECTOR_3F);
     public static final TrackedDataHandler<Quaternionf> QUATERNION_F = TrackedDataHandler.create(PacketCodecs.QUATERNION_F);
+    public static final TrackedDataHandler<ProfileComponent> PROFILE = TrackedDataHandler.create(ProfileComponent.PACKET_CODEC);
 
     public static void register(TrackedDataHandler<?> handler) {
         DATA_HANDLERS.add(handler);
@@ -200,7 +188,6 @@ public class TrackedDataHandlerRegistry {
         TrackedDataHandlerRegistry.register(LAZY_ENTITY_REFERENCE);
         TrackedDataHandlerRegistry.register(BLOCK_STATE);
         TrackedDataHandlerRegistry.register(OPTIONAL_BLOCK_STATE);
-        TrackedDataHandlerRegistry.register(NBT_COMPOUND);
         TrackedDataHandlerRegistry.register(PARTICLE);
         TrackedDataHandlerRegistry.register(PARTICLE_LIST);
         TrackedDataHandlerRegistry.register(VILLAGER_DATA);
@@ -217,8 +204,11 @@ public class TrackedDataHandlerRegistry {
         TrackedDataHandlerRegistry.register(PAINTING_VARIANT);
         TrackedDataHandlerRegistry.register(SNIFFER_STATE);
         TrackedDataHandlerRegistry.register(ARMADILLO_STATE);
+        TrackedDataHandlerRegistry.register(COPPER_GOLEM_STATE);
+        TrackedDataHandlerRegistry.register(OXIDATION_LEVEL);
         TrackedDataHandlerRegistry.register(VECTOR_3F);
         TrackedDataHandlerRegistry.register(QUATERNION_F);
+        TrackedDataHandlerRegistry.register(PROFILE);
     }
 }
 

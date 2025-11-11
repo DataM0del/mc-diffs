@@ -22,13 +22,14 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.world.CustomizeFlatLevelScreen;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyCodes;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.world.GeneratorOptionsHolder;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -243,11 +244,11 @@ extends Screen {
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        public boolean keyPressed(KeyInput input) {
+            if (super.keyPressed(input)) {
                 return true;
             }
-            if (KeyCodes.isToggle(keyCode) && this.getSelectedOrNull() != null) {
+            if (input.isEnterOrSpace() && this.getSelectedOrNull() != null) {
                 ((SuperflatPresetEntry)this.getSelectedOrNull()).setPreset();
             }
             return false;
@@ -266,15 +267,15 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                this.renderIcon(context, x, y, this.preset.displayItem().value());
-                context.drawTextWithShadow(PresetsScreen.this.textRenderer, this.text, x + 18 + 5, y + 6, Colors.WHITE);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                this.renderIcon(context, this.getContentX(), this.getContentY(), this.preset.displayItem().value());
+                context.drawTextWithShadow(PresetsScreen.this.textRenderer, this.text, this.getContentX() + 18 + 5, this.getContentY() + 6, Colors.WHITE);
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(Click click, boolean doubled) {
                 this.setPreset();
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(click, doubled);
             }
 
             void setPreset() {

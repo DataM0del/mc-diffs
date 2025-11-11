@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.realms.RealmsClient;
@@ -19,7 +20,6 @@ import net.minecraft.client.realms.exception.RealmsServiceException;
 import net.minecraft.client.realms.gui.screen.RealmsClientIncompatibleScreen;
 import net.minecraft.client.realms.gui.screen.RealmsGenericErrorScreen;
 import net.minecraft.client.realms.gui.screen.RealmsParentalConsentScreen;
-import net.minecraft.client.session.Session;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
@@ -44,9 +44,11 @@ public class RealmsAvailability {
     }
 
     private static CompletableFuture<Info> checkInternal() {
-        Session lv = MinecraftClient.getInstance().getSession();
-        if (lv.getAccountType() != Session.AccountType.MSA) {
+        if (MinecraftClient.getInstance().isOfflineDeveloperMode()) {
             return CompletableFuture.completedFuture(new Info(Type.AUTHENTICATION_ERROR));
+        }
+        if (SharedConstants.BYPASS_REALMS_VERSION_CHECK) {
+            return CompletableFuture.completedFuture(new Info(Type.SUCCESS));
         }
         return CompletableFuture.supplyAsync(() -> {
             RealmsClient lv = RealmsClient.create();

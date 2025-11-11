@@ -83,7 +83,7 @@ extends BlockWithEntity {
         if (!player.canModifyBlocks()) {
             return super.onUse(state, world, pos, player, hit);
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             BlockState lv = (BlockState)state.cycle(INVERTED);
             world.setBlockState(pos, lv, Block.NOTIFY_LISTENERS);
             world.emitGameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Emitter.of(player, lv));
@@ -105,7 +105,7 @@ extends BlockWithEntity {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        if (!world.isClient && world.getDimension().hasSkyLight()) {
+        if (!world.isClient() && world.getDimension().hasSkyLight()) {
             return DaylightDetectorBlock.validateTicker(type, BlockEntityType.DAYLIGHT_DETECTOR, DaylightDetectorBlock::tick);
         }
         return null;

@@ -19,6 +19,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.network.packet.c2s.play.JigsawGeneratingC2SPacket;
 import net.minecraft.network.packet.c2s.play.UpdateJigsawC2SPacket;
@@ -27,7 +28,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class JigsawBlockScreen
@@ -160,11 +160,6 @@ extends Screen {
         this.setInitialFocus(this.poolField);
     }
 
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderInGameBackground(context);
-    }
-
     public static boolean isValidId(String id) {
         return Identifier.tryParse(id) != null;
     }
@@ -173,6 +168,11 @@ extends Screen {
         boolean bl;
         this.doneButton.active = bl = JigsawBlockScreen.isValidId(this.nameField.getText()) && JigsawBlockScreen.isValidId(this.targetField.getText()) && JigsawBlockScreen.isValidId(this.poolField.getText());
         this.generateButton.active = bl;
+    }
+
+    @Override
+    public boolean deferSubtitles() {
+        return true;
     }
 
     @Override
@@ -198,11 +198,11 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+    public boolean keyPressed(KeyInput input) {
+        if (super.keyPressed(input)) {
             return true;
         }
-        if (this.doneButton.active && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+        if (this.doneButton.active && input.isEnter()) {
             this.onDone();
             return true;
         }

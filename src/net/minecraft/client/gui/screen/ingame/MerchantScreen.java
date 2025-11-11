@@ -10,6 +10,7 @@ package net.minecraft.client.gui.screen.ingame;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -167,8 +168,8 @@ extends HandledScreen<MerchantScreenHandler> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        super.render(context, mouseX, mouseY, deltaTicks);
+    public void renderMain(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.renderMain(context, mouseX, mouseY, deltaTicks);
         TradeOfferList lv = ((MerchantScreenHandler)this.handler).getRecipes();
         if (!lv.isEmpty()) {
             TradeOffer lv22;
@@ -254,29 +255,29 @@ extends HandledScreen<MerchantScreenHandler> {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        int j = ((MerchantScreenHandler)this.handler).getRecipes().size();
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        int i = ((MerchantScreenHandler)this.handler).getRecipes().size();
         if (this.scrolling) {
-            int k = this.y + 18;
-            int l = k + 139;
-            int m = j - 7;
-            float h = ((float)mouseY - (float)k - 13.5f) / ((float)(l - k) - 27.0f);
-            h = h * (float)m + 0.5f;
-            this.indexStartOffset = MathHelper.clamp((int)h, 0, m);
+            int j = this.y + 18;
+            int k = j + 139;
+            int l = i - 7;
+            float f = ((float)click.y() - (float)j - 13.5f) / ((float)(k - j) - 27.0f);
+            f = f * (float)l + 0.5f;
+            this.indexStartOffset = MathHelper.clamp((int)f, 0, l);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
         this.scrolling = false;
-        int j = (this.width - this.backgroundWidth) / 2;
-        int k = (this.height - this.backgroundHeight) / 2;
-        if (this.canScroll(((MerchantScreenHandler)this.handler).getRecipes().size()) && mouseX > (double)(j + 94) && mouseX < (double)(j + 94 + 6) && mouseY > (double)(k + 18) && mouseY <= (double)(k + 18 + 139 + 1)) {
+        int i = (this.width - this.backgroundWidth) / 2;
+        int j = (this.height - this.backgroundHeight) / 2;
+        if (this.canScroll(((MerchantScreenHandler)this.handler).getRecipes().size()) && click.x() > (double)(i + 94) && click.x() < (double)(i + 94 + 6) && click.y() > (double)(j + 18) && click.y() <= (double)(j + 18 + 139 + 1)) {
             this.scrolling = true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Environment(value=EnvType.CLIENT)

@@ -77,7 +77,7 @@ extends BlockAttachedEntity {
     public ActionResult interact(PlayerEntity player, Hand hand) {
         ActionResult.Success lv2;
         ActionResult lv;
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return ActionResult.SUCCESS;
         }
         if (player.getStackInHand(hand).isOf(Items.SHEARS) && (lv = super.interact(player, hand)) instanceof ActionResult.Success && (lv2 = (ActionResult.Success)lv).shouldIncrementStat()) {
@@ -116,7 +116,7 @@ extends BlockAttachedEntity {
 
     @Override
     public boolean canStayAttached() {
-        return this.getWorld().getBlockState(this.attachedBlockPos).isIn(BlockTags.FENCES);
+        return this.getEntityWorld().getBlockState(this.attachedBlockPos).isIn(BlockTags.FENCES);
     }
 
     public static LeashKnotEntity getOrCreate(World world, BlockPos pos) {

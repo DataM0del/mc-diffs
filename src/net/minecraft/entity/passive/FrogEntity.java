@@ -56,7 +56,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -123,7 +122,7 @@ extends AnimalEntity {
     }
 
     public Optional<Entity> getFrogTarget() {
-        return this.dataTracker.get(TARGET).stream().mapToObj(this.getWorld()::getEntityById).filter(Objects::nonNull).findFirst();
+        return this.dataTracker.get(TARGET).stream().mapToObj(this.getEntityWorld()::getEntityById).filter(Objects::nonNull).findFirst();
     }
 
     public void setFrogTarget(Entity entity) {
@@ -198,7 +197,7 @@ extends AnimalEntity {
 
     @Override
     public void tick() {
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             this.idlingInWaterAnimationState.setRunning(this.isTouchingWater() && !this.limbAnimator.isLimbMoving(), this.age);
         }
         super.tick();
@@ -235,7 +234,7 @@ extends AnimalEntity {
 
     @Override
     public void playEatSound() {
-        this.getWorld().playSoundFromEntity(null, this, SoundEvents.ENTITY_FROG_EAT, SoundCategory.NEUTRAL, 2.0f, 1.0f);
+        this.getEntityWorld().playSoundFromEntity(null, this, SoundEvents.ENTITY_FROG_EAT, SoundCategory.NEUTRAL, 2.0f, 1.0f);
     }
 
     @Override
@@ -300,12 +299,6 @@ extends AnimalEntity {
     @Override
     public boolean isPushedByFluids() {
         return false;
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override

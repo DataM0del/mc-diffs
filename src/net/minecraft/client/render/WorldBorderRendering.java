@@ -26,6 +26,7 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.state.WorldBorderRenderState;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.util.BufferAllocator;
@@ -49,15 +50,15 @@ public class WorldBorderRendering {
     private double lastXMax;
     private double lastZMin;
     private double lastZMax;
-    private final GpuBuffer vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "World border vertex buffer", 40, 16 * VertexFormats.POSITION_TEXTURE.getVertexSize());
+    private final GpuBuffer vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "World border vertex buffer", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, 16 * VertexFormats.POSITION_TEXTURE.getVertexSize());
     private final RenderSystem.ShapeIndexBuffer indexBuffer = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
 
-    private void refreshDirectionBuffer(WorldBorder border, double viewDistanceBlocks, double z, double x, float farPlaneDistance, float vMin, float vMax) {
-        try (BufferAllocator lv = BufferAllocator.method_72201(VertexFormats.POSITION_TEXTURE.getVertexSize() * 4 * 4);){
-            double j = border.getBoundWest();
-            double k = border.getBoundEast();
-            double l = border.getBoundNorth();
-            double m = border.getBoundSouth();
+    private void refreshDirectionBuffer(WorldBorderRenderState state, double viewDistanceBlocks, double z, double x, float farPlaneDistance, float vMin, float vMax) {
+        try (BufferAllocator lv = BufferAllocator.fixedSized(VertexFormats.POSITION_TEXTURE.getVertexSize() * 4 * 4);){
+            double j = state.minX;
+            double k = state.maxX;
+            double l = state.minZ;
+            double m = state.maxZ;
             double n = Math.max((double)MathHelper.floor(z - viewDistanceBlocks), l);
             double o = Math.min((double)MathHelper.ceil(z + viewDistanceBlocks), m);
             float p = (float)(MathHelper.floor(n) & 1) * 0.5f;
@@ -96,31 +97,38 @@ public class WorldBorderRendering {
         }
     }
 
-    public void render(WorldBorder border, Vec3d cameraPos, double viewDistanceBlocks, double farPlaneDistance) {
-        GpuTextureView gpuTextureView2;
-        GpuTextureView gpuTextureView;
-        double f = border.getBoundWest();
-        double g = border.getBoundEast();
-        double h = border.getBoundNorth();
-        double i = border.getBoundSouth();
-        if (cameraPos.x < g - viewDistanceBlocks && cameraPos.x > f + viewDistanceBlocks && cameraPos.z < i - viewDistanceBlocks && cameraPos.z > h + viewDistanceBlocks || cameraPos.x < f - viewDistanceBlocks || cameraPos.x > g + viewDistanceBlocks || cameraPos.z < h - viewDistanceBlocks || cameraPos.z > i + viewDistanceBlocks) {
+    public void updateRenderState(WorldBorder arg, Vec3d arg2, double d, WorldBorderRenderState arg3) {
+        arg3.minX = arg.getBoundWest();
+        arg3.maxX = arg.getBoundEast();
+        arg3.minZ = arg.getBoundNorth();
+        arg3.maxZ = arg.getBoundSouth();
+        if (arg2.x < arg3.maxX - d && arg2.x > arg3.minX + d && arg2.z < arg3.maxZ - d && arg2.z > arg3.minZ + d || arg2.x < arg3.minX - d || arg2.x > arg3.maxX + d || arg2.z < arg3.minZ - d || arg2.z > arg3.maxZ + d) {
+            arg3.alpha = 0.0;
             return;
         }
-        double j = 1.0 - border.getDistanceInsideBorder(cameraPos.x, cameraPos.z) / viewDistanceBlocks;
-        j = Math.pow(j, 4.0);
-        j = MathHelper.clamp(j, 0.0, 1.0);
-        double k = cameraPos.x;
-        double l = cameraPos.z;
-        float m = (float)farPlaneDistance;
-        int n = border.getStage().getColor();
-        float o = (float)ColorHelper.getRed(n) / 255.0f;
-        float p = (float)ColorHelper.getGreen(n) / 255.0f;
-        float q = (float)ColorHelper.getBlue(n) / 255.0f;
-        float r = (float)(Util.getMeasuringTimeMs() % 3000L) / 3000.0f;
-        float s = (float)(-MathHelper.fractionalPart(cameraPos.y * 0.5));
-        float t = s + m;
-        if (this.shouldRefreshBuffers(border)) {
-            this.refreshDirectionBuffer(border, viewDistanceBlocks, l, k, m, t, s);
+        arg3.alpha = 1.0 - arg.getDistanceInsideBorder(arg2.x, arg2.z) / d;
+        arg3.alpha = Math.pow(arg3.alpha, 4.0);
+        arg3.alpha = MathHelper.clamp(arg3.alpha, 0.0, 1.0);
+        arg3.tint = arg.getStage().getColor();
+    }
+
+    public void render(WorldBorderRenderState state, Vec3d cameraPos, double viewDistanceBlocks, double farPlaneDistance) {
+        GpuTextureView gpuTextureView2;
+        GpuTextureView gpuTextureView;
+        if (state.alpha <= 0.0) {
+            return;
+        }
+        double f = cameraPos.x;
+        double g = cameraPos.z;
+        float h = (float)farPlaneDistance;
+        float i = (float)ColorHelper.getRed(state.tint) / 255.0f;
+        float j = (float)ColorHelper.getGreen(state.tint) / 255.0f;
+        float k = (float)ColorHelper.getBlue(state.tint) / 255.0f;
+        float l = (float)(Util.getMeasuringTimeMs() % 3000L) / 3000.0f;
+        float m = (float)(-MathHelper.fractionalPart(cameraPos.y * 0.5));
+        float n = m + h;
+        if (this.shouldRefreshBuffers(state)) {
+            this.refreshDirectionBuffer(state, viewDistanceBlocks, g, f, h, n, m);
         }
         TextureManager lv = MinecraftClient.getInstance().getTextureManager();
         AbstractTexture lv2 = lv.getTexture(FORCEFIELD);
@@ -136,7 +144,7 @@ public class WorldBorderRendering {
             gpuTextureView2 = lv3.getDepthAttachmentView();
         }
         GpuBuffer gpuBuffer = this.indexBuffer.getIndexBuffer(6);
-        GpuBufferSlice gpuBufferSlice = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), new Vector4f(o, p, q, (float)j), new Vector3f((float)(this.lastUploadedBoundWest - k), (float)(-cameraPos.y), (float)(this.lastUploadedBoundNorth - l)), new Matrix4f().translation(r, r, 0.0f), 0.0f);
+        GpuBufferSlice gpuBufferSlice = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), new Vector4f(i, j, k, (float)state.alpha), new Vector3f((float)(this.lastUploadedBoundWest - f), (float)(-cameraPos.y), (float)(this.lastUploadedBoundNorth - g)), new Matrix4f().translation(l, l, 0.0f), 0.0f);
         try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "World border", gpuTextureView, OptionalInt.empty(), gpuTextureView2, OptionalDouble.empty());){
             renderPass.setPipeline(renderPipeline);
             RenderSystem.bindDefaultUniforms(renderPass);
@@ -145,10 +153,10 @@ public class WorldBorderRendering {
             renderPass.bindSampler("Sampler0", lv2.getGlTextureView());
             renderPass.setVertexBuffer(0, this.vertexBuffer);
             ArrayList arrayList = new ArrayList();
-            for (WorldBorder.DistanceFromCamera lv5 : border.calculateDistancesFromCamera(k, l)) {
-                if (!(lv5.distance() < viewDistanceBlocks)) continue;
-                int u = lv5.direction().getHorizontalQuarterTurns();
-                arrayList.add(new RenderPass.RenderObject(0, this.vertexBuffer, gpuBuffer, this.indexBuffer.getIndexType(), 6 * u, 6));
+            for (WorldBorderRenderState.Distance lv5 : state.nearestBorder(f, g)) {
+                if (!(lv5.value() < viewDistanceBlocks)) continue;
+                int o = lv5.direction().getHorizontalQuarterTurns();
+                arrayList.add(new RenderPass.RenderObject(0, this.vertexBuffer, gpuBuffer, this.indexBuffer.getIndexType(), 6 * o, 6));
             }
             renderPass.drawMultipleIndexed(arrayList, null, null, Collections.emptyList(), this);
         }
@@ -158,8 +166,8 @@ public class WorldBorderRendering {
         this.forceRefreshBuffers = true;
     }
 
-    private boolean shouldRefreshBuffers(WorldBorder border) {
-        return this.forceRefreshBuffers || border.getBoundWest() != this.lastXMin || border.getBoundNorth() != this.lastZMin || border.getBoundEast() != this.lastXMax || border.getBoundSouth() != this.lastZMax;
+    private boolean shouldRefreshBuffers(WorldBorderRenderState state) {
+        return this.forceRefreshBuffers || state.minX != this.lastXMin || state.minZ != this.lastZMin || state.maxX != this.lastXMax || state.maxZ != this.lastZMax;
     }
 }
 

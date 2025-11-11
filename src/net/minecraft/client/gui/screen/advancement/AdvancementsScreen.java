@@ -15,6 +15,7 @@ import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.advancement.AdvancementProgress;
 import net.minecraft.advancement.PlacedAdvancement;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.advancement.AdvancementTab;
@@ -22,6 +23,7 @@ import net.minecraft.client.gui.screen.advancement.AdvancementWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientAdvancementManager;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.network.packet.c2s.play.AdvancementTabC2SPacket;
@@ -112,27 +114,27 @@ implements ClientAdvancementManager.Listener {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            int j = (this.width - 252) / 2;
-            int k = (this.height - 140) / 2;
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() == 0) {
+            int i = (this.width - 252) / 2;
+            int j = (this.height - 140) / 2;
             for (AdvancementTab lv : this.tabs.values()) {
-                if (!lv.isClickOnTab(j, k, mouseX, mouseY)) continue;
+                if (!lv.isClickOnTab(i, j, click.x(), click.y())) continue;
                 this.advancementHandler.selectTab(lv.getRoot().getAdvancementEntry(), true);
                 break;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.client.options.advancementsKey.matchesKey(keyCode, scanCode)) {
+    public boolean keyPressed(KeyInput input) {
+        if (this.client.options.advancementsKey.matchesKey(input)) {
             this.client.setScreen(null);
             this.client.mouse.lockCursor();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
@@ -148,15 +150,15 @@ implements ClientAdvancementManager.Listener {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (button != 0) {
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (click.button() != 0) {
             this.movingTab = false;
             return false;
         }
         if (!this.movingTab) {
             this.movingTab = true;
         } else if (this.selectedTab != null) {
-            this.selectedTab.move(deltaX, deltaY);
+            this.selectedTab.move(offsetX, offsetY);
         }
         return true;
     }

@@ -129,7 +129,7 @@ public final class SimpleOption<T> {
 
     public void setValue(T value) {
         Object object2 = this.callbacks.validate(value).orElseGet(() -> {
-            LOGGER.error("Illegal option value " + String.valueOf(value) + " for " + String.valueOf(this.text));
+            LOGGER.error("Illegal option value {} for {}", (Object)value, (Object)this.text.getString());
             return this.defaultValue;
         });
         if (!MinecraftClient.getInstance().isRunning()) {

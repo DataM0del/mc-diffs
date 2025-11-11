@@ -28,7 +28,7 @@ public class BanListCommand {
         } else {
             source.sendFeedback(() -> Text.translatable("commands.banlist.list", targets.size()), false);
             for (BanEntry<?> lv : targets) {
-                source.sendFeedback(() -> Text.translatable("commands.banlist.entry", lv.toText(), lv.getSource(), lv.getReason()), false);
+                source.sendFeedback(() -> Text.translatable("commands.banlist.entry", lv.toText(), lv.getSource(), lv.getReasonText()), false);
             }
         }
         return targets.size();

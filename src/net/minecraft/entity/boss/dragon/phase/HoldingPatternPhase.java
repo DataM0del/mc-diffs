@@ -66,7 +66,7 @@ extends AbstractPhase {
                 return;
             }
             PlayerEntity lv2 = world.getClosestPlayer(PLAYERS_IN_RANGE_PREDICATE, this.dragon, (double)lv.getX(), (double)lv.getY(), lv.getZ());
-            double d = lv2 != null ? lv.getSquaredDistance(lv2.getPos()) / 512.0 : 64.0;
+            double d = lv2 != null ? lv.getSquaredDistance(lv2.getEntityPos()) / 512.0 : 64.0;
             if (lv2 != null && (this.dragon.getRandom().nextInt((int)(d + 2.0)) == 0 || this.dragon.getRandom().nextInt(i + 2) == 0)) {
                 this.strafePlayer(lv2);
                 return;

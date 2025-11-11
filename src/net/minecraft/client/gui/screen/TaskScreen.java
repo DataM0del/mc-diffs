@@ -59,10 +59,10 @@ extends Screen {
         }
         int i = 150;
         int j = 20;
-        int k = this.description != null ? this.description.count() : 1;
+        int k = this.description != null ? this.description.getLineCount() : 1;
         int l = Math.max(k, 5) * this.textRenderer.fontHeight;
         int m = Math.min(120 + l, this.height - 40);
-        this.button = this.addDrawableChild(ButtonWidget.builder(this.closeButtonText, arg -> this.close()).dimensions((this.width - 150) / 2, m, 150, 20).build());
+        this.button = this.addDrawableChild(ButtonWidget.builder(this.closeButtonText, button -> this.close()).dimensions((this.width - 150) / 2, m, 150, 20).build());
     }
 
     @Override
@@ -81,7 +81,7 @@ extends Screen {
             String string = LoadingDisplay.get(Util.getMeasuringTimeMs());
             context.drawCenteredTextWithShadow(this.textRenderer, string, this.width / 2, 120, Colors.LIGHT_GRAY);
         } else {
-            this.description.drawCenterWithShadow(context, this.width / 2, 120);
+            this.description.draw(context, MultilineText.Alignment.CENTER, this.width / 2, 120, this.textRenderer.fontHeight, true, -1);
         }
     }
 

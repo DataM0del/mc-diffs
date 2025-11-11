@@ -65,7 +65,7 @@ CommandSource {
     public Collection<String> getPlayerNames() {
         ArrayList<String> list = Lists.newArrayList();
         for (PlayerListEntry lv : this.networkHandler.getPlayerList()) {
-            list.add(lv.getProfile().getName());
+            list.add(lv.getProfile().name());
         }
         return list;
     }

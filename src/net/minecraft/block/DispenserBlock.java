@@ -81,7 +81,7 @@ extends BlockWithEntity {
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         BlockEntity blockEntity;
-        if (!world.isClient && (blockEntity = world.getBlockEntity(pos)) instanceof DispenserBlockEntity) {
+        if (!world.isClient() && (blockEntity = world.getBlockEntity(pos)) instanceof DispenserBlockEntity) {
             DispenserBlockEntity lv = (DispenserBlockEntity)blockEntity;
             player.openHandledScreen(lv);
             player.incrementStat(lv instanceof DropperBlockEntity ? Stats.INSPECT_DROPPER : Stats.INSPECT_DISPENSER);
@@ -174,7 +174,7 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 

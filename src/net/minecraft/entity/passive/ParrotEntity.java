@@ -195,12 +195,12 @@ implements Flutterer {
 
     @Override
     public void tickMovement() {
-        if (this.songSource == null || !this.songSource.isWithinDistance(this.getPos(), 3.46) || !this.getWorld().getBlockState(this.songSource).isOf(Blocks.JUKEBOX)) {
+        if (this.songSource == null || !this.songSource.isWithinDistance(this.getEntityPos(), 3.46) || !this.getEntityWorld().getBlockState(this.songSource).isOf(Blocks.JUKEBOX)) {
             this.songPlaying = false;
             this.songSource = null;
         }
-        if (this.getWorld().random.nextInt(400) == 0) {
-            ParrotEntity.imitateNearbyMob(this.getWorld(), this);
+        if (this.getEntityWorld().random.nextInt(400) == 0) {
+            ParrotEntity.imitateNearbyMob(this.getEntityWorld(), this);
         }
         super.tickMovement();
         this.flapWings();
@@ -252,14 +252,14 @@ implements Flutterer {
         if (!this.isTamed() && lv.isIn(ItemTags.PARROT_FOOD)) {
             this.eat(player, hand, lv);
             if (!this.isSilent()) {
-                this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_PARROT_EAT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+                this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_PARROT_EAT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
             }
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 if (this.random.nextInt(10) == 0) {
                     this.setTamedBy(player);
-                    this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+                    this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
                 } else {
-                    this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+                    this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
                 }
             }
             return ActionResult.SUCCESS;
@@ -273,7 +273,7 @@ implements Flutterer {
             return ActionResult.SUCCESS;
         }
         if (!this.isInAir() && this.isTamed() && this.isOwner(player)) {
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 this.setSitting(!this.isSitting());
             }
             return ActionResult.SUCCESS;
@@ -308,7 +308,7 @@ implements Flutterer {
     @Override
     @Nullable
     public SoundEvent getAmbientSound() {
-        return ParrotEntity.getRandomSound(this.getWorld(), this.getWorld().random);
+        return ParrotEntity.getRandomSound(this.getEntityWorld(), this.getEntityWorld().random);
     }
 
     public static SoundEvent getRandomSound(World world, Random random) {
@@ -522,7 +522,7 @@ implements Flutterer {
             for (BlockPos lv4 : iterable) {
                 BlockState lv5;
                 boolean bl;
-                if (lv.equals(lv4) || !(bl = (lv5 = this.mob.getWorld().getBlockState(lv3.set((Vec3i)lv4, Direction.DOWN))).getBlock() instanceof LeavesBlock || lv5.isIn(BlockTags.LOGS)) || !this.mob.getWorld().isAir(lv4) || !this.mob.getWorld().isAir(lv2.set((Vec3i)lv4, Direction.UP))) continue;
+                if (lv.equals(lv4) || !(bl = (lv5 = this.mob.getEntityWorld().getBlockState(lv3.set((Vec3i)lv4, Direction.DOWN))).getBlock() instanceof LeavesBlock || lv5.isIn(BlockTags.LOGS)) || !this.mob.getEntityWorld().isAir(lv4) || !this.mob.getEntityWorld().isAir(lv2.set((Vec3i)lv4, Direction.UP))) continue;
                 return Vec3d.ofBottomCenter(lv4);
             }
             return null;

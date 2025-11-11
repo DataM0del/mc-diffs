@@ -22,6 +22,7 @@ public final class ItemTags {
     public static final TagKey<Item> WOODEN_FENCES = ItemTags.of("wooden_fences");
     public static final TagKey<Item> FENCE_GATES = ItemTags.of("fence_gates");
     public static final TagKey<Item> WOODEN_PRESSURE_PLATES = ItemTags.of("wooden_pressure_plates");
+    public static final TagKey<Item> WOODEN_SHELVES = ItemTags.of("wooden_shelves");
     public static final TagKey<Item> DOORS = ItemTags.of("doors");
     public static final TagKey<Item> SAPLINGS = ItemTags.of("saplings");
     public static final TagKey<Item> BAMBOO_BLOCKS = ItemTags.of("bamboo_blocks");
@@ -68,6 +69,13 @@ public final class ItemTags {
     public static final TagKey<Item> TERRACOTTA = ItemTags.of("terracotta");
     public static final TagKey<Item> COMPLETES_FIND_TREE_TUTORIAL = ItemTags.of("completes_find_tree_tutorial");
     public static final TagKey<Item> SHULKER_BOXES = ItemTags.of("shulker_boxes");
+    public static final TagKey<Item> COPPER_CHESTS = ItemTags.of("copper_chests");
+    public static final TagKey<Item> LIGHTNING_RODS = ItemTags.of("lightning_rods");
+    public static final TagKey<Item> COPPER_GOLEM_STATUES = ItemTags.of("copper_golem_statues");
+    public static final TagKey<Item> COPPER = ItemTags.of("copper");
+    public static final TagKey<Item> CHAINS = ItemTags.of("chains");
+    public static final TagKey<Item> LANTERNS = ItemTags.of("lanterns");
+    public static final TagKey<Item> BARS = ItemTags.of("bars");
     public static final TagKey<Item> SIGNS = ItemTags.of("signs");
     public static final TagKey<Item> HANGING_SIGNS = ItemTags.of("hanging_signs");
     public static final TagKey<Item> BEE_FOOD = ItemTags.of("bee_food");
@@ -123,11 +131,13 @@ public final class ItemTags {
     public static final TagKey<Item> BEACON_PAYMENT_ITEMS = ItemTags.of("beacon_payment_items");
     public static final TagKey<Item> WOODEN_TOOL_MATERIALS = ItemTags.of("wooden_tool_materials");
     public static final TagKey<Item> STONE_TOOL_MATERIALS = ItemTags.of("stone_tool_materials");
+    public static final TagKey<Item> COPPER_TOOL_MATERIALS = ItemTags.of("copper_tool_materials");
     public static final TagKey<Item> IRON_TOOL_MATERIALS = ItemTags.of("iron_tool_materials");
     public static final TagKey<Item> GOLD_TOOL_MATERIALS = ItemTags.of("gold_tool_materials");
     public static final TagKey<Item> DIAMOND_TOOL_MATERIALS = ItemTags.of("diamond_tool_materials");
     public static final TagKey<Item> NETHERITE_TOOL_MATERIALS = ItemTags.of("netherite_tool_materials");
     public static final TagKey<Item> REPAIRS_LEATHER_ARMOR = ItemTags.of("repairs_leather_armor");
+    public static final TagKey<Item> REPAIRS_COPPER_ARMOR = ItemTags.of("repairs_copper_armor");
     public static final TagKey<Item> REPAIRS_CHAIN_ARMOR = ItemTags.of("repairs_chain_armor");
     public static final TagKey<Item> REPAIRS_IRON_ARMOR = ItemTags.of("repairs_iron_armor");
     public static final TagKey<Item> REPAIRS_GOLD_ARMOR = ItemTags.of("repairs_gold_armor");
@@ -167,6 +177,7 @@ public final class ItemTags {
     public static final TagKey<Item> PIGLIN_PREFERRED_WEAPONS = ItemTags.of("piglin_preferred_weapons");
     public static final TagKey<Item> PILLAGER_PREFERRED_WEAPONS = ItemTags.of("pillager_preferred_weapons");
     public static final TagKey<Item> WITHER_SKELETON_DISLIKED_WEAPONS = ItemTags.of("wither_skeleton_disliked_weapons");
+    public static final TagKey<Item> SHEARABLE_FROM_COPPER_GOLEM = ItemTags.of("shearable_from_copper_golem");
     public static final TagKey<Item> FOOT_ARMOR_ENCHANTABLE = ItemTags.of("enchantable/foot_armor");
     public static final TagKey<Item> LEG_ARMOR_ENCHANTABLE = ItemTags.of("enchantable/leg_armor");
     public static final TagKey<Item> CHEST_ARMOR_ENCHANTABLE = ItemTags.of("enchantable/chest_armor");

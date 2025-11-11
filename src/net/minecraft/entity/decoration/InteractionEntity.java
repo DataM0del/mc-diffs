@@ -117,7 +117,7 @@ Targeter {
     public boolean handleAttack(Entity attacker) {
         if (attacker instanceof PlayerEntity) {
             PlayerEntity lv = (PlayerEntity)attacker;
-            this.attack = new Interaction(lv.getUuid(), this.getWorld().getTime());
+            this.attack = new Interaction(lv.getUuid(), this.getEntityWorld().getTime());
             if (lv instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv2 = (ServerPlayerEntity)lv;
                 Criteria.PLAYER_HURT_ENTITY.trigger(lv2, this, lv.getDamageSources().generic(), 1.0f, 1.0f, false);
@@ -134,10 +134,10 @@ Targeter {
 
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return this.shouldRespond() ? ActionResult.SUCCESS : ActionResult.CONSUME;
         }
-        this.interaction = new Interaction(player.getUuid(), this.getWorld().getTime());
+        this.interaction = new Interaction(player.getUuid(), this.getEntityWorld().getTime());
         return ActionResult.CONSUME;
     }
 
@@ -149,7 +149,7 @@ Targeter {
     @Nullable
     public LivingEntity getLastAttacker() {
         if (this.attack != null) {
-            return this.getWorld().getPlayerByUuid(this.attack.player());
+            return this.getEntityWorld().getPlayerByUuid(this.attack.player());
         }
         return null;
     }
@@ -158,7 +158,7 @@ Targeter {
     @Nullable
     public LivingEntity getTarget() {
         if (this.interaction != null) {
-            return this.getWorld().getPlayerByUuid(this.interaction.player());
+            return this.getEntityWorld().getPlayerByUuid(this.interaction.player());
         }
         return null;
     }

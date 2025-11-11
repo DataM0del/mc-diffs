@@ -60,6 +60,10 @@ public interface DensityFunction {
         return DensityFunctionTypes.unary(this, DensityFunctionTypes.UnaryOperation.Type.QUARTER_NEGATIVE);
     }
 
+    default public DensityFunction invert() {
+        return DensityFunctionTypes.unary(this, DensityFunctionTypes.UnaryOperation.Type.INVERT);
+    }
+
     default public DensityFunction squeeze() {
         return DensityFunctionTypes.unary(this, DensityFunctionTypes.UnaryOperation.Type.SQUEEZE);
     }

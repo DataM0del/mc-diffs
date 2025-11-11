@@ -73,7 +73,7 @@ extends FacingBlock {
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
         BlockPos lv;
-        if (!world.isClient && player.shouldSkipBlockDrops() && this.isAttached(state, world.getBlockState(lv = pos.offset(((Direction)state.get(FACING)).getOpposite())))) {
+        if (!world.isClient() && player.shouldSkipBlockDrops() && this.isAttached(state, world.getBlockState(lv = pos.offset(((Direction)state.get(FACING)).getOpposite())))) {
             world.breakBlock(lv, false);
         }
         return super.onBreak(world, pos, state, player);

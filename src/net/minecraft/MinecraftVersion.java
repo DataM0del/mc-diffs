@@ -15,20 +15,25 @@ import java.util.UUID;
 import net.minecraft.GameVersion;
 import net.minecraft.SaveVersion;
 import net.minecraft.SharedConstants;
+import net.minecraft.resource.PackVersion;
 import net.minecraft.util.JsonHelper;
 import org.slf4j.Logger;
 
 public class MinecraftVersion {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final GameVersion CURRENT = MinecraftVersion.createCurrent();
+    public static final GameVersion DEVELOPMENT = MinecraftVersion.create(UUID.randomUUID().toString().replaceAll("-", ""), "Development Version");
 
-    private static GameVersion createCurrent() {
-        return new GameVersion.Impl(UUID.randomUUID().toString().replaceAll("-", ""), "1.21.8", new SaveVersion(4440, "main"), SharedConstants.getProtocolVersion(), 64, 81, new Date(), true);
+    public static GameVersion create(String id, String name) {
+        return MinecraftVersion.create(id, name, true);
+    }
+
+    public static GameVersion create(String id, String name, boolean stable) {
+        return new GameVersion.Impl(id, name, new SaveVersion(4554, "main"), SharedConstants.getProtocolVersion(), PackVersion.of(69, 0), PackVersion.of(88, 0), new Date(), stable);
     }
 
     private static GameVersion fromJson(JsonObject json) {
         JsonObject jsonObject2 = JsonHelper.getObject(json, "pack_version");
-        return new GameVersion.Impl(JsonHelper.getString(json, "id"), JsonHelper.getString(json, "name"), new SaveVersion(JsonHelper.getInt(json, "world_version"), JsonHelper.getString(json, "series_id", "main")), JsonHelper.getInt(json, "protocol_version"), JsonHelper.getInt(jsonObject2, "resource"), JsonHelper.getInt(jsonObject2, "data"), Date.from(ZonedDateTime.parse(JsonHelper.getString(json, "build_time")).toInstant()), JsonHelper.getBoolean(json, "stable"));
+        return new GameVersion.Impl(JsonHelper.getString(json, "id"), JsonHelper.getString(json, "name"), new SaveVersion(JsonHelper.getInt(json, "world_version"), JsonHelper.getString(json, "series_id", "main")), JsonHelper.getInt(json, "protocol_version"), PackVersion.of(JsonHelper.getInt(jsonObject2, "resource_major"), JsonHelper.getInt(jsonObject2, "resource_minor")), PackVersion.of(JsonHelper.getInt(jsonObject2, "data_major"), JsonHelper.getInt(jsonObject2, "data_minor")), Date.from(ZonedDateTime.parse(JsonHelper.getString(json, "build_time")).toInstant()), JsonHelper.getBoolean(json, "stable"));
     }
 
     /*
@@ -39,7 +44,7 @@ public class MinecraftVersion {
             GameVersion gameVersion;
             if (inputStream == null) {
                 LOGGER.warn("Missing version information!");
-                GameVersion gameVersion2 = CURRENT;
+                GameVersion gameVersion2 = DEVELOPMENT;
                 return gameVersion2;
             }
             try (InputStreamReader inputStreamReader = new InputStreamReader(inputStream);){

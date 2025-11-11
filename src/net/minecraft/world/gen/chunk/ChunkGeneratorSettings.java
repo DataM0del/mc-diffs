@@ -8,6 +8,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.Registerable;
@@ -43,11 +44,11 @@ public record ChunkGeneratorSettings(GenerationShapeConfig generationShapeConfig
     }
 
     public boolean hasAquifers() {
-        return this.aquifers;
+        return this.aquifers && !SharedConstants.DISABLE_AQUIFERS;
     }
 
     public boolean oreVeins() {
-        return this.oreVeins;
+        return this.oreVeins && !SharedConstants.DISABLE_ORE_VEINS;
     }
 
     public ChunkRandom.RandomProvider getRandomProvider() {

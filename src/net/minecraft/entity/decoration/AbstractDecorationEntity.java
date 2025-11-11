@@ -7,7 +7,6 @@ import java.util.Objects;
 import java.util.function.Predicate;
 import net.minecraft.block.AbstractRedstoneGateBlock;
 import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.data.DataTracker;
@@ -18,6 +17,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.TypeFilter;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -28,7 +28,6 @@ import org.apache.commons.lang3.Validate;
 
 public abstract class AbstractDecorationEntity
 extends BlockAttachedEntity {
-    protected static final Predicate<Entity> PREDICATE = entity -> entity instanceof AbstractDecorationEntity;
     private static final TrackedData<Direction> FACING = DataTracker.registerData(AbstractDecorationEntity.class, TrackedDataHandlerRegistry.FACING);
     private static final Direction DEFAULT_FACING = Direction.SOUTH;
 
@@ -87,30 +86,36 @@ extends BlockAttachedEntity {
 
     @Override
     public boolean canStayAttached() {
-        if (!this.getWorld().isSpaceEmpty(this)) {
+        if (!this.getEntityWorld().isSpaceEmpty(this)) {
             return false;
         }
         boolean bl = BlockPos.stream(this.getAttachmentBox()).allMatch(pos -> {
-            BlockState lv = this.getWorld().getBlockState((BlockPos)pos);
+            BlockState lv = this.getEntityWorld().getBlockState((BlockPos)pos);
             return lv.isSolid() || AbstractRedstoneGateBlock.isRedstoneGate(lv);
         });
-        if (!bl) {
-            return false;
-        }
-        return this.getWorld().getOtherEntities(this, this.getBoundingBox(), PREDICATE).isEmpty();
+        return bl && this.hasNoIntersectingDecoration(false);
     }
 
     protected Box getAttachmentBox() {
         return this.getBoundingBox().offset(this.getHorizontalFacing().getUnitVector().mul(-0.5f)).contract(1.0E-7);
     }
 
+    protected boolean hasNoIntersectingDecoration(boolean skipTypeCheck) {
+        Predicate<AbstractDecorationEntity> predicate = entity -> {
+            boolean bl2 = !skipTypeCheck && entity.getType() == this.getType();
+            boolean bl3 = entity.getHorizontalFacing() == this.getHorizontalFacing();
+            return entity != this && (bl2 || bl3);
+        };
+        return !this.getEntityWorld().hasEntities(TypeFilter.instanceOf(AbstractDecorationEntity.class), this.getBoundingBox(), predicate);
+    }
+
     public abstract void onPlace();
 
     @Override
     public ItemEntity dropStack(ServerWorld world, ItemStack stack, float yOffset) {
-        ItemEntity lv = new ItemEntity(this.getWorld(), this.getX() + (double)((float)this.getHorizontalFacing().getOffsetX() * 0.15f), this.getY() + (double)yOffset, this.getZ() + (double)((float)this.getHorizontalFacing().getOffsetZ() * 0.15f), stack);
+        ItemEntity lv = new ItemEntity(this.getEntityWorld(), this.getX() + (double)((float)this.getHorizontalFacing().getOffsetX() * 0.15f), this.getY() + (double)yOffset, this.getZ() + (double)((float)this.getHorizontalFacing().getOffsetZ() * 0.15f), stack);
         lv.setToDefaultPickupDelay();
-        this.getWorld().spawnEntity(lv);
+        this.getEntityWorld().spawnEntity(lv);
         return lv;
     }
 

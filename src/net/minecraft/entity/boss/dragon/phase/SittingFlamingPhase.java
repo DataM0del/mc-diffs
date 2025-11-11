@@ -9,6 +9,7 @@ import net.minecraft.entity.boss.dragon.phase.AbstractSittingPhase;
 import net.minecraft.entity.boss.dragon.phase.PhaseType;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.particle.DragonBreathParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -44,7 +45,7 @@ extends AbstractSittingPhase {
                 double h = e + this.dragon.getRandom().nextGaussian() / 2.0;
                 double j = f + this.dragon.getRandom().nextGaussian() / 2.0;
                 for (int k = 0; k < 6; ++k) {
-                    this.dragon.getWorld().addParticleClient(ParticleTypes.DRAGON_BREATH, g, h, j, -lv.x * (double)0.08f * (double)k, -lv.y * (double)0.6f, -lv.z * (double)0.08f * (double)k);
+                    this.dragon.getEntityWorld().addParticleClient(DragonBreathParticleEffect.of(ParticleTypes.DRAGON_BREATH, 1.0f), g, h, j, -lv.x * (double)0.08f * (double)k, -lv.y * (double)0.6f, -lv.z * (double)0.08f * (double)k);
                 }
                 lv.rotateY(0.19634955f);
             }
@@ -80,7 +81,7 @@ extends AbstractSittingPhase {
             this.dragonBreathEntity.setOwner(this.dragon);
             this.dragonBreathEntity.setRadius(5.0f);
             this.dragonBreathEntity.setDuration(200);
-            this.dragonBreathEntity.setParticleType(ParticleTypes.DRAGON_BREATH);
+            this.dragonBreathEntity.setParticleType(DragonBreathParticleEffect.of(ParticleTypes.DRAGON_BREATH, 1.0f));
             this.dragonBreathEntity.setPotionDurationScale(0.25f);
             this.dragonBreathEntity.addEffect(new StatusEffectInstance(StatusEffects.INSTANT_DAMAGE));
             world.spawnEntity(this.dragonBreathEntity);

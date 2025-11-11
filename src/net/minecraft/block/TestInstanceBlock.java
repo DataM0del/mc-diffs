@@ -42,7 +42,7 @@ implements OperatorBlock {
         if (!player.isCreativeLevelTwoOp()) {
             return ActionResult.PASS;
         }
-        if (player.getWorld().isClient) {
+        if (player.getEntityWorld().isClient()) {
             player.openTestInstanceBlockScreen(lv2);
         }
         return ActionResult.SUCCESS;

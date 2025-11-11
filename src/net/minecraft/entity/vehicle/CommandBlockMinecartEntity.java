@@ -15,6 +15,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.storage.ReadView;
@@ -81,7 +82,7 @@ extends AbstractMinecartEntity {
     @Override
     public void onActivatorRail(int x, int y, int z, boolean powered) {
         if (powered && this.age - this.lastExecuted >= 4) {
-            this.getCommandExecutor().execute(this.getWorld());
+            this.getCommandExecutor().execute(this.getEntityWorld());
             this.lastExecuted = this.age;
         }
     }
@@ -107,7 +108,7 @@ extends AbstractMinecartEntity {
     extends CommandBlockExecutor {
         @Override
         public ServerWorld getWorld() {
-            return (ServerWorld)CommandBlockMinecartEntity.this.getWorld();
+            return (ServerWorld)CommandBlockMinecartEntity.this.getEntityWorld();
         }
 
         @Override
@@ -118,7 +119,7 @@ extends AbstractMinecartEntity {
 
         @Override
         public Vec3d getPos() {
-            return CommandBlockMinecartEntity.this.getPos();
+            return CommandBlockMinecartEntity.this.getEntityPos();
         }
 
         public CommandBlockMinecartEntity getMinecart() {
@@ -126,8 +127,8 @@ extends AbstractMinecartEntity {
         }
 
         @Override
-        public ServerCommandSource getSource() {
-            return new ServerCommandSource(this, CommandBlockMinecartEntity.this.getPos(), CommandBlockMinecartEntity.this.getRotationClient(), this.getWorld(), 2, this.getName().getString(), CommandBlockMinecartEntity.this.getDisplayName(), this.getWorld().getServer(), CommandBlockMinecartEntity.this);
+        public ServerCommandSource getSource(CommandOutput output) {
+            return new ServerCommandSource(output, CommandBlockMinecartEntity.this.getEntityPos(), CommandBlockMinecartEntity.this.getRotationClient(), this.getWorld(), 2, this.getName().getString(), CommandBlockMinecartEntity.this.getDisplayName(), this.getWorld().getServer(), CommandBlockMinecartEntity.this);
         }
 
         @Override

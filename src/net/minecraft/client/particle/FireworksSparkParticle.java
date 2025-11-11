@@ -13,27 +13,27 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.particle.AnimatedParticle;
+import net.minecraft.client.particle.BillboardParticle;
+import net.minecraft.client.particle.BillboardParticleSubmittable;
 import net.minecraft.client.particle.NoRenderParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.ParticleManager;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.type.FireworkExplosionComponent;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class FireworksSparkParticle {
@@ -48,21 +48,16 @@ public class FireworksSparkParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             Explosion lv = new Explosion(arg2, d, e, f, g, h, i, MinecraftClient.getInstance().particleManager, this.spriteProvider);
             lv.setAlpha(0.99f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class FlashFactory
-    implements ParticleFactory<SimpleParticleType> {
+    implements ParticleFactory<TintedParticleEffect> {
         private final SpriteProvider spriteProvider;
 
         public FlashFactory(SpriteProvider spriteProvider) {
@@ -70,35 +65,31 @@ public class FireworksSparkParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            Flash lv = new Flash(arg2, d, e, f);
-            lv.setSprite(this.spriteProvider);
+        public Particle createParticle(TintedParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Flash lv = new Flash(arg2, d, e, f, this.spriteProvider.getSprite(arg3));
+            lv.setColor(arg.getRed(), arg.getGreen(), arg.getBlue());
+            lv.setAlpha(arg.getAlpha());
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class Flash
-    extends SpriteBillboardParticle {
-        Flash(ClientWorld arg, double d, double e, double f) {
-            super(arg, d, e, f);
+    extends BillboardParticle {
+        Flash(ClientWorld arg, double d, double e, double f, Sprite arg2) {
+            super(arg, d, e, f, arg2);
             this.maxAge = 4;
         }
 
         @Override
-        public ParticleTextureSheet getType() {
-            return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+        public BillboardParticle.RenderType getRenderType() {
+            return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
         }
 
         @Override
-        public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+        public void render(BillboardParticleSubmittable submittable, Camera camera, float tickProgress) {
             this.setAlpha(0.6f - ((float)this.age + tickProgress - 1.0f) * 0.25f * 0.5f);
-            super.render(vertexConsumer, camera, tickProgress);
+            super.render(submittable, camera, tickProgress);
         }
 
         @Override
@@ -126,7 +117,7 @@ public class FireworksSparkParticle {
             this.particleManager = particleManager;
             this.scale *= 0.75f;
             this.maxAge = 48 + this.random.nextInt(12);
-            this.setSpriteForAge(spriteProvider);
+            this.updateSprite(spriteProvider);
         }
 
         public void setTrail(boolean trail) {
@@ -138,9 +129,9 @@ public class FireworksSparkParticle {
         }
 
         @Override
-        public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+        public void render(BillboardParticleSubmittable submittable, Camera camera, float tickProgress) {
             if (!this.flicker || this.age < this.maxAge / 3 || (this.age + this.maxAge) / 3 % 2 == 0) {
-                super.render(vertexConsumer, camera, tickProgress);
+                super.render(submittable, camera, tickProgress);
             }
         }
 
@@ -243,15 +234,14 @@ public class FireworksSparkParticle {
                     }
                 }
                 int j = intList.getInt(0);
-                Particle lv4 = this.particleManager.addParticle(ParticleTypes.FLASH, this.x, this.y, this.z, 0.0, 0.0, 0.0);
-                lv4.setColor((float)ColorHelper.getRed(j) / 255.0f, (float)ColorHelper.getGreen(j) / 255.0f, (float)ColorHelper.getBlue(j) / 255.0f);
+                this.particleManager.addParticle(TintedParticleEffect.create(ParticleTypes.FLASH, j), this.x, this.y, this.z, 0.0, 0.0, 0.0);
             }
             ++this.age;
             if (this.age > this.maxAge) {
                 if (this.flicker) {
                     bl = this.isFar();
-                    SoundEvent lv5 = bl ? SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE_FAR : SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE;
-                    this.world.playSoundClient(this.x, this.y, this.z, lv5, SoundCategory.AMBIENT, 20.0f, 0.9f + this.random.nextFloat() * 0.15f, true);
+                    SoundEvent lv4 = bl ? SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE_FAR : SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE;
+                    this.world.playSoundClient(this.x, this.y, this.z, lv4, SoundCategory.AMBIENT, 20.0f, 0.9f + this.random.nextFloat() * 0.15f, true);
                 }
                 this.markDead();
             }

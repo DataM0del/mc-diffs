@@ -11,11 +11,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.FlyingItemEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.FlyingItemEntity;
@@ -46,13 +47,13 @@ extends EntityRenderer<T, FlyingItemEntityRenderState> {
     }
 
     @Override
-    public void render(FlyingItemEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(FlyingItemEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         arg2.scale(this.scale, this.scale, this.scale);
-        arg2.multiply(this.dispatcher.getRotation());
-        arg.itemRenderState.render(arg2, arg3, i, OverlayTexture.DEFAULT_UV);
+        arg2.multiply(arg4.orientation);
+        arg.itemRenderState.render(arg2, arg3, arg.light, OverlayTexture.DEFAULT_UV, arg.outlineColor);
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

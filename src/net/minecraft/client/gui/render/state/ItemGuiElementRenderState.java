@@ -61,8 +61,8 @@ implements GuiElementRenderState {
     }
 
     @Nullable
-    private ScreenRect createBounds(ScreenRect arg) {
-        ScreenRect lv = arg.transformEachVertex(this.pose);
+    private ScreenRect createBounds(ScreenRect rect) {
+        ScreenRect lv = rect.transformEachVertex(this.pose);
         return this.scissorArea != null ? this.scissorArea.intersection(lv) : lv;
     }
 

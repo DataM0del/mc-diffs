@@ -36,9 +36,9 @@ extends MultiTickTask<BreezeEntity> {
         if (lv == null) {
             return;
         }
-        boolean bl = arg2.isWithinShortRange(lv.getPos());
+        boolean bl = arg2.isWithinShortRange(lv.getEntityPos());
         Vec3d lv2 = null;
-        if (bl && (lv3 = NoPenaltyTargeting.findFrom(arg2, 5, 5, lv.getPos())) != null && BreezeMovementUtil.canMoveTo(arg2, lv3) && lv.squaredDistanceTo(lv3.x, lv3.y, lv3.z) > lv.squaredDistanceTo(arg2)) {
+        if (bl && (lv3 = NoPenaltyTargeting.findFrom(arg2, 5, 5, lv.getEntityPos())) != null && BreezeMovementUtil.canMoveTo(arg2, lv3) && lv.squaredDistanceTo(lv3.x, lv3.y, lv3.z) > lv.squaredDistanceTo(arg2)) {
             lv2 = lv3;
         }
         if (lv2 == null) {
@@ -48,10 +48,10 @@ extends MultiTickTask<BreezeEntity> {
     }
 
     private static Vec3d getRandomPosInMediumRange(BreezeEntity breeze, LivingEntity target) {
-        Vec3d lv = target.getPos().subtract(breeze.getPos());
+        Vec3d lv = target.getEntityPos().subtract(breeze.getEntityPos());
         double d = lv.length() - MathHelper.lerp(breeze.getRandom().nextDouble(), 8.0, 4.0);
         Vec3d lv2 = lv.normalize().multiply(d, d, d);
-        return breeze.getPos().add(lv2);
+        return breeze.getEntityPos().add(lv2);
     }
 
     @Override

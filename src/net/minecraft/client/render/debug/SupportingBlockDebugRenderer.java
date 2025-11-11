@@ -16,6 +16,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexRendering;
@@ -24,6 +25,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.debug.DebugDataStore;
 
 @Environment(value=EnvType.CLIENT)
 public class SupportingBlockDebugRenderer
@@ -37,13 +39,13 @@ implements DebugRenderer.Renderer {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
         ClientPlayerEntity lv2;
         double g = Util.getMeasuringTimeNano();
         if (g - this.lastEntityCheckTime > 1.0E8) {
             this.lastEntityCheckTime = g;
             Entity lv = this.client.gameRenderer.getCamera().getFocusedEntity();
-            this.entities = ImmutableList.copyOf(lv.getWorld().getOtherEntities(lv, lv.getBoundingBox().expand(16.0)));
+            this.entities = ImmutableList.copyOf(lv.getEntityWorld().getOtherEntities(lv, lv.getBoundingBox().expand(16.0)));
         }
         if ((lv2 = this.client.player) != null && lv2.supportingBlockPos.isPresent()) {
             this.renderBlockHighlights(matrices, vertexConsumers, cameraX, cameraY, cameraZ, lv2, () -> 0.0, 1.0f, 0.0f, 0.0f);
@@ -77,7 +79,7 @@ implements DebugRenderer.Renderer {
         double n = k + 1.0 + 4.0 * dilation;
         double o = l + 1.0 + 4.0 * dilation;
         double p = m + 1.0 + 4.0 * dilation;
-        VertexRendering.drawBox(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), k, l, m, n, o, p, red, green, blue, 0.4f);
+        VertexRendering.drawBox(matrices.peek(), vertexConsumers.getBuffer(RenderLayer.getLines()), k, l, m, n, o, p, red, green, blue, 0.4f);
         DebugRenderer.drawVoxelShapeOutlines(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), this.client.world.getBlockState(pos).getCollisionShape(this.client.world, pos, ShapeContext.absent()).offset(pos), -cameraX, -cameraY, -cameraZ, red, green, blue, 1.0f, false);
     }
 }

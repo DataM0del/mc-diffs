@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.OperatorBlock;
@@ -138,6 +139,9 @@ public class ClientPlayerInteractionManager {
         if (bl) {
             lv3.onBroken(lv, pos, lv2);
         }
+        if (SharedConstants.BLOCK_BREAK) {
+            LOGGER.error("client broke {} {} -> {}", pos, lv2, lv.getBlockState(pos));
+        }
         return bl;
     }
 
@@ -151,6 +155,9 @@ public class ClientPlayerInteractionManager {
         if (this.client.player.getAbilities().creativeMode) {
             BlockState lv = this.client.world.getBlockState(pos);
             this.client.getTutorialManager().onBlockBreaking(this.client.world, pos, lv, 1.0f);
+            if (SharedConstants.BLOCK_BREAK) {
+                LOGGER.info("Creative start {} {}", (Object)pos, (Object)lv);
+            }
             this.sendSequencedPacket(this.client.world, sequence -> {
                 this.breakBlock(pos);
                 return new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, direction, sequence);
@@ -158,17 +165,23 @@ public class ClientPlayerInteractionManager {
             this.blockBreakingCooldown = 5;
         } else if (!this.breakingBlock || !this.isCurrentlyBreaking(pos)) {
             if (this.breakingBlock) {
+                if (SharedConstants.BLOCK_BREAK) {
+                    LOGGER.info("Abort old break {} {}", (Object)pos, (Object)this.client.world.getBlockState(pos));
+                }
                 this.networkHandler.sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.currentBreakingPos, direction));
             }
             BlockState lv = this.client.world.getBlockState(pos);
             this.client.getTutorialManager().onBlockBreaking(this.client.world, pos, lv, 0.0f);
+            if (SharedConstants.BLOCK_BREAK) {
+                LOGGER.info("Start break {} {}", (Object)pos, (Object)lv);
+            }
             this.sendSequencedPacket(this.client.world, sequence -> {
                 boolean bl;
                 boolean bl2 = bl = !lv.isAir();
                 if (bl && this.currentBreakingProgress == 0.0f) {
                     lv.onBlockBreakStart(this.client.world, pos, this.client.player);
                 }
-                if (bl && lv.calcBlockBreakingDelta(this.client.player, this.client.player.getWorld(), pos) >= 1.0f) {
+                if (bl && lv.calcBlockBreakingDelta(this.client.player, this.client.player.getEntityWorld(), pos) >= 1.0f) {
                     this.breakBlock(pos);
                 } else {
                     this.breakingBlock = true;
@@ -188,6 +201,9 @@ public class ClientPlayerInteractionManager {
         if (this.breakingBlock) {
             BlockState lv = this.client.world.getBlockState(this.currentBreakingPos);
             this.client.getTutorialManager().onBlockBreaking(this.client.world, this.currentBreakingPos, lv, -1.0f);
+            if (SharedConstants.BLOCK_BREAK) {
+                LOGGER.info("Stop dest {} {}", (Object)this.currentBreakingPos, (Object)lv);
+            }
             this.networkHandler.sendPacket(new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.currentBreakingPos, Direction.DOWN));
             this.breakingBlock = false;
             this.currentBreakingProgress = 0.0f;
@@ -206,6 +222,9 @@ public class ClientPlayerInteractionManager {
             this.blockBreakingCooldown = 5;
             BlockState lv = this.client.world.getBlockState(pos);
             this.client.getTutorialManager().onBlockBreaking(this.client.world, pos, lv, 1.0f);
+            if (SharedConstants.BLOCK_BREAK) {
+                LOGGER.info("Creative cont {} {}", (Object)pos, (Object)lv);
+            }
             this.sendSequencedPacket(this.client.world, sequence -> {
                 this.breakBlock(pos);
                 return new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, direction, sequence);
@@ -218,7 +237,7 @@ public class ClientPlayerInteractionManager {
                 this.breakingBlock = false;
                 return false;
             }
-            this.currentBreakingProgress += lv.calcBlockBreakingDelta(this.client.player, this.client.player.getWorld(), pos);
+            this.currentBreakingProgress += lv.calcBlockBreakingDelta(this.client.player, this.client.player.getEntityWorld(), pos);
             if (this.blockBreakingSoundCooldown % 4.0f == 0.0f) {
                 BlockSoundGroup lv2 = lv.getSoundGroup();
                 this.client.getSoundManager().play(new PositionedSoundInstance(lv2.getHitSound(), SoundCategory.BLOCKS, (lv2.getVolume() + 1.0f) / 8.0f, lv2.getPitch() * 0.5f, SoundInstance.createRandom(), pos));
@@ -227,6 +246,9 @@ public class ClientPlayerInteractionManager {
             this.client.getTutorialManager().onBlockBreaking(this.client.world, pos, lv, MathHelper.clamp(this.currentBreakingProgress, 0.0f, 1.0f));
             if (this.currentBreakingProgress >= 1.0f) {
                 this.breakingBlock = false;
+                if (SharedConstants.BLOCK_BREAK) {
+                    LOGGER.info("Finished breaking {} {}", (Object)pos, (Object)lv);
+                }
                 this.sendSequencedPacket(this.client.world, sequence -> {
                     this.breakBlock(pos);
                     return new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, pos, direction, sequence);

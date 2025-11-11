@@ -46,7 +46,7 @@ public class TeleportCommand {
 
     private static int execute(ServerCommandSource source, Collection<? extends Entity> targets, Entity destination) throws CommandSyntaxException {
         for (Entity entity : targets) {
-            TeleportCommand.teleport(source, entity, (ServerWorld)destination.getWorld(), destination.getX(), destination.getY(), destination.getZ(), EnumSet.noneOf(PositionFlag.class), destination.getYaw(), destination.getPitch(), null);
+            TeleportCommand.teleport(source, entity, (ServerWorld)destination.getEntityWorld(), destination.getX(), destination.getY(), destination.getZ(), EnumSet.noneOf(PositionFlag.class), destination.getYaw(), destination.getPitch(), null);
         }
         if (targets.size() == 1) {
             source.sendFeedback(() -> Text.translatable("commands.teleport.success.entity.single", ((Entity)targets.iterator().next()).getDisplayName(), destination.getDisplayName()), true);
@@ -60,7 +60,7 @@ public class TeleportCommand {
         Vec3d lv = location.getPos(source);
         Vec2f lv2 = rotation == null ? null : rotation.getRotation(source);
         for (Entity entity : targets) {
-            Set<PositionFlag> set = TeleportCommand.getFlags(location, rotation, entity.getWorld().getRegistryKey() == world.getRegistryKey());
+            Set<PositionFlag> set = TeleportCommand.getFlags(location, rotation, entity.getEntityWorld().getRegistryKey() == world.getRegistryKey());
             if (lv2 == null) {
                 TeleportCommand.teleport(source, entity, world, lv.x, lv.y, lv.z, set, entity.getYaw(), entity.getPitch(), facingLocation);
                 continue;
@@ -76,32 +76,10 @@ public class TeleportCommand {
     }
 
     private static Set<PositionFlag> getFlags(PosArgument pos, @Nullable PosArgument rotation, boolean sameDimension) {
-        EnumSet<PositionFlag> set = EnumSet.noneOf(PositionFlag.class);
-        if (pos.isXRelative()) {
-            set.add(PositionFlag.DELTA_X);
-            if (sameDimension) {
-                set.add(PositionFlag.X);
-            }
-        }
-        if (pos.isYRelative()) {
-            set.add(PositionFlag.DELTA_Y);
-            if (sameDimension) {
-                set.add(PositionFlag.Y);
-            }
-        }
-        if (pos.isZRelative()) {
-            set.add(PositionFlag.DELTA_Z);
-            if (sameDimension) {
-                set.add(PositionFlag.Z);
-            }
-        }
-        if (rotation == null || rotation.isXRelative()) {
-            set.add(PositionFlag.X_ROT);
-        }
-        if (rotation == null || rotation.isYRelative()) {
-            set.add(PositionFlag.Y_ROT);
-        }
-        return set;
+        Set<PositionFlag> set = PositionFlag.ofDeltaPos(pos.isXRelative(), pos.isYRelative(), pos.isZRelative());
+        Set set2 = sameDimension ? PositionFlag.ofPos(pos.isXRelative(), pos.isYRelative(), pos.isZRelative()) : Set.of();
+        Set<PositionFlag> set3 = rotation == null ? PositionFlag.ROT : PositionFlag.ofRot(rotation.isYRelative(), rotation.isXRelative());
+        return PositionFlag.combine(set, set2, set3);
     }
 
     private static String formatFloat(double d) {

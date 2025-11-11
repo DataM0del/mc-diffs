@@ -10,7 +10,7 @@ package net.minecraft.client.render.entity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.BipedEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
@@ -21,9 +21,11 @@ import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
 import net.minecraft.client.render.entity.model.ArmorStandArmorEntityModel;
 import net.minecraft.client.render.entity.model.ArmorStandEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.state.ArmorStandEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.util.Identifier;
@@ -41,10 +43,10 @@ extends LivingEntityRenderer<ArmorStandEntity, ArmorStandEntityRenderState, Armo
     public ArmorStandEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new ArmorStandEntityModel(arg.getPart(EntityModelLayers.ARMOR_STAND)), 0.0f);
         this.smallModel = new ArmorStandEntityModel(arg.getPart(EntityModelLayers.ARMOR_STAND_SMALL));
-        this.addFeature(new ArmorFeatureRenderer<ArmorStandEntityRenderState, ArmorStandArmorEntityModel, ArmorStandArmorEntityModel>(this, new ArmorStandArmorEntityModel(arg.getPart(EntityModelLayers.ARMOR_STAND_INNER_ARMOR)), new ArmorStandArmorEntityModel(arg.getPart(EntityModelLayers.ARMOR_STAND_OUTER_ARMOR)), new ArmorStandArmorEntityModel(arg.getPart(EntityModelLayers.ARMOR_STAND_SMALL_INNER_ARMOR)), new ArmorStandArmorEntityModel(arg.getPart(EntityModelLayers.ARMOR_STAND_SMALL_OUTER_ARMOR)), arg.getEquipmentRenderer()));
+        this.addFeature(new ArmorFeatureRenderer<ArmorStandEntityRenderState, ArmorStandArmorEntityModel, ArmorStandArmorEntityModel>(this, EquipmentModelData.mapToEntityModel(EntityModelLayers.ARMOR_STAND_EQUIPMENT, arg.getEntityModels(), ArmorStandArmorEntityModel::new), EquipmentModelData.mapToEntityModel(EntityModelLayers.SMALL_ARMOR_STAND_EQUIPMENT, arg.getEntityModels(), ArmorStandArmorEntityModel::new), arg.getEquipmentRenderer()));
         this.addFeature(new HeldItemFeatureRenderer<ArmorStandEntityRenderState, ArmorStandArmorEntityModel>(this));
         this.addFeature(new ElytraFeatureRenderer<ArmorStandEntityRenderState, ArmorStandArmorEntityModel>(this, arg.getEntityModels(), arg.getEquipmentRenderer()));
-        this.addFeature(new HeadFeatureRenderer<ArmorStandEntityRenderState, ArmorStandArmorEntityModel>(this, arg.getEntityModels()));
+        this.addFeature(new HeadFeatureRenderer<ArmorStandEntityRenderState, ArmorStandArmorEntityModel>(this, arg.getEntityModels(), arg.getPlayerSkinCache()));
     }
 
     @Override
@@ -72,13 +74,13 @@ extends LivingEntityRenderer<ArmorStandEntity, ArmorStandEntityRenderState, Armo
         arg2.rightArmRotation = arg.getRightArmRotation();
         arg2.leftLegRotation = arg.getLeftLegRotation();
         arg2.rightLegRotation = arg.getRightLegRotation();
-        arg2.timeSinceLastHit = (float)(arg.getWorld().getTime() - arg.lastHitTime) + f;
+        arg2.timeSinceLastHit = (float)(arg.getEntityWorld().getTime() - arg.lastHitTime) + f;
     }
 
     @Override
-    public void render(ArmorStandEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(ArmorStandEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         this.model = arg.small ? this.smallModel : this.mainModel;
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

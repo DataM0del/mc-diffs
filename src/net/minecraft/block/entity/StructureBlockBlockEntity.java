@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -160,7 +161,7 @@ implements StructureBoxRendering {
         if (!player.isCreativeLevelTwoOp()) {
             return false;
         }
-        if (player.getWorld().isClient) {
+        if (player.getEntityWorld().isClient()) {
             player.openStructureBlockScreen(this);
         }
         return true;
@@ -183,7 +184,7 @@ implements StructureBoxRendering {
     }
 
     public void setAuthor(LivingEntity entity) {
-        this.author = entity.getName().getString();
+        this.author = entity.getStringifiedName();
     }
 
     public BlockPos getOffset() {
@@ -411,6 +412,9 @@ implements StructureBoxRendering {
             lv.clearProcessors().addProcessor(new BlockRotStructureProcessor(MathHelper.clamp(this.integrity, 0.0f, 1.0f))).setRandom(StructureBlockBlockEntity.createRandom(this.seed));
         }
         BlockPos lv2 = this.getPos().add(this.offset);
+        if (SharedConstants.STRUCTURE_EDIT_MODE) {
+            BlockPos.iterate(lv2, lv2.add(this.size)).forEach(pos -> world.setBlockState((BlockPos)pos, Blocks.STRUCTURE_VOID.getDefaultState(), Block.NOTIFY_LISTENERS));
+        }
         template.place(world, lv2, lv2, lv, StructureBlockBlockEntity.createRandom(this.seed), Block.NOTIFY_LISTENERS | (this.strict ? Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS : 0));
     }
 
@@ -424,7 +428,7 @@ implements StructureBoxRendering {
     }
 
     public boolean isStructureAvailable() {
-        if (this.mode != StructureBlockMode.LOAD || this.world.isClient || this.templateName == null) {
+        if (this.mode != StructureBlockMode.LOAD || this.world.isClient() || this.templateName == null) {
             return false;
         }
         ServerWorld lv = (ServerWorld)this.world;
@@ -620,10 +624,6 @@ implements StructureBoxRendering {
 
     public /* synthetic */ Packet toUpdatePacket() {
         return this.toUpdatePacket();
-    }
-
-    private static /* synthetic */ void method_54876(ServerWorld arg, BlockPos arg2) {
-        arg.setBlockState(arg2, Blocks.STRUCTURE_VOID.getDefaultState(), Block.NOTIFY_LISTENERS);
     }
 
     public static enum Action {

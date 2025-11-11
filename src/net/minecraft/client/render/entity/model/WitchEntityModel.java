@@ -29,11 +29,9 @@ import net.minecraft.util.math.MathHelper;
 public class WitchEntityModel
 extends EntityModel<WitchEntityRenderState>
 implements ModelWithHead,
-ModelWithHat {
+ModelWithHat<WitchEntityRenderState> {
     protected final ModelPart nose;
     private final ModelPart head;
-    private final ModelPart hat;
-    private final ModelPart hatRim;
     private final ModelPart rightLeg;
     private final ModelPart leftLeg;
     private final ModelPart arms;
@@ -41,8 +39,6 @@ ModelWithHat {
     public WitchEntityModel(ModelPart arg) {
         super(arg);
         this.head = arg.getChild(EntityModelPartNames.HEAD);
-        this.hat = this.head.getChild(EntityModelPartNames.HAT);
-        this.hatRim = this.hat.getChild(EntityModelPartNames.HAT_RIM);
         this.nose = this.head.getChild(EntityModelPartNames.NOSE);
         this.rightLeg = arg.getChild(EntityModelPartNames.RIGHT_LEG);
         this.leftLeg = arg.getChild(EntityModelPartNames.LEFT_LEG);
@@ -88,16 +84,9 @@ ModelWithHat {
     }
 
     @Override
-    public void setHatVisible(boolean visible) {
-        this.head.visible = visible;
-        this.hat.visible = visible;
-        this.hatRim.visible = visible;
-    }
-
-    @Override
-    public void rotateArms(MatrixStack stack) {
-        this.root.applyTransform(stack);
-        this.arms.applyTransform(stack);
+    public void rotateArms(WitchEntityRenderState arg, MatrixStack arg2) {
+        this.root.applyTransform(arg2);
+        this.arms.applyTransform(arg2);
     }
 }
 

@@ -25,7 +25,6 @@ import net.minecraft.client.texture.atlas.AtlasSource;
 import net.minecraft.client.texture.atlas.AtlasSprite;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.metadata.ResourceMetadata;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.MathHelper;
@@ -90,7 +89,7 @@ public record UnstitchAtlasSource(Identifier resource, List<Region> regions, dou
                 int l = MathHelper.floor(this.region.height * e);
                 NativeImage lv2 = new NativeImage(NativeImage.Format.RGBA, k, l, false);
                 lv.copyRect(lv2, i, j, 0, 0, k, l, false, false);
-                SpriteContents spriteContents = new SpriteContents(this.region.sprite, new SpriteDimensions(k, l), lv2, ResourceMetadata.NONE);
+                SpriteContents spriteContents = new SpriteContents(this.region.sprite, new SpriteDimensions(k, l), lv2);
                 return spriteContents;
             } catch (Exception exception) {
                 LOGGER.error("Failed to unstitch region {}", (Object)this.region.sprite, (Object)exception);

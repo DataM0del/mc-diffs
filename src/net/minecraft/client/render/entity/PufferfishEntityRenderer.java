@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModel;
@@ -20,6 +20,7 @@ import net.minecraft.client.render.entity.model.SmallPufferfishEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.PufferfishEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.passive.PufferfishEntity;
 import net.minecraft.util.Identifier;
@@ -55,13 +56,13 @@ extends MobEntityRenderer<PufferfishEntity, PufferfishEntityRenderState, EntityM
     }
 
     @Override
-    public void render(PufferfishEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(PufferfishEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         this.model = switch (arg.puffState) {
             case 0 -> this.smallModel;
             case 1 -> this.mediumModel;
             default -> this.largeModel;
         };
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

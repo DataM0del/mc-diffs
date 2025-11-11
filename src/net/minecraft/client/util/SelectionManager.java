@@ -14,9 +14,10 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextHandler;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 
@@ -55,53 +56,53 @@ public class SelectionManager {
         client.keyboard.setClipboard(clipboard);
     }
 
-    public boolean insert(char c) {
-        if (StringHelper.isValidChar(c)) {
-            this.insert(this.stringGetter.get(), Character.toString(c));
+    public boolean insert(CharInput input) {
+        if (input.isValidChar()) {
+            this.insert(this.stringGetter.get(), input.asString());
         }
         return true;
     }
 
-    public boolean handleSpecialKey(int keyCode) {
+    public boolean handleSpecialKey(KeyInput input) {
         SelectionType lv;
-        if (Screen.isSelectAll(keyCode)) {
+        if (input.isSelectAll()) {
             this.selectAll();
             return true;
         }
-        if (Screen.isCopy(keyCode)) {
+        if (input.isCopy()) {
             this.copy();
             return true;
         }
-        if (Screen.isPaste(keyCode)) {
+        if (input.isPaste()) {
             this.paste();
             return true;
         }
-        if (Screen.isCut(keyCode)) {
+        if (input.isCut()) {
             this.cut();
             return true;
         }
-        SelectionType selectionType = lv = Screen.hasControlDown() ? SelectionType.WORD : SelectionType.CHARACTER;
-        if (keyCode == 259) {
+        SelectionType selectionType = lv = input.hasCtrl() ? SelectionType.WORD : SelectionType.CHARACTER;
+        if (input.key() == InputUtil.GLFW_KEY_BACKSPACE) {
             this.delete(-1, lv);
             return true;
         }
-        if (keyCode == 261) {
+        if (input.key() == InputUtil.GLFW_KEY_DELETE) {
             this.delete(1, lv);
         } else {
-            if (keyCode == 263) {
-                this.moveCursor(-1, Screen.hasShiftDown(), lv);
+            if (input.isLeft()) {
+                this.moveCursor(-1, input.hasShift(), lv);
                 return true;
             }
-            if (keyCode == 262) {
-                this.moveCursor(1, Screen.hasShiftDown(), lv);
+            if (input.isRight()) {
+                this.moveCursor(1, input.hasShift(), lv);
                 return true;
             }
-            if (keyCode == 268) {
-                this.moveCursorToStart(Screen.hasShiftDown());
+            if (input.key() == InputUtil.GLFW_KEY_HOME) {
+                this.moveCursorToStart(input.hasShift());
                 return true;
             }
-            if (keyCode == 269) {
-                this.moveCursorToEnd(Screen.hasShiftDown());
+            if (input.key() == InputUtil.GLFW_KEY_END) {
+                this.moveCursorToEnd(input.hasShift());
                 return true;
             }
         }

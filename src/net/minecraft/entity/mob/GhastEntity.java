@@ -79,11 +79,6 @@ implements Monster {
         return this.fireballStrength;
     }
 
-    @Override
-    protected boolean isDisallowedInPeaceful() {
-        return true;
-    }
-
     private static boolean isFireballFromPlayer(DamageSource damageSource) {
         return damageSource.getSource() instanceof FireballEntity && damageSource.getAttacker() instanceof PlayerEntity;
     }
@@ -246,19 +241,19 @@ implements Monster {
             Box lv2 = lv.offset(movement);
             if (this.happy) {
                 for (BlockPos lv3 : BlockPos.iterate(lv2.expand(1.0))) {
-                    if (this.canPassThrough(this.ghast.getWorld(), null, null, lv3, false, false)) continue;
+                    if (this.canPassThrough(this.ghast.getEntityWorld(), null, null, lv3, false, false)) continue;
                     return false;
                 }
             }
             boolean bl = this.ghast.isTouchingWater();
             boolean bl2 = this.ghast.isInLava();
-            Vec3d lv4 = this.ghast.getPos();
+            Vec3d lv4 = this.ghast.getEntityPos();
             Vec3d lv5 = lv4.add(movement);
             return BlockView.collectCollisionsBetween(lv4, lv5, lv2, (pos, version) -> {
                 if (lv.contains(pos)) {
                     return true;
                 }
-                return this.canPassThrough(this.ghast.getWorld(), lv4, lv5, pos, bl, bl2);
+                return this.canPassThrough(this.ghast.getEntityWorld(), lv4, lv5, pos, bl, bl2);
             });
         }
 
@@ -333,9 +328,9 @@ implements Monster {
         public static Vec3d locateTarget(MobEntity ghast, int blockCheckDistance) {
             BlockPos lv5;
             int k;
-            World lv = ghast.getWorld();
+            World lv = ghast.getEntityWorld();
             Random lv2 = ghast.getRandom();
-            Vec3d lv3 = ghast.getPos();
+            Vec3d lv3 = ghast.getEntityPos();
             Vec3d lv4 = null;
             for (int j = 0; j < 64; ++j) {
                 lv4 = FlyRandomlyGoal.getTargetPos(ghast, lv3, lv2);
@@ -448,7 +443,7 @@ implements Monster {
             }
             double d = 64.0;
             if (lv.squaredDistanceTo(this.ghast) < 4096.0 && this.ghast.canSee(lv)) {
-                World lv2 = this.ghast.getWorld();
+                World lv2 = this.ghast.getEntityWorld();
                 ++this.cooldown;
                 if (this.cooldown == 10 && !this.ghast.isSilent()) {
                     lv2.syncWorldEvent(null, WorldEvents.GHAST_WARNS, this.ghast.getBlockPos(), 0);

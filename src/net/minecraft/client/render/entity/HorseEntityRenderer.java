@@ -34,8 +34,8 @@ extends AbstractHorseEntityRenderer<HorseEntity, HorseEntityRenderState, HorseEn
     public HorseEntityRenderer(EntityRendererFactory.Context arg2) {
         super(arg2, new HorseEntityModel(arg2.getPart(EntityModelLayers.HORSE)), new HorseEntityModel(arg2.getPart(EntityModelLayers.HORSE_BABY)));
         this.addFeature(new HorseMarkingFeatureRenderer(this));
-        this.addFeature(new SaddleFeatureRenderer<HorseEntityRenderState, HorseEntityModel, HorseEntityModel>(this, arg2.getEquipmentRenderer(), EquipmentModel.LayerType.HORSE_BODY, arg -> arg.armor, new HorseEntityModel(arg2.getPart(EntityModelLayers.HORSE_ARMOR)), new HorseEntityModel(arg2.getPart(EntityModelLayers.HORSE_ARMOR_BABY))));
-        this.addFeature(new SaddleFeatureRenderer<HorseEntityRenderState, HorseEntityModel, HorseSaddleEntityModel>(this, arg2.getEquipmentRenderer(), EquipmentModel.LayerType.HORSE_SADDLE, arg -> arg.saddleStack, new HorseSaddleEntityModel(arg2.getPart(EntityModelLayers.HORSE_SADDLE)), new HorseSaddleEntityModel(arg2.getPart(EntityModelLayers.HORSE_BABY_SADDLE))));
+        this.addFeature(new SaddleFeatureRenderer<HorseEntityRenderState, HorseEntityModel, HorseEntityModel>(this, arg2.getEquipmentRenderer(), EquipmentModel.LayerType.HORSE_BODY, arg -> arg.armor, new HorseEntityModel(arg2.getPart(EntityModelLayers.HORSE_ARMOR)), new HorseEntityModel(arg2.getPart(EntityModelLayers.HORSE_ARMOR_BABY)), 2));
+        this.addFeature(new SaddleFeatureRenderer<HorseEntityRenderState, HorseEntityModel, HorseSaddleEntityModel>(this, arg2.getEquipmentRenderer(), EquipmentModel.LayerType.HORSE_SADDLE, arg -> arg.saddleStack, new HorseSaddleEntityModel(arg2.getPart(EntityModelLayers.HORSE_SADDLE)), new HorseSaddleEntityModel(arg2.getPart(EntityModelLayers.HORSE_BABY_SADDLE)), 2));
     }
 
     @Override

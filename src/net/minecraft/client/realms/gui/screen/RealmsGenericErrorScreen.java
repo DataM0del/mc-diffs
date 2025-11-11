@@ -79,7 +79,7 @@ extends RealmsScreen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.errorMessages.title, this.width / 2, 80, Colors.WHITE);
-        this.description.drawCenterWithShadow(context, this.width / 2, 100, this.client.textRenderer.fontHeight, -2142128);
+        this.description.draw(context, MultilineText.Alignment.CENTER, this.width / 2, 100, this.client.textRenderer.fontHeight, true, -2142128);
     }
 
     @Environment(value=EnvType.CLIENT)

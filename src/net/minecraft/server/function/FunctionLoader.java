@@ -68,9 +68,10 @@ implements ResourceReloader {
     }
 
     @Override
-    public CompletableFuture<Void> reload(ResourceReloader.Synchronizer synchronizer, ResourceManager manager, Executor prepareExecutor, Executor applyExecutor) {
-        CompletableFuture<Map> completableFuture = CompletableFuture.supplyAsync(() -> this.tagLoader.loadTags(manager), prepareExecutor);
-        CompletionStage completableFuture2 = CompletableFuture.supplyAsync(() -> FINDER.findResources(manager), prepareExecutor).thenCompose(functions -> {
+    public CompletableFuture<Void> reload(ResourceReloader.Store store, Executor prepareExecutor, ResourceReloader.Synchronizer reloadSynchronizer, Executor applyExecutor) {
+        ResourceManager lv = store.getResourceManager();
+        CompletableFuture<Map> completableFuture = CompletableFuture.supplyAsync(() -> this.tagLoader.loadTags(lv), prepareExecutor);
+        CompletionStage completableFuture2 = CompletableFuture.supplyAsync(() -> FINDER.findResources(lv), prepareExecutor).thenCompose(functions -> {
             HashMap<Identifier, CompletableFuture<CommandFunction>> map2 = Maps.newHashMap();
             ServerCommandSource lv = new ServerCommandSource(CommandOutput.DUMMY, Vec3d.ZERO, Vec2f.ZERO, null, this.level, "", ScreenTexts.EMPTY, null, null);
             for (Map.Entry entry : functions.entrySet()) {
@@ -84,7 +85,7 @@ implements ResourceReloader {
             CompletableFuture[] completableFutures = map2.values().toArray(new CompletableFuture[0]);
             return CompletableFuture.allOf(completableFutures).handle((unused, ex) -> map2);
         });
-        return ((CompletableFuture)((CompletableFuture)completableFuture.thenCombine(completableFuture2, Pair::of)).thenCompose(synchronizer::whenPrepared)).thenAcceptAsync(intermediate -> {
+        return ((CompletableFuture)((CompletableFuture)completableFuture.thenCombine(completableFuture2, Pair::of)).thenCompose(reloadSynchronizer::whenPrepared)).thenAcceptAsync(intermediate -> {
             Map map = (Map)intermediate.getSecond();
             ImmutableMap.Builder builder = ImmutableMap.builder();
             map.forEach((id, functionFuture) -> ((CompletableFuture)functionFuture.handle((function, ex) -> {

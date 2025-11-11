@@ -33,7 +33,7 @@ extends Goal {
         if (this.llama.isLeashed() || this.llama.isFollowing()) {
             return false;
         }
-        List<Entity> list = this.llama.getWorld().getOtherEntities(this.llama, this.llama.getBoundingBox().expand(9.0, 4.0, 9.0), entity -> {
+        List<Entity> list = this.llama.getEntityWorld().getOtherEntities(this.llama, this.llama.getBoundingBox().expand(9.0, 4.0, 9.0), entity -> {
             EntityType<?> lv = entity.getType();
             return lv == EntityType.LLAMA || lv == EntityType.TRADER_LLAMA;
         });

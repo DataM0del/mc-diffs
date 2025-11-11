@@ -14,6 +14,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.render.SpecialGuiElementRenderer;
 import net.minecraft.client.gui.render.state.special.PlayerSkinGuiElementRenderState;
 import net.minecraft.client.render.DiffuseLighting;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -44,7 +45,7 @@ extends SpecialGuiElementRenderer<PlayerSkinGuiElementRenderState> {
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-arg.yRotation()));
         arg2.translate(0.0f, -1.6010001f, 0.0f);
         RenderLayer lv = arg.playerModel().getLayer(arg.texture());
-        arg.playerModel().render(arg2, this.vertexConsumers.getBuffer(lv), 0xF000F0, OverlayTexture.DEFAULT_UV);
+        arg.playerModel().render(arg2, this.vertexConsumers.getBuffer(lv), LightmapTextureManager.MAX_LIGHT_COORDINATE, OverlayTexture.DEFAULT_UV);
         this.vertexConsumers.draw();
         matrix4fStack.popMatrix();
     }

@@ -55,6 +55,7 @@ import net.minecraft.network.codec.PacketEncoder;
 import net.minecraft.network.encoding.StringEncoding;
 import net.minecraft.network.encoding.VarInts;
 import net.minecraft.network.encoding.VarLongs;
+import net.minecraft.network.encoding.VelocityEncoding;
 import net.minecraft.network.encryption.NetworkEncryptionException;
 import net.minecraft.network.encryption.NetworkEncryptionUtils;
 import net.minecraft.registry.Registry;
@@ -65,7 +66,6 @@ import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.util.math.MathHelper;
@@ -406,15 +406,6 @@ extends ByteBuf {
         buf.writeLong(pos.toLong());
     }
 
-    public ChunkSectionPos readChunkSectionPos() {
-        return ChunkSectionPos.from(this.readLong());
-    }
-
-    public PacketByteBuf writeChunkSectionPos(ChunkSectionPos pos) {
-        this.writeLong(pos.asLong());
-        return this;
-    }
-
     public GlobalPos readGlobalPos() {
         RegistryKey<World> lv = this.readRegistryKey(RegistryKeys.WORLD);
         BlockPos lv2 = this.readBlockPos();
@@ -479,6 +470,14 @@ extends ByteBuf {
 
     public void writeVec3d(Vec3d vec) {
         PacketByteBuf.writeVec3d(this, vec);
+    }
+
+    public Vec3d readVelocity() {
+        return VelocityEncoding.readVelocity(this);
+    }
+
+    public void writeVelocity(Vec3d velocity) {
+        VelocityEncoding.writeVelocity(this, velocity);
     }
 
     public <T extends Enum<T>> T readEnumConstant(Class<T> enumClass) {
@@ -558,7 +557,7 @@ extends ByteBuf {
 
     @Nullable
     public static NbtCompound readNbt(ByteBuf buf) {
-        NbtElement lv = PacketByteBuf.readNbt(buf, NbtSizeTracker.of(0x200000L));
+        NbtElement lv = PacketByteBuf.readNbt(buf, NbtSizeTracker.of(MAX_READ_NBT_SIZE));
         if (lv == null || lv instanceof NbtCompound) {
             return (NbtCompound)lv;
         }

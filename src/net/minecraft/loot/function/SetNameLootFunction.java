@@ -34,12 +34,12 @@ import org.slf4j.Logger;
 public class SetNameLootFunction
 extends ConditionalLootFunction {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public static final MapCodec<SetNameLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> SetNameLootFunction.addConditionsField(instance).and(instance.group(TextCodecs.CODEC.optionalFieldOf("name").forGetter(function -> function.name), LootContext.EntityTarget.CODEC.optionalFieldOf("entity").forGetter(function -> function.entity), Target.CODEC.optionalFieldOf("target", Target.CUSTOM_NAME).forGetter(function -> function.target))).apply((Applicative<SetNameLootFunction, ?>)instance, SetNameLootFunction::new));
+    public static final MapCodec<SetNameLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> SetNameLootFunction.addConditionsField(instance).and(instance.group(TextCodecs.CODEC.optionalFieldOf("name").forGetter(function -> function.name), LootContext.EntityReference.CODEC.optionalFieldOf("entity").forGetter(function -> function.entity), Target.CODEC.optionalFieldOf("target", Target.CUSTOM_NAME).forGetter(function -> function.target))).apply((Applicative<SetNameLootFunction, ?>)instance, SetNameLootFunction::new));
     private final Optional<Text> name;
-    private final Optional<LootContext.EntityTarget> entity;
+    private final Optional<LootContext.EntityReference> entity;
     private final Target target;
 
-    private SetNameLootFunction(List<LootCondition> conditions, Optional<Text> name, Optional<LootContext.EntityTarget> entity, Target target) {
+    private SetNameLootFunction(List<LootCondition> conditions, Optional<Text> name, Optional<LootContext.EntityReference> entity, Target target) {
         super(conditions);
         this.name = name;
         this.entity = entity;
@@ -55,7 +55,7 @@ extends ConditionalLootFunction {
         return this.entity.map(entity -> Set.of(entity.getParameter())).orElse(Set.of());
     }
 
-    public static UnaryOperator<Text> applySourceEntity(LootContext context, @Nullable LootContext.EntityTarget sourceEntity) {
+    public static UnaryOperator<Text> applySourceEntity(LootContext context, @Nullable LootContext.EntityReference sourceEntity) {
         Entity lv;
         if (sourceEntity != null && (lv = context.get(sourceEntity.getParameter())) != null) {
             ServerCommandSource lv2 = lv.getCommandSource(context.getWorld()).withLevel(2);
@@ -81,7 +81,7 @@ extends ConditionalLootFunction {
         return SetNameLootFunction.builder(conditions -> new SetNameLootFunction((List<LootCondition>)conditions, Optional.of(name), Optional.empty(), target));
     }
 
-    public static ConditionalLootFunction.Builder<?> builder(Text name, Target target, LootContext.EntityTarget entity) {
+    public static ConditionalLootFunction.Builder<?> builder(Text name, Target target, LootContext.EntityReference entity) {
         return SetNameLootFunction.builder(conditions -> new SetNameLootFunction((List<LootCondition>)conditions, Optional.of(name), Optional.of(entity), target));
     }
 

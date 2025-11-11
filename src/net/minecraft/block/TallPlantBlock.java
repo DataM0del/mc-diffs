@@ -97,7 +97,7 @@ extends PlantBlock {
 
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             if (player.shouldSkipBlockDrops()) {
                 TallPlantBlock.onBreakInCreative(world, pos, state, player);
             } else {

@@ -30,7 +30,7 @@ implements ClientPlayerTickable {
 
     @Override
     public void tick() {
-        World lv = this.player.getWorld();
+        World lv = this.player.getEntityWorld();
         BlockState lv2 = lv.getStatesInBoxIfLoaded(this.player.getBoundingBox().expand(0.0, -0.4f, 0.0).contract(1.0E-6)).filter(state -> state.isOf(Blocks.BUBBLE_COLUMN)).findFirst().orElse(null);
         if (lv2 != null) {
             if (!this.hasPlayedForCurrentColumn && !this.firstTick && lv2.isOf(Blocks.BUBBLE_COLUMN) && !this.player.isSpectator()) {

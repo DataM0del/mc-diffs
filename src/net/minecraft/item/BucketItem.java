@@ -73,7 +73,7 @@ implements FluidModificationItem {
                     lv7.getBucketFillSound().ifPresent(sound -> user.playSound((SoundEvent)sound, 1.0f, 1.0f));
                     world.emitGameEvent((Entity)user, GameEvent.FLUID_PICKUP, lv3);
                     ItemStack lv9 = ItemUsage.exchangeStack(lv, user, lv8);
-                    if (!world.isClient) {
+                    if (!world.isClient()) {
                         Criteria.FILLED_BUCKET.trigger((ServerPlayerEntity)user, lv8);
                     }
                     return ActionResult.SUCCESS.withNewHandStack(lv9);
@@ -109,8 +109,8 @@ implements FluidModificationItem {
 
     @Override
     public boolean placeFluid(@Nullable LivingEntity user, World world, BlockPos pos, @Nullable BlockHitResult hitResult) {
+        boolean bl4;
         FluidFillable lv4;
-        boolean bl2;
         Fluid fluid = this.fluid;
         if (!(fluid instanceof FlowableFluid)) {
             return false;
@@ -119,8 +119,10 @@ implements FluidModificationItem {
         BlockState lv2 = world.getBlockState(pos);
         Block lv3 = lv2.getBlock();
         boolean bl = lv2.canBucketPlace(this.fluid);
-        boolean bl3 = bl2 = lv2.isAir() || bl || lv3 instanceof FluidFillable && (lv4 = (FluidFillable)((Object)lv3)).canFillWithFluid(user, world, pos, lv2, this.fluid);
-        if (!bl2) {
+        boolean bl2 = user != null && user.isSneaking();
+        boolean bl3 = bl || lv3 instanceof FluidFillable && (lv4 = (FluidFillable)((Object)lv3)).canFillWithFluid(user, world, pos, lv2, this.fluid);
+        boolean bl5 = bl4 = lv2.isAir() || bl3 && (!bl2 || hitResult == null);
+        if (!bl4) {
             return hitResult != null && this.placeFluid(user, world, hitResult.getBlockPos().offset(hitResult.getSide()), null);
         }
         if (world.getDimension().ultrawarm() && this.fluid.isIn(FluidTags.WATER)) {
@@ -134,14 +136,14 @@ implements FluidModificationItem {
             return true;
         }
         if (lv3 instanceof FluidFillable) {
-            lv4 = (FluidFillable)((Object)lv3);
+            FluidFillable lv5 = (FluidFillable)((Object)lv3);
             if (this.fluid == Fluids.WATER) {
-                lv4.tryFillWithFluid(world, pos, lv2, lv.getStill(false));
+                lv5.tryFillWithFluid(world, pos, lv2, lv.getStill(false));
                 this.playEmptyingSound(user, world, pos);
                 return true;
             }
         }
-        if (!world.isClient && bl && !lv2.isLiquid()) {
+        if (!world.isClient() && bl && !lv2.isLiquid()) {
             world.breakBlock(pos, true);
         }
         if (world.setBlockState(pos, this.fluid.getDefaultState().getBlockState(), Block.NOTIFY_ALL_AND_REDRAW) || lv2.getFluidState().isStill()) {
@@ -155,6 +157,10 @@ implements FluidModificationItem {
         SoundEvent lv = this.fluid.isIn(FluidTags.LAVA) ? SoundEvents.ITEM_BUCKET_EMPTY_LAVA : SoundEvents.ITEM_BUCKET_EMPTY;
         world.playSound(user, pos, lv, SoundCategory.BLOCKS, 1.0f, 1.0f);
         world.emitGameEvent((Entity)user, GameEvent.FLUID_PLACE, pos);
+    }
+
+    public Fluid getFluid() {
+        return this.fluid;
     }
 }
 

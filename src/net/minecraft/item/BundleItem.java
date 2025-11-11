@@ -283,11 +283,11 @@ extends Item {
     }
 
     private static void playRemoveOneSound(Entity entity) {
-        entity.playSound(SoundEvents.ITEM_BUNDLE_REMOVE_ONE, 0.8f, 0.8f + entity.getWorld().getRandom().nextFloat() * 0.4f);
+        entity.playSound(SoundEvents.ITEM_BUNDLE_REMOVE_ONE, 0.8f, 0.8f + entity.getEntityWorld().getRandom().nextFloat() * 0.4f);
     }
 
     private static void playInsertSound(Entity entity) {
-        entity.playSound(SoundEvents.ITEM_BUNDLE_INSERT, 0.8f, 0.8f + entity.getWorld().getRandom().nextFloat() * 0.4f);
+        entity.playSound(SoundEvents.ITEM_BUNDLE_INSERT, 0.8f, 0.8f + entity.getEntityWorld().getRandom().nextFloat() * 0.4f);
     }
 
     private static void playInsertFailSound(Entity entity) {
@@ -295,7 +295,7 @@ extends Item {
     }
 
     private static void playDropContentsSound(World world, Entity entity) {
-        world.playSound(null, entity.getBlockPos(), SoundEvents.ITEM_BUNDLE_DROP_CONTENTS, SoundCategory.PLAYERS, 0.8f, 0.8f + entity.getWorld().getRandom().nextFloat() * 0.4f);
+        world.playSound(null, entity.getBlockPos(), SoundEvents.ITEM_BUNDLE_DROP_CONTENTS, SoundCategory.PLAYERS, 0.8f, 0.8f + entity.getEntityWorld().getRandom().nextFloat() * 0.4f);
     }
 
     private void onContentChanged(PlayerEntity user) {

@@ -18,13 +18,13 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.render.EndLightFlashManager;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
@@ -42,7 +42,8 @@ implements AutoCloseable {
     public static final int MAX_SKY_LIGHT_COORDINATE = 0xF00000;
     public static final int MAX_BLOCK_LIGHT_COORDINATE = 240;
     private static final int field_53098 = 16;
-    private static final int UBO_SIZE = new Std140SizeCalculator().putFloat().putFloat().putFloat().putInt().putFloat().putFloat().putFloat().putFloat().putVec3().get();
+    private static final int UBO_SIZE = new Std140SizeCalculator().putFloat().putFloat().putFloat().putFloat().putFloat().putFloat().putFloat().putVec3().putVec3().get();
+    private static final Vector3f ALTERNATE_SKY_LIGHT_COLOR = new Vector3f(0.9f, 0.5f, 1.0f);
     private final GpuTexture glTexture;
     private final GpuTextureView glTextureView;
     private boolean dirty;
@@ -93,6 +94,9 @@ implements AutoCloseable {
     }
 
     public void update(float tickProgress) {
+        float i;
+        float h;
+        Vector3f vector3f;
         if (!this.dirty) {
             return;
         }
@@ -104,30 +108,37 @@ implements AutoCloseable {
             return;
         }
         float g = lv2.getSkyBrightness(1.0f);
-        float h = lv2.getLightningTicksLeft() > 0 ? 1.0f : g * 0.95f + 0.05f;
-        float i = this.client.options.getDarknessEffectScale().getValue().floatValue();
-        float j = this.client.player.getEffectFadeFactor(StatusEffects.DARKNESS, tickProgress) * i;
-        float k = this.getDarkness(this.client.player, j, tickProgress) * i;
+        if (lv2.getDimensionEffects().hasAlternateSkyColor()) {
+            vector3f = new Vector3f(0.99f, 1.12f, 1.0f);
+            EndLightFlashManager lv3 = lv2.getEndLightFlashManager();
+            if (lv3 != null && !this.client.options.getHideLightningFlashes().getValue().booleanValue()) {
+                h = lv3.getSkyFactor(tickProgress);
+                i = this.client.inGameHud.getBossBarHud().shouldThickenFog() ? h / 3.0f : h;
+            } else {
+                i = 0.0f;
+            }
+        } else {
+            vector3f = new Vector3f(1.0f, 1.0f, 1.0f);
+            i = lv2.getLightningTicksLeft() > 0 ? 1.0f : g * 0.95f + 0.05f;
+        }
+        float j = this.client.options.getDarknessEffectScale().getValue().floatValue();
+        h = this.client.player.getEffectFadeFactor(StatusEffects.DARKNESS, tickProgress) * j;
+        float k = this.getDarkness(this.client.player, h, tickProgress) * j;
         float l = this.client.player.getUnderwaterVisibility();
         float m = this.client.player.hasStatusEffect(StatusEffects.NIGHT_VISION) ? GameRenderer.getNightVisionStrength(this.client.player, tickProgress) : (l > 0.0f && this.client.player.hasStatusEffect(StatusEffects.CONDUIT_POWER) ? l : 0.0f);
-        Vector3f vector3f = new Vector3f(g, g, 1.0f).lerp(new Vector3f(1.0f, 1.0f, 1.0f), 0.35f);
+        Vector3f vector3f2 = lv2.getDimensionEffects().hasAlternateSkyColor() ? ALTERNATE_SKY_LIGHT_COLOR : new Vector3f(g, g, 1.0f).lerp(new Vector3f(1.0f, 1.0f, 1.0f), 0.35f);
         float n = this.flickerIntensity + 1.5f;
         float o = lv2.getDimension().ambientLight();
-        boolean bl = lv2.getDimensionEffects().shouldBrightenLighting();
         float p = this.client.options.getGamma().getValue().floatValue();
-        RenderSystem.ShapeIndexBuffer lv3 = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
-        GpuBuffer gpuBuffer = lv3.getIndexBuffer(6);
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
         try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(this.buffer.getBlocking(), false, true);){
-            Std140Builder.intoBuffer(mappedView.data()).putFloat(o).putFloat(h).putFloat(n).putInt(bl ? 1 : 0).putFloat(m).putFloat(k).putFloat(this.renderer.getSkyDarkness(tickProgress)).putFloat(Math.max(0.0f, p - j)).putVec3(vector3f);
+            Std140Builder.intoBuffer(mappedView.data()).putFloat(o).putFloat(i).putFloat(n).putFloat(m).putFloat(k).putFloat(this.renderer.getSkyDarkness(tickProgress)).putFloat(Math.max(0.0f, p - h)).putVec3(vector3f2).putVec3(vector3f);
         }
         try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "Update light", this.glTextureView, OptionalInt.empty());){
             renderPass.setPipeline(RenderPipelines.BILT_SCREEN_LIGHTMAP);
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("LightmapInfo", this.buffer.getBlocking());
-            renderPass.setVertexBuffer(0, RenderSystem.getQuadVertexBuffer());
-            renderPass.setIndexBuffer(gpuBuffer, lv3.getIndexType());
-            renderPass.drawIndexed(0, 0, 6, 1);
+            renderPass.draw(0, 3);
         }
         this.buffer.rotate();
         lv.pop();

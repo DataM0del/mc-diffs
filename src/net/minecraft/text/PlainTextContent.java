@@ -15,7 +15,6 @@ import net.minecraft.text.TextContent;
 public interface PlainTextContent
 extends TextContent {
     public static final MapCodec<PlainTextContent> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("text")).forGetter(PlainTextContent::string)).apply((Applicative<PlainTextContent, ?>)instance, PlainTextContent::of));
-    public static final TextContent.Type<PlainTextContent> TYPE = new TextContent.Type<PlainTextContent>(CODEC, "text");
     public static final PlainTextContent EMPTY = new PlainTextContent(){
 
         public String toString() {
@@ -34,9 +33,8 @@ extends TextContent {
 
     public String string();
 
-    @Override
-    default public TextContent.Type<?> getType() {
-        return TYPE;
+    default public MapCodec<PlainTextContent> getCodec() {
+        return CODEC;
     }
 
     public record Literal(String string) implements PlainTextContent

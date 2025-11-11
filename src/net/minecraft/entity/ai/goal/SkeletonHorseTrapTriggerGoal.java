@@ -31,12 +31,12 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        return this.skeletonHorse.getWorld().isPlayerInRange(this.skeletonHorse.getX(), this.skeletonHorse.getY(), this.skeletonHorse.getZ(), 10.0);
+        return this.skeletonHorse.getEntityWorld().isPlayerInRange(this.skeletonHorse.getX(), this.skeletonHorse.getY(), this.skeletonHorse.getZ(), 10.0);
     }
 
     @Override
     public void tick() {
-        ServerWorld lv = (ServerWorld)this.skeletonHorse.getWorld();
+        ServerWorld lv = (ServerWorld)this.skeletonHorse.getEntityWorld();
         LocalDifficulty lv2 = lv.getLocalDifficulty(this.skeletonHorse.getBlockPos());
         this.skeletonHorse.setTrapped(false);
         this.skeletonHorse.setTame(true);
@@ -66,9 +66,9 @@ extends Goal {
 
     @Nullable
     private AbstractHorseEntity getHorse(LocalDifficulty localDifficulty) {
-        SkeletonHorseEntity lv = EntityType.SKELETON_HORSE.create(this.skeletonHorse.getWorld(), SpawnReason.TRIGGERED);
+        SkeletonHorseEntity lv = EntityType.SKELETON_HORSE.create(this.skeletonHorse.getEntityWorld(), SpawnReason.TRIGGERED);
         if (lv != null) {
-            lv.initialize((ServerWorld)this.skeletonHorse.getWorld(), localDifficulty, SpawnReason.TRIGGERED, null);
+            lv.initialize((ServerWorld)this.skeletonHorse.getEntityWorld(), localDifficulty, SpawnReason.TRIGGERED, null);
             lv.setPosition(this.skeletonHorse.getX(), this.skeletonHorse.getY(), this.skeletonHorse.getZ());
             lv.timeUntilRegen = 60;
             lv.setPersistent();
@@ -80,9 +80,9 @@ extends Goal {
 
     @Nullable
     private SkeletonEntity getSkeleton(LocalDifficulty localDifficulty, AbstractHorseEntity vehicle) {
-        SkeletonEntity lv = EntityType.SKELETON.create(vehicle.getWorld(), SpawnReason.TRIGGERED);
+        SkeletonEntity lv = EntityType.SKELETON.create(vehicle.getEntityWorld(), SpawnReason.TRIGGERED);
         if (lv != null) {
-            lv.initialize((ServerWorld)vehicle.getWorld(), localDifficulty, SpawnReason.TRIGGERED, null);
+            lv.initialize((ServerWorld)vehicle.getEntityWorld(), localDifficulty, SpawnReason.TRIGGERED, null);
             lv.setPosition(vehicle.getX(), vehicle.getY(), vehicle.getZ());
             lv.timeUntilRegen = 60;
             lv.setPersistent();
@@ -98,7 +98,7 @@ extends Goal {
     private void enchantEquipment(SkeletonEntity rider, EquipmentSlot slot, LocalDifficulty localDifficulty) {
         ItemStack lv = rider.getEquippedStack(slot);
         lv.set(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-        EnchantmentHelper.applyEnchantmentProvider(lv, rider.getWorld().getRegistryManager(), EnchantmentProviders.MOB_SPAWN_EQUIPMENT, localDifficulty, rider.getRandom());
+        EnchantmentHelper.applyEnchantmentProvider(lv, rider.getEntityWorld().getRegistryManager(), EnchantmentProviders.MOB_SPAWN_EQUIPMENT, localDifficulty, rider.getRandom());
         rider.equipStack(slot, lv);
     }
 }

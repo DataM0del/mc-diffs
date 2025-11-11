@@ -186,7 +186,7 @@ JumpingMount {
     }
 
     public void setOwner(@Nullable LivingEntity entity) {
-        this.ownerReference = entity != null ? new LazyEntityReference<LivingEntity>(entity) : null;
+        this.ownerReference = LazyEntityReference.of(entity);
     }
 
     public void setTame(boolean tame) {
@@ -269,7 +269,7 @@ JumpingMount {
         SoundEvent lv;
         this.setEating();
         if (!this.isSilent() && (lv = this.getEatSound()) != null) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
     }
 
@@ -345,7 +345,7 @@ JumpingMount {
         if (state.isLiquid()) {
             return;
         }
-        BlockState lv = this.getWorld().getBlockState(pos.up());
+        BlockState lv = this.getEntityWorld().getBlockState(pos.up());
         BlockSoundGroup lv2 = state.getSoundGroup();
         if (lv.isOf(Blocks.SNOW)) {
             lv2 = lv.getSoundGroup();
@@ -397,7 +397,7 @@ JumpingMount {
 
     @Override
     public void openInventory(PlayerEntity player) {
-        if (!this.getWorld().isClient && (!this.hasPassengers() || this.hasPassenger(player)) && this.isTame()) {
+        if (!this.getEntityWorld().isClient() && (!this.hasPassengers() || this.hasPassenger(player)) && this.isTame()) {
             player.openHorseInventory(this, this.items);
         }
     }
@@ -407,7 +407,7 @@ JumpingMount {
         if (bl) {
             stack.decrementUnlessCreative(1, player);
         }
-        return bl || this.getWorld().isClient ? ActionResult.SUCCESS_SERVER : ActionResult.PASS;
+        return bl || this.getEntityWorld().isClient() ? ActionResult.SUCCESS_SERVER : ActionResult.PASS;
     }
 
     protected boolean receiveFood(PlayerEntity player, ItemStack item) {
@@ -438,7 +438,7 @@ JumpingMount {
             f = 4.0f;
             i = 60;
             j = 5;
-            if (!this.getWorld().isClient && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
+            if (!this.getEntityWorld().isClient() && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
                 bl = true;
                 this.lovePlayer(player);
             }
@@ -446,7 +446,7 @@ JumpingMount {
             f = 10.0f;
             i = 240;
             j = 10;
-            if (!this.getWorld().isClient && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
+            if (!this.getEntityWorld().isClient() && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
                 bl = true;
                 this.lovePlayer(player);
             }
@@ -456,13 +456,13 @@ JumpingMount {
             bl = true;
         }
         if (this.isBaby() && i > 0) {
-            this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
-            if (!this.getWorld().isClient) {
+            this.getEntityWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+            if (!this.getEntityWorld().isClient()) {
                 this.growUp(i);
                 bl = true;
             }
         }
-        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || this.getWorld().isClient)) {
+        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || this.getEntityWorld().isClient())) {
             this.addTemper(j);
             bl = true;
         }
@@ -476,7 +476,7 @@ JumpingMount {
     protected void putPlayerOnBack(PlayerEntity player) {
         this.setEatingGrass(false);
         this.setNotAngry();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             player.setYaw(this.getYaw());
             player.setPitch(this.getPitch());
             player.startRiding(this);
@@ -519,7 +519,7 @@ JumpingMount {
                     this.wagTail();
                 }
                 super.tickMovement();
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (!(world instanceof ServerWorld)) break block8;
                 lv = (ServerWorld)world;
                 if (this.isAlive()) break block9;
@@ -543,7 +543,7 @@ JumpingMount {
 
     protected void walkToParent(ServerWorld world) {
         AbstractHorseEntity lv;
-        if (this.isBred() && this.isBaby() && !this.isEatingGrass() && (lv = world.getClosestEntity(AbstractHorseEntity.class, PARENT_HORSE_PREDICATE, this, this.getX(), this.getY(), this.getZ(), this.getBoundingBox().expand(16.0))) != null && this.squaredDistanceTo(lv) > 4.0) {
+        if (this.isBred() && this.isBaby() && !this.isEatingGrass() && (lv = world.getClosestEntity(AbstractHorseEntity.class, PARENT_HORSE_PREDICATE, (LivingEntity)this, this.getX(), this.getY(), this.getZ(), this.getBoundingBox().expand(16.0))) != null && this.squaredDistanceTo(lv) > 4.0) {
             this.navigation.findPathTo(lv, 0);
         }
     }
@@ -636,7 +636,7 @@ JumpingMount {
     }
 
     private void setEating() {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.eatingTicks = 1;
             this.setHorseFlag(EATING_FLAG, true);
         }
@@ -663,13 +663,13 @@ JumpingMount {
     }
 
     public void updateAnger() {
-        if (this.shouldAmbientStand() && (this.canActVoluntarily() || !this.getWorld().isClient)) {
+        if (this.shouldAmbientStand() && (this.canActVoluntarily() || !this.getEntityWorld().isClient())) {
             this.setAngry(20);
         }
     }
 
     public void playAngrySound() {
-        if (!this.isAngry() && !this.getWorld().isClient) {
+        if (!this.isAngry() && !this.getEntityWorld().isClient()) {
             this.updateAnger();
             this.playSound(this.getAngrySound());
         }
@@ -681,7 +681,7 @@ JumpingMount {
         if (player instanceof ServerPlayerEntity) {
             Criteria.TAME_ANIMAL.trigger((ServerPlayerEntity)player, this);
         }
-        this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
         return true;
     }
 
@@ -707,6 +707,12 @@ JumpingMount {
 
     protected Vec2f getControlledRotation(LivingEntity controllingPassenger) {
         return new Vec2f(controllingPassenger.getPitch() * 0.5f, controllingPassenger.getYaw());
+    }
+
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        passenger.setAngles(this.getYaw(0.0f), this.getPitch(0.0f));
     }
 
     @Override
@@ -760,7 +766,7 @@ JumpingMount {
         this.setBred(view.getBoolean("Bred", false));
         this.setTemper(view.getInt("Temper", 0));
         this.setTame(view.getBoolean("Tame", false));
-        this.ownerReference = LazyEntityReference.fromDataOrPlayerName(view, "Owner", this.getWorld());
+        this.ownerReference = LazyEntityReference.fromDataOrPlayerName(view, "Owner", this.getEntityWorld());
     }
 
     @Override
@@ -859,7 +865,7 @@ JumpingMount {
             double d = this.random.nextGaussian() * 0.02;
             double e = this.random.nextGaussian() * 0.02;
             double f = this.random.nextGaussian() * 0.02;
-            this.getWorld().addParticleClient(lv, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+            this.getEntityWorld().addParticleClient(lv, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
         }
     }
 
@@ -929,12 +935,12 @@ JumpingMount {
             lv.set(d, e, f);
             double g = this.getBoundingBox().maxY + 0.75;
             do {
-                double h = this.getWorld().getDismountHeight(lv);
+                double h = this.getEntityWorld().getDismountHeight(lv);
                 if ((double)lv.getY() + h > g) continue block0;
                 if (Dismounting.canDismountInBlock(h)) {
                     Box lv3 = passenger.getBoundingBox(lv2);
                     Vec3d lv4 = new Vec3d(d, (double)lv.getY() + h, f);
-                    if (Dismounting.canPlaceEntityAt(this.getWorld(), passenger, lv3.offset(lv4))) {
+                    if (Dismounting.canPlaceEntityAt(this.getEntityWorld(), passenger, lv3.offset(lv4))) {
                         passenger.setPose(lv2);
                         return lv4;
                     }
@@ -957,7 +963,7 @@ JumpingMount {
         if (lv4 != null) {
             return lv4;
         }
-        return this.getPos();
+        return this.getEntityPos();
     }
 
     protected void initAttributes(Random random) {

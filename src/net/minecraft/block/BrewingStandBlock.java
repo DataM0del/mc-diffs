@@ -26,6 +26,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
@@ -56,7 +57,7 @@ extends BlockWithEntity {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return world.isClient ? null : BrewingStandBlock.validateTicker(type, BlockEntityType.BREWING_STAND, BrewingStandBlockEntity::tick);
+        return world.isClient() ? null : BrewingStandBlock.validateTicker(type, BlockEntityType.BREWING_STAND, BrewingStandBlockEntity::tick);
     }
 
     @Override
@@ -67,7 +68,7 @@ extends BlockWithEntity {
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         BlockEntity blockEntity;
-        if (!world.isClient && (blockEntity = world.getBlockEntity(pos)) instanceof BrewingStandBlockEntity) {
+        if (!world.isClient() && (blockEntity = world.getBlockEntity(pos)) instanceof BrewingStandBlockEntity) {
             BrewingStandBlockEntity lv = (BrewingStandBlockEntity)blockEntity;
             player.openHandledScreen(lv);
             player.incrementStat(Stats.INTERACT_WITH_BREWINGSTAND);
@@ -94,7 +95,7 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 

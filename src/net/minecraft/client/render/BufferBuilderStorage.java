@@ -50,7 +50,7 @@ public class BufferBuilderStorage {
             BufferBuilderStorage.assignBufferBuilder(map, RenderLayer.getWaterMask());
         });
         this.entityVertexConsumers = VertexConsumerProvider.immediate(sequencedMap, new BufferAllocator(786432));
-        this.outlineVertexConsumers = new OutlineVertexConsumerProvider(this.entityVertexConsumers);
+        this.outlineVertexConsumers = new OutlineVertexConsumerProvider();
         SequencedMap sequencedMap2 = Util.make(new Object2ObjectLinkedOpenHashMap(), objectMap -> ModelBaker.BLOCK_DESTRUCTION_RENDER_LAYERS.forEach(renderLayer -> BufferBuilderStorage.assignBufferBuilder(objectMap, renderLayer)));
         this.effectVertexConsumers = VertexConsumerProvider.immediate(sequencedMap2, new BufferAllocator(0));
     }

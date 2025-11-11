@@ -17,13 +17,15 @@ import net.minecraft.util.math.BlockPos;
 
 public class SmokerBlockEntity
 extends AbstractFurnaceBlockEntity {
+    private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.smoker");
+
     public SmokerBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityType.SMOKER, pos, state, RecipeType.SMOKING);
     }
 
     @Override
     protected Text getContainerName() {
-        return Text.translatable("container.smoker");
+        return CONTAINER_NAME_TEXT;
     }
 
     @Override

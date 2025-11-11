@@ -25,9 +25,11 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.LogoDrawer;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.render.block.entity.AbstractEndPortalBlockEntityRenderer;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.texture.TextureSetup;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.sound.MusicSound;
@@ -41,7 +43,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.math.random.Random;
 import org.apache.commons.lang3.StringUtils;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -98,30 +99,30 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_UP) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.isUp()) {
             this.speedMultiplier = -1;
-        } else if (keyCode == GLFW.GLFW_KEY_LEFT_CONTROL || keyCode == GLFW.GLFW_KEY_RIGHT_CONTROL) {
-            this.pressedCtrlKeys.add(keyCode);
-        } else if (keyCode == GLFW.GLFW_KEY_SPACE) {
+        } else if (input.key() == InputUtil.GLFW_KEY_LEFT_CONTROL || input.key() == InputUtil.GLFW_KEY_RIGHT_CONTROL) {
+            this.pressedCtrlKeys.add(input.key());
+        } else if (input.key() == InputUtil.GLFW_KEY_SPACE) {
             this.spaceKeyPressed = true;
         }
         this.speed = this.getSpeed();
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_UP) {
+    public boolean keyReleased(KeyInput input) {
+        if (input.isUp()) {
             this.speedMultiplier = 1;
         }
-        if (keyCode == GLFW.GLFW_KEY_SPACE) {
+        if (input.key() == InputUtil.GLFW_KEY_SPACE) {
             this.spaceKeyPressed = false;
-        } else if (keyCode == GLFW.GLFW_KEY_LEFT_CONTROL || keyCode == GLFW.GLFW_KEY_RIGHT_CONTROL) {
-            this.pressedCtrlKeys.remove(keyCode);
+        } else if (input.key() == InputUtil.GLFW_KEY_LEFT_CONTROL || input.key() == InputUtil.GLFW_KEY_RIGHT_CONTROL) {
+            this.pressedCtrlKeys.remove(input.key());
         }
         this.speed = this.getSpeed();
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(input);
     }
 
     @Override
@@ -280,7 +281,7 @@ extends Screen {
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.endCredits) {
             TextureManager lv = MinecraftClient.getInstance().getTextureManager();
-            TextureSetup lv2 = TextureSetup.of(lv.getTexture(EndPortalBlockEntityRenderer.SKY_TEXTURE).getGlTextureView(), lv.getTexture(EndPortalBlockEntityRenderer.PORTAL_TEXTURE).getGlTextureView());
+            TextureSetup lv2 = TextureSetup.of(lv.getTexture(AbstractEndPortalBlockEntityRenderer.SKY_TEXTURE).getGlTextureView(), lv.getTexture(AbstractEndPortalBlockEntityRenderer.PORTAL_TEXTURE).getGlTextureView());
             context.fill(RenderPipelines.END_PORTAL, lv2, 0, 0, this.width, this.height);
         } else {
             super.renderBackground(context, mouseX, mouseY, deltaTicks);
@@ -296,6 +297,11 @@ extends Screen {
     @Override
     public boolean shouldPause() {
         return !this.endCredits;
+    }
+
+    @Override
+    public boolean keepOpenThroughPortal() {
+        return true;
     }
 
     @Override

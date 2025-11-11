@@ -26,7 +26,7 @@ implements SpecialSpawner {
     private int cooldown;
 
     @Override
-    public void spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
+    public void spawn(ServerWorld world, boolean spawnMonsters) {
         if (!spawnMonsters) {
             return;
         }

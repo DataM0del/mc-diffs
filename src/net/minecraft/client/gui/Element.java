@@ -9,30 +9,31 @@ package net.minecraft.client.gui;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.navigation.GuiNavigation;
 import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.client.gui.navigation.Navigable;
 import net.minecraft.client.gui.navigation.NavigationDirection;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public interface Element
 extends Navigable {
-    public static final long MAX_DOUBLE_CLICK_INTERVAL = 250L;
-
     default public void mouseMoved(double mouseX, double mouseY) {
     }
 
-    default public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    default public boolean mouseClicked(Click click, boolean doubled) {
         return false;
     }
 
-    default public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    default public boolean mouseReleased(Click click) {
         return false;
     }
 
-    default public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    default public boolean mouseDragged(Click click, double offsetX, double offsetY) {
         return false;
     }
 
@@ -40,15 +41,15 @@ extends Navigable {
         return false;
     }
 
-    default public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    default public boolean keyPressed(KeyInput input) {
         return false;
     }
 
-    default public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+    default public boolean keyReleased(KeyInput input) {
         return false;
     }
 
-    default public boolean charTyped(char chr, int modifiers) {
+    default public boolean charTyped(CharInput input) {
         return false;
     }
 
@@ -64,6 +65,10 @@ extends Navigable {
     public void setFocused(boolean var1);
 
     public boolean isFocused();
+
+    default public boolean isClickable() {
+        return true;
+    }
 
     @Nullable
     default public GuiNavigationPath getFocusedPath() {

@@ -118,7 +118,7 @@ implements FlyingItemEntity {
         if (this.wasShotByEntity()) {
             if (this.shooter == null) {
                 this.dataTracker.get(SHOOTER_ENTITY_ID).ifPresent(id -> {
-                    Entity lv = this.getWorld().getEntityById(id);
+                    Entity lv = this.getEntityWorld().getEntityById(id);
                     if (lv instanceof LivingEntity) {
                         this.shooter = (LivingEntity)lv;
                     }
@@ -156,13 +156,13 @@ implements FlyingItemEntity {
         }
         this.updateRotation();
         if (this.life == 0 && !this.isSilent()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, SoundCategory.AMBIENT, 3.0f, 1.0f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_FIREWORK_ROCKET_LAUNCH, SoundCategory.AMBIENT, 3.0f, 1.0f);
         }
         ++this.life;
-        if (this.getWorld().isClient && this.life % 2 < 2) {
-            this.getWorld().addParticleClient(ParticleTypes.FIREWORK, this.getX(), this.getY(), this.getZ(), this.random.nextGaussian() * 0.05, -this.getVelocity().y * 0.5, this.random.nextGaussian() * 0.05);
+        if (this.getEntityWorld().isClient() && this.life % 2 < 2) {
+            this.getEntityWorld().addParticleClient(ParticleTypes.FIREWORK, this.getX(), this.getY(), this.getZ(), this.random.nextGaussian() * 0.05, -this.getVelocity().y * 0.5, this.random.nextGaussian() * 0.05);
         }
-        if (this.life > this.lifeTime && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.life > this.lifeTime && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv5 = (ServerWorld)world;
             this.explodeAndRemove(lv5);
         }
@@ -178,7 +178,7 @@ implements FlyingItemEntity {
     @Override
     protected void onEntityHit(EntityHitResult entityHitResult) {
         super.onEntityHit(entityHitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.explodeAndRemove(lv);
@@ -188,8 +188,8 @@ implements FlyingItemEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         BlockPos lv = new BlockPos(blockHitResult.getBlockPos());
-        this.getWorld().getBlockState(lv).onEntityCollision(this.getWorld(), lv, this, EntityCollisionHandler.DUMMY);
-        World world = this.getWorld();
+        this.getEntityWorld().getBlockState(lv).onEntityCollision(this.getEntityWorld(), lv, this, EntityCollisionHandler.DUMMY);
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             if (this.hasExplosionEffects()) {
@@ -214,14 +214,14 @@ implements FlyingItemEntity {
                 this.shooter.damage(world, this.getDamageSources().fireworks(this, this.getOwner()), 5.0f + (float)(list.size() * 2));
             }
             double d = 5.0;
-            Vec3d lv = this.getPos();
-            List<LivingEntity> list2 = this.getWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox().expand(5.0));
+            Vec3d lv = this.getEntityPos();
+            List<LivingEntity> list2 = this.getEntityWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox().expand(5.0));
             for (LivingEntity lv2 : list2) {
                 if (lv2 == this.shooter || this.squaredDistanceTo(lv2) > 25.0) continue;
                 boolean bl = false;
                 for (int i = 0; i < 2; ++i) {
                     Vec3d lv3 = new Vec3d(lv2.getX(), lv2.getBodyY(0.5 * (double)i), lv2.getZ());
-                    BlockHitResult lv4 = this.getWorld().raycast(new RaycastContext(lv, lv3, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
+                    BlockHitResult lv4 = this.getEntityWorld().raycast(new RaycastContext(lv, lv3, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
                     if (((HitResult)lv4).getType() != HitResult.Type.MISS) continue;
                     bl = true;
                     break;
@@ -243,9 +243,9 @@ implements FlyingItemEntity {
 
     @Override
     public void handleStatus(byte status) {
-        if (status == EntityStatuses.EXPLODE_FIREWORK_CLIENT && this.getWorld().isClient) {
+        if (status == EntityStatuses.EXPLODE_FIREWORK_CLIENT && this.getEntityWorld().isClient()) {
             Vec3d lv = this.getVelocity();
-            this.getWorld().addFireworkParticle(this.getX(), this.getY(), this.getZ(), lv.x, lv.y, lv.z, this.getExplosions());
+            this.getEntityWorld().addFireworkParticle(this.getX(), this.getY(), this.getZ(), lv.x, lv.y, lv.z, this.getExplosions());
         }
         super.handleStatus(status);
     }
@@ -290,8 +290,8 @@ implements FlyingItemEntity {
 
     @Override
     public DoubleDoubleImmutablePair getKnockback(LivingEntity target, DamageSource source) {
-        double d = target.getPos().x - this.getPos().x;
-        double e = target.getPos().z - this.getPos().z;
+        double d = target.getEntityPos().x - this.getEntityPos().x;
+        double e = target.getEntityPos().z - this.getEntityPos().z;
         return DoubleDoubleImmutablePair.of(d, e);
     }
 }

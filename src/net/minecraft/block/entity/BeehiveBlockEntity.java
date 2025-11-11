@@ -9,7 +9,6 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -24,19 +23,19 @@ import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BeesComponent;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.passive.BeeEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.network.DebugInfoSender;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.storage.NbtWriteView;
@@ -47,6 +46,9 @@ import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.DebugTrackable;
+import net.minecraft.world.debug.data.BeeHiveDebugData;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -102,7 +104,7 @@ extends BlockEntity {
             for (Entity lv : list) {
                 if (!(lv instanceof BeeEntity)) continue;
                 BeeEntity lv2 = (BeeEntity)lv;
-                if (!(player.getPos().squaredDistanceTo(lv.getPos()) <= 16.0)) continue;
+                if (!(player.getEntityPos().squaredDistanceTo(lv.getEntityPos()) <= 16.0)) continue;
                 if (!this.isSmoked()) {
                     lv2.setTarget(player);
                     continue;
@@ -235,7 +237,6 @@ extends BlockEntity {
             double f = (double)pos.getZ() + 0.5;
             world.playSound(null, d, e, f, SoundEvents.BLOCK_BEEHIVE_WORK, SoundCategory.BLOCKS, 1.0f, 1.0f);
         }
-        DebugInfoSender.sendBeehiveDebugData(world, pos, state, blockEntity);
     }
 
     @Override
@@ -277,6 +278,11 @@ extends BlockEntity {
         return this.bees.stream().map(Bee::createData).toList();
     }
 
+    @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
+        tracker.track(DebugSubscriptionTypes.BEE_HIVES, () -> BeeHiveDebugData.fromBeehive(this));
+    }
+
     public static enum BeeState {
         HONEY_DELIVERED,
         BEE_RELEASED,
@@ -284,10 +290,10 @@ extends BlockEntity {
 
     }
 
-    public record BeeData(NbtComponent entityData, int ticksInHive, int minTicksInHive) {
-        public static final Codec<BeeData> CODEC = RecordCodecBuilder.create(instance -> instance.group(NbtComponent.CODEC.optionalFieldOf("entity_data", NbtComponent.DEFAULT).forGetter(BeeData::entityData), ((MapCodec)Codec.INT.fieldOf("ticks_in_hive")).forGetter(BeeData::ticksInHive), ((MapCodec)Codec.INT.fieldOf("min_ticks_in_hive")).forGetter(BeeData::minTicksInHive)).apply((Applicative<BeeData, ?>)instance, BeeData::new));
+    public record BeeData(TypedEntityData<EntityType<?>> entityData, int ticksInHive, int minTicksInHive) {
+        public static final Codec<BeeData> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)TypedEntityData.createCodec(EntityType.CODEC).fieldOf("entity_data")).forGetter(BeeData::entityData), ((MapCodec)Codec.INT.fieldOf("ticks_in_hive")).forGetter(BeeData::ticksInHive), ((MapCodec)Codec.INT.fieldOf("min_ticks_in_hive")).forGetter(BeeData::minTicksInHive)).apply((Applicative<BeeData, ?>)instance, BeeData::new));
         public static final Codec<List<BeeData>> LIST_CODEC = CODEC.listOf();
-        public static final PacketCodec<ByteBuf, BeeData> PACKET_CODEC = PacketCodec.tuple(NbtComponent.PACKET_CODEC, BeeData::entityData, PacketCodecs.VAR_INT, BeeData::ticksInHive, PacketCodecs.VAR_INT, BeeData::minTicksInHive, BeeData::new);
+        public static final PacketCodec<RegistryByteBuf, BeeData> PACKET_CODEC = PacketCodec.tuple(TypedEntityData.createPacketCodec(EntityType.PACKET_CODEC), BeeData::entityData, PacketCodecs.VAR_INT, BeeData::ticksInHive, PacketCodecs.VAR_INT, BeeData::minTicksInHive, BeeData::new);
 
         public static BeeData of(Entity entity) {
             try (ErrorReporter.Logging lv = new ErrorReporter.Logging(entity.getErrorReporterContext(), LOGGER);){
@@ -296,22 +302,20 @@ extends BlockEntity {
                 IRRELEVANT_BEE_NBT_KEYS.forEach(lv2::remove);
                 NbtCompound lv3 = lv2.getNbt();
                 boolean bl = lv3.getBoolean("HasNectar", false);
-                BeeData beeData = new BeeData(NbtComponent.of(lv3), 0, bl ? 2400 : 600);
+                BeeData beeData = new BeeData(TypedEntityData.create(entity.getType(), lv3), 0, bl ? 2400 : 600);
                 return beeData;
             }
         }
 
         public static BeeData create(int ticksInHive) {
-            NbtCompound lv = new NbtCompound();
-            lv.putString("id", Registries.ENTITY_TYPE.getId(EntityType.BEE).toString());
-            return new BeeData(NbtComponent.of(lv), ticksInHive, 600);
+            return new BeeData(TypedEntityData.create(EntityType.BEE, new NbtCompound()), ticksInHive, 600);
         }
 
         @Nullable
         public Entity loadEntity(World world, BlockPos pos) {
-            NbtCompound lv = this.entityData.copyNbt();
+            NbtCompound lv = this.entityData.copyNbtWithoutId();
             IRRELEVANT_BEE_NBT_KEYS.forEach(lv::remove);
-            Entity lv2 = EntityType.loadEntityWithPassengers(lv, world, SpawnReason.LOAD, entity -> entity);
+            Entity lv2 = EntityType.loadEntityWithPassengers(this.entityData.getType(), lv, world, SpawnReason.LOAD, entity -> entity);
             if (lv2 == null || !lv2.getType().isIn(EntityTypeTags.BEEHIVE_INHABITORS)) {
                 return null;
             }
@@ -353,7 +357,7 @@ extends BlockEntity {
         }
 
         public boolean hasNectar() {
-            return this.data.entityData.getNbt().getBoolean("HasNectar", false);
+            return this.data.entityData.getNbtWithoutId().getBoolean("HasNectar", false);
         }
     }
 }

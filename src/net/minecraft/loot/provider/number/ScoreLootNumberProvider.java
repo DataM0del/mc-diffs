@@ -35,11 +35,11 @@ public record ScoreLootNumberProvider(LootScoreProvider target, String score, fl
         return this.target.getRequiredParameters();
     }
 
-    public static ScoreLootNumberProvider create(LootContext.EntityTarget target, String score) {
+    public static ScoreLootNumberProvider create(LootContext.EntityReference target, String score) {
         return ScoreLootNumberProvider.create(target, score, 1.0f);
     }
 
-    public static ScoreLootNumberProvider create(LootContext.EntityTarget target, String score, float scale) {
+    public static ScoreLootNumberProvider create(LootContext.EntityReference target, String score, float scale) {
         return new ScoreLootNumberProvider(ContextLootScoreProvider.create(target), score, scale);
     }
 

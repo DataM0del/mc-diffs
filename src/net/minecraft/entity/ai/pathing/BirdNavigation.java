@@ -9,7 +9,6 @@ import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.PathNodeNavigator;
 import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -39,7 +38,7 @@ extends EntityNavigation {
 
     @Override
     protected Vec3d getPos() {
-        return this.entity.getPos();
+        return this.entity.getEntityPos();
     }
 
     @Override
@@ -65,7 +64,6 @@ extends EntityNavigation {
                 this.currentPath.next();
             }
         }
-        DebugInfoSender.sendPathfindingData(this.world, this.entity, this.currentPath, this.nodeReachProximity);
         if (this.isIdle()) {
             return;
         }

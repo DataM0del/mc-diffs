@@ -109,7 +109,7 @@ extends AnimalEntity {
     @Override
     protected void initGoals() {
         this.goalSelector.add(1, new SwimGoal(this));
-        this.goalSelector.add(1, new PowderSnowJumpGoal(this, this.getWorld()));
+        this.goalSelector.add(1, new PowderSnowJumpGoal(this, this.getEntityWorld()));
         this.goalSelector.add(1, new EscapeDangerGoal(this, 2.2));
         this.goalSelector.add(2, new AnimalMateGoal(this, 0.8));
         this.goalSelector.add(3, new TemptGoal(this, 1.0, stack -> stack.isIn(ItemTags.RABBIT_FOOD), false));
@@ -148,8 +148,8 @@ extends AnimalEntity {
         if (d > 0.0 && (e = this.getVelocity().horizontalLengthSquared()) < 0.01) {
             this.updateVelocity(0.1f, new Vec3d(0.0, 0.0, 1.0));
         }
-        if (!this.getWorld().isClient) {
-            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_SPRINTING_PARTICLES_OR_RESET_SPAWNER_MINECART_SPAWN_DELAY);
+        if (!this.getEntityWorld().isClient()) {
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_SPRINTING_PARTICLES_OR_RESET_SPAWNER_MINECART_SPAWN_DELAY);
         }
     }
 
@@ -573,7 +573,7 @@ extends AnimalEntity {
             super.tick();
             this.rabbit.getLookControl().lookAt((double)this.targetPos.getX() + 0.5, this.targetPos.getY() + 1, (double)this.targetPos.getZ() + 0.5, 10.0f, this.rabbit.getMaxLookPitchChange());
             if (this.hasReached()) {
-                World lv = this.rabbit.getWorld();
+                World lv = this.rabbit.getEntityWorld();
                 BlockPos lv2 = this.targetPos.up();
                 BlockState lv3 = lv.getBlockState(lv2);
                 Block lv4 = lv3.getBlock();

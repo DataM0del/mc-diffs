@@ -11,7 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
@@ -37,13 +37,12 @@ extends FeatureRenderer<HappyGhastEntityRenderState, M> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, HappyGhastEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, HappyGhastEntityRenderState arg3, float f, float g) {
         if (!arg3.hasRopes || !arg3.harnessStack.isIn(ItemTags.HARNESSES)) {
             return;
         }
         HappyGhastEntityModel lv = arg3.baby ? this.babyModel : this.model;
-        lv.setAngles(arg3);
-        lv.render(arg, arg2.getBuffer(this.renderLayer), i, OverlayTexture.DEFAULT_UV);
+        arg2.submitModel(lv, arg3, arg, this.renderLayer, i, OverlayTexture.DEFAULT_UV, arg3.outlineColor, null);
     }
 }
 

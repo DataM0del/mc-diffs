@@ -15,7 +15,6 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Colors;
 import net.minecraft.util.math.ColorHelper;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
@@ -53,10 +52,6 @@ public interface VertexConsumer {
 
     default public VertexConsumer color(int argb) {
         return this.color(ColorHelper.getRed(argb), ColorHelper.getGreen(argb), ColorHelper.getBlue(argb), ColorHelper.getAlpha(argb));
-    }
-
-    default public VertexConsumer colorRgb(int rgb) {
-        return this.color(ColorHelper.withAlpha(rgb, Colors.WHITE));
     }
 
     default public VertexConsumer light(int uv) {
@@ -132,9 +127,9 @@ public interface VertexConsumer {
         return this.vertex(vector3f.x(), vector3f.y(), vector3f.z());
     }
 
-    default public VertexConsumer vertex(Matrix3x2f matrix, float x, float y, float z) {
+    default public VertexConsumer vertex(Matrix3x2f matrix, float x, float y) {
         Vector2f vector2f = matrix.transformPosition(x, y, new Vector2f());
-        return this.vertex(vector2f.x(), vector2f.y(), z);
+        return this.vertex(vector2f.x(), vector2f.y(), 0.0f);
     }
 
     default public VertexConsumer normal(MatrixStack.Entry matrix, float x, float y, float z) {

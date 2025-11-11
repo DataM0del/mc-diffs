@@ -131,7 +131,7 @@ implements ResourcePack {
         InputSupplier<InputStream> lv = this.openRoot("pack.mcmeta");
         if (lv == null) return this.metadata.get(metadataSerializer);
         try (InputStream inputStream = lv.get();){
-            T object = AbstractFileResourcePack.parseMetadata(metadataSerializer, inputStream);
+            T object = AbstractFileResourcePack.parseMetadata(metadataSerializer, inputStream, this.info);
             if (object == null) return this.metadata.get(metadataSerializer);
             T t = object;
             return t;

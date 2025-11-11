@@ -5,7 +5,6 @@ package net.minecraft.block.entity;
 
 import com.mojang.logging.LogUtils;
 import java.util.Objects;
-import java.util.function.Predicate;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ChiseledBookshelfBlock;
@@ -18,6 +17,7 @@ import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.inventory.ListInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.state.property.BooleanProperty;
@@ -30,11 +30,11 @@ import org.slf4j.Logger;
 
 public class ChiseledBookshelfBlockEntity
 extends BlockEntity
-implements Inventory {
+implements ListInventory {
     public static final int MAX_BOOKS = 6;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int DEFAULT_LAST_INTERACTED_SLOT = -1;
-    private final DefaultedList<ItemStack> inventory = DefaultedList.ofSize(6, ItemStack.EMPTY);
+    private final DefaultedList<ItemStack> heldStacks = DefaultedList.ofSize(6, ItemStack.EMPTY);
     private int lastInteractedSlot = -1;
 
     public ChiseledBookshelfBlockEntity(BlockPos pos, BlockState state) {
@@ -60,75 +60,16 @@ implements Inventory {
     @Override
     protected void readData(ReadView view) {
         super.readData(view);
-        this.inventory.clear();
-        Inventories.readData(view, this.inventory);
+        this.heldStacks.clear();
+        Inventories.readData(view, this.heldStacks);
         this.lastInteractedSlot = view.getInt("last_interacted_slot", -1);
     }
 
     @Override
     protected void writeData(WriteView view) {
         super.writeData(view);
-        Inventories.writeData(view, this.inventory, true);
+        Inventories.writeData(view, this.heldStacks, true);
         view.putInt("last_interacted_slot", this.lastInteractedSlot);
-    }
-
-    public int getFilledSlotCount() {
-        return (int)this.inventory.stream().filter(Predicate.not(ItemStack::isEmpty)).count();
-    }
-
-    @Override
-    public void clear() {
-        this.inventory.clear();
-    }
-
-    @Override
-    public int size() {
-        return 6;
-    }
-
-    @Override
-    public boolean isEmpty() {
-        return this.inventory.stream().allMatch(ItemStack::isEmpty);
-    }
-
-    @Override
-    public ItemStack getStack(int slot) {
-        return this.inventory.get(slot);
-    }
-
-    @Override
-    public ItemStack removeStack(int slot, int amount) {
-        ItemStack lv = Objects.requireNonNullElse(this.inventory.get(slot), ItemStack.EMPTY);
-        this.inventory.set(slot, ItemStack.EMPTY);
-        if (!lv.isEmpty()) {
-            this.updateState(slot);
-        }
-        return lv;
-    }
-
-    @Override
-    public ItemStack removeStack(int slot) {
-        return this.removeStack(slot, 1);
-    }
-
-    @Override
-    public void setStack(int slot, ItemStack stack) {
-        if (stack.isIn(ItemTags.BOOKSHELF_BOOKS)) {
-            this.inventory.set(slot, stack);
-            this.updateState(slot);
-        } else if (stack.isEmpty()) {
-            this.removeStack(slot, 1);
-        }
-    }
-
-    @Override
-    public boolean canTransferTo(Inventory hopperInventory, int slot, ItemStack stack) {
-        return hopperInventory.containsAny((ItemStack stack2) -> {
-            if (stack2.isEmpty()) {
-                return true;
-            }
-            return ItemStack.areItemsAndComponentsEqual(stack, stack2) && stack2.getCount() + stack.getCount() <= hopperInventory.getMaxCount((ItemStack)stack2);
-        });
     }
 
     @Override
@@ -137,13 +78,48 @@ implements Inventory {
     }
 
     @Override
-    public boolean canPlayerUse(PlayerEntity player) {
-        return Inventory.canPlayerUse(this, player);
+    public boolean canAccept(ItemStack stack) {
+        return stack.isIn(ItemTags.BOOKSHELF_BOOKS);
     }
 
     @Override
-    public boolean isValid(int slot, ItemStack stack) {
-        return stack.isIn(ItemTags.BOOKSHELF_BOOKS) && this.getStack(slot).isEmpty() && stack.getCount() == this.getMaxCountPerStack();
+    public ItemStack removeStack(int slot, int amount) {
+        ItemStack lv = Objects.requireNonNullElse(this.getHeldStacks().get(slot), ItemStack.EMPTY);
+        this.getHeldStacks().set(slot, ItemStack.EMPTY);
+        if (!lv.isEmpty()) {
+            this.updateState(slot);
+        }
+        return lv;
+    }
+
+    @Override
+    public void setStack(int slot, ItemStack stack) {
+        if (this.canAccept(stack)) {
+            this.getHeldStacks().set(slot, stack);
+            this.updateState(slot);
+        } else if (stack.isEmpty()) {
+            this.removeStack(slot, this.getMaxCountPerStack());
+        }
+    }
+
+    @Override
+    public boolean canTransferTo(Inventory hopperInventory, int slot, ItemStack stack) {
+        return hopperInventory.containsAny((ItemStack arg3) -> {
+            if (arg3.isEmpty()) {
+                return true;
+            }
+            return ItemStack.areItemsAndComponentsEqual(stack, arg3) && arg3.getCount() + stack.getCount() <= hopperInventory.getMaxCount((ItemStack)arg3);
+        });
+    }
+
+    @Override
+    public DefaultedList<ItemStack> getHeldStacks() {
+        return this.heldStacks;
+    }
+
+    @Override
+    public boolean canPlayerUse(PlayerEntity player) {
+        return Inventory.canPlayerUse(this, player);
     }
 
     public int getLastInteractedSlot() {
@@ -153,13 +129,13 @@ implements Inventory {
     @Override
     protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
-        components.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).copyTo(this.inventory);
+        components.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).copyTo(this.heldStacks);
     }
 
     @Override
     protected void addComponents(ComponentMap.Builder builder) {
         super.addComponents(builder);
-        builder.add(DataComponentTypes.CONTAINER, ContainerComponent.fromStacks(this.inventory));
+        builder.add(DataComponentTypes.CONTAINER, ContainerComponent.fromStacks(this.heldStacks));
     }
 
     @Override

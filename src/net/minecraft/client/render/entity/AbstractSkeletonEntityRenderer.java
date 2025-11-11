@@ -14,6 +14,7 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.SkeletonEntityModel;
 import net.minecraft.client.render.entity.state.SkeletonEntityRenderState;
 import net.minecraft.entity.LivingEntity;
@@ -25,13 +26,13 @@ import net.minecraft.util.Arm;
 @Environment(value=EnvType.CLIENT)
 public abstract class AbstractSkeletonEntityRenderer<T extends AbstractSkeletonEntity, S extends SkeletonEntityRenderState>
 extends BipedEntityRenderer<T, S, SkeletonEntityModel<S>> {
-    public AbstractSkeletonEntityRenderer(EntityRendererFactory.Context context, EntityModelLayer layer, EntityModelLayer armorInnerLayer, EntityModelLayer armorOuterLayer) {
-        this(context, armorInnerLayer, armorOuterLayer, new SkeletonEntityModel(context.getPart(layer)));
+    public AbstractSkeletonEntityRenderer(EntityRendererFactory.Context context, EntityModelLayer layer, EquipmentModelData<EntityModelLayer> arg3) {
+        this(context, arg3, new SkeletonEntityModel(context.getPart(layer)));
     }
 
-    public AbstractSkeletonEntityRenderer(EntityRendererFactory.Context context, EntityModelLayer armorInnerLayer, EntityModelLayer armorOuterLayer, SkeletonEntityModel<S> model) {
-        super(context, model, 0.5f);
-        this.addFeature(new ArmorFeatureRenderer(this, new SkeletonEntityModel(context.getPart(armorInnerLayer)), new SkeletonEntityModel(context.getPart(armorOuterLayer)), context.getEquipmentRenderer()));
+    public AbstractSkeletonEntityRenderer(EntityRendererFactory.Context context, EquipmentModelData<EntityModelLayer> arg2, SkeletonEntityModel<S> arg3) {
+        super(context, arg3, 0.5f);
+        this.addFeature(new ArmorFeatureRenderer(this, EquipmentModelData.mapToEntityModel(arg2, context.getEntityModels(), SkeletonEntityModel::new), context.getEquipmentRenderer()));
     }
 
     @Override

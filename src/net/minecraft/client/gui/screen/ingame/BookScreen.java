@@ -15,10 +15,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.PageTurnWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
@@ -145,17 +147,17 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+    public boolean keyPressed(KeyInput input) {
+        if (super.keyPressed(input)) {
             return true;
         }
-        switch (keyCode) {
+        switch (input.key()) {
             case 266: {
-                this.previousPageButton.onPress();
+                this.previousPageButton.onPress(input);
                 return true;
             }
             case 267: {
-                this.nextPageButton.onPress();
+                this.nextPageButton.onPress(input);
                 return true;
             }
         }
@@ -188,17 +190,17 @@ extends Screen {
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderInGameBackground(context);
+        super.renderBackground(context, mouseX, mouseY, deltaTicks);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, BOOK_TEXTURE, (this.width - 192) / 2, 2, 0.0f, 0.0f, 192, 192, 256, 256);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
         Style lv;
-        if (button == 0 && (lv = this.getTextStyleAt(mouseX, mouseY)) != null && this.handleTextClick(lv)) {
+        if (click.button() == 0 && (lv = this.getTextStyleAt(click.x(), click.y())) != null && this.handleTextClick(lv)) {
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     /*
@@ -232,7 +234,7 @@ extends Screen {
                 {
                     String string;
                     string2 = string = runCommand.command();
-                    this.method_72151();
+                    this.closeScreen();
                 }
                 BookScreen.handleRunCommand(lv, string2, null);
                 return;
@@ -241,7 +243,12 @@ extends Screen {
         BookScreen.handleClickEvent(clickEvent, client, this);
     }
 
-    protected void method_72151() {
+    protected void closeScreen() {
+    }
+
+    @Override
+    public boolean deferSubtitles() {
+        return true;
     }
 
     @Nullable

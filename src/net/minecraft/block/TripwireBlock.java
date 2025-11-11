@@ -100,7 +100,7 @@ extends Block {
 
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
-        if (!world.isClient && !player.getMainHandStack().isEmpty() && player.getMainHandStack().isOf(Items.SHEARS)) {
+        if (!world.isClient() && !player.getMainHandStack().isEmpty() && player.getMainHandStack().isOf(Items.SHEARS)) {
             world.setBlockState(pos, (BlockState)state.with(DISARMED, true), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
             world.emitGameEvent((Entity)player, GameEvent.SHEAR, pos);
         }
@@ -129,7 +129,7 @@ extends Block {
 
     @Override
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         if (state.get(POWERED).booleanValue()) {

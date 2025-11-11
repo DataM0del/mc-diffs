@@ -17,11 +17,11 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.WoodType;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.SignBlockEntityRenderer;
-import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemDisplayContext;
@@ -31,17 +31,19 @@ import org.joml.Vector3f;
 @Environment(value=EnvType.CLIENT)
 public class SignModelRenderer
 implements SimpleSpecialModelRenderer {
-    private final Model model;
+    private final SpriteHolder spriteHolder;
+    private final Model.SinglePartModel model;
     private final SpriteIdentifier texture;
 
-    public SignModelRenderer(Model model, SpriteIdentifier texture) {
+    public SignModelRenderer(SpriteHolder spriteHolder, Model.SinglePartModel model, SpriteIdentifier texture) {
+        this.spriteHolder = spriteHolder;
         this.model = model;
         this.texture = texture;
     }
 
     @Override
-    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
-        SignBlockEntityRenderer.renderAsItem(matrices, vertexConsumers, light, overlay, this.model, this.texture);
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, int overlay, boolean glint, int k) {
+        SignBlockEntityRenderer.renderAsItem(this.spriteHolder, matrices, queue, light, overlay, this.model, this.texture);
     }
 
     @Override
@@ -65,10 +67,10 @@ implements SimpleSpecialModelRenderer {
         }
 
         @Override
-        public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
-            Model lv = SignBlockEntityRenderer.createSignModel(entityModels, this.woodType, true);
+        public SpecialModelRenderer<?> bake(SpecialModelRenderer.BakeContext context) {
+            Model.SinglePartModel lv = SignBlockEntityRenderer.createSignModel(context.entityModelSet(), this.woodType, true);
             SpriteIdentifier lv2 = this.texture.map(TexturedRenderLayers.SIGN_SPRITE_MAPPER::map).orElseGet(() -> TexturedRenderLayers.getSignTextureId(this.woodType));
-            return new SignModelRenderer(lv, lv2);
+            return new SignModelRenderer(context.spriteHolder(), lv, lv2);
         }
     }
 }

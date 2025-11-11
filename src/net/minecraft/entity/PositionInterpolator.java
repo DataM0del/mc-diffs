@@ -3,6 +3,7 @@
  */
 package net.minecraft.entity;
 
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.MathHelper;
@@ -41,7 +42,7 @@ public class PositionInterpolator {
     }
 
     public Vec3d getLerpedPos() {
-        return this.data.step > 0 ? this.data.pos : this.entity.getPos();
+        return this.data.step > 0 ? this.data.pos : this.entity.getEntityPos();
     }
 
     public float getLerpedYaw() {
@@ -58,11 +59,14 @@ public class PositionInterpolator {
             this.clear();
             return;
         }
+        if (this.isInterpolating() && Objects.equals(Float.valueOf(this.getLerpedYaw()), Float.valueOf(yaw)) && Objects.equals(Float.valueOf(this.getLerpedPitch()), Float.valueOf(pitch)) && Objects.equals(this.getLerpedPos(), pow)) {
+            return;
+        }
         this.data.step = this.lerpDuration;
         this.data.pos = pow;
         this.data.yaw = yaw;
         this.data.pitch = pitch;
-        this.lastPos = this.entity.getPos();
+        this.lastPos = this.entity.getEntityPos();
         this.lastRotation = new Vec2f(this.entity.getPitch(), this.entity.getYaw());
         if (this.callback != null) {
             this.callback.accept(this);
@@ -84,8 +88,8 @@ public class PositionInterpolator {
         }
         double d = 1.0 / (double)this.data.step;
         if (this.lastPos != null) {
-            Vec3d lv = this.entity.getPos().subtract(this.lastPos);
-            if (this.entity.getWorld().isSpaceEmpty(this.entity, this.entity.calculateDefaultBoundingBox(this.data.pos.add(lv)))) {
+            Vec3d lv = this.entity.getEntityPos().subtract(this.lastPos);
+            if (this.entity.getEntityWorld().isSpaceEmpty(this.entity, this.entity.calculateDefaultBoundingBox(this.data.pos.add(lv)))) {
                 this.data.addPos(lv);
             }
         }

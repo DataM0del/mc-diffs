@@ -9,8 +9,7 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.AbstractDustParticleEffect;
@@ -18,11 +17,11 @@ import net.minecraft.util.math.MathHelper;
 
 @Environment(value=EnvType.CLIENT)
 public class AbstractDustParticle<T extends AbstractDustParticleEffect>
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final SpriteProvider spriteProvider;
 
     protected AbstractDustParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, T parameters, SpriteProvider spriteProvider) {
-        super(world, x, y, z, velocityX, velocityY, velocityZ);
+        super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider.getFirst());
         this.velocityMultiplier = 0.96f;
         this.ascending = true;
         this.spriteProvider = spriteProvider;
@@ -32,7 +31,7 @@ extends SpriteBillboardParticle {
         this.scale *= 0.75f * ((AbstractDustParticleEffect)parameters).getScale();
         int j = (int)(8.0 / (this.random.nextDouble() * 0.8 + 0.2));
         this.maxAge = (int)Math.max((float)j * ((AbstractDustParticleEffect)parameters).getScale(), 1.0f);
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
     }
 
     protected float darken(float colorComponent, float multiplier) {
@@ -40,8 +39,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -52,7 +51,7 @@ extends SpriteBillboardParticle {
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
     }
 }
 

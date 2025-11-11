@@ -11,8 +11,11 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Lifecycle;
 import java.net.Proxy;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
@@ -29,12 +32,14 @@ import net.minecraft.resource.DataPackSettings;
 import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.resource.featuretoggle.FeatureSet;
+import net.minecraft.server.GameProfileResolver;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.SaveLoader;
 import net.minecraft.server.SaveLoading;
-import net.minecraft.server.WorldGenerationProgressLogger;
 import net.minecraft.server.command.CommandManager;
+import net.minecraft.server.dedicated.management.listener.BlankManagementListener;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.Batches;
 import net.minecraft.test.GameTestBatch;
@@ -47,6 +52,7 @@ import net.minecraft.test.TestSet;
 import net.minecraft.test.TestStructurePlacer;
 import net.minecraft.util.ApiServices;
 import net.minecraft.util.BlockRotation;
+import net.minecraft.util.NameToIdCache;
 import net.minecraft.util.SystemDetails;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
@@ -57,6 +63,8 @@ import net.minecraft.util.profiler.log.DebugSampleLog;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
+import net.minecraft.world.WorldProperties;
+import net.minecraft.world.chunk.LoggingChunkLoadProgress;
 import net.minecraft.world.dimension.DimensionOptions;
 import net.minecraft.world.dimension.DimensionOptionsRegistryHolder;
 import net.minecraft.world.gen.GeneratorOptions;
@@ -72,7 +80,7 @@ extends MinecraftServer {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int RESULT_STRING_LOG_INTERVAL = 20;
     private static final int TEST_POS_XZ_RANGE = 14999992;
-    private static final ApiServices NONE_API_SERVICES = new ApiServices(null, ServicesKeySet.EMPTY, null, null);
+    private static final ApiServices NONE_API_SERVICES = new ApiServices(null, ServicesKeySet.EMPTY, null, new DummyNameToIdCache(), new DummyGameProfileResolver());
     private static final FeatureSet ENABLED_FEATURES = FeatureFlags.FEATURE_MANAGER.getFeatureSet().subtract(FeatureSet.of(FeatureFlags.REDSTONE_EXPERIMENTS, FeatureFlags.MINECART_IMPROVEMENTS));
     private final MultiValueDebugSampleLogImpl debugSampleLog = new MultiValueDebugSampleLogImpl(4);
     private final Optional<String> tests;
@@ -111,14 +119,14 @@ extends MinecraftServer {
     }
 
     private TestServer(Thread serverThread, LevelStorage.Session session, ResourcePackManager dataPackManager, SaveLoader saveLoader, Optional<String> tests, boolean verify) {
-        super(serverThread, session, dataPackManager, saveLoader, Proxy.NO_PROXY, Schemas.getFixer(), NONE_API_SERVICES, WorldGenerationProgressLogger::create);
+        super(serverThread, session, dataPackManager, saveLoader, Proxy.NO_PROXY, Schemas.getFixer(), NONE_API_SERVICES, LoggingChunkLoadProgress.withoutPlayer());
         this.tests = tests;
         this.verify = verify;
     }
 
     @Override
     public boolean setupServer() {
-        this.setPlayerManager(new PlayerManager(this, this, this.getCombinedDynamicRegistries(), this.saveHandler, 1){});
+        this.setPlayerManager(new PlayerManager(this, this, this.getCombinedDynamicRegistries(), this.saveHandler, new BlankManagementListener()){});
         this.loadWorld();
         ServerWorld lv = this.getOverworld();
         this.batches = this.batch(lv);
@@ -234,7 +242,7 @@ extends MinecraftServer {
 
     private void runTestBatches(ServerWorld world) {
         BlockPos lv = new BlockPos(world.random.nextBetween(-14999992, 14999992), -59, world.random.nextBetween(-14999992, 14999992));
-        world.setSpawnPos(lv, 0.0f);
+        world.setSpawnPoint(WorldProperties.SpawnPoint.create(world.getRegistryKey(), lv, 0.0f, 0.0f));
         TestRunContext lv2 = TestRunContext.Builder.of(this.batches, world).initialSpawner(new TestStructurePlacer(lv, 8, false)).build();
         List<GameTestState> collection = lv2.getStates();
         this.testSet = new TestSet(collection);
@@ -289,6 +297,11 @@ extends MinecraftServer {
     }
 
     @Override
+    public boolean areSpawnerBlocksEnabled() {
+        return true;
+    }
+
+    @Override
     public boolean isRemote() {
         return false;
     }
@@ -299,8 +312,60 @@ extends MinecraftServer {
     }
 
     @Override
-    public boolean isHost(GameProfile profile) {
+    public boolean isHost(PlayerConfigEntry player) {
         return false;
+    }
+
+    @Override
+    public int getMaxPlayerCount() {
+        return 1;
+    }
+
+    static class DummyNameToIdCache
+    implements NameToIdCache {
+        private final Set<PlayerConfigEntry> players = new HashSet<PlayerConfigEntry>();
+
+        DummyNameToIdCache() {
+        }
+
+        @Override
+        public void add(PlayerConfigEntry player) {
+            this.players.add(player);
+        }
+
+        @Override
+        public Optional<PlayerConfigEntry> findByName(String name) {
+            return this.players.stream().filter(player -> player.name().equals(name)).findFirst().or(() -> Optional.of(PlayerConfigEntry.fromNickname(name)));
+        }
+
+        @Override
+        public Optional<PlayerConfigEntry> getByUuid(UUID uuid) {
+            return this.players.stream().filter(player -> player.id().equals(uuid)).findFirst();
+        }
+
+        @Override
+        public void setOfflineMode(boolean offlineMode) {
+        }
+
+        @Override
+        public void save() {
+        }
+    }
+
+    static class DummyGameProfileResolver
+    implements GameProfileResolver {
+        DummyGameProfileResolver() {
+        }
+
+        @Override
+        public Optional<GameProfile> getProfileByName(String name) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<GameProfile> getProfileById(UUID id) {
+            return Optional.empty();
+        }
     }
 }
 

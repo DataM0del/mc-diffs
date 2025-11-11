@@ -57,7 +57,7 @@ extends AbstractRailBlock {
 
     @Override
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         if (state.get(POWERED).booleanValue()) {
@@ -149,7 +149,7 @@ extends AbstractRailBlock {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         if (state.get(POWERED).booleanValue()) {
             List<CommandBlockMinecartEntity> list = this.getCarts(world, pos, CommandBlockMinecartEntity.class, cart -> true);
             if (!list.isEmpty()) {

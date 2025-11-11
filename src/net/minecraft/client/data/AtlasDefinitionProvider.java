@@ -25,7 +25,6 @@ import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.model.ModelBaker;
 import net.minecraft.client.texture.atlas.AtlasSource;
 import net.minecraft.client.texture.atlas.AtlasSourceManager;
-import net.minecraft.client.texture.atlas.Atlases;
 import net.minecraft.client.texture.atlas.DirectoryAtlasSource;
 import net.minecraft.client.texture.atlas.PalettedPermutationsAtlasSource;
 import net.minecraft.client.texture.atlas.SingleAtlasSource;
@@ -38,6 +37,7 @@ import net.minecraft.item.equipment.trim.ArmorTrimAssets;
 import net.minecraft.item.equipment.trim.ArmorTrimPattern;
 import net.minecraft.item.equipment.trim.ArmorTrimPatterns;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.util.Atlases;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)

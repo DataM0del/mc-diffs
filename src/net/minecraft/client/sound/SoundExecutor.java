@@ -10,6 +10,8 @@ package net.minecraft.client.sound;
 import java.util.concurrent.locks.LockSupport;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.thread.ThreadExecutor;
 
 @Environment(value=EnvType.CLIENT)
@@ -23,16 +25,24 @@ extends ThreadExecutor<Runnable> {
     }
 
     private Thread createThread() {
-        Thread thread = new Thread(this::waitForStop);
-        thread.setDaemon(true);
-        thread.setName("Sound engine");
-        thread.start();
-        return thread;
+        Thread thread2 = new Thread(this::waitForStop);
+        thread2.setDaemon(true);
+        thread2.setName("Sound engine");
+        thread2.setUncaughtExceptionHandler((thread, throwable) -> MinecraftClient.getInstance().setCrashReportSupplierAndAddDetails(CrashReport.create(throwable, "Uncaught exception on thread: " + thread.getName())));
+        thread2.start();
+        return thread2;
     }
 
     @Override
     public Runnable createTask(Runnable runnable) {
         return runnable;
+    }
+
+    @Override
+    public void send(Runnable runnable) {
+        if (!this.stopped) {
+            super.send(runnable);
+        }
     }
 
     @Override
@@ -56,15 +66,18 @@ extends ThreadExecutor<Runnable> {
         LockSupport.park("waiting for tasks");
     }
 
-    public void restart() {
+    public void stop() {
         this.stopped = true;
+        this.cancelTasks();
         this.thread.interrupt();
         try {
             this.thread.join();
         } catch (InterruptedException interruptedException) {
             Thread.currentThread().interrupt();
         }
-        this.cancelTasks();
+    }
+
+    public void restart() {
         this.stopped = false;
         this.thread = this.createThread();
     }

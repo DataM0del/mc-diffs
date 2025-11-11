@@ -18,6 +18,7 @@ import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.BipedEntityRenderState;
 import net.minecraft.util.math.MathHelper;
@@ -53,8 +54,18 @@ extends BipedEntityModel<S> {
         ModelPartData lv2 = lv.getRoot();
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(16, 16).cuboid(-4.0f, 0.0f, -2.0f, 8.0f, 12.0f, 4.0f, dilation), ModelTransform.NONE);
         ModelPartData lv3 = PiglinBaseEntityModel.getModelPartData(dilation, lv);
-        lv3.addChild(EntityModelPartNames.HAT);
+        lv3.resetChildrenParts(EntityModelPartNames.HAT);
         return lv;
+    }
+
+    public static EquipmentModelData<ModelData> createEquipmentModelData(Dilation hatDilation, Dilation armorDilation) {
+        return PlayerEntityModel.createEquipmentModelData(hatDilation, armorDilation).map(modelData -> {
+            ModelPartData lv = modelData.getRoot();
+            ModelPartData lv2 = lv.getChild(EntityModelPartNames.HEAD);
+            lv2.addChild(EntityModelPartNames.LEFT_EAR, ModelPartBuilder.create(), ModelTransform.NONE);
+            lv2.addChild(EntityModelPartNames.RIGHT_EAR, ModelPartBuilder.create(), ModelTransform.NONE);
+            return modelData;
+        });
     }
 
     public static ModelPartData getModelPartData(Dilation dilation, ModelData playerModelData) {

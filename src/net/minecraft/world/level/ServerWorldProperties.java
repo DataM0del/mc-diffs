@@ -4,6 +4,7 @@
 package net.minecraft.world.level;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.crash.CrashReportSection;
@@ -56,9 +57,11 @@ extends MutableWorldProperties {
 
     public GameMode getGameMode();
 
-    public void setWorldBorder(WorldBorder.Properties var1);
+    @Deprecated
+    public Optional<WorldBorder.Properties> getWorldBorder();
 
-    public WorldBorder.Properties getWorldBorder();
+    @Deprecated
+    public void setWorldBorder(Optional<WorldBorder.Properties> var1);
 
     public boolean isInitialized();
 

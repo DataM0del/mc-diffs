@@ -11,6 +11,7 @@ import it.unimi.dsi.fastutil.shorts.Short2ObjectMap;
 import it.unimi.dsi.fastutil.shorts.Short2ObjectOpenHashMap;
 import java.util.EnumMap;
 import java.util.Map;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -41,7 +42,7 @@ public abstract class FlowableFluid
 extends Fluid {
     public static final BooleanProperty FALLING = Properties.FALLING;
     public static final IntProperty LEVEL = Properties.LEVEL_1_8;
-    private static final int field_31726 = 200;
+    private static final int CACHE_SIZE = 200;
     private static final ThreadLocal<Object2ByteLinkedOpenHashMap<NeighborGroup>> field_15901 = ThreadLocal.withInitial(() -> {
         Object2ByteLinkedOpenHashMap<NeighborGroup> object2ByteLinkedOpenHashMap = new Object2ByteLinkedOpenHashMap<NeighborGroup>(200){
 
@@ -189,6 +190,9 @@ extends Fluid {
     private static boolean receivesFlow(Direction face, BlockView world, BlockPos pos, BlockState state, BlockPos fromPos, BlockState fromState) {
         boolean bl;
         NeighborGroup lv3;
+        if (SharedConstants.DISABLE_LIQUID_SPREADING || SharedConstants.ONLY_GENERATE_HALF_THE_WORLD && fromPos.getZ() < 0) {
+            return false;
+        }
         VoxelShape lv = fromState.getCollisionShape(world, fromPos);
         if (lv == VoxelShapes.fullCube()) {
             return false;

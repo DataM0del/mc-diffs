@@ -36,7 +36,7 @@ extends Item {
         if (list.isEmpty()) {
             return ActionResult.FAIL;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             ServerRecipeManager lv2 = world.getServer().getRecipeManager();
             ArrayList list2 = new ArrayList(list.size());
             for (RegistryKey lv3 : list) {

@@ -67,11 +67,13 @@ implements ResourceReload {
         };
         this.toPrepareCount.incrementAndGet();
         initialStage.thenRun(this.preparedCount::incrementAndGet);
+        ResourceReloader.Store lv = new ResourceReloader.Store(manager);
+        reloaders.forEach(reloader -> reloader.prepareSharedState(lv));
         CompletableFuture<Object> completableFuture2 = initialStage;
         ArrayList<CompletableFuture<S>> list2 = new ArrayList<CompletableFuture<S>>();
-        for (ResourceReloader lv : reloaders) {
-            ResourceReloader.Synchronizer lv2 = this.createSynchronizer(lv, completableFuture2, applyExecutor);
-            CompletableFuture<S> completableFuture3 = factory.create(lv2, manager, lv, executor3, executor4);
+        for (ResourceReloader lv2 : reloaders) {
+            ResourceReloader.Synchronizer lv3 = this.createSynchronizer(lv2, completableFuture2, applyExecutor);
+            CompletableFuture<S> completableFuture3 = factory.create(lv, lv3, lv2, executor3, executor4);
             list2.add(completableFuture3);
             completableFuture2 = completableFuture3;
         }
@@ -120,9 +122,9 @@ implements ResourceReload {
 
     @FunctionalInterface
     protected static interface Factory<S> {
-        public static final Factory<Void> SIMPLE = (synchronizer, manager, reloader, prepareExecutor, applyExecutor) -> reloader.reload(synchronizer, manager, prepareExecutor, applyExecutor);
+        public static final Factory<Void> SIMPLE = (store, reloadSynchronizer, reloader, prepareExecutor, applyExecutor) -> reloader.reload(store, prepareExecutor, reloadSynchronizer, applyExecutor);
 
-        public CompletableFuture<S> create(ResourceReloader.Synchronizer var1, ResourceManager var2, ResourceReloader var3, Executor var4, Executor var5);
+        public CompletableFuture<S> create(ResourceReloader.Store var1, ResourceReloader.Synchronizer var2, ResourceReloader var3, Executor var4, Executor var5);
     }
 }
 

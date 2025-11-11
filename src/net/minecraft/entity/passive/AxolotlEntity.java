@@ -51,7 +51,6 @@ import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -166,11 +165,11 @@ implements Bucketable {
         World world;
         int i = this.getAir();
         super.baseTick();
-        if (!this.isAiDisabled() && (world = this.getWorld()) instanceof ServerWorld) {
+        if (!this.isAiDisabled() && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.tickAir(lv, i);
         }
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             this.tickClient();
         }
     }
@@ -187,7 +186,7 @@ implements Bucketable {
     protected void tickAir(ServerWorld world, int air) {
         if (this.isAlive() && !this.isTouchingWaterOrRain()) {
             this.setAir(air - 1);
-            if (this.getAir() == -20) {
+            if (this.shouldDrown()) {
                 this.setAir(0);
                 this.damage(world, this.getDamageSources().dryOut(), 2.0f);
             }
@@ -324,7 +323,7 @@ implements Bucketable {
     @Override
     public boolean damage(ServerWorld world, DamageSource source, float amount) {
         float g = this.getHealth();
-        if (!this.isAiDisabled() && this.getWorld().random.nextInt(3) == 0 && ((float)this.getWorld().random.nextInt(3) < amount || g / this.getMaxHealth() < 0.5f) && amount < g && this.isTouchingWater() && (source.getAttacker() != null || source.getSource() != null) && !this.isPlayingDead()) {
+        if (!this.isAiDisabled() && this.getEntityWorld().random.nextInt(3) == 0 && ((float)this.getEntityWorld().random.nextInt(3) < amount || g / this.getMaxHealth() < 0.5f) && amount < g && this.isTouchingWater() && (source.getAttacker() != null || source.getSource() != null) && !this.isPlayingDead()) {
             this.brain.remember(MemoryModuleType.PLAY_DEAD_TICKS, 200);
         }
         return super.damage(world, source, amount);
@@ -445,12 +444,6 @@ implements Bucketable {
 
     public Brain<AxolotlEntity> getBrain() {
         return super.getBrain();
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override

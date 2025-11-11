@@ -72,8 +72,8 @@ extends TrackTargetGoal {
 
     protected void callSameTypeForRevenge() {
         double d = this.getFollowRange();
-        Box lv = Box.from(this.mob.getPos()).expand(d, 10.0, d);
-        List<Entity> list = this.mob.getWorld().getEntitiesByClass(this.mob.getClass(), lv, EntityPredicates.EXCEPT_SPECTATOR);
+        Box lv = Box.from(this.mob.getEntityPos()).expand(d, 10.0, d);
+        List<Entity> list = this.mob.getEntityWorld().getEntitiesByClass(this.mob.getClass(), lv, EntityPredicates.EXCEPT_SPECTATOR);
         for (MobEntity mobEntity : list) {
             if (this.mob == mobEntity || mobEntity.getTarget() != null || this.mob instanceof TameableEntity && ((TameableEntity)this.mob).getOwner() != ((TameableEntity)mobEntity).getOwner() || mobEntity.isTeammate(this.mob.getAttacker())) continue;
             if (this.noHelpTypes != null) {

@@ -22,18 +22,20 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.AbstractSignBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.Unit;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 
@@ -51,15 +53,15 @@ extends AbstractSignBlockEntityRenderer {
     public static final float MODEL_SCALE = 1.0f;
     private static final float TEXT_SCALE = 0.9f;
     private static final Vec3d TEXT_OFFSET = new Vec3d(0.0, -0.32f, 0.073f);
-    private final Map<Variant, Model> models;
+    private final Map<Variant, Model.SinglePartModel> models;
 
     public HangingSignBlockEntityRenderer(BlockEntityRendererFactory.Context arg) {
         super(arg);
-        Stream<ImmutableMap<Variant, Model>> stream = WoodType.stream().flatMap(woodType -> Arrays.stream(AttachmentType.values()).map(attachmentType -> new Variant((WoodType)woodType, (AttachmentType)attachmentType)));
-        this.models = stream.collect(ImmutableMap.toImmutableMap(variant -> variant, variant -> HangingSignBlockEntityRenderer.createModel(arg.getLoadedEntityModels(), variant.woodType, variant.attachmentType)));
+        Stream<ImmutableMap<Variant, Model.SinglePartModel>> stream = WoodType.stream().flatMap(woodType -> Arrays.stream(AttachmentType.values()).map(attachmentType -> new Variant((WoodType)woodType, (AttachmentType)attachmentType)));
+        this.models = stream.collect(ImmutableMap.toImmutableMap(variant -> variant, variant -> HangingSignBlockEntityRenderer.createModel(arg.loadedEntityModels(), variant.woodType, variant.attachmentType)));
     }
 
-    public static Model createModel(LoadedEntityModels models, WoodType woodType, AttachmentType attachmentType) {
+    public static Model.SinglePartModel createModel(LoadedEntityModels models, WoodType woodType, AttachmentType attachmentType) {
         return new Model.SinglePartModel(models.getModelPart(EntityModelLayers.createHangingSign(woodType, attachmentType)), RenderLayer::getEntityCutoutNoCull);
     }
 
@@ -85,7 +87,7 @@ extends AbstractSignBlockEntityRenderer {
     }
 
     @Override
-    protected Model getModel(BlockState state, WoodType woodType) {
+    protected Model.SinglePartModel getModel(BlockState state, WoodType woodType) {
         AttachmentType lv = AttachmentType.from(state);
         return this.models.get(new Variant(woodType, lv));
     }
@@ -100,13 +102,12 @@ extends AbstractSignBlockEntityRenderer {
         return TEXT_OFFSET;
     }
 
-    public static void renderAsItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Model model, SpriteIdentifier texture) {
-        matrices.push();
-        HangingSignBlockEntityRenderer.setAngles(matrices, 0.0f);
-        matrices.scale(1.0f, -1.0f, -1.0f);
-        VertexConsumer lv = texture.getVertexConsumer(vertexConsumers, model::getLayer);
-        model.render(matrices, lv, light, overlay);
-        matrices.pop();
+    public static void renderAsItem(SpriteHolder arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, int i, int j, Model.SinglePartModel arg4, SpriteIdentifier arg5) {
+        arg2.push();
+        HangingSignBlockEntityRenderer.setAngles(arg2, 0.0f);
+        arg2.scale(1.0f, -1.0f, -1.0f);
+        arg3.submitModel(arg4, Unit.INSTANCE, arg2, arg5.getRenderLayer(arg4::getLayer), i, j, -1, arg.getSprite(arg5), OverlayTexture.DEFAULT_UV, null);
+        arg2.pop();
     }
 
     public static TexturedModelData getTexturedModelData(AttachmentType attachmentType) {

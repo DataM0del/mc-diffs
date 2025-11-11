@@ -40,6 +40,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.StackReference;
@@ -55,6 +56,7 @@ import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.map.MapState;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -90,6 +92,7 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -156,9 +159,6 @@ ItemConvertible {
     }
 
     public void onItemEntityDestroyed(ItemEntity entity) {
-    }
-
-    public void postProcessComponents(ItemStack stack) {
     }
 
     /*
@@ -257,7 +257,7 @@ ItemConvertible {
         if (lv == null) {
             return false;
         }
-        if (!world.isClient && state.getHardness(world, pos) != 0.0f && lv.damagePerBlock() > 0) {
+        if (!world.isClient() && state.getHardness(world, pos) != 0.0f && lv.damagePerBlock() > 0) {
             stack.damage(lv.damagePerBlock(), miner, EquipmentSlot.MAINHAND);
         }
         return true;
@@ -284,7 +284,7 @@ ItemConvertible {
     }
 
     public void onCraftByPlayer(ItemStack stack, PlayerEntity player) {
-        this.onCraft(stack, player.getWorld());
+        this.onCraft(stack, player.getEntityWorld());
     }
 
     public void onCraft(ItemStack stack, World world) {
@@ -471,6 +471,10 @@ ItemConvertible {
             return material.applySwordSettings(this, attackDamage, attackSpeed);
         }
 
+        public Settings spawnEgg(EntityType<?> entityType) {
+            return this.component(DataComponentTypes.ENTITY_DATA, TypedEntityData.create(entityType, new NbtCompound()));
+        }
+
         public Settings armor(ArmorMaterial material, EquipmentType type) {
             return this.maxDamage(type.getMaxDamage(material.durability())).attributeModifiers(material.createAttributeModifiers(type)).enchantable(material.enchantmentValue()).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(type.getEquipmentSlot()).equipSound(material.equipSound()).model(material.assetId()).build()).repairable(material.repairIngredient());
         }
@@ -558,6 +562,11 @@ ItemConvertible {
             public MapState getMapState(MapIdComponent mapIdComponent) {
                 return null;
             }
+
+            @Override
+            public boolean isDifficultyPeaceful() {
+                return false;
+            }
         };
 
         @Nullable
@@ -567,6 +576,8 @@ ItemConvertible {
 
         @Nullable
         public MapState getMapState(MapIdComponent var1);
+
+        public boolean isDifficultyPeaceful();
 
         public static TooltipContext create(final @Nullable World world) {
             if (world == null) {
@@ -588,6 +599,11 @@ ItemConvertible {
                 public MapState getMapState(MapIdComponent mapIdComponent) {
                     return world.getMapState(mapIdComponent);
                 }
+
+                @Override
+                public boolean isDifficultyPeaceful() {
+                    return world.getDifficulty() == Difficulty.PEACEFUL;
+                }
             };
         }
 
@@ -608,6 +624,11 @@ ItemConvertible {
                 @Nullable
                 public MapState getMapState(MapIdComponent mapIdComponent) {
                     return null;
+                }
+
+                @Override
+                public boolean isDifficultyPeaceful() {
+                    return false;
                 }
             };
         }

@@ -6,6 +6,7 @@ package net.minecraft.entity.boss.dragon.phase;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.entity.boss.dragon.phase.AbstractPhase;
 import net.minecraft.entity.boss.dragon.phase.PhaseType;
+import net.minecraft.particle.DragonBreathParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
@@ -36,7 +37,7 @@ extends AbstractPhase {
             double h = e + lv2.nextGaussian() / 2.0;
             double j = f + lv2.nextGaussian() / 2.0;
             Vec3d lv3 = this.dragon.getVelocity();
-            this.dragon.getWorld().addParticleClient(ParticleTypes.DRAGON_BREATH, g, h, j, -lv.x * (double)0.08f + lv3.x, -lv.y * (double)0.3f + lv3.y, -lv.z * (double)0.08f + lv3.z);
+            this.dragon.getEntityWorld().addParticleClient(DragonBreathParticleEffect.of(ParticleTypes.DRAGON_BREATH, 1.0f), g, h, j, -lv.x * (double)0.08f + lv3.x, -lv.y * (double)0.3f + lv3.y, -lv.z * (double)0.08f + lv3.z);
             lv.rotateY(0.19634955f);
         }
     }

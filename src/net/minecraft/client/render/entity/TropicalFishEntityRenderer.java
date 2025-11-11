@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.feature.TropicalFishColorFeatureRenderer;
@@ -20,6 +20,7 @@ import net.minecraft.client.render.entity.model.SmallTropicalFishEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.TropicalFishEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.passive.TropicalFishEntity;
 import net.minecraft.util.Identifier;
@@ -63,13 +64,13 @@ extends MobEntityRenderer<TropicalFishEntity, TropicalFishEntityRenderState, Ent
     }
 
     @Override
-    public void render(TropicalFishEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(TropicalFishEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         this.model = switch (arg.variety.getSize()) {
             default -> throw new MatchException(null, null);
             case TropicalFishEntity.Size.SMALL -> this.smallModel;
             case TropicalFishEntity.Size.LARGE -> this.largeModel;
         };
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

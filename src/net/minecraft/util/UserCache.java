@@ -5,7 +5,6 @@ package net.minecraft.util;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
 import com.google.common.io.Files;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -13,7 +12,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
 import com.mojang.logging.LogUtils;
 import java.io.BufferedReader;
@@ -35,31 +33,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.Executor;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
+import net.minecraft.server.PlayerConfigEntry;
+import net.minecraft.util.NameToIdCache;
 import net.minecraft.util.StringHelper;
-import net.minecraft.util.Util;
-import net.minecraft.util.Uuids;
-import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-public class UserCache {
+public class UserCache
+implements NameToIdCache {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_SAVED_ENTRIES = 1000;
     private static final int field_29789 = 1;
-    private static boolean useRemote;
-    private final Map<String, Entry> byName = Maps.newConcurrentMap();
-    private final Map<UUID, Entry> byUuid = Maps.newConcurrentMap();
-    private final Map<String, CompletableFuture<Optional<GameProfile>>> pendingRequests = Maps.newConcurrentMap();
+    private boolean offlineMode = true;
+    private final Map<String, Entry> byName = new ConcurrentHashMap<String, Entry>();
+    private final Map<UUID, Entry> byUuid = new ConcurrentHashMap<UUID, Entry>();
     private final GameProfileRepository profileRepository;
     private final Gson gson = new GsonBuilder().create();
     private final File cacheFile;
     private final AtomicLong accessCount = new AtomicLong();
-    @Nullable
-    private Executor executor;
 
     public UserCache(GameProfileRepository profileRepository, File cacheFile) {
         this.profileRepository = profileRepository;
@@ -68,71 +61,77 @@ public class UserCache {
     }
 
     private void add(Entry entry) {
-        GameProfile gameProfile = entry.getProfile();
+        PlayerConfigEntry lv = entry.getPlayer();
         entry.setLastAccessed(this.incrementAndGetAccessCount());
-        this.byName.put(gameProfile.getName().toLowerCase(Locale.ROOT), entry);
-        this.byUuid.put(gameProfile.getId(), entry);
+        this.byName.put(lv.name().toLowerCase(Locale.ROOT), entry);
+        this.byUuid.put(lv.id(), entry);
     }
 
-    private static Optional<GameProfile> findProfileByName(GameProfileRepository repository, String name) {
-        if (!StringHelper.isValidPlayerName(name)) {
-            return UserCache.getOfflinePlayerProfile(name);
+    private Optional<PlayerConfigEntry> findProfileByName(GameProfileRepository repository, String string) {
+        if (!StringHelper.isValidPlayerName(string)) {
+            return this.getOfflinePlayerProfile(string);
         }
-        Optional<GameProfile> optional = repository.findProfileByName(name);
+        Optional<PlayerConfigEntry> optional = repository.findProfileByName(string).map(PlayerConfigEntry::new);
         if (optional.isEmpty()) {
-            return UserCache.getOfflinePlayerProfile(name);
+            return this.getOfflinePlayerProfile(string);
         }
         return optional;
     }
 
-    private static Optional<GameProfile> getOfflinePlayerProfile(String name) {
-        if (UserCache.shouldUseRemote()) {
-            return Optional.empty();
+    private Optional<PlayerConfigEntry> getOfflinePlayerProfile(String string) {
+        if (this.offlineMode) {
+            return Optional.of(PlayerConfigEntry.fromNickname(string));
         }
-        return Optional.of(Uuids.getOfflinePlayerProfile(name));
+        return Optional.empty();
     }
 
-    public static void setUseRemote(boolean value) {
-        useRemote = value;
+    @Override
+    public void setOfflineMode(boolean offlineMode) {
+        this.offlineMode = offlineMode;
     }
 
-    private static boolean shouldUseRemote() {
-        return useRemote;
+    @Override
+    public void add(PlayerConfigEntry player) {
+        this.addToCache(player);
     }
 
-    public void add(GameProfile profile) {
+    private Entry addToCache(PlayerConfigEntry player) {
         Calendar calendar = Calendar.getInstance();
         calendar.setTime(new Date());
         calendar.add(2, 1);
         Date date = calendar.getTime();
-        Entry lv = new Entry(profile, date);
+        Entry lv = new Entry(player, date);
         this.add(lv);
         this.save();
+        return lv;
     }
 
     private long incrementAndGetAccessCount() {
         return this.accessCount.incrementAndGet();
     }
 
-    public Optional<GameProfile> findByName(String name) {
-        Optional<GameProfile> optional;
+    @Override
+    public Optional<PlayerConfigEntry> findByName(String name) {
+        Optional<PlayerConfigEntry> optional;
         String string2 = name.toLowerCase(Locale.ROOT);
         Entry lv = this.byName.get(string2);
         boolean bl = false;
         if (lv != null && new Date().getTime() >= lv.expirationDate.getTime()) {
-            this.byUuid.remove(lv.getProfile().getId());
-            this.byName.remove(lv.getProfile().getName().toLowerCase(Locale.ROOT));
+            this.byUuid.remove(lv.getPlayer().id());
+            this.byName.remove(lv.getPlayer().name().toLowerCase(Locale.ROOT));
             bl = true;
             lv = null;
         }
         if (lv != null) {
             lv.setLastAccessed(this.incrementAndGetAccessCount());
-            optional = Optional.of(lv.getProfile());
+            optional = Optional.of(lv.getPlayer());
         } else {
-            optional = UserCache.findProfileByName(this.profileRepository, string2);
-            if (optional.isPresent()) {
-                this.add(optional.get());
+            Optional<PlayerConfigEntry> optional2 = this.findProfileByName(this.profileRepository, string2);
+            if (optional2.isPresent()) {
+                optional = Optional.of(this.addToCache(optional2.get()).getPlayer());
                 bl = false;
+            } else {
+                optional = Optional.empty();
             }
         }
         if (bl) {
@@ -141,34 +140,14 @@ public class UserCache {
         return optional;
     }
 
-    public CompletableFuture<Optional<GameProfile>> findByNameAsync(String username) {
-        if (this.executor == null) {
-            throw new IllegalStateException("No executor");
-        }
-        CompletableFuture<Optional<GameProfile>> completableFuture = this.pendingRequests.get(username);
-        if (completableFuture != null) {
-            return completableFuture;
-        }
-        CompletionStage completableFuture2 = CompletableFuture.supplyAsync(() -> this.findByName(username), Util.getMainWorkerExecutor().named("getProfile")).whenCompleteAsync((profile, throwable) -> this.pendingRequests.remove(username), this.executor);
-        this.pendingRequests.put(username, (CompletableFuture<Optional<GameProfile>>)completableFuture2);
-        return completableFuture2;
-    }
-
-    public Optional<GameProfile> getByUuid(UUID uuid) {
+    @Override
+    public Optional<PlayerConfigEntry> getByUuid(UUID uuid) {
         Entry lv = this.byUuid.get(uuid);
         if (lv == null) {
             return Optional.empty();
         }
         lv.setLastAccessed(this.incrementAndGetAccessCount());
-        return Optional.of(lv.getProfile());
-    }
-
-    public void setExecutor(Executor executor) {
-        this.executor = executor;
-    }
-
-    public void clearExecutor() {
-        this.executor = null;
+        return Optional.of(lv.getPlayer());
     }
 
     private static DateFormat getDateFormat() {
@@ -180,7 +159,7 @@ public class UserCache {
      * Enabled unnecessary exception pruning
      * Enabled aggressive exception aggregation
      */
-    public List<Entry> load() {
+    private List<Entry> load() {
         ArrayList<Entry> list = Lists.newArrayList();
         try (BufferedReader reader2222 = Files.newReader(this.cacheFile, StandardCharsets.UTF_8);){
             JsonArray jsonArray = this.gson.fromJson((Reader)reader2222, JsonArray.class);
@@ -199,6 +178,7 @@ public class UserCache {
         return list;
     }
 
+    @Override
     public void save() {
         JsonArray jsonArray = new JsonArray();
         DateFormat dateFormat = UserCache.getDateFormat();
@@ -217,57 +197,39 @@ public class UserCache {
 
     private static JsonElement entryToJson(Entry entry, DateFormat dateFormat) {
         JsonObject jsonObject = new JsonObject();
-        jsonObject.addProperty("name", entry.getProfile().getName());
-        jsonObject.addProperty("uuid", entry.getProfile().getId().toString());
+        entry.getPlayer().write(jsonObject);
         jsonObject.addProperty("expiresOn", dateFormat.format(entry.getExpirationDate()));
         return jsonObject;
     }
 
     private static Optional<Entry> entryFromJson(JsonElement json, DateFormat dateFormat) {
-        if (json.isJsonObject()) {
-            UUID uUID;
-            JsonObject jsonObject = json.getAsJsonObject();
-            JsonElement jsonElement2 = jsonObject.get("name");
-            JsonElement jsonElement3 = jsonObject.get("uuid");
-            JsonElement jsonElement4 = jsonObject.get("expiresOn");
-            if (jsonElement2 == null || jsonElement3 == null) {
-                return Optional.empty();
-            }
-            String string = jsonElement3.getAsString();
-            String string2 = jsonElement2.getAsString();
-            Date date = null;
-            if (jsonElement4 != null) {
-                try {
-                    date = dateFormat.parse(jsonElement4.getAsString());
-                } catch (ParseException parseException) {
-                    // empty catch block
-                }
-            }
-            if (string2 == null || string == null || date == null) {
-                return Optional.empty();
-            }
+        JsonElement jsonElement2;
+        JsonObject jsonObject;
+        PlayerConfigEntry lv;
+        if (json.isJsonObject() && (lv = PlayerConfigEntry.read(jsonObject = json.getAsJsonObject())) != null && (jsonElement2 = jsonObject.get("expiresOn")) != null) {
+            String string = jsonElement2.getAsString();
             try {
-                uUID = UUID.fromString(string);
-            } catch (Throwable throwable) {
-                return Optional.empty();
+                Date date = dateFormat.parse(string);
+                return Optional.of(new Entry(lv, date));
+            } catch (ParseException parseException) {
+                LOGGER.warn("Failed to parse date {}", (Object)string, (Object)parseException);
             }
-            return Optional.of(new Entry(new GameProfile(uUID, string2), date));
         }
         return Optional.empty();
     }
 
     static class Entry {
-        private final GameProfile profile;
+        private final PlayerConfigEntry player;
         final Date expirationDate;
         private volatile long lastAccessed;
 
-        Entry(GameProfile profile, Date expirationDate) {
-            this.profile = profile;
+        Entry(PlayerConfigEntry player, Date expirationDate) {
+            this.player = player;
             this.expirationDate = expirationDate;
         }
 
-        public GameProfile getProfile() {
-            return this.profile;
+        public PlayerConfigEntry getPlayer() {
+            return this.player;
         }
 
         public Date getExpirationDate() {

@@ -9,17 +9,10 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.command.argument.Vec3ArgumentType;
 import net.minecraft.text.Text;
 
-public class CoordinateArgument {
+public record CoordinateArgument(boolean relative, double value) {
     private static final char TILDE = '~';
     public static final SimpleCommandExceptionType MISSING_COORDINATE = new SimpleCommandExceptionType(Text.translatable("argument.pos.missing.double"));
     public static final SimpleCommandExceptionType MISSING_BLOCK_POSITION = new SimpleCommandExceptionType(Text.translatable("argument.pos.missing.int"));
-    private final boolean relative;
-    private final double value;
-
-    public CoordinateArgument(boolean relative, double value) {
-        this.relative = relative;
-        this.value = value;
-    }
 
     public double toAbsoluteCoordinate(double offset) {
         if (this.relative) {
@@ -69,27 +62,6 @@ public class CoordinateArgument {
             bl = false;
         }
         return bl;
-    }
-
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof CoordinateArgument)) {
-            return false;
-        }
-        CoordinateArgument lv = (CoordinateArgument)o;
-        if (this.relative != lv.relative) {
-            return false;
-        }
-        return Double.compare(lv.value, this.value) == 0;
-    }
-
-    public int hashCode() {
-        int i = this.relative ? 1 : 0;
-        long l = Double.doubleToLongBits(this.value);
-        i = 31 * i + (int)(l ^ l >>> 32);
-        return i;
     }
 
     public boolean isRelative() {

@@ -106,7 +106,7 @@ implements ItemSteerable {
 
     @Override
     public void onTrackedDataSet(TrackedData<?> data) {
-        if (BOOST_TIME.equals(data) && this.getWorld().isClient) {
+        if (BOOST_TIME.equals(data) && this.getEntityWorld().isClient()) {
             this.saddledComponent.boost();
         }
         super.onTrackedDataSet(data);
@@ -155,7 +155,7 @@ implements ItemSteerable {
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         boolean bl = this.isBreedingItem(player.getStackInHand(hand));
         if (!bl && this.hasSaddleEquipped() && !this.hasPassengers() && !player.shouldCancelInteraction()) {
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 player.startRiding(this);
             }
             return ActionResult.SUCCESS;
@@ -205,10 +205,10 @@ implements ItemSteerable {
             Box lv5 = passenger.getBoundingBox(lv4);
             for (int[] js : is) {
                 lv3.set(lv2.getX() + js[0], lv2.getY(), lv2.getZ() + js[1]);
-                double d = this.getWorld().getDismountHeight(lv3);
+                double d = this.getEntityWorld().getDismountHeight(lv3);
                 if (!Dismounting.canDismountInBlock(d)) continue;
                 Vec3d lv6 = Vec3d.ofCenter(lv3, d);
-                if (!Dismounting.canPlaceEntityAt(this.getWorld(), passenger, lv5.offset(lv6))) continue;
+                if (!Dismounting.canPlaceEntityAt(this.getEntityWorld(), passenger, lv5.offset(lv6))) continue;
                 passenger.setPose(lv4);
                 return lv6;
             }

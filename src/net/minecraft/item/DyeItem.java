@@ -35,8 +35,8 @@ implements SignChangingItem {
     public ActionResult useOnEntity(ItemStack stack, PlayerEntity user, LivingEntity entity, Hand hand) {
         SheepEntity lv;
         if (entity instanceof SheepEntity && (lv = (SheepEntity)entity).isAlive() && !lv.isSheared() && lv.getColor() != this.color) {
-            lv.getWorld().playSoundFromEntity(user, lv, SoundEvents.ITEM_DYE_USE, SoundCategory.PLAYERS, 1.0f, 1.0f);
-            if (!user.getWorld().isClient) {
+            lv.getEntityWorld().playSoundFromEntity(user, lv, SoundEvents.ITEM_DYE_USE, SoundCategory.PLAYERS, 1.0f, 1.0f);
+            if (!user.getEntityWorld().isClient()) {
                 lv.setColor(this.color);
                 stack.decrement(1);
             }

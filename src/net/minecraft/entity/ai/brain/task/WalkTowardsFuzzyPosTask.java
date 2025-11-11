@@ -13,7 +13,7 @@ import net.minecraft.util.math.random.Random;
 
 public class WalkTowardsFuzzyPosTask {
     private static BlockPos fuzz(MobEntity mob, BlockPos pos) {
-        Random lv = mob.getWorld().random;
+        Random lv = mob.getEntityWorld().random;
         return pos.add(WalkTowardsFuzzyPosTask.fuzz(lv), 0, WalkTowardsFuzzyPosTask.fuzz(lv));
     }
 

@@ -11,8 +11,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EndermanEntityModel;
@@ -31,7 +31,7 @@ extends FeatureRenderer<EndermanEntityRenderState, EndermanEntityModel<EndermanE
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, EndermanEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, EndermanEntityRenderState arg3, float f, float g) {
         BlockState lv = arg3.carriedBlock;
         if (lv == null) {
             return;
@@ -44,7 +44,7 @@ extends FeatureRenderer<EndermanEntityRenderState, EndermanEntityModel<EndermanE
         float h = 0.5f;
         arg.scale(-0.5f, -0.5f, 0.5f);
         arg.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
-        this.blockRenderManager.renderBlockAsEntity(lv, arg, arg2, i, OverlayTexture.DEFAULT_UV);
+        arg2.submitBlock(arg, lv, i, OverlayTexture.DEFAULT_UV, arg3.outlineColor);
         arg.pop();
     }
 }

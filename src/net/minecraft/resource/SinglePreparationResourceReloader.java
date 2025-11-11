@@ -13,8 +13,9 @@ import net.minecraft.util.profiler.Profilers;
 public abstract class SinglePreparationResourceReloader<T>
 implements ResourceReloader {
     @Override
-    public final CompletableFuture<Void> reload(ResourceReloader.Synchronizer synchronizer, ResourceManager manager, Executor prepareExecutor, Executor applyExecutor) {
-        return ((CompletableFuture)CompletableFuture.supplyAsync(() -> this.prepare(manager, Profilers.get()), prepareExecutor).thenCompose(synchronizer::whenPrepared)).thenAcceptAsync(prepared -> this.apply(prepared, manager, Profilers.get()), applyExecutor);
+    public final CompletableFuture<Void> reload(ResourceReloader.Store store, Executor prepareExecutor, ResourceReloader.Synchronizer reloadSynchronizer, Executor applyExecutor) {
+        ResourceManager lv = store.getResourceManager();
+        return ((CompletableFuture)CompletableFuture.supplyAsync(() -> this.prepare(lv, Profilers.get()), prepareExecutor).thenCompose(reloadSynchronizer::whenPrepared)).thenAcceptAsync(prepared -> this.apply(prepared, lv, Profilers.get()), applyExecutor);
     }
 
     protected abstract T prepare(ResourceManager var1, Profiler var2);

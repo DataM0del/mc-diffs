@@ -4,38 +4,42 @@
 package net.minecraft.world.border;
 
 import com.google.common.collect.Lists;
-import com.mojang.serialization.DynamicLike;
-import java.util.Arrays;
-import java.util.Comparator;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.entity.Entity;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.Util;
 import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
+import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import net.minecraft.world.border.WorldBorderListener;
 import net.minecraft.world.border.WorldBorderStage;
 
-public class WorldBorder {
+public class WorldBorder
+extends PersistentState {
     public static final double STATIC_AREA_SIZE = 5.9999968E7;
     public static final double MAX_CENTER_COORDINATES = 2.9999984E7;
+    public static final Codec<WorldBorder> CODEC = Properties.CODEC.xmap(Properties::toWorldBorder, Properties::new);
+    public static final PersistentStateType<WorldBorder> TYPE = new PersistentStateType<WorldBorder>("world_border", context -> Properties.DEFAULT.toWorldBorder(), context -> CODEC, DataFixTypes.SAVED_DATA_WORLD_BORDER);
     private final List<WorldBorderListener> listeners = Lists.newArrayList();
-    private double damagePerBlock = 0.2;
-    private double safeZone = 5.0;
-    private int warningTime = 15;
-    private int warningBlocks = 5;
-    private double centerX;
-    private double centerZ;
+    double damagePerBlock = 0.2;
+    double safeZone = 5.0;
+    int warningTime = 15;
+    int warningBlocks = 5;
+    double centerX;
+    double centerZ;
     int maxRadius = 29999984;
-    private Area area = new StaticArea(5.9999968E7);
-    public static final Properties DEFAULT_BORDER = new Properties(0.0, 0.0, 0.2, 5.0, 5, 15, 5.9999968E7, 0L, 0.0);
+    Area area = new StaticArea(5.9999968E7);
 
     public boolean contains(BlockPos pos) {
         return this.contains(pos.getX(), pos.getZ());
@@ -103,11 +107,6 @@ public class WorldBorder {
         return Math.min(j, g);
     }
 
-    public List<DistanceFromCamera> calculateDistancesFromCamera(double x, double z) {
-        DistanceFromCamera[] lvs = new DistanceFromCamera[]{new DistanceFromCamera(Direction.NORTH, z - this.getBoundNorth()), new DistanceFromCamera(Direction.SOUTH, this.getBoundSouth() - z), new DistanceFromCamera(Direction.WEST, x - this.getBoundWest()), new DistanceFromCamera(Direction.EAST, this.getBoundEast() - x)};
-        return Arrays.stream(lvs).sorted(Comparator.comparingDouble(arg -> arg.distance)).toList();
-    }
-
     public boolean canCollide(Entity entity, Box box) {
         double d = Math.max(MathHelper.absMax(box.getLengthX(), box.getLengthZ()), 1.0);
         return this.getDistanceInsideBorder(entity) < d * 2.0 && this.contains(entity.getX(), entity.getZ(), d);
@@ -145,6 +144,7 @@ public class WorldBorder {
         this.centerX = x;
         this.centerZ = z;
         this.area.onCenterChanged();
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onCenterChanged(this, x, z);
         }
@@ -164,6 +164,7 @@ public class WorldBorder {
 
     public void setSize(double size) {
         this.area = new StaticArea(size);
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onSizeChange(this, size);
         }
@@ -171,6 +172,7 @@ public class WorldBorder {
 
     public void interpolateSize(double fromSize, double toSize, long time) {
         this.area = fromSize == toSize ? new StaticArea(toSize) : new MovingArea(fromSize, toSize, time);
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onInterpolateSize(this, fromSize, toSize, time);
         }
@@ -203,6 +205,7 @@ public class WorldBorder {
 
     public void setSafeZone(double safeZone) {
         this.safeZone = safeZone;
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onSafeZoneChanged(this, safeZone);
         }
@@ -214,6 +217,7 @@ public class WorldBorder {
 
     public void setDamagePerBlock(double damagePerBlock) {
         this.damagePerBlock = damagePerBlock;
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onDamagePerBlockChanged(this, damagePerBlock);
         }
@@ -229,6 +233,7 @@ public class WorldBorder {
 
     public void setWarningTime(int warningTime) {
         this.warningTime = warningTime;
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onWarningTimeChanged(this, warningTime);
         }
@@ -240,6 +245,7 @@ public class WorldBorder {
 
     public void setWarningBlocks(int warningBlocks) {
         this.warningBlocks = warningBlocks;
+        this.markDirty();
         for (WorldBorderListener lv : this.getListeners()) {
             lv.onWarningBlocksChanged(this, warningBlocks);
         }
@@ -249,20 +255,16 @@ public class WorldBorder {
         this.area = this.area.getAreaInstance();
     }
 
-    public Properties write() {
-        return new Properties(this);
-    }
-
     public void load(Properties properties) {
-        this.setCenter(properties.getCenterX(), properties.getCenterZ());
-        this.setDamagePerBlock(properties.getDamagePerBlock());
-        this.setSafeZone(properties.getSafeZone());
-        this.setWarningBlocks(properties.getWarningBlocks());
-        this.setWarningTime(properties.getWarningTime());
-        if (properties.getSizeLerpTime() > 0L) {
-            this.interpolateSize(properties.getSize(), properties.getSizeLerpTarget(), properties.getSizeLerpTime());
+        this.setCenter(properties.centerX(), properties.centerZ());
+        this.setDamagePerBlock(properties.damagePerBlock());
+        this.setSafeZone(properties.safeZone());
+        this.setWarningBlocks(properties.warningBlocks());
+        this.setWarningTime(properties.warningTime());
+        if (properties.lerpTime() > 0L) {
+            this.interpolateSize(properties.size(), properties.lerpTarget(), properties.lerpTime());
         } else {
-            this.setSize(properties.getSize());
+            this.setSize(properties.size());
         }
     }
 
@@ -382,9 +384,6 @@ public class WorldBorder {
         public VoxelShape asVoxelShape();
     }
 
-    public record DistanceFromCamera(Direction direction, double distance) {
-    }
-
     class MovingArea
     implements Area {
         private final double oldSize;
@@ -458,6 +457,7 @@ public class WorldBorder {
         @Override
         public Area getAreaInstance() {
             if (this.getSizeLerpTime() <= 0L) {
+                WorldBorder.this.markDirty();
                 return new StaticArea(this.newSize);
             }
             return this;
@@ -469,100 +469,18 @@ public class WorldBorder {
         }
     }
 
-    public static class Properties {
-        private final double centerX;
-        private final double centerZ;
-        private final double damagePerBlock;
-        private final double safeZone;
-        private final int warningBlocks;
-        private final int warningTime;
-        private final double size;
-        private final long sizeLerpTime;
-        private final double sizeLerpTarget;
+    public record Properties(double centerX, double centerZ, double damagePerBlock, double safeZone, int warningBlocks, int warningTime, double size, long lerpTime, double lerpTarget) {
+        public static final Properties DEFAULT = new Properties(0.0, 0.0, 0.2, 5.0, 5, 15, 5.9999968E7, 0L, 0.0);
+        public static final Codec<Properties> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.doubleRange(-2.9999984E7, 2.9999984E7).fieldOf("center_x")).forGetter(Properties::centerX), ((MapCodec)Codec.doubleRange(-2.9999984E7, 2.9999984E7).fieldOf("center_z")).forGetter(Properties::centerZ), ((MapCodec)Codec.DOUBLE.fieldOf("damage_per_block")).forGetter(Properties::damagePerBlock), ((MapCodec)Codec.DOUBLE.fieldOf("safe_zone")).forGetter(Properties::safeZone), ((MapCodec)Codec.INT.fieldOf("warning_blocks")).forGetter(Properties::warningBlocks), ((MapCodec)Codec.INT.fieldOf("warning_time")).forGetter(Properties::warningTime), ((MapCodec)Codec.DOUBLE.fieldOf("size")).forGetter(Properties::size), ((MapCodec)Codec.LONG.fieldOf("lerp_time")).forGetter(Properties::lerpTime), ((MapCodec)Codec.DOUBLE.fieldOf("lerp_target")).forGetter(Properties::lerpTarget)).apply((Applicative<Properties, ?>)instance, Properties::new));
 
-        Properties(double centerX, double centerZ, double damagePerBlock, double safeZone, int warningBlocks, int warningTime, double size, long sizeLerpTime, double sizeLerpTarget) {
-            this.centerX = centerX;
-            this.centerZ = centerZ;
-            this.damagePerBlock = damagePerBlock;
-            this.safeZone = safeZone;
-            this.warningBlocks = warningBlocks;
-            this.warningTime = warningTime;
-            this.size = size;
-            this.sizeLerpTime = sizeLerpTime;
-            this.sizeLerpTarget = sizeLerpTarget;
+        public Properties(WorldBorder worldBorder) {
+            this(worldBorder.centerX, worldBorder.centerZ, worldBorder.damagePerBlock, worldBorder.safeZone, worldBorder.warningBlocks, worldBorder.warningTime, worldBorder.area.getSize(), worldBorder.area.getSizeLerpTime(), worldBorder.area.getSizeLerpTarget());
         }
 
-        Properties(WorldBorder worldBorder) {
-            this.centerX = worldBorder.getCenterX();
-            this.centerZ = worldBorder.getCenterZ();
-            this.damagePerBlock = worldBorder.getDamagePerBlock();
-            this.safeZone = worldBorder.getSafeZone();
-            this.warningBlocks = worldBorder.getWarningBlocks();
-            this.warningTime = worldBorder.getWarningTime();
-            this.size = worldBorder.getSize();
-            this.sizeLerpTime = worldBorder.getSizeLerpTime();
-            this.sizeLerpTarget = worldBorder.getSizeLerpTarget();
-        }
-
-        public double getCenterX() {
-            return this.centerX;
-        }
-
-        public double getCenterZ() {
-            return this.centerZ;
-        }
-
-        public double getDamagePerBlock() {
-            return this.damagePerBlock;
-        }
-
-        public double getSafeZone() {
-            return this.safeZone;
-        }
-
-        public int getWarningBlocks() {
-            return this.warningBlocks;
-        }
-
-        public int getWarningTime() {
-            return this.warningTime;
-        }
-
-        public double getSize() {
-            return this.size;
-        }
-
-        public long getSizeLerpTime() {
-            return this.sizeLerpTime;
-        }
-
-        public double getSizeLerpTarget() {
-            return this.sizeLerpTarget;
-        }
-
-        public static Properties fromDynamic(DynamicLike<?> dynamic, Properties properties) {
-            double d = MathHelper.clamp(dynamic.get("BorderCenterX").asDouble(properties.centerX), -2.9999984E7, 2.9999984E7);
-            double e = MathHelper.clamp(dynamic.get("BorderCenterZ").asDouble(properties.centerZ), -2.9999984E7, 2.9999984E7);
-            double f = dynamic.get("BorderSize").asDouble(properties.size);
-            long l = dynamic.get("BorderSizeLerpTime").asLong(properties.sizeLerpTime);
-            double g = dynamic.get("BorderSizeLerpTarget").asDouble(properties.sizeLerpTarget);
-            double h = dynamic.get("BorderSafeZone").asDouble(properties.safeZone);
-            double i = dynamic.get("BorderDamagePerBlock").asDouble(properties.damagePerBlock);
-            int j = dynamic.get("BorderWarningBlocks").asInt(properties.warningBlocks);
-            int k = dynamic.get("BorderWarningTime").asInt(properties.warningTime);
-            return new Properties(d, e, i, h, j, k, f, l, g);
-        }
-
-        public void writeNbt(NbtCompound nbt) {
-            nbt.putDouble("BorderCenterX", this.centerX);
-            nbt.putDouble("BorderCenterZ", this.centerZ);
-            nbt.putDouble("BorderSize", this.size);
-            nbt.putLong("BorderSizeLerpTime", this.sizeLerpTime);
-            nbt.putDouble("BorderSafeZone", this.safeZone);
-            nbt.putDouble("BorderDamagePerBlock", this.damagePerBlock);
-            nbt.putDouble("BorderSizeLerpTarget", this.sizeLerpTarget);
-            nbt.putDouble("BorderWarningBlocks", this.warningBlocks);
-            nbt.putDouble("BorderWarningTime", this.warningTime);
+        public WorldBorder toWorldBorder() {
+            WorldBorder lv = new WorldBorder();
+            lv.load(this);
+            return lv;
         }
     }
 }

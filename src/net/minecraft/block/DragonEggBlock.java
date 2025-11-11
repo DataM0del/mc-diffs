@@ -54,8 +54,8 @@ extends FallingBlock {
         WorldBorder lv = world.getWorldBorder();
         for (int i = 0; i < 1000; ++i) {
             BlockPos lv2 = pos.add(world.random.nextInt(16) - world.random.nextInt(16), world.random.nextInt(8) - world.random.nextInt(8), world.random.nextInt(16) - world.random.nextInt(16));
-            if (!world.getBlockState(lv2).isAir() || !lv.contains(lv2)) continue;
-            if (world.isClient) {
+            if (!world.getBlockState(lv2).isAir() || !lv.contains(lv2) || world.isOutOfHeightLimit(lv2)) continue;
+            if (world.isClient()) {
                 for (int j = 0; j < 128; ++j) {
                     double d = world.random.nextDouble();
                     float f = (world.random.nextFloat() - 0.5f) * 0.2f;

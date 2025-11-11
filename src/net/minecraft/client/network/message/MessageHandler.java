@@ -45,22 +45,27 @@ public class MessageHandler {
     }
 
     public void processDelayedMessages() {
-        if (this.chatDelay == 0L) {
+        if (this.client.isPaused()) {
+            if (this.chatDelay > 0L) {
+                this.lastProcessTime += 50L;
+            }
             return;
         }
-        if (Util.getMeasuringTimeMs() >= this.lastProcessTime + this.chatDelay) {
-            ProcessableMessage lv = this.delayedMessages.poll();
-            while (lv != null && !lv.accept()) {
-                lv = this.delayedMessages.poll();
+        if (this.chatDelay == 0L) {
+            if (!this.delayedMessages.isEmpty()) {
+                this.processAll();
+            }
+        } else if (Util.getMeasuringTimeMs() >= this.lastProcessTime + this.chatDelay) {
+            ProcessableMessage lv;
+            while ((lv = this.delayedMessages.poll()) != null && !lv.accept()) {
             }
         }
     }
 
     public void setChatDelay(double chatDelay) {
         long l = (long)(chatDelay * 1000.0);
-        if (l == 0L && this.chatDelay > 0L) {
-            this.delayedMessages.forEach(ProcessableMessage::accept);
-            this.delayedMessages.clear();
+        if (l == 0L && this.chatDelay > 0L && !this.client.isPaused()) {
+            this.processAll();
         }
         this.chatDelay = l;
     }
@@ -76,6 +81,7 @@ public class MessageHandler {
     public void processAll() {
         this.delayedMessages.forEach(ProcessableMessage::accept);
         this.delayedMessages.clear();
+        this.lastProcessTime = 0L;
     }
 
     public boolean removeDelayedMessage(MessageSignatureData signature) {
@@ -159,7 +165,7 @@ public class MessageHandler {
                 this.narrate(params, lv5);
             }
         }
-        this.addToChatLog(message, params, sender, lv);
+        this.addToChatLog(message, sender, lv);
         this.lastProcessTime = Util.getMeasuringTimeMs();
         return true;
     }
@@ -175,9 +181,9 @@ public class MessageHandler {
         return MessageTrustStatus.getStatus(message, decorated, receptionTimestamp);
     }
 
-    private void addToChatLog(SignedMessage message, MessageType.Parameters params, GameProfile sender, MessageTrustStatus trustStatus) {
+    private void addToChatLog(SignedMessage message, GameProfile gameProfile, MessageTrustStatus arg2) {
         ChatLog lv = this.client.getAbuseReportContext().getChatLog();
-        lv.add(ReceivedMessage.of(sender, message, trustStatus));
+        lv.add(ReceivedMessage.of(gameProfile, message, arg2));
     }
 
     private void addToChatLog(Text message, Instant timestamp) {
@@ -210,7 +216,7 @@ public class MessageHandler {
 
     private boolean isAlwaysTrusted(UUID sender) {
         if (this.client.isInSingleplayer() && this.client.player != null) {
-            UUID uUID2 = this.client.player.getGameProfile().getId();
+            UUID uUID2 = this.client.player.getGameProfile().id();
             return uUID2.equals(sender);
         }
         return false;

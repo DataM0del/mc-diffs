@@ -24,7 +24,7 @@ public class NarratedMultilineTextWidget
 extends MultilineTextWidget {
     public static final int DEFAULT_MARGIN = 4;
     private final boolean alwaysShowBorders;
-    private final boolean fillBackground;
+    private final BackgroundRendering backgroundRendering;
     private final int margin;
 
     public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer) {
@@ -32,16 +32,16 @@ extends MultilineTextWidget {
     }
 
     public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer, int margin) {
-        this(maxWidth, message, textRenderer, true, true, margin);
+        this(maxWidth, message, textRenderer, true, BackgroundRendering.ALWAYS, margin);
     }
 
-    public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer, boolean alwaysShowBorders, boolean fillBackground, int margin) {
+    public NarratedMultilineTextWidget(int maxWidth, Text message, TextRenderer textRenderer, boolean alwaysShowBorders, BackgroundRendering backgroundRendering, int margin) {
         super(message, textRenderer);
         this.setMaxWidth(maxWidth);
         this.setCentered(true);
         this.active = true;
         this.alwaysShowBorders = alwaysShowBorders;
-        this.fillBackground = fillBackground;
+        this.backgroundRendering = backgroundRendering;
         this.margin = margin;
     }
 
@@ -61,17 +61,33 @@ extends MultilineTextWidget {
         int m = this.getWidth() + this.margin * 2;
         int n = this.getHeight() + this.margin * 2;
         int o = ColorHelper.withAlpha(this.alpha, this.alwaysShowBorders ? (this.isFocused() ? Colors.WHITE : Colors.LIGHT_GRAY) : Colors.WHITE);
-        if (this.fillBackground) {
-            context.fill(k + 1, l, k + m, l + n, ColorHelper.withAlpha(this.alpha, Colors.BLACK));
+        switch (this.backgroundRendering.ordinal()) {
+            case 0: {
+                context.fill(k + 1, l, k + m, l + n, ColorHelper.withAlpha(this.alpha, Colors.BLACK));
+                break;
+            }
+            case 1: {
+                if (!this.isFocused()) break;
+                context.fill(k + 1, l, k + m, l + n, ColorHelper.withAlpha(this.alpha, Colors.BLACK));
+                break;
+            }
         }
         if (this.isFocused() || this.alwaysShowBorders) {
-            context.drawBorder(k, l, m, n, o);
+            context.drawStrokedRectangle(k, l, m, n, o);
         }
         super.renderWidget(context, mouseX, mouseY, deltaTicks);
     }
 
     @Override
     public void playDownSound(SoundManager soundManager) {
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static enum BackgroundRendering {
+        ALWAYS,
+        ON_FOCUS,
+        NEVER;
+
     }
 }
 

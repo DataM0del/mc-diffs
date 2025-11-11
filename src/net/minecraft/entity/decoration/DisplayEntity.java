@@ -142,7 +142,7 @@ extends Entity {
         if (lv != null && lv.isRemoved()) {
             this.stopRiding();
         }
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.startInterpolationSet) {
                 this.startInterpolationSet = false;
                 int i = this.getStartInterpolation();
@@ -601,9 +601,9 @@ extends Entity {
             this.setLineWidth(view.getInt(LINE_WIDTH_NBT_KEY, 200));
             this.setTextOpacity(view.getByte(TEXT_OPACITY_NBT_KEY, (byte)-1));
             this.setBackground(view.getInt(BACKGROUND_NBT_KEY, 0x40000000));
-            byte b = TextDisplayEntity.readFlag((byte)0, view, SHADOW_NBT_KEY, (byte)1);
-            b = TextDisplayEntity.readFlag(b, view, SEE_THROUGH_NBT_KEY, (byte)2);
-            b = TextDisplayEntity.readFlag(b, view, DEFAULT_BACKGROUND_NBT_KEY, (byte)4);
+            byte b = TextDisplayEntity.readFlag((byte)0, view, SHADOW_NBT_KEY, SHADOW_FLAG);
+            b = TextDisplayEntity.readFlag(b, view, SEE_THROUGH_NBT_KEY, SEE_THROUGH_FLAG);
+            b = TextDisplayEntity.readFlag(b, view, DEFAULT_BACKGROUND_NBT_KEY, DEFAULT_BACKGROUND_FLAG);
             Optional<TextAlignment> optional = view.read(ALIGNMENT_NBT_KEY, TextAlignment.CODEC);
             if (optional.isPresent()) {
                 b = switch (optional.get().ordinal()) {
@@ -617,7 +617,7 @@ extends Entity {
             Optional<Text> optional2 = view.read(TEXT_NBT_KEY, TextCodecs.CODEC);
             if (optional2.isPresent()) {
                 try {
-                    World world = this.getWorld();
+                    World world = this.getEntityWorld();
                     if (world instanceof ServerWorld) {
                         ServerWorld lv = (ServerWorld)world;
                         ServerCommandSource lv2 = this.getCommandSource(lv).withLevel(2);
@@ -644,9 +644,9 @@ extends Entity {
             view.putInt(BACKGROUND_NBT_KEY, this.getBackground());
             view.putByte(TEXT_OPACITY_NBT_KEY, this.getTextOpacity());
             byte b = this.getDisplayFlags();
-            TextDisplayEntity.writeFlag(b, view, SHADOW_NBT_KEY, (byte)1);
-            TextDisplayEntity.writeFlag(b, view, SEE_THROUGH_NBT_KEY, (byte)2);
-            TextDisplayEntity.writeFlag(b, view, DEFAULT_BACKGROUND_NBT_KEY, (byte)4);
+            TextDisplayEntity.writeFlag(b, view, SHADOW_NBT_KEY, SHADOW_FLAG);
+            TextDisplayEntity.writeFlag(b, view, SEE_THROUGH_NBT_KEY, SEE_THROUGH_FLAG);
+            TextDisplayEntity.writeFlag(b, view, DEFAULT_BACKGROUND_NBT_KEY, DEFAULT_BACKGROUND_FLAG);
             view.put(ALIGNMENT_NBT_KEY, TextAlignment.CODEC, TextDisplayEntity.getAlignment(b));
         }
 

@@ -29,9 +29,9 @@ extends Item {
     public ActionResult use(World world, PlayerEntity user, Hand hand) {
         ItemStack lv = user.getStackInHand(hand);
         if (user.fishHook != null) {
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 int i = user.fishHook.use(lv);
-                lv.damage(i, (LivingEntity)user, LivingEntity.getSlotForHand(hand));
+                lv.damage(i, (LivingEntity)user, hand.getEquipmentSlot());
             }
             world.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.ENTITY_FISHING_BOBBER_RETRIEVE, SoundCategory.NEUTRAL, 1.0f, 0.4f / (world.getRandom().nextFloat() * 0.4f + 0.8f));
             user.emitGameEvent(GameEvent.ITEM_INTERACT_FINISH);

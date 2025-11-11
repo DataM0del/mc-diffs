@@ -7,32 +7,33 @@
  */
 package net.minecraft.client.render.debug;
 
-import com.google.common.collect.Maps;
 import java.util.Locale;
-import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.debug.DebugRenderer;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.PathNode;
 import net.minecraft.util.Colors;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.debug.DebugDataStore;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.data.EntityPathDebugData;
 
 @Environment(value=EnvType.CLIENT)
 public class PathfindingDebugRenderer
 implements DebugRenderer.Renderer {
-    private final Map<Integer, Path> paths = Maps.newHashMap();
-    private final Map<Integer, Float> nodeSizes = Maps.newHashMap();
-    private final Map<Integer, Long> pathTimes = Maps.newHashMap();
-    private static final long MAX_PATH_AGE = 5000L;
     private static final float RANGE = 80.0f;
+    private static final int field_62974 = 8;
+    private static final boolean field_62975 = false;
     private static final boolean field_32908 = true;
     private static final boolean field_32909 = false;
     private static final boolean field_32910 = false;
@@ -40,28 +41,13 @@ implements DebugRenderer.Renderer {
     private static final boolean field_32912 = true;
     private static final float DRAWN_STRING_SIZE = 0.02f;
 
-    public void addPath(int id, Path path, float nodeSize) {
-        this.paths.put(id, path);
-        this.pathTimes.put(id, Util.getMeasuringTimeMs());
-        this.nodeSizes.put(id, Float.valueOf(nodeSize));
+    @Override
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
+        store.forEachEntityData(DebugSubscriptionTypes.ENTITY_PATHS, (entity, data) -> PathfindingDebugRenderer.render(matrices, vertexConsumers, cameraX, cameraY, cameraZ, data.path(), data.maxNodeDistance()));
     }
 
-    @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
-        if (this.paths.isEmpty()) {
-            return;
-        }
-        long l = Util.getMeasuringTimeMs();
-        for (Integer integer : this.paths.keySet()) {
-            Path lv = this.paths.get(integer);
-            float g = this.nodeSizes.get(integer).floatValue();
-            PathfindingDebugRenderer.drawPath(matrices, vertexConsumers, lv, g, true, true, cameraX, cameraY, cameraZ);
-        }
-        for (Integer integer2 : this.pathTimes.keySet().toArray(new Integer[0])) {
-            if (l - this.pathTimes.get(integer2) <= 5000L) continue;
-            this.paths.remove(integer2);
-            this.pathTimes.remove(integer2);
-        }
+    private static void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, Path path, float maxNodeDistance) {
+        PathfindingDebugRenderer.drawPath(matrices, vertexConsumers, path, maxNodeDistance, true, true, cameraX, cameraY, cameraZ);
     }
 
     public static void drawPath(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Path path, float nodeSize, boolean drawDebugNodes, boolean drawLabels, double cameraX, double cameraY, double cameraZ) {
@@ -103,16 +89,20 @@ implements DebugRenderer.Renderer {
             PathNode lv = path.getNode(i);
             if (PathfindingDebugRenderer.getManhattanDistance(lv.getBlockPos(), cameraX, cameraY, cameraZ) > 80.0f) continue;
             float g = (float)i / (float)path.getLength() * 0.33f;
-            int j = i == 0 ? 0 : MathHelper.hsvToRgb(g, 0.9f, 0.9f);
-            int k = j >> 16 & 0xFF;
-            int l = j >> 8 & 0xFF;
-            int m = j & 0xFF;
-            vertexConsumers.vertex(matrices.peek(), (float)((double)lv.x - cameraX + 0.5), (float)((double)lv.y - cameraY + 0.5), (float)((double)lv.z - cameraZ + 0.5)).color(k, l, m, 255);
+            int j = i == 0 ? Colors.BLACK : ColorHelper.fullAlpha(MathHelper.hsvToRgb(g, 0.9f, 0.9f));
+            vertexConsumers.vertex(matrices.peek(), (float)((double)lv.x - cameraX + 0.5), (float)((double)lv.y - cameraY + 0.5), (float)((double)lv.z - cameraZ + 0.5)).color(j);
         }
     }
 
     private static float getManhattanDistance(BlockPos pos, double x, double y, double z) {
         return (float)(Math.abs((double)pos.getX() - x) + Math.abs((double)pos.getY() - y) + Math.abs((double)pos.getZ() - z));
+    }
+
+    private static /* synthetic */ void method_74796(DebugDataStore arg, MatrixStack arg2, VertexConsumerProvider arg3, double d, double e, double f, Entity arg4) {
+        EntityPathDebugData lv = arg.getEntityData(DebugSubscriptionTypes.ENTITY_PATHS, arg4);
+        if (lv != null) {
+            PathfindingDebugRenderer.render(arg2, arg3, d, e, f, lv.path(), lv.maxNodeDistance());
+        }
     }
 }
 

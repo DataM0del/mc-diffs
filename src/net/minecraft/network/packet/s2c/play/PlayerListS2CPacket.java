@@ -4,8 +4,8 @@
 package net.minecraft.network.packet.s2c.play;
 
 import com.google.common.base.MoreObjects;
-import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
+import com.mojang.authlib.properties.PropertyMap;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -98,7 +98,7 @@ implements Packet<ClientPlayPacketListener> {
 
     public record Entry(UUID profileId, @Nullable GameProfile profile, boolean listed, int latency, GameMode gameMode, @Nullable Text displayName, boolean showHat, int listOrder, @Nullable PublicPlayerSession.Serialized chatSession) {
         Entry(ServerPlayerEntity player) {
-            this(player.getUuid(), player.getGameProfile(), true, player.networkHandler.getLatency(), player.getGameMode(), player.getPlayerListName(), player.isPartVisible(PlayerModelPart.HAT), player.getPlayerListOrder(), Nullables.map(player.getSession(), PublicPlayerSession::toSerialized));
+            this(player.getUuid(), player.getGameProfile(), true, player.networkHandler.getLatency(), player.getGameMode(), player.getPlayerListName(), player.isModelPartVisible(PlayerModelPart.HAT), player.getPlayerListOrder(), Nullables.map(player.getSession(), PublicPlayerSession::toSerialized));
         }
 
         @Nullable
@@ -119,13 +119,13 @@ implements Packet<ClientPlayPacketListener> {
 
     public static enum Action {
         ADD_PLAYER((serialized, buf) -> {
-            GameProfile gameProfile = new GameProfile(serialized.profileId, buf.readString(16));
-            gameProfile.getProperties().putAll((Multimap)PacketCodecs.PROPERTY_MAP.decode(buf));
-            serialized.gameProfile = gameProfile;
+            String string = (String)PacketCodecs.PLAYER_NAME.decode(buf);
+            PropertyMap propertyMap = (PropertyMap)PacketCodecs.PROPERTY_MAP.decode(buf);
+            serialized.gameProfile = new GameProfile(serialized.profileId, string, propertyMap);
         }, (buf, entry) -> {
             GameProfile gameProfile = Objects.requireNonNull(entry.profile());
-            buf.writeString(gameProfile.getName(), 16);
-            PacketCodecs.PROPERTY_MAP.encode(buf, gameProfile.getProperties());
+            PacketCodecs.PLAYER_NAME.encode(buf, gameProfile.name());
+            PacketCodecs.PROPERTY_MAP.encode(buf, gameProfile.properties());
         }),
         INITIALIZE_CHAT((serialized, buf) -> {
             serialized.session = buf.readNullable(PublicPlayerSession.Serialized::fromBuf);

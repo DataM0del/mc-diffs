@@ -32,9 +32,8 @@ public class EntityEquipment {
         this(new EnumMap<EquipmentSlot, ItemStack>(EquipmentSlot.class));
     }
 
-    public ItemStack put(EquipmentSlot slot, ItemStack stack) {
-        stack.getItem().postProcessComponents(stack);
-        return Objects.requireNonNullElse(this.map.put(slot, stack), ItemStack.EMPTY);
+    public ItemStack put(EquipmentSlot slot, ItemStack arg2) {
+        return Objects.requireNonNullElse(this.map.put(slot, arg2), ItemStack.EMPTY);
     }
 
     public ItemStack get(EquipmentSlot slot) {
@@ -53,7 +52,7 @@ public class EntityEquipment {
         for (Map.Entry<EquipmentSlot, ItemStack> entry : this.map.entrySet()) {
             ItemStack lv = entry.getValue();
             if (lv.isEmpty()) continue;
-            lv.inventoryTick(entity.getWorld(), entity, entry.getKey());
+            lv.inventoryTick(entity.getEntityWorld(), entity, entry.getKey());
         }
     }
 

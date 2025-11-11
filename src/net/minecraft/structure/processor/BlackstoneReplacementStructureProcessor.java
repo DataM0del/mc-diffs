@@ -46,7 +46,7 @@ extends StructureProcessor {
         replacements.put(Blocks.MOSSY_COBBLESTONE_WALL, Blocks.BLACKSTONE_WALL);
         replacements.put(Blocks.CHISELED_STONE_BRICKS, Blocks.CHISELED_POLISHED_BLACKSTONE);
         replacements.put(Blocks.CRACKED_STONE_BRICKS, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS);
-        replacements.put(Blocks.IRON_BARS, Blocks.CHAIN);
+        replacements.put(Blocks.IRON_BARS, Blocks.IRON_CHAIN);
     });
 
     private BlackstoneReplacementStructureProcessor() {

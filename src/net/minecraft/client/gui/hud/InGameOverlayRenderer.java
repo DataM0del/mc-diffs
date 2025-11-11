@@ -19,8 +19,11 @@ import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.render.model.ModelBaker;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemDisplayContext;
@@ -39,6 +42,7 @@ import org.joml.Matrix4f;
 public class InGameOverlayRenderer {
     private static final Identifier UNDERWATER_TEXTURE = Identifier.ofVanilla("textures/misc/underwater.png");
     private final MinecraftClient client;
+    private final SpriteHolder spriteHolder;
     private final VertexConsumerProvider vertexConsumers;
     public static final int field_59969 = 40;
     @Nullable
@@ -47,8 +51,9 @@ public class InGameOverlayRenderer {
     private float floatingItemOffsetX;
     private float floatingItemOffsetY;
 
-    public InGameOverlayRenderer(MinecraftClient client, VertexConsumerProvider vertexConsumers) {
+    public InGameOverlayRenderer(MinecraftClient client, SpriteHolder spriteHolder, VertexConsumerProvider vertexConsumers) {
         this.client = client;
+        this.spriteHolder = spriteHolder;
         this.vertexConsumers = vertexConsumers;
     }
 
@@ -61,7 +66,7 @@ public class InGameOverlayRenderer {
         }
     }
 
-    public void renderOverlays(boolean sleeping, float tickProgress) {
+    public void renderOverlays(boolean sleeping, float tickProgress, OrderedRenderCommandQueue queue) {
         MatrixStack lv = new MatrixStack();
         ClientPlayerEntity lv2 = this.client.player;
         if (this.client.options.getPerspective().isFirstPerson() && !sleeping) {
@@ -74,16 +79,17 @@ public class InGameOverlayRenderer {
                     InGameOverlayRenderer.renderUnderwaterOverlay(this.client, lv, this.vertexConsumers);
                 }
                 if (this.client.player.isOnFire()) {
-                    InGameOverlayRenderer.renderFireOverlay(lv, this.vertexConsumers);
+                    Sprite lv4 = this.spriteHolder.getSprite(ModelBaker.FIRE_1);
+                    InGameOverlayRenderer.renderFireOverlay(lv, this.vertexConsumers, lv4);
                 }
             }
         }
         if (!this.client.options.hudHidden) {
-            this.renderFloatingItem(lv, tickProgress);
+            this.renderFloatingItem(lv, tickProgress, queue);
         }
     }
 
-    private void renderFloatingItem(MatrixStack matrices, float tickProgress) {
+    private void renderFloatingItem(MatrixStack matrices, float tickProgress, OrderedRenderCommandQueue queue) {
         if (this.floatingItem == null || this.floatingItemTimer <= 0) {
             return;
         }
@@ -104,7 +110,9 @@ public class InGameOverlayRenderer {
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6.0f * MathHelper.cos(g * 8.0f)));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(6.0f * MathHelper.cos(g * 8.0f)));
         this.client.gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_3D);
-        this.client.getItemRenderer().renderItem(this.floatingItem, ItemDisplayContext.FIXED, 0xF000F0, OverlayTexture.DEFAULT_UV, matrices, this.vertexConsumers, this.client.world, 0);
+        ItemRenderState lv = new ItemRenderState();
+        this.client.getItemModelManager().clearAndUpdate(lv, this.floatingItem, ItemDisplayContext.FIXED, this.client.world, null, 0);
+        lv.render(matrices, queue, 0xF000F0, OverlayTexture.DEFAULT_UV, 0);
         matrices.pop();
     }
 
@@ -127,8 +135,8 @@ public class InGameOverlayRenderer {
             double e = player.getEyeY() + (double)(((float)((i >> 1) % 2) - 0.5f) * 0.1f * player.getScale());
             double f = player.getZ() + (double)(((float)((i >> 2) % 2) - 0.5f) * player.getWidth() * 0.8f);
             lv.set(d, e, f);
-            BlockState lv2 = player.getWorld().getBlockState(lv);
-            if (lv2.getRenderType() == BlockRenderType.INVISIBLE || !lv2.shouldBlockVision(player.getWorld(), lv)) continue;
+            BlockState lv2 = player.getEntityWorld().getBlockState(lv);
+            if (lv2.getRenderType() == BlockRenderType.INVISIBLE || !lv2.shouldBlockVision(player.getEntityWorld(), lv)) continue;
             return lv2;
         }
         return null;
@@ -156,7 +164,7 @@ public class InGameOverlayRenderer {
 
     private static void renderUnderwaterOverlay(MinecraftClient client, MatrixStack matrices, VertexConsumerProvider vertexConsumers) {
         BlockPos lv = BlockPos.ofFloored(client.player.getX(), client.player.getEyeY(), client.player.getZ());
-        float f = LightmapTextureManager.getBrightness(client.player.getWorld().getDimension(), client.player.getWorld().getLightLevel(lv));
+        float f = LightmapTextureManager.getBrightness(client.player.getEntityWorld().getDimension(), client.player.getEntityWorld().getLightLevel(lv));
         int i = ColorHelper.fromFloats(0.1f, f, f, f);
         float g = 4.0f;
         float h = -1.0f;
@@ -174,16 +182,15 @@ public class InGameOverlayRenderer {
         lv2.vertex(matrix4f, -1.0f, 1.0f, -0.5f).texture(4.0f + n, 0.0f + o).color(i);
     }
 
-    private static void renderFireOverlay(MatrixStack matrices, VertexConsumerProvider vertexConsumers) {
-        Sprite lv = ModelBaker.FIRE_1.getSprite();
-        VertexConsumer lv2 = vertexConsumers.getBuffer(RenderLayer.getFireScreenEffect(lv.getAtlasId()));
-        float f = lv.getMinU();
-        float g = lv.getMaxU();
+    private static void renderFireOverlay(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Sprite sprite) {
+        VertexConsumer lv = vertexConsumers.getBuffer(RenderLayer.getFireScreenEffect(sprite.getAtlasId()));
+        float f = sprite.getMinU();
+        float g = sprite.getMaxU();
         float h = (f + g) / 2.0f;
-        float i = lv.getMinV();
-        float j = lv.getMaxV();
+        float i = sprite.getMinV();
+        float j = sprite.getMaxV();
         float k = (i + j) / 2.0f;
-        float l = lv.getUvScaleDelta();
+        float l = sprite.getUvScaleDelta();
         float m = MathHelper.lerp(l, f, h);
         float n = MathHelper.lerp(l, g, h);
         float o = MathHelper.lerp(l, i, k);
@@ -199,10 +206,10 @@ public class InGameOverlayRenderer {
             matrices.translate((float)(-(r * 2 - 1)) * 0.24f, -0.3f, 0.0f);
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)(r * 2 - 1) * 10.0f));
             Matrix4f matrix4f = matrices.peek().getPositionMatrix();
-            lv2.vertex(matrix4f, -0.5f, -0.5f, -0.5f).texture(n, p).color(1.0f, 1.0f, 1.0f, 0.9f);
-            lv2.vertex(matrix4f, 0.5f, -0.5f, -0.5f).texture(m, p).color(1.0f, 1.0f, 1.0f, 0.9f);
-            lv2.vertex(matrix4f, 0.5f, 0.5f, -0.5f).texture(m, o).color(1.0f, 1.0f, 1.0f, 0.9f);
-            lv2.vertex(matrix4f, -0.5f, 0.5f, -0.5f).texture(n, o).color(1.0f, 1.0f, 1.0f, 0.9f);
+            lv.vertex(matrix4f, -0.5f, -0.5f, -0.5f).texture(n, p).color(1.0f, 1.0f, 1.0f, 0.9f);
+            lv.vertex(matrix4f, 0.5f, -0.5f, -0.5f).texture(m, p).color(1.0f, 1.0f, 1.0f, 0.9f);
+            lv.vertex(matrix4f, 0.5f, 0.5f, -0.5f).texture(m, o).color(1.0f, 1.0f, 1.0f, 0.9f);
+            lv.vertex(matrix4f, -0.5f, 0.5f, -0.5f).texture(n, o).color(1.0f, 1.0f, 1.0f, 0.9f);
             matrices.pop();
         }
     }

@@ -91,7 +91,7 @@ public class SculkShriekerWarningManager {
 
     private static List<ServerPlayerEntity> getPlayersInRange(ServerWorld world, BlockPos pos) {
         Vec3d lv = Vec3d.ofCenter(pos);
-        return world.getPlayers(player -> !player.isSpectator() && player.getPos().isInRange(lv, 16.0) && player.isAlive());
+        return world.getPlayers(player -> !player.isSpectator() && player.getEntityPos().isInRange(lv, 16.0) && player.isAlive());
     }
 
     private void increaseWarningLevel() {

@@ -20,7 +20,7 @@ extends ItemUsageContext {
     protected boolean canReplaceExisting = true;
 
     public ItemPlacementContext(PlayerEntity player, Hand hand, ItemStack stack, BlockHitResult hitResult) {
-        this(player.getWorld(), player, hand, stack, hitResult);
+        this(player.getEntityWorld(), player, hand, stack, hitResult);
     }
 
     public ItemPlacementContext(ItemUsageContext context) {

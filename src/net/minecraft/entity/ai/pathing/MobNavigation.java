@@ -24,6 +24,7 @@ import net.minecraft.world.chunk.WorldChunk;
 public class MobNavigation
 extends EntityNavigation {
     private boolean avoidSunlight;
+    private boolean skipRetarget;
 
     public MobNavigation(MobEntity arg, World arg2) {
         super(arg, arg2);
@@ -47,33 +48,40 @@ extends EntityNavigation {
 
     @Override
     public Path findPathTo(BlockPos target, int distance) {
-        BlockPos.Mutable lv2;
         WorldChunk lv = this.world.getChunkManager().getWorldChunk(ChunkSectionPos.getSectionCoord(target.getX()), ChunkSectionPos.getSectionCoord(target.getZ()));
         if (lv == null) {
             return null;
         }
-        if (lv.getBlockState(target).isAir()) {
-            lv2 = target.mutableCopy().move(Direction.DOWN);
-            while (lv2.getY() >= this.world.getBottomY() && lv.getBlockState(lv2).isAir()) {
-                lv2.move(Direction.DOWN);
-            }
-            if (lv2.getY() >= this.world.getBottomY()) {
-                return super.findPathTo((BlockPos)lv2.up(), distance);
-            }
-            lv2.setY(target.getY() + 1);
-            while (lv2.getY() <= this.world.getTopYInclusive() && lv.getBlockState(lv2).isAir()) {
-                lv2.move(Direction.UP);
-            }
-            target = lv2;
-        }
-        if (lv.getBlockState(target).isSolid()) {
-            lv2 = target.mutableCopy().move(Direction.UP);
-            while (lv2.getY() <= this.world.getTopYInclusive() && lv.getBlockState(lv2).isSolid()) {
-                lv2.move(Direction.UP);
-            }
-            return super.findPathTo(lv2.toImmutable(), distance);
+        if (!this.skipRetarget) {
+            target = this.retargetToSolidBlock(lv, target, distance);
         }
         return super.findPathTo(target, distance);
+    }
+
+    final BlockPos retargetToSolidBlock(WorldChunk chunk, BlockPos pos, int distance) {
+        BlockPos.Mutable lv;
+        if (chunk.getBlockState(pos).isAir()) {
+            lv = pos.mutableCopy().move(Direction.DOWN);
+            while (lv.getY() >= this.world.getBottomY() && chunk.getBlockState(lv).isAir()) {
+                lv.move(Direction.DOWN);
+            }
+            if (lv.getY() >= this.world.getBottomY()) {
+                return lv.up();
+            }
+            lv.setY(pos.getY() + 1);
+            while (lv.getY() <= this.world.getTopYInclusive() && chunk.getBlockState(lv).isAir()) {
+                lv.move(Direction.UP);
+            }
+            pos = lv;
+        }
+        if (chunk.getBlockState(pos).isSolid()) {
+            lv = pos.mutableCopy().move(Direction.UP);
+            while (lv.getY() <= this.world.getTopYInclusive() && chunk.getBlockState(lv).isSolid()) {
+                lv.move(Direction.UP);
+            }
+            return lv.toImmutable();
+        }
+        return pos;
     }
 
     @Override
@@ -133,6 +141,10 @@ extends EntityNavigation {
 
     public void setCanWalkOverFences(boolean canWalkOverFences) {
         this.nodeMaker.setCanWalkOverFences(canWalkOverFences);
+    }
+
+    public void setSkipRetarget(boolean skipRetarget) {
+        this.skipRetarget = skipRetarget;
     }
 }
 

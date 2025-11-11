@@ -30,11 +30,11 @@ import net.minecraft.client.gui.hud.bar.Bar;
 import net.minecraft.client.gui.hud.bar.ExperienceBar;
 import net.minecraft.client.gui.hud.bar.JumpBar;
 import net.minecraft.client.gui.hud.bar.LocatorBar;
-import net.minecraft.client.gui.screen.DownloadingTerrainScreen;
+import net.minecraft.client.gui.hud.debug.DebugHudEntries;
+import net.minecraft.client.gui.screen.world.LevelLoadingScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.AttackIndicator;
 import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.option.Perspective;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.texture.MissingSprite;
@@ -177,6 +177,8 @@ public class InGameHud {
     private long lastHealthCheckTime;
     private long heartJumpEndTick;
     private int lastBurstBubble;
+    @Nullable
+    private Runnable deferredSubtitleRenderer;
     private float autosaveIndicatorAlpha;
     private float lastAutosaveIndicatorAlpha;
     private Pair<BarType, Bar> currentBar = Pair.of(BarType.EMPTY, Bar.EMPTY);
@@ -202,7 +204,7 @@ public class InGameHud {
     }
 
     public void render(DrawContext context, RenderTickCounter tickCounter) {
-        if (this.client.currentScreen != null && this.client.currentScreen instanceof DownloadingTerrainScreen) {
+        if (this.client.currentScreen instanceof LevelLoadingScreen) {
             return;
         }
         if (!this.client.options.hudHidden) {
@@ -216,13 +218,14 @@ public class InGameHud {
         this.renderSleepOverlay(context, tickCounter);
         if (!this.client.options.hudHidden) {
             this.renderDemoTimer(context, tickCounter);
-            this.renderDebugHud(context, tickCounter);
             this.renderScoreboardSidebar(context, tickCounter);
             this.renderOverlayMessage(context, tickCounter);
             this.renderTitleAndSubtitle(context, tickCounter);
             this.renderChat(context, tickCounter);
             this.renderPlayerList(context, tickCounter);
-            this.renderSubtitlesHud(context, tickCounter);
+            this.renderSubtitlesHud(context, this.client.currentScreen == null || this.client.currentScreen.deferSubtitles());
+        } else if (this.client.currentScreen != null && this.client.currentScreen.deferSubtitles()) {
+            this.renderSubtitlesHud(context, true);
         }
     }
 
@@ -230,15 +233,24 @@ public class InGameHud {
         this.bossBarHud.render(context);
     }
 
-    private void renderDebugHud(DrawContext context, RenderTickCounter tickCounter) {
-        if (this.debugHud.shouldShowDebugHud()) {
-            context.createNewRootLayer();
-            this.debugHud.render(context);
+    public void renderDebugHud(DrawContext context) {
+        this.debugHud.render(context);
+    }
+
+    private void renderSubtitlesHud(DrawContext context, boolean defer) {
+        if (defer) {
+            this.deferredSubtitleRenderer = () -> this.subtitlesHud.render(context);
+        } else {
+            this.deferredSubtitleRenderer = null;
+            this.subtitlesHud.render(context);
         }
     }
 
-    private void renderSubtitlesHud(DrawContext context, RenderTickCounter tickCounter) {
-        this.subtitlesHud.render(context);
+    public void renderDeferredSubtitles() {
+        if (this.deferredSubtitleRenderer != null) {
+            this.deferredSubtitleRenderer.run();
+            this.deferredSubtitleRenderer = null;
+        }
     }
 
     private void renderMiscOverlays(DrawContext context, RenderTickCounter tickCounter) {
@@ -398,7 +410,7 @@ public class InGameHud {
         if (this.client.interactionManager.getCurrentGameMode() == GameMode.SPECTATOR && !this.shouldRenderSpectatorCrosshair(this.client.crosshairTarget)) {
             return;
         }
-        if (!this.shouldRenderCrosshair()) {
+        if (!this.client.debugHudEntryList.isEntryVisible(DebugHudEntries.THREE_DIMENSIONAL_CROSSHAIR)) {
             context.createNewRootLayer();
             int i = 15;
             context.drawGuiTexture(RenderPipelines.CROSSHAIR, CROSSHAIR_TEXTURE, (context.getScaledWindowWidth() - 15) / 2, (context.getScaledWindowHeight() - 15) / 2, 15, 15);
@@ -420,10 +432,6 @@ public class InGameHud {
                 }
             }
         }
-    }
-
-    public boolean shouldRenderCrosshair() {
-        return this.debugHud.shouldShowDebugHud() && this.client.options.getPerspective() == Perspective.FIRST_PERSON && !this.client.player.hasReducedDebugInfo() && this.client.options.getReducedDebugInfo().getValue() == false;
     }
 
     private boolean shouldRenderSpectatorCrosshair(@Nullable HitResult hitResult) {
@@ -725,12 +733,12 @@ public class InGameHud {
         Profilers.get().pop();
     }
 
-    private static void renderArmor(DrawContext context, PlayerEntity player, int i, int j, int k, int x) {
+    private static void renderArmor(DrawContext context, PlayerEntity player, int y, int j, int healthBarLines, int x) {
         int m = player.getArmor();
         if (m <= 0) {
             return;
         }
-        int n = i - (j - 1) * k - 10;
+        int n = y - (j - 1) * healthBarLines - 10;
         for (int o = 0; o < 10; ++o) {
             int p = x + o * 8;
             if (o * 2 + 1 < m) {
@@ -746,7 +754,7 @@ public class InGameHud {
 
     private void renderHealthBar(DrawContext context, PlayerEntity player, int x, int y, int lines, int regeneratingHeartIndex, float maxHealth, int lastHealth, int health, int absorption, boolean blinking) {
         HeartType lv = HeartType.fromPlayerState(player);
-        boolean bl2 = player.getWorld().getLevelProperties().isHardcore();
+        boolean bl2 = player.getEntityWorld().getLevelProperties().isHardcore();
         int p = MathHelper.ceil((double)maxHealth / 2.0);
         int q = MathHelper.ceil((double)absorption / 2.0);
         int r = p * 2;
@@ -917,15 +925,15 @@ public class InGameHud {
         int n = l + j;
         int o = m + k;
         context.drawTexture(RenderPipelines.GUI_TEXTURED, SPYGLASS_SCOPE, l, m, 0.0f, 0.0f, j, k, j, k);
-        context.fill(RenderPipelines.GUI, 0, o, context.getScaledWindowWidth(), context.getScaledWindowHeight(), -16777216);
-        context.fill(RenderPipelines.GUI, 0, 0, context.getScaledWindowWidth(), m, -16777216);
-        context.fill(RenderPipelines.GUI, 0, m, l, o, -16777216);
-        context.fill(RenderPipelines.GUI, n, m, context.getScaledWindowWidth(), o, -16777216);
+        context.fill(RenderPipelines.GUI, 0, o, context.getScaledWindowWidth(), context.getScaledWindowHeight(), Colors.BLACK);
+        context.fill(RenderPipelines.GUI, 0, 0, context.getScaledWindowWidth(), m, Colors.BLACK);
+        context.fill(RenderPipelines.GUI, 0, m, l, o, Colors.BLACK);
+        context.fill(RenderPipelines.GUI, n, m, context.getScaledWindowWidth(), o, Colors.BLACK);
     }
 
     private void updateVignetteDarkness(Entity entity) {
         BlockPos lv = BlockPos.ofFloored(entity.getX(), entity.getEyeY(), entity.getZ());
-        float f = LightmapTextureManager.getBrightness(entity.getWorld().getDimension(), entity.getWorld().getLightLevel(lv));
+        float f = LightmapTextureManager.getBrightness(entity.getEntityWorld().getDimension(), entity.getEntityWorld().getLightLevel(lv));
         float g = MathHelper.clamp(1.0f - f, 0.0f, 1.0f);
         this.vignetteDarkness += (g - this.vignetteDarkness) * 0.01f;
     }

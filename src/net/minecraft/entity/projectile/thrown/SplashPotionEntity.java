@@ -46,9 +46,9 @@ extends PotionEntity {
         PotionContentsComponent lv = stack.getOrDefault(DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT);
         float f = stack.getOrDefault(DataComponentTypes.POTION_DURATION_SCALE, Float.valueOf(1.0f)).floatValue();
         Iterable<StatusEffectInstance> iterable = lv.getEffects();
-        Box lv2 = this.getBoundingBox().offset(hitResult.getPos().subtract(this.getPos()));
+        Box lv2 = this.getBoundingBox().offset(hitResult.getPos().subtract(this.getEntityPos()));
         Box lv3 = lv2.expand(4.0, 2.0, 4.0);
-        List<LivingEntity> list = this.getWorld().getNonSpectatingEntities(LivingEntity.class, lv3);
+        List<LivingEntity> list = this.getEntityWorld().getNonSpectatingEntities(LivingEntity.class, lv3);
         float g = ProjectileUtil.getToleranceMargin(this);
         if (!list.isEmpty()) {
             Entity lv4 = this.getEffectCause();

@@ -10,14 +10,11 @@ package net.minecraft.client.particle;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.render.item.ItemRenderState;
-import net.minecraft.client.texture.MissingSprite;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
@@ -25,36 +22,32 @@ import net.minecraft.item.Items;
 import net.minecraft.particle.ItemStackParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.util.Atlases;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class CrackParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final float sampleU;
     private final float sampleV;
 
-    CrackParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, ItemRenderState itemRenderState) {
-        this(world, x, y, z, itemRenderState);
+    CrackParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i, Sprite arg2) {
+        this(arg, d, e, f, arg2);
         this.velocityX *= (double)0.1f;
         this.velocityY *= (double)0.1f;
         this.velocityZ *= (double)0.1f;
-        this.velocityX += velocityX;
-        this.velocityY += velocityY;
-        this.velocityZ += velocityZ;
+        this.velocityX += g;
+        this.velocityY += h;
+        this.velocityZ += i;
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.TERRAIN_SHEET;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.BLOCK_ATLAS_TRANSLUCENT;
     }
 
-    protected CrackParticle(ClientWorld world, double x, double y, double z, ItemRenderState itemRenderState) {
-        super(world, x, y, z, 0.0, 0.0, 0.0);
-        Sprite lv = itemRenderState.getParticleSprite(this.random);
-        if (lv != null) {
-            this.setSprite(lv);
-        } else {
-            this.setSprite(MinecraftClient.getInstance().getSpriteAtlas(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE).apply(MissingSprite.getMissingSpriteId()));
-        }
+    protected CrackParticle(ClientWorld arg, double d, double e, double f, Sprite arg2) {
+        super(arg, d, e, f, 0.0, 0.0, 0.0, arg2);
         this.gravityStrength = 1.0f;
         this.scale /= 2.0f;
         this.sampleU = this.random.nextFloat() * 3.0f;
@@ -85,13 +78,8 @@ extends SpriteBillboardParticle {
     public static class SnowballFactory
     extends Factory<SimpleParticleType> {
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new CrackParticle(arg2, d, e, f, this.getItemRenderState(new ItemStack(Items.SNOWBALL), arg2));
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new CrackParticle(arg2, d, e, f, this.getSprite(new ItemStack(Items.SNOWBALL), arg2, arg3));
         }
     }
 
@@ -99,13 +87,8 @@ extends SpriteBillboardParticle {
     public static class CobwebFactory
     extends Factory<SimpleParticleType> {
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new CrackParticle(arg2, d, e, f, this.getItemRenderState(new ItemStack(Items.COBWEB), arg2));
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new CrackParticle(arg2, d, e, f, this.getSprite(new ItemStack(Items.COBWEB), arg2, arg3));
         }
     }
 
@@ -113,13 +96,8 @@ extends SpriteBillboardParticle {
     public static class SlimeballFactory
     extends Factory<SimpleParticleType> {
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new CrackParticle(arg2, d, e, f, this.getItemRenderState(new ItemStack(Items.SLIME_BALL), arg2));
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new CrackParticle(arg2, d, e, f, this.getSprite(new ItemStack(Items.SLIME_BALL), arg2, arg3));
         }
     }
 
@@ -127,13 +105,8 @@ extends SpriteBillboardParticle {
     public static class ItemFactory
     extends Factory<ItemStackParticleEffect> {
         @Override
-        public Particle createParticle(ItemStackParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new CrackParticle(arg2, d, e, f, g, h, i, this.getItemRenderState(arg.getItemStack(), arg2));
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((ItemStackParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(ItemStackParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new CrackParticle(arg2, d, e, f, g, h, i, this.getSprite(arg.getItemStack(), arg2, arg3));
         }
     }
 
@@ -142,9 +115,10 @@ extends SpriteBillboardParticle {
     implements ParticleFactory<T> {
         private final ItemRenderState itemRenderState = new ItemRenderState();
 
-        protected ItemRenderState getItemRenderState(ItemStack stack, ClientWorld world) {
+        protected Sprite getSprite(ItemStack stack, ClientWorld world, Random random) {
             MinecraftClient.getInstance().getItemModelManager().clearAndUpdate(this.itemRenderState, stack, ItemDisplayContext.GROUND, world, null, 0);
-            return this.itemRenderState;
+            Sprite lv = this.itemRenderState.getParticleSprite(random);
+            return lv != null ? lv : MinecraftClient.getInstance().getAtlasManager().getAtlasTexture(Atlases.BLOCKS).getMissingSprite();
         }
     }
 }

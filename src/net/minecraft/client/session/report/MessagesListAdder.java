@@ -67,7 +67,7 @@ public class MessagesListAdder {
         if (this.reportablePredicate.test(message)) {
             this.contextMessageCollector.add(lv);
             if (this.link != null && !this.link.linksTo(lv.link())) {
-                messages.addText(Text.translatable("gui.chatSelection.join", message.profile().getName()).formatted(Formatting.YELLOW));
+                messages.addText(Text.translatable("gui.chatSelection.join", message.profile().name()).formatted(Formatting.YELLOW));
             }
             this.link = lv.link();
             return true;

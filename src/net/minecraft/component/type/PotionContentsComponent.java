@@ -147,7 +147,7 @@ TooltipAppender
 
     public void apply(LivingEntity user, float durationMultiplier) {
         PlayerEntity lv2;
-        World world = user.getWorld();
+        World world = user.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }

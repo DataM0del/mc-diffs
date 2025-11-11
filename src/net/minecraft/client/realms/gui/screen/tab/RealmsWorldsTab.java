@@ -68,7 +68,7 @@ implements RealmsUpdatableTab {
 
     private void reset() {
         if (this.isMinigame()) {
-            this.client.setScreen(new RealmsSelectWorldTemplateScreen(Text.translatable("mco.template.title.minigame"), this::switchMinigame, RealmsServer.WorldType.MINIGAME));
+            this.client.setScreen(new RealmsSelectWorldTemplateScreen(Text.translatable("mco.template.title.minigame"), this::switchMinigame, RealmsServer.WorldType.MINIGAME, null));
         } else {
             this.client.setScreen(RealmsCreateWorldScreen.resetWorld(this.screen, this.server.clone(), () -> this.client.execute(() -> this.client.setScreen(this.screen.getNewScreen()))));
         }
@@ -147,8 +147,7 @@ implements RealmsUpdatableTab {
     }
 
     private void showSwitchMinigameScreen() {
-        RealmsSelectWorldTemplateScreen lv = new RealmsSelectWorldTemplateScreen(Text.translatable("mco.template.title.minigame"), this::switchMinigame, RealmsServer.WorldType.MINIGAME);
-        lv.setWarning(Text.translatable("mco.minigame.world.info.line1"), Text.translatable("mco.minigame.world.info.line2"));
+        RealmsSelectWorldTemplateScreen lv = new RealmsSelectWorldTemplateScreen(Text.translatable("mco.template.title.minigame"), this::switchMinigame, RealmsServer.WorldType.MINIGAME, null, List.of(Text.translatable("mco.minigame.world.info.line1"), Text.translatable("mco.minigame.world.info.line2")));
         this.client.setScreen(lv);
     }
 

@@ -131,11 +131,11 @@ extends HostileEntity {
         if (!this.hasBeamTarget()) {
             return null;
         }
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.cachedBeamTarget != null) {
                 return this.cachedBeamTarget;
             }
-            Entity lv = this.getWorld().getEntityById(this.dataTracker.get(BEAM_TARGET_ID));
+            Entity lv = this.getEntityWorld().getEntityById(this.dataTracker.get(BEAM_TARGET_ID));
             if (lv instanceof LivingEntity) {
                 this.cachedBeamTarget = (LivingEntity)lv;
                 return this.cachedBeamTarget;
@@ -190,16 +190,16 @@ extends HostileEntity {
     @Override
     public void tickMovement() {
         if (this.isAlive()) {
-            if (this.getWorld().isClient) {
+            if (this.getEntityWorld().isClient()) {
                 Vec3d lv;
                 this.lastTailAngle = this.tailAngle;
                 if (!this.isTouchingWater()) {
                     this.spikesExtensionRate = 2.0f;
                     lv = this.getVelocity();
                     if (lv.y > 0.0 && this.flopping && !this.isSilent()) {
-                        this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), this.getFlopSound(), this.getSoundCategory(), 1.0f, 1.0f, false);
+                        this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), this.getFlopSound(), this.getSoundCategory(), 1.0f, 1.0f, false);
                     }
-                    this.flopping = lv.y < 0.0 && this.getWorld().isTopSolid(this.getBlockPos().down(), this);
+                    this.flopping = lv.y < 0.0 && this.getEntityWorld().isTopSolid(this.getBlockPos().down(), this);
                 } else {
                     this.spikesExtensionRate = this.areSpikesRetracted() ? (this.spikesExtensionRate < 0.5f ? 4.0f : (this.spikesExtensionRate += (0.5f - this.spikesExtensionRate) * 0.1f)) : (this.spikesExtensionRate += (0.125f - this.spikesExtensionRate) * 0.2f);
                 }
@@ -209,7 +209,7 @@ extends HostileEntity {
                 if (this.areSpikesRetracted() && this.isTouchingWater()) {
                     lv = this.getRotationVec(0.0f);
                     for (int i = 0; i < 2; ++i) {
-                        this.getWorld().addParticleClient(ParticleTypes.BUBBLE, this.getParticleX(0.5) - lv.x * 1.5, this.getRandomBodyY() - lv.y * 1.5, this.getParticleZ(0.5) - lv.z * 1.5, 0.0, 0.0, 0.0);
+                        this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, this.getParticleX(0.5) - lv.x * 1.5, this.getRandomBodyY() - lv.y * 1.5, this.getParticleZ(0.5) - lv.z * 1.5, 0.0, 0.0, 0.0);
                     }
                 }
                 if (this.hasBeamTarget()) {
@@ -230,7 +230,7 @@ extends HostileEntity {
                         g /= h;
                         double j = this.random.nextDouble();
                         while (j < h) {
-                            this.getWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + e * (j += 1.8 - d + this.random.nextDouble() * (1.7 - d)), this.getEyeY() + f * j, this.getZ() + g * j, 0.0, 0.0, 0.0);
+                            this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + e * (j += 1.8 - d + this.random.nextDouble() * (1.7 - d)), this.getEyeY() + f * j, this.getZ() + g * j, 0.0, 0.0, 0.0);
                         }
                     }
                 }
@@ -422,11 +422,11 @@ extends HostileEntity {
             if (this.beamTicks == 0) {
                 this.guardian.setBeamTarget(lv.getId());
                 if (!this.guardian.isSilent()) {
-                    this.guardian.getWorld().sendEntityStatus(this.guardian, EntityStatuses.PLAY_GUARDIAN_ATTACK_SOUND);
+                    this.guardian.getEntityWorld().sendEntityStatus(this.guardian, EntityStatuses.PLAY_GUARDIAN_ATTACK_SOUND);
                 }
             } else if (this.beamTicks >= this.guardian.getWarmupTime()) {
                 float f = 1.0f;
-                if (this.guardian.getWorld().getDifficulty() == Difficulty.HARD) {
+                if (this.guardian.getEntityWorld().getDifficulty() == Difficulty.HARD) {
                     f += 2.0f;
                 }
                 if (this.elder) {

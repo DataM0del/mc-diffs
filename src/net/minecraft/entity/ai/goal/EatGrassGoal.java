@@ -27,13 +27,13 @@ extends Goal {
 
     public EatGrassGoal(MobEntity mob) {
         this.mob = mob;
-        this.world = mob.getWorld();
+        this.world = mob.getEntityWorld();
         this.setControls(EnumSet.of(Goal.Control.MOVE, Goal.Control.LOOK, Goal.Control.JUMP));
     }
 
     @Override
     public boolean canStart() {
-        if (this.mob.getRandom().nextInt(this.mob.isBaby() ? 50 : 1000) != 0) {
+        if (this.mob.getRandom().nextInt(this.getTickCount(this.mob.isBaby() ? 50 : 1000)) != 0) {
             return false;
         }
         BlockPos lv = this.mob.getBlockPos();

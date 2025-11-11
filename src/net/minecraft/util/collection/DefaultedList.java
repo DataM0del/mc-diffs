@@ -7,7 +7,7 @@ import com.google.common.collect.Lists;
 import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.List;
-import org.apache.commons.lang3.Validate;
+import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,7 +26,7 @@ extends AbstractList<E> {
     }
 
     public static <E> DefaultedList<E> ofSize(int size, E defaultValue) {
-        Validate.notNull(defaultValue);
+        Objects.requireNonNull(defaultValue);
         Object[] objects = new Object[size];
         Arrays.fill(objects, defaultValue);
         return new DefaultedList<Object>(Arrays.asList(objects), defaultValue);
@@ -50,13 +50,13 @@ extends AbstractList<E> {
 
     @Override
     public E set(int index, E element) {
-        Validate.notNull(element);
+        Objects.requireNonNull(element);
         return this.delegate.set(index, element);
     }
 
     @Override
     public void add(int index, E element) {
-        Validate.notNull(element);
+        Objects.requireNonNull(element);
         this.delegate.add(index, element);
     }
 

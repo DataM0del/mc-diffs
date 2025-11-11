@@ -73,7 +73,7 @@ implements FluidDrainable {
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (!(entity instanceof LivingEntity) || entity.getBlockStateAtPos().isOf(this)) {
             entity.slowMovement(state, new Vec3d(0.9f, 1.5, 0.9f));
-            if (world.isClient) {
+            if (world.isClient()) {
                 boolean bl;
                 Random lv = world.getRandom();
                 boolean bl2 = bl = entity.lastRenderX != entity.getX() || entity.lastRenderZ != entity.getZ();

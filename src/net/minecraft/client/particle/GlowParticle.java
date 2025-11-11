@@ -9,36 +9,33 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class GlowParticle
-extends SpriteBillboardParticle {
-    static final Random RANDOM = Random.create();
+extends BillboardParticle {
     private final SpriteProvider spriteProvider;
 
     GlowParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-        super(world, x, y, z, velocityX, velocityY, velocityZ);
+        super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider.getFirst());
         this.velocityMultiplier = 0.96f;
         this.ascending = true;
         this.spriteProvider = spriteProvider;
         this.scale *= 0.75f;
         this.collidesWithWorld = false;
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
     }
 
     @Override
@@ -57,13 +54,13 @@ extends SpriteBillboardParticle {
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class ScrapeFactory
     implements ParticleFactory<SimpleParticleType> {
-        private final double velocityMultiplier = 0.01;
+        private static final double velocityMultiplier = 0.01;
         private final SpriteProvider spriteProvider;
 
         public ScrapeFactory(SpriteProvider spriteProvider) {
@@ -71,9 +68,9 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             GlowParticle lv = new GlowParticle(arg2, d, e, f, 0.0, 0.0, 0.0, this.spriteProvider);
-            if (arg2.random.nextBoolean()) {
+            if (arg3.nextBoolean()) {
                 lv.setColor(0.29f, 0.58f, 0.51f);
             } else {
                 lv.setColor(0.43f, 0.77f, 0.62f);
@@ -81,20 +78,15 @@ extends SpriteBillboardParticle {
             lv.setVelocity(g * 0.01, h * 0.01, i * 0.01);
             int j = 10;
             int k = 40;
-            lv.setMaxAge(arg2.random.nextInt(30) + 10);
+            lv.setMaxAge(arg3.nextInt(30) + 10);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class ElectricSparkFactory
     implements ParticleFactory<SimpleParticleType> {
-        private final double velocityMultiplier = 0.25;
+        private static final double velocityMultiplier = 0.25;
         private final SpriteProvider spriteProvider;
 
         public ElectricSparkFactory(SpriteProvider spriteProvider) {
@@ -102,26 +94,21 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             GlowParticle lv = new GlowParticle(arg2, d, e, f, 0.0, 0.0, 0.0, this.spriteProvider);
             lv.setColor(1.0f, 0.9f, 1.0f);
             lv.setVelocity(g * 0.25, h * 0.25, i * 0.25);
             int j = 2;
             int k = 4;
-            lv.setMaxAge(arg2.random.nextInt(2) + 2);
+            lv.setMaxAge(arg3.nextInt(2) + 2);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class WaxOffFactory
     implements ParticleFactory<SimpleParticleType> {
-        private final double velocityMultiplier = 0.01;
+        private static final double velocityMultiplier = 0.01;
         private final SpriteProvider spriteProvider;
 
         public WaxOffFactory(SpriteProvider spriteProvider) {
@@ -129,26 +116,21 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             GlowParticle lv = new GlowParticle(arg2, d, e, f, 0.0, 0.0, 0.0, this.spriteProvider);
             lv.setColor(1.0f, 0.9f, 1.0f);
             lv.setVelocity(g * 0.01 / 2.0, h * 0.01, i * 0.01 / 2.0);
             int j = 10;
             int k = 40;
-            lv.setMaxAge(arg2.random.nextInt(30) + 10);
+            lv.setMaxAge(arg3.nextInt(30) + 10);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class WaxOnFactory
     implements ParticleFactory<SimpleParticleType> {
-        private final double velocityMultiplier = 0.01;
+        private static final double velocityMultiplier = 0.01;
         private final SpriteProvider spriteProvider;
 
         public WaxOnFactory(SpriteProvider spriteProvider) {
@@ -156,19 +138,14 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             GlowParticle lv = new GlowParticle(arg2, d, e, f, 0.0, 0.0, 0.0, this.spriteProvider);
             lv.setColor(0.91f, 0.55f, 0.08f);
             lv.setVelocity(g * 0.01 / 2.0, h * 0.01, i * 0.01 / 2.0);
             int j = 10;
             int k = 40;
-            lv.setMaxAge(arg2.random.nextInt(30) + 10);
+            lv.setMaxAge(arg3.nextInt(30) + 10);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -182,9 +159,9 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            GlowParticle lv = new GlowParticle(arg2, d, e, f, 0.5 - RANDOM.nextDouble(), h, 0.5 - RANDOM.nextDouble(), this.spriteProvider);
-            if (arg2.random.nextBoolean()) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            GlowParticle lv = new GlowParticle(arg2, d, e, f, 0.5 - arg3.nextDouble(), h, 0.5 - arg3.nextDouble(), this.spriteProvider);
+            if (arg3.nextBoolean()) {
                 lv.setColor(0.6f, 1.0f, 0.8f);
             } else {
                 lv.setColor(0.08f, 0.4f, 0.4f);
@@ -194,13 +171,8 @@ extends SpriteBillboardParticle {
                 lv.velocityX *= (double)0.1f;
                 lv.velocityZ *= (double)0.1f;
             }
-            lv.setMaxAge((int)(8.0 / (arg2.random.nextDouble() * 0.8 + 0.2)));
+            lv.setMaxAge((int)(8.0 / (arg3.nextDouble() * 0.8 + 0.2)));
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

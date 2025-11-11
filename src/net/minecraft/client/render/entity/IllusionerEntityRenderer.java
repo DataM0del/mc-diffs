@@ -10,7 +10,7 @@ package net.minecraft.client.render.entity;
 import java.util.Arrays;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.IllagerEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -20,6 +20,7 @@ import net.minecraft.client.render.entity.model.IllagerEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.IllusionerEntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.mob.IllusionerEntity;
 import net.minecraft.util.Identifier;
@@ -37,7 +38,7 @@ extends IllagerEntityRenderer<IllusionerEntity, IllusionerEntityRenderState> {
         this.addFeature(new HeldItemFeatureRenderer<IllusionerEntityRenderState, IllagerEntityModel<IllusionerEntityRenderState>>(this, (FeatureRendererContext)this){
 
             @Override
-            public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, IllusionerEntityRenderState arg3, float f, float g) {
+            public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, IllusionerEntityRenderState arg3, float f, float g) {
                 if (arg3.spellcasting || arg3.attacking) {
                     super.render(arg, arg2, i, arg3, f, g);
                 }
@@ -65,17 +66,17 @@ extends IllagerEntityRenderer<IllusionerEntity, IllusionerEntityRenderState> {
     }
 
     @Override
-    public void render(IllusionerEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(IllusionerEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         if (arg.invisible) {
             Vec3d[] lvs = arg.mirrorCopyOffsets;
-            for (int j = 0; j < lvs.length; ++j) {
+            for (int i = 0; i < lvs.length; ++i) {
                 arg2.push();
-                arg2.translate(lvs[j].x + (double)MathHelper.cos((float)j + arg.age * 0.5f) * 0.025, lvs[j].y + (double)MathHelper.cos((float)j + arg.age * 0.75f) * 0.0125, lvs[j].z + (double)MathHelper.cos((float)j + arg.age * 0.7f) * 0.025);
-                super.render(arg, arg2, arg3, i);
+                arg2.translate(lvs[i].x + (double)MathHelper.cos((float)i + arg.age * 0.5f) * 0.025, lvs[i].y + (double)MathHelper.cos((float)i + arg.age * 0.75f) * 0.0125, lvs[i].z + (double)MathHelper.cos((float)i + arg.age * 0.7f) * 0.025);
+                super.render(arg, arg2, arg3, arg4);
                 arg2.pop();
             }
         } else {
-            super.render(arg, arg2, arg3, i);
+            super.render(arg, arg2, arg3, arg4);
         }
     }
 

@@ -101,7 +101,9 @@ implements AutoCloseable {
                     return;
                 }
                 ((TelemetryLogger)logger.get()).log(lv2);
-                lv2.createEvent(telemetrySession).send();
+                if (!SharedConstants.isDevelopment || !SharedConstants.DONT_SEND_TELEMETRY_TO_BACKEND) {
+                    lv2.createEvent(telemetrySession).send();
+                }
             });
         };
     }

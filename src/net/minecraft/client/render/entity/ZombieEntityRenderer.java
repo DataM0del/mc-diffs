@@ -13,6 +13,7 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.ZombieBaseEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.ZombieEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ZombieEntityRenderState;
@@ -22,7 +23,7 @@ import net.minecraft.entity.mob.ZombieEntity;
 public class ZombieEntityRenderer
 extends ZombieBaseEntityRenderer<ZombieEntity, ZombieEntityRenderState, ZombieEntityModel<ZombieEntityRenderState>> {
     public ZombieEntityRenderer(EntityRendererFactory.Context arg) {
-        this(arg, EntityModelLayers.ZOMBIE, EntityModelLayers.ZOMBIE_BABY, EntityModelLayers.ZOMBIE_INNER_ARMOR, EntityModelLayers.ZOMBIE_OUTER_ARMOR, EntityModelLayers.ZOMBIE_BABY_INNER_ARMOR, EntityModelLayers.ZOMBIE_BABY_OUTER_ARMOR);
+        this(arg, EntityModelLayers.ZOMBIE, EntityModelLayers.ZOMBIE_BABY, EntityModelLayers.ZOMBIE_EQUIPMENT, EntityModelLayers.ZOMBIE_BABY_EQUIPMENT);
     }
 
     @Override
@@ -30,8 +31,8 @@ extends ZombieBaseEntityRenderer<ZombieEntity, ZombieEntityRenderState, ZombieEn
         return new ZombieEntityRenderState();
     }
 
-    public ZombieEntityRenderer(EntityRendererFactory.Context ctx, EntityModelLayer layer, EntityModelLayer legsArmorLayer, EntityModelLayer bodyArmorLayer, EntityModelLayer arg5, EntityModelLayer arg6, EntityModelLayer arg7) {
-        super(ctx, new ZombieEntityModel(ctx.getPart(layer)), new ZombieEntityModel(ctx.getPart(legsArmorLayer)), new ZombieEntityModel(ctx.getPart(bodyArmorLayer)), new ZombieEntityModel(ctx.getPart(arg5)), new ZombieEntityModel(ctx.getPart(arg6)), new ZombieEntityModel(ctx.getPart(arg7)));
+    public ZombieEntityRenderer(EntityRendererFactory.Context ctx, EntityModelLayer layer, EntityModelLayer legsArmorLayer, EquipmentModelData<EntityModelLayer> arg4, EquipmentModelData<EntityModelLayer> arg5) {
+        super(ctx, new ZombieEntityModel(ctx.getPart(layer)), new ZombieEntityModel(ctx.getPart(legsArmorLayer)), EquipmentModelData.mapToEntityModel(arg4, ctx.getEntityModels(), ZombieEntityModel::new), EquipmentModelData.mapToEntityModel(arg5, ctx.getEntityModels(), ZombieEntityModel::new));
     }
 
     @Override

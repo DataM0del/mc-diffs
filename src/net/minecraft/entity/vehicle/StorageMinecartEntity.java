@@ -81,8 +81,8 @@ implements VehicleInventory {
 
     @Override
     public void remove(Entity.RemovalReason reason) {
-        if (!this.getWorld().isClient && reason.shouldDestroy()) {
-            ItemScatterer.spawn(this.getWorld(), this, (Inventory)this);
+        if (!this.getEntityWorld().isClient() && reason.shouldDestroy()) {
+            ItemScatterer.spawn(this.getEntityWorld(), this, (Inventory)this);
         }
         super.remove(reason);
     }

@@ -35,7 +35,7 @@ implements ClientPlayerTickable {
     public void tick() {
         --this.ticksUntilPlay;
         if (this.ticksUntilPlay <= 0 && this.player.isSubmergedInWater()) {
-            float f = this.player.getWorld().random.nextFloat();
+            float f = this.player.getEntityWorld().random.nextFloat();
             if (f < 1.0E-4f) {
                 this.ticksUntilPlay = 0;
                 this.soundManager.play(new AmbientSoundLoops.MusicLoop(this.player, SoundEvents.AMBIENT_UNDERWATER_LOOP_ADDITIONS_ULTRA_RARE));

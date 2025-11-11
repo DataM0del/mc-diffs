@@ -56,7 +56,7 @@ extends Block {
 
     @Override
     protected ActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        if (world.isClient) {
+        if (world.isClient()) {
             RedstoneOreBlock.spawnParticles(world, pos);
         } else {
             RedstoneOreBlock.light(state, world, pos);

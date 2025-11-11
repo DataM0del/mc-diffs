@@ -20,7 +20,7 @@ public class BreezeMovementUtil {
         float f = target.headYaw + 180.0f + (float)random.nextGaussian() * 90.0f / 2.0f;
         float g = MathHelper.lerp(random.nextFloat(), 4.0f, 8.0f);
         Vec3d lv = Vec3d.fromPolar(0.0f, f).multiply(g);
-        return target.getPos().add(lv);
+        return target.getEntityPos().add(lv);
     }
 
     public static boolean canMoveTo(BreezeEntity breeze, Vec3d pos) {
@@ -28,7 +28,7 @@ public class BreezeMovementUtil {
         if (pos.distanceTo(lv) > BreezeMovementUtil.getMaxMoveDistance(breeze)) {
             return false;
         }
-        return breeze.getWorld().raycast(new RaycastContext(lv, pos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, breeze)).getType() == HitResult.Type.MISS;
+        return breeze.getEntityWorld().raycast(new RaycastContext(lv, pos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, breeze)).getType() == HitResult.Type.MISS;
     }
 
     private static double getMaxMoveDistance(BreezeEntity breeze) {

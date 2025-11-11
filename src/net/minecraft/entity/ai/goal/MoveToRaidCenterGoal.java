@@ -32,12 +32,12 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        return ((MobEntity)this.actor).getTarget() == null && !((Entity)this.actor).hasControllingPassenger() && ((RaiderEntity)this.actor).hasActiveRaid() && !((RaiderEntity)this.actor).getRaid().isFinished() && !MoveToRaidCenterGoal.castToServerWorld(((Entity)this.actor).getWorld()).isNearOccupiedPointOfInterest(((Entity)this.actor).getBlockPos());
+        return ((MobEntity)this.actor).getTarget() == null && !((Entity)this.actor).hasControllingPassenger() && ((RaiderEntity)this.actor).hasActiveRaid() && !((RaiderEntity)this.actor).getRaid().isFinished() && !MoveToRaidCenterGoal.castToServerWorld(((Entity)this.actor).getEntityWorld()).isNearOccupiedPointOfInterest(((Entity)this.actor).getBlockPos());
     }
 
     @Override
     public boolean shouldContinue() {
-        return ((RaiderEntity)this.actor).hasActiveRaid() && !((RaiderEntity)this.actor).getRaid().isFinished() && !MoveToRaidCenterGoal.castToServerWorld(((Entity)this.actor).getWorld()).isNearOccupiedPointOfInterest(((Entity)this.actor).getBlockPos());
+        return ((RaiderEntity)this.actor).hasActiveRaid() && !((RaiderEntity)this.actor).getRaid().isFinished() && !MoveToRaidCenterGoal.castToServerWorld(((Entity)this.actor).getEntityWorld()).isNearOccupiedPointOfInterest(((Entity)this.actor).getBlockPos());
     }
 
     @Override
@@ -57,7 +57,7 @@ extends Goal {
 
     private void includeFreeRaiders(Raid raid) {
         if (raid.isActive()) {
-            ServerWorld lv = MoveToRaidCenterGoal.castToServerWorld(((Entity)this.actor).getWorld());
+            ServerWorld lv = MoveToRaidCenterGoal.castToServerWorld(((Entity)this.actor).getEntityWorld());
             HashSet<RaiderEntity> set = Sets.newHashSet();
             List<RaiderEntity> list = lv.getEntitiesByClass(RaiderEntity.class, ((Entity)this.actor).getBoundingBox().expand(16.0), arg -> !arg.hasActiveRaid() && RaidManager.isValidRaiderFor(arg));
             set.addAll(list);

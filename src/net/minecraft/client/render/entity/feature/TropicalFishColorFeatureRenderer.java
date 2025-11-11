@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModel;
@@ -47,7 +47,7 @@ extends FeatureRenderer<TropicalFishEntityRenderState, EntityModel<TropicalFishE
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, TropicalFishEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, TropicalFishEntityRenderState arg3, float f, float g) {
         TropicalFishEntity.Pattern lv = arg3.variety;
         EntityModel lv2 = switch (lv.getSize()) {
             default -> throw new MatchException(null, null);
@@ -69,7 +69,7 @@ extends FeatureRenderer<TropicalFishEntityRenderState, EntityModel<TropicalFishE
             case TropicalFishEntity.Pattern.BETTY -> BETTY_TEXTURE;
             case TropicalFishEntity.Pattern.CLAYFISH -> CLAYFISH_TEXTURE;
         };
-        TropicalFishColorFeatureRenderer.render(lv2, lv3, arg, arg2, i, arg3, arg3.patternColor);
+        TropicalFishColorFeatureRenderer.render(lv2, lv3, arg, arg2, i, arg3, arg3.patternColor, 1);
     }
 }
 

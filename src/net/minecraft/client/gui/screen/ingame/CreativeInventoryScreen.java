@@ -21,12 +21,15 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryListener;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.gui.screen.ingame.StatusEffectsDisplay;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.HotbarStorage;
@@ -66,7 +69,6 @@ import net.minecraft.util.Unit;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class CreativeInventoryScreen
@@ -106,7 +108,7 @@ extends HandledScreen<CreativeScreenHandler> {
         this.backgroundHeight = 136;
         this.backgroundWidth = 195;
         this.operatorTabEnabled = operatorTabEnabled;
-        this.populateDisplay(player.networkHandler.getSearchManager(), enabledFeatures, this.shouldShowOperatorTab(player), player.getWorld().getRegistryManager());
+        this.populateDisplay(player.networkHandler.getSearchManager(), enabledFeatures, this.shouldShowOperatorTab(player), player.getEntityWorld().getRegistryManager());
         this.statusEffectsDisplay = new StatusEffectsDisplay(this);
     }
 
@@ -161,7 +163,7 @@ extends HandledScreen<CreativeScreenHandler> {
         }
         ClientPlayerEntity lv = this.client.player;
         if (lv != null) {
-            this.updateDisplayParameters(lv.networkHandler.getEnabledFeatures(), this.shouldShowOperatorTab(lv), lv.getWorld().getRegistryManager());
+            this.updateDisplayParameters(lv.networkHandler.getEnabledFeatures(), this.shouldShowOperatorTab(lv), lv.getEntityWorld().getRegistryManager());
             if (!lv.isInCreativeMode()) {
                 this.client.setScreen(new InventoryScreen(lv));
             }
@@ -336,7 +338,7 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharInput input) {
         if (this.ignoreTypedCharacter) {
             return false;
         }
@@ -344,7 +346,7 @@ extends HandledScreen<CreativeScreenHandler> {
             return false;
         }
         String string = this.searchBox.getText();
-        if (this.searchBox.charTyped(chr, modifiers)) {
+        if (this.searchBox.charTyped(input)) {
             if (!Objects.equals(string, this.searchBox.getText())) {
                 this.search();
             }
@@ -354,39 +356,39 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyInput input) {
         this.ignoreTypedCharacter = false;
         if (selectedTab.getType() != ItemGroup.Type.SEARCH) {
-            if (this.client.options.chatKey.matchesKey(keyCode, scanCode)) {
+            if (this.client.options.chatKey.matchesKey(input)) {
                 this.ignoreTypedCharacter = true;
                 this.setSelectedTab(ItemGroups.getSearchGroup());
                 return true;
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            return super.keyPressed(input);
         }
         boolean bl = !this.isCreativeInventorySlot(this.focusedSlot) || this.focusedSlot.hasStack();
-        boolean bl2 = InputUtil.fromKeyCode(keyCode, scanCode).toInt().isPresent();
-        if (bl && bl2 && this.handleHotbarKeyPressed(keyCode, scanCode)) {
+        boolean bl2 = InputUtil.fromKeyCode(input).toInt().isPresent();
+        if (bl && bl2 && this.handleHotbarKeyPressed(input)) {
             this.ignoreTypedCharacter = true;
             return true;
         }
         String string = this.searchBox.getText();
-        if (this.searchBox.keyPressed(keyCode, scanCode, modifiers)) {
+        if (this.searchBox.keyPressed(input)) {
             if (!Objects.equals(string, this.searchBox.getText())) {
                 this.search();
             }
             return true;
         }
-        if (this.searchBox.isFocused() && this.searchBox.isVisible() && keyCode != GLFW.GLFW_KEY_ESCAPE) {
+        if (this.searchBox.isFocused() && this.searchBox.isVisible() && !input.isEscape()) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+    public boolean keyReleased(KeyInput input) {
         this.ignoreTypedCharacter = false;
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(input);
     }
 
     private void search() {
@@ -435,35 +437,35 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            double f = mouseX - (double)this.x;
-            double g = mouseY - (double)this.y;
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() == 0) {
+            double d = click.x() - (double)this.x;
+            double e = click.y() - (double)this.y;
             for (ItemGroup lv : ItemGroups.getGroupsToDisplay()) {
-                if (!this.isClickInTab(lv, f, g)) continue;
+                if (!this.isClickInTab(lv, d, e)) continue;
                 return true;
             }
-            if (selectedTab.getType() != ItemGroup.Type.INVENTORY && this.isClickInScrollbar(mouseX, mouseY)) {
+            if (selectedTab.getType() != ItemGroup.Type.INVENTORY && this.isClickInScrollbar(click.x(), click.y())) {
                 this.scrolling = this.hasScrollbar();
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            double f = mouseX - (double)this.x;
-            double g = mouseY - (double)this.y;
+    public boolean mouseReleased(Click click) {
+        if (click.button() == 0) {
+            double d = click.x() - (double)this.x;
+            double e = click.y() - (double)this.y;
             this.scrolling = false;
             for (ItemGroup lv : ItemGroups.getGroupsToDisplay()) {
-                if (!this.isClickInTab(lv, f, g)) continue;
+                if (!this.isClickInTab(lv, d, e)) continue;
                 this.setSelectedTab(lv);
                 return true;
             }
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(click);
     }
 
     private boolean hasScrollbar() {
@@ -571,7 +573,7 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    protected boolean isClickOutsideBounds(double mouseX, double mouseY, int left, int top, int button) {
+    protected boolean isClickOutsideBounds(double mouseX, double mouseY, int left, int top) {
         boolean bl = mouseX < (double)left || mouseY < (double)top || mouseX >= (double)(left + this.backgroundWidth) || mouseY >= (double)(top + this.backgroundHeight);
         this.lastClickOutsideBounds = bl && !this.isClickInTab(selectedTab, mouseX, mouseY);
         return this.lastClickOutsideBounds;
@@ -588,16 +590,16 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
         if (this.scrolling) {
-            int j = this.y + 18;
-            int k = j + 112;
-            this.scrollPosition = ((float)mouseY - (float)j - 7.5f) / ((float)(k - j) - 15.0f);
+            int i = this.y + 18;
+            int j = i + 112;
+            this.scrollPosition = ((float)click.y() - (float)i - 7.5f) / ((float)(j - i) - 15.0f);
             this.scrollPosition = MathHelper.clamp(this.scrollPosition, 0.0f, 1.0f);
             ((CreativeScreenHandler)this.handler).scrollItems(this.scrollPosition);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override
@@ -721,7 +723,7 @@ extends HandledScreen<CreativeScreenHandler> {
 
     public static void onHotbarKeyPress(MinecraftClient client, int index, boolean restore, boolean save) {
         ClientPlayerEntity lv = client.player;
-        DynamicRegistryManager lv2 = lv.getWorld().getRegistryManager();
+        DynamicRegistryManager lv2 = lv.getEntityWorld().getRegistryManager();
         HotbarStorage lv3 = client.getCreativeHotbarStorage();
         HotbarStorageEntry lv4 = lv3.getSavedHotbar(index);
         if (restore) {
@@ -919,7 +921,7 @@ extends HandledScreen<CreativeScreenHandler> {
         public boolean canTakeItems(PlayerEntity playerEntity) {
             ItemStack lv = this.getStack();
             if (super.canTakeItems(playerEntity) && !lv.isEmpty()) {
-                return lv.isItemEnabled(playerEntity.getWorld().getEnabledFeatures()) && !lv.contains(DataComponentTypes.CREATIVE_SLOT_LOCK);
+                return lv.isItemEnabled(playerEntity.getEntityWorld().getEnabledFeatures()) && !lv.contains(DataComponentTypes.CREATIVE_SLOT_LOCK);
             }
             return lv.isEmpty();
         }

@@ -16,11 +16,13 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.MergedComponentMap;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipAppender;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.storage.NbtReadView;
 import net.minecraft.storage.NbtWriteView;
 import net.minecraft.storage.ReadView;
@@ -34,10 +36,12 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.World;
+import net.minecraft.world.debug.DebugTrackable;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-public abstract class BlockEntity {
+public abstract class BlockEntity
+implements DebugTrackable {
     private static final Codec<BlockEntityType<?>> TYPE_CODEC = Registries.BLOCK_ENTITY_TYPE.getCodec();
     private static final Logger LOGGER = LogUtils.getLogger();
     private final BlockEntityType<?> type;
@@ -292,7 +296,7 @@ public abstract class BlockEntity {
     }
 
     public final void readComponents(ComponentMap defaultComponents, ComponentChanges components) {
-        final HashSet<ComponentType<Object>> set = new HashSet<ComponentType<Object>>();
+        final HashSet<ComponentType<TooltipAppender>> set = new HashSet<ComponentType<TooltipAppender>>();
         set.add(DataComponentTypes.BLOCK_ENTITY_DATA);
         set.add(DataComponentTypes.BLOCK_STATE);
         final MergedComponentMap lv = MergedComponentMap.create(defaultComponents, components);
@@ -344,6 +348,10 @@ public abstract class BlockEntity {
 
     public ErrorReporter.Context getReporterContext() {
         return new ReporterContext(this);
+    }
+
+    @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
     }
 
     record ReporterContext(BlockEntity blockEntity) implements ErrorReporter.Context

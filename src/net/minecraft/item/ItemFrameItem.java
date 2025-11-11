@@ -20,7 +20,7 @@ extends DecorationItem {
 
     @Override
     protected boolean canPlaceOn(PlayerEntity player, Direction side, ItemStack stack, BlockPos pos) {
-        return !player.getWorld().isOutOfHeightLimit(pos) && player.canPlaceOn(pos, side, stack);
+        return !player.getEntityWorld().isOutOfHeightLimit(pos) && player.canPlaceOn(pos, side, stack);
     }
 }
 

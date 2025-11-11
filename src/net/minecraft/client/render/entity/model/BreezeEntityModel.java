@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity.model;
 
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.Dilation;
@@ -60,7 +61,7 @@ extends EntityModel<BreezeEntityRenderState> {
         this.longJumpingAnimation = BreezeAnimations.LONG_JUMPING.createAnimation(arg);
     }
 
-    public static TexturedModelData getTexturedModelData(int textureWidth, int textureHeight) {
+    private static ModelData createModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create(), ModelTransform.origin(0.0f, 0.0f, 0.0f));
@@ -74,7 +75,25 @@ extends EntityModel<BreezeEntityRenderState> {
         ModelPartData lv7 = lv6.addChild(EntityModelPartNames.WIND_BOTTOM, ModelPartBuilder.create().uv(1, 83).cuboid(-2.5f, -7.0f, -2.5f, 5.0f, 7.0f, 5.0f, new Dilation(0.0f)), ModelTransform.origin(0.0f, 24.0f, 0.0f));
         ModelPartData lv8 = lv7.addChild(EntityModelPartNames.WIND_MID, ModelPartBuilder.create().uv(74, 28).cuboid(-6.0f, -6.0f, -6.0f, 12.0f, 6.0f, 12.0f, new Dilation(0.0f)).uv(78, 32).cuboid(-4.0f, -6.0f, -4.0f, 8.0f, 6.0f, 8.0f, new Dilation(0.0f)).uv(49, 71).cuboid(-2.5f, -6.0f, -2.5f, 5.0f, 6.0f, 5.0f, new Dilation(0.0f)), ModelTransform.origin(0.0f, -7.0f, 0.0f));
         lv8.addChild(EntityModelPartNames.WIND_TOP, ModelPartBuilder.create().uv(0, 0).cuboid(-9.0f, -8.0f, -9.0f, 18.0f, 8.0f, 18.0f, new Dilation(0.0f)).uv(6, 6).cuboid(-6.0f, -8.0f, -6.0f, 12.0f, 8.0f, 12.0f, new Dilation(0.0f)).uv(105, 57).cuboid(-2.5f, -8.0f, -2.5f, 5.0f, 8.0f, 5.0f, new Dilation(0.0f)), ModelTransform.origin(0.0f, -6.0f, 0.0f));
-        return TexturedModelData.of(lv, textureWidth, textureHeight);
+        return lv;
+    }
+
+    public static TexturedModelData getTexturedModelData() {
+        ModelData lv = BreezeEntityModel.createModelData();
+        lv.getRoot().resetChildrenExcept(Set.of("head", "rods"));
+        return TexturedModelData.of(lv, 32, 32);
+    }
+
+    public static TexturedModelData getWindTexturedModelData() {
+        ModelData lv = BreezeEntityModel.createModelData();
+        lv.getRoot().resetChildrenExcept(Set.of("wind_body"));
+        return TexturedModelData.of(lv, 128, 128);
+    }
+
+    public static TexturedModelData getEyesTexturedModelData() {
+        ModelData lv = BreezeEntityModel.createModelData();
+        lv.getRoot().resetChildrenExcept(Set.of("eyes"));
+        return TexturedModelData.of(lv, 32, 32);
     }
 
     @Override

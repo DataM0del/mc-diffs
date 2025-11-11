@@ -12,22 +12,20 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class TrialSpawnerDetectionParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final SpriteProvider spriteProvider;
     private static final int field_47460 = 8;
 
     protected TrialSpawnerDetectionParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, float scale, SpriteProvider spriteProvider) {
-        super(world, x, y, z, 0.0, 0.0, 0.0);
+        super(world, x, y, z, 0.0, 0.0, 0.0, spriteProvider.getFirst());
         this.spriteProvider = spriteProvider;
         this.velocityMultiplier = 0.96f;
         this.gravityStrength = -0.1f;
@@ -41,13 +39,13 @@ extends SpriteBillboardParticle {
         this.scale *= 0.75f * scale;
         this.maxAge = (int)(8.0f / MathHelper.nextBetween(this.random, 0.5f, 1.0f) * scale);
         this.maxAge = Math.max(this.maxAge, 1);
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
         this.collidesWithWorld = true;
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -63,7 +61,7 @@ extends SpriteBillboardParticle {
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
     }
 
     @Override
@@ -81,13 +79,8 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             return new TrialSpawnerDetectionParticle(arg2, d, e, f, g, h, i, 1.5f, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

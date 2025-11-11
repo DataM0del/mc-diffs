@@ -15,10 +15,13 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.bar.Bar;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.resource.waypoint.WaypointStyleAsset;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
+import net.minecraft.world.tick.TickManager;
+import net.minecraft.world.waypoint.EntityTickProgress;
 import net.minecraft.world.waypoint.TrackedWaypoint;
 import net.minecraft.world.waypoint.Waypoint;
 
@@ -48,24 +51,30 @@ implements Bar {
     @Override
     public void renderAddons(DrawContext context, RenderTickCounter tickCounter) {
         int i = this.getCenterY(this.client.getWindow());
-        World lv = this.client.cameraEntity.getWorld();
-        this.client.player.networkHandler.getWaypointHandler().forEachWaypoint(this.client.cameraEntity, waypoint -> {
-            if (waypoint.getSource().left().map(uuid -> uuid.equals(this.client.cameraEntity.getUuid())).orElse(false).booleanValue()) {
+        Entity lv = this.client.getCameraEntity();
+        if (lv == null) {
+            return;
+        }
+        World lv2 = lv.getEntityWorld();
+        TickManager lv3 = lv2.getTickManager();
+        EntityTickProgress lv4 = entity -> tickCounter.getTickProgress(!lv3.shouldSkipTick(entity));
+        this.client.player.networkHandler.getWaypointHandler().forEachWaypoint(lv, waypoint -> {
+            if (waypoint.getSource().left().map(uuid -> uuid.equals(lv.getUuid())).orElse(false).booleanValue()) {
                 return;
             }
-            double d = waypoint.getRelativeYaw(lv, this.client.gameRenderer.getCamera());
-            if (d <= -61.0 || d > 60.0) {
+            double d = waypoint.getRelativeYaw(lv2, this.client.gameRenderer.getCamera(), lv4);
+            if (d <= -60.0 || d > 60.0) {
                 return;
             }
             int j = MathHelper.ceil((float)(context.getScaledWindowWidth() - 9) / 2.0f);
             Waypoint.Config lv = waypoint.getConfig();
             WaypointStyleAsset lv2 = this.client.getWaypointStyleAssetManager().get(lv.style);
-            float f = MathHelper.sqrt((float)waypoint.squaredDistanceTo(this.client.cameraEntity));
+            float f = MathHelper.sqrt((float)waypoint.squaredDistanceTo(lv));
             Identifier lv3 = lv2.getSpriteForDistance(f);
             int k = lv.color.orElseGet(() -> waypoint.getSource().map(uuid -> ColorHelper.withBrightness(ColorHelper.withAlpha(255, uuid.hashCode()), 0.9f), name -> ColorHelper.withBrightness(ColorHelper.withAlpha(255, name.hashCode()), 0.9f)));
-            int l = (int)(d * 173.0 / 2.0 / 60.0);
+            int l = MathHelper.floor(d * 173.0 / 2.0 / 60.0);
             context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv3, j + l, i - 2, 9, 9, k);
-            TrackedWaypoint.Pitch lv4 = waypoint.getPitch(lv, this.client.gameRenderer);
+            TrackedWaypoint.Pitch lv4 = waypoint.getPitch(lv2, this.client.gameRenderer, lv4);
             if (lv4 != TrackedWaypoint.Pitch.NONE) {
                 Identifier lv5;
                 int m;

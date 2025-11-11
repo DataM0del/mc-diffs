@@ -17,11 +17,11 @@ extends EntityEquipment {
     }
 
     @Override
-    public ItemStack put(EquipmentSlot slot, ItemStack stack) {
+    public ItemStack put(EquipmentSlot slot, ItemStack arg2) {
         if (slot == EquipmentSlot.MAINHAND) {
-            return this.player.getInventory().setSelectedStack(stack);
+            return this.player.getInventory().setSelectedStack(arg2);
         }
-        return super.put(slot, stack);
+        return super.put(slot, arg2);
     }
 
     @Override

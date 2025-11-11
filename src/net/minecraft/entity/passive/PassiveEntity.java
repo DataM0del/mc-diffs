@@ -38,6 +38,7 @@ extends PathAwareEntity {
     }
 
     @Override
+    @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         PassiveData lv;
         if (entityData == null) {
@@ -64,7 +65,7 @@ extends PathAwareEntity {
     }
 
     public int getBreedingAge() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return this.dataTracker.get(CHILD) != false ? -1 : 1;
         }
         return this.breedingAge;
@@ -127,10 +128,10 @@ extends PathAwareEntity {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.happyTicksRemaining > 0) {
                 if (this.happyTicksRemaining % 4 == 0) {
-                    this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+                    this.getEntityWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
                 }
                 --this.happyTicksRemaining;
             }

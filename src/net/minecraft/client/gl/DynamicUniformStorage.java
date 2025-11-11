@@ -71,7 +71,7 @@ implements AutoCloseable {
         }
         if (this.size >= this.capacity) {
             i = this.capacity * 2;
-            LOGGER.info("Resizing " + this.name + ", capacity limit of {} reached during a single frame. New capacity will be {}.", (Object)this.capacity, (Object)i);
+            LOGGER.info("Resizing {}, capacity limit of {} reached during a single frame. New capacity will be {}.", this.name, this.capacity, i);
             this.growBuffer(i);
         }
         i = this.size * this.blockSize;
@@ -90,7 +90,7 @@ implements AutoCloseable {
         }
         if (this.size + values.length > this.capacity) {
             i = MathHelper.smallestEncompassingPowerOfTwo(Math.max(this.capacity + 1, values.length));
-            LOGGER.info("Resizing " + this.name + ", capacity limit of {} reached during a single frame. New capacity will be {}.", (Object)this.capacity, (Object)i);
+            LOGGER.info("Resizing {}, capacity limit of {} reached during a single frame. New capacity will be {}.", this.name, this.capacity, i);
             this.growBuffer(i);
         }
         i = this.size * this.blockSize;

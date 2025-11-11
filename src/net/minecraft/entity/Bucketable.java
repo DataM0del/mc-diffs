@@ -74,8 +74,8 @@ public interface Bucketable {
             ((Bucketable)((Object)entity)).copyDataToStack(lv2);
             ItemStack lv3 = ItemUsage.exchangeStack(lv, player, lv2, false);
             player.setStackInHand(hand, lv3);
-            World lv4 = entity.getWorld();
-            if (!lv4.isClient) {
+            World lv4 = entity.getEntityWorld();
+            if (!lv4.isClient()) {
                 Criteria.FILLED_BUCKET.trigger((ServerPlayerEntity)player, lv2);
             }
             entity.discard();

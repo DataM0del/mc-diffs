@@ -233,7 +233,7 @@ implements AutoCloseable {
 
         protected StreamImpl(GameProfile gameProfile) {
             this.gameProfile = gameProfile;
-            SimpleConsecutiveExecutor lv = new SimpleConsecutiveExecutor(AbstractTextFilterer.this.threadPool, "chat stream for " + gameProfile.getName());
+            SimpleConsecutiveExecutor lv = new SimpleConsecutiveExecutor(AbstractTextFilterer.this.threadPool, "chat stream for " + gameProfile.name());
             this.executor = lv::send;
         }
 

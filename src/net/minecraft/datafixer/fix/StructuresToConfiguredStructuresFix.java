@@ -54,7 +54,7 @@ extends DataFix {
             }
             Dynamic<?> dynamic4 = this.mapStructureToConfiguredStructure((Dynamic<?>)structureId, chunkDynamic);
             if (dynamic4 == null) {
-                LOGGER.warn("Encountered unknown structure in datafixer: " + structureId.asString("<missing key>"));
+                LOGGER.warn("Encountered unknown structure in datafixer: {}", (Object)structureId.asString("<missing key>"));
                 return;
             }
             hashMap.computeIfAbsent(dynamic4, configuredStructureId -> startDynamic.set("id", dynamic4));
@@ -71,7 +71,7 @@ extends DataFix {
             }
             Dynamic<?> dynamic4 = this.mapStructureToConfiguredStructure((Dynamic<?>)structureId, chunkDynamic);
             if (dynamic4 == null) {
-                LOGGER.warn("Encountered unknown structure in datafixer: " + structureId.asString("<missing key>"));
+                LOGGER.warn("Encountered unknown structure in datafixer: {}", (Object)structureId.asString("<missing key>"));
                 return;
             }
             hashMap.compute(dynamic4, (configuredStructureId, referenceDynamic) -> {

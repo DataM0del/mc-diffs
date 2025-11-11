@@ -8,26 +8,32 @@
 package net.minecraft.client.realms.gui.screen;
 
 import com.mojang.logging.LogUtils;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Element;
+import net.minecraft.client.gui.Selectable;
+import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.ElementListWidget;
+import net.minecraft.client.gui.widget.TextIconButtonWidget;
+import net.minecraft.client.gui.widget.TextWidget;
+import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.realms.RealmsClient;
 import net.minecraft.client.realms.RealmsPeriodicCheckers;
 import net.minecraft.client.realms.dto.PendingInvite;
 import net.minecraft.client.realms.exception.RealmsServiceException;
-import net.minecraft.client.realms.gui.screen.RealmsAcceptRejectButton;
 import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.realms.gui.screen.RealmsScreen;
 import net.minecraft.client.realms.util.RealmsUtil;
 import net.minecraft.screen.ScreenTexts;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
@@ -38,14 +44,8 @@ import org.slf4j.Logger;
 @Environment(value=EnvType.CLIENT)
 public class RealmsPendingInvitesScreen
 extends RealmsScreen {
-    static final Identifier ACCEPT_HIGHLIGHTED_ICON_TEXTURE = Identifier.ofVanilla("pending_invite/accept_highlighted");
-    static final Identifier ACCEPT_ICON_TEXTURE = Identifier.ofVanilla("pending_invite/accept");
-    static final Identifier REJECT_HIGHLIGHTED_ICON_TEXTURE = Identifier.ofVanilla("pending_invite/reject_highlighted");
-    static final Identifier REJECT_ICON_TEXTURE = Identifier.ofVanilla("pending_invite/reject");
-    private static final Logger LOGGER = LogUtils.getLogger();
+    static final Logger LOGGER = LogUtils.getLogger();
     private static final Text NO_PENDING_TEXT = Text.translatable("mco.invites.nopending");
-    static final Text ACCEPT_TEXT = Text.translatable("mco.invites.button.accept");
-    static final Text REJECT_TEXT = Text.translatable("mco.invites.button.reject");
     private final Screen parent;
     private final CompletableFuture<List<PendingInvite>> pendingInvites = CompletableFuture.supplyAsync(() -> {
         try {
@@ -55,11 +55,9 @@ extends RealmsScreen {
             return List.of();
         }
     }, Util.getIoWorkerExecutor());
+    final ThreePartsLayoutWidget layout = new ThreePartsLayoutWidget(this);
     @Nullable
-    Text tooltip;
     PendingInvitationSelectionList pendingInvitationSelectionList;
-    private ButtonWidget acceptButton;
-    private ButtonWidget rejectButton;
 
     public RealmsPendingInvitesScreen(Screen parent, Text title) {
         super(title);
@@ -69,7 +67,8 @@ extends RealmsScreen {
     @Override
     public void init() {
         RealmsMainScreen.resetPendingInvitesCount();
-        this.pendingInvitationSelectionList = new PendingInvitationSelectionList();
+        this.layout.addHeader(this.title, this.textRenderer);
+        this.pendingInvitationSelectionList = this.layout.addBody(new PendingInvitationSelectionList(this, this.client));
         this.pendingInvites.thenAcceptAsync(pendingInvites -> {
             List<PendingInvitationSelectionListEntry> list2 = pendingInvites.stream().map(invite -> new PendingInvitationSelectionListEntry((PendingInvite)invite)).toList();
             this.pendingInvitationSelectionList.replaceEntries(list2);
@@ -77,11 +76,19 @@ extends RealmsScreen {
                 this.client.getNarratorManager().narrateSystemMessage(NO_PENDING_TEXT);
             }
         }, this.executor);
-        this.addDrawableChild(this.pendingInvitationSelectionList);
-        this.acceptButton = this.addDrawableChild(ButtonWidget.builder(ACCEPT_TEXT, button -> this.handle(true)).dimensions(this.width / 2 - 174, this.height - 32, 100, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> this.close()).dimensions(this.width / 2 - 50, this.height - 32, 100, 20).build());
-        this.rejectButton = this.addDrawableChild(ButtonWidget.builder(REJECT_TEXT, button -> this.handle(false)).dimensions(this.width / 2 + 74, this.height - 32, 100, 20).build());
-        this.updateButtonStates();
+        this.layout.addFooter(ButtonWidget.builder(ScreenTexts.DONE, button -> this.close()).width(200).build());
+        this.layout.forEachChild(child -> {
+            ClickableWidget cfr_ignored_0 = (ClickableWidget)this.addDrawableChild(child);
+        });
+        this.refreshWidgetPositions();
+    }
+
+    @Override
+    protected void refreshWidgetPositions() {
+        this.layout.refreshPositions();
+        if (this.pendingInvitationSelectionList != null) {
+            this.pendingInvitationSelectionList.position(this.width, this.layout);
+        }
     }
 
     @Override
@@ -89,73 +96,26 @@ extends RealmsScreen {
         this.client.setScreen(this.parent);
     }
 
-    void handle(boolean accepted) {
-        Object e = this.pendingInvitationSelectionList.getSelectedOrNull();
-        if (e instanceof PendingInvitationSelectionListEntry) {
-            PendingInvitationSelectionListEntry lv = (PendingInvitationSelectionListEntry)e;
-            String string = lv.mPendingInvite.invitationId;
-            CompletableFuture.supplyAsync(() -> {
-                try {
-                    RealmsClient lv = RealmsClient.create();
-                    if (accepted) {
-                        lv.acceptInvitation(string);
-                    } else {
-                        lv.rejectInvitation(string);
-                    }
-                    return true;
-                } catch (RealmsServiceException lv2) {
-                    LOGGER.error("Couldn't handle invite", lv2);
-                    return false;
-                }
-            }, Util.getIoWorkerExecutor()).thenAcceptAsync(result -> {
-                if (result.booleanValue()) {
-                    this.pendingInvitationSelectionList.remove(lv);
-                    this.updateButtonStates();
-                    RealmsPeriodicCheckers lv = this.client.getRealmsPeriodicCheckers();
-                    if (accepted) {
-                        lv.serverList.reset();
-                    }
-                    lv.pendingInvitesCount.reset();
-                }
-            }, this.executor);
-        }
-    }
-
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.tooltip = null;
         super.render(context, mouseX, mouseY, deltaTicks);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 12, Colors.WHITE);
         if (this.pendingInvites.isDone() && this.pendingInvitationSelectionList.isEmpty()) {
             context.drawCenteredTextWithShadow(this.textRenderer, NO_PENDING_TEXT, this.width / 2, this.height / 2 - 20, Colors.WHITE);
         }
-        if (this.tooltip != null) {
-            context.drawTooltip(this.textRenderer, this.tooltip, mouseX, mouseY);
-        }
-    }
-
-    void updateButtonStates() {
-        PendingInvitationSelectionListEntry lv = (PendingInvitationSelectionListEntry)this.pendingInvitationSelectionList.getSelectedOrNull();
-        this.acceptButton.visible = lv != null;
-        this.rejectButton.visible = lv != null;
     }
 
     @Environment(value=EnvType.CLIENT)
     class PendingInvitationSelectionList
-    extends AlwaysSelectedEntryListWidget<PendingInvitationSelectionListEntry> {
-        public PendingInvitationSelectionList() {
-            super(MinecraftClient.getInstance(), RealmsPendingInvitesScreen.this.width, RealmsPendingInvitesScreen.this.height - 72, 32, 36);
+    extends ElementListWidget<PendingInvitationSelectionListEntry> {
+        public static final int field_62098 = 36;
+
+        public PendingInvitationSelectionList(RealmsPendingInvitesScreen arg, MinecraftClient client) {
+            super(client, arg.width, arg.layout.getContentHeight(), arg.layout.getHeaderHeight(), 36);
         }
 
         @Override
         public int getRowWidth() {
-            return 260;
-        }
-
-        @Override
-        public void setSelected(int index) {
-            super.setSelected(index);
-            RealmsPendingInvitesScreen.this.updateButtonStates();
+            return 280;
         }
 
         public boolean isEmpty() {
@@ -169,81 +129,95 @@ extends RealmsScreen {
 
     @Environment(value=EnvType.CLIENT)
     class PendingInvitationSelectionListEntry
-    extends AlwaysSelectedEntryListWidget.Entry<PendingInvitationSelectionListEntry> {
+    extends ElementListWidget.Entry<PendingInvitationSelectionListEntry> {
+        private static final Text ACCEPT_TEXT = Text.translatable("mco.invites.button.accept");
+        private static final Text REJECT_TEXT = Text.translatable("mco.invites.button.reject");
+        private static final ButtonTextures ACCEPT_TEXTURE = new ButtonTextures(Identifier.ofVanilla("pending_invite/accept"), Identifier.ofVanilla("pending_invite/accept_highlighted"));
+        private static final ButtonTextures REJECT_TEXTURE = new ButtonTextures(Identifier.ofVanilla("pending_invite/reject"), Identifier.ofVanilla("pending_invite/reject_highlighted"));
+        private static final int field_62090 = 18;
+        private static final int field_62091 = 21;
         private static final int field_32123 = 38;
-        final PendingInvite mPendingInvite;
-        private final List<RealmsAcceptRejectButton> buttons;
+        private final PendingInvite pendingInvite;
+        private final List<ClickableWidget> buttons = new ArrayList<ClickableWidget>();
+        private final TextIconButtonWidget acceptButton;
+        private final TextIconButtonWidget rejectButton;
+        private final TextWidget worldNameText;
+        private final TextWidget worldOwnerNameText;
+        private final TextWidget dateText;
 
         PendingInvitationSelectionListEntry(PendingInvite pendingInvite) {
-            this.mPendingInvite = pendingInvite;
-            this.buttons = Arrays.asList(new AcceptButton(), new RejectButton());
+            this.pendingInvite = pendingInvite;
+            int i = RealmsPendingInvitesScreen.this.pendingInvitationSelectionList.getRowWidth() - 32 - 32 - 42;
+            this.worldNameText = new TextWidget(Text.literal(pendingInvite.worldName), RealmsPendingInvitesScreen.this.textRenderer).setMaxWidth(i).setTextColor(-1);
+            this.worldOwnerNameText = new TextWidget(Text.literal(pendingInvite.worldOwnerName), RealmsPendingInvitesScreen.this.textRenderer).setMaxWidth(i).setTextColor(-6250336);
+            this.dateText = new TextWidget(RealmsUtil.convertToAgePresentation(pendingInvite.date), RealmsPendingInvitesScreen.this.textRenderer).setMaxWidth(i).setTextColor(-6250336);
+            ButtonWidget.NarrationSupplier lv = this.getNarration(pendingInvite);
+            this.acceptButton = TextIconButtonWidget.builder(ACCEPT_TEXT, button -> this.handle(true), false).texture(ACCEPT_TEXTURE, 18, 18).dimension(21, 21).narration(lv).useTextAsTooltip().build();
+            this.rejectButton = TextIconButtonWidget.builder(REJECT_TEXT, button -> this.handle(false), false).texture(REJECT_TEXTURE, 18, 18).dimension(21, 21).narration(lv).useTextAsTooltip().build();
+            this.buttons.addAll(List.of(this.acceptButton, this.rejectButton));
+        }
+
+        private ButtonWidget.NarrationSupplier getNarration(PendingInvite invite) {
+            return textSupplier -> {
+                MutableText lv = ScreenTexts.joinSentences((Text)textSupplier.get(), Text.literal(arg.worldName), Text.literal(arg.worldOwnerName), RealmsUtil.convertToAgePresentation(arg.date));
+                return Text.translatable("narrator.select", lv);
+            };
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            this.renderPendingInvitationItem(context, this.mPendingInvite, x, y, mouseX, mouseY);
+        public List<? extends Element> children() {
+            return this.buttons;
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            RealmsAcceptRejectButton.handleClick(RealmsPendingInvitesScreen.this.pendingInvitationSelectionList, this, this.buttons, button, mouseX, mouseY);
-            return super.mouseClicked(mouseX, mouseY, button);
-        }
-
-        private void renderPendingInvitationItem(DrawContext context, PendingInvite invite, int x, int y, int mouseX, int mouseY) {
-            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, invite.worldName, x + 38, y + 1, Colors.WHITE);
-            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, invite.worldOwnerName, x + 38, y + 12, RealmsScreen.GRAY);
-            context.drawTextWithShadow(RealmsPendingInvitesScreen.this.textRenderer, RealmsUtil.convertToAgePresentation(invite.date), x + 38, y + 24, RealmsScreen.GRAY);
-            RealmsAcceptRejectButton.render(context, this.buttons, RealmsPendingInvitesScreen.this.pendingInvitationSelectionList, x, y, mouseX, mouseY);
-            RealmsUtil.drawPlayerHead(context, x, y, 32, invite.worldOwnerUuid);
+        public List<? extends Selectable> selectableChildren() {
+            return this.buttons;
         }
 
         @Override
-        public Text getNarration() {
-            Text lv = ScreenTexts.joinLines(Text.literal(this.mPendingInvite.worldName), Text.literal(this.mPendingInvite.worldOwnerName), RealmsUtil.convertToAgePresentation(this.mPendingInvite.date));
-            return Text.translatable("narrator.select", lv);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            int k = this.getContentX();
+            int l = this.getContentY();
+            int m = k + 38;
+            RealmsUtil.drawPlayerHead(context, k, l, 32, this.pendingInvite.worldOwnerUuid);
+            this.worldNameText.setPosition(m, l + 1);
+            this.worldNameText.renderWidget(context, mouseX, mouseY, k);
+            this.worldOwnerNameText.setPosition(m, l + 12);
+            this.worldOwnerNameText.renderWidget(context, mouseX, mouseY, k);
+            this.dateText.setPosition(m, l + 24);
+            this.dateText.renderWidget(context, mouseX, mouseY, k);
+            int n = l + this.getContentHeight() / 2 - 10;
+            this.acceptButton.setPosition(k + this.getContentWidth() - 16 - 42, n);
+            this.acceptButton.render(context, mouseX, mouseY, deltaTicks);
+            this.rejectButton.setPosition(k + this.getContentWidth() - 8 - 21, n);
+            this.rejectButton.render(context, mouseX, mouseY, deltaTicks);
         }
 
-        @Environment(value=EnvType.CLIENT)
-        class AcceptButton
-        extends RealmsAcceptRejectButton {
-            AcceptButton() {
-                super(15, 15, 215, 5);
-            }
-
-            @Override
-            protected void render(DrawContext context, int x, int y, boolean showTooltip) {
-                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, showTooltip ? ACCEPT_HIGHLIGHTED_ICON_TEXTURE : ACCEPT_ICON_TEXTURE, x, y, 18, 18);
-                if (showTooltip) {
-                    RealmsPendingInvitesScreen.this.tooltip = ACCEPT_TEXT;
+        private void handle(boolean accepted) {
+            String string = this.pendingInvite.invitationId;
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    RealmsClient lv = RealmsClient.create();
+                    if (accepted) {
+                        lv.acceptInvitation(string);
+                    } else {
+                        lv.rejectInvitation(string);
+                    }
+                    return true;
+                } catch (RealmsServiceException lv2) {
+                    LOGGER.error("Couldn't handle invite", lv2);
+                    return false;
                 }
-            }
-
-            @Override
-            public void handleClick(int index) {
-                RealmsPendingInvitesScreen.this.handle(true);
-            }
-        }
-
-        @Environment(value=EnvType.CLIENT)
-        class RejectButton
-        extends RealmsAcceptRejectButton {
-            RejectButton() {
-                super(15, 15, 235, 5);
-            }
-
-            @Override
-            protected void render(DrawContext context, int x, int y, boolean showTooltip) {
-                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, showTooltip ? REJECT_HIGHLIGHTED_ICON_TEXTURE : REJECT_ICON_TEXTURE, x, y, 18, 18);
-                if (showTooltip) {
-                    RealmsPendingInvitesScreen.this.tooltip = REJECT_TEXT;
+            }, Util.getIoWorkerExecutor()).thenAcceptAsync(processed -> {
+                if (processed.booleanValue()) {
+                    RealmsPendingInvitesScreen.this.pendingInvitationSelectionList.remove(this);
+                    RealmsPeriodicCheckers lv = RealmsPendingInvitesScreen.this.client.getRealmsPeriodicCheckers();
+                    if (accepted) {
+                        lv.serverList.reset();
+                    }
+                    lv.pendingInvitesCount.reset();
                 }
-            }
-
-            @Override
-            public void handleClick(int index) {
-                RealmsPendingInvitesScreen.this.handle(false);
-            }
+            }, RealmsPendingInvitesScreen.this.executor);
         }
     }
 }

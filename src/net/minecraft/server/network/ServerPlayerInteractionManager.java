@@ -4,14 +4,18 @@
 package net.minecraft.server.network;
 
 import com.mojang.logging.LogUtils;
+import java.util.List;
 import java.util.Objects;
+import net.minecraft.SharedConstants;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.OperatorBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.player.PlayerAbilities;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
@@ -27,12 +31,14 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class ServerPlayerInteractionManager {
+    private static final double field_62843 = 1.0;
     private static final Logger LOGGER = LogUtils.getLogger();
     protected ServerWorld world;
     protected final ServerPlayerEntity player;
@@ -50,14 +56,18 @@ public class ServerPlayerInteractionManager {
 
     public ServerPlayerInteractionManager(ServerPlayerEntity player) {
         this.player = player;
-        this.world = player.getWorld();
+        this.world = player.getEntityWorld();
     }
 
     public boolean changeGameMode(GameMode gameMode) {
         if (gameMode == this.gameMode) {
             return false;
         }
-        this.setGameMode(gameMode, this.previousGameMode);
+        PlayerAbilities lv = this.player.getAbilities();
+        this.setGameMode(gameMode, this.gameMode);
+        if (lv.flying && gameMode != GameMode.SPECTATOR && this.isHoveringOnGround()) {
+            lv.flying = false;
+        }
         this.player.sendAbilitiesUpdate();
         this.world.getServer().getPlayerManager().sendToAll(new PlayerListS2CPacket(PlayerListS2CPacket.Action.UPDATE_GAME_MODE, this.player));
         this.world.updateSleepingPlayers();
@@ -70,7 +80,13 @@ public class ServerPlayerInteractionManager {
     protected void setGameMode(GameMode gameMode, @Nullable GameMode previousGameMode) {
         this.previousGameMode = previousGameMode;
         this.gameMode = gameMode;
-        gameMode.setAbilities(this.player.getAbilities());
+        PlayerAbilities lv = this.player.getAbilities();
+        gameMode.setAbilities(lv);
+    }
+
+    private boolean isHoveringOnGround() {
+        List<VoxelShape> list = Entity.findCollisions(this.player, this.world, this.player.getBoundingBox());
+        return list.isEmpty() && this.player.calcDistanceFromBottomCollision(1.0) < 1.0;
     }
 
     public GameMode getGameMode() {
@@ -117,7 +133,7 @@ public class ServerPlayerInteractionManager {
 
     private float continueMining(BlockState state, BlockPos pos, int failedStartMiningTime) {
         int j = this.tickCounter - failedStartMiningTime;
-        float f = state.calcBlockBreakingDelta(this.player, this.player.getWorld(), pos) * (float)(j + 1);
+        float f = state.calcBlockBreakingDelta(this.player, this.player.getEntityWorld(), pos) * (float)(j + 1);
         int k = (int)(f * 10.0f);
         if (k != this.blockBreakingProgress) {
             this.world.setBlockBreakingInfo(this.player.getId(), pos, k);
@@ -127,6 +143,9 @@ public class ServerPlayerInteractionManager {
     }
 
     private void onBlockBreakingAction(BlockPos pos, boolean success, int sequence, String reason) {
+        if (SharedConstants.BLOCK_BREAK) {
+            LOGGER.debug("Server ACK {} {} {} {}", sequence, pos, success, reason);
+        }
     }
 
     public void processBlockBreakingAction(BlockPos pos, PlayerActionC2SPacket.Action action, Direction direction, int worldHeight, int sequence) {
@@ -158,9 +177,9 @@ public class ServerPlayerInteractionManager {
             float f = 1.0f;
             BlockState lv = this.world.getBlockState(pos);
             if (!lv.isAir()) {
-                EnchantmentHelper.onHitBlock(this.world, this.player.getMainHandStack(), this.player, this.player, EquipmentSlot.MAINHAND, Vec3d.ofCenter(pos), lv, arg -> this.player.sendEquipmentBreakStatus((Item)arg, EquipmentSlot.MAINHAND));
+                EnchantmentHelper.onHitBlock(this.world, this.player.getMainHandStack(), this.player, this.player, EquipmentSlot.MAINHAND, Vec3d.ofCenter(pos), lv, item -> this.player.sendEquipmentBreakStatus((Item)item, EquipmentSlot.MAINHAND));
                 lv.onBlockBreakStart(this.world, pos, this.player);
-                f = lv.calcBlockBreakingDelta(this.player, this.player.getWorld(), pos);
+                f = lv.calcBlockBreakingDelta(this.player, this.player.getEntityWorld(), pos);
             }
             if (!lv.isAir() && f >= 1.0f) {
                 this.finishMining(pos, sequence, "insta mine");
@@ -181,7 +200,7 @@ public class ServerPlayerInteractionManager {
                 int l = this.tickCounter - this.startMiningTime;
                 BlockState lv = this.world.getBlockState(pos);
                 if (!lv.isAir()) {
-                    float g = lv.calcBlockBreakingDelta(this.player, this.player.getWorld(), pos) * (float)(l + 1);
+                    float g = lv.calcBlockBreakingDelta(this.player, this.player.getEntityWorld(), pos) * (float)(l + 1);
                     if (g >= 0.7f) {
                         this.mining = false;
                         this.world.setBlockBreakingInfo(this.player.getId(), pos, -1);
@@ -234,6 +253,9 @@ public class ServerPlayerInteractionManager {
         }
         BlockState lv4 = lv3.onBreak(this.world, pos, lv, this.player);
         boolean bl = this.world.removeBlock(pos, false);
+        if (SharedConstants.BLOCK_BREAK) {
+            LOGGER.info("server broke {} {} -> {}", pos, lv4, this.world.getBlockState(pos));
+        }
         if (bl) {
             lv3.onBroken(this.world, pos, lv4);
         }

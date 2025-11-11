@@ -46,6 +46,7 @@ public class TexturedModel {
     public static final Factory LEAVES = TexturedModel.makeFactory(TextureMap::all, Models.LEAVES);
     public static final Factory TEMPLATE_LANTERN = TexturedModel.makeFactory(TextureMap::lantern, Models.TEMPLATE_LANTERN);
     public static final Factory TEMPLATE_HANGING_LANTERN = TexturedModel.makeFactory(TextureMap::lantern, Models.TEMPLATE_HANGING_LANTERN);
+    public static final Factory TEMPLATE_CHAIN = TexturedModel.makeFactory(TextureMap::texture, Models.TEMPLATE_CHAIN);
     public static final Factory TEMPLATE_SEAGRASS = TexturedModel.makeFactory(TextureMap::texture, Models.TEMPLATE_SEAGRASS);
     public static final Factory END_FOR_TOP_CUBE_COLUMN = TexturedModel.makeFactory(TextureMap::sideAndEndForTop, Models.CUBE_COLUMN);
     public static final Factory END_FOR_TOP_CUBE_COLUMN_HORIZONTAL = TexturedModel.makeFactory(TextureMap::sideAndEndForTop, Models.CUBE_COLUMN_HORIZONTAL);

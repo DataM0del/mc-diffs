@@ -167,9 +167,9 @@ extends BlockEntity {
 
     private static void moveEntity(Direction direction, Entity entity, double distance, Direction movementDirection) {
         ENTITY_MOVEMENT_DIRECTION.set(direction);
-        Vec3d lv = entity.getPos();
+        Vec3d lv = entity.getEntityPos();
         entity.move(MovementType.PISTON, new Vec3d(distance * (double)movementDirection.getOffsetX(), distance * (double)movementDirection.getOffsetY(), distance * (double)movementDirection.getOffsetZ()));
-        entity.tickBlockCollision(lv, entity.getPos());
+        entity.tickBlockCollision(lv, entity.getEntityPos());
         entity.popQueuedCollisionCheck();
         ENTITY_MOVEMENT_DIRECTION.set(null);
     }
@@ -247,7 +247,7 @@ extends BlockEntity {
     }
 
     public void finish() {
-        if (this.world != null && (this.lastProgress < 1.0f || this.world.isClient)) {
+        if (this.world != null && (this.lastProgress < 1.0f || this.world.isClient())) {
             this.lastProgress = this.progress = 1.0f;
             this.world.removeBlockEntity(this.pos);
             this.markRemoved();
@@ -272,7 +272,7 @@ extends BlockEntity {
         blockEntity.savedWorldTime = world.getTime();
         blockEntity.lastProgress = blockEntity.progress;
         if (blockEntity.lastProgress >= 1.0f) {
-            if (world.isClient && blockEntity.field_26705 < 5) {
+            if (world.isClient() && blockEntity.field_26705 < 5) {
                 ++blockEntity.field_26705;
                 return;
             }
@@ -281,7 +281,7 @@ extends BlockEntity {
             if (world.getBlockState(pos).isOf(Blocks.MOVING_PISTON)) {
                 BlockState lv = Block.postProcessState(blockEntity.pushedBlockState, world, pos);
                 if (lv.isAir()) {
-                    world.setBlockState(pos, blockEntity.pushedBlockState, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.FORCE_STATE | Block.MOVED);
+                    world.setBlockState(pos, blockEntity.pushedBlockState, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.MOVED | Block.FORCE_STATE);
                     Block.replace(blockEntity.pushedBlockState, lv, world, pos, Block.NOTIFY_ALL);
                 } else {
                     if (lv.contains(Properties.WATERLOGGED) && lv.get(Properties.WATERLOGGED).booleanValue()) {

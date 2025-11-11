@@ -11,6 +11,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import java.lang.runtime.SwitchBootstraps;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
@@ -23,11 +24,14 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.cursor.Cursor;
+import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.render.state.ColoredQuadGuiElementRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
 import net.minecraft.client.gui.render.state.TextGuiElementRenderState;
 import net.minecraft.client.gui.render.state.TexturedQuadGuiElementRenderState;
+import net.minecraft.client.gui.render.state.TiledTexturedQuadGuiElementRenderState;
 import net.minecraft.client.gui.render.state.special.BannerResultGuiElementRenderState;
 import net.minecraft.client.gui.render.state.special.BookModelGuiElementRenderState;
 import net.minecraft.client.gui.render.state.special.EntityGuiElementRenderState;
@@ -40,18 +44,23 @@ import net.minecraft.client.gui.tooltip.TooltipBackgroundRenderer;
 import net.minecraft.client.gui.tooltip.TooltipComponent;
 import net.minecraft.client.gui.tooltip.TooltipPositioner;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.MapRenderState;
+import net.minecraft.client.render.block.entity.model.BannerFlagBlockModel;
 import net.minecraft.client.render.entity.model.BookModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.item.KeyedItemRenderState;
-import net.minecraft.client.texture.GuiAtlasManager;
+import net.minecraft.client.resource.metadata.GuiResourceMetadata;
+import net.minecraft.client.texture.AtlasManager;
 import net.minecraft.client.texture.Scaling;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.texture.TextureSetup;
+import net.minecraft.client.util.SpriteIdentifier;
+import net.minecraft.client.util.Window;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.entity.LivingEntity;
@@ -63,6 +72,7 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.util.Atlases;
 import net.minecraft.util.Colors;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
@@ -88,20 +98,33 @@ public class DrawContext {
     private final MinecraftClient client;
     private final Matrix3x2fStack matrices;
     private final ScissorStack scissorStack = new ScissorStack();
-    private final GuiAtlasManager guiAtlasManager;
+    private final SpriteHolder spriteHolder;
+    private final SpriteAtlasTexture spriteAtlasTexture;
     private final GuiRenderState state;
+    private Cursor cursor = Cursor.DEFAULT;
     @Nullable
     private Runnable tooltipDrawer;
+    private final List<StrokedRectangle> strokedRectangles = new ArrayList<StrokedRectangle>();
 
     private DrawContext(MinecraftClient client, Matrix3x2fStack matrices, GuiRenderState state) {
         this.client = client;
         this.matrices = matrices;
-        this.guiAtlasManager = client.getGuiAtlasManager();
+        AtlasManager lv = client.getAtlasManager();
+        this.spriteHolder = lv;
+        this.spriteAtlasTexture = lv.getAtlasTexture(Atlases.GUI);
         this.state = state;
     }
 
     public DrawContext(MinecraftClient client, GuiRenderState state) {
         this(client, new Matrix3x2fStack(16), state);
+    }
+
+    public void setCursor(Cursor cursor) {
+        this.cursor = cursor;
+    }
+
+    public void applyCursorTo(Window window) {
+        window.setCursor(this.cursor);
     }
 
     public int getScaledWindowWidth() {
@@ -187,8 +210,8 @@ public class DrawContext {
     }
 
     public void drawSelection(int x1, int y1, int x2, int y2) {
-        this.fill(RenderPipelines.GUI_INVERT, x1, y1, x2, y2, -1);
-        this.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, x1, y1, x2, y2, -16776961);
+        this.fill(RenderPipelines.GUI_INVERT, x1, y1, x2, y2, Colors.WHITE);
+        this.fill(RenderPipelines.GUI_TEXT_HIGHLIGHT, x1, y1, x2, y2, Colors.BLUE);
     }
 
     public void drawCenteredTextWithShadow(TextRenderer textRenderer, String text, int centerX, int y, int color) {
@@ -254,11 +277,8 @@ public class DrawContext {
         this.drawText(textRenderer, text, x, y, color, true);
     }
 
-    public void drawBorder(int x, int y, int width, int height, int color) {
-        this.fill(x, y, x + width, y + 1, color);
-        this.fill(x, y + height - 1, x + width, y + height, color);
-        this.fill(x, y + 1, x + 1, y + height - 1, color);
-        this.fill(x + width - 1, y + 1, x + width, y + height - 1, color);
+    public void drawStrokedRectangle(int x, int y, int width, int height, int color) {
+        this.strokedRectangles.add(new StrokedRectangle(x, y, width, height, color));
     }
 
     public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height) {
@@ -269,17 +289,33 @@ public class DrawContext {
         this.drawGuiTexture(pipeline, sprite, x, y, width, height, ColorHelper.withAlpha(alpha, Colors.WHITE));
     }
 
+    private static Scaling getScaling(Sprite sprite) {
+        return sprite.getContents().getAdditionalMetadataValue(GuiResourceMetadata.SERIALIZER).orElse(GuiResourceMetadata.DEFAULT).scaling();
+    }
+
     public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color) {
-        Sprite lv = this.guiAtlasManager.getSprite(sprite);
-        Scaling lv2 = this.guiAtlasManager.getScaling(lv);
-        if (lv2 instanceof Scaling.Stretch) {
-            this.drawSpriteStretched(pipeline, lv, x, y, width, height, color);
-        } else if (lv2 instanceof Scaling.Tile) {
-            Scaling.Tile lv3 = (Scaling.Tile)lv2;
-            this.drawSpriteTiled(pipeline, lv, x, y, width, height, 0, 0, lv3.width(), lv3.height(), lv3.width(), lv3.height(), color);
-        } else if (lv2 instanceof Scaling.NineSlice) {
-            Scaling.NineSlice lv4 = (Scaling.NineSlice)lv2;
-            this.drawSpriteNineSliced(pipeline, lv, lv4, x, y, width, height, color);
+        Scaling lv2;
+        Sprite lv = this.spriteAtlasTexture.getSprite(sprite);
+        Scaling scaling = lv2 = DrawContext.getScaling(lv);
+        Objects.requireNonNull(scaling);
+        Scaling scaling2 = scaling;
+        int n = 0;
+        switch (SwitchBootstraps.typeSwitch("typeSwitch", new Object[]{Scaling.Stretch.class, Scaling.Tile.class, Scaling.NineSlice.class}, (Object)scaling2, n)) {
+            case 0: {
+                Scaling.Stretch lv3 = (Scaling.Stretch)scaling2;
+                this.drawSpriteStretched(pipeline, lv, x, y, width, height, color);
+                break;
+            }
+            case 1: {
+                Scaling.Tile lv4 = (Scaling.Tile)scaling2;
+                this.drawSpriteTiled(pipeline, lv, x, y, width, height, 0, 0, lv4.width(), lv4.height(), lv4.width(), lv4.height(), color);
+                break;
+            }
+            case 2: {
+                Scaling.NineSlice lv5 = (Scaling.NineSlice)scaling2;
+                this.drawSpriteNineSliced(pipeline, lv, lv5, x, y, width, height, color);
+                break;
+            }
         }
     }
 
@@ -288,8 +324,8 @@ public class DrawContext {
     }
 
     public void drawGuiTexture(RenderPipeline pipeline, Identifier sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height, int color) {
-        Sprite lv = this.guiAtlasManager.getSprite(sprite);
-        Scaling lv2 = this.guiAtlasManager.getScaling(lv);
+        Sprite lv = this.spriteAtlasTexture.getSprite(sprite);
+        Scaling lv2 = DrawContext.getScaling(lv);
         if (lv2 instanceof Scaling.Stretch) {
             this.drawSpriteRegion(pipeline, lv, textureWidth, textureHeight, u, v, x, y, width, height, color);
         } else {
@@ -366,15 +402,10 @@ public class DrawContext {
             return;
         }
         if (tileWidth <= 0 || tileHeight <= 0) {
-            throw new IllegalArgumentException("Tiled sprite texture size must be positive, got " + tileWidth + "x" + tileHeight);
+            throw new IllegalArgumentException("Tile size must be positive, got " + tileWidth + "x" + tileHeight);
         }
-        for (int t = 0; t < width; t += tileWidth) {
-            int u2 = Math.min(tileWidth, width - t);
-            for (int v2 = 0; v2 < height; v2 += tileHeight) {
-                int w = Math.min(tileHeight, height - v2);
-                this.drawSpriteRegion(pipeline, sprite, textureWidth, textureHeight, u, v, x + t, y + v2, u2, w, color);
-            }
-        }
+        GpuTextureView gpuTextureView = this.client.getTextureManager().getTexture(sprite.getAtlasId()).getGlTextureView();
+        this.drawTiledTexturedQuad(pipeline, gpuTextureView, tileWidth, tileHeight, x, y, x + width, y + height, sprite.getFrameU((float)u / (float)textureWidth), sprite.getFrameU((float)(u + tileWidth) / (float)textureWidth), sprite.getFrameV((float)v / (float)textureHeight), sprite.getFrameV((float)(v + tileHeight) / (float)textureHeight), color);
     }
 
     public void drawTexture(RenderPipeline pipeline, Identifier sprite, int x, int y, float u, float v, int width, int height, int textureWidth, int textureHeight, int color) {
@@ -406,6 +437,10 @@ public class DrawContext {
         this.state.addSimpleElement(new TexturedQuadGuiElementRenderState(pipeline, TextureSetup.withoutGlTexture(texture), new Matrix3x2f(this.matrices), x1, y1, x2, y2, u1, u2, v1, v2, color, this.scissorStack.peekLast()));
     }
 
+    private void drawTiledTexturedQuad(RenderPipeline pipeline, GpuTextureView texture, int tileWidth, int tileHeight, int x0, int y0, int x1, int y1, float u0, float u1, float v0, float v1, int color) {
+        this.state.addSimpleElement(new TiledTexturedQuadGuiElementRenderState(pipeline, TextureSetup.withoutGlTexture(texture), new Matrix3x2f(this.matrices), tileWidth, tileHeight, x0, y0, x1, y1, u0, u1, v0, v1, color, this.scissorStack.peekLast()));
+    }
+
     public void drawItem(ItemStack item, int x, int y) {
         this.drawItem(this.client.player, this.client.world, item, x, y, 0);
     }
@@ -423,7 +458,7 @@ public class DrawContext {
     }
 
     public void drawItem(LivingEntity entity, ItemStack stack, int x, int y, int seed) {
-        this.drawItem(entity, entity.getWorld(), stack, x, y, seed);
+        this.drawItem(entity, entity.getEntityWorld(), stack, x, y, seed);
     }
 
     private void drawItem(@Nullable LivingEntity entity, @Nullable World world, ItemStack stack, int x, int y, int seed) {
@@ -552,7 +587,14 @@ public class DrawContext {
         this.matrices.popMatrix();
     }
 
-    public void renderTooltip() {
+    public void drawDeferredElements() {
+        if (!this.strokedRectangles.isEmpty()) {
+            this.createNewRootLayer();
+            for (StrokedRectangle lv : this.strokedRectangles) {
+                lv.draw(this);
+            }
+            this.strokedRectangles.clear();
+        }
         if (this.tooltipDrawer != null) {
             this.createNewRootLayer();
             this.tooltipDrawer.run();
@@ -564,7 +606,7 @@ public class DrawContext {
         if (stack.isItemBarVisible()) {
             int k = x + 2;
             int l = y + 13;
-            this.fill(RenderPipelines.GUI, k, l, k + 13, l + 2, -16777216);
+            this.fill(RenderPipelines.GUI, k, l, k + 13, l + 2, Colors.BLACK);
             this.fill(RenderPipelines.GUI, k, l, k + stack.getItemBarStep(), l + 1, ColorHelper.fullAlpha(stack.getItemBarColor()));
         }
     }
@@ -594,10 +636,13 @@ public class DrawContext {
      * Enabled aggressive exception aggregation
      */
     public void drawHoverEvent(TextRenderer textRenderer, @Nullable Style style, int x, int y) {
-        if (style == null) return;
-        if (style.getHoverEvent() == null) {
+        if (style == null) {
             return;
         }
+        if (style.getClickEvent() != null) {
+            this.setCursor(StandardCursors.POINTING_HAND);
+        }
+        if (style.getHoverEvent() == null) return;
         HoverEvent hoverEvent = style.getHoverEvent();
         Objects.requireNonNull(hoverEvent);
         HoverEvent hoverEvent2 = hoverEvent;
@@ -680,16 +725,20 @@ public class DrawContext {
         this.state.addSpecialElement(new BookModelGuiElementRenderState(bookModel, texture, open, flip, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
     }
 
-    public void addBannerResult(ModelPart flag, DyeColor baseColor, BannerPatternsComponent resultBannerPatterns, int x1, int y1, int x2, int y2) {
-        this.state.addSpecialElement(new BannerResultGuiElementRenderState(flag, baseColor, resultBannerPatterns, x1, y1, x2, y2, this.scissorStack.peekLast()));
+    public void addBannerResult(BannerFlagBlockModel bannerModel, DyeColor baseColor, BannerPatternsComponent resultBannerPatterns, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new BannerResultGuiElementRenderState(bannerModel, baseColor, resultBannerPatterns, x1, y1, x2, y2, this.scissorStack.peekLast()));
     }
 
-    public void addSign(Model signModel, float scale, WoodType woodType, int x1, int y1, int x2, int y2) {
-        this.state.addSpecialElement(new SignGuiElementRenderState(signModel, woodType, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
+    public void addSign(Model.SinglePartModel model, float scale, WoodType woodType, int x1, int y1, int x2, int y2) {
+        this.state.addSpecialElement(new SignGuiElementRenderState(model, woodType, x1, y1, x2, y2, scale, this.scissorStack.peekLast()));
     }
 
     public void addProfilerChart(List<ProfilerTiming> chartData, int x1, int y1, int x2, int y2) {
         this.state.addSpecialElement(new ProfilerChartGuiElementRenderState(chartData, x1, y1, x2, y2, this.scissorStack.peekLast()));
+    }
+
+    public Sprite getSprite(SpriteIdentifier id) {
+        return this.spriteHolder.getSprite(id);
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -729,6 +778,16 @@ public class DrawContext {
                 return true;
             }
             return this.stack.peek().contains(x, y);
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    record StrokedRectangle(int x, int y, int width, int height, int color) {
+        public void draw(DrawContext context) {
+            context.fill(this.x, this.y, this.x + this.width, this.y + 1, this.color);
+            context.fill(this.x, this.y + this.height - 1, this.x + this.width, this.y + this.height, this.color);
+            context.fill(this.x, this.y + 1, this.x + 1, this.y + this.height - 1, this.color);
+            context.fill(this.x + this.width - 1, this.y + 1, this.x + this.width, this.y + this.height - 1, this.color);
         }
     }
 }

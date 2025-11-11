@@ -37,7 +37,7 @@ public class WorldBorderCommand {
     }
 
     private static int executeBuffer(ServerCommandSource source, float distance) throws CommandSyntaxException {
-        WorldBorder lv = source.getServer().getOverworld().getWorldBorder();
+        WorldBorder lv = source.getWorld().getWorldBorder();
         if (lv.getSafeZone() == (double)distance) {
             throw DAMAGE_BUFFER_FAILED_EXCEPTION.create();
         }
@@ -47,7 +47,7 @@ public class WorldBorderCommand {
     }
 
     private static int executeDamage(ServerCommandSource source, float damagePerBlock) throws CommandSyntaxException {
-        WorldBorder lv = source.getServer().getOverworld().getWorldBorder();
+        WorldBorder lv = source.getWorld().getWorldBorder();
         if (lv.getDamagePerBlock() == (double)damagePerBlock) {
             throw DAMAGE_AMOUNT_FAILED_EXCEPTION.create();
         }
@@ -57,7 +57,7 @@ public class WorldBorderCommand {
     }
 
     private static int executeWarningTime(ServerCommandSource source, int time) throws CommandSyntaxException {
-        WorldBorder lv = source.getServer().getOverworld().getWorldBorder();
+        WorldBorder lv = source.getWorld().getWorldBorder();
         if (lv.getWarningTime() == time) {
             throw WARNING_TIME_FAILED_EXCEPTION.create();
         }
@@ -67,7 +67,7 @@ public class WorldBorderCommand {
     }
 
     private static int executeWarningDistance(ServerCommandSource source, int distance) throws CommandSyntaxException {
-        WorldBorder lv = source.getServer().getOverworld().getWorldBorder();
+        WorldBorder lv = source.getWorld().getWorldBorder();
         if (lv.getWarningBlocks() == distance) {
             throw WARNING_DISTANCE_FAILED_EXCEPTION.create();
         }
@@ -77,13 +77,13 @@ public class WorldBorderCommand {
     }
 
     private static int executeGet(ServerCommandSource source) {
-        double d = source.getServer().getOverworld().getWorldBorder().getSize();
+        double d = source.getWorld().getWorldBorder().getSize();
         source.sendFeedback(() -> Text.translatable("commands.worldborder.get", String.format(Locale.ROOT, "%.0f", d)), false);
         return MathHelper.floor(d + 0.5);
     }
 
     private static int executeCenter(ServerCommandSource source, Vec2f pos) throws CommandSyntaxException {
-        WorldBorder lv = source.getServer().getOverworld().getWorldBorder();
+        WorldBorder lv = source.getWorld().getWorldBorder();
         if (lv.getCenterX() == (double)pos.x && lv.getCenterZ() == (double)pos.y) {
             throw CENTER_FAILED_EXCEPTION.create();
         }
@@ -96,7 +96,7 @@ public class WorldBorderCommand {
     }
 
     private static int executeSet(ServerCommandSource source, double distance, long time) throws CommandSyntaxException {
-        WorldBorder lv = source.getServer().getOverworld().getWorldBorder();
+        WorldBorder lv = source.getWorld().getWorldBorder();
         double e = lv.getSize();
         if (e == distance) {
             throw SET_FAILED_NO_CHANGE_EXCEPTION.create();

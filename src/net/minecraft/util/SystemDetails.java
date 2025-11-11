@@ -5,6 +5,7 @@ package net.minecraft.util;
 
 import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
+import java.lang.management.ManagementFactory;
 import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -12,10 +13,10 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
-import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;
@@ -52,10 +53,14 @@ public class SystemDetails {
         });
         this.addSection("CPUs", () -> String.valueOf(Runtime.getRuntime().availableProcessors()));
         this.tryAddGroup("hardware", () -> this.addHardwareGroup(new SystemInfo()));
-        this.addSection("JVM Flags", () -> {
-            List list = Util.getJVMFlags().collect(Collectors.toList());
-            return String.format(Locale.ROOT, "%d total; %s", list.size(), String.join((CharSequence)" ", list));
-        });
+        this.addSection("JVM Flags", () -> SystemDetails.collectJvmArguments(flag -> flag.startsWith("-X")));
+        this.addSection("Debug Flags", () -> SystemDetails.collectJvmArguments(flag -> flag.startsWith("-DMC_DEBUG_")));
+    }
+
+    private static String collectJvmArguments(Predicate<String> predicate) {
+        List<String> list = ManagementFactory.getRuntimeMXBean().getInputArguments();
+        List<String> list2 = list.stream().filter(predicate).toList();
+        return String.format(Locale.ROOT, "%d total; %s", list2.size(), String.join((CharSequence)" ", list2));
     }
 
     public void addSection(String name, String value) {

@@ -14,7 +14,6 @@ import net.minecraft.entity.ai.brain.task.TaskTriggerer;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -28,7 +27,7 @@ public class ForgetCompletedPointOfInterestTask {
         return TaskTriggerer.task(context -> context.group(context.queryMemoryValue(poiPosModule)).apply(context, poiPos -> (world, entity, time) -> {
             GlobalPos lv = (GlobalPos)context.getValue(poiPos);
             BlockPos lv2 = lv.pos();
-            if (world.getRegistryKey() != lv.dimension() || !lv2.isWithinDistance(entity.getPos(), 16.0)) {
+            if (world.getRegistryKey() != lv.dimension() || !lv2.isWithinDistance(entity.getEntityPos(), 16.0)) {
                 return false;
             }
             ServerWorld lv3 = world.getServer().getWorld(lv.dimension());
@@ -38,7 +37,7 @@ public class ForgetCompletedPointOfInterestTask {
                 poiPos.forget();
                 if (!ForgetCompletedPointOfInterestTask.isSleepingVillagerAt(lv3, lv2)) {
                     world.getPointOfInterestStorage().releaseTicket(lv2);
-                    DebugInfoSender.sendPointOfInterest(world, lv2);
+                    world.getSubscriptionTracker().onPoiUpdated(lv2);
                 }
             }
             return true;

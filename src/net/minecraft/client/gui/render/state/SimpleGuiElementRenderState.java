@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public interface SimpleGuiElementRenderState
 extends GuiElementRenderState {
-    public void setupVertices(VertexConsumer var1, float var2);
+    public void setupVertices(VertexConsumer var1);
 
     public RenderPipeline pipeline();
 

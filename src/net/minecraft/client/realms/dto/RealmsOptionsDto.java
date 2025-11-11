@@ -20,14 +20,8 @@ public final class RealmsOptionsDto
 implements RealmsSerializable {
     @SerializedName(value="slotId")
     public final int slotId;
-    @SerializedName(value="pvp")
-    private final boolean pvp;
-    @SerializedName(value="spawnMonsters")
-    private final boolean spawnMonsters;
     @SerializedName(value="spawnProtection")
     private final int spawnProtection;
-    @SerializedName(value="commandBlocks")
-    private final boolean commandBlocks;
     @SerializedName(value="forceGameMode")
     private final boolean forceGameMode;
     @SerializedName(value="difficulty")
@@ -50,10 +44,7 @@ implements RealmsSerializable {
 
     public RealmsOptionsDto(int slotId, RealmsWorldOptions options, boolean hardcore) {
         this.slotId = slotId;
-        this.pvp = options.pvp;
-        this.spawnMonsters = options.spawnMonsters;
         this.spawnProtection = options.spawnProtection;
-        this.commandBlocks = options.commandBlocks;
         this.forceGameMode = options.forceGameMode;
         this.difficulty = options.difficulty;
         this.gameMode = options.gameMode;

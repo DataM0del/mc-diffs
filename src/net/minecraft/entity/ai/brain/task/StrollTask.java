@@ -61,8 +61,8 @@ public class StrollTask {
         Vec3d lv = null;
         Vec3d lv2 = null;
         for (int[] is : RADII) {
-            lv2 = lv == null ? TargetUtil.find(entity, is[0], is[1]) : entity.getPos().add(entity.getPos().relativize(lv).normalize().multiply(is[0], is[1], is[0]));
-            if (lv2 == null || entity.getWorld().getFluidState(BlockPos.ofFloored(lv2)).isEmpty()) {
+            lv2 = lv == null ? TargetUtil.find(entity, is[0], is[1]) : entity.getEntityPos().add(entity.getEntityPos().relativize(lv).normalize().multiply(is[0], is[1], is[0]));
+            if (lv2 == null || entity.getEntityWorld().getFluidState(BlockPos.ofFloored(lv2)).isEmpty()) {
                 return lv;
             }
             lv = lv2;

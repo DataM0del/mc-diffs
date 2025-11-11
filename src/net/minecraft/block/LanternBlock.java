@@ -36,7 +36,7 @@ implements Waterloggable {
     private static final VoxelShape STANDING_SHAPE = VoxelShapes.union(Block.createColumnShape(4.0, 7.0, 9.0), Block.createColumnShape(6.0, 0.0, 7.0));
     private static final VoxelShape HANGING_SHAPE = STANDING_SHAPE.offset(0.0, 0.0625, 0.0).simplify();
 
-    public MapCodec<LanternBlock> getCodec() {
+    public MapCodec<? extends LanternBlock> getCodec() {
         return CODEC;
     }
 

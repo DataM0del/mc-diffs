@@ -13,6 +13,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
@@ -25,6 +26,7 @@ import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.tooltip.TooltipState;
 import net.minecraft.client.gui.widget.Widget;
+import net.minecraft.client.input.MouseInput;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.sound.SoundEvents;
@@ -73,7 +75,7 @@ Selectable {
         if (!this.visible) {
             return;
         }
-        this.hovered = context.scissorContains(mouseX, mouseY) && this.method_72102(mouseX, mouseY);
+        this.hovered = context.scissorContains(mouseX, mouseY) && this.isInBounds(mouseX, mouseY);
         this.renderWidget(context, mouseX, mouseY, deltaTicks);
         this.tooltip.render(context, mouseX, mouseY, this.isHovered(), this.isFocused(), this.getNavigationFocus());
     }
@@ -125,46 +127,46 @@ Selectable {
         ClickableWidget.drawScrollableText(context, textRenderer, this.getMessage(), k, this.getY(), l, this.getY() + this.getHeight(), color);
     }
 
-    public void onClick(double mouseX, double mouseY) {
+    public void onClick(Click click, boolean doubled) {
     }
 
-    public void onRelease(double mouseX, double mouseY) {
+    public void onRelease(Click click) {
     }
 
-    protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
+    protected void onDrag(Click click, double offsetX, double offsetY) {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean bl;
-        if (!this.active || !this.visible) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        boolean bl2;
+        if (!this.isInteractable()) {
             return false;
         }
-        if (this.isValidClickButton(button) && (bl = this.isMouseOver(mouseX, mouseY))) {
+        if (this.isValidClickButton(click.buttonInfo()) && (bl2 = this.isMouseOver(click.x(), click.y()))) {
             this.playDownSound(MinecraftClient.getInstance().getSoundManager());
-            this.onClick(mouseX, mouseY);
+            this.onClick(click, doubled);
             return true;
         }
         return false;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (this.isValidClickButton(button)) {
-            this.onRelease(mouseX, mouseY);
+    public boolean mouseReleased(Click click) {
+        if (this.isValidClickButton(click.buttonInfo())) {
+            this.onRelease(click);
             return true;
         }
         return false;
     }
 
-    protected boolean isValidClickButton(int button) {
-        return button == 0;
+    protected boolean isValidClickButton(MouseInput input) {
+        return input.button() == 0;
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (this.isValidClickButton(button)) {
-            this.onDrag(mouseX, mouseY, deltaX, deltaY);
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (this.isValidClickButton(click.buttonInfo())) {
+            this.onDrag(click, offsetX, offsetY);
             return true;
         }
         return false;
@@ -173,7 +175,7 @@ Selectable {
     @Override
     @Nullable
     public GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
-        if (!this.active || !this.visible) {
+        if (!this.isInteractable()) {
             return null;
         }
         if (!this.isFocused()) {
@@ -183,8 +185,8 @@ Selectable {
     }
 
     @Override
-    public boolean isMouseOver(double mouseX, double mouseY) {
-        return this.active && this.visible && this.method_72102(mouseX, mouseY);
+    public boolean isMouseOver(double d, double e) {
+        return this.isInteractable() && this.isInBounds(d, e);
     }
 
     public void playDownSound(SoundManager soundManager) {
@@ -234,7 +236,7 @@ Selectable {
     }
 
     @Override
-    public boolean isNarratable() {
+    public boolean isInteractable() {
         return this.visible && this.active;
     }
 
@@ -279,8 +281,8 @@ Selectable {
     }
 
     @Override
-    public void setX(int x) {
-        this.x = x;
+    public void setX(int i) {
+        this.x = i;
     }
 
     @Override
@@ -316,8 +318,8 @@ Selectable {
         return Widget.super.getNavigationFocus();
     }
 
-    private boolean method_72102(double d, double e) {
-        return d >= (double)this.getX() && e >= (double)this.getY() && d < (double)this.getRight() && e < (double)this.getBottom();
+    private boolean isInBounds(double x, double y) {
+        return x >= (double)this.getX() && y >= (double)this.getY() && x < (double)this.getRight() && y < (double)this.getBottom();
     }
 
     public void setDimensionsAndPosition(int width, int height, int x, int y) {

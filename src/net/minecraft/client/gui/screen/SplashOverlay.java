@@ -24,6 +24,7 @@ import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.ReloadableTexture;
 import net.minecraft.client.texture.TextureContents;
 import net.minecraft.client.texture.TextureManager;
+import net.minecraft.client.util.Window;
 import net.minecraft.resource.ResourceFactory;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.ResourceReload;
@@ -86,6 +87,8 @@ extends Overlay {
         if (g >= 1.0f) {
             if (this.client.currentScreen != null) {
                 this.client.currentScreen.renderWithTooltip(context, 0, 0, deltaTicks);
+            } else {
+                this.client.inGameHud.renderDeferredSubtitles();
             }
             n = MathHelper.ceil((1.0f - MathHelper.clamp(g - 1.0f, 0.0f, 1.0f)) * 255.0f);
             context.createNewRootLayer();
@@ -94,6 +97,8 @@ extends Overlay {
         } else if (this.reloading) {
             if (this.client.currentScreen != null && h < 1.0f) {
                 this.client.currentScreen.renderWithTooltip(context, mouseX, mouseY, deltaTicks);
+            } else {
+                this.client.inGameHud.renderDeferredSubtitles();
             }
             n = MathHelper.ceil(MathHelper.clamp((double)h, 0.15, 1.0) * 255.0);
             context.createNewRootLayer();
@@ -122,7 +127,11 @@ extends Overlay {
         if (g >= 2.0f) {
             this.client.setOverlay(null);
         }
-        if (this.reloadCompleteTime == -1L && this.reload.isComplete() && (!this.reloading || h >= 2.0f)) {
+    }
+
+    @Override
+    public void tick() {
+        if (this.reloadCompleteTime == -1L && this.reload.isComplete() && this.isInGracePeriod()) {
             try {
                 this.reload.throwException();
                 this.exceptionHandler.accept(Optional.empty());
@@ -131,9 +140,14 @@ extends Overlay {
             }
             this.reloadCompleteTime = Util.getMeasuringTimeMs();
             if (this.client.currentScreen != null) {
-                this.client.currentScreen.init(this.client, context.getScaledWindowWidth(), context.getScaledWindowHeight());
+                Window lv = this.client.getWindow();
+                this.client.currentScreen.init(this.client, lv.getScaledWidth(), lv.getScaledHeight());
             }
         }
+    }
+
+    private boolean isInGracePeriod() {
+        return !this.reloading || this.reloadStartTime > -1L && Util.getMeasuringTimeMs() - this.reloadStartTime >= 1000L;
     }
 
     private void renderProgressBar(DrawContext context, int minX, int minY, int maxX, int maxY, float opacity) {

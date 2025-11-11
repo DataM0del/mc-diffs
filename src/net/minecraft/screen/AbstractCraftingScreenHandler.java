@@ -69,7 +69,7 @@ extends AbstractRecipeScreenHandler {
 
                 @Override
                 public boolean matches(RecipeEntry<CraftingRecipe> entry) {
-                    return entry.value().matches(AbstractCraftingScreenHandler.this.craftingInventory.createRecipeInput(), AbstractCraftingScreenHandler.this.getPlayer().getWorld());
+                    return entry.value().matches(AbstractCraftingScreenHandler.this.craftingInventory.createRecipeInput(), AbstractCraftingScreenHandler.this.getPlayer().getEntityWorld());
                 }
             }, this.width, this.height, list, list, inventory, lv, craftAll, creative);
             return postFillAction;

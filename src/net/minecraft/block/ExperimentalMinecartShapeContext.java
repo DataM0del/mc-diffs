@@ -28,7 +28,7 @@ extends EntityShapeContext {
 
     private void setIgnoredPositions(AbstractMinecartEntity minecart) {
         BlockPos lv = minecart.getRailOrMinecartPos();
-        BlockState lv2 = minecart.getWorld().getBlockState(lv);
+        BlockState lv2 = minecart.getEntityWorld().getBlockState(lv);
         boolean bl = AbstractRailBlock.isRail(lv2);
         if (bl) {
             this.belowPos = lv.down();

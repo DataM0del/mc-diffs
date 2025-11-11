@@ -22,7 +22,7 @@ public class GoToRememberedPositionTask {
     }
 
     public static SingleTickTask<PathAwareEntity> createEntityBased(MemoryModuleType<? extends Entity> entityModule, float speed, int range, boolean requiresWalkTarget) {
-        return GoToRememberedPositionTask.create(entityModule, speed, range, requiresWalkTarget, Entity::getPos);
+        return GoToRememberedPositionTask.create(entityModule, speed, range, requiresWalkTarget, Entity::getEntityPos);
     }
 
     private static <T> SingleTickTask<PathAwareEntity> create(MemoryModuleType<T> posSource, float speed, int range, boolean requiresWalkTarget, Function<T, Vec3d> posGetter) {
@@ -34,7 +34,7 @@ public class GoToRememberedPositionTask {
             if (optional.isPresent() && !requiresWalkTarget) {
                 return false;
             }
-            Vec3d lv = entity.getPos();
+            Vec3d lv = entity.getEntityPos();
             if (!lv.isInRange(lv2 = (Vec3d)posGetter.apply(context.getValue(posSourcex)), range)) {
                 return false;
             }

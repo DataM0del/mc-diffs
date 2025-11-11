@@ -31,6 +31,7 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProperties;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.gen.feature.EndPlatformFeature;
 import org.jetbrains.annotations.Nullable;
@@ -70,7 +71,7 @@ implements Portal {
     @Override
     protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (!entity.canUsePortals(false)) return;
-        if (!world.isClient && world.getRegistryKey() == World.END && entity instanceof ServerPlayerEntity) {
+        if (!world.isClient() && world.getRegistryKey() == World.END && entity instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)entity;
             if (!lv.seenCredits) {
                 lv.detachForDimensionChange();
@@ -84,32 +85,37 @@ implements Portal {
     @Nullable
     public TeleportTarget createTeleportTarget(ServerWorld world, Entity entity, BlockPos pos) {
         Set<PositionFlag> set;
+        float g;
         float f;
-        RegistryKey<World> lv = world.getRegistryKey() == World.END ? World.OVERWORLD : World.END;
-        ServerWorld lv2 = world.getServer().getWorld(lv);
-        if (lv2 == null) {
+        WorldProperties.SpawnPoint lv = world.getSpawnPoint();
+        RegistryKey<World> lv2 = world.getRegistryKey();
+        boolean bl = lv2 == World.END;
+        RegistryKey<World> lv3 = bl ? lv.getDimension() : World.END;
+        BlockPos lv4 = bl ? lv.getPos() : ServerWorld.END_SPAWN_POS;
+        ServerWorld lv5 = world.getServer().getWorld(lv3);
+        if (lv5 == null) {
             return null;
         }
-        boolean bl = lv == World.END;
-        BlockPos lv3 = bl ? ServerWorld.END_SPAWN_POS : lv2.getSpawnPos();
-        Vec3d lv4 = lv3.toBottomCenterPos();
-        if (bl) {
-            EndPlatformFeature.generate(lv2, BlockPos.ofFloored(lv4).down(), true);
+        Vec3d lv6 = lv4.toBottomCenterPos();
+        if (!bl) {
+            EndPlatformFeature.generate(lv5, BlockPos.ofFloored(lv6).down(), true);
             f = Direction.WEST.getPositiveHorizontalDegrees();
+            g = 0.0f;
             set = PositionFlag.combine(PositionFlag.DELTA, Set.of(PositionFlag.X_ROT));
             if (entity instanceof ServerPlayerEntity) {
-                lv4 = lv4.subtract(0.0, 1.0, 0.0);
+                lv6 = lv6.subtract(0.0, 1.0, 0.0);
             }
         } else {
-            f = lv2.getSpawnAngle();
+            f = lv.yaw();
+            g = lv.pitch();
             set = PositionFlag.combine(PositionFlag.DELTA, PositionFlag.ROT);
             if (entity instanceof ServerPlayerEntity) {
-                ServerPlayerEntity lv5 = (ServerPlayerEntity)entity;
-                return lv5.getRespawnTarget(false, TeleportTarget.NO_OP);
+                ServerPlayerEntity lv7 = (ServerPlayerEntity)entity;
+                return lv7.getRespawnTarget(false, TeleportTarget.NO_OP);
             }
-            lv4 = entity.getWorldSpawnPos(lv2, lv3).toBottomCenterPos();
+            lv6 = entity.getWorldSpawnPos(lv5, lv4).toBottomCenterPos();
         }
-        return new TeleportTarget(lv2, lv4, Vec3d.ZERO, f, 0.0f, set, TeleportTarget.SEND_TRAVEL_THROUGH_PORTAL_PACKET.then(TeleportTarget.ADD_PORTAL_CHUNK_TICKET));
+        return new TeleportTarget(lv5, lv6, Vec3d.ZERO, f, g, set, TeleportTarget.SEND_TRAVEL_THROUGH_PORTAL_PACKET.then(TeleportTarget.ADD_PORTAL_CHUNK_TICKET));
     }
 
     @Override

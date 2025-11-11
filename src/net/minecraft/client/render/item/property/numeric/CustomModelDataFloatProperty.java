@@ -16,8 +16,8 @@ import net.minecraft.client.render.item.property.numeric.NumericProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.CustomModelDataComponent;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.dynamic.Codecs;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +27,7 @@ public record CustomModelDataFloatProperty(int index) implements NumericProperty
     public static final MapCodec<CustomModelDataFloatProperty> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Codecs.NON_NEGATIVE_INT.optionalFieldOf("index", 0).forGetter(CustomModelDataFloatProperty::index)).apply((Applicative<CustomModelDataFloatProperty, ?>)instance, CustomModelDataFloatProperty::new));
 
     @Override
-    public float getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity holder, int seed) {
+    public float getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable HeldItemContext context, int seed) {
         Float float_;
         CustomModelDataComponent lv = stack.get(DataComponentTypes.CUSTOM_MODEL_DATA);
         if (lv != null && (float_ = lv.getFloat(this.index)) != null) {

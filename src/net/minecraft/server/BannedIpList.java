@@ -9,12 +9,13 @@ import java.net.SocketAddress;
 import net.minecraft.server.BannedIpEntry;
 import net.minecraft.server.ServerConfigEntry;
 import net.minecraft.server.ServerConfigList;
+import net.minecraft.server.dedicated.management.listener.ManagementListener;
 import org.jetbrains.annotations.Nullable;
 
 public class BannedIpList
 extends ServerConfigList<String, BannedIpEntry> {
-    public BannedIpList(File file) {
-        super(file);
+    public BannedIpList(File file, ManagementListener arg) {
+        super(file, arg);
     }
 
     @Override
@@ -47,6 +48,40 @@ extends ServerConfigList<String, BannedIpEntry> {
             string = string.substring(0, string.indexOf(58));
         }
         return string;
+    }
+
+    @Override
+    public boolean add(BannedIpEntry arg) {
+        if (super.add(arg)) {
+            if (arg.getKey() != null) {
+                this.field_62420.onIpBanAdded(arg);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean remove(String string) {
+        if (super.remove(string)) {
+            this.field_62420.onIpBanRemoved(string);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void clear() {
+        for (BannedIpEntry lv : this.values()) {
+            if (lv.getKey() == null) continue;
+            this.field_62420.onIpBanRemoved((String)lv.getKey());
+        }
+        super.clear();
+    }
+
+    @Override
+    public /* synthetic */ boolean remove(Object key) {
+        return this.remove((String)key);
     }
 }
 

@@ -7,8 +7,7 @@
  */
 package net.minecraft.client.render.entity.model;
 
-import com.google.common.collect.ImmutableList;
-import java.util.List;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.ModelData;
@@ -41,10 +40,6 @@ extends EntityModel<WardenEntityRenderState> {
     protected final ModelPart rightArm;
     protected final ModelPart rightLeg;
     protected final ModelPart rightRibcage;
-    private final List<ModelPart> tendrils;
-    private final List<ModelPart> justBody;
-    private final List<ModelPart> headAndLimbs;
-    private final List<ModelPart> bodyHeadAndLimbs;
     private final Animation attackingAnimation;
     private final Animation chargingSonicBoomAnimation;
     private final Animation diggingAnimation;
@@ -65,10 +60,6 @@ extends EntityModel<WardenEntityRenderState> {
         this.leftTendril = this.head.getChild(EntityModelPartNames.LEFT_TENDRIL);
         this.rightRibcage = this.body.getChild(EntityModelPartNames.RIGHT_RIBCAGE);
         this.leftRibcage = this.body.getChild(EntityModelPartNames.LEFT_RIBCAGE);
-        this.tendrils = ImmutableList.of(this.leftTendril, this.rightTendril);
-        this.justBody = ImmutableList.of(this.body);
-        this.headAndLimbs = ImmutableList.of(this.head, this.leftArm, this.rightArm, this.leftLeg, this.rightLeg);
-        this.bodyHeadAndLimbs = ImmutableList.of(this.body, this.head, this.leftArm, this.rightArm, this.leftLeg, this.rightLeg);
         this.attackingAnimation = WardenAnimations.ATTACKING.createAnimation(arg);
         this.chargingSonicBoomAnimation = WardenAnimations.CHARGING_SONIC_BOOM.createAnimation(arg);
         this.diggingAnimation = WardenAnimations.DIGGING.createAnimation(arg);
@@ -92,6 +83,34 @@ extends EntityModel<WardenEntityRenderState> {
         lv3.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(76, 48).cuboid(-3.1f, 0.0f, -3.0f, 6.0f, 13.0f, 6.0f), ModelTransform.origin(-5.9f, -13.0f, 0.0f));
         lv3.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(76, 76).cuboid(-2.9f, 0.0f, -3.0f, 6.0f, 13.0f, 6.0f), ModelTransform.origin(5.9f, -13.0f, 0.0f));
         return TexturedModelData.of(lv, 128, 128);
+    }
+
+    public static TexturedModelData getTendrilsTexturedModelData() {
+        return WardenEntityModel.getTexturedModelData().transform(modelData -> {
+            modelData.getRoot().resetChildrenExceptExact(Set.of("left_tendril", "right_tendril"));
+            return modelData;
+        });
+    }
+
+    public static TexturedModelData getHeartTexturedModelData() {
+        return WardenEntityModel.getTexturedModelData().transform(modelData -> {
+            modelData.getRoot().resetChildrenExceptExact(Set.of("body"));
+            return modelData;
+        });
+    }
+
+    public static TexturedModelData getBioluminescentTexturedModelData() {
+        return WardenEntityModel.getTexturedModelData().transform(modelData -> {
+            modelData.getRoot().resetChildrenExceptExact(Set.of("head", "left_arm", "right_arm", "left_leg", "right_leg"));
+            return modelData;
+        });
+    }
+
+    public static TexturedModelData getPulsatingSpotsTexturedModelData() {
+        return WardenEntityModel.getTexturedModelData().transform(modelData -> {
+            modelData.getRoot().resetChildrenExceptExact(Set.of("body", "head", "left_arm", "right_arm", "left_leg", "right_leg"));
+            return modelData;
+        });
     }
 
     @Override
@@ -158,22 +177,6 @@ extends EntityModel<WardenEntityRenderState> {
         float g;
         this.leftTendril.pitch = g = state.tendrilAlpha * (float)(Math.cos((double)animationProgress * 2.25) * Math.PI * (double)0.1f);
         this.rightTendril.pitch = -g;
-    }
-
-    public List<ModelPart> getTendrils(WardenEntityRenderState state) {
-        return this.tendrils;
-    }
-
-    public List<ModelPart> getBody(WardenEntityRenderState state) {
-        return this.justBody;
-    }
-
-    public List<ModelPart> getHeadAndLimbs(WardenEntityRenderState state) {
-        return this.headAndLimbs;
-    }
-
-    public List<ModelPart> getBodyHeadAndLimbs(WardenEntityRenderState state) {
-        return this.bodyHeadAndLimbs;
     }
 }
 

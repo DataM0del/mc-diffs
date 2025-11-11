@@ -46,7 +46,12 @@ extends AbstractCommandBlockScreen {
     @Override
     protected void init() {
         super.init();
-        this.modeButton = this.addDrawableChild(CyclingButtonWidget.builder(value -> switch (value) {
+        this.setButtonsActive(false);
+    }
+
+    @Override
+    protected void addAdditionalButtons() {
+        this.modeButton = this.addDrawableChild(CyclingButtonWidget.builder(type -> switch (type) {
             default -> throw new MatchException(null, null);
             case CommandBlockBlockEntity.Type.SEQUENCE -> Text.translatable("advMode.mode.sequence");
             case CommandBlockBlockEntity.Type.AUTO -> Text.translatable("advMode.mode.auto");
@@ -60,7 +65,6 @@ extends AbstractCommandBlockScreen {
         this.redstoneTriggerButton = this.addDrawableChild(CyclingButtonWidget.onOffBuilder(Text.translatable("advMode.mode.autoexec.bat"), Text.translatable("advMode.mode.redstoneTriggered")).omitKeyText().initially(this.autoActivate).build(this.width / 2 + 50 + 4, 165, 100, 20, Text.translatable("advMode.triggering"), (button, autoActivate) -> {
             this.autoActivate = autoActivate;
         }));
-        this.setButtonsActive(false);
     }
 
     private void setButtonsActive(boolean active) {

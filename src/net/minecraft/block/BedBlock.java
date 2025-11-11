@@ -88,7 +88,7 @@ implements BlockEntityProvider {
 
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return ActionResult.SUCCESS_SERVER;
         }
         if (state.get(PART) != BedPart.HEAD && !(state = world.getBlockState(pos = pos.offset((Direction)state.get(FACING)))).isOf(this)) {
@@ -173,7 +173,7 @@ implements BlockEntityProvider {
         BlockPos lv2;
         BlockState lv3;
         BedPart lv;
-        if (!world.isClient && player.shouldSkipBlockDrops() && (lv = state.get(PART)) == BedPart.FOOT && (lv3 = world.getBlockState(lv2 = pos.offset(BedBlock.getDirectionTowardsOtherPart(lv, (Direction)state.get(FACING))))).isOf(this) && lv3.get(PART) == BedPart.HEAD) {
+        if (!world.isClient() && player.shouldSkipBlockDrops() && (lv = state.get(PART)) == BedPart.FOOT && (lv3 = world.getBlockState(lv2 = pos.offset(BedBlock.getDirectionTowardsOtherPart(lv, (Direction)state.get(FACING))))).isOf(this) && lv3.get(PART) == BedPart.HEAD) {
             world.setBlockState(lv2, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL | Block.SKIP_DROPS);
             world.syncWorldEvent(player, WorldEvents.BLOCK_BROKEN, lv2, Block.getRawIdFromState(lv3));
         }
@@ -281,7 +281,7 @@ implements BlockEntityProvider {
     @Override
     public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
         super.onPlaced(world, pos, state, placer, itemStack);
-        if (!world.isClient) {
+        if (!world.isClient()) {
             BlockPos lv = pos.offset((Direction)state.get(FACING));
             world.setBlockState(lv, (BlockState)state.with(PART, BedPart.HEAD), Block.NOTIFY_ALL);
             world.updateNeighbors(pos, Blocks.AIR);

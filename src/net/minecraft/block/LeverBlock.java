@@ -67,7 +67,7 @@ extends WallMountedBlock {
 
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (world.isClient) {
+        if (world.isClient()) {
             BlockState lv = (BlockState)state.cycle(POWERED);
             if (lv.get(POWERED).booleanValue()) {
                 LeverBlock.spawnParticles(lv, world, pos, 1.0f);

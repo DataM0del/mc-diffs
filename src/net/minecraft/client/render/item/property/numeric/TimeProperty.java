@@ -16,10 +16,11 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.item.property.numeric.NeedleAngleState;
 import net.minecraft.client.render.item.property.numeric.NumericProperty;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.math.random.Random;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class TimeProperty
@@ -37,8 +38,8 @@ implements NumericProperty {
     }
 
     @Override
-    protected float getAngle(ItemStack stack, ClientWorld world, int seed, Entity user) {
-        float f = this.source.getAngle(world, stack, user, this.random);
+    protected float getAngle(ItemStack stack, ClientWorld world, int seed, @Nullable HeldItemContext context) {
+        float f = this.source.getAngle(world, stack, context, this.random);
         long l = world.getTime();
         if (this.angler.shouldUpdate(l)) {
             this.angler.update(l, f);
@@ -56,7 +57,7 @@ implements NumericProperty {
         RANDOM("random"){
 
             @Override
-            public float getAngle(ClientWorld world, ItemStack stack, Entity user, Random random) {
+            public float getAngle(@Nullable ClientWorld world, ItemStack stack, @Nullable HeldItemContext arg3, Random random) {
                 return random.nextFloat();
             }
         }
@@ -64,7 +65,7 @@ implements NumericProperty {
         DAYTIME("daytime"){
 
             @Override
-            public float getAngle(ClientWorld world, ItemStack stack, Entity user, Random random) {
+            public float getAngle(ClientWorld world, ItemStack stack, @Nullable HeldItemContext arg3, Random random) {
                 return world.getSkyAngle(1.0f);
             }
         }
@@ -72,7 +73,7 @@ implements NumericProperty {
         MOON_PHASE("moon_phase"){
 
             @Override
-            public float getAngle(ClientWorld world, ItemStack stack, Entity user, Random random) {
+            public float getAngle(ClientWorld world, ItemStack stack, @Nullable HeldItemContext arg3, Random random) {
                 return (float)world.getMoonPhase() / 8.0f;
             }
         };
@@ -89,7 +90,7 @@ implements NumericProperty {
             return this.name;
         }
 
-        abstract float getAngle(ClientWorld var1, ItemStack var2, Entity var3, Random var4);
+        abstract float getAngle(ClientWorld var1, ItemStack var2, @Nullable HeldItemContext var3, Random var4);
 
         static {
             CODEC = StringIdentifiable.createCodec(Source::values);

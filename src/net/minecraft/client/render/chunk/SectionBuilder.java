@@ -26,7 +26,7 @@ import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher;
+import net.minecraft.client.render.block.entity.BlockEntityRenderManager;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.chunk.BlockBufferAllocatorStorage;
 import net.minecraft.client.render.chunk.ChunkOcclusionData;
@@ -44,9 +44,9 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public class SectionBuilder {
     private final BlockRenderManager blockRenderManager;
-    private final BlockEntityRenderDispatcher blockEntityRenderDispatcher;
+    private final BlockEntityRenderManager blockEntityRenderDispatcher;
 
-    public SectionBuilder(BlockRenderManager blockRenderManager, BlockEntityRenderDispatcher blockEntityRenderDispatcher) {
+    public SectionBuilder(BlockRenderManager blockRenderManager, BlockEntityRenderManager blockEntityRenderDispatcher) {
         this.blockRenderManager = blockRenderManager;
         this.blockEntityRenderDispatcher = blockEntityRenderDispatcher;
     }
@@ -114,7 +114,7 @@ public class SectionBuilder {
     }
 
     private <E extends BlockEntity> void addBlockEntity(RenderData data, E blockEntity) {
-        BlockEntityRenderer<E> lv = this.blockEntityRenderDispatcher.get(blockEntity);
+        BlockEntityRenderer lv = this.blockEntityRenderDispatcher.get(blockEntity);
         if (lv != null && !lv.rendersOutsideBoundingBox()) {
             data.blockEntities.add(blockEntity);
         }

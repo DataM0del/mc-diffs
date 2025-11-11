@@ -11,8 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.equipment.EquipmentModelLoader;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
@@ -23,10 +22,10 @@ import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.entity.model.PlayerCapeModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.item.ItemStack;
 
 @Environment(value=EnvType.CLIENT)
@@ -37,7 +36,7 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
 
     public CapeFeatureRenderer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context, LoadedEntityModels modelLoader, EquipmentModelLoader equipmentModelLoader) {
         super(context);
-        this.model = new PlayerCapeModel<PlayerEntityRenderState>(modelLoader.getModelPart(EntityModelLayers.PLAYER_CAPE));
+        this.model = new PlayerCapeModel(modelLoader.getModelPart(EntityModelLayers.PLAYER_CAPE));
         this.equipmentModelLoader = equipmentModelLoader;
     }
 
@@ -51,12 +50,12 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, PlayerEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, PlayerEntityRenderState arg3, float f, float g) {
         if (arg3.invisible || !arg3.capeVisible) {
             return;
         }
         SkinTextures lv = arg3.skinTextures;
-        if (lv.capeTexture() == null) {
+        if (lv.cape() == null) {
             return;
         }
         if (this.hasCustomModelForLayer(arg3.equippedChestStack, EquipmentModel.LayerType.WINGS)) {
@@ -66,10 +65,7 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
         if (this.hasCustomModelForLayer(arg3.equippedChestStack, EquipmentModel.LayerType.HUMANOID)) {
             arg.translate(0.0f, -0.053125f, 0.06875f);
         }
-        VertexConsumer lv2 = arg2.getBuffer(RenderLayer.getEntitySolid(lv.capeTexture()));
-        ((PlayerEntityModel)this.getContextModel()).copyTransforms(this.model);
-        this.model.setAngles(arg3);
-        this.model.render(arg, lv2, i, OverlayTexture.DEFAULT_UV);
+        arg2.submitModel(this.model, arg3, arg, RenderLayer.getEntitySolid(lv.cape().texturePath()), i, OverlayTexture.DEFAULT_UV, arg3.outlineColor, null);
         arg.pop();
     }
 }

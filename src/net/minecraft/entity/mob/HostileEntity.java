@@ -24,6 +24,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.LightType;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -56,11 +57,6 @@ implements Monster {
         if (f > 0.5f) {
             this.despawnCounter += 2;
         }
-    }
-
-    @Override
-    protected boolean isDisallowedInPeaceful() {
-        return true;
     }
 
     @Override
@@ -124,8 +120,8 @@ implements Monster {
     }
 
     @Override
-    protected boolean shouldDropLoot() {
-        return true;
+    protected boolean shouldDropLoot(ServerWorld world) {
+        return world.getGameRules().getBoolean(GameRules.DO_MOB_LOOT);
     }
 
     public boolean isAngryAt(ServerWorld world, PlayerEntity player) {

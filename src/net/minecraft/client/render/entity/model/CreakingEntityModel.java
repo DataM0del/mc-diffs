@@ -7,7 +7,7 @@
  */
 package net.minecraft.client.render.entity.model;
 
-import java.util.List;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.ModelData;
@@ -25,9 +25,7 @@ import net.minecraft.client.render.entity.state.CreakingEntityRenderState;
 @Environment(value=EnvType.CLIENT)
 public class CreakingEntityModel
 extends EntityModel<CreakingEntityRenderState> {
-    public static final List<ModelPart> INACTIVE_EMISSIVE_PARTS = List.of();
     private final ModelPart head;
-    private final List<ModelPart> activeEmissiveParts;
     private final Animation walkingAnimation;
     private final Animation attackingAnimation;
     private final Animation invulnerableAnimation;
@@ -38,7 +36,6 @@ extends EntityModel<CreakingEntityRenderState> {
         ModelPart lv = arg.getChild(EntityModelPartNames.ROOT);
         ModelPart lv2 = lv.getChild(EntityModelPartNames.UPPER_BODY);
         this.head = lv2.getChild(EntityModelPartNames.HEAD);
-        this.activeEmissiveParts = List.of(this.head);
         this.walkingAnimation = CreakingAnimations.WALKING.createAnimation(lv);
         this.attackingAnimation = CreakingAnimations.ATTACKING.createAnimation(lv);
         this.invulnerableAnimation = CreakingAnimations.INVULNERABLE.createAnimation(lv);
@@ -64,6 +61,12 @@ extends EntityModel<CreakingEntityRenderState> {
         return TexturedModelData.of(lv, 64, 64);
     }
 
+    public static TexturedModelData getEyesTexturedModelData() {
+        ModelData lv = CreakingEntityModel.getModelData();
+        lv.getRoot().resetChildrenExceptExact(Set.of("head"));
+        return TexturedModelData.of(lv, 64, 64);
+    }
+
     @Override
     public void setAngles(CreakingEntityRenderState arg) {
         super.setAngles(arg);
@@ -75,13 +78,6 @@ extends EntityModel<CreakingEntityRenderState> {
         this.attackingAnimation.apply(arg.attackAnimationState, arg.age);
         this.invulnerableAnimation.apply(arg.invulnerableAnimationState, arg.age);
         this.crumblingAnimation.apply(arg.crumblingAnimationState, arg.age);
-    }
-
-    public List<ModelPart> getEmissiveParts(CreakingEntityRenderState state) {
-        if (!state.glowingEyes) {
-            return INACTIVE_EMISSIVE_PARTS;
-        }
-        return this.activeEmissiveParts;
     }
 }
 

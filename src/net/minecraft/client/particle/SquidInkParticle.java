@@ -14,10 +14,10 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ColorHelper;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class SquidInkParticle
@@ -27,9 +27,9 @@ extends AnimatedParticle {
         this.velocityMultiplier = 0.92f;
         this.scale = 0.5f;
         this.setAlpha(1.0f);
-        this.setColor(ColorHelper.getRed(color), ColorHelper.getGreen(color), ColorHelper.getBlue(color));
+        this.setColor(ColorHelper.getRedFloat(color), ColorHelper.getGreenFloat(color), ColorHelper.getBlueFloat(color));
         this.maxAge = (int)((double)(this.scale * 12.0f) / (Math.random() * (double)0.8f + (double)0.2f));
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
         this.collidesWithWorld = false;
         this.velocityX = velocityX;
         this.velocityY = velocityY;
@@ -40,7 +40,7 @@ extends AnimatedParticle {
     public void tick() {
         super.tick();
         if (!this.dead) {
-            this.setSpriteForAge(this.spriteProvider);
+            this.updateSprite(this.spriteProvider);
             if (this.age > this.maxAge / 2) {
                 this.setAlpha(1.0f - ((float)this.age - (float)(this.maxAge / 2)) / (float)this.maxAge);
             }
@@ -60,13 +60,8 @@ extends AnimatedParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new SquidInkParticle(arg2, d, e, f, g, h, i, ColorHelper.getArgb(255, 204, 31, 102), this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new SquidInkParticle(arg2, d, e, f, g, h, i, ColorHelper.fromFloats(1.0f, 0.2f, 0.8f, 0.6f), this.spriteProvider);
         }
     }
 
@@ -80,13 +75,8 @@ extends AnimatedParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new SquidInkParticle(arg2, d, e, f, g, h, i, ColorHelper.getArgb(255, 255, 255, 255), this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new SquidInkParticle(arg2, d, e, f, g, h, i, -16777216, this.spriteProvider);
         }
     }
 }

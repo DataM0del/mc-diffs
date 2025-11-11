@@ -29,7 +29,7 @@ extends FallibleItemDispenserBehavior {
         ServerWorld lv = pointer.world();
         if (!lv.isClient()) {
             BlockPos lv2 = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
-            this.setSuccess(ShearsDispenserBehavior.tryShearBlock(lv, lv2) || ShearsDispenserBehavior.tryShearEntity(lv, lv2, stack));
+            this.setSuccess(ShearsDispenserBehavior.tryShearBlock(lv, stack, lv2) || ShearsDispenserBehavior.tryShearEntity(lv, lv2, stack));
             if (this.isSuccess()) {
                 stack.damage(1, lv, null, item -> {});
             }
@@ -37,12 +37,12 @@ extends FallibleItemDispenserBehavior {
         return stack;
     }
 
-    private static boolean tryShearBlock(ServerWorld world, BlockPos pos) {
+    private static boolean tryShearBlock(ServerWorld world, ItemStack tool, BlockPos pos) {
         int i;
         BlockState lv = world.getBlockState(pos);
         if (lv.isIn(BlockTags.BEEHIVES, state -> state.contains(BeehiveBlock.HONEY_LEVEL) && state.getBlock() instanceof BeehiveBlock) && (i = lv.get(BeehiveBlock.HONEY_LEVEL).intValue()) >= 5) {
             world.playSound(null, pos, SoundEvents.BLOCK_BEEHIVE_SHEAR, SoundCategory.BLOCKS, 1.0f, 1.0f);
-            BeehiveBlock.dropHoneycomb(world, pos);
+            BeehiveBlock.dropHoneycomb(world, tool, lv, world.getBlockEntity(pos), null, pos);
             ((BeehiveBlock)lv.getBlock()).takeHoney(world, lv, pos, null, BeehiveBlockEntity.BeeState.BEE_RELEASED);
             world.emitGameEvent(null, GameEvent.SHEAR, pos);
             return true;

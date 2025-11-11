@@ -11,8 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.AbstractMinecartEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
@@ -25,15 +24,12 @@ import net.minecraft.util.math.MathHelper;
 @Environment(value=EnvType.CLIENT)
 public class TntMinecartEntityRenderer
 extends AbstractMinecartEntityRenderer<TntMinecartEntity, TntMinecartEntityRenderState> {
-    private final BlockRenderManager tntBlockRenderManager;
-
     public TntMinecartEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, EntityModelLayers.TNT_MINECART);
-        this.tntBlockRenderManager = arg.getBlockRenderManager();
     }
 
     @Override
-    protected void renderBlock(TntMinecartEntityRenderState arg, BlockState arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i) {
+    protected void renderBlock(TntMinecartEntityRenderState arg, BlockState arg2, MatrixStack arg3, OrderedRenderCommandQueue arg4, int i) {
         float f = arg.fuseTicks;
         if (f > -1.0f && f < 10.0f) {
             float g = 1.0f - f / 10.0f;
@@ -43,12 +39,12 @@ extends AbstractMinecartEntityRenderer<TntMinecartEntity, TntMinecartEntityRende
             float h = 1.0f + g * 0.3f;
             arg3.scale(h, h, h);
         }
-        TntMinecartEntityRenderer.renderFlashingBlock(this.tntBlockRenderManager, arg2, arg3, arg4, i, f > -1.0f && (int)f / 5 % 2 == 0);
+        TntMinecartEntityRenderer.renderFlashingBlock(arg2, arg3, arg4, i, f > -1.0f && (int)f / 5 % 2 == 0, arg.outlineColor);
     }
 
-    public static void renderFlashingBlock(BlockRenderManager blockRenderManager, BlockState state, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, boolean drawFlash) {
-        int j = drawFlash ? OverlayTexture.packUv(OverlayTexture.getU(1.0f), 10) : OverlayTexture.DEFAULT_UV;
-        blockRenderManager.renderBlockAsEntity(state, matrices, vertexConsumers, light, j);
+    public static void renderFlashingBlock(BlockState state, MatrixStack matrices, OrderedRenderCommandQueue arg3, int i, boolean bl, int j) {
+        int k = bl ? OverlayTexture.packUv(OverlayTexture.getU(1.0f), 10) : OverlayTexture.DEFAULT_UV;
+        arg3.submitBlock(matrices, state, i, k, j);
     }
 
     @Override

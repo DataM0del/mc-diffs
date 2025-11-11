@@ -56,7 +56,7 @@ public interface CatVariants {
     }
 
     private static void register(Registerable<CatVariant> registry, RegistryKey<CatVariant> key, String assetId, SpawnConditionSelectors spawnConditions) {
-        registry.register(key, new CatVariant(new AssetInfo(Identifier.ofVanilla(assetId)), spawnConditions));
+        registry.register(key, new CatVariant(new AssetInfo.TextureAssetInfo(Identifier.ofVanilla(assetId)), spawnConditions));
     }
 }
 

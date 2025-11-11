@@ -357,7 +357,7 @@ public class Box {
         Vec3d lv = this.getCenter();
         Vec3d lv2 = lv.add(pos);
         for (Box lv3 : boundingBoxes) {
-            Box lv4 = lv3.expand(this.getLengthX() * 0.5, this.getLengthY() * 0.5, this.getLengthZ() * 0.5);
+            Box lv4 = lv3.expand(this.getLengthX() * 0.5 - 1.0E-7, this.getLengthY() * 0.5 - 1.0E-7, this.getLengthZ() * 0.5 - 1.0E-7);
             if (lv4.contains(lv2) || lv4.contains(lv)) {
                 return true;
             }

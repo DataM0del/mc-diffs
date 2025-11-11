@@ -34,10 +34,12 @@ public class RenderLayers {
         BlockRenderLayer lv2 = BlockRenderLayer.CUTOUT_MIPPED;
         map.put(Blocks.GRASS_BLOCK, lv2);
         map.put(Blocks.IRON_BARS, lv2);
+        Blocks.COPPER_BARS.forEach(arg2 -> map.put(arg2, lv2));
         map.put(Blocks.GLASS_PANE, lv2);
         map.put(Blocks.TRIPWIRE_HOOK, lv2);
         map.put(Blocks.HOPPER, lv2);
-        map.put(Blocks.CHAIN, lv2);
+        map.put(Blocks.IRON_CHAIN, lv2);
+        Blocks.COPPER_CHAINS.forEach(arg2 -> map.put(arg2, lv2));
         map.put(Blocks.JUNGLE_LEAVES, lv2);
         map.put(Blocks.OAK_LEAVES, lv2);
         map.put(Blocks.SPRUCE_LEAVES, lv2);
@@ -108,6 +110,8 @@ public class RenderLayers {
         map.put(Blocks.WALL_TORCH, lv3);
         map.put(Blocks.SOUL_TORCH, lv3);
         map.put(Blocks.SOUL_WALL_TORCH, lv3);
+        map.put(Blocks.COPPER_TORCH, lv3);
+        map.put(Blocks.COPPER_WALL_TORCH, lv3);
         map.put(Blocks.FIRE, lv3);
         map.put(Blocks.SOUL_FIRE, lv3);
         map.put(Blocks.SPAWNER, lv3);
@@ -269,6 +273,7 @@ public class RenderLayers {
         map.put(Blocks.STONECUTTER, lv3);
         map.put(Blocks.LANTERN, lv3);
         map.put(Blocks.SOUL_LANTERN, lv3);
+        Blocks.COPPER_LANTERNS.forEach(arg2 -> map.put(arg2, lv3));
         map.put(Blocks.CAMPFIRE, lv3);
         map.put(Blocks.SOUL_CAMPFIRE, lv3);
         map.put(Blocks.SWEET_BERRY_BUSH, lv3);
@@ -292,7 +297,6 @@ public class RenderLayers {
         map.put(Blocks.MEDIUM_AMETHYST_BUD, lv3);
         map.put(Blocks.LARGE_AMETHYST_BUD, lv3);
         map.put(Blocks.AMETHYST_CLUSTER, lv3);
-        map.put(Blocks.LIGHTNING_ROD, lv3);
         map.put(Blocks.CAVE_VINES, lv3);
         map.put(Blocks.CAVE_VINES_PLANT, lv3);
         map.put(Blocks.SPORE_BLOSSOM, lv3);

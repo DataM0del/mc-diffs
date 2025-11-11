@@ -48,6 +48,7 @@ implements Ownable {
     @Nullable
     protected LazyEntityReference<Entity> owner;
     private boolean leftOwner = false;
+    private boolean checkedForLeftOwner;
     private boolean shot = false;
     @Nullable
     private Entity lastDeflectedEntity;
@@ -61,13 +62,13 @@ implements Ownable {
     }
 
     public void setOwner(@Nullable Entity owner) {
-        this.setOwner(owner != null ? new LazyEntityReference<Entity>(owner) : null);
+        this.setOwner(LazyEntityReference.of(owner));
     }
 
     @Override
     @Nullable
     public Entity getOwner() {
-        return LazyEntityReference.resolve(this.owner, this.getWorld(), Entity.class);
+        return LazyEntityReference.getEntity(this.owner, this.getEntityWorld());
     }
 
     public Entity getEffectCause() {
@@ -109,13 +110,19 @@ implements Ownable {
             this.emitGameEvent(GameEvent.PROJECTILE_SHOOT, this.getOwner());
             this.shot = true;
         }
-        if (!this.leftOwner) {
-            this.leftOwner = this.shouldLeaveOwner();
-        }
+        this.tickLeftOwner();
         super.tick();
+        this.checkedForLeftOwner = false;
     }
 
-    private boolean shouldLeaveOwner() {
+    protected void tickLeftOwner() {
+        if (!this.leftOwner && !this.checkedForLeftOwner) {
+            this.leftOwner = this.hasLeftOwner();
+            this.checkedForLeftOwner = true;
+        }
+    }
+
+    private boolean hasLeftOwner() {
         Entity lv = this.getOwner();
         if (lv != null) {
             Box lv2 = this.getBoundingBox().stretch(this.getVelocity()).expand(1.0);
@@ -152,7 +159,7 @@ implements Ownable {
     public void onBubbleColumnSurfaceCollision(boolean drag, BlockPos pos) {
         double d = drag ? -0.03 : 0.1;
         this.setVelocity(this.getVelocity().add(0.0, d, 0.0));
-        ProjectileEntity.spawnBubbleColumnParticles(this.getWorld(), pos);
+        ProjectileEntity.spawnBubbleColumnParticles(this.getEntityWorld(), pos);
     }
 
     @Override
@@ -203,12 +210,12 @@ implements Ownable {
             Entity lv2 = lv.getEntity();
             ProjectileDeflection lv3 = lv2.getProjectileDeflection(this);
             if (lv3 != ProjectileDeflection.NONE) {
-                if (lv2 != this.lastDeflectedEntity && this.deflect(lv3, lv2, this.getOwner(), false)) {
+                if (lv2 != this.lastDeflectedEntity && this.deflect(lv3, lv2, this.owner, false)) {
                     this.lastDeflectedEntity = lv2;
                 }
                 return lv3;
             }
-        } else if (this.deflectsAgainstWorldBorder() && hitResult instanceof BlockHitResult && (lv4 = (BlockHitResult)hitResult).isAgainstWorldBorder() && this.deflect(lv5 = ProjectileDeflection.SIMPLE, null, this.getOwner(), false)) {
+        } else if (this.deflectsAgainstWorldBorder() && hitResult instanceof BlockHitResult && (lv4 = (BlockHitResult)hitResult).isAgainstWorldBorder() && this.deflect(lv5 = ProjectileDeflection.SIMPLE, null, this.owner, false)) {
             this.setVelocity(this.getVelocity().multiply(0.2));
             return lv5;
         }
@@ -220,16 +227,16 @@ implements Ownable {
         return false;
     }
 
-    public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable Entity owner, boolean fromAttack) {
+    public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable LazyEntityReference<Entity> arg3, boolean fromAttack) {
         deflection.deflect(this, deflector, this.random);
-        if (!this.getWorld().isClient) {
-            this.setOwner(owner);
-            this.onDeflected(deflector, fromAttack);
+        if (!this.getEntityWorld().isClient()) {
+            this.setOwner(arg3);
+            this.onDeflected(fromAttack);
         }
         return true;
     }
 
-    protected void onDeflected(@Nullable Entity deflector, boolean fromAttack) {
+    protected void onDeflected(boolean bl) {
     }
 
     protected void onBroken(Item item) {
@@ -242,15 +249,15 @@ implements Ownable {
             Entity lv3 = lv2.getEntity();
             if (lv3.getType().isIn(EntityTypeTags.REDIRECTABLE_PROJECTILE) && lv3 instanceof ProjectileEntity) {
                 ProjectileEntity lv4 = (ProjectileEntity)lv3;
-                lv4.deflect(ProjectileDeflection.REDIRECTED, this.getOwner(), this.getOwner(), true);
+                lv4.deflect(ProjectileDeflection.REDIRECTED, this.getOwner(), this.owner, true);
             }
             this.onEntityHit(lv2);
-            this.getWorld().emitGameEvent(GameEvent.PROJECTILE_LAND, hitResult.getPos(), GameEvent.Emitter.of(this, null));
+            this.getEntityWorld().emitGameEvent(GameEvent.PROJECTILE_LAND, hitResult.getPos(), GameEvent.Emitter.of(this, null));
         } else if (lv == HitResult.Type.BLOCK) {
             BlockHitResult lv5 = (BlockHitResult)hitResult;
             this.onBlockHit(lv5);
             BlockPos lv6 = lv5.getBlockPos();
-            this.getWorld().emitGameEvent(GameEvent.PROJECTILE_LAND, lv6, GameEvent.Emitter.of(this, this.getWorld().getBlockState(lv6)));
+            this.getEntityWorld().emitGameEvent(GameEvent.PROJECTILE_LAND, lv6, GameEvent.Emitter.of(this, this.getEntityWorld().getBlockState(lv6)));
         }
     }
 
@@ -258,8 +265,8 @@ implements Ownable {
     }
 
     protected void onBlockHit(BlockHitResult blockHitResult) {
-        BlockState lv = this.getWorld().getBlockState(blockHitResult.getBlockPos());
-        lv.onProjectileHit(this.getWorld(), lv, blockHitResult, this);
+        BlockState lv = this.getEntityWorld().getBlockState(blockHitResult.getBlockPos());
+        lv.onProjectileHit(this.getEntityWorld(), lv, blockHitResult, this);
     }
 
     protected boolean canHit(Entity entity) {
@@ -296,7 +303,7 @@ implements Ownable {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        Entity lv = this.getWorld().getEntityById(packet.getEntityData());
+        Entity lv = this.getEntityWorld().getEntityById(packet.getEntityData());
         if (lv != null) {
             this.setOwner(lv);
         }

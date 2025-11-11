@@ -10,14 +10,14 @@ package net.minecraft.client.render.entity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.EvokerFangsEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.EvokerFangsEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.mob.EvokerFangsEntity;
 import net.minecraft.util.Identifier;
@@ -35,7 +35,7 @@ extends EntityRenderer<EvokerFangsEntity, EvokerFangsEntityRenderState> {
     }
 
     @Override
-    public void render(EvokerFangsEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(EvokerFangsEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         float f = arg.animationProgress;
         if (f == 0.0f) {
             return;
@@ -44,11 +44,9 @@ extends EntityRenderer<EvokerFangsEntity, EvokerFangsEntityRenderState> {
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f - arg.yaw));
         arg2.scale(-1.0f, -1.0f, 1.0f);
         arg2.translate(0.0f, -1.501f, 0.0f);
-        this.model.setAngles(arg);
-        VertexConsumer lv = arg3.getBuffer(this.model.getLayer(TEXTURE));
-        this.model.render(arg2, lv, i, OverlayTexture.DEFAULT_UV);
+        arg3.submitModel(this.model, arg, arg2, this.model.getLayer(TEXTURE), arg.light, OverlayTexture.DEFAULT_UV, arg.outlineColor, null);
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

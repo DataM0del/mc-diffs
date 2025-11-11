@@ -36,8 +36,8 @@ public record WolfVariant(WolfAssetInfo assetInfo, SpawnConditionSelectors spawn
         return this.spawnConditions.selectors();
     }
 
-    public record WolfAssetInfo(AssetInfo wild, AssetInfo tame, AssetInfo angry) {
-        public static final Codec<WolfAssetInfo> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)AssetInfo.CODEC.fieldOf("wild")).forGetter(WolfAssetInfo::wild), ((MapCodec)AssetInfo.CODEC.fieldOf("tame")).forGetter(WolfAssetInfo::tame), ((MapCodec)AssetInfo.CODEC.fieldOf("angry")).forGetter(WolfAssetInfo::angry)).apply((Applicative<WolfAssetInfo, ?>)instance, WolfAssetInfo::new));
+    public record WolfAssetInfo(AssetInfo.TextureAssetInfo wild, AssetInfo.TextureAssetInfo tame, AssetInfo.TextureAssetInfo angry) {
+        public static final Codec<WolfAssetInfo> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)AssetInfo.TextureAssetInfo.CODEC.fieldOf("wild")).forGetter(WolfAssetInfo::wild), ((MapCodec)AssetInfo.TextureAssetInfo.CODEC.fieldOf("tame")).forGetter(WolfAssetInfo::tame), ((MapCodec)AssetInfo.TextureAssetInfo.CODEC.fieldOf("angry")).forGetter(WolfAssetInfo::angry)).apply((Applicative<WolfAssetInfo, ?>)instance, WolfAssetInfo::new));
     }
 }
 

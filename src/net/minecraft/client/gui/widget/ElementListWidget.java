@@ -11,6 +11,7 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ParentElement;
 import net.minecraft.client.gui.Selectable;
@@ -31,10 +32,6 @@ public abstract class ElementListWidget<E extends Entry<E>>
 extends EntryListWidget<E> {
     public ElementListWidget(MinecraftClient arg, int i, int j, int k, int l) {
         super(arg, i, j, k, l);
-    }
-
-    public ElementListWidget(MinecraftClient arg, int i, int j, int k, int l, int m) {
-        super(arg, i, j, k, l, m);
     }
 
     @Override
@@ -102,24 +99,25 @@ extends EntryListWidget<E> {
     }
 
     @Override
-    protected boolean isSelectedEntry(int index) {
+    protected boolean isEntrySelectionAllowed() {
         return false;
     }
 
     @Override
     public void appendClickableNarrations(NarrationMessageBuilder builder) {
-        Entry lv = (Entry)this.getHoveredEntry();
-        if (lv != null) {
+        Object object = this.getHoveredEntry();
+        if (object instanceof Entry) {
+            Entry lv = (Entry)object;
             lv.appendNarrations(builder.nextMessage());
             this.appendNarrations(builder, lv);
         } else {
-            Entry lv2 = (Entry)this.getFocused();
-            if (lv2 != null) {
+            object = this.getFocused();
+            if (object instanceof Entry) {
+                Entry lv2 = (Entry)object;
                 lv2.appendNarrations(builder.nextMessage());
                 this.appendNarrations(builder, lv2);
             }
         }
-        builder.put(NarrationPart.USAGE, (Text)Text.translatable("narration.component_list.usage"));
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -143,8 +141,8 @@ extends EntryListWidget<E> {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            return ParentElement.super.mouseClicked(mouseX, mouseY, button);
+        public boolean mouseClicked(Click click, boolean doubled) {
+            return ParentElement.super.mouseClicked(click, doubled);
         }
 
         @Override
@@ -216,16 +214,13 @@ extends EntryListWidget<E> {
             List<Selectable> list = this.selectableChildren();
             Screen.SelectedElementNarrationData lv = Screen.findSelectedElementData(list, this.focusedSelectable);
             if (lv != null) {
-                if (lv.selectType.isFocused()) {
-                    this.focusedSelectable = lv.selectable;
+                if (lv.selectType().isFocused()) {
+                    this.focusedSelectable = lv.selectable();
                 }
                 if (list.size() > 1) {
-                    builder.put(NarrationPart.POSITION, (Text)Text.translatable("narrator.position.object_list", lv.index + 1, list.size()));
-                    if (lv.selectType == Selectable.SelectionType.FOCUSED) {
-                        builder.put(NarrationPart.USAGE, (Text)Text.translatable("narration.component_list.usage"));
-                    }
+                    builder.put(NarrationPart.POSITION, (Text)Text.translatable("narrator.position.object_list", lv.index() + 1, list.size()));
                 }
-                lv.selectable.appendNarrations(builder.nextMessage());
+                lv.selectable().appendNarrations(builder.nextMessage());
             }
         }
     }

@@ -14,7 +14,6 @@ import com.mojang.authlib.exceptions.ForcedUsernameChangeException;
 import com.mojang.authlib.exceptions.InsufficientPrivilegesException;
 import com.mojang.authlib.exceptions.InvalidCredentialsException;
 import com.mojang.authlib.exceptions.UserBannedException;
-import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.logging.LogUtils;
 import java.math.BigInteger;
 import java.security.PublicKey;
@@ -22,6 +21,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import javax.crypto.Cipher;
@@ -36,7 +36,9 @@ import net.minecraft.client.network.ClientConfigurationNetworkHandler;
 import net.minecraft.client.network.ClientConnectionState;
 import net.minecraft.client.network.ClientDynamicRegistryType;
 import net.minecraft.client.network.CookieStorage;
+import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.network.ServerInfo;
+import net.minecraft.client.world.ClientChunkLoadProgress;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.PacketCallbacks;
@@ -83,11 +85,14 @@ implements ClientLoginPacketListener {
     private final Duration worldLoadTime;
     @Nullable
     private String minigameName;
+    private final ClientChunkLoadProgress field_61722;
     private final Map<Identifier, byte[]> serverCookies;
     private final boolean hasCookies;
+    private final Map<UUID, PlayerListEntry> field_62024;
+    private final boolean field_62025;
     private final AtomicReference<State> state = new AtomicReference<State>(State.CONNECTING);
 
-    public ClientLoginNetworkHandler(ClientConnection connection, MinecraftClient client, @Nullable ServerInfo serverInfo, @Nullable Screen parentScreen, boolean newWorld, @Nullable Duration worldLoadTime, Consumer<Text> statusConsumer, @Nullable CookieStorage cookieStorage) {
+    public ClientLoginNetworkHandler(ClientConnection connection, MinecraftClient client, @Nullable ServerInfo serverInfo, @Nullable Screen parentScreen, boolean newWorld, @Nullable Duration worldLoadTime, Consumer<Text> statusConsumer, ClientChunkLoadProgress arg5, @Nullable CookieStorage arg6) {
         this.connection = connection;
         this.client = client;
         this.serverInfo = serverInfo;
@@ -95,8 +100,11 @@ implements ClientLoginPacketListener {
         this.statusConsumer = statusConsumer;
         this.newWorld = newWorld;
         this.worldLoadTime = worldLoadTime;
-        this.serverCookies = cookieStorage != null ? new HashMap<Identifier, byte[]>(cookieStorage.cookies()) : new HashMap();
-        this.hasCookies = cookieStorage != null;
+        this.field_61722 = arg5;
+        this.serverCookies = arg6 != null ? new HashMap<Identifier, byte[]>(arg6.cookies()) : new HashMap();
+        this.field_62024 = arg6 != null ? arg6.seenPlayers() : Map.of();
+        this.field_62025 = arg6 != null ? arg6.seenInsecureChatWarning() : false;
+        this.hasCookies = arg6 != null;
     }
 
     private void switchTo(State state) {
@@ -153,7 +161,7 @@ implements ClientLoginPacketListener {
     @Nullable
     private Text joinServerSession(String serverId) {
         try {
-            this.getSessionService().joinServer(this.client.getSession().getUuidOrNull(), this.client.getSession().getAccessToken(), serverId);
+            this.client.getApiServices().sessionService().joinServer(this.client.getSession().getUuidOrNull(), this.client.getSession().getAccessToken(), serverId);
         } catch (AuthenticationUnavailableException authenticationUnavailableException) {
             return Text.translatable("disconnect.loginFailedInfo", Text.translatable("disconnect.loginFailedInfo.serversUnavailable"));
         } catch (InvalidCredentialsException invalidCredentialsException) {
@@ -168,15 +176,11 @@ implements ClientLoginPacketListener {
         return null;
     }
 
-    private MinecraftSessionService getSessionService() {
-        return this.client.getSessionService();
-    }
-
     @Override
     public void onSuccess(LoginSuccessS2CPacket packet) {
         this.switchTo(State.JOINING);
         GameProfile gameProfile = packet.profile();
-        this.connection.transitionInbound(ConfigurationStates.S2C, new ClientConfigurationNetworkHandler(this.client, this.connection, new ClientConnectionState(gameProfile, this.client.getTelemetryManager().createWorldSession(this.newWorld, this.worldLoadTime, this.minigameName), ClientDynamicRegistryType.createCombinedDynamicRegistries().getCombinedRegistryManager(), FeatureFlags.DEFAULT_ENABLED_FEATURES, null, this.serverInfo, this.parentScreen, this.serverCookies, null, Map.of(), ServerLinks.EMPTY)));
+        this.connection.transitionInbound(ConfigurationStates.S2C, new ClientConfigurationNetworkHandler(this.client, this.connection, new ClientConnectionState(this.field_61722, gameProfile, this.client.getTelemetryManager().createWorldSession(this.newWorld, this.worldLoadTime, this.minigameName), ClientDynamicRegistryType.createCombinedDynamicRegistries().getCombinedRegistryManager(), FeatureFlags.DEFAULT_ENABLED_FEATURES, null, this.serverInfo, this.parentScreen, this.serverCookies, null, Map.of(), ServerLinks.EMPTY, this.field_62024, false)));
         this.connection.send(EnterConfigurationC2SPacket.INSTANCE);
         this.connection.transitionOutbound(ConfigurationStates.C2S);
         this.connection.send(new CustomPayloadC2SPacket(new BrandCustomPayload(ClientBrandRetriever.getClientModName())));

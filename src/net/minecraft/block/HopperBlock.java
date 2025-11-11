@@ -95,7 +95,7 @@ extends BlockWithEntity {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return world.isClient ? null : HopperBlock.validateTicker(type, BlockEntityType.HOPPER, HopperBlockEntity::serverTick);
+        return world.isClient() ? null : HopperBlock.validateTicker(type, BlockEntityType.HOPPER, HopperBlockEntity::serverTick);
     }
 
     @Override
@@ -109,7 +109,7 @@ extends BlockWithEntity {
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         BlockEntity blockEntity;
-        if (!world.isClient && (blockEntity = world.getBlockEntity(pos)) instanceof HopperBlockEntity) {
+        if (!world.isClient() && (blockEntity = world.getBlockEntity(pos)) instanceof HopperBlockEntity) {
             HopperBlockEntity lv = (HopperBlockEntity)blockEntity;
             player.openHandledScreen(lv);
             player.incrementStat(Stats.INSPECT_HOPPER);
@@ -141,7 +141,7 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 

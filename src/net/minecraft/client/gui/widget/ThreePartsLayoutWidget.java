@@ -48,7 +48,7 @@ implements LayoutWidget {
     }
 
     @Override
-    public void setX(int x) {
+    public void setX(int i) {
     }
 
     @Override

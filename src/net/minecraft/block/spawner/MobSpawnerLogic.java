@@ -87,7 +87,7 @@ public abstract class MobSpawnerLogic {
     }
 
     public void serverTick(ServerWorld world, BlockPos pos) {
-        if (!this.isPlayerInRange(world, pos)) {
+        if (!this.isPlayerInRange(world, pos) || !world.getServer().areSpawnerBlocksEnabled()) {
             return;
         }
         if (this.spawnDelay == -1) {
@@ -206,7 +206,7 @@ public abstract class MobSpawnerLogic {
 
     public boolean handleStatus(World world, int status) {
         if (status == 1) {
-            if (world.isClient) {
+            if (world.isClient()) {
                 this.spawnDelay = this.minSpawnDelay;
             }
             return true;

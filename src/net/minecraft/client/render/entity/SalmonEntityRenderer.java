@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
@@ -17,6 +17,7 @@ import net.minecraft.client.render.entity.model.SalmonEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.SalmonEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.passive.SalmonEntity;
 import net.minecraft.util.Identifier;
@@ -72,9 +73,14 @@ extends MobEntityRenderer<SalmonEntity, SalmonEntityRenderState, SalmonEntityMod
     }
 
     @Override
-    public void render(SalmonEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
-        this.model = arg.variant == SalmonEntity.Variant.SMALL ? this.smallModel : (arg.variant == SalmonEntity.Variant.LARGE ? this.largeModel : this.mediumModel);
-        super.render(arg, arg2, arg3, i);
+    public void render(SalmonEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
+        this.model = switch (arg.variant) {
+            default -> throw new MatchException(null, null);
+            case SalmonEntity.Variant.SMALL -> this.smallModel;
+            case SalmonEntity.Variant.MEDIUM -> this.mediumModel;
+            case SalmonEntity.Variant.LARGE -> this.largeModel;
+        };
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

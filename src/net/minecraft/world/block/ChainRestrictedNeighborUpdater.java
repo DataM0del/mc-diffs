@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
@@ -27,10 +28,16 @@ implements NeighborUpdater {
     private final ArrayDeque<Entry> queue = new ArrayDeque();
     private final List<Entry> pending = new ArrayList<Entry>();
     private int depth = 0;
+    @Nullable
+    private Consumer<BlockPos> neighborUpdateCallback;
 
     public ChainRestrictedNeighborUpdater(World world, int maxChainDepth) {
         this.world = world;
         this.maxChainDepth = maxChainDepth;
+    }
+
+    public void setNeighborUpdateCallback(@Nullable Consumer<BlockPos> neighborUpdateCallback) {
+        this.neighborUpdateCallback = neighborUpdateCallback;
     }
 
     @Override
@@ -64,7 +71,7 @@ implements NeighborUpdater {
                 this.queue.push(entry);
             }
         } else if (this.depth - 1 == this.maxChainDepth) {
-            LOGGER.error("Too many chained neighbor updates. Skipping the rest. First skipped position: " + pos.toShortString());
+            LOGGER.error("Too many chained neighbor updates. Skipping the rest. First skipped position: {}", (Object)pos.toShortString());
         }
         if (!bl) {
             this.runQueuedUpdates();
@@ -79,6 +86,9 @@ implements NeighborUpdater {
                 }
                 this.pending.clear();
                 Entry lv = this.queue.peek();
+                if (this.neighborUpdateCallback != null) {
+                    lv.runCallback(this.neighborUpdateCallback);
+                }
                 while (this.pending.isEmpty()) {
                     if (lv.update(this.world)) continue;
                     this.queue.pop();
@@ -99,10 +109,17 @@ implements NeighborUpdater {
             NeighborUpdater.replaceWithStateForNeighborUpdate(world, this.direction, this.pos, this.neighborPos, this.neighborState, this.updateFlags, this.updateLimit);
             return false;
         }
+
+        @Override
+        public void runCallback(Consumer<BlockPos> callback) {
+            callback.accept(this.pos);
+        }
     }
 
     static interface Entry {
         public boolean update(World var1);
+
+        public void runCallback(Consumer<BlockPos> var1);
     }
 
     record SimpleEntry(BlockPos pos, Block sourceBlock, @Nullable WireOrientation orientation) implements Entry
@@ -112,6 +129,11 @@ implements NeighborUpdater {
             BlockState lv = world.getBlockState(this.pos);
             NeighborUpdater.tryNeighborUpdate(world, lv, this.pos, this.sourceBlock, this.orientation, false);
             return false;
+        }
+
+        @Override
+        public void runCallback(Consumer<BlockPos> callback) {
+            callback.accept(this.pos);
         }
 
         @Nullable
@@ -126,6 +148,11 @@ implements NeighborUpdater {
         public boolean update(World world) {
             NeighborUpdater.tryNeighborUpdate(world, this.state, this.pos, this.sourceBlock, this.orientation, this.movedByPiston);
             return false;
+        }
+
+        @Override
+        public void runCallback(Consumer<BlockPos> callback) {
+            callback.accept(this.pos);
         }
 
         @Nullable
@@ -171,6 +198,15 @@ implements NeighborUpdater {
                 ++this.currentDirectionIndex;
             }
             return this.currentDirectionIndex < NeighborUpdater.UPDATE_ORDER.length;
+        }
+
+        @Override
+        public void runCallback(Consumer<BlockPos> callback) {
+            for (Direction lv : NeighborUpdater.UPDATE_ORDER) {
+                if (lv == this.except) continue;
+                BlockPos lv2 = this.pos.offset(lv);
+                callback.accept(lv2);
+            }
         }
     }
 }

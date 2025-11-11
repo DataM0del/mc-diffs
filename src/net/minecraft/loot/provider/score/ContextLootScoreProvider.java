@@ -16,12 +16,12 @@ import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.util.context.ContextParameter;
 import org.jetbrains.annotations.Nullable;
 
-public record ContextLootScoreProvider(LootContext.EntityTarget target) implements LootScoreProvider
+public record ContextLootScoreProvider(LootContext.EntityReference target) implements LootScoreProvider
 {
-    public static final MapCodec<ContextLootScoreProvider> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)LootContext.EntityTarget.CODEC.fieldOf("target")).forGetter(ContextLootScoreProvider::target)).apply((Applicative<ContextLootScoreProvider, ?>)instance, ContextLootScoreProvider::new));
-    public static final Codec<ContextLootScoreProvider> INLINE_CODEC = LootContext.EntityTarget.CODEC.xmap(ContextLootScoreProvider::new, ContextLootScoreProvider::target);
+    public static final MapCodec<ContextLootScoreProvider> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)LootContext.EntityReference.CODEC.fieldOf("target")).forGetter(ContextLootScoreProvider::target)).apply((Applicative<ContextLootScoreProvider, ?>)instance, ContextLootScoreProvider::new));
+    public static final Codec<ContextLootScoreProvider> INLINE_CODEC = LootContext.EntityReference.CODEC.xmap(ContextLootScoreProvider::new, ContextLootScoreProvider::target);
 
-    public static LootScoreProvider create(LootContext.EntityTarget target) {
+    public static LootScoreProvider create(LootContext.EntityReference target) {
         return new ContextLootScoreProvider(target);
     }
 

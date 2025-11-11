@@ -99,7 +99,7 @@ extends BlockView {
     }
 
     default public Iterable<VoxelShape> getBlockOrFluidCollisions(@Nullable Entity entity, Box box) {
-        return this.getBlockOrFluidCollisions(entity == null ? ShapeContext.absent() : ShapeContext.of(entity, true), box);
+        return this.getBlockOrFluidCollisions(entity == null ? ShapeContext.absentTreatingFluidAsCube() : ShapeContext.of(entity, true), box);
     }
 
     private Iterable<VoxelShape> getBlockOrFluidCollisions(ShapeContext shapeContext, Box box) {
@@ -139,7 +139,7 @@ extends BlockView {
         BlockCollisionSpliterator<BlockPos> lv2 = new BlockCollisionSpliterator<BlockPos>(this, entity, box, false, (pos, voxelShape) -> pos);
         while (lv2.hasNext()) {
             BlockPos lv3 = (BlockPos)lv2.next();
-            double e = lv3.getSquaredDistance(entity.getPos());
+            double e = lv3.getSquaredDistance(entity.getEntityPos());
             if (!(e < d) && (e != d || lv != null && lv.compareTo(lv3) >= 0)) continue;
             lv = lv3.toImmutable();
             d = e;

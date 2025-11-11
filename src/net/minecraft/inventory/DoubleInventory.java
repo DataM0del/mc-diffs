@@ -3,6 +3,7 @@
  */
 package net.minecraft.inventory;
 
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
@@ -81,15 +82,15 @@ implements Inventory {
     }
 
     @Override
-    public void onOpen(PlayerEntity player) {
-        this.first.onOpen(player);
-        this.second.onOpen(player);
+    public void onOpen(ContainerUser user) {
+        this.first.onOpen(user);
+        this.second.onOpen(user);
     }
 
     @Override
-    public void onClose(PlayerEntity player) {
-        this.first.onClose(player);
-        this.second.onClose(player);
+    public void onClose(ContainerUser user) {
+        this.first.onClose(user);
+        this.second.onClose(user);
     }
 
     @Override

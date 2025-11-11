@@ -88,7 +88,7 @@ extends Slot {
         CraftingRecipeInput lv2 = lv.input();
         int i = lv.left();
         int j = lv.top();
-        DefaultedList<ItemStack> lv3 = this.getRecipeRemainders(lv2, player.getWorld());
+        DefaultedList<ItemStack> lv3 = this.getRecipeRemainders(lv2, player.getEntityWorld());
         for (int k = 0; k < lv2.getHeight(); ++k) {
             for (int l = 0; l < lv2.getWidth(); ++l) {
                 int m = l + i + (k + j) * this.input.getWidth();

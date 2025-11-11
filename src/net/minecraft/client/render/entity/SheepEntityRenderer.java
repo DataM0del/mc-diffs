@@ -49,7 +49,7 @@ extends AgeableMobEntityRenderer<SheepEntity, SheepEntityRenderState, SheepEntit
         arg2.neckAngle = arg.getNeckAngle(f);
         arg2.sheared = arg.isSheared();
         arg2.color = arg.getColor();
-        arg2.id = arg.getId();
+        arg2.rainbow = SheepEntityRenderer.nameEquals(arg, "jeb_");
     }
 
     @Override

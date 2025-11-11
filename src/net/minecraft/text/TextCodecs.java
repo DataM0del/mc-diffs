@@ -18,6 +18,7 @@ import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -29,6 +30,7 @@ import net.minecraft.registry.RegistryOps;
 import net.minecraft.text.KeybindTextContent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.NbtTextContent;
+import net.minecraft.text.ObjectTextContent;
 import net.minecraft.text.PlainTextContent;
 import net.minecraft.text.ScoreTextContent;
 import net.minecraft.text.SelectorTextContent;
@@ -37,7 +39,6 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TextContent;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.JsonHelper;
-import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.dynamic.Codecs;
 
 public class TextCodecs {
@@ -94,17 +95,17 @@ public class TextCodecs {
         return lv;
     }
 
-    public static <T extends StringIdentifiable, E> MapCodec<E> dispatchingCodec(T[] types, Function<T, MapCodec<? extends E>> typeToCodec, Function<E, T> valueToType, String dispatchingKey) {
-        FuzzyCodec<Object> mapCodec = new FuzzyCodec<Object>(Stream.of(types).map(typeToCodec).toList(), object -> (MapEncoder)typeToCodec.apply((StringIdentifiable)valueToType.apply(object)));
-        Codec codec = StringIdentifiable.createBasicCodec(() -> types);
-        MapCodec<? extends E> mapCodec2 = codec.dispatchMap(dispatchingKey, valueToType, typeToCodec);
-        DispatchingCodec<Object> mapCodec3 = new DispatchingCodec<Object>(dispatchingKey, mapCodec2, mapCodec);
+    public static <T> MapCodec<T> dispatchingCodec(Codecs.IdMapper<String, MapCodec<? extends T>> idMapper, Function<T, MapCodec<? extends T>> typeToCodec, String typeKey) {
+        FuzzyCodec<? extends T> mapCodec = new FuzzyCodec<T>(idMapper.values(), typeToCodec);
+        MapCodec<T> mapCodec2 = idMapper.getCodec(Codec.STRING).dispatchMap(typeKey, typeToCodec, codec -> codec);
+        DispatchingCodec<? extends T> mapCodec3 = new DispatchingCodec<T>(typeKey, mapCodec2, mapCodec);
         return Codecs.orCompressed(mapCodec3, mapCodec2);
     }
 
     private static Codec<Text> createCodec(Codec<Text> selfCodec) {
-        StringIdentifiable[] lvs = new TextContent.Type[]{PlainTextContent.TYPE, TranslatableTextContent.TYPE, KeybindTextContent.TYPE, ScoreTextContent.TYPE, SelectorTextContent.TYPE, NbtTextContent.TYPE};
-        MapCodec mapCodec = TextCodecs.dispatchingCodec((StringIdentifiable[])lvs, TextContent.Type::codec, TextContent::getType, (String)"type");
+        Codecs.IdMapper lv = new Codecs.IdMapper();
+        TextCodecs.registerTypes(lv);
+        MapCodec<TextContent> mapCodec = TextCodecs.dispatchingCodec(lv, TextContent::getCodec, "type");
         Codec codec2 = RecordCodecBuilder.create(instance -> instance.group(mapCodec.forGetter(Text::getContent), Codecs.nonEmptyList(selfCodec.listOf()).optionalFieldOf("extra", List.of()).forGetter(Text::getSiblings), Style.Codecs.MAP_CODEC.forGetter(Text::getStyle)).apply((Applicative<Text, ?>)instance, MutableText::new));
         return Codec.either(Codec.either(Codec.STRING, Codecs.nonEmptyList(selfCodec.listOf())), codec2).xmap(either -> either.map(either2 -> either2.map(Text::literal, TextCodecs::combine), text -> text), text -> {
             String string = text.getLiteralString();
@@ -112,12 +113,22 @@ public class TextCodecs {
         });
     }
 
+    private static void registerTypes(Codecs.IdMapper<String, MapCodec<? extends TextContent>> idMapper) {
+        idMapper.put("text", PlainTextContent.CODEC);
+        idMapper.put("translatable", TranslatableTextContent.CODEC);
+        idMapper.put("keybind", KeybindTextContent.CODEC);
+        idMapper.put("score", ScoreTextContent.CODEC);
+        idMapper.put("selector", SelectorTextContent.CODEC);
+        idMapper.put("nbt", NbtTextContent.CODEC);
+        idMapper.put("object", ObjectTextContent.CODEC);
+    }
+
     static class FuzzyCodec<T>
     extends MapCodec<T> {
-        private final List<MapCodec<? extends T>> codecs;
-        private final Function<T, MapEncoder<? extends T>> codecGetter;
+        private final Collection<MapCodec<? extends T>> codecs;
+        private final Function<T, ? extends MapEncoder<? extends T>> codecGetter;
 
-        public FuzzyCodec(List<MapCodec<? extends T>> codecs, Function<T, MapEncoder<? extends T>> codecGetter) {
+        public FuzzyCodec(Collection<MapCodec<? extends T>> codecs, Function<T, ? extends MapEncoder<? extends T>> codecGetter) {
             this.codecs = codecs;
             this.codecGetter = codecGetter;
         }

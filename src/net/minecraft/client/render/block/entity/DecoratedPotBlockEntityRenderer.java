@@ -22,15 +22,22 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
+import net.minecraft.client.render.block.entity.state.DecoratedPotBlockEntityRenderState;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.Item;
@@ -38,11 +45,13 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class DecoratedPotBlockEntityRenderer
-implements BlockEntityRenderer<DecoratedPotBlockEntity> {
+implements BlockEntityRenderer<DecoratedPotBlockEntity, DecoratedPotBlockEntityRenderState> {
+    private final SpriteHolder materials;
     private static final String NECK = "neck";
     private static final String FRONT = "front";
     private static final String BACK = "back";
@@ -60,15 +69,20 @@ implements BlockEntityRenderer<DecoratedPotBlockEntity> {
     private static final float field_46728 = 0.125f;
 
     public DecoratedPotBlockEntityRenderer(BlockEntityRendererFactory.Context context) {
-        this(context.getLoadedEntityModels());
+        this(context.loadedEntityModels(), context.spriteHolder());
     }
 
-    public DecoratedPotBlockEntityRenderer(LoadedEntityModels models) {
-        ModelPart lv = models.getModelPart(EntityModelLayers.DECORATED_POT_BASE);
+    public DecoratedPotBlockEntityRenderer(SpecialModelRenderer.BakeContext context) {
+        this(context.entityModelSet(), context.spriteHolder());
+    }
+
+    public DecoratedPotBlockEntityRenderer(LoadedEntityModels entityModelSet, SpriteHolder materials) {
+        this.materials = materials;
+        ModelPart lv = entityModelSet.getModelPart(EntityModelLayers.DECORATED_POT_BASE);
         this.neck = lv.getChild(EntityModelPartNames.NECK);
         this.top = lv.getChild(TOP);
         this.bottom = lv.getChild(EntityModelPartNames.BOTTOM);
-        ModelPart lv2 = models.getModelPart(EntityModelLayers.DECORATED_POT_SIDES);
+        ModelPart lv2 = entityModelSet.getModelPart(EntityModelLayers.DECORATED_POT_SIDES);
         this.front = lv2.getChild(FRONT);
         this.back = lv2.getChild(BACK);
         this.left = lv2.getChild(LEFT);
@@ -107,49 +121,58 @@ implements BlockEntityRenderer<DecoratedPotBlockEntity> {
     }
 
     @Override
-    public void render(DecoratedPotBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
-        float g;
+    public DecoratedPotBlockEntityRenderState createRenderState() {
+        return new DecoratedPotBlockEntityRenderState();
+    }
+
+    @Override
+    public void updateRenderState(DecoratedPotBlockEntity arg, DecoratedPotBlockEntityRenderState arg2, float f, Vec3d arg3, @Nullable ModelCommandRenderer.CrumblingOverlayCommand arg4) {
+        BlockEntityRenderer.super.updateRenderState(arg, arg2, f, arg3, arg4);
+        arg2.sherds = arg.getSherds();
+        arg2.facing = arg.getHorizontalFacing();
+        DecoratedPotBlockEntity.WobbleType lv = arg.lastWobbleType;
+        arg2.wobbleAnimationProgress = lv != null && arg.getWorld() != null ? ((float)(arg.getWorld().getTime() - arg.lastWobbleTime) + f) / (float)lv.lengthInTicks : 0.0f;
+    }
+
+    @Override
+    public void render(DecoratedPotBlockEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
-        Direction lv = arg.getHorizontalFacing();
+        Direction lv = arg.facing;
         arg2.translate(0.5, 0.0, 0.5);
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f - lv.getPositiveHorizontalDegrees()));
         arg2.translate(-0.5, 0.0, -0.5);
-        DecoratedPotBlockEntity.WobbleType lv2 = arg.lastWobbleType;
-        if (lv2 != null && arg.getWorld() != null && (g = ((float)(arg.getWorld().getTime() - arg.lastWobbleTime) + f) / (float)lv2.lengthInTicks) >= 0.0f && g <= 1.0f) {
-            if (lv2 == DecoratedPotBlockEntity.WobbleType.POSITIVE) {
-                float h = 0.015625f;
-                float k = g * ((float)Math.PI * 2);
-                float l = -1.5f * (MathHelper.cos(k) + 0.5f) * MathHelper.sin(k / 2.0f);
-                arg2.multiply(RotationAxis.POSITIVE_X.rotation(l * 0.015625f), 0.5f, 0.0f, 0.5f);
-                float m = MathHelper.sin(k);
-                arg2.multiply(RotationAxis.POSITIVE_Z.rotation(m * 0.015625f), 0.5f, 0.0f, 0.5f);
+        if (arg.wobbleAnimationProgress >= 0.0f && arg.wobbleAnimationProgress <= 1.0f) {
+            if (arg.wobbleType == DecoratedPotBlockEntity.WobbleType.POSITIVE) {
+                float f = 0.015625f;
+                float g = arg.wobbleAnimationProgress * ((float)Math.PI * 2);
+                float h = -1.5f * (MathHelper.cos(g) + 0.5f) * MathHelper.sin(g / 2.0f);
+                arg2.multiply(RotationAxis.POSITIVE_X.rotation(h * 0.015625f), 0.5f, 0.0f, 0.5f);
+                float i = MathHelper.sin(g);
+                arg2.multiply(RotationAxis.POSITIVE_Z.rotation(i * 0.015625f), 0.5f, 0.0f, 0.5f);
             } else {
-                float h = MathHelper.sin(-g * 3.0f * (float)Math.PI) * 0.125f;
-                float k = 1.0f - g;
-                arg2.multiply(RotationAxis.POSITIVE_Y.rotation(h * k), 0.5f, 0.0f, 0.5f);
+                float f = MathHelper.sin(-arg.wobbleAnimationProgress * 3.0f * (float)Math.PI) * 0.125f;
+                float g = 1.0f - arg.wobbleAnimationProgress;
+                arg2.multiply(RotationAxis.POSITIVE_Y.rotation(f * g), 0.5f, 0.0f, 0.5f);
             }
         }
-        this.render(arg2, arg3, i, j, arg.getSherds());
+        this.render(arg2, arg3, arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, arg.sherds, 0);
         arg2.pop();
     }
 
-    public void renderAsItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Sherds sherds) {
-        this.render(matrices, vertexConsumers, light, overlay, sherds);
-    }
-
-    private void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Sherds sherds) {
-        VertexConsumer lv = TexturedRenderLayers.DECORATED_POT_BASE.getVertexConsumer(vertexConsumers, RenderLayer::getEntitySolid);
-        this.neck.render(matrices, lv, light, overlay);
-        this.top.render(matrices, lv, light, overlay);
-        this.bottom.render(matrices, lv, light, overlay);
-        this.renderDecoratedSide(this.front, matrices, vertexConsumers, light, overlay, DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.front()));
-        this.renderDecoratedSide(this.back, matrices, vertexConsumers, light, overlay, DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.back()));
-        this.renderDecoratedSide(this.left, matrices, vertexConsumers, light, overlay, DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.left()));
-        this.renderDecoratedSide(this.right, matrices, vertexConsumers, light, overlay, DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.right()));
-    }
-
-    private void renderDecoratedSide(ModelPart part, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, SpriteIdentifier textureId) {
-        part.render(matrices, textureId.getVertexConsumer(vertexConsumers, RenderLayer::getEntitySolid), light, overlay);
+    public void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, int overlay, Sherds sherds, int k) {
+        RenderLayer lv = TexturedRenderLayers.DECORATED_POT_BASE.getRenderLayer(RenderLayer::getEntitySolid);
+        Sprite lv2 = this.materials.getSprite(TexturedRenderLayers.DECORATED_POT_BASE);
+        queue.submitModelPart(this.neck, matrices, lv, light, overlay, lv2, false, false, -1, null, k);
+        queue.submitModelPart(this.top, matrices, lv, light, overlay, lv2, false, false, -1, null, k);
+        queue.submitModelPart(this.bottom, matrices, lv, light, overlay, lv2, false, false, -1, null, k);
+        SpriteIdentifier lv3 = DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.front());
+        queue.submitModelPart(this.front, matrices, lv3.getRenderLayer(RenderLayer::getEntitySolid), light, overlay, this.materials.getSprite(lv3), false, false, -1, null, k);
+        SpriteIdentifier lv4 = DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.back());
+        queue.submitModelPart(this.back, matrices, lv4.getRenderLayer(RenderLayer::getEntitySolid), light, overlay, this.materials.getSprite(lv4), false, false, -1, null, k);
+        SpriteIdentifier lv5 = DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.left());
+        queue.submitModelPart(this.left, matrices, lv5.getRenderLayer(RenderLayer::getEntitySolid), light, overlay, this.materials.getSprite(lv5), false, false, -1, null, k);
+        SpriteIdentifier lv6 = DecoratedPotBlockEntityRenderer.getTextureIdFromSherd(sherds.right());
+        queue.submitModelPart(this.right, matrices, lv6.getRenderLayer(RenderLayer::getEntitySolid), light, overlay, this.materials.getSprite(lv6), false, false, -1, null, k);
     }
 
     public void collectVertices(Set<Vector3f> vertices) {
@@ -157,6 +180,11 @@ implements BlockEntityRenderer<DecoratedPotBlockEntity> {
         this.neck.collectVertices(lv, vertices);
         this.top.collectVertices(lv, vertices);
         this.bottom.collectVertices(lv, vertices);
+    }
+
+    @Override
+    public /* synthetic */ BlockEntityRenderState createRenderState() {
+        return this.createRenderState();
     }
 }
 

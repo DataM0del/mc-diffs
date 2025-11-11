@@ -8,6 +8,7 @@ import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Map;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.BlockState;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -67,7 +68,7 @@ public class Blender {
     }
 
     public static Blender getBlender(@Nullable ChunkRegion chunkRegion) {
-        if (chunkRegion == null) {
+        if (SharedConstants.DISABLE_BLENDING || chunkRegion == null) {
             return NO_BLENDING;
         }
         ChunkPos lv = chunkRegion.getCenterPos();
@@ -97,6 +98,10 @@ public class Blender {
     Blender(Long2ObjectOpenHashMap<BlendingData> blendingData, Long2ObjectOpenHashMap<BlendingData> closeBlendingData) {
         this.blendingData = blendingData;
         this.closeBlendingData = closeBlendingData;
+    }
+
+    public boolean isEmpty() {
+        return this.blendingData.isEmpty() && this.closeBlendingData.isEmpty();
     }
 
     public BlendResult calculate(int blockX, int blockZ) {
@@ -234,6 +239,9 @@ public class Blender {
     }
 
     public static void tickLeavesAndFluids(ChunkRegion chunkRegion, Chunk chunk) {
+        if (SharedConstants.DISABLE_BLENDING) {
+            return;
+        }
         ChunkPos lv = chunk.getPos();
         boolean bl = chunk.usesOldNoise();
         BlockPos.Mutable lv2 = new BlockPos.Mutable();
@@ -283,6 +291,9 @@ public class Blender {
     }
 
     public static void createCarvingMasks(StructureWorldAccess world, ProtoChunk chunk) {
+        if (SharedConstants.DISABLE_BLENDING) {
+            return;
+        }
         ChunkPos lv = chunk.getPos();
         ImmutableMap.Builder<EightWayDirection, BlendingData> builder = ImmutableMap.builder();
         for (EightWayDirection lv2 : EightWayDirection.values()) {

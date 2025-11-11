@@ -29,6 +29,8 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BeehiveBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.ChiseledBookshelfBlock;
+import net.minecraft.block.CopperGolemStatueBlock;
 import net.minecraft.block.CrafterBlock;
 import net.minecraft.block.CreakingHeartBlock;
 import net.minecraft.block.DriedGhastBlock;
@@ -36,6 +38,7 @@ import net.minecraft.block.HangingMossBlock;
 import net.minecraft.block.LeveledCauldronBlock;
 import net.minecraft.block.LightBlock;
 import net.minecraft.block.MultifaceBlock;
+import net.minecraft.block.Oxidizable;
 import net.minecraft.block.PaleMossCarpetBlock;
 import net.minecraft.block.PitcherCropBlock;
 import net.minecraft.block.PropaguleBlock;
@@ -55,6 +58,7 @@ import net.minecraft.block.enums.Orientation;
 import net.minecraft.block.enums.PistonType;
 import net.minecraft.block.enums.RailShape;
 import net.minecraft.block.enums.SculkSensorPhase;
+import net.minecraft.block.enums.SideChainPart;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.block.enums.StairShape;
 import net.minecraft.block.enums.TestBlockMode;
@@ -82,6 +86,7 @@ import net.minecraft.client.render.item.model.special.BannerModelRenderer;
 import net.minecraft.client.render.item.model.special.BedModelRenderer;
 import net.minecraft.client.render.item.model.special.ChestModelRenderer;
 import net.minecraft.client.render.item.model.special.ConduitModelRenderer;
+import net.minecraft.client.render.item.model.special.CopperGolemStatueModelRenderer;
 import net.minecraft.client.render.item.model.special.DecoratedPotModelRenderer;
 import net.minecraft.client.render.item.model.special.HeadModelRenderer;
 import net.minecraft.client.render.item.model.special.PlayerHeadModelRenderer;
@@ -101,6 +106,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.state.State;
 import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.state.property.Property;
 import net.minecraft.util.DyeColor;
@@ -170,8 +176,21 @@ public class BlockStateModelGenerator {
         return new MultipartModelConditionBuilder();
     }
 
+    @SafeVarargs
+    private static <T extends Enum<T>> MultipartModelConditionBuilder createMultipartConditionBuilderWith(EnumProperty<T> property, T value, T ... values) {
+        return BlockStateModelGenerator.createMultipartConditionBuilder().put(property, (Comparable)((Object)value), (Comparable[])values);
+    }
+
+    private static MultipartModelConditionBuilder createMultipartConditionBuilderWith(BooleanProperty property, boolean value) {
+        return BlockStateModelGenerator.createMultipartConditionBuilder().put(property, value);
+    }
+
     private static MultipartModelCondition or(MultipartModelConditionBuilder ... conditionBuilders) {
         return new MultipartModelCombinedCondition(MultipartModelCombinedCondition.LogicalOperator.OR, Stream.of(conditionBuilders).map(MultipartModelConditionBuilder::build).toList());
+    }
+
+    private static MultipartModelCondition and(MultipartModelConditionBuilder ... conditionBuilders) {
+        return new MultipartModelCombinedCondition(MultipartModelCombinedCondition.LogicalOperator.AND, Stream.of(conditionBuilders).map(MultipartModelConditionBuilder::build).toList());
     }
 
     private static BlockModelDefinitionCreator createStoneState(Block block, ModelVariant variant, TextureMap textures, BiConsumer<Identifier, ModelSupplier> modelCollector) {
@@ -1044,11 +1063,12 @@ public class BlockStateModelGenerator {
         this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(block, BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockModelId(block))).coordinate(UP_DEFAULT_ROTATION_OPERATIONS));
     }
 
-    private void registerLightningRod() {
-        Block lv = Blocks.LIGHTNING_ROD;
-        WeightedVariant lv2 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(lv, "_on"));
-        WeightedVariant lv3 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockModelId(lv));
-        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(lv).with(BlockStateModelGenerator.createBooleanModelMap(Properties.POWERED, lv2, lv3)).coordinate(UP_DEFAULT_ROTATION_OPERATIONS));
+    private void registerLightningRod(Block unwaxed, Block waxed) {
+        WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.LIGHTNING_ROD, "_on"));
+        WeightedVariant lv2 = BlockStateModelGenerator.createWeightedVariant(Models.TEMPLATE_LIGHTNING_ROD.upload(unwaxed, TextureMap.texture(unwaxed), this.modelCollector));
+        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(unwaxed).with(BlockStateModelGenerator.createBooleanModelMap(Properties.POWERED, lv, lv2)).coordinate(UP_DEFAULT_ROTATION_OPERATIONS));
+        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(waxed).with(BlockStateModelGenerator.createBooleanModelMap(Properties.POWERED, lv, lv2)).coordinate(UP_DEFAULT_ROTATION_OPERATIONS));
+        this.itemModelOutput.acceptAlias(unwaxed.asItem(), waxed.asItem());
     }
 
     private void registerFarmland() {
@@ -1092,6 +1112,21 @@ public class BlockStateModelGenerator {
         this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(lantern).with(BlockStateModelGenerator.createBooleanModelMap(Properties.HANGING, lv2, lv)));
     }
 
+    private void registerCopperLantern(Block unwaxed, Block waxed) {
+        Identifier lv = TexturedModel.TEMPLATE_LANTERN.upload(unwaxed, this.modelCollector);
+        Identifier lv2 = TexturedModel.TEMPLATE_HANGING_LANTERN.upload(unwaxed, this.modelCollector);
+        this.registerItemModel(unwaxed.asItem());
+        this.itemModelOutput.acceptAlias(unwaxed.asItem(), waxed.asItem());
+        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(unwaxed).with(BlockStateModelGenerator.createBooleanModelMap(Properties.HANGING, BlockStateModelGenerator.createWeightedVariant(lv2), BlockStateModelGenerator.createWeightedVariant(lv))));
+        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(waxed).with(BlockStateModelGenerator.createBooleanModelMap(Properties.HANGING, BlockStateModelGenerator.createWeightedVariant(lv2), BlockStateModelGenerator.createWeightedVariant(lv))));
+    }
+
+    private void registerCopperChain(Block unwaxed, Block waxed) {
+        WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(TexturedModel.TEMPLATE_CHAIN.upload(unwaxed, this.modelCollector));
+        this.registerAxisRotated(unwaxed, lv);
+        this.registerAxisRotated(waxed, lv);
+    }
+
     private void registerMuddyMangroveRoots() {
         TextureMap lv = TextureMap.sideEnd(TextureMap.getSubId(Blocks.MUDDY_MANGROVE_ROOTS, "_side"), TextureMap.getSubId(Blocks.MUDDY_MANGROVE_ROOTS, "_top"));
         WeightedVariant lv2 = BlockStateModelGenerator.createWeightedVariant(Models.CUBE_COLUMN.upload(Blocks.MUDDY_MANGROVE_ROOTS, lv, this.modelCollector));
@@ -1122,8 +1157,8 @@ public class BlockStateModelGenerator {
         this.registerTopSoil(Blocks.PODZOL, lv6, lv3);
     }
 
-    private void registerTopSoil(Block topSoil, WeightedVariant arg2, WeightedVariant snowyVariant) {
-        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(topSoil).with(BlockStateVariantMap.models(Properties.SNOWY).register(true, snowyVariant).register(false, arg2)));
+    private void registerTopSoil(Block topSoil, WeightedVariant regularVariant, WeightedVariant snowyVariant) {
+        this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(topSoil).with(BlockStateVariantMap.models(Properties.SNOWY).register(true, snowyVariant).register(false, regularVariant)));
     }
 
     private void registerCocoa() {
@@ -1156,15 +1191,34 @@ public class BlockStateModelGenerator {
         this.itemModelOutput.acceptAlias(modelSource.asItem(), child.asItem());
     }
 
-    private void registerIronBars() {
-        WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.IRON_BARS, "_post_ends"));
-        WeightedVariant lv2 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.IRON_BARS, "_post"));
-        WeightedVariant lv3 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.IRON_BARS, "_cap"));
-        WeightedVariant lv4 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.IRON_BARS, "_cap_alt"));
-        WeightedVariant lv5 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.IRON_BARS, "_side"));
-        WeightedVariant lv6 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockSubModelId(Blocks.IRON_BARS, "_side_alt"));
-        this.blockStateCollector.accept(MultipartBlockModelDefinitionCreator.create(Blocks.IRON_BARS).with(lv).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, false).put(Properties.SOUTH, false).put(Properties.WEST, false), lv2).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, true).put(Properties.EAST, false).put(Properties.SOUTH, false).put(Properties.WEST, false), lv3).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, true).put(Properties.SOUTH, false).put(Properties.WEST, false), lv3.apply(ROTATE_Y_90)).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, false).put(Properties.SOUTH, true).put(Properties.WEST, false), lv4).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, false).put(Properties.SOUTH, false).put(Properties.WEST, true), lv4.apply(ROTATE_Y_90)).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, true), lv5).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.EAST, true), lv5.apply(ROTATE_Y_90)).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.SOUTH, true), lv6).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.WEST, true), lv6.apply(ROTATE_Y_90)));
-        this.registerItemModel(Blocks.IRON_BARS);
+    private void registerBars(Block block) {
+        TextureMap lv = TextureMap.bars(block);
+        this.registerBars(block, Models.TEMPLATE_BARS_POST_ENDS.upload(block, lv, this.modelCollector), Models.TEMPLATE_BARS_POST.upload(block, lv, this.modelCollector), Models.TEMPLATE_BARS_CAP.upload(block, lv, this.modelCollector), Models.TEMPLATE_BARS_CAP_ALT.upload(block, lv, this.modelCollector), Models.TEMPLATE_BARS_SIDE.upload(block, lv, this.modelCollector), Models.TEMPLATE_BARS_SIDE_ALT.upload(block, lv, this.modelCollector));
+        this.registerItemModel(block);
+    }
+
+    private void registerCopperBars(Block unwaxedBlock, Block waxedBlock) {
+        TextureMap lv = TextureMap.bars(unwaxedBlock);
+        Identifier lv2 = Models.TEMPLATE_BARS_POST_ENDS.upload(unwaxedBlock, lv, this.modelCollector);
+        Identifier lv3 = Models.TEMPLATE_BARS_POST.upload(unwaxedBlock, lv, this.modelCollector);
+        Identifier lv4 = Models.TEMPLATE_BARS_CAP.upload(unwaxedBlock, lv, this.modelCollector);
+        Identifier lv5 = Models.TEMPLATE_BARS_CAP_ALT.upload(unwaxedBlock, lv, this.modelCollector);
+        Identifier lv6 = Models.TEMPLATE_BARS_SIDE.upload(unwaxedBlock, lv, this.modelCollector);
+        Identifier lv7 = Models.TEMPLATE_BARS_SIDE_ALT.upload(unwaxedBlock, lv, this.modelCollector);
+        this.registerBars(unwaxedBlock, lv2, lv3, lv4, lv5, lv6, lv7);
+        this.registerBars(waxedBlock, lv2, lv3, lv4, lv5, lv6, lv7);
+        this.registerItemModel(unwaxedBlock);
+        this.itemModelOutput.acceptAlias(unwaxedBlock.asItem(), waxedBlock.asItem());
+    }
+
+    private void registerBars(Block block, Identifier postEndsModelId, Identifier postModelId, Identifier capModelId, Identifier capAltModelId, Identifier sideModelId, Identifier sideAltModelId) {
+        WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(postEndsModelId);
+        WeightedVariant lv2 = BlockStateModelGenerator.createWeightedVariant(postModelId);
+        WeightedVariant lv3 = BlockStateModelGenerator.createWeightedVariant(capModelId);
+        WeightedVariant lv4 = BlockStateModelGenerator.createWeightedVariant(capAltModelId);
+        WeightedVariant lv5 = BlockStateModelGenerator.createWeightedVariant(sideModelId);
+        WeightedVariant lv6 = BlockStateModelGenerator.createWeightedVariant(sideAltModelId);
+        this.blockStateCollector.accept(MultipartBlockModelDefinitionCreator.create(block).with(lv).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, false).put(Properties.SOUTH, false).put(Properties.WEST, false), lv2).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, true).put(Properties.EAST, false).put(Properties.SOUTH, false).put(Properties.WEST, false), lv3).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, true).put(Properties.SOUTH, false).put(Properties.WEST, false), lv3.apply(ROTATE_Y_90)).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, false).put(Properties.SOUTH, true).put(Properties.WEST, false), lv4).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, false).put(Properties.EAST, false).put(Properties.SOUTH, false).put(Properties.WEST, true), lv4.apply(ROTATE_Y_90)).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.NORTH, true), lv5).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.EAST, true), lv5.apply(ROTATE_Y_90)).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.SOUTH, true), lv6).with(BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.WEST, true), lv6.apply(ROTATE_Y_90)));
     }
 
     private void registerNorthDefaultHorizontalRotation(Block block) {
@@ -1563,16 +1617,49 @@ public class BlockStateModelGenerator {
         this.registerParentedItemModel(Blocks.SCULK_CATALYST, lv4);
     }
 
+    private void registerShelf(Block block, Block arg2) {
+        TextureMap lv = new TextureMap().put(TextureKey.ALL, TextureMap.getId(block)).put(TextureKey.PARTICLE, TextureMap.getId(arg2));
+        MultipartBlockModelDefinitionCreator lv2 = MultipartBlockModelDefinitionCreator.create(block);
+        this.registerShelf(block, lv, lv2, Models.TEMPLATE_SHELF_BODY, null, null);
+        this.registerShelf(block, lv, lv2, Models.TEMPLATE_SHELF_UNPOWERED, false, null);
+        this.registerShelf(block, lv, lv2, Models.TEMPLATE_SHELF_UNCONNECTED, true, SideChainPart.UNCONNECTED);
+        this.registerShelf(block, lv, lv2, Models.TEMPLATE_SHELF_LEFT, true, SideChainPart.LEFT);
+        this.registerShelf(block, lv, lv2, Models.TEMPLATE_SHELF_CENTER, true, SideChainPart.CENTER);
+        this.registerShelf(block, lv, lv2, Models.TEMPLATE_SHELF_RIGHT, true, SideChainPart.RIGHT);
+        this.blockStateCollector.accept(lv2);
+        this.registerParentedItemModel(block, Models.TEMPLATE_SHELF_INVENTORY.upload(block, lv, this.modelCollector));
+    }
+
+    private void registerShelf(Block block, TextureMap textureMap, MultipartBlockModelDefinitionCreator definitionCreator, Model model, @Nullable Boolean powered, @Nullable SideChainPart sideChain) {
+        WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(model.upload(block, textureMap, this.modelCollector));
+        BlockStateModelGenerator.forEachHorizontalDirection((facing, operator) -> definitionCreator.with(BlockStateModelGenerator.createSideChainModelCondition(facing, powered, sideChain), lv.apply((ModelVariantOperator)operator)));
+    }
+
+    private static void forEachHorizontalDirection(BiConsumer<Direction, ModelVariantOperator> biConsumer) {
+        List.of(Pair.of(Direction.NORTH, NO_OP), Pair.of(Direction.EAST, ROTATE_Y_90), Pair.of(Direction.SOUTH, ROTATE_Y_180), Pair.of(Direction.WEST, ROTATE_Y_270)).forEach(pair -> {
+            Direction lv = (Direction)pair.getFirst();
+            ModelVariantOperator lv2 = (ModelVariantOperator)pair.getSecond();
+            biConsumer.accept(lv, lv2);
+        });
+    }
+
+    private static MultipartModelCondition createSideChainModelCondition(Direction facing, @Nullable Boolean powered, @Nullable SideChainPart sideChain) {
+        MultipartModelConditionBuilder lv = BlockStateModelGenerator.createMultipartConditionBuilderWith(Properties.HORIZONTAL_FACING, (Enum)facing, (Enum[])new Direction[0]);
+        if (powered == null) {
+            return lv.build();
+        }
+        MultipartModelConditionBuilder lv2 = BlockStateModelGenerator.createMultipartConditionBuilderWith(Properties.POWERED, powered);
+        return sideChain != null ? BlockStateModelGenerator.and(lv, lv2, BlockStateModelGenerator.createMultipartConditionBuilderWith(Properties.SIDE_CHAIN, (Enum)sideChain, (Enum[])new SideChainPart[0])) : BlockStateModelGenerator.and(lv, lv2);
+    }
+
     private void registerChiseledBookshelf() {
         Block lv = Blocks.CHISELED_BOOKSHELF;
         WeightedVariant lv2 = BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockModelId(lv));
         MultipartBlockModelDefinitionCreator lv3 = MultipartBlockModelDefinitionCreator.create(lv);
-        List.of(Pair.of(Direction.NORTH, NO_OP), Pair.of(Direction.EAST, ROTATE_Y_90), Pair.of(Direction.SOUTH, ROTATE_Y_180), Pair.of(Direction.WEST, ROTATE_Y_270)).forEach(pair -> {
-            Direction lv = (Direction)pair.getFirst();
-            ModelVariantOperator lv2 = (ModelVariantOperator)pair.getSecond();
-            MultipartModelCondition lv3 = BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.HORIZONTAL_FACING, lv).build();
-            lv3.with(lv3, lv2.apply(lv2).apply(UV_LOCK));
-            this.supplyChiseledBookshelfModels(lv3, lv3, lv2);
+        BlockStateModelGenerator.forEachHorizontalDirection((facing, operator) -> {
+            MultipartModelCondition lv = BlockStateModelGenerator.createMultipartConditionBuilder().put(Properties.HORIZONTAL_FACING, facing).build();
+            lv3.with(lv, lv2.apply((ModelVariantOperator)operator).apply(UV_LOCK));
+            this.supplyChiseledBookshelfModels(lv3, lv, (ModelVariantOperator)operator);
         });
         this.blockStateCollector.accept(lv3);
         this.registerParentedItemModel(lv, ModelIds.getBlockSubModelId(lv, "_inventory"));
@@ -1580,7 +1667,7 @@ public class BlockStateModelGenerator {
     }
 
     private void supplyChiseledBookshelfModels(MultipartBlockModelDefinitionCreator blockStateSupplier, MultipartModelCondition facingCondition, ModelVariantOperator rotation) {
-        List.of(Pair.of(Properties.SLOT_0_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_TOP_LEFT), Pair.of(Properties.SLOT_1_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_TOP_MID), Pair.of(Properties.SLOT_2_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_TOP_RIGHT), Pair.of(Properties.SLOT_3_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_LEFT), Pair.of(Properties.SLOT_4_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_MID), Pair.of(Properties.SLOT_5_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_RIGHT)).forEach(pair -> {
+        List.of(Pair.of(ChiseledBookshelfBlock.SLOT_0_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_TOP_LEFT), Pair.of(ChiseledBookshelfBlock.SLOT_1_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_TOP_MID), Pair.of(ChiseledBookshelfBlock.SLOT_2_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_TOP_RIGHT), Pair.of(ChiseledBookshelfBlock.SLOT_3_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_LEFT), Pair.of(ChiseledBookshelfBlock.SLOT_4_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_MID), Pair.of(ChiseledBookshelfBlock.SLOT_5_OCCUPIED, Models.TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_RIGHT)).forEach(pair -> {
             BooleanProperty lv = (BooleanProperty)pair.getFirst();
             Model lv2 = (Model)pair.getSecond();
             this.supplyChiseledBookshelfModel(blockStateSupplier, facingCondition, rotation, lv, lv2, true);
@@ -1709,6 +1796,24 @@ public class BlockStateModelGenerator {
         this.registerSkull(Blocks.DRAGON_HEAD, Blocks.DRAGON_WALL_HEAD, SkullBlock.Type.DRAGON, ModelIds.getItemModelId(Items.DRAGON_HEAD));
     }
 
+    private void registerCopperGolemStatues() {
+        this.registerCopperGolemStatue(Blocks.COPPER_GOLEM_STATUE, Blocks.COPPER_BLOCK, Oxidizable.OxidationLevel.UNAFFECTED);
+        this.registerCopperGolemStatue(Blocks.EXPOSED_COPPER_GOLEM_STATUE, Blocks.EXPOSED_COPPER, Oxidizable.OxidationLevel.EXPOSED);
+        this.registerCopperGolemStatue(Blocks.WEATHERED_COPPER_GOLEM_STATUE, Blocks.WEATHERED_COPPER, Oxidizable.OxidationLevel.WEATHERED);
+        this.registerCopperGolemStatue(Blocks.OXIDIZED_COPPER_GOLEM_STATUE, Blocks.OXIDIZED_COPPER, Oxidizable.OxidationLevel.OXIDIZED);
+        this.registerParented(Blocks.COPPER_GOLEM_STATUE, Blocks.WAXED_COPPER_GOLEM_STATUE);
+        this.registerParented(Blocks.EXPOSED_COPPER_GOLEM_STATUE, Blocks.WAXED_EXPOSED_COPPER_GOLEM_STATUE);
+        this.registerParented(Blocks.WEATHERED_COPPER_GOLEM_STATUE, Blocks.WAXED_WEATHERED_COPPER_GOLEM_STATUE);
+        this.registerParented(Blocks.OXIDIZED_COPPER_GOLEM_STATUE, Blocks.WAXED_OXIDIZED_COPPER_GOLEM_STATUE);
+    }
+
+    private void registerCopperGolemStatue(Block block, Block particleBlock, Oxidizable.OxidationLevel oxidationLevel) {
+        WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(Models.PARTICLE.upload(block, TextureMap.particle(TextureMap.getId(particleBlock)), this.modelCollector));
+        Identifier lv2 = ModelIds.getMinecraftNamespacedItem("template_copper_golem_statue");
+        this.blockStateCollector.accept(BlockStateModelGenerator.createSingletonBlockState(block, lv));
+        this.itemModelOutput.accept(block.asItem(), ItemModels.select(CopperGolemStatueBlock.POSE, ItemModels.special(lv2, new CopperGolemStatueModelRenderer.Unbaked(oxidationLevel, CopperGolemStatueBlock.Pose.STANDING)), Map.of(CopperGolemStatueBlock.Pose.SITTING, ItemModels.special(lv2, new CopperGolemStatueModelRenderer.Unbaked(oxidationLevel, CopperGolemStatueBlock.Pose.SITTING)), CopperGolemStatueBlock.Pose.STAR, ItemModels.special(lv2, new CopperGolemStatueModelRenderer.Unbaked(oxidationLevel, CopperGolemStatueBlock.Pose.STAR)), CopperGolemStatueBlock.Pose.RUNNING, ItemModels.special(lv2, new CopperGolemStatueModelRenderer.Unbaked(oxidationLevel, CopperGolemStatueBlock.Pose.RUNNING)))));
+    }
+
     private void registerBanner(Block block, Block wallBlock, DyeColor color) {
         WeightedVariant lv = BlockStateModelGenerator.createWeightedVariant(ModelIds.getMinecraftNamespacedBlock("banner"));
         Identifier lv2 = ModelIds.getMinecraftNamespacedItem("template_banner");
@@ -1754,6 +1859,17 @@ public class BlockStateModelGenerator {
         this.registerChest(Blocks.CHEST, Blocks.OAK_PLANKS, ChestModelRenderer.NORMAL_ID, true);
         this.registerChest(Blocks.TRAPPED_CHEST, Blocks.OAK_PLANKS, ChestModelRenderer.TRAPPED_ID, true);
         this.registerChest(Blocks.ENDER_CHEST, Blocks.OBSIDIAN, ChestModelRenderer.ENDER_ID, false);
+    }
+
+    private void registerCopperChests() {
+        this.registerChest(Blocks.COPPER_CHEST, Blocks.COPPER_BLOCK, ChestModelRenderer.COPPER_ID, false);
+        this.registerChest(Blocks.EXPOSED_COPPER_CHEST, Blocks.EXPOSED_COPPER, ChestModelRenderer.EXPOSED_COPPER_ID, false);
+        this.registerChest(Blocks.WEATHERED_COPPER_CHEST, Blocks.WEATHERED_COPPER, ChestModelRenderer.WEATHERED_COPPER_ID, false);
+        this.registerChest(Blocks.OXIDIZED_COPPER_CHEST, Blocks.OXIDIZED_COPPER, ChestModelRenderer.OXIDIZED_COPPER_ID, false);
+        this.registerParented(Blocks.COPPER_CHEST, Blocks.WAXED_COPPER_CHEST);
+        this.registerParented(Blocks.EXPOSED_COPPER_CHEST, Blocks.WAXED_EXPOSED_COPPER_CHEST);
+        this.registerParented(Blocks.WEATHERED_COPPER_CHEST, Blocks.WAXED_WEATHERED_COPPER_CHEST);
+        this.registerParented(Blocks.OXIDIZED_COPPER_CHEST, Blocks.WAXED_OXIDIZED_COPPER_CHEST);
     }
 
     private void registerBed(Block block, Block particleSource, DyeColor color) {
@@ -1818,7 +1934,8 @@ public class BlockStateModelGenerator {
         this.registerSimpleState(Blocks.WATER);
         this.registerSimpleState(Blocks.LAVA);
         this.registerSimpleState(Blocks.SLIME_BLOCK);
-        this.registerItemModel(Items.CHAIN);
+        this.registerItemModel(Items.IRON_CHAIN);
+        Items.COPPER_CHAINS.getWaxingMap().forEach(this::registerWaxable);
         this.registerCandle(Blocks.WHITE_CANDLE, Blocks.WHITE_CANDLE_CAKE);
         this.registerCandle(Blocks.ORANGE_CANDLE, Blocks.ORANGE_CANDLE_CAKE);
         this.registerCandle(Blocks.MAGENTA_CANDLE, Blocks.MAGENTA_CANDLE_CAKE);
@@ -1963,8 +2080,24 @@ public class BlockStateModelGenerator {
         this.registerParented(Blocks.EXPOSED_COPPER_GRATE, Blocks.WAXED_EXPOSED_COPPER_GRATE);
         this.registerParented(Blocks.WEATHERED_COPPER_GRATE, Blocks.WAXED_WEATHERED_COPPER_GRATE);
         this.registerParented(Blocks.OXIDIZED_COPPER_GRATE, Blocks.WAXED_OXIDIZED_COPPER_GRATE);
+        this.registerLightningRod(Blocks.LIGHTNING_ROD, Blocks.WAXED_LIGHTNING_ROD);
+        this.registerLightningRod(Blocks.EXPOSED_LIGHTNING_ROD, Blocks.WAXED_EXPOSED_LIGHTNING_ROD);
+        this.registerLightningRod(Blocks.WEATHERED_LIGHTNING_ROD, Blocks.WAXED_WEATHERED_LIGHTNING_ROD);
+        this.registerLightningRod(Blocks.OXIDIZED_LIGHTNING_ROD, Blocks.WAXED_OXIDIZED_LIGHTNING_ROD);
         this.registerWeightedPressurePlate(Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE, Blocks.GOLD_BLOCK);
         this.registerWeightedPressurePlate(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, Blocks.IRON_BLOCK);
+        this.registerShelf(Blocks.ACACIA_SHELF, Blocks.STRIPPED_ACACIA_LOG);
+        this.registerShelf(Blocks.BAMBOO_SHELF, Blocks.STRIPPED_BAMBOO_BLOCK);
+        this.registerShelf(Blocks.BIRCH_SHELF, Blocks.STRIPPED_BIRCH_LOG);
+        this.registerShelf(Blocks.CHERRY_SHELF, Blocks.STRIPPED_CHERRY_LOG);
+        this.registerShelf(Blocks.CRIMSON_SHELF, Blocks.STRIPPED_CRIMSON_STEM);
+        this.registerShelf(Blocks.DARK_OAK_SHELF, Blocks.STRIPPED_DARK_OAK_LOG);
+        this.registerShelf(Blocks.JUNGLE_SHELF, Blocks.STRIPPED_JUNGLE_LOG);
+        this.registerShelf(Blocks.MANGROVE_SHELF, Blocks.STRIPPED_MANGROVE_LOG);
+        this.registerShelf(Blocks.OAK_SHELF, Blocks.STRIPPED_OAK_LOG);
+        this.registerShelf(Blocks.PALE_OAK_SHELF, Blocks.STRIPPED_PALE_OAK_LOG);
+        this.registerShelf(Blocks.SPRUCE_SHELF, Blocks.STRIPPED_SPRUCE_LOG);
+        this.registerShelf(Blocks.WARPED_SHELF, Blocks.STRIPPED_WARPED_STEM);
         this.registerAmethysts();
         this.registerBookshelf();
         this.registerChiseledBookshelf();
@@ -1979,7 +2112,6 @@ public class BlockStateModelGenerator {
         this.registerDaylightDetector();
         this.registerEndPortalFrame();
         this.registerRod(Blocks.END_ROD);
-        this.registerLightningRod();
         this.registerFarmland();
         this.registerFire();
         this.registerSoulFire();
@@ -1989,7 +2121,8 @@ public class BlockStateModelGenerator {
         this.registerDirtPath();
         this.registerGrindstone();
         this.registerHopper();
-        this.registerIronBars();
+        this.registerBars(Blocks.IRON_BARS);
+        Blocks.COPPER_BARS.getWaxingMap().forEach(this::registerCopperBars);
         this.registerLever();
         this.registerLilyPad();
         this.registerNetherPortal();
@@ -2035,6 +2168,7 @@ public class BlockStateModelGenerator {
         this.registerNorthDefaultHorizontalRotation(Blocks.BIG_DRIPLEAF_STEM);
         this.registerTorch(Blocks.TORCH, Blocks.WALL_TORCH);
         this.registerTorch(Blocks.SOUL_TORCH, Blocks.SOUL_WALL_TORCH);
+        this.registerTorch(Blocks.COPPER_TORCH, Blocks.COPPER_WALL_TORCH);
         this.registerCubeWithCustomTextures(Blocks.CRAFTING_TABLE, Blocks.OAK_PLANKS, TextureMap::frontSideWithCustomBottom);
         this.registerCubeWithCustomTextures(Blocks.FLETCHING_TABLE, Blocks.BIRCH_PLANKS, TextureMap::frontTopSide);
         this.registerNetherrackBottomCustomTop(Blocks.CRIMSON_NYLIUM);
@@ -2044,7 +2178,9 @@ public class BlockStateModelGenerator {
         this.registerCrafter();
         this.registerLantern(Blocks.LANTERN);
         this.registerLantern(Blocks.SOUL_LANTERN);
-        this.registerAxisRotated(Blocks.CHAIN, BlockStateModelGenerator.createWeightedVariant(ModelIds.getBlockModelId(Blocks.CHAIN)));
+        Blocks.COPPER_LANTERNS.getWaxingMap().forEach(this::registerCopperLantern);
+        this.registerAxisRotated(Blocks.IRON_CHAIN, BlockStateModelGenerator.createWeightedVariant(TexturedModel.TEMPLATE_CHAIN.upload(Blocks.IRON_CHAIN, this.modelCollector)));
+        Blocks.COPPER_CHAINS.getWaxingMap().forEach(this::registerCopperChain);
         this.registerAxisRotated(Blocks.BASALT, TexturedModel.CUBE_COLUMN);
         this.registerAxisRotated(Blocks.POLISHED_BASALT, TexturedModel.CUBE_COLUMN);
         this.registerSimpleCubeAll(Blocks.SMOOTH_BASALT);
@@ -2079,6 +2215,7 @@ public class BlockStateModelGenerator {
         this.registerBeds();
         this.registerSkulls();
         this.registerChests();
+        this.registerCopperChests();
         this.registerShulkerBox(Blocks.SHULKER_BOX, null);
         this.registerShulkerBox(Blocks.WHITE_SHULKER_BOX, DyeColor.WHITE);
         this.registerShulkerBox(Blocks.ORANGE_SHULKER_BOX, DyeColor.ORANGE);
@@ -2096,6 +2233,7 @@ public class BlockStateModelGenerator {
         this.registerShulkerBox(Blocks.GREEN_SHULKER_BOX, DyeColor.GREEN);
         this.registerShulkerBox(Blocks.RED_SHULKER_BOX, DyeColor.RED);
         this.registerShulkerBox(Blocks.BLACK_SHULKER_BOX, DyeColor.BLACK);
+        this.registerCopperGolemStatues();
         this.registerBuiltin(Blocks.CONDUIT);
         this.registerSpecialItemModel(Blocks.CONDUIT, new ConduitModelRenderer.Unbaked());
         this.registerBuiltinWithParticle(Blocks.DECORATED_POT, Blocks.TERRACOTTA);
@@ -2337,6 +2475,12 @@ public class BlockStateModelGenerator {
         }
         this.itemModelOutput.accept(Items.LIGHT, ItemModels.select(LightBlock.LEVEL_15, lv, map));
         this.blockStateCollector.accept(VariantsBlockModelDefinitionCreator.of(Blocks.LIGHT).with(lv2));
+    }
+
+    private void registerWaxable(Item unwaxed, Item waxed) {
+        Identifier lv = this.uploadItemModel(unwaxed);
+        this.registerItemModel(unwaxed, lv);
+        this.registerItemModel(waxed, lv);
     }
 
     private void registerCandle(Block candle, Block cake) {

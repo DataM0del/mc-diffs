@@ -19,6 +19,7 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.font.EmptyGlyph;
 import net.minecraft.client.font.Font;
 import net.minecraft.client.font.FontLoader;
 import net.minecraft.client.font.FontType;
@@ -29,11 +30,11 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public class SpaceFont
 implements Font {
-    private final Int2ObjectMap<Glyph.EmptyGlyph> codePointsToGlyphs;
+    private final Int2ObjectMap<EmptyGlyph> codePointsToGlyphs;
 
     public SpaceFont(Map<Integer, Float> codePointsToAdvances) {
-        this.codePointsToGlyphs = new Int2ObjectOpenHashMap<Glyph.EmptyGlyph>(codePointsToAdvances.size());
-        codePointsToAdvances.forEach((codePoint, glyph) -> this.codePointsToGlyphs.put((int)codePoint, () -> glyph.floatValue()));
+        this.codePointsToGlyphs = new Int2ObjectOpenHashMap<EmptyGlyph>(codePointsToAdvances.size());
+        codePointsToAdvances.forEach((codePoint, glyph) -> this.codePointsToGlyphs.put((int)codePoint, new EmptyGlyph(glyph.floatValue())));
     }
 
     @Override

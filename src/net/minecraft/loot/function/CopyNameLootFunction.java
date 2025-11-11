@@ -13,20 +13,20 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.condition.LootCondition;
 import net.minecraft.loot.context.LootContext;
-import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.function.ConditionalLootFunction;
 import net.minecraft.loot.function.LootFunctionType;
 import net.minecraft.loot.function.LootFunctionTypes;
 import net.minecraft.util.Nameable;
-import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.context.ContextParameter;
+import net.minecraft.util.dynamic.Codecs;
 
 public class CopyNameLootFunction
 extends ConditionalLootFunction {
-    public static final MapCodec<CopyNameLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> CopyNameLootFunction.addConditionsField(instance).and(((MapCodec)Source.CODEC.fieldOf("source")).forGetter(function -> function.source)).apply((Applicative<CopyNameLootFunction, ?>)instance, CopyNameLootFunction::new));
-    private final Source source;
+    private static final Codecs.IdMapper<String, NameSource> SOURCES = new Codecs.IdMapper();
+    public static final MapCodec<CopyNameLootFunction> CODEC;
+    private final NameSource source;
 
-    private CopyNameLootFunction(List<LootCondition> conditions, Source source) {
+    private CopyNameLootFunction(List<LootCondition> conditions, NameSource source) {
         super(conditions);
         this.source = source;
     }
@@ -37,12 +37,12 @@ extends ConditionalLootFunction {
 
     @Override
     public Set<ContextParameter<?>> getAllowedParameters() {
-        return Set.of(this.source.parameter);
+        return Set.of(this.source.param);
     }
 
     @Override
     public ItemStack process(ItemStack stack, LootContext context) {
-        Object object = context.get(this.source.parameter);
+        Object object = context.get(this.source.param);
         if (object instanceof Nameable) {
             Nameable lv = (Nameable)object;
             stack.set(DataComponentTypes.CUSTOM_NAME, lv.getCustomName());
@@ -50,34 +50,21 @@ extends ConditionalLootFunction {
         return stack;
     }
 
-    public static ConditionalLootFunction.Builder<?> builder(Source source) {
+    public static ConditionalLootFunction.Builder<?> builder(NameSource source) {
         return CopyNameLootFunction.builder((List<LootCondition> conditions) -> new CopyNameLootFunction((List<LootCondition>)conditions, source));
     }
 
-    public static enum Source implements StringIdentifiable
-    {
-        THIS("this", LootContextParameters.THIS_ENTITY),
-        ATTACKING_ENTITY("attacking_entity", LootContextParameters.ATTACKING_ENTITY),
-        LAST_DAMAGE_PLAYER("last_damage_player", LootContextParameters.LAST_DAMAGE_PLAYER),
-        BLOCK_ENTITY("block_entity", LootContextParameters.BLOCK_ENTITY);
-
-        public static final Codec<Source> CODEC;
-        private final String name;
-        final ContextParameter<?> parameter;
-
-        private Source(String name, ContextParameter<?> parameter) {
-            this.name = name;
-            this.parameter = parameter;
+    static {
+        for (LootContext.EntityReference entityReference : LootContext.EntityReference.values()) {
+            SOURCES.put(entityReference.asString(), new NameSource(entityReference.getParameter()));
         }
-
-        @Override
-        public String asString() {
-            return this.name;
+        for (Enum enum_ : LootContext.BlockEntityReference.values()) {
+            SOURCES.put(((LootContext.BlockEntityReference)enum_).asString(), new NameSource(((LootContext.BlockEntityReference)enum_).getParameter()));
         }
+        CODEC = RecordCodecBuilder.mapCodec(instance -> CopyNameLootFunction.addConditionsField(instance).and(((MapCodec)SOURCES.getCodec(Codec.STRING).fieldOf("source")).forGetter(function -> function.source)).apply((Applicative<CopyNameLootFunction, ?>)instance, CopyNameLootFunction::new));
+    }
 
-        static {
-            CODEC = StringIdentifiable.createCodec(Source::values);
-        }
+    public record NameSource(ContextParameter<?> param) {
     }
 }
 

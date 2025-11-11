@@ -16,6 +16,7 @@ import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
@@ -113,12 +114,12 @@ Element {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() != 0) {
             return false;
         }
         for (AlternativeButtonWidget lv : this.alternativeButtons) {
-            if (!lv.mouseClicked(mouseX, mouseY, button)) continue;
+            if (!lv.mouseClicked(click, doubled)) continue;
             this.lastClickedRecipe = lv.recipeId;
             return true;
         }
@@ -126,7 +127,7 @@ Element {
     }
 
     @Override
-    public boolean isMouseOver(double mouseX, double mouseY) {
+    public boolean isMouseOver(double d, double e) {
         return false;
     }
 

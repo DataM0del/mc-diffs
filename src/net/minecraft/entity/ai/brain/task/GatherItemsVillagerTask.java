@@ -96,7 +96,7 @@ extends MultiTickTask<VillagerEntity> {
             break;
         }
         if (!lv2.isEmpty()) {
-            TargetUtil.give(villager, lv2, target.getPos());
+            TargetUtil.give(villager, lv2, target.getEntityPos());
         }
     }
 

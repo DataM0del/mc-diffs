@@ -89,7 +89,7 @@ extends BlockEntity {
             blockEntity.active = ConduitBlockEntity.updateActivatingBlocks(world, pos, list);
             ConduitBlockEntity.openEye(blockEntity, list);
         }
-        LivingEntity lv = LazyEntityReference.resolve(blockEntity.targetEntity, world, LivingEntity.class);
+        LivingEntity lv = LazyEntityReference.getLivingEntity(blockEntity.targetEntity, world);
         ConduitBlockEntity.spawnNautilusParticles(world, pos, list, lv, blockEntity.ticks);
         if (blockEntity.isActive()) {
             blockEntity.ticksActive += 1.0f;
@@ -180,7 +180,7 @@ extends BlockEntity {
 
     private static void tryAttack(ServerWorld world, BlockPos pos, BlockState state, ConduitBlockEntity blockEntity, boolean canAttack) {
         LazyEntityReference<LivingEntity> lv = ConduitBlockEntity.getValidTarget(blockEntity.targetEntity, world, pos, canAttack);
-        LivingEntity lv2 = LazyEntityReference.resolve(lv, world, LivingEntity.class);
+        LivingEntity lv2 = LazyEntityReference.getLivingEntity(lv, world);
         if (lv2 != null) {
             world.playSound(null, lv2.getX(), lv2.getY(), lv2.getZ(), SoundEvents.BLOCK_CONDUIT_ATTACK_TARGET, SoundCategory.BLOCKS, 1.0f, 1.0f);
             lv2.damage(world, world.getDamageSources().magic(), 4.0f);
@@ -199,7 +199,7 @@ extends BlockEntity {
         if (currentTarget == null) {
             return ConduitBlockEntity.findAttackTarget(world, pos);
         }
-        LivingEntity lv = LazyEntityReference.resolve(currentTarget, world, LivingEntity.class);
+        LivingEntity lv = LazyEntityReference.getLivingEntity(currentTarget, world);
         if (lv == null || !lv.isAlive() || !pos.isWithinDistance(lv.getBlockPos(), 8.0)) {
             return null;
         }
@@ -212,7 +212,7 @@ extends BlockEntity {
         if (list.isEmpty()) {
             return null;
         }
-        return new LazyEntityReference<LivingEntity>(Util.getRandom(list, world.random));
+        return LazyEntityReference.of(Util.getRandom(list, world.random));
     }
 
     private static Box getAttackZone(BlockPos pos) {

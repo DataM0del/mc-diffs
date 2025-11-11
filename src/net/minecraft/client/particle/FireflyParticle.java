@@ -9,20 +9,20 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class FireflyParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private static final float field_56803 = 0.3f;
     private static final float field_56804 = 0.1f;
     private static final float field_56801 = 0.5f;
@@ -30,8 +30,8 @@ extends SpriteBillboardParticle {
     private static final int MIN_MAX_AGE = 200;
     private static final int MAX_MAX_AGE = 300;
 
-    FireflyParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i) {
-        super(arg, d, e, f, g, h, i);
+    FireflyParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i, Sprite arg2) {
+        super(arg, d, e, f, g, h, i, arg2);
         this.ascending = true;
         this.velocityMultiplier = 0.96f;
         this.scale *= 0.75f;
@@ -41,8 +41,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
     }
 
     @Override
@@ -87,18 +87,12 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            FireflyParticle lv = new FireflyParticle(arg2, d, e, f, 0.5 - arg2.random.nextDouble(), arg2.random.nextBoolean() ? h : -h, 0.5 - arg2.random.nextDouble());
-            lv.setMaxAge(arg2.random.nextBetween(200, 300));
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            FireflyParticle lv = new FireflyParticle(arg2, d, e, f, 0.5 - arg3.nextDouble(), arg3.nextBoolean() ? h : -h, 0.5 - arg3.nextDouble(), this.spriteProvider.getSprite(arg3));
+            lv.setMaxAge(arg3.nextBetween(200, 300));
             lv.scale(1.5f);
-            lv.setSprite(this.spriteProvider);
             lv.setAlpha(0.0f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

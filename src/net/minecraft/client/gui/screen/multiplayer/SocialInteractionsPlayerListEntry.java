@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
@@ -31,7 +32,7 @@ import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.TexturedButtonWidget;
 import net.minecraft.client.network.SocialInteractionsManager;
 import net.minecraft.client.session.report.AbuseReportContext;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -98,7 +99,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
         SocialInteractionsManager lv4 = client.getSocialInteractionsManager();
         boolean bl2 = client.getChatRestriction().allowsChat(client.isInSingleplayer());
         boolean bl = bl3 = !client.player.getUuid().equals(uuid);
-        if (bl3 && bl2 && !lv4.isPlayerBlocked(uuid)) {
+        if (SharedConstants.SOCIAL_INTERACTIONS || bl3 && bl2 && !lv4.isPlayerBlocked(uuid)) {
             this.reportButton = new TexturedButtonWidget(0, 0, 20, 20, REPORT_BUTTON_TEXTURES, button -> lv.tryShowDraftScreen(client, parent, () -> client.setScreen(new AbuseReportTypeScreen(parent, lv, this)), false), Text.translatable("gui.socialInteractions.report")){
 
                 @Override
@@ -154,36 +155,36 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-        int s;
-        int p = x + 4;
-        int q = y + (entryHeight - 24) / 2;
-        int r = p + 24 + 4;
+    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+        int n;
+        int k = this.getContentX() + 4;
+        int l = this.getContentY() + (this.getContentHeight() - 24) / 2;
+        int m = k + 24 + 4;
         Text lv = this.getStatusText();
         if (lv == ScreenTexts.EMPTY) {
-            context.fill(x, y, x + entryWidth, y + entryHeight, GRAY_COLOR);
-            s = y + (entryHeight - this.client.textRenderer.fontHeight) / 2;
+            context.fill(this.getContentX(), this.getContentY(), this.getContentRightEnd(), this.getContentBottomEnd(), GRAY_COLOR);
+            n = this.getContentY() + (this.getContentHeight() - this.client.textRenderer.fontHeight) / 2;
         } else {
-            context.fill(x, y, x + entryWidth, y + entryHeight, DARK_GRAY_COLOR);
-            s = y + (entryHeight - (this.client.textRenderer.fontHeight + this.client.textRenderer.fontHeight)) / 2;
-            context.drawTextWithShadow(this.client.textRenderer, lv, r, s + 12, LIGHT_GRAY_COLOR);
+            context.fill(this.getContentX(), this.getContentY(), this.getContentRightEnd(), this.getContentBottomEnd(), DARK_GRAY_COLOR);
+            n = this.getContentY() + (this.getContentHeight() - (this.client.textRenderer.fontHeight + this.client.textRenderer.fontHeight)) / 2;
+            context.drawTextWithShadow(this.client.textRenderer, lv, m, n + 12, LIGHT_GRAY_COLOR);
         }
-        PlayerSkinDrawer.draw(context, this.skinSupplier.get(), p, q, 24);
-        context.drawTextWithShadow(this.client.textRenderer, this.name, r, s, WHITE_COLOR);
+        PlayerSkinDrawer.draw(context, this.skinSupplier.get(), k, l, 24);
+        context.drawTextWithShadow(this.client.textRenderer, this.name, m, n, WHITE_COLOR);
         if (this.offline) {
-            context.fill(p, q, p + 24, q + 24, BLACK_COLOR);
+            context.fill(k, l, k + 24, l + 24, BLACK_COLOR);
         }
         if (this.hideButton != null && this.showButton != null && this.reportButton != null) {
             float g = this.timeCounter;
-            this.hideButton.setX(x + (entryWidth - this.hideButton.getWidth() - 4) - 20 - 4);
-            this.hideButton.setY(y + (entryHeight - this.hideButton.getHeight()) / 2);
-            this.hideButton.render(context, mouseX, mouseY, tickProgress);
-            this.showButton.setX(x + (entryWidth - this.showButton.getWidth() - 4) - 20 - 4);
-            this.showButton.setY(y + (entryHeight - this.showButton.getHeight()) / 2);
-            this.showButton.render(context, mouseX, mouseY, tickProgress);
-            this.reportButton.setX(x + (entryWidth - this.showButton.getWidth() - 4));
-            this.reportButton.setY(y + (entryHeight - this.showButton.getHeight()) / 2);
-            this.reportButton.render(context, mouseX, mouseY, tickProgress);
+            this.hideButton.setX(this.getContentX() + (this.getContentWidth() - this.hideButton.getWidth() - 4) - 20 - 4);
+            this.hideButton.setY(this.getContentY() + (this.getContentHeight() - this.hideButton.getHeight()) / 2);
+            this.hideButton.render(context, mouseX, mouseY, deltaTicks);
+            this.showButton.setX(this.getContentX() + (this.getContentWidth() - this.showButton.getWidth() - 4) - 20 - 4);
+            this.showButton.setY(this.getContentY() + (this.getContentHeight() - this.showButton.getHeight()) / 2);
+            this.showButton.render(context, mouseX, mouseY, deltaTicks);
+            this.reportButton.setX(this.getContentX() + (this.getContentWidth() - this.showButton.getWidth() - 4));
+            this.reportButton.setY(this.getContentY() + (this.getContentHeight() - this.showButton.getHeight()) / 2);
+            this.reportButton.render(context, mouseX, mouseY, deltaTicks);
             if (g == this.timeCounter) {
                 this.timeCounter = 0.0f;
             }

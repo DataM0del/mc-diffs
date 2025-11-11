@@ -35,8 +35,8 @@ public class VersionCommand {
         sender.accept(Text.translatable("commands.version.series", lv.dataVersion().series()));
         sender.accept(Text.translatable("commands.version.protocol", lv.protocolVersion(), "0x" + Integer.toHexString(lv.protocolVersion())));
         sender.accept(Text.translatable("commands.version.build_time", Text.of(lv.buildTime())));
-        sender.accept(Text.translatable("commands.version.pack.resource", lv.packVersion(ResourceType.CLIENT_RESOURCES)));
-        sender.accept(Text.translatable("commands.version.pack.data", lv.packVersion(ResourceType.SERVER_DATA)));
+        sender.accept(Text.translatable("commands.version.pack.resource", lv.packVersion(ResourceType.CLIENT_RESOURCES).toString()));
+        sender.accept(Text.translatable("commands.version.pack.data", lv.packVersion(ResourceType.SERVER_DATA).toString()));
         sender.accept(lv.stable() ? STABLE_YES_TEXT : STABLE_NO_TEXT);
     }
 }

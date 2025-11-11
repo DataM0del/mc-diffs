@@ -24,7 +24,7 @@ extends GameOptionsScreen {
     private static final Text TITLE = Text.translatable("options.mouse_settings.title");
 
     private static SimpleOption<?>[] getOptions(GameOptions gameOptions) {
-        return new SimpleOption[]{gameOptions.getMouseSensitivity(), gameOptions.getInvertYMouse(), gameOptions.getMouseWheelSensitivity(), gameOptions.getDiscreteMouseScroll(), gameOptions.getTouchscreen()};
+        return new SimpleOption[]{gameOptions.getMouseSensitivity(), gameOptions.getTouchscreen(), gameOptions.getMouseWheelSensitivity(), gameOptions.getDiscreteMouseScroll(), gameOptions.getInvertMouseX(), gameOptions.getInvertMouseY(), gameOptions.getAllowCursorChanges()};
     }
 
     public MouseOptionsScreen(Screen parent, GameOptions gameOptions) {

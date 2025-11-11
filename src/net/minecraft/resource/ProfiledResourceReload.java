@@ -25,14 +25,14 @@ extends SimpleResourceReload<Summary> {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final Stopwatch reloadTimer = Stopwatch.createUnstarted();
 
-    public static ResourceReload start(ResourceManager manager2, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage) {
+    public static ResourceReload start(ResourceManager manager, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage) {
         ProfiledResourceReload lv = new ProfiledResourceReload(reloaders);
-        lv.start(prepareExecutor, applyExecutor, manager2, reloaders, (synchronizer, manager, reloader, prepare, apply) -> {
+        lv.start(prepareExecutor, applyExecutor, manager, reloaders, (store, reloadSynchronizer, reloader, prepare, apply) -> {
             AtomicLong atomicLong = new AtomicLong();
             AtomicLong atomicLong2 = new AtomicLong();
             AtomicLong atomicLong3 = new AtomicLong();
             AtomicLong atomicLong4 = new AtomicLong();
-            CompletableFuture<Void> completableFuture = reloader.reload(synchronizer, manager, ProfiledResourceReload.getProfiledExecutor(prepare, atomicLong, atomicLong2, reloader.getName()), ProfiledResourceReload.getProfiledExecutor(apply, atomicLong3, atomicLong4, reloader.getName()));
+            CompletableFuture<Void> completableFuture = reloader.reload(store, ProfiledResourceReload.getProfiledExecutor(prepare, atomicLong, atomicLong2, reloader.getName()), reloadSynchronizer, ProfiledResourceReload.getProfiledExecutor(apply, atomicLong3, atomicLong4, reloader.getName()));
             return completableFuture.thenApplyAsync(v -> {
                 LOGGER.debug("Finished reloading {}", (Object)reloader.getName());
                 return new Summary(reloader.getName(), atomicLong, atomicLong2, atomicLong3, atomicLong4);

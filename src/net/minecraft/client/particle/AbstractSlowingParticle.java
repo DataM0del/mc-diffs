@@ -9,14 +9,15 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.SpriteBillboardParticle;
+import net.minecraft.client.particle.BillboardParticle;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class AbstractSlowingParticle
-extends SpriteBillboardParticle {
-    protected AbstractSlowingParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i) {
-        super(arg, d, e, f, g, h, i);
+extends BillboardParticle {
+    protected AbstractSlowingParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i, Sprite arg2) {
+        super(arg, d, e, f, g, h, i, arg2);
         this.velocityMultiplier = 0.96f;
         this.velocityX = this.velocityX * (double)0.01f + g;
         this.velocityY = this.velocityY * (double)0.01f + h;

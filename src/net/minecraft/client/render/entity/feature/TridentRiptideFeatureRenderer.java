@@ -10,8 +10,7 @@ package net.minecraft.client.render.entity.feature;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
@@ -34,13 +33,11 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, PlayerEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, PlayerEntityRenderState arg3, float f, float g) {
         if (!arg3.usingRiptide) {
             return;
         }
-        VertexConsumer lv = arg2.getBuffer(this.model.getLayer(TEXTURE));
-        this.model.setAngles(arg3);
-        this.model.render(arg, lv, i, OverlayTexture.DEFAULT_UV);
+        arg2.submitModel(this.model, arg3, arg, this.model.getLayer(TEXTURE), i, OverlayTexture.DEFAULT_UV, arg3.outlineColor, null);
     }
 }
 

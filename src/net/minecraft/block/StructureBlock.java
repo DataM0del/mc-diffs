@@ -58,7 +58,7 @@ implements OperatorBlock {
     @Override
     public void onPlaced(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
         BlockEntity lv;
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         if (placer != null && (lv = world.getBlockEntity(pos)) instanceof StructureBlockBlockEntity) {

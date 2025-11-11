@@ -30,6 +30,7 @@ public class GameRuleCommand {
         ServerCommandSource lv = context.getSource();
         Object lv2 = lv.getServer().getGameRules().get(key);
         ((GameRules.Rule)lv2).set(context, "value");
+        lv.getServer().onGameRuleUpdated(key.getName(), (GameRules.Rule<?>)lv2);
         lv.sendFeedback(() -> Text.translatable("commands.gamerule.set", key.getName(), lv2.toString()), true);
         return ((GameRules.Rule)lv2).getCommandResult();
     }

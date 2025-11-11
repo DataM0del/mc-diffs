@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public interface Font
 extends AutoCloseable {
-    public static final float field_48382 = 7.0f;
+    public static final float DEFAULT_ASCENT = 7.0f;
 
     @Override
     default public void close() {

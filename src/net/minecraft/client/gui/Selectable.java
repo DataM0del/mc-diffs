@@ -20,7 +20,7 @@ extends Navigable,
 Narratable {
     public SelectionType getType();
 
-    default public boolean isNarratable() {
+    default public boolean isInteractable() {
         return true;
     }
 

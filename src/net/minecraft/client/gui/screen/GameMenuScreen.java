@@ -20,9 +20,7 @@ import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.OpenToLanScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.StatsScreen;
-import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.multiplayer.SocialInteractionsScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
@@ -31,9 +29,7 @@ import net.minecraft.client.gui.widget.GridWidget;
 import net.minecraft.client.gui.widget.SimplePositioningWidget;
 import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
-import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.GameOptions;
-import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.toast.NowPlayingToast;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.dialog.Dialogs;
@@ -90,7 +86,8 @@ extends Screen {
         if (this.showMenu) {
             this.initWidgets();
         }
-        this.addDrawableChild(new TextWidget(0, this.showMenu ? 40 : 10, this.width, this.textRenderer.fontHeight, this.title, this.textRenderer));
+        int i = this.textRenderer.getWidth(this.title);
+        this.addDrawableChild(new TextWidget(this.width / 2 - i / 2, this.showMenu ? 40 : 10, i, this.textRenderer.fontHeight, this.title, this.textRenderer));
     }
 
     private void initWidgets() {
@@ -117,7 +114,7 @@ extends Screen {
         }
         this.exitButton = lv2.add(ButtonWidget.builder(ScreenTexts.returnToMenuOrDisconnect(this.client.isInSingleplayer()), button -> {
             button.active = false;
-            this.client.getAbuseReportContext().tryShowDraftScreen(this.client, this, () -> GameMenuScreen.disconnect(this.client, ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
+            this.client.getAbuseReportContext().tryShowDraftScreen(this.client, this, () -> this.client.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
         }).width(204).build(), 2);
         lv.refreshPositions();
         SimplePositioningWidget.setPos(lv, 0, 0, this.width, this.height, 0.5f, 0.25f);
@@ -149,27 +146,6 @@ extends Screen {
     private void addFeedbackAndCustomOptionsButtons(MinecraftClient client, RegistryEntry<Dialog> dialog, GridWidget.Adder gridAdder) {
         gridAdder.add(this.createButton(FEEDBACK_TEXT, () -> new FeedbackScreen(this)));
         gridAdder.add(ButtonWidget.builder(dialog.value().common().getExternalTitle(), button -> arg.player.networkHandler.showDialog(dialog, this)).width(98).tooltip(CUSTOM_OPTIONS_TOOLTIP).build());
-    }
-
-    public static void disconnect(MinecraftClient client, Text disconnectReason) {
-        boolean bl = client.isInSingleplayer();
-        ServerInfo lv = client.getCurrentServerEntry();
-        if (client.world != null) {
-            client.world.disconnect(disconnectReason);
-        }
-        if (bl) {
-            client.disconnectWithSavingScreen();
-        } else {
-            client.disconnectWithProgressScreen();
-        }
-        TitleScreen lv2 = new TitleScreen();
-        if (bl) {
-            client.setScreen(lv2);
-        } else if (lv != null && lv.isRealm()) {
-            client.setScreen(new RealmsMainScreen(lv2));
-        } else {
-            client.setScreen(new MultiplayerScreen(lv2));
-        }
     }
 
     @Override

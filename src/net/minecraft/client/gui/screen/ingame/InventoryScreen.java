@@ -11,13 +11,14 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenPos;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.RecipeBookScreen;
 import net.minecraft.client.gui.screen.ingame.StatusEffectsDisplay;
 import net.minecraft.client.gui.screen.recipebook.AbstractCraftingRecipeBookWidget;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.client.render.entity.EntityRenderManager;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.entity.LivingEntity;
@@ -134,20 +135,23 @@ extends RecipeBookScreen<PlayerScreenHandler> {
     }
 
     public static void drawEntity(DrawContext drawer, int x1, int y1, int x2, int y2, float scale, Vector3f translation, Quaternionf rotation, @Nullable Quaternionf overrideCameraAngle, LivingEntity entity) {
-        EntityRenderDispatcher lv = MinecraftClient.getInstance().getEntityRenderDispatcher();
+        EntityRenderManager lv = MinecraftClient.getInstance().getEntityRenderDispatcher();
         EntityRenderer<?, LivingEntity> lv2 = lv.getRenderer(entity);
         LivingEntity lv3 = lv2.getAndUpdateRenderState(entity, 1.0f);
+        ((EntityRenderState)((Object)lv3)).light = 0xF000F0;
         ((EntityRenderState)((Object)lv3)).hitbox = null;
+        ((EntityRenderState)((Object)lv3)).shadowPieces.clear();
+        ((EntityRenderState)((Object)lv3)).outlineColor = 0;
         drawer.addEntity((EntityRenderState)((Object)lv3), scale, translation, rotation, overrideCameraAngle, x1, y1, x2, y2);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(Click click) {
         if (this.mouseDown) {
             this.mouseDown = false;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(click);
     }
 }
 

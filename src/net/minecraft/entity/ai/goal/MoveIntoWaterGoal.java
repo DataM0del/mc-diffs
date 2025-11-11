@@ -20,7 +20,7 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        return this.mob.isOnGround() && !this.mob.getWorld().getFluidState(this.mob.getBlockPos()).isIn(FluidTags.WATER);
+        return this.mob.isOnGround() && !this.mob.getEntityWorld().getFluidState(this.mob.getBlockPos()).isIn(FluidTags.WATER);
     }
 
     @Override
@@ -28,7 +28,7 @@ extends Goal {
         Vec3i lv = null;
         Iterable<BlockPos> iterable = BlockPos.iterate(MathHelper.floor(this.mob.getX() - 2.0), MathHelper.floor(this.mob.getY() - 2.0), MathHelper.floor(this.mob.getZ() - 2.0), MathHelper.floor(this.mob.getX() + 2.0), this.mob.getBlockY(), MathHelper.floor(this.mob.getZ() + 2.0));
         for (BlockPos lv2 : iterable) {
-            if (!this.mob.getWorld().getFluidState(lv2).isIn(FluidTags.WATER)) continue;
+            if (!this.mob.getEntityWorld().getFluidState(lv2).isIn(FluidTags.WATER)) continue;
             lv = lv2;
             break;
         }

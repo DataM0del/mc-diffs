@@ -57,7 +57,7 @@ public class GiveCommand {
                 if (lv4 != null) {
                     lv4.setDespawnImmediately();
                 }
-                lv2.getWorld().playSound(null, lv2.getX(), lv2.getY(), lv2.getZ(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.2f, ((lv2.getRandom().nextFloat() - lv2.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
+                lv2.getEntityWorld().playSound(null, lv2.getX(), lv2.getY(), lv2.getZ(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.PLAYERS, 0.2f, ((lv2.getRandom().nextFloat() - lv2.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f);
                 lv2.currentScreenHandler.sendContentUpdates();
             }
         }

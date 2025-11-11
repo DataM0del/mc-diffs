@@ -117,7 +117,7 @@ extends BlockWithEntity {
         BlockEntity lv = world.getBlockEntity(pos);
         if (lv instanceof ShulkerBoxBlockEntity) {
             ShulkerBoxBlockEntity lv2 = (ShulkerBoxBlockEntity)lv;
-            if (!world.isClient && player.shouldSkipBlockDrops() && !lv2.isEmpty()) {
+            if (!world.isClient() && player.shouldSkipBlockDrops() && !lv2.isEmpty()) {
                 ItemStack lv3 = ShulkerBoxBlock.getItemStack(this.getColor());
                 lv3.applyComponentsFrom(lv.createComponentMap());
                 ItemEntity lv4 = new ItemEntity(world, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, lv3);
@@ -180,7 +180,7 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 

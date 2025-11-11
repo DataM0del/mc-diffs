@@ -14,7 +14,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.world.GameRules;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.world.spawner.SpecialSpawner;
@@ -25,10 +24,7 @@ implements SpecialSpawner {
     private int cooldown;
 
     @Override
-    public void spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
-        if (!spawnAnimals || !world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
-            return;
-        }
+    public void spawn(ServerWorld world, boolean spawnMonsters) {
         --this.cooldown;
         if (this.cooldown > 0) {
             return;

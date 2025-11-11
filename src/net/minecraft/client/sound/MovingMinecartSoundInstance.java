@@ -61,7 +61,7 @@ extends MovingSoundInstance {
         this.z = (float)this.minecart.getZ();
         float f = (float)this.minecart.getVelocity().horizontalLength();
         boolean bl2 = bl = !this.minecart.isOnRail() && this.minecart.getController() instanceof ExperimentalMinecartController;
-        if (f >= 0.01f && this.minecart.getWorld().getTickManager().shouldTick() && !bl) {
+        if (f >= 0.01f && this.minecart.getEntityWorld().getTickManager().shouldTick() && !bl) {
             this.distance = MathHelper.clamp(this.distance + 0.0025f, 0.0f, 1.0f);
             this.volume = MathHelper.lerp(MathHelper.clamp(f, 0.0f, 0.5f), 0.0f, 0.7f);
         } else {

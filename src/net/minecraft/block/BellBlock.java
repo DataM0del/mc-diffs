@@ -139,7 +139,7 @@ extends BlockWithEntity {
 
     public boolean ring(@Nullable Entity entity, World world, BlockPos pos, @Nullable Direction direction) {
         BlockEntity lv = world.getBlockEntity(pos);
-        if (!world.isClient && lv instanceof BellBlockEntity) {
+        if (!world.isClient() && lv instanceof BellBlockEntity) {
             if (direction == null) {
                 direction = world.getBlockState(pos).get(FACING);
             }
@@ -259,7 +259,7 @@ extends BlockWithEntity {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return BellBlock.validateTicker(type, BlockEntityType.BELL, world.isClient ? BellBlockEntity::clientTick : BellBlockEntity::serverTick);
+        return BellBlock.validateTicker(type, BlockEntityType.BELL, world.isClient() ? BellBlockEntity::clientTick : BellBlockEntity::serverTick);
     }
 
     @Override

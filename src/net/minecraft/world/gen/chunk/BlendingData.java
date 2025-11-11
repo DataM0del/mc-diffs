@@ -331,22 +331,22 @@ public class BlendingData {
 
     private static int getX(int index) {
         if (index < NORTH_WEST_END_INDEX) {
-            return BlendingData.method_39355(LAST_CHUNK_BIOME_INDEX - index);
+            return BlendingData.clampPositive(LAST_CHUNK_BIOME_INDEX - index);
         }
         int j = index - NORTH_WEST_END_INDEX;
-        return CHUNK_BIOME_END_INDEX - BlendingData.method_39355(CHUNK_BIOME_END_INDEX - j);
+        return CHUNK_BIOME_END_INDEX - BlendingData.clampPositive(CHUNK_BIOME_END_INDEX - j);
     }
 
     private static int getZ(int index) {
         if (index < NORTH_WEST_END_INDEX) {
-            return BlendingData.method_39355(index - LAST_CHUNK_BIOME_INDEX);
+            return BlendingData.clampPositive(index - LAST_CHUNK_BIOME_INDEX);
         }
         int j = index - NORTH_WEST_END_INDEX;
-        return CHUNK_BIOME_END_INDEX - BlendingData.method_39355(j - CHUNK_BIOME_END_INDEX);
+        return CHUNK_BIOME_END_INDEX - BlendingData.clampPositive(j - CHUNK_BIOME_END_INDEX);
     }
 
-    private static int method_39355(int i) {
-        return i & ~(i >> 31);
+    private static int clampPositive(int value) {
+        return value & ~(value >> 31);
     }
 
     public HeightLimitView getOldHeightLimit() {

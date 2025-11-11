@@ -13,6 +13,7 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -21,6 +22,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Util;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.debug.DebugDataStore;
 
 @Environment(value=EnvType.CLIENT)
 public class CollisionDebugRenderer
@@ -34,12 +36,12 @@ implements DebugRenderer.Renderer {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
         double g = Util.getMeasuringTimeNano();
         if (g - this.lastUpdateTime > 1.0E8) {
             this.lastUpdateTime = g;
             Entity lv = this.client.gameRenderer.getCamera().getFocusedEntity();
-            this.collisions = ImmutableList.copyOf(lv.getWorld().getCollisions(lv, lv.getBoundingBox().expand(6.0)));
+            this.collisions = ImmutableList.copyOf(lv.getEntityWorld().getCollisions(lv, lv.getBoundingBox().expand(6.0)));
         }
         VertexConsumer lv2 = vertexConsumers.getBuffer(RenderLayer.getLines());
         for (VoxelShape lv3 : this.collisions) {

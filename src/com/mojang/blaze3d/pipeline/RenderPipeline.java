@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.gl.Defines;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.util.Identifier;
@@ -74,7 +75,7 @@ public class RenderPipeline {
     }
 
     public int getSortKey() {
-        return this.sortKey;
+        return SharedConstants.SHUFFLE_UI_RENDERING_ORDER ? super.hashCode() * (sortKeySeed + 1) : this.sortKey;
     }
 
     public static void updateSortKeySeed() {

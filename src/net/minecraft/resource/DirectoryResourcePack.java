@@ -9,6 +9,7 @@ import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystems;
 import java.nio.file.FileVisitOption;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -60,7 +61,18 @@ extends AbstractFileResourcePack {
     }
 
     public static boolean isValidPath(Path path) {
-        return true;
+        if (!SharedConstants.VALIDATE_RESOURCE_PATH_CASE) {
+            return true;
+        }
+        if (path.getFileSystem() != FileSystems.getDefault()) {
+            return true;
+        }
+        try {
+            return path.toRealPath(new LinkOption[0]).endsWith(path);
+        } catch (IOException iOException) {
+            LOGGER.warn("Failed to resolve real path for {}", (Object)path, (Object)iOException);
+            return false;
+        }
     }
 
     @Override

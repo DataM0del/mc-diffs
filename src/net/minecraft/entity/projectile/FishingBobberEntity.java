@@ -131,7 +131,7 @@ extends ProjectileEntity {
     public void onTrackedDataSet(TrackedData<?> data) {
         if (HOOK_ENTITY_ID.equals(data)) {
             int i = this.getDataTracker().get(HOOK_ENTITY_ID);
-            Entity entity = this.hookedEntity = i > 0 ? this.getWorld().getEntityById(i - 1) : null;
+            Entity entity = this.hookedEntity = i > 0 ? this.getEntityWorld().getEntityById(i - 1) : null;
         }
         if (CAUGHT_FISH.equals(data)) {
             this.caughtFish = this.getDataTracker().get(CAUGHT_FISH);
@@ -151,7 +151,7 @@ extends ProjectileEntity {
     @Override
     public void tick() {
         boolean bl;
-        this.velocityRandom.setSeed(this.getUuid().getLeastSignificantBits() ^ this.getWorld().getTime());
+        this.velocityRandom.setSeed(this.getUuid().getLeastSignificantBits() ^ this.getEntityWorld().getTime());
         this.getInterpolator().tick();
         super.tick();
         PlayerEntity lv = this.getPlayerOwner();
@@ -159,7 +159,7 @@ extends ProjectileEntity {
             this.discard();
             return;
         }
-        if (!this.getWorld().isClient && this.removeIfInvalid(lv)) {
+        if (!this.getEntityWorld().isClient() && this.removeIfInvalid(lv)) {
             return;
         }
         if (this.isOnGround()) {
@@ -173,9 +173,9 @@ extends ProjectileEntity {
         }
         float f = 0.0f;
         BlockPos lv2 = this.getBlockPos();
-        FluidState lv3 = this.getWorld().getFluidState(lv2);
+        FluidState lv3 = this.getEntityWorld().getFluidState(lv2);
         if (lv3.isIn(FluidTags.WATER)) {
-            f = lv3.getHeight(this.getWorld(), lv2);
+            f = lv3.getHeight(this.getEntityWorld(), lv2);
         }
         boolean bl2 = bl = f > 0.0f;
         if (this.state == State.FLYING) {
@@ -193,7 +193,7 @@ extends ProjectileEntity {
         } else {
             if (this.state == State.HOOKED_IN_ENTITY) {
                 if (this.hookedEntity != null) {
-                    if (this.hookedEntity.isRemoved() || this.hookedEntity.getWorld().getRegistryKey() != this.getWorld().getRegistryKey()) {
+                    if (this.hookedEntity.isRemoved() || !this.hookedEntity.isInteractable() || this.hookedEntity.getEntityWorld().getRegistryKey() != this.getEntityWorld().getRegistryKey()) {
                         this.updateHookedEntityId(null);
                         this.state = State.FLYING;
                     } else {
@@ -215,7 +215,7 @@ extends ProjectileEntity {
                     if (this.caughtFish) {
                         this.setVelocity(this.getVelocity().add(0.0, -0.1 * (double)this.velocityRandom.nextFloat() * (double)this.velocityRandom.nextFloat(), 0.0));
                     }
-                    if (!this.getWorld().isClient) {
+                    if (!this.getEntityWorld().isClient()) {
                         this.tickFishingLogic(lv2);
                     }
                 } else {
@@ -238,15 +238,17 @@ extends ProjectileEntity {
     }
 
     private boolean removeIfInvalid(PlayerEntity player) {
-        ItemStack lv = player.getMainHandStack();
-        ItemStack lv2 = player.getOffHandStack();
-        boolean bl = lv.isOf(Items.FISHING_ROD);
-        boolean bl2 = lv2.isOf(Items.FISHING_ROD);
-        if (player.isRemoved() || !player.isAlive() || !bl && !bl2 || this.squaredDistanceTo(player) > 1024.0) {
-            this.discard();
-            return true;
+        if (player.isInteractable()) {
+            ItemStack lv = player.getMainHandStack();
+            ItemStack lv2 = player.getOffHandStack();
+            boolean bl = lv.isOf(Items.FISHING_ROD);
+            boolean bl2 = lv2.isOf(Items.FISHING_ROD);
+            if ((bl || bl2) && this.squaredDistanceTo(player) <= 1024.0) {
+                return false;
+            }
         }
-        return false;
+        this.discard();
+        return true;
     }
 
     private void checkForCollision() {
@@ -262,7 +264,7 @@ extends ProjectileEntity {
     @Override
     protected void onEntityHit(EntityHitResult entityHitResult) {
         super.onEntityHit(entityHitResult);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.updateHookedEntityId(entityHitResult.getEntity());
         }
     }
@@ -279,13 +281,13 @@ extends ProjectileEntity {
     }
 
     private void tickFishingLogic(BlockPos pos) {
-        ServerWorld lv = (ServerWorld)this.getWorld();
+        ServerWorld lv = (ServerWorld)this.getEntityWorld();
         int i = 1;
         BlockPos lv2 = pos.up();
-        if (this.random.nextFloat() < 0.25f && this.getWorld().hasRain(lv2)) {
+        if (this.random.nextFloat() < 0.25f && this.getEntityWorld().hasRain(lv2)) {
             ++i;
         }
-        if (this.random.nextFloat() < 0.5f && !this.getWorld().isSkyVisible(lv2)) {
+        if (this.random.nextFloat() < 0.5f && !this.getEntityWorld().isSkyVisible(lv2)) {
             --i;
         }
         if (this.hookCountdown > 0) {
@@ -381,12 +383,12 @@ extends ProjectileEntity {
     }
 
     private PositionType getPositionType(BlockPos pos) {
-        BlockState lv = this.getWorld().getBlockState(pos);
+        BlockState lv = this.getEntityWorld().getBlockState(pos);
         if (lv.isAir() || lv.isOf(Blocks.LILY_PAD)) {
             return PositionType.ABOVE_WATER;
         }
         FluidState lv2 = lv.getFluidState();
-        if (lv2.isIn(FluidTags.WATER) && lv2.isStill() && lv.getCollisionShape(this.getWorld(), pos).isEmpty()) {
+        if (lv2.isIn(FluidTags.WATER) && lv2.isStill() && lv.getCollisionShape(this.getEntityWorld(), pos).isEmpty()) {
             return PositionType.INSIDE_WATER;
         }
         return PositionType.INVALID;
@@ -406,29 +408,29 @@ extends ProjectileEntity {
 
     public int use(ItemStack usedItem) {
         PlayerEntity lv = this.getPlayerOwner();
-        if (this.getWorld().isClient || lv == null || this.removeIfInvalid(lv)) {
+        if (this.getEntityWorld().isClient() || lv == null || this.removeIfInvalid(lv)) {
             return 0;
         }
         int i = 0;
         if (this.hookedEntity != null) {
             this.pullHookedEntity(this.hookedEntity);
             Criteria.FISHING_ROD_HOOKED.trigger((ServerPlayerEntity)lv, usedItem, this, Collections.emptyList());
-            this.getWorld().sendEntityStatus(this, EntityStatuses.PULL_HOOKED_ENTITY);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PULL_HOOKED_ENTITY);
             i = this.hookedEntity instanceof ItemEntity ? 3 : 5;
         } else if (this.hookCountdown > 0) {
-            LootWorldContext lv2 = new LootWorldContext.Builder((ServerWorld)this.getWorld()).add(LootContextParameters.ORIGIN, this.getPos()).add(LootContextParameters.TOOL, usedItem).add(LootContextParameters.THIS_ENTITY, this).luck((float)this.luckBonus + lv.getLuck()).build(LootContextTypes.FISHING);
-            LootTable lv3 = this.getWorld().getServer().getReloadableRegistries().getLootTable(LootTables.FISHING_GAMEPLAY);
+            LootWorldContext lv2 = new LootWorldContext.Builder((ServerWorld)this.getEntityWorld()).add(LootContextParameters.ORIGIN, this.getEntityPos()).add(LootContextParameters.TOOL, usedItem).add(LootContextParameters.THIS_ENTITY, this).luck((float)this.luckBonus + lv.getLuck()).build(LootContextTypes.FISHING);
+            LootTable lv3 = this.getEntityWorld().getServer().getReloadableRegistries().getLootTable(LootTables.FISHING_GAMEPLAY);
             ObjectArrayList<ItemStack> list = lv3.generateLoot(lv2);
             Criteria.FISHING_ROD_HOOKED.trigger((ServerPlayerEntity)lv, usedItem, this, list);
             for (ItemStack lv4 : list) {
-                ItemEntity lv5 = new ItemEntity(this.getWorld(), this.getX(), this.getY(), this.getZ(), lv4);
+                ItemEntity lv5 = new ItemEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ(), lv4);
                 double d = lv.getX() - this.getX();
                 double e = lv.getY() - this.getY();
                 double f = lv.getZ() - this.getZ();
                 double g = 0.1;
                 lv5.setVelocity(d * 0.1, e * 0.1 + Math.sqrt(Math.sqrt(d * d + e * e + f * f)) * 0.08, f * 0.1);
-                this.getWorld().spawnEntity(lv5);
-                lv.getWorld().spawnEntity(new ExperienceOrbEntity(lv.getWorld(), lv.getX(), lv.getY() + 0.5, lv.getZ() + 0.5, this.random.nextInt(6) + 1));
+                this.getEntityWorld().spawnEntity(lv5);
+                lv.getEntityWorld().spawnEntity(new ExperienceOrbEntity(lv.getEntityWorld(), lv.getX(), lv.getY() + 0.5, lv.getZ() + 0.5, this.random.nextInt(6) + 1));
                 if (!lv4.isIn(ItemTags.FISHES)) continue;
                 lv.increaseStat(Stats.FISH_CAUGHT, 1);
             }
@@ -445,7 +447,7 @@ extends ProjectileEntity {
     public void handleStatus(byte status) {
         PlayerEntity lv;
         Entity entity;
-        if (status == EntityStatuses.PULL_HOOKED_ENTITY && this.getWorld().isClient && (entity = this.hookedEntity) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isMainPlayer()) {
+        if (status == EntityStatuses.PULL_HOOKED_ENTITY && this.getEntityWorld().isClient() && (entity = this.hookedEntity) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isMainPlayer()) {
             this.pullHookedEntity(this.hookedEntity);
         }
         super.handleStatus(status);
@@ -517,7 +519,7 @@ extends ProjectileEntity {
         super.onSpawnPacket(packet);
         if (this.getPlayerOwner() == null) {
             int i = packet.getEntityData();
-            LOGGER.error("Failed to recreate fishing hook on client. {} (id: {}) is not a valid owner.", (Object)this.getWorld().getEntityById(i), (Object)i);
+            LOGGER.error("Failed to recreate fishing hook on client. {} (id: {}) is not a valid owner.", (Object)this.getEntityWorld().getEntityById(i), (Object)i);
             this.discard();
         }
     }

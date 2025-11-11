@@ -60,7 +60,7 @@ public record JukeboxPlayableComponent(LazyRegistryEntryReference<JukeboxSong> s
         if (!lv2.isOf(Blocks.JUKEBOX) || lv2.get(JukeboxBlock.HAS_RECORD).booleanValue()) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             ItemStack lv3 = stack.splitUnlessCreative(1, player);
             BlockEntity blockEntity = world.getBlockEntity(pos);
             if (blockEntity instanceof JukeboxBlockEntity) {

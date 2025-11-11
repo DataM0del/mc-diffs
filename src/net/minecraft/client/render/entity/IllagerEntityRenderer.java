@@ -26,7 +26,7 @@ public abstract class IllagerEntityRenderer<T extends IllagerEntity, S extends I
 extends MobEntityRenderer<T, S, IllagerEntityModel<S>> {
     protected IllagerEntityRenderer(EntityRendererFactory.Context ctx, IllagerEntityModel<S> model, float shadowRadius) {
         super(ctx, model, shadowRadius);
-        this.addFeature(new HeadFeatureRenderer(this, ctx.getEntityModels()));
+        this.addFeature(new HeadFeatureRenderer(this, ctx.getEntityModels(), ctx.getPlayerSkinCache()));
     }
 
     @Override

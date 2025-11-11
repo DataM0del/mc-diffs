@@ -9,6 +9,10 @@ import org.jetbrains.annotations.Nullable;
 public interface Nameable {
     public Text getName();
 
+    default public String getStringifiedName() {
+        return this.getName().getString();
+    }
+
     default public boolean hasCustomName() {
         return this.getCustomName() != null;
     }

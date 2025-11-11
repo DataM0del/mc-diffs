@@ -38,6 +38,13 @@ public class Frustum {
         this.recession = frustum.recession;
     }
 
+    public Frustum offset(float f) {
+        this.x += (double)(this.recession.x * f);
+        this.y += (double)(this.recession.y * f);
+        this.z += (double)(this.recession.z * f);
+        return this;
+    }
+
     public Frustum coverBoxAroundSetPosition(int boxSize) {
         double d = Math.floor(this.x / (double)boxSize) * (double)boxSize;
         double e = Math.floor(this.y / (double)boxSize) * (double)boxSize;
@@ -82,6 +89,10 @@ public class Frustum {
         float n = (float)(maxY - this.y);
         float o = (float)(maxZ - this.z);
         return this.frustumIntersection.intersectAab(j, k, l, m, n, o);
+    }
+
+    public boolean intersectPoint(double x, double y, double z) {
+        return this.frustumIntersection.testPoint((float)(x - this.x), (float)(y - this.y), (float)(z - this.z));
     }
 
     public Vector4f[] getBoundaryPoints() {

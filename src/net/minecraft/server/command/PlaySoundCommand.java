@@ -56,7 +56,7 @@ public class PlaySoundCommand {
         long l = lv2.getRandom().nextLong();
         ArrayList<ServerPlayerEntity> list = new ArrayList<ServerPlayerEntity>();
         for (ServerPlayerEntity lv3 : targets) {
-            if (lv3.getWorld() != lv2) continue;
+            if (lv3.getEntityWorld() != lv2) continue;
             double e = pos.x - lv3.getX();
             double i = pos.y - lv3.getY();
             double j = pos.z - lv3.getZ();

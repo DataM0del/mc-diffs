@@ -49,7 +49,7 @@ extends ChatLogEntry {
     @Environment(value=EnvType.CLIENT)
     public record ChatMessage(GameProfile profile, SignedMessage message, MessageTrustStatus trustStatus) implements ReceivedMessage
     {
-        public static final MapCodec<ChatMessage> CHAT_MESSAGE_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codecs.GAME_PROFILE_WITH_PROPERTIES.fieldOf("profile")).forGetter(ChatMessage::profile), SignedMessage.CODEC.forGetter(ChatMessage::message), MessageTrustStatus.CODEC.optionalFieldOf("trust_level", MessageTrustStatus.SECURE).forGetter(ChatMessage::trustStatus)).apply((Applicative<ChatMessage, ?>)instance, ChatMessage::new));
+        public static final MapCodec<ChatMessage> CHAT_MESSAGE_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codecs.GAME_PROFILE_CODEC.fieldOf("profile")).forGetter(ChatMessage::profile), SignedMessage.CODEC.forGetter(ChatMessage::message), MessageTrustStatus.CODEC.optionalFieldOf("trust_level", MessageTrustStatus.SECURE).forGetter(ChatMessage::trustStatus)).apply((Applicative<ChatMessage, ?>)instance, ChatMessage::new));
         private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT);
 
         @Override
@@ -65,12 +65,12 @@ extends ChatLogEntry {
         public Text getNarration() {
             Text lv = this.getContent();
             Text lv2 = this.getFormattedTimestamp();
-            return Text.translatable("gui.chatSelection.message.narrate", this.profile.getName(), lv, lv2);
+            return Text.translatable("gui.chatSelection.message.narrate", this.profile.name(), lv, lv2);
         }
 
         public Text getHeadingText() {
             Text lv = this.getFormattedTimestamp();
-            return Text.translatable("gui.chatSelection.heading", this.profile.getName(), lv);
+            return Text.translatable("gui.chatSelection.heading", this.profile.name(), lv);
         }
 
         private Text getFormattedTimestamp() {
@@ -84,7 +84,7 @@ extends ChatLogEntry {
         }
 
         public UUID getSenderUuid() {
-            return this.profile.getId();
+            return this.profile.id();
         }
 
         @Override

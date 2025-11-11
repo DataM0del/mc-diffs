@@ -248,14 +248,14 @@ extends WaterAnimalEntity {
                 this.velocityDirty = true;
             }
         }
-        if (this.getWorld().isClient && this.isTouchingWater() && this.getVelocity().lengthSquared() > 0.03) {
+        if (this.getEntityWorld().isClient() && this.isTouchingWater() && this.getVelocity().lengthSquared() > 0.03) {
             Vec3d lv = this.getRotationVec(0.0f);
             float f = MathHelper.cos(this.getYaw() * ((float)Math.PI / 180)) * 0.3f;
             float g = MathHelper.sin(this.getYaw() * ((float)Math.PI / 180)) * 0.3f;
             float h = 1.2f - this.random.nextFloat() * 0.7f;
             for (int i = 0; i < 2; ++i) {
-                this.getWorld().addParticleClient(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h + (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h + (double)g, 0.0, 0.0, 0.0);
-                this.getWorld().addParticleClient(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h - (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h - (double)g, 0.0, 0.0, 0.0);
+                this.getEntityWorld().addParticleClient(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h + (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h + (double)g, 0.0, 0.0, 0.0);
+                this.getEntityWorld().addParticleClient(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h - (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h - (double)g, 0.0, 0.0, 0.0);
             }
         }
     }
@@ -274,7 +274,7 @@ extends WaterAnimalEntity {
             double d = this.random.nextGaussian() * 0.01;
             double e = this.random.nextGaussian() * 0.01;
             double f = this.random.nextGaussian() * 0.01;
-            this.getWorld().addParticleClient(parameters, this.getParticleX(1.0), this.getRandomBodyY() + 0.2, this.getParticleZ(1.0), d, e, f);
+            this.getEntityWorld().addParticleClient(parameters, this.getParticleX(1.0), this.getRandomBodyY() + 0.2, this.getParticleZ(1.0), d, e, f);
         }
     }
 
@@ -282,7 +282,7 @@ extends WaterAnimalEntity {
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
         if (!lv.isEmpty() && lv.isIn(ItemTags.FISHES)) {
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 this.playSound(SoundEvents.ENTITY_DOLPHIN_EAT, 1.0f, 1.0f);
             }
             if (this.isBaby()) {
@@ -327,7 +327,7 @@ extends WaterAnimalEntity {
     protected boolean isNearTarget() {
         BlockPos lv = this.getNavigation().getTargetPos();
         if (lv != null) {
-            return lv.isWithinDistance(this.getPos(), 12.0);
+            return lv.isWithinDistance(this.getEntityPos(), 12.0);
         }
         return false;
     }
@@ -383,15 +383,15 @@ extends WaterAnimalEntity {
             if (lv == null) {
                 return false;
             }
-            return !BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getPos(), 4.0) && !this.noPathToStructure && this.dolphin.getAir() >= 100;
+            return !BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getEntityPos(), 4.0) && !this.noPathToStructure && this.dolphin.getAir() >= 100;
         }
 
         @Override
         public void start() {
-            if (!(this.dolphin.getWorld() instanceof ServerWorld)) {
+            if (!(this.dolphin.getEntityWorld() instanceof ServerWorld)) {
                 return;
             }
-            ServerWorld lv = (ServerWorld)this.dolphin.getWorld();
+            ServerWorld lv = (ServerWorld)this.dolphin.getEntityWorld();
             this.noPathToStructure = false;
             this.dolphin.getNavigation().stop();
             BlockPos lv2 = this.dolphin.getBlockPos();
@@ -407,7 +407,7 @@ extends WaterAnimalEntity {
         @Override
         public void stop() {
             BlockPos lv = this.dolphin.treasurePos;
-            if (lv == null || BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getPos(), 4.0) || this.noPathToStructure) {
+            if (lv == null || BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getEntityPos(), 4.0) || this.noPathToStructure) {
                 this.dolphin.setHasFish(false);
             }
         }
@@ -417,7 +417,7 @@ extends WaterAnimalEntity {
             if (this.dolphin.treasurePos == null) {
                 return;
             }
-            World lv = this.dolphin.getWorld();
+            World lv = this.dolphin.getEntityWorld();
             if (this.dolphin.isNearTarget() || this.dolphin.getNavigation().isIdle()) {
                 BlockPos lv4;
                 Vec3d lv2 = Vec3d.ofCenter(this.dolphin.treasurePos);
@@ -487,7 +487,7 @@ extends WaterAnimalEntity {
             } else {
                 this.dolphin.getNavigation().startMovingTo(this.closestPlayer, this.speed);
             }
-            if (this.closestPlayer.isSwimming() && this.closestPlayer.getWorld().random.nextInt(6) == 0) {
+            if (this.closestPlayer.isSwimming() && this.closestPlayer.getEntityWorld().random.nextInt(6) == 0) {
                 this.closestPlayer.addStatusEffect(new StatusEffectInstance(StatusEffects.DOLPHINS_GRACE, 100), this.dolphin);
             }
         }
@@ -505,13 +505,13 @@ extends WaterAnimalEntity {
             if (this.nextPlayingTime > DolphinEntity.this.age) {
                 return false;
             }
-            List<ItemEntity> list = DolphinEntity.this.getWorld().getEntitiesByClass(ItemEntity.class, DolphinEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), CAN_TAKE);
+            List<ItemEntity> list = DolphinEntity.this.getEntityWorld().getEntitiesByClass(ItemEntity.class, DolphinEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), CAN_TAKE);
             return !list.isEmpty() || !DolphinEntity.this.getEquippedStack(EquipmentSlot.MAINHAND).isEmpty();
         }
 
         @Override
         public void start() {
-            List<ItemEntity> list = DolphinEntity.this.getWorld().getEntitiesByClass(ItemEntity.class, DolphinEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), CAN_TAKE);
+            List<ItemEntity> list = DolphinEntity.this.getEntityWorld().getEntitiesByClass(ItemEntity.class, DolphinEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), CAN_TAKE);
             if (!list.isEmpty()) {
                 DolphinEntity.this.getNavigation().startMovingTo(list.get(0), 1.2f);
                 DolphinEntity.this.playSound(SoundEvents.ENTITY_DOLPHIN_PLAY, 1.0f, 1.0f);
@@ -531,7 +531,7 @@ extends WaterAnimalEntity {
 
         @Override
         public void tick() {
-            List<ItemEntity> list = DolphinEntity.this.getWorld().getEntitiesByClass(ItemEntity.class, DolphinEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), CAN_TAKE);
+            List<ItemEntity> list = DolphinEntity.this.getEntityWorld().getEntitiesByClass(ItemEntity.class, DolphinEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), CAN_TAKE);
             ItemStack lv = DolphinEntity.this.getEquippedStack(EquipmentSlot.MAINHAND);
             if (!lv.isEmpty()) {
                 this.spitOutItem(lv);
@@ -546,14 +546,14 @@ extends WaterAnimalEntity {
                 return;
             }
             double d = DolphinEntity.this.getEyeY() - (double)0.3f;
-            ItemEntity lv = new ItemEntity(DolphinEntity.this.getWorld(), DolphinEntity.this.getX(), d, DolphinEntity.this.getZ(), stack);
+            ItemEntity lv = new ItemEntity(DolphinEntity.this.getEntityWorld(), DolphinEntity.this.getX(), d, DolphinEntity.this.getZ(), stack);
             lv.setPickupDelay(40);
             lv.setThrower(DolphinEntity.this);
             float f = 0.3f;
             float g = DolphinEntity.this.random.nextFloat() * ((float)Math.PI * 2);
             float h = 0.02f * DolphinEntity.this.random.nextFloat();
             lv.setVelocity(0.3f * -MathHelper.sin(DolphinEntity.this.getYaw() * ((float)Math.PI / 180)) * MathHelper.cos(DolphinEntity.this.getPitch() * ((float)Math.PI / 180)) + MathHelper.cos(g) * h, 0.3f * MathHelper.sin(DolphinEntity.this.getPitch() * ((float)Math.PI / 180)) * 1.5f, 0.3f * MathHelper.cos(DolphinEntity.this.getYaw() * ((float)Math.PI / 180)) * MathHelper.cos(DolphinEntity.this.getPitch() * ((float)Math.PI / 180)) + MathHelper.sin(g) * h);
-            DolphinEntity.this.getWorld().spawnEntity(lv);
+            DolphinEntity.this.getEntityWorld().spawnEntity(lv);
         }
     }
 }

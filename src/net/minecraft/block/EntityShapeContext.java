@@ -3,7 +3,6 @@
  */
 package net.minecraft.block;
 
-import java.util.function.Predicate;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
@@ -19,52 +18,35 @@ import org.jetbrains.annotations.Nullable;
 
 public class EntityShapeContext
 implements ShapeContext {
-    protected static final ShapeContext ABSENT = new EntityShapeContext(false, false, -1.7976931348623157E308, ItemStack.EMPTY, fluidState -> false, null){
-
-        @Override
-        public boolean isAbove(VoxelShape shape, BlockPos pos, boolean defaultValue) {
-            return defaultValue;
-        }
-    };
     private final boolean descending;
     private final double minY;
     private final boolean placement;
     private final ItemStack heldItem;
-    private final Predicate<FluidState> walkOnFluidPredicate;
+    private final boolean shouldTreatFluidAsCube;
     @Nullable
     private final Entity entity;
 
-    protected EntityShapeContext(boolean descending, boolean placement, double minY, ItemStack heldItem, Predicate<FluidState> walkOnFluidPredicate, @Nullable Entity entity) {
+    protected EntityShapeContext(boolean descending, boolean placement, double minY, ItemStack heldItem, boolean shouldTreatFluidAsCube, @Nullable Entity entity) {
         this.descending = descending;
         this.placement = placement;
         this.minY = minY;
         this.heldItem = heldItem;
-        this.walkOnFluidPredicate = walkOnFluidPredicate;
+        this.shouldTreatFluidAsCube = shouldTreatFluidAsCube;
         this.entity = entity;
     }
 
     @Deprecated
-    protected EntityShapeContext(Entity entity, boolean collidesWithFluid, boolean placement) {
-        Predicate<FluidState> predicate;
+    protected EntityShapeContext(Entity entity, boolean shouldTreatFluidAsCube, boolean placement) {
         ItemStack itemStack;
-        LivingEntity lv;
         boolean bl = entity.isDescending();
         double d = entity.getY();
         if (entity instanceof LivingEntity) {
-            lv = (LivingEntity)entity;
+            LivingEntity lv = (LivingEntity)entity;
             itemStack = lv.getMainHandStack();
         } else {
             itemStack = ItemStack.EMPTY;
         }
-        if (collidesWithFluid) {
-            predicate = state -> true;
-        } else if (entity instanceof LivingEntity) {
-            lv = (LivingEntity)entity;
-            predicate = state -> lv.canWalkOnFluid((FluidState)state);
-        } else {
-            predicate = state -> false;
-        }
-        this(bl, placement, d, itemStack, predicate, entity);
+        this(bl, placement, d, itemStack, shouldTreatFluidAsCube, entity);
     }
 
     @Override
@@ -73,8 +55,18 @@ implements ShapeContext {
     }
 
     @Override
+    public boolean shouldTreatFluidAsCube() {
+        return this.shouldTreatFluidAsCube;
+    }
+
+    @Override
     public boolean canWalkOnFluid(FluidState stateAbove, FluidState state) {
-        return this.walkOnFluidPredicate.test(state) && !stateAbove.getFluid().matchesType(state.getFluid());
+        Entity entity = this.entity;
+        if (entity instanceof LivingEntity) {
+            LivingEntity lv = (LivingEntity)entity;
+            return lv.canWalkOnFluid(state) && !stateAbove.getFluid().matchesType(state.getFluid());
+        }
+        return false;
     }
 
     @Override
@@ -100,6 +92,21 @@ implements ShapeContext {
     @Override
     public boolean isPlacement() {
         return this.placement;
+    }
+
+    protected static class Absent
+    extends EntityShapeContext {
+        protected static final ShapeContext INSTANCE = new Absent(false);
+        protected static final ShapeContext TREAT_FLUID_AS_CUBE = new Absent(true);
+
+        public Absent(boolean shouldTreatFluidAsCube) {
+            super(false, false, -1.7976931348623157E308, ItemStack.EMPTY, shouldTreatFluidAsCube, null);
+        }
+
+        @Override
+        public boolean isAbove(VoxelShape shape, BlockPos pos, boolean defaultValue) {
+            return defaultValue;
+        }
     }
 }
 

@@ -40,7 +40,7 @@ implements Waterloggable {
     public static final int MAX_REDIRECT_DISTANCE = 128;
     private static final int field_31191 = 200;
 
-    public MapCodec<LightningRodBlock> getCodec() {
+    public MapCodec<? extends LightningRodBlock> getCodec() {
         return CODEC;
     }
 
@@ -124,7 +124,7 @@ implements Waterloggable {
             return;
         }
         if (state.get(POWERED).booleanValue() && !world.getBlockTickScheduler().isQueued(pos, this)) {
-            world.setBlockState(pos, (BlockState)state.with(POWERED, false), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            world.scheduleBlockTick(pos, this, 8);
         }
     }
 

@@ -27,7 +27,7 @@ public class NoPenaltySolidTargeting {
         if (NavigationConditions.isHeightInvalid(lv2, entity) || NavigationConditions.isPositionTargetOutOfWalkRange(posTargetInRange, entity, lv2)) {
             return null;
         }
-        if (NavigationConditions.hasPathfindingPenalty(entity, lv2 = FuzzyPositions.upWhile(lv2, entity.getWorld().getTopYInclusive(), pos -> NavigationConditions.isSolidAt(entity, pos)))) {
+        if (NavigationConditions.hasPathfindingPenalty(entity, lv2 = FuzzyPositions.upWhile(lv2, entity.getEntityWorld().getTopYInclusive(), pos -> NavigationConditions.isSolidAt(entity, pos)))) {
             return null;
         }
         return lv2;

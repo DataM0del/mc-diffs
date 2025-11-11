@@ -3,15 +3,14 @@
  */
 package net.minecraft.server.dedicated;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import net.minecraft.registry.CombinedDynamicRegistries;
 import net.minecraft.registry.ServerDynamicRegistryType;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.dedicated.MinecraftDedicatedServer;
-import net.minecraft.server.dedicated.ServerPropertiesHandler;
 import net.minecraft.world.PlayerSaveHandler;
 import org.slf4j.Logger;
 
@@ -19,12 +18,10 @@ public class DedicatedPlayerManager
 extends PlayerManager {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    public DedicatedPlayerManager(MinecraftDedicatedServer server, CombinedDynamicRegistries<ServerDynamicRegistryType> tracker, PlayerSaveHandler saveHandler) {
-        super(server, tracker, saveHandler, server.getProperties().maxPlayers);
-        ServerPropertiesHandler lv = server.getProperties();
-        this.setViewDistance(lv.viewDistance);
-        this.setSimulationDistance(lv.simulationDistance);
-        super.setWhitelistEnabled(lv.whiteList.get());
+    public DedicatedPlayerManager(MinecraftDedicatedServer arg, CombinedDynamicRegistries<ServerDynamicRegistryType> tracker, PlayerSaveHandler saveHandler) {
+        super(arg, tracker, saveHandler, arg.getManagementListener());
+        this.setViewDistance(arg.getViewDistance());
+        this.setSimulationDistance(arg.getSimulationDistance());
         this.loadUserBanList();
         this.saveUserBanList();
         this.loadIpBanList();
@@ -35,24 +32,6 @@ extends PlayerManager {
         if (!this.getWhitelist().getFile().exists()) {
             this.saveWhitelist();
         }
-    }
-
-    @Override
-    public void setWhitelistEnabled(boolean whitelistEnabled) {
-        super.setWhitelistEnabled(whitelistEnabled);
-        this.getServer().setUseWhitelist(whitelistEnabled);
-    }
-
-    @Override
-    public void addToOperators(GameProfile profile) {
-        super.addToOperators(profile);
-        this.saveOpList();
-    }
-
-    @Override
-    public void removeFromOperators(GameProfile profile) {
-        super.removeFromOperators(profile);
-        this.saveOpList();
     }
 
     @Override
@@ -125,8 +104,8 @@ extends PlayerManager {
     }
 
     @Override
-    public boolean isWhitelisted(GameProfile profile) {
-        return !this.isWhitelistEnabled() || this.isOperator(profile) || this.getWhitelist().isAllowed(profile);
+    public boolean isWhitelisted(PlayerConfigEntry player) {
+        return !this.isWhitelistEnabled() || this.isOperator(player) || this.getWhitelist().isAllowed(player);
     }
 
     @Override
@@ -135,8 +114,8 @@ extends PlayerManager {
     }
 
     @Override
-    public boolean canBypassPlayerLimit(GameProfile profile) {
-        return this.getOpList().canBypassPlayerLimit(profile);
+    public boolean canBypassPlayerLimit(PlayerConfigEntry configEntry) {
+        return this.getOpList().canBypassPlayerLimit(configEntry);
     }
 
     @Override

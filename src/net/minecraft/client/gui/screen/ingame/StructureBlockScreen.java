@@ -23,6 +23,8 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.network.packet.c2s.play.UpdateStructureBlockC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
@@ -31,7 +33,6 @@ import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Colors;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3i;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class StructureBlockScreen
@@ -160,11 +161,11 @@ extends Screen {
         this.inputName = new TextFieldWidget(this.textRenderer, this.width / 2 - 152, 40, 300, 20, (Text)Text.translatable("structure_block.structure_name")){
 
             @Override
-            public boolean charTyped(char chr, int modifiers) {
-                if (!StructureBlockScreen.this.isValidCharacterForName(this.getText(), chr, this.getCursor())) {
+            public boolean charTyped(CharInput input) {
+                if (!StructureBlockScreen.this.isValidCharacterForName(this.getText(), input.codepoint(), this.getCursor())) {
                     return false;
                 }
-                return super.charTyped(chr, modifiers);
+                return super.charTyped(input);
             }
         };
         this.inputName.setMaxLength(128);
@@ -215,11 +216,6 @@ extends Screen {
     @Override
     protected void setInitialFocus() {
         this.setInitialFocus(this.inputName);
-    }
-
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderInGameBackground(context);
     }
 
     @Override
@@ -378,11 +374,11 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+    public boolean keyPressed(KeyInput input) {
+        if (super.keyPressed(input)) {
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (input.isEnter()) {
             this.done();
             return true;
         }
@@ -430,6 +426,11 @@ extends Screen {
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    @Override
+    public boolean deferSubtitles() {
+        return true;
     }
 }
 

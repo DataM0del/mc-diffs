@@ -167,12 +167,12 @@ extends MultiTickTask<BreezeEntity> {
     @Nullable
     private static BlockPos getPosToJumpTo(LivingEntity breeze, Vec3d pos) {
         RaycastContext lv = new RaycastContext(pos, pos.offset(Direction.DOWN, 10.0), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, breeze);
-        BlockHitResult lv2 = breeze.getWorld().raycast(lv);
+        BlockHitResult lv2 = breeze.getEntityWorld().raycast(lv);
         if (((HitResult)lv2).getType() == HitResult.Type.BLOCK) {
             return BlockPos.ofFloored(lv2.getPos()).up();
         }
         RaycastContext lv3 = new RaycastContext(pos, pos.offset(Direction.UP, 10.0), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, breeze);
-        BlockHitResult lv4 = breeze.getWorld().raycast(lv3);
+        BlockHitResult lv4 = breeze.getEntityWorld().raycast(lv3);
         if (((HitResult)lv4).getType() == HitResult.Type.BLOCK) {
             return BlockPos.ofFloored(lv4.getPos()).up();
         }

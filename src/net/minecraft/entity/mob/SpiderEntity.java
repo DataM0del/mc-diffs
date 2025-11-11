@@ -85,7 +85,7 @@ extends HostileEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.setClimbingWall(this.horizontalCollision);
         }
     }
@@ -150,10 +150,10 @@ extends HostileEntity {
         SkeletonEntity lv2;
         entityData = super.initialize(world, difficulty, spawnReason, entityData);
         Random lv = world.getRandom();
-        if (lv.nextInt(100) == 0 && (lv2 = EntityType.SKELETON.create(this.getWorld(), SpawnReason.JOCKEY)) != null) {
+        if (lv.nextInt(100) == 0 && (lv2 = EntityType.SKELETON.create(this.getEntityWorld(), SpawnReason.JOCKEY)) != null) {
             lv2.refreshPositionAndAngles(this.getX(), this.getY(), this.getZ(), this.getYaw(), 0.0f);
             lv2.initialize(world, difficulty, spawnReason, null);
-            lv2.startRiding(this);
+            lv2.startRiding(this, false, false);
         }
         if (entityData == null) {
             entityData = new SpiderData();

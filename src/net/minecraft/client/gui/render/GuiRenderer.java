@@ -37,8 +37,9 @@ import java.util.Set;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.BakedGlyph;
+import net.minecraft.client.font.TextDrawable;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.MappableRingBuffer;
@@ -46,7 +47,6 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.render.OversizedItemGuiElementRenderer;
 import net.minecraft.client.gui.render.SpecialGuiElementRenderer;
-import net.minecraft.client.gui.render.state.GlyphEffectGuiElementRenderState;
 import net.minecraft.client.gui.render.state.GlyphGuiElementRenderState;
 import net.minecraft.client.gui.render.state.GuiRenderState;
 import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
@@ -60,6 +60,8 @@ import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.ProjectionMatrix2;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.command.RenderDispatcher;
 import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.BufferAllocator;
@@ -80,7 +82,7 @@ public class GuiRenderer
 implements AutoCloseable {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float field_59906 = 10000.0f;
-    private static final float field_59901 = 0.0f;
+    public static final float field_59901 = 0.0f;
     private static final float field_59907 = 1000.0f;
     public static final int field_59902 = 1000;
     public static final int field_59903 = -1000;
@@ -102,6 +104,8 @@ implements AutoCloseable {
     private final ProjectionMatrix2 guiProjectionMatrix = new ProjectionMatrix2("gui", 1000.0f, 11000.0f, true);
     private final ProjectionMatrix2 itemsProjectionMatrix = new ProjectionMatrix2("items", -1000.0f, 1000.0f, true);
     private final VertexConsumerProvider.Immediate vertexConsumers;
+    private final OrderedRenderCommandQueue commandQueue;
+    private final RenderDispatcher dispatcher;
     private final Map<Class<? extends SpecialGuiElementRenderState>, SpecialGuiElementRenderer<?>> specialElementRenderers;
     @Nullable
     private GpuTexture itemAtlasTexture;
@@ -124,9 +128,11 @@ implements AutoCloseable {
     @Nullable
     private BufferBuilder buffer = null;
 
-    public GuiRenderer(GuiRenderState state, VertexConsumerProvider.Immediate vertexConsumers, List<SpecialGuiElementRenderer<?>> specialElementRenderers) {
+    public GuiRenderer(GuiRenderState state, VertexConsumerProvider.Immediate vertexConsumers, OrderedRenderCommandQueue queue, RenderDispatcher dispatcher, List<SpecialGuiElementRenderer<?>> specialElementRenderers) {
         this.state = state;
         this.vertexConsumers = vertexConsumers;
+        this.commandQueue = queue;
+        this.dispatcher = dispatcher;
         ImmutableMap.Builder<Class<?>, SpecialGuiElementRenderer<?>> builder = ImmutableMap.builder();
         for (SpecialGuiElementRenderer<?> lv : specialElementRenderers) {
             builder.put(lv.getElementClass(), lv);
@@ -149,6 +155,10 @@ implements AutoCloseable {
         this.state.clear();
         this.blurLayer = Integer.MAX_VALUE;
         this.clearOversizedItems();
+        if (SharedConstants.SHUFFLE_UI_RENDERING_ORDER) {
+            RenderPipeline.updateSortKeySeed();
+            TextureSetup.shuffleRenderingOrder();
+        }
     }
 
     private void clearOversizedItems() {
@@ -228,7 +238,7 @@ implements AutoCloseable {
         }
     }
 
-    private void prepareSimpleElement(SimpleGuiElementRenderState state, int depth) {
+    private void prepareSimpleElement(SimpleGuiElementRenderState state) {
         RenderPipeline renderPipeline = state.pipeline();
         TextureSetup lv = state.textureSetup();
         ScreenRect lv2 = state.scissorArea();
@@ -241,7 +251,7 @@ implements AutoCloseable {
             this.textureSetup = lv;
             this.scissorArea = lv2;
         }
-        state.setupVertices(this.buffer, 0.0f + (float)depth);
+        state.setupVertices(this.buffer);
     }
 
     private void prepareTextElements() {
@@ -251,17 +261,17 @@ implements AutoCloseable {
             state.prepare().draw(new TextRenderer.GlyphDrawer(){
 
                 @Override
-                public void drawGlyph(BakedGlyph.DrawnGlyph glyph) {
-                    if (glyph.glyph().getTexture() != null) {
-                        GuiRenderer.this.state.addPreparedTextElement(new GlyphGuiElementRenderState(matrix3x2f, glyph, lv));
-                    }
+                public void drawGlyph(TextDrawable glyph) {
+                    this.draw(glyph);
                 }
 
                 @Override
-                public void drawRectangle(BakedGlyph bakedGlyph, BakedGlyph.Rectangle rect) {
-                    if (bakedGlyph.getTexture() != null) {
-                        GuiRenderer.this.state.addPreparedTextElement(new GlyphEffectGuiElementRenderState(matrix3x2f, bakedGlyph, rect, lv));
-                    }
+                public void drawRectangle(TextDrawable bakedGlyph) {
+                    this.draw(bakedGlyph);
+                }
+
+                private void draw(TextDrawable drawable) {
+                    GuiRenderer.this.state.addPreparedTextElement(new GlyphGuiElementRenderState(matrix3x2f, drawable, lv));
                 }
             });
         });
@@ -364,7 +374,8 @@ implements AutoCloseable {
             MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_3D);
         }
         RenderSystem.enableScissorForRenderTypeDraws(x, this.itemAtlasTexture.getHeight(0) - y - scale, scale, scale);
-        state.render(matrices, this.vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
+        state.render(matrices, this.commandQueue, 0xF000F0, OverlayTexture.DEFAULT_UV, 0);
+        this.dispatcher.render();
         this.vertexConsumers.draw();
         RenderSystem.disableScissorForRenderTypeDraws();
         matrices.pop();
@@ -446,8 +457,10 @@ implements AutoCloseable {
     }
 
     private void endBuffer(BufferBuilder builder, RenderPipeline pipeline, TextureSetup textureSetup, @Nullable ScreenRect scissorArea) {
-        BuiltBuffer lv = builder.end();
-        this.preparations.add(new Preparation(lv, pipeline, textureSetup, scissorArea));
+        BuiltBuffer lv = builder.endNullable();
+        if (lv != null) {
+            this.preparations.add(new Preparation(lv, pipeline, textureSetup, scissorArea));
+        }
     }
 
     private void finishPreparation() {
@@ -528,7 +541,7 @@ implements AutoCloseable {
         return new BufferBuilder(this.allocator, pipeline.getVertexFormatMode(), pipeline.getVertexFormat());
     }
 
-    private boolean scissorChanged(@Nullable ScreenRect oldScissorArea, @Nullable ScreenRect newScissorArea) {
+    private boolean scissorChanged(ScreenRect oldScissorArea, @Nullable ScreenRect newScissorArea) {
         if (oldScissorArea == newScissorArea) {
             return false;
         }

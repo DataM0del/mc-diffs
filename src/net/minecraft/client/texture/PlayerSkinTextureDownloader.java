@@ -12,17 +12,20 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
+import net.minecraft.client.texture.TextureManager;
+import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
@@ -35,23 +38,33 @@ public class PlayerSkinTextureDownloader {
     private static final int SKIN_WIDTH = 64;
     private static final int SKIN_HEIGHT = 64;
     private static final int OLD_SKIN_HEIGHT = 32;
+    private final Proxy proxy;
+    private final TextureManager textureManager;
+    private final Executor executor;
 
-    public static CompletableFuture<Identifier> downloadAndRegisterTexture(Identifier textureId, Path path, String uri, boolean remap) {
+    public PlayerSkinTextureDownloader(Proxy proxy, TextureManager textureManager, Executor executor) {
+        this.proxy = proxy;
+        this.textureManager = textureManager;
+        this.executor = executor;
+    }
+
+    public CompletableFuture<AssetInfo.TextureAsset> downloadAndRegisterTexture(Identifier id, Path path, String string, boolean remap) {
+        AssetInfo.SkinAssetInfo lv = new AssetInfo.SkinAssetInfo(id, string);
         return CompletableFuture.supplyAsync(() -> {
             NativeImage lv;
             try {
-                lv = PlayerSkinTextureDownloader.download(path, uri);
+                lv = this.download(path, lv.url());
             } catch (IOException iOException) {
                 throw new UncheckedIOException(iOException);
             }
-            return remap ? PlayerSkinTextureDownloader.remapTexture(lv, uri) : lv;
-        }, Util.getDownloadWorkerExecutor().named("downloadTexture")).thenCompose(image -> PlayerSkinTextureDownloader.registerTexture(textureId, image));
+            return remap ? PlayerSkinTextureDownloader.remapTexture(lv, lv.url()) : lv;
+        }, Util.getDownloadWorkerExecutor().named("downloadTexture")).thenCompose(image -> this.registerTexture(lv, (NativeImage)image));
     }
 
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
-    private static NativeImage download(Path path, String uri) throws IOException {
+    private NativeImage download(Path path, String url) throws IOException {
         if (Files.isRegularFile(path, new LinkOption[0])) {
             LOGGER.debug("Loading HTTP texture from local cache ({})", (Object)path);
             try (InputStream inputStream = Files.newInputStream(path, new OpenOption[0]);){
@@ -60,10 +73,10 @@ public class PlayerSkinTextureDownloader {
             }
         }
         HttpURLConnection httpURLConnection = null;
-        LOGGER.debug("Downloading HTTP texture from {} to {}", (Object)uri, (Object)path);
-        URI uRI = URI.create(uri);
+        LOGGER.debug("Downloading HTTP texture from {} to {}", (Object)url, (Object)path);
+        URI uRI = URI.create(url);
         try {
-            httpURLConnection = (HttpURLConnection)uRI.toURL().openConnection(MinecraftClient.getInstance().getNetworkProxy());
+            httpURLConnection = (HttpURLConnection)uRI.toURL().openConnection(this.proxy);
             httpURLConnection.setDoInput(true);
             httpURLConnection.setDoOutput(false);
             httpURLConnection.connect();
@@ -76,7 +89,7 @@ public class PlayerSkinTextureDownloader {
                 PathUtil.createDirectories(path.getParent());
                 Files.write(path, bs, new OpenOption[0]);
             } catch (IOException iOException) {
-                LOGGER.warn("Failed to cache texture {} in {}", (Object)uri, (Object)path);
+                LOGGER.warn("Failed to cache texture {} in {}", (Object)url, (Object)path);
             }
             NativeImage nativeImage = NativeImage.read(bs);
             return nativeImage;
@@ -87,13 +100,12 @@ public class PlayerSkinTextureDownloader {
         }
     }
 
-    private static CompletableFuture<Identifier> registerTexture(Identifier textureId, NativeImage image) {
-        MinecraftClient lv = MinecraftClient.getInstance();
+    private CompletableFuture<AssetInfo.TextureAsset> registerTexture(AssetInfo.TextureAsset arg, NativeImage image) {
         return CompletableFuture.supplyAsync(() -> {
-            NativeImageBackedTexture lv = new NativeImageBackedTexture(textureId::toString, image);
-            lv.getTextureManager().registerTexture(textureId, lv);
-            return textureId;
-        }, lv);
+            NativeImageBackedTexture lv = new NativeImageBackedTexture(arg.texturePath()::toString, image);
+            this.textureManager.registerTexture(arg.texturePath(), lv);
+            return arg;
+        }, this.executor);
     }
 
     private static NativeImage remapTexture(NativeImage image, String uri) {

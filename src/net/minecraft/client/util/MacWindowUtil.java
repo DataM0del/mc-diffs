@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.util.Window;
 import net.minecraft.resource.InputSupplier;
 import org.lwjgl.glfw.GLFWNativeCocoa;
 
@@ -26,21 +27,21 @@ public class MacWindowUtil {
     private static final int field_46537 = 8;
     private static final int FULLSCREEN_MASK = 16384;
 
-    public static void toggleFullscreen(long handle) {
-        MacWindowUtil.getCocoaWindow(handle).filter(MacWindowUtil::isFullscreen).ifPresent(MacWindowUtil::toggleFullscreen);
+    public static void toggleFullscreen(Window window) {
+        MacWindowUtil.getCocoaWindow(window).filter(MacWindowUtil::isFullscreen).ifPresent(MacWindowUtil::toggleFullscreen);
     }
 
-    public static void fixStyleMask(long handle) {
-        MacWindowUtil.getCocoaWindow(handle).ifPresent(windowHandle -> {
+    public static void fixStyleMask(Window window) {
+        MacWindowUtil.getCocoaWindow(window).ifPresent(windowHandle -> {
             long l = MacWindowUtil.getStyleMask(windowHandle);
             windowHandle.send("setStyleMask:", l & 0xFFFFFFFFFFFFFFF7L);
         });
     }
 
-    private static Optional<NSObject> getCocoaWindow(long handle) {
-        long m = GLFWNativeCocoa.glfwGetCocoaWindow(handle);
-        if (m != 0L) {
-            return Optional.of(new NSObject(new Pointer(m)));
+    private static Optional<NSObject> getCocoaWindow(Window window) {
+        long l = GLFWNativeCocoa.glfwGetCocoaWindow(window.getHandle());
+        if (l != 0L) {
+            return Optional.of(new NSObject(new Pointer(l)));
         }
         return Optional.empty();
     }

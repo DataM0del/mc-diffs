@@ -241,7 +241,7 @@ implements InventoryProvider {
     protected ActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
         int i = state.get(LEVEL);
         if (i < 8 && ITEM_TO_LEVEL_INCREASE_CHANCE.containsKey(stack.getItem())) {
-            if (i < 7 && !world.isClient) {
+            if (i < 7 && !world.isClient()) {
                 BlockState lv = ComposterBlock.addToComposter(player, state, world, pos, stack);
                 world.syncWorldEvent(WorldEvents.COMPOSTER_USED, pos, state != lv ? 1 : 0);
                 player.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
@@ -273,7 +273,7 @@ implements InventoryProvider {
     }
 
     public static BlockState emptyFullComposter(Entity user, BlockState state, World world, BlockPos pos) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             Vec3d lv = Vec3d.add(pos, 0.5, 1.01, 0.5).addRandom(world.random, 0.7f);
             ItemEntity lv2 = new ItemEntity(world, lv.getX(), lv.getY(), lv.getZ(), new ItemStack(Items.BONE_MEAL));
             lv2.setToDefaultPickupDelay();
@@ -321,7 +321,7 @@ implements InventoryProvider {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return state.get(LEVEL);
     }
 

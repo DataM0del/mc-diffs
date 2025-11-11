@@ -261,7 +261,7 @@ extends Block {
 
     @Override
     protected void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
-        if (oldState.isOf(state.getBlock()) || world.isClient) {
+        if (oldState.isOf(state.getBlock()) || world.isClient()) {
             return;
         }
         this.update(world, pos, state, null, true);
@@ -299,7 +299,7 @@ extends Block {
 
     @Override
     protected void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, @Nullable WireOrientation wireOrientation, boolean notify) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         if (sourceBlock == this && RedstoneWireBlock.areRedstoneExperimentsEnabled(world)) {

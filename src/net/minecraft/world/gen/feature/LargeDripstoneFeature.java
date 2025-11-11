@@ -5,6 +5,7 @@ package net.minecraft.world.gen.feature;
 
 import com.mojang.serialization.Codec;
 import java.util.Optional;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.registry.tag.BlockTags;
@@ -59,6 +60,9 @@ extends Feature<LargeDripstoneFeatureConfig> {
         }
         if (bl2) {
             lv7.generate(lv, lv4, lv8);
+        }
+        if (SharedConstants.LARGE_DRIPSTONE) {
+            this.testGeneration(lv, lv2, lv5, lv8);
         }
         return true;
     }
@@ -152,7 +156,7 @@ extends Feature<LargeDripstoneFeatureConfig> {
                         BlockPos lv2 = wind.modify(lv);
                         if (DripstoneHelper.canGenerateOrLava(world, lv2)) {
                             bl = true;
-                            Block lv3 = Blocks.DRIPSTONE_BLOCK;
+                            Block lv3 = SharedConstants.LARGE_DRIPSTONE ? Blocks.GLASS : Blocks.DRIPSTONE_BLOCK;
                             world.setBlockState(lv2, lv3.getDefaultState(), Block.NOTIFY_LISTENERS);
                         } else if (bl && world.getBlockState(lv2).isIn(BlockTags.BASE_STONE_OVERWORLD)) continue block1;
                         lv.move(this.isStalagmite ? Direction.UP : Direction.DOWN);

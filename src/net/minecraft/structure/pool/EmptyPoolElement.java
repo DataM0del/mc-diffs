@@ -42,7 +42,7 @@ extends StructurePoolElement {
 
     @Override
     public BlockBox getBoundingBox(StructureTemplateManager structureTemplateManager, BlockPos pos, BlockRotation rotation) {
-        throw new IllegalStateException("Invalid call to EmtyPoolElement.getBoundingBox, filter me!");
+        throw new IllegalStateException("Invalid call to EmptyPoolElement.getBoundingBox, filter me!");
     }
 
     @Override

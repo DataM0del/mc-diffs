@@ -48,5 +48,10 @@ extends ButtonWidget {
             soundManager.play(PositionedSoundInstance.master(SoundEvents.ITEM_BOOK_PAGE_TURN, 1.0f));
         }
     }
+
+    @Override
+    public boolean isClickable() {
+        return false;
+    }
 }
 

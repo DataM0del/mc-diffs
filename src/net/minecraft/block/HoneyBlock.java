@@ -57,7 +57,7 @@ extends TranslucentBlock {
     @Override
     public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         entity.playSound(SoundEvents.BLOCK_HONEY_BLOCK_SLIDE, 1.0f, 1.0f);
-        if (!world.isClient) {
+        if (!world.isClient()) {
             world.sendEntityStatus(entity, EntityStatuses.DRIP_RICH_HONEY);
         }
         if (entity.handleFallDamage(fallDistance, 0.2f, world.getDamageSources().fall())) {
@@ -75,11 +75,11 @@ extends TranslucentBlock {
         super.onEntityCollision(state, world, pos, entity, handler);
     }
 
-    private static double method_65067(double d) {
+    private static double getOldVelocityY(double d) {
         return d / (double)0.98f + 0.08;
     }
 
-    private static double method_65068(double d) {
+    private static double getNewVelocityY(double d) {
         return (d - 0.08) * (double)0.98f;
     }
 
@@ -90,7 +90,7 @@ extends TranslucentBlock {
         if (entity.getY() > (double)pos.getY() + 0.9375 - 1.0E-7) {
             return false;
         }
-        if (HoneyBlock.method_65067(entity.getVelocity().y) >= -0.08) {
+        if (HoneyBlock.getOldVelocityY(entity.getVelocity().y) >= -0.08) {
             return false;
         }
         double d = Math.abs((double)pos.getX() + 0.5 - entity.getX());
@@ -100,18 +100,18 @@ extends TranslucentBlock {
     }
 
     private void triggerAdvancement(Entity entity, BlockPos pos) {
-        if (entity instanceof ServerPlayerEntity && entity.getWorld().getTime() % 20L == 0L) {
-            Criteria.SLIDE_DOWN_BLOCK.trigger((ServerPlayerEntity)entity, entity.getWorld().getBlockState(pos));
+        if (entity instanceof ServerPlayerEntity && entity.getEntityWorld().getTime() % 20L == 0L) {
+            Criteria.SLIDE_DOWN_BLOCK.trigger((ServerPlayerEntity)entity, entity.getEntityWorld().getBlockState(pos));
         }
     }
 
     private void updateSlidingVelocity(Entity entity) {
         Vec3d lv = entity.getVelocity();
-        if (HoneyBlock.method_65067(entity.getVelocity().y) < -0.13) {
-            double d = -0.05 / HoneyBlock.method_65067(entity.getVelocity().y);
-            entity.setVelocity(new Vec3d(lv.x * d, HoneyBlock.method_65068(-0.05), lv.z * d));
+        if (HoneyBlock.getOldVelocityY(entity.getVelocity().y) < -0.13) {
+            double d = -0.05 / HoneyBlock.getOldVelocityY(entity.getVelocity().y);
+            entity.setVelocity(new Vec3d(lv.x * d, HoneyBlock.getNewVelocityY(-0.05), lv.z * d));
         } else {
-            entity.setVelocity(new Vec3d(lv.x, HoneyBlock.method_65068(-0.05), lv.z));
+            entity.setVelocity(new Vec3d(lv.x, HoneyBlock.getNewVelocityY(-0.05), lv.z));
         }
         entity.onLanding();
     }
@@ -121,7 +121,7 @@ extends TranslucentBlock {
             if (world.random.nextInt(5) == 0) {
                 entity.playSound(SoundEvents.BLOCK_HONEY_BLOCK_SLIDE, 1.0f, 1.0f);
             }
-            if (!world.isClient && world.random.nextInt(5) == 0) {
+            if (!world.isClient() && world.random.nextInt(5) == 0) {
                 world.sendEntityStatus(entity, EntityStatuses.DRIP_HONEY);
             }
         }
@@ -136,12 +136,12 @@ extends TranslucentBlock {
     }
 
     private static void addParticles(Entity entity, int count) {
-        if (!entity.getWorld().isClient) {
+        if (!entity.getEntityWorld().isClient()) {
             return;
         }
         BlockState lv = Blocks.HONEY_BLOCK.getDefaultState();
         for (int j = 0; j < count; ++j) {
-            entity.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), entity.getX(), entity.getY(), entity.getZ(), 0.0, 0.0, 0.0);
+            entity.getEntityWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), entity.getX(), entity.getY(), entity.getZ(), 0.0, 0.0, 0.0);
         }
     }
 }

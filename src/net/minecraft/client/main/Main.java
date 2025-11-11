@@ -9,15 +9,11 @@ package net.minecraft.client.main;
 
 import com.google.common.base.Stopwatch;
 import com.google.common.base.Ticker;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.mojang.authlib.properties.PropertyMap;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.jtracy.TracyClient;
 import com.mojang.logging.LogUtils;
 import com.mojang.util.UndashedUuid;
 import java.io.File;
-import java.lang.reflect.Type;
 import java.net.Authenticator;
 import java.net.InetSocketAddress;
 import java.net.PasswordAuthentication;
@@ -51,7 +47,6 @@ import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.datafixer.Schemas;
 import net.minecraft.obfuscate.DontObfuscate;
 import net.minecraft.server.integrated.IntegratedServer;
-import net.minecraft.util.JsonHelper;
 import net.minecraft.util.Nullables;
 import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
@@ -72,7 +67,7 @@ public class Main {
      */
     @DontObfuscate
     public static void main(String[] args) {
-        RunArgs lv4;
+        RunArgs lv3;
         Logger logger;
         OptionParser optionParser = new OptionParser();
         optionParser.allowsUnrecognizedOptions();
@@ -97,28 +92,24 @@ public class Main {
         ArgumentAcceptingOptionSpec<String> optionSpec14 = optionParser.accepts("proxyUser").withRequiredArg();
         ArgumentAcceptingOptionSpec<String> optionSpec15 = optionParser.accepts("proxyPass").withRequiredArg();
         ArgumentAcceptingOptionSpec<String> optionSpec16 = optionParser.accepts("username").withRequiredArg().defaultsTo("Player" + System.currentTimeMillis() % 1000L, (String[])new String[0]);
-        ArgumentAcceptingOptionSpec<String> optionSpec17 = optionParser.accepts("uuid").withRequiredArg();
-        ArgumentAcceptingOptionSpec<String> optionSpec18 = optionParser.accepts("xuid").withOptionalArg().defaultsTo("", (String[])new String[0]);
-        ArgumentAcceptingOptionSpec<String> optionSpec19 = optionParser.accepts("clientId").withOptionalArg().defaultsTo("", (String[])new String[0]);
-        ArgumentAcceptingOptionSpec<String> optionSpec20 = optionParser.accepts("accessToken").withRequiredArg().required();
-        ArgumentAcceptingOptionSpec<String> optionSpec21 = optionParser.accepts("version").withRequiredArg().required();
-        ArgumentAcceptingOptionSpec<Integer> optionSpec22 = optionParser.accepts("width").withRequiredArg().ofType(Integer.class).defaultsTo(854, (Integer[])new Integer[0]);
-        ArgumentAcceptingOptionSpec<Integer> optionSpec23 = optionParser.accepts("height").withRequiredArg().ofType(Integer.class).defaultsTo(480, (Integer[])new Integer[0]);
-        ArgumentAcceptingOptionSpec<Integer> optionSpec24 = optionParser.accepts("fullscreenWidth").withRequiredArg().ofType(Integer.class);
-        ArgumentAcceptingOptionSpec<Integer> optionSpec25 = optionParser.accepts("fullscreenHeight").withRequiredArg().ofType(Integer.class);
-        ArgumentAcceptingOptionSpec<String> optionSpec26 = optionParser.accepts("userProperties").withRequiredArg().defaultsTo("{}", (String[])new String[0]);
-        ArgumentAcceptingOptionSpec<String> optionSpec27 = optionParser.accepts("profileProperties").withRequiredArg().defaultsTo("{}", (String[])new String[0]);
-        ArgumentAcceptingOptionSpec<String> optionSpec28 = optionParser.accepts("assetIndex").withRequiredArg();
-        ArgumentAcceptingOptionSpec<String> optionSpec29 = optionParser.accepts("userType").withRequiredArg().defaultsTo("legacy", (String[])new String[0]);
-        ArgumentAcceptingOptionSpec<String> optionSpec30 = optionParser.accepts("versionType").withRequiredArg().defaultsTo("release", (String[])new String[0]);
-        NonOptionArgumentSpec<String> optionSpec31 = optionParser.nonOptions();
+        OptionSpecBuilder optionSpec17 = optionParser.accepts("offlineDeveloperMode");
+        ArgumentAcceptingOptionSpec<String> optionSpec18 = optionParser.accepts("uuid").withRequiredArg();
+        ArgumentAcceptingOptionSpec<String> optionSpec19 = optionParser.accepts("xuid").withOptionalArg().defaultsTo("", (String[])new String[0]);
+        ArgumentAcceptingOptionSpec<String> optionSpec20 = optionParser.accepts("clientId").withOptionalArg().defaultsTo("", (String[])new String[0]);
+        ArgumentAcceptingOptionSpec<String> optionSpec21 = optionParser.accepts("accessToken").withRequiredArg().required();
+        ArgumentAcceptingOptionSpec<String> optionSpec22 = optionParser.accepts("version").withRequiredArg().required();
+        ArgumentAcceptingOptionSpec<Integer> optionSpec23 = optionParser.accepts("width").withRequiredArg().ofType(Integer.class).defaultsTo(854, (Integer[])new Integer[0]);
+        ArgumentAcceptingOptionSpec<Integer> optionSpec24 = optionParser.accepts("height").withRequiredArg().ofType(Integer.class).defaultsTo(480, (Integer[])new Integer[0]);
+        ArgumentAcceptingOptionSpec<Integer> optionSpec25 = optionParser.accepts("fullscreenWidth").withRequiredArg().ofType(Integer.class);
+        ArgumentAcceptingOptionSpec<Integer> optionSpec26 = optionParser.accepts("fullscreenHeight").withRequiredArg().ofType(Integer.class);
+        ArgumentAcceptingOptionSpec<String> optionSpec27 = optionParser.accepts("assetIndex").withRequiredArg();
+        ArgumentAcceptingOptionSpec<String> optionSpec28 = optionParser.accepts("versionType").withRequiredArg().defaultsTo("release", (String[])new String[0]);
+        NonOptionArgumentSpec<String> optionSpec29 = optionParser.nonOptions();
         OptionSet optionSet = optionParser.parse(args);
         File file = Main.getOption(optionSet, optionSpec9);
-        String string = Main.getOption(optionSet, optionSpec21);
+        String string = Main.getOption(optionSet, optionSpec22);
         String string2 = "Pre-bootstrap";
         try {
-            String string3;
-            Session.AccountType lv;
             if (optionSet.has(optionSpec2)) {
                 FlightProfiler.INSTANCE.start(InstanceType.CLIENT);
             }
@@ -140,65 +131,59 @@ public class Main {
             GameLoadTimeEvent.INSTANCE.setBootstrapTime(Bootstrap.LOAD_TIME.get());
             Bootstrap.logMissing();
             string2 = "Argument parsing";
-            List<String> list = optionSet.valuesOf(optionSpec31);
+            List<String> list = optionSet.valuesOf(optionSpec29);
             if (!list.isEmpty()) {
                 logger.info("Completely ignored arguments: {}", (Object)list);
             }
-            if ((lv = Session.AccountType.byName(string3 = (String)optionSpec29.value(optionSet))) == null) {
-                logger.warn("Unrecognized user type: {}", (Object)string3);
-            }
-            String string4 = Main.getOption(optionSet, optionSpec12);
+            String string3 = Main.getOption(optionSet, optionSpec12);
             Proxy proxy = Proxy.NO_PROXY;
-            if (string4 != null) {
+            if (string3 != null) {
                 try {
-                    proxy = new Proxy(Proxy.Type.SOCKS, new InetSocketAddress(string4, (int)Main.getOption(optionSet, optionSpec13)));
+                    proxy = new Proxy(Proxy.Type.SOCKS, new InetSocketAddress(string3, (int)Main.getOption(optionSet, optionSpec13)));
                 } catch (Exception exception) {
                     // empty catch block
                 }
             }
-            final String string5 = Main.getOption(optionSet, optionSpec14);
-            final String string6 = Main.getOption(optionSet, optionSpec15);
-            if (!proxy.equals(Proxy.NO_PROXY) && Main.isNotNullOrEmpty(string5) && Main.isNotNullOrEmpty(string6)) {
+            final String string4 = Main.getOption(optionSet, optionSpec14);
+            final String string5 = Main.getOption(optionSet, optionSpec15);
+            if (!proxy.equals(Proxy.NO_PROXY) && Main.isNotNullOrEmpty(string4) && Main.isNotNullOrEmpty(string5)) {
                 Authenticator.setDefault(new Authenticator(){
 
                     @Override
                     protected PasswordAuthentication getPasswordAuthentication() {
-                        return new PasswordAuthentication(string5, string6.toCharArray());
+                        return new PasswordAuthentication(string4, string5.toCharArray());
                     }
                 });
             }
-            int i = Main.getOption(optionSet, optionSpec22);
-            int j = Main.getOption(optionSet, optionSpec23);
-            OptionalInt optionalInt = Main.toOptional(Main.getOption(optionSet, optionSpec24));
-            OptionalInt optionalInt2 = Main.toOptional(Main.getOption(optionSet, optionSpec25));
+            int i = Main.getOption(optionSet, optionSpec23);
+            int j = Main.getOption(optionSet, optionSpec24);
+            OptionalInt optionalInt = Main.toOptional(Main.getOption(optionSet, optionSpec25));
+            OptionalInt optionalInt2 = Main.toOptional(Main.getOption(optionSet, optionSpec26));
             boolean bl = optionSet.has("fullscreen");
             boolean bl2 = optionSet.has("demo");
             boolean bl3 = optionSet.has("disableMultiplayer");
             boolean bl4 = optionSet.has("disableChat");
             boolean bl5 = !optionSet.has(optionSpec4);
             boolean bl6 = optionSet.has(optionSpec);
-            Gson gson = new GsonBuilder().registerTypeAdapter((Type)((Object)PropertyMap.class), new PropertyMap.Serializer()).create();
-            PropertyMap propertyMap = JsonHelper.deserialize(gson, Main.getOption(optionSet, optionSpec26), PropertyMap.class);
-            PropertyMap propertyMap2 = JsonHelper.deserialize(gson, Main.getOption(optionSet, optionSpec27), PropertyMap.class);
-            String string7 = Main.getOption(optionSet, optionSpec30);
+            String string6 = Main.getOption(optionSet, optionSpec28);
             File file2 = optionSet.has(optionSpec10) ? Main.getOption(optionSet, optionSpec10) : new File(file, "assets/");
             File file3 = optionSet.has(optionSpec11) ? Main.getOption(optionSet, optionSpec11) : new File(file, "resourcepacks/");
-            UUID uUID = Main.isUuidSetAndValid(optionSpec17, optionSet, logger) ? UndashedUuid.fromStringLenient((String)optionSpec17.value(optionSet)) : Uuids.getOfflinePlayerUuid((String)optionSpec16.value(optionSet));
-            String string8 = optionSet.has(optionSpec28) ? (String)optionSpec28.value(optionSet) : null;
-            String string9 = optionSet.valueOf(optionSpec18);
-            String string10 = optionSet.valueOf(optionSpec19);
-            String string11 = Main.getOption(optionSet, optionSpec5);
-            RunArgs.QuickPlayVariant lv2 = Main.getQuickPlayVariant(optionSet, optionSpec6, optionSpec7, optionSpec8);
-            Session lv3 = new Session((String)optionSpec16.value(optionSet), uUID, (String)optionSpec20.value(optionSet), Main.toOptional(string9), Main.toOptional(string10), lv);
-            lv4 = new RunArgs(new RunArgs.Network(lv3, propertyMap, propertyMap2, proxy), new WindowSettings(i, j, optionalInt, optionalInt2, bl), new RunArgs.Directories(file, file3, file2, string8), new RunArgs.Game(bl2, string, string7, bl3, bl4, bl5, bl6), new RunArgs.QuickPlay(string11, lv2));
+            UUID uUID = Main.isUuidSetAndValid(optionSpec18, optionSet, logger) ? UndashedUuid.fromStringLenient((String)optionSpec18.value(optionSet)) : Uuids.getOfflinePlayerUuid((String)optionSpec16.value(optionSet));
+            String string7 = optionSet.has(optionSpec27) ? (String)optionSpec27.value(optionSet) : null;
+            String string8 = optionSet.valueOf(optionSpec19);
+            String string9 = optionSet.valueOf(optionSpec20);
+            String string10 = Main.getOption(optionSet, optionSpec5);
+            RunArgs.QuickPlayVariant lv = Main.getQuickPlayVariant(optionSet, optionSpec6, optionSpec7, optionSpec8);
+            Session lv2 = new Session((String)optionSpec16.value(optionSet), uUID, (String)optionSpec21.value(optionSet), Main.toOptional(string8), Main.toOptional(string9));
+            lv3 = new RunArgs(new RunArgs.Network(lv2, proxy), new WindowSettings(i, j, optionalInt, optionalInt2, bl), new RunArgs.Directories(file, file3, file2, string7), new RunArgs.Game(bl2, string, string6, bl3, bl4, bl5, bl6, optionSet.has(optionSpec17)), new RunArgs.QuickPlay(string10, lv));
             Util.startTimerHack();
             completableFuture.join();
         } catch (Throwable throwable) {
-            CrashReport lv5 = CrashReport.create(throwable, string2);
-            CrashReportSection lv6 = lv5.addElement("Initialization");
-            WinNativeModuleUtil.addDetailTo(lv6);
-            MinecraftClient.addSystemDetailsToCrashReport(null, null, string, null, lv5);
-            MinecraftClient.printCrashReport(null, file, lv5);
+            CrashReport lv4 = CrashReport.create(throwable, string2);
+            CrashReportSection lv5 = lv4.addElement("Initialization");
+            WinNativeModuleUtil.addDetailTo(lv5);
+            MinecraftClient.addSystemDetailsToCrashReport(null, null, string, null, lv4);
+            MinecraftClient.printCrashReport(null, file, lv4);
             return;
         }
         Thread thread = new Thread("Client Shutdown Thread"){
@@ -217,29 +202,29 @@ public class Main {
         };
         thread.setUncaughtExceptionHandler(new UncaughtExceptionLogger(logger));
         Runtime.getRuntime().addShutdownHook(thread);
-        MinecraftClient lv7 = null;
+        MinecraftClient lv6 = null;
         try {
             Thread.currentThread().setName("Render thread");
             RenderSystem.initRenderThread();
-            lv7 = new MinecraftClient(lv4);
-        } catch (GlException lv8) {
+            lv6 = new MinecraftClient(lv3);
+        } catch (GlException lv7) {
             Util.shutdownExecutors();
-            logger.warn("Failed to create window: ", lv8);
+            logger.warn("Failed to create window: ", lv7);
             return;
         } catch (Throwable throwable2) {
-            CrashReport lv9 = CrashReport.create(throwable2, "Initializing game");
-            CrashReportSection lv10 = lv9.addElement("Initialization");
-            WinNativeModuleUtil.addDetailTo(lv10);
-            MinecraftClient.addSystemDetailsToCrashReport(lv7, null, lv4.game.version, null, lv9);
-            MinecraftClient.printCrashReport(lv7, lv4.directories.runDir, lv9);
+            CrashReport lv8 = CrashReport.create(throwable2, "Initializing game");
+            CrashReportSection lv9 = lv8.addElement("Initialization");
+            WinNativeModuleUtil.addDetailTo(lv9);
+            MinecraftClient.addSystemDetailsToCrashReport(lv6, null, lv3.game.version, null, lv8);
+            MinecraftClient.printCrashReport(lv6, lv3.directories.runDir, lv8);
             return;
         }
-        MinecraftClient lv11 = lv7;
-        lv11.run();
+        MinecraftClient lv10 = lv6;
+        lv10.run();
         try {
-            lv11.scheduleStop();
+            lv10.scheduleStop();
         } finally {
-            lv11.stop();
+            lv10.stop();
         }
     }
 

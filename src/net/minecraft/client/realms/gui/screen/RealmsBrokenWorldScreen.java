@@ -131,13 +131,13 @@ extends RealmsScreen {
         return this.left_x + (i - 1) * 110;
     }
 
-    public Screen method_72203(RealmsServiceException arg) {
-        return new RealmsGenericErrorScreen(arg, this.parent);
+    public Screen createErrorScreen(RealmsServiceException error) {
+        return new RealmsGenericErrorScreen(error, this.parent);
     }
 
     private void fetchServerData(long worldId) {
-        RealmsUtil.method_72217(arg -> arg.getOwnWorld(worldId), RealmsUtil.method_72221(this::method_72203, "Couldn't get own world")).thenAcceptAsync(arg -> {
-            this.serverData = arg;
+        RealmsUtil.runAsync(client -> client.getOwnWorld(worldId), RealmsUtil.openingScreenAndLogging(this::createErrorScreen, "Couldn't get own world")).thenAcceptAsync(serverData -> {
+            this.serverData = serverData;
             this.addButtons();
         }, (Executor)this.client);
     }
@@ -153,7 +153,7 @@ extends RealmsScreen {
                     this.client.execute(() -> RealmsMainScreen.play(lv2, this));
                 } catch (RealmsServiceException lv3) {
                     LOGGER.error("Couldn't get own world", lv3);
-                    this.client.execute(() -> this.client.setScreen(this.method_72203(lv3)));
+                    this.client.execute(() -> this.client.setScreen(this.createErrorScreen(lv3)));
                 }
             }
         }).start();

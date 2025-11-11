@@ -14,10 +14,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.PressableWidget;
+import net.minecraft.client.input.AbstractInput;
 import net.minecraft.client.option.SimpleOption;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
@@ -28,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public class CyclingButtonWidget<T>
 extends PressableWidget {
-    public static final BooleanSupplier HAS_ALT_DOWN = Screen::hasAltDown;
+    public static final BooleanSupplier HAS_ALT_DOWN = () -> MinecraftClient.getInstance().isAltPressed();
     private static final List<Boolean> BOOLEAN_VALUES = ImmutableList.of(Boolean.TRUE, Boolean.FALSE);
     private final Text optionText;
     private int index;
@@ -59,8 +60,8 @@ extends PressableWidget {
     }
 
     @Override
-    public void onPress() {
-        if (Screen.hasShiftDown()) {
+    public void onPress(AbstractInput input) {
+        if (input.hasShift()) {
             this.cycle(-1);
         } else {
             this.cycle(1);

@@ -134,11 +134,6 @@ implements Monster {
     }
 
     @Override
-    protected boolean isDisallowedInPeaceful() {
-        return this.getSize() > 0;
-    }
-
-    @Override
     public void tick() {
         this.lastStretch = this.stretch;
         this.stretch += (this.targetStretch - this.stretch) * 0.5f;
@@ -152,7 +147,7 @@ implements Monster {
                 float j = this.random.nextFloat() * 0.5f + 0.5f;
                 float k = MathHelper.sin(h) * g * j;
                 float l = MathHelper.cos(h) * g * j;
-                this.getWorld().addParticleClient(this.getParticles(), this.getX() + (double)k, this.getY(), this.getZ() + (double)l, 0.0, 0.0, 0.0);
+                this.getEntityWorld().addParticleClient(this.getParticles(), this.getX() + (double)k, this.getY(), this.getZ() + (double)l, 0.0, 0.0, 0.0);
                 ++i;
             }
             this.playSound(this.getSquishSound(), this.getSoundVolume(), ((this.random.nextFloat() - this.random.nextFloat()) * 0.2f + 1.0f) / 0.8f);
@@ -201,7 +196,7 @@ implements Monster {
     @Override
     public void remove(Entity.RemovalReason reason) {
         int i = this.getSize();
-        if (!this.getWorld().isClient && i > 1 && this.isDead()) {
+        if (!this.getEntityWorld().isClient() && i > 1 && this.isDead()) {
             float f = this.getDimensions(this.getPose()).width();
             float g = f / 2.0f;
             int j = i / 2;
@@ -235,7 +230,7 @@ implements Monster {
     }
 
     protected void damage(LivingEntity target) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             DamageSource lv2;
             ServerWorld lv = (ServerWorld)world;

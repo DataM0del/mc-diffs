@@ -29,7 +29,7 @@ public class ForgetAttackTargetTask {
     public static <E extends MobEntity> Task<E> create(AlternativeCondition condition, ForgetCallback<E> callback, boolean shouldForgetIfTargetUnreachable) {
         return TaskTriggerer.task(context -> context.group(context.queryMemoryValue(MemoryModuleType.ATTACK_TARGET), context.queryMemoryOptional(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)).apply(context, (attackTarget, cantReachWalkTargetSince) -> (world, entity, time) -> {
             LivingEntity lv = (LivingEntity)context.getValue(attackTarget);
-            if (!entity.canTarget(lv) || shouldForgetIfTargetUnreachable && ForgetAttackTargetTask.cannotReachTarget(entity, context.getOptionalValue(cantReachWalkTargetSince)) || !lv.isAlive() || lv.getWorld() != entity.getWorld() || condition.test(world, lv)) {
+            if (!entity.canTarget(lv) || shouldForgetIfTargetUnreachable && ForgetAttackTargetTask.cannotReachTarget(entity, context.getOptionalValue(cantReachWalkTargetSince)) || !lv.isAlive() || lv.getEntityWorld() != entity.getEntityWorld() || condition.test(world, lv)) {
                 callback.accept(world, entity, lv);
                 attackTarget.forget();
                 return true;
@@ -39,7 +39,7 @@ public class ForgetAttackTargetTask {
     }
 
     private static boolean cannotReachTarget(LivingEntity target, Optional<Long> lastReachTime) {
-        return lastReachTime.isPresent() && target.getWorld().getTime() - lastReachTime.get() > 200L;
+        return lastReachTime.isPresent() && target.getEntityWorld().getTime() - lastReachTime.get() > 200L;
     }
 
     @FunctionalInterface

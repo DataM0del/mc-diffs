@@ -6,6 +6,7 @@ package net.minecraft.entity.mob;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Maps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
+import net.minecraft.component.type.UseRemainderComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.provider.EnchantmentProviders;
@@ -40,8 +42,10 @@ import net.minecraft.entity.ai.control.LookControl;
 import net.minecraft.entity.ai.control.MoveControl;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.ai.goal.GoalSelector;
+import net.minecraft.entity.ai.goal.PrioritizedGoal;
 import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.ai.pathing.MobNavigation;
+import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.ai.pathing.PathNodeType;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttribute;
@@ -72,7 +76,6 @@ import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.storage.ReadView;
@@ -96,6 +99,11 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.DebugTrackable;
+import net.minecraft.world.debug.data.BrainDebugData;
+import net.minecraft.world.debug.data.EntityPathDebugData;
+import net.minecraft.world.debug.data.GoalSelectorDebugData;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -112,6 +120,8 @@ Targeter {
     private static final Vec3i ITEM_PICK_UP_RANGE_EXPANDER = new Vec3i(1, 0, 1);
     private static final List<EquipmentSlot> EQUIPMENT_INIT_ORDER = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
     public static final float BASE_SPAWN_EQUIPMENT_CHANCE = 0.15f;
+    public static final float ARMOR_UPGRADE_CHANCE = 0.1087f;
+    public static final float ARMOR_UPGRADE_ROLLS = 3.0f;
     public static final float DEFAULT_CAN_PICKUP_LOOT_CHANCE = 0.55f;
     public static final float BASE_ENCHANTED_ARMOR_CHANCE = 0.5f;
     public static final float BASE_ENCHANTED_MAIN_HAND_EQUIPMENT_CHANCE = 0.25f;
@@ -326,10 +336,10 @@ Targeter {
     }
 
     public void playSpawnEffects() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.addDeathParticles();
         } else {
-            this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_SPAWN_EFFECTS);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_SPAWN_EFFECTS);
         }
     }
 
@@ -345,7 +355,7 @@ Targeter {
     @Override
     public void tick() {
         super.tick();
-        if (!this.getWorld().isClient && this.age % 5 == 0) {
+        if (!this.getEntityWorld().isClient() && this.age % 5 == 0) {
             this.updateGoalControls();
         }
     }
@@ -382,7 +392,7 @@ Targeter {
             view.put("home_pos", BlockPos.CODEC, this.positionTarget);
         }
         view.putBoolean(LEFT_HANDED_KEY, this.isLeftHanded());
-        this.lootTable.ifPresent(arg2 -> view.put("DeathLootTable", LootTable.TABLE_KEY, arg2));
+        this.lootTable.ifPresent(lootTableKey -> view.put("DeathLootTable", LootTable.TABLE_KEY, lootTableKey));
         if (this.lootTableSeed != 0L) {
             view.putLong("DeathLootTableSeed", this.lootTableSeed);
         }
@@ -459,12 +469,12 @@ Targeter {
         super.tickMovement();
         Profiler lv = Profilers.get();
         lv.push("looting");
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             if (this.canPickUpLoot() && this.isAlive() && !this.dead && lv2.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 Vec3i lv3 = this.getItemPickUpRangeExpander();
-                List<ItemEntity> list = this.getWorld().getNonSpectatingEntities(ItemEntity.class, this.getBoundingBox().expand(lv3.getX(), lv3.getY(), lv3.getZ()));
+                List<ItemEntity> list = this.getEntityWorld().getNonSpectatingEntities(ItemEntity.class, this.getBoundingBox().expand(lv3.getX(), lv3.getY(), lv3.getZ()));
                 for (ItemEntity lv4 : list) {
                     if (lv4.isRemoved() || lv4.getStack().isEmpty() || lv4.cannotPickup() || !this.canGather(lv2, lv4.getStack())) continue;
                     this.loot(lv2, lv4);
@@ -618,13 +628,9 @@ Targeter {
         return this.hasVehicle();
     }
 
-    protected boolean isDisallowedInPeaceful() {
-        return false;
-    }
-
     @Override
     public void checkDespawn() {
-        if (this.getWorld().getDifficulty() == Difficulty.PEACEFUL && this.isDisallowedInPeaceful()) {
+        if (this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL && !this.getType().isAllowedInPeaceful()) {
             this.discard();
             return;
         }
@@ -632,7 +638,7 @@ Targeter {
             this.despawnCounter = 0;
             return;
         }
-        PlayerEntity lv = this.getWorld().getClosestPlayer(this, -1.0);
+        PlayerEntity lv = this.getEntityWorld().getClosestPlayer(this, -1.0);
         if (lv != null) {
             int i;
             int j;
@@ -677,7 +683,7 @@ Targeter {
         this.navigation.tick();
         lv.pop();
         lv.push("mob tick");
-        this.mobTick((ServerWorld)this.getWorld());
+        this.mobTick((ServerWorld)this.getEntityWorld());
         lv.pop();
         lv.push("controls");
         lv.push("move");
@@ -688,11 +694,6 @@ Targeter {
         this.jumpControl.tick();
         lv.pop();
         lv.pop();
-        this.sendAiDebugData();
-    }
-
-    protected void sendAiDebugData() {
-        DebugInfoSender.sendGoalSelector(this.getWorld(), this, this.goalSelector);
     }
 
     protected void mobTick(ServerWorld world) {
@@ -774,7 +775,7 @@ Targeter {
             return this.getSafeFallDistance(0.0f);
         }
         int i = (int)(this.getHealth() - this.getMaxHealth() * 0.33f);
-        if ((i -= (3 - this.getWorld().getDifficulty().getId()) * 4) < 0) {
+        if ((i -= (3 - this.getEntityWorld().getDifficulty().getId()) * 4) < 0) {
             i = 0;
         }
         return this.getSafeFallDistance(i);
@@ -839,7 +840,7 @@ Targeter {
             Object object = source.getAttacker();
             if (object instanceof LivingEntity) {
                 LivingEntity lv3 = (LivingEntity)object;
-                object = this.getWorld();
+                object = this.getEntityWorld();
                 if (object instanceof ServerWorld) {
                     ServerWorld lv4 = (ServerWorld)object;
                     f = EnchantmentHelper.getEquipmentDropChance(lv4, lv3, source, f);
@@ -879,7 +880,7 @@ Targeter {
     }
 
     private LootWorldContext createEquipmentLootParameters(ServerWorld world) {
-        return new LootWorldContext.Builder(world).add(LootContextParameters.ORIGIN, this.getPos()).add(LootContextParameters.THIS_ENTITY, this).build(LootContextTypes.EQUIPMENT);
+        return new LootWorldContext.Builder(world).add(LootContextParameters.ORIGIN, this.getEntityPos()).add(LootContextParameters.THIS_ENTITY, this).build(LootContextTypes.EQUIPMENT);
     }
 
     public void setEquipmentFromTable(EquipmentTable equipmentTable) {
@@ -887,7 +888,7 @@ Targeter {
     }
 
     public void setEquipmentFromTable(RegistryKey<LootTable> lootTable, Map<EquipmentSlot, Float> slotDropChances) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.setEquipmentFromTable(lootTable, this.createEquipmentLootParameters(lv), slotDropChances);
@@ -896,18 +897,15 @@ Targeter {
 
     protected void initEquipment(Random random, LocalDifficulty localDifficulty) {
         if (random.nextFloat() < 0.15f * localDifficulty.getClampedLocalDifficulty()) {
-            float f;
-            int i = random.nextInt(2);
-            float f2 = f = this.getWorld().getDifficulty() == Difficulty.HARD ? 0.1f : 0.25f;
-            if (random.nextFloat() < 0.095f) {
-                ++i;
+            int i = random.nextInt(3);
+            int j = 1;
+            while ((float)j <= 3.0f) {
+                if (random.nextFloat() < 0.1087f) {
+                    ++i;
+                }
+                ++j;
             }
-            if (random.nextFloat() < 0.095f) {
-                ++i;
-            }
-            if (random.nextFloat() < 0.095f) {
-                ++i;
-            }
+            float f = this.getEntityWorld().getDifficulty() == Difficulty.HARD ? 0.1f : 0.25f;
             boolean bl = true;
             for (EquipmentSlot lv : EQUIPMENT_INIT_ORDER) {
                 Item lv3;
@@ -928,15 +926,18 @@ Targeter {
                     return Items.LEATHER_HELMET;
                 }
                 if (equipmentLevel == 1) {
-                    return Items.GOLDEN_HELMET;
+                    return Items.COPPER_HELMET;
                 }
                 if (equipmentLevel == 2) {
-                    return Items.CHAINMAIL_HELMET;
+                    return Items.GOLDEN_HELMET;
                 }
                 if (equipmentLevel == 3) {
-                    return Items.IRON_HELMET;
+                    return Items.CHAINMAIL_HELMET;
                 }
                 if (equipmentLevel == 4) {
+                    return Items.IRON_HELMET;
+                }
+                if (equipmentLevel == 5) {
                     return Items.DIAMOND_HELMET;
                 }
             }
@@ -945,15 +946,18 @@ Targeter {
                     return Items.LEATHER_CHESTPLATE;
                 }
                 if (equipmentLevel == 1) {
-                    return Items.GOLDEN_CHESTPLATE;
+                    return Items.COPPER_CHESTPLATE;
                 }
                 if (equipmentLevel == 2) {
-                    return Items.CHAINMAIL_CHESTPLATE;
+                    return Items.GOLDEN_CHESTPLATE;
                 }
                 if (equipmentLevel == 3) {
-                    return Items.IRON_CHESTPLATE;
+                    return Items.CHAINMAIL_CHESTPLATE;
                 }
                 if (equipmentLevel == 4) {
+                    return Items.IRON_CHESTPLATE;
+                }
+                if (equipmentLevel == 5) {
                     return Items.DIAMOND_CHESTPLATE;
                 }
             }
@@ -962,15 +966,18 @@ Targeter {
                     return Items.LEATHER_LEGGINGS;
                 }
                 if (equipmentLevel == 1) {
-                    return Items.GOLDEN_LEGGINGS;
+                    return Items.COPPER_LEGGINGS;
                 }
                 if (equipmentLevel == 2) {
-                    return Items.CHAINMAIL_LEGGINGS;
+                    return Items.GOLDEN_LEGGINGS;
                 }
                 if (equipmentLevel == 3) {
-                    return Items.IRON_LEGGINGS;
+                    return Items.CHAINMAIL_LEGGINGS;
                 }
                 if (equipmentLevel == 4) {
+                    return Items.IRON_LEGGINGS;
+                }
+                if (equipmentLevel == 5) {
                     return Items.DIAMOND_LEGGINGS;
                 }
             }
@@ -979,15 +986,18 @@ Targeter {
                     return Items.LEATHER_BOOTS;
                 }
                 if (equipmentLevel == 1) {
-                    return Items.GOLDEN_BOOTS;
+                    return Items.COPPER_BOOTS;
                 }
                 if (equipmentLevel == 2) {
-                    return Items.CHAINMAIL_BOOTS;
+                    return Items.GOLDEN_BOOTS;
                 }
                 if (equipmentLevel == 3) {
+                    return Items.CHAINMAIL_BOOTS;
+                }
+                if (equipmentLevel == 4) {
                     return Items.IRON_BOOTS;
                 }
-                if (equipmentLevel != 4) break;
+                if (equipmentLevel != 5) break;
                 return Items.DIAMOND_BOOTS;
             }
         }
@@ -1085,9 +1095,9 @@ Targeter {
             return lv2;
         }
         if (lv.getItem() instanceof SpawnEggItem) {
-            if (this.getWorld() instanceof ServerWorld) {
+            if (this.getEntityWorld() instanceof ServerWorld) {
                 SpawnEggItem lv3 = (SpawnEggItem)lv.getItem();
-                Optional<MobEntity> optional = lv3.spawnBaby(player, this, this.getType(), (ServerWorld)this.getWorld(), this.getPos(), lv);
+                Optional<MobEntity> optional = lv3.spawnBaby(player, this, this.getType(), (ServerWorld)this.getEntityWorld(), this.getEntityPos(), lv);
                 optional.ifPresent(entity -> this.onPlayerSpawnedChild(player, (MobEntity)entity));
                 if (optional.isEmpty()) {
                     return ActionResult.PASS;
@@ -1103,6 +1113,16 @@ Targeter {
 
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         return ActionResult.PASS;
+    }
+
+    protected void eat(PlayerEntity player, Hand hand, ItemStack stack) {
+        int i = stack.getCount();
+        UseRemainderComponent lv = stack.get(DataComponentTypes.USE_REMAINDER);
+        stack.decrementUnlessCreative(1, player);
+        if (lv != null) {
+            ItemStack lv2 = lv.convert(stack, i, player.isInCreativeMode(), player::giveOrDropStack);
+            player.setStackInHand(hand, lv2);
+        }
     }
 
     public boolean isInPositionTargetRange() {
@@ -1149,13 +1169,13 @@ Targeter {
         if (this.isRemoved()) {
             return null;
         }
-        MobEntity lv = (MobEntity)entityType.create(this.getWorld(), reason);
+        MobEntity lv = (MobEntity)entityType.create(this.getEntityWorld(), reason);
         if (lv == null) {
             return null;
         }
         context.type().setUpNewEntity(this, lv, context);
         finalizer.finalizeConversion(lv);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             lv2.spawnEntity(lv);
@@ -1207,12 +1227,12 @@ Targeter {
     }
 
     @Override
-    public boolean startRiding(Entity entity, boolean force) {
-        boolean bl2 = super.startRiding(entity, force);
-        if (bl2 && this.isLeashed()) {
+    public boolean startRiding(Entity entity, boolean force, boolean emitEvent) {
+        boolean bl3 = super.startRiding(entity, force, emitEvent);
+        if (bl3 && this.isLeashed()) {
             this.detachLeash();
         }
-        return bl2;
+        return bl3;
     }
 
     @Override
@@ -1302,12 +1322,12 @@ Targeter {
     }
 
     protected boolean isAffectedByDaylight() {
-        if (this.getWorld().isDay() && !this.getWorld().isClient) {
+        if (this.getEntityWorld().isDay() && !this.getEntityWorld().isClient()) {
             boolean bl;
             float f = this.getBrightnessAtEyes();
             BlockPos lv = BlockPos.ofFloored(this.getX(), this.getEyeY(), this.getZ());
             boolean bl2 = bl = this.isTouchingWaterOrRain() || this.inPowderSnow || this.wasInPowderSnow;
-            if (f > 0.5f && this.random.nextFloat() * 30.0f < (f - 0.4f) * 2.0f && !bl && this.getWorld().isSkyVisible(lv)) {
+            if (f > 0.5f && this.random.nextFloat() * 30.0f < (f - 0.4f) * 2.0f && !bl && this.getEntityWorld().isSkyVisible(lv)) {
                 return true;
             }
         }
@@ -1358,6 +1378,26 @@ Targeter {
         super.updateAttribute(attribute);
         if (attribute.matches(EntityAttributes.FOLLOW_RANGE) || attribute.matches(EntityAttributes.TEMPT_RANGE)) {
             this.getNavigation().updateRange();
+        }
+    }
+
+    @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
+        tracker.track(DebugSubscriptionTypes.ENTITY_PATHS, () -> {
+            Path lv = this.getNavigation().getCurrentPath();
+            if (lv != null && lv.getDebugNodeInfos() != null) {
+                return new EntityPathDebugData(lv.copy(), this.getNavigation().getNodeReachProximity());
+            }
+            return null;
+        });
+        tracker.track(DebugSubscriptionTypes.GOAL_SELECTORS, () -> {
+            Set<PrioritizedGoal> set = this.goalSelector.getGoals();
+            ArrayList<GoalSelectorDebugData.Goal> list = new ArrayList<GoalSelectorDebugData.Goal>(set.size());
+            set.forEach(goal -> list.add(new GoalSelectorDebugData.Goal(goal.getPriority(), goal.isRunning(), goal.getGoal().getClass().getSimpleName())));
+            return new GoalSelectorDebugData(list);
+        });
+        if (!this.brain.isEmpty()) {
+            tracker.track(DebugSubscriptionTypes.BRAINS, () -> BrainDebugData.fromEntity(world, this));
         }
     }
 }

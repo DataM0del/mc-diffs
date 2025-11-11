@@ -27,7 +27,7 @@ implements AutoCloseable {
     public static final int USAGE_UNIFORM = 128;
     public static final int USAGE_UNIFORM_TEXEL_BUFFER = 256;
     private final int usage;
-    public int size;
+    private final int size;
 
     public GpuBuffer(int usage, int size) {
         this.size = size;

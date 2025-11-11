@@ -47,7 +47,7 @@ extends Item {
         if (!lv3.isOf(Blocks.END_PORTAL_FRAME) || lv3.get(EndPortalFrameBlock.EYE).booleanValue()) {
             return ActionResult.PASS;
         }
-        if (lv.isClient) {
+        if (lv.isClient()) {
             return ActionResult.SUCCESS;
         }
         BlockState lv4 = (BlockState)lv3.with(EndPortalFrameBlock.EYE, true);
@@ -93,7 +93,7 @@ extends Item {
             EyeOfEnderEntity lv5 = new EyeOfEnderEntity(world, user.getX(), user.getBodyY(0.5), user.getZ());
             lv5.setItem(lv);
             lv5.initTargetPos(Vec3d.of(lv4));
-            world.emitGameEvent(GameEvent.PROJECTILE_SHOOT, lv5.getPos(), GameEvent.Emitter.of(user));
+            world.emitGameEvent(GameEvent.PROJECTILE_SHOOT, lv5.getEntityPos(), GameEvent.Emitter.of(user));
             world.spawnEntity(lv5);
             if (user instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv6 = (ServerPlayerEntity)user;

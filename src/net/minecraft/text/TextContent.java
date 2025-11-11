@@ -11,7 +11,6 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Style;
-import net.minecraft.util.StringIdentifiable;
 import org.jetbrains.annotations.Nullable;
 
 public interface TextContent {
@@ -27,14 +26,6 @@ public interface TextContent {
         return MutableText.of(this);
     }
 
-    public Type<?> getType();
-
-    public record Type<T extends TextContent>(MapCodec<T> codec, String id) implements StringIdentifiable
-    {
-        @Override
-        public String asString() {
-            return this.id;
-        }
-    }
+    public MapCodec<? extends TextContent> getCodec();
 }
 

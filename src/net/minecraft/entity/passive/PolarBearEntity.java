@@ -117,7 +117,7 @@ implements Angerable {
     @Override
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
-        this.readAngerFromData(this.getWorld(), view);
+        this.readAngerFromData(this.getEntityWorld(), view);
     }
 
     @Override
@@ -191,7 +191,7 @@ implements Angerable {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.warningAnimationProgress != this.lastWarningAnimationProgress) {
                 this.calculateDimensions();
             }
@@ -201,8 +201,8 @@ implements Angerable {
         if (this.warningSoundCooldown > 0) {
             --this.warningSoundCooldown;
         }
-        if (!this.getWorld().isClient) {
-            this.tickAngerLogic((ServerWorld)this.getWorld(), true);
+        if (!this.getEntityWorld().isClient()) {
+            this.tickAngerLogic((ServerWorld)this.getEntityWorld(), true);
         }
     }
 
@@ -310,7 +310,7 @@ implements Angerable {
                 return false;
             }
             if (super.canStart()) {
-                List<PolarBearEntity> list = PolarBearEntity.this.getWorld().getNonSpectatingEntities(PolarBearEntity.class, PolarBearEntity.this.getBoundingBox().expand(8.0, 4.0, 8.0));
+                List<PolarBearEntity> list = PolarBearEntity.this.getEntityWorld().getNonSpectatingEntities(PolarBearEntity.class, PolarBearEntity.this.getBoundingBox().expand(8.0, 4.0, 8.0));
                 for (PolarBearEntity lv : list) {
                     if (!lv.isBaby()) continue;
                     return true;

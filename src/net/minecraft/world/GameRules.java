@@ -22,6 +22,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
@@ -33,7 +34,6 @@ import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.network.ServerWaypointHandler;
-import net.minecraft.server.world.ServerWorld;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -52,7 +52,7 @@ public class GameRules {
     public static final Key<BooleanRule> DO_ENTITY_DROPS = GameRules.register("doEntityDrops", Category.DROPS, BooleanRule.create(true));
     public static final Key<BooleanRule> COMMAND_BLOCK_OUTPUT = GameRules.register("commandBlockOutput", Category.CHAT, BooleanRule.create(true));
     public static final Key<BooleanRule> NATURAL_REGENERATION = GameRules.register("naturalRegeneration", Category.PLAYER, BooleanRule.create(true));
-    public static final Key<BooleanRule> DO_DAYLIGHT_CYCLE = GameRules.register("doDaylightCycle", Category.UPDATES, BooleanRule.create(true));
+    public static final Key<BooleanRule> DO_DAYLIGHT_CYCLE = GameRules.register("doDaylightCycle", Category.UPDATES, BooleanRule.create(!SharedConstants.WORLD_RECREATE));
     public static final Key<BooleanRule> LOG_ADMIN_COMMANDS = GameRules.register("logAdminCommands", Category.CHAT, BooleanRule.create(true));
     public static final Key<BooleanRule> SHOW_DEATH_MESSAGES = GameRules.register("showDeathMessages", Category.CHAT, BooleanRule.create(true));
     public static final Key<IntRule> RANDOM_TICK_SPEED = GameRules.register("randomTickSpeed", Category.UPDATES, IntRule.create(3));
@@ -68,10 +68,10 @@ public class GameRules {
     public static final Key<BooleanRule> DISABLE_PLAYER_MOVEMENT_CHECK = GameRules.register("disablePlayerMovementCheck", Category.PLAYER, BooleanRule.create(false));
     public static final Key<BooleanRule> DISABLE_ELYTRA_MOVEMENT_CHECK = GameRules.register("disableElytraMovementCheck", Category.PLAYER, BooleanRule.create(false));
     public static final Key<IntRule> MAX_ENTITY_CRAMMING = GameRules.register("maxEntityCramming", Category.MOBS, IntRule.create(24));
-    public static final Key<BooleanRule> DO_WEATHER_CYCLE = GameRules.register("doWeatherCycle", Category.UPDATES, BooleanRule.create(true));
+    public static final Key<BooleanRule> DO_WEATHER_CYCLE = GameRules.register("doWeatherCycle", Category.UPDATES, BooleanRule.create(!SharedConstants.WORLD_RECREATE));
     public static final Key<BooleanRule> DO_LIMITED_CRAFTING = GameRules.register("doLimitedCrafting", Category.PLAYER, BooleanRule.create(false, (server, rule) -> {
         for (ServerPlayerEntity lv : server.getPlayerManager().getPlayerList()) {
-            lv.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.LIMITED_CRAFTING_TOGGLED, rule.get() ? 1.0f : GameStateChangeS2CPacket.field_33328));
+            lv.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.LIMITED_CRAFTING_TOGGLED, rule.get() ? 1.0f : (float)GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
         }
     }));
     public static final Key<IntRule> MAX_COMMAND_CHAIN_LENGTH = GameRules.register("maxCommandChainLength", Category.MISC, IntRule.create(65536));
@@ -82,7 +82,7 @@ public class GameRules {
     public static final Key<BooleanRule> DO_INSOMNIA = GameRules.register("doInsomnia", Category.SPAWNING, BooleanRule.create(true));
     public static final Key<BooleanRule> DO_IMMEDIATE_RESPAWN = GameRules.register("doImmediateRespawn", Category.PLAYER, BooleanRule.create(false, (server, rule) -> {
         for (ServerPlayerEntity lv : server.getPlayerManager().getPlayerList()) {
-            lv.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.IMMEDIATE_RESPAWN, rule.get() ? 1.0f : GameStateChangeS2CPacket.field_33328));
+            lv.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.IMMEDIATE_RESPAWN, rule.get() ? 1.0f : (float)GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
         }
     }));
     public static final Key<IntRule> PLAYERS_NETHER_PORTAL_DEFAULT_DELAY = GameRules.register("playersNetherPortalDefaultDelay", Category.PLAYER, IntRule.create(80));
@@ -107,10 +107,6 @@ public class GameRules {
     public static final Key<BooleanRule> DO_VINES_SPREAD = GameRules.register("doVinesSpread", Category.UPDATES, BooleanRule.create(true));
     public static final Key<BooleanRule> ENDER_PEARLS_VANISH_ON_DEATH = GameRules.register("enderPearlsVanishOnDeath", Category.PLAYER, BooleanRule.create(true));
     public static final Key<IntRule> MINECART_MAX_SPEED = GameRules.register("minecartMaxSpeed", Category.MISC, IntRule.create(8, 1, 1000, FeatureSet.of(FeatureFlags.MINECART_IMPROVEMENTS), (server, value) -> {}));
-    public static final Key<IntRule> SPAWN_CHUNK_RADIUS = GameRules.register("spawnChunkRadius", Category.MISC, IntRule.create(2, 0, 32, FeatureSet.empty(), (server, value) -> {
-        ServerWorld lv = server.getOverworld();
-        lv.setSpawnPos(lv.getSpawnPos(), lv.getSpawnAngle());
-    }));
     public static final Key<BooleanRule> TNT_EXPLODES = GameRules.register("tntExplodes", Category.MISC, BooleanRule.create(true));
     public static final Key<BooleanRule> LOCATOR_BAR = GameRules.register("locatorBar", Category.PLAYER, BooleanRule.create(true, (server, rule) -> server.getWorlds().forEach(world -> {
         ServerWaypointHandler lv = world.getWaypointHandler();
@@ -120,6 +116,11 @@ public class GameRules {
             lv.clear();
         }
     })));
+    public static final Key<BooleanRule> PVP = GameRules.register("pvp", Category.PLAYER, BooleanRule.create(true));
+    public static final Key<BooleanRule> ALLOW_ENTERING_NETHER_USING_PORTALS = GameRules.register("allowEnteringNetherUsingPortals", Category.MISC, BooleanRule.create(true));
+    public static final Key<BooleanRule> SPAWN_MONSTERS = GameRules.register("spawnMonsters", Category.SPAWNING, BooleanRule.create(true, (server, rule) -> server.updateMobSpawnOptions()));
+    public static final Key<BooleanRule> COMMAND_BLOCKS_ENABLED = GameRules.register("commandBlocksEnabled", Category.MISC, BooleanRule.create(true));
+    public static final Key<BooleanRule> SPAWNER_BLOCKS_ENABLED = GameRules.register("spawnerBlocksEnabled", Category.MISC, BooleanRule.create(true));
     private final Map<Key<?>, Rule<?>> rules;
     private final FeatureSet enabledFeatures;
 
@@ -149,7 +150,7 @@ public class GameRules {
         this((Map)GameRules.streamAllRules(enabledFeatures).collect(ImmutableMap.toImmutableMap(Map.Entry::getKey, entry -> ((Type)entry.getValue()).createRule())), enabledFeatures);
     }
 
-    private static Stream<Map.Entry<Key<?>, Type<?>>> streamAllRules(FeatureSet enabledFeatures) {
+    public static Stream<Map.Entry<Key<?>, Type<?>>> streamAllRules(FeatureSet enabledFeatures) {
         return RULE_TYPES.entrySet().stream().filter(entry -> ((Type)entry.getValue()).requiredFeatures.isSubsetOf(enabledFeatures));
     }
 
@@ -361,7 +362,7 @@ public class GameRules {
             return new Type<BooleanRule>(BoolArgumentType::bool, type -> new BooleanRule((Type<BooleanRule>)type, initialValue), changeCallback, Visitor::visitBoolean, BooleanRule.class, FeatureSet.empty());
         }
 
-        static Type<BooleanRule> create(boolean initialValue) {
+        public static Type<BooleanRule> create(boolean initialValue) {
             return BooleanRule.create(initialValue, (server, rule) -> {});
         }
 
@@ -438,7 +439,7 @@ public class GameRules {
             return new Type<IntRule>(() -> IntegerArgumentType.integer(min, max), type -> new IntRule((Type<IntRule>)type, initialValue), changeCallback, Visitor::visitInt, IntRule.class, requiredFeatures);
         }
 
-        static Type<IntRule> create(int initialValue) {
+        public static Type<IntRule> create(int initialValue) {
             return IntRule.create(initialValue, (server, rule) -> {});
         }
 

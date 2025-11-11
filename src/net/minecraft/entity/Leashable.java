@@ -94,7 +94,7 @@ public interface Leashable {
 
     private static <E extends Entity> void resolveLeashData(E entity, LeashData leashData) {
         World world;
-        if (leashData.unresolvedLeashData != null && (world = entity.getWorld()) instanceof ServerWorld) {
+        if (leashData.unresolvedLeashData != null && (world = entity.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             Optional<UUID> optional = leashData.unresolvedLeashData.left();
             Optional<BlockPos> optional2 = leashData.unresolvedLeashData.right();
@@ -131,7 +131,7 @@ public interface Leashable {
         if (lv != null && lv.leashHolder != null) {
             ((Leashable)((Object)entity)).setLeashData(null);
             ((Leashable)((Object)entity)).onLeashRemoved();
-            World world = entity.getWorld();
+            World world = entity.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
                 if (dropItem) {
@@ -154,14 +154,14 @@ public interface Leashable {
         if (lv == null || lv.leashHolder == null) {
             return;
         }
-        if (!entity.isAlive() || !lv.leashHolder.isAlive()) {
+        if (!entity.isInteractable() || !lv.leashHolder.isInteractable()) {
             if (world.getGameRules().getBoolean(GameRules.DO_ENTITY_DROPS)) {
                 ((Leashable)((Object)entity)).detachLeash();
             } else {
                 ((Leashable)((Object)entity)).detachLeashWithoutDrop();
             }
         }
-        if ((lv2 = ((Leashable)((Object)entity)).getLeashHolder()) != null && lv2.getWorld() == entity.getWorld()) {
+        if ((lv2 = ((Leashable)((Object)entity)).getLeashHolder()) != null && lv2.getEntityWorld() == entity.getEntityWorld()) {
             double d = ((Leashable)((Object)entity)).getDistanceToCenter(lv2);
             ((Leashable)((Object)entity)).beforeLeashTick(lv2);
             if (d > ((Leashable)((Object)entity)).getLeashSnappingDistance()) {
@@ -192,7 +192,7 @@ public interface Leashable {
 
     public static <E extends Entity> float getSlipperiness(E entity) {
         if (entity.isOnGround()) {
-            return entity.getWorld().getBlockState(entity.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.91f;
+            return entity.getEntityWorld().getBlockState(entity.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.91f;
         }
         if (entity.isInFluid()) {
             return 0.8f;
@@ -242,9 +242,9 @@ public interface Leashable {
         ArrayList<Elasticity> list3 = new ArrayList<Elasticity>();
         for (int i = 0; i < heldEntityAttachmentPoints.size(); ++i) {
             Vec3d lv4 = heldEntityAttachmentPoints.get(i).multiply(lv2).rotateY(-f);
-            Vec3d lv5 = heldEntity.getPos().add(lv4);
+            Vec3d lv5 = heldEntity.getEntityPos().add(lv4);
             Vec3d lv6 = leashHolderAttachmentPoints.get(i).multiply(lv3).rotateY(-g);
-            Vec3d lv7 = leashHolder.getPos().add(lv6);
+            Vec3d lv7 = leashHolder.getEntityPos().add(lv6);
             Leashable.calculateLeashElasticity(lv7, lv5, d, lv, lv4).ifPresent(list3::add);
         }
         return list3;
@@ -311,7 +311,7 @@ public interface Leashable {
                 lv2.onHeldLeashUpdate((Leashable)((Object)entity));
             }
         }
-        if (sendPacket && (world = entity.getWorld()) instanceof ServerWorld) {
+        if (sendPacket && (world = entity.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv3 = (ServerWorld)world;
             lv3.getChunkManager().sendToOtherNearbyPlayers(entity, new EntityAttachS2CPacket(entity, leashHolder));
         }
@@ -332,7 +332,7 @@ public interface Leashable {
         if (lv == null) {
             return null;
         }
-        if (lv.unresolvedLeashHolderId != 0 && entity.getWorld().isClient && (entity2 = entity.getWorld().getEntityById(lv.unresolvedLeashHolderId)) instanceof Entity) {
+        if (lv.unresolvedLeashHolderId != 0 && entity.getEntityWorld().isClient() && (entity2 = entity.getEntityWorld().getEntityById(lv.unresolvedLeashHolderId)) instanceof Entity) {
             Entity lv2 = entity2;
             lv.setLeashHolder(lv2);
         }
@@ -344,7 +344,7 @@ public interface Leashable {
     }
 
     public static List<Leashable> collectLeashablesAround(Entity entity, Predicate<Leashable> leashablePredicate) {
-        return Leashable.collectLeashablesAround(entity.getWorld(), entity.getBoundingBox().getCenter(), leashablePredicate);
+        return Leashable.collectLeashablesAround(entity.getEntityWorld(), entity.getBoundingBox().getCenter(), leashablePredicate);
     }
 
     public static List<Leashable> collectLeashablesAround(World world, Vec3d pos, Predicate<Leashable> leashablePredicate) {

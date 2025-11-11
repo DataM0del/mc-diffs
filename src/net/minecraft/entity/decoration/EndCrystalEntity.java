@@ -57,10 +57,10 @@ extends Entity {
         ++this.endCrystalAge;
         this.tickBlockCollision();
         this.tickPortalTeleportation();
-        if (this.getWorld() instanceof ServerWorld) {
+        if (this.getEntityWorld() instanceof ServerWorld) {
             BlockPos lv = this.getBlockPos();
-            if (((ServerWorld)this.getWorld()).getEnderDragonFight() != null && this.getWorld().getBlockState(lv).isAir()) {
-                this.getWorld().setBlockState(lv, AbstractFireBlock.getState(this.getWorld(), lv));
+            if (((ServerWorld)this.getEntityWorld()).getEnderDragonFight() != null && this.getEntityWorld().getBlockState(lv).isAir()) {
+                this.getEntityWorld().setBlockState(lv, AbstractFireBlock.getState(this.getEntityWorld(), lv));
             }
         }
     }

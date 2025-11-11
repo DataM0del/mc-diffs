@@ -12,13 +12,14 @@ import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.HorseEntityModel;
 import net.minecraft.client.render.entity.state.HorseEntityRenderState;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.passive.HorseMarking;
 import net.minecraft.util.Identifier;
@@ -34,13 +35,12 @@ extends FeatureRenderer<HorseEntityRenderState, HorseEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, HorseEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, HorseEntityRenderState arg3, float f, float g) {
         Identifier lv = TEXTURES.get((Object)arg3.marking);
         if (lv == INVISIBLE_ID || arg3.invisible) {
             return;
         }
-        VertexConsumer lv2 = arg2.getBuffer(RenderLayer.getEntityTranslucent(lv));
-        ((HorseEntityModel)this.getContextModel()).render(arg, lv2, i, LivingEntityRenderer.getOverlay(arg3, 0.0f));
+        arg2.getBatchingQueue(1).submitModel(this.getContextModel(), arg3, arg, RenderLayer.getEntityTranslucent(lv), i, LivingEntityRenderer.getOverlay(arg3, 0.0f), -1, (Sprite)null, arg3.outlineColor, (ModelCommandRenderer.CrumblingOverlayCommand)null);
     }
 }
 

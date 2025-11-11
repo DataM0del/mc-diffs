@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.equipment.EquipmentRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
@@ -41,7 +41,7 @@ extends FeatureRenderer<LlamaEntityRenderState, LlamaEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, LlamaEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, LlamaEntityRenderState arg3, float f, float g) {
         ItemStack lv = arg3.bodyArmor;
         EquippableComponent lv2 = lv.get(DataComponentTypes.EQUIPPABLE);
         if (lv2 != null && lv2.assetId().isPresent()) {
@@ -51,10 +51,9 @@ extends FeatureRenderer<LlamaEntityRenderState, LlamaEntityModel> {
         }
     }
 
-    private void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, LlamaEntityRenderState state, ItemStack stack, RegistryKey<EquipmentAsset> arg5, int light) {
+    private void render(MatrixStack matrices, OrderedRenderCommandQueue arg2, LlamaEntityRenderState state, ItemStack stack, RegistryKey<EquipmentAsset> arg5, int light) {
         LlamaEntityModel lv = state.baby ? this.babyModel : this.model;
-        lv.setAngles(state);
-        this.equipmentRenderer.render(EquipmentModel.LayerType.LLAMA_BODY, arg5, lv, stack, matrices, vertexConsumers, light);
+        this.equipmentRenderer.render(EquipmentModel.LayerType.LLAMA_BODY, arg5, lv, state, stack, matrices, arg2, light, state.outlineColor);
     }
 }
 

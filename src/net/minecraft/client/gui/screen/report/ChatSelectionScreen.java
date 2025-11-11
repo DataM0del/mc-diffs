@@ -18,6 +18,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.MultilineText;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.hud.MessageIndicator;
@@ -26,13 +27,13 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.EntryListWidget;
-import net.minecraft.client.input.KeyCodes;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.message.MessageTrustStatus;
 import net.minecraft.client.session.report.AbuseReportContext;
 import net.minecraft.client.session.report.ChatAbuseReport;
 import net.minecraft.client.session.report.MessagesListAdder;
 import net.minecraft.client.session.report.log.ReceivedMessage;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
@@ -74,7 +75,7 @@ extends Screen {
     protected void init() {
         this.listAdder = new MessagesListAdder(this.reporter, this::isSentByReportedPlayer);
         this.contextMessage = MultilineText.create(this.textRenderer, CONTEXT_TEXT, this.width - 16);
-        this.selectionList = this.addDrawableChild(new SelectionListWidget(this.client, (this.contextMessage.count() + 1) * this.textRenderer.fontHeight));
+        this.selectionList = this.addDrawableChild(new SelectionListWidget(this.client, (this.contextMessage.getLineCount() + 1) * this.textRenderer.fontHeight));
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.BACK, button -> this.close()).dimensions(this.width / 2 - 155, this.height - 32, 150, 20).build());
         this.doneButton = this.addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> {
             this.newReportConsumer.accept(this.report);
@@ -111,7 +112,8 @@ extends Screen {
         int l = abuseReportLimits.maxReportedMessageCount();
         MutableText lv = Text.translatable("gui.chatSelection.selected", k, l);
         context.drawCenteredTextWithShadow(this.textRenderer, lv, this.width / 2, 26, Colors.WHITE);
-        this.contextMessage.drawCenterWithShadow(context, this.width / 2, this.selectionList.getContextMessageY());
+        int m = this.selectionList.getContextMessageY();
+        this.contextMessage.draw(context, MultilineText.Alignment.CENTER, this.width / 2, m, this.textRenderer.fontHeight, true, -1);
     }
 
     @Override
@@ -128,6 +130,7 @@ extends Screen {
     public class SelectionListWidget
     extends AlwaysSelectedEntryListWidget<Entry>
     implements MessagesListAdder.MessagesList {
+        public static final int field_62185 = 16;
         @Nullable
         private SenderEntryPair lastSenderEntryPair;
 
@@ -178,18 +181,17 @@ extends Screen {
         }
 
         public int getDisplayedItemCount() {
-            return MathHelper.ceilDiv(this.height, this.itemHeight);
+            return MathHelper.ceilDiv(this.height, 16);
         }
 
         @Override
-        protected void renderEntry(DrawContext context, int mouseX, int mouseY, float delta, int index, int x, int y, int entryWidth, int entryHeight) {
-            Entry lv = (Entry)this.getEntry(index);
-            if (this.shouldHighlight(lv)) {
-                boolean bl = this.getSelectedOrNull() == lv;
-                int p = this.isFocused() && bl ? -1 : -8355712;
-                this.drawSelectionHighlight(context, y, entryWidth, entryHeight, p, -16777216);
+        protected void renderEntry(DrawContext arg, int i, int j, float f, Entry arg2) {
+            if (this.shouldHighlight(arg2)) {
+                boolean bl = this.getSelectedOrNull() == arg2;
+                int k = this.isFocused() && bl ? -1 : -8355712;
+                this.drawSelectionHighlight(arg, arg2, k);
             }
-            lv.render(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, this.getHoveredEntry() == lv, delta);
+            arg2.render(arg, i, j, this.getHoveredEntry() == arg2, f);
         }
 
         private boolean shouldHighlight(Entry entry) {
@@ -218,12 +220,12 @@ extends Screen {
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        public boolean keyPressed(KeyInput input) {
             Entry lv = (Entry)this.getSelectedOrNull();
-            if (lv != null && lv.keyPressed(keyCode, scanCode, modifiers)) {
+            if (lv != null && lv.keyPressed(input)) {
                 return true;
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            return super.keyPressed(input);
         }
 
         public int getContextMessageY() {
@@ -273,18 +275,18 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
                 if (this.isSelected() && this.fromReportedPlayer) {
-                    this.drawCheckmark(context, y, x, entryHeight);
+                    this.drawCheckmark(context, this.getContentY(), this.getContentX(), this.getContentHeight());
                 }
-                int p = x + this.getIndent();
-                int q = y + 1 + (entryHeight - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight) / 2;
-                context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, Language.getInstance().reorder(this.truncatedContent), p, q, this.fromReportedPlayer ? -1 : -1593835521);
+                int k = this.getContentX() + this.getIndent();
+                int l = this.getContentY() + 1 + (this.getContentHeight() - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight) / 2;
+                context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, Language.getInstance().reorder(this.truncatedContent), k, l, this.fromReportedPlayer ? -1 : -1593835521);
                 if (this.fullContent != null && hovered) {
                     context.drawTooltip(this.fullContent, mouseX, mouseY);
                 }
-                int r = ChatSelectionScreen.this.textRenderer.getWidth(this.truncatedContent);
-                this.renderIndicator(context, p + r + 4, y, entryHeight, mouseX, mouseY);
+                int m = ChatSelectionScreen.this.textRenderer.getWidth(this.truncatedContent);
+                this.renderIndicator(context, k + m + 4, this.getContentY(), this.getContentHeight(), mouseX, mouseY);
             }
 
             private void renderIndicator(DrawContext context, int x, int y, int entryHeight, int mouseX, int mouseY) {
@@ -318,14 +320,14 @@ extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(Click click, boolean doubled) {
                 SelectionListWidget.this.setSelected((Entry)null);
                 return this.toggle();
             }
 
             @Override
-            public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-                if (KeyCodes.isToggle(keyCode)) {
+            public boolean keyPressed(KeyInput input) {
+                if (input.isEnterOrSpace()) {
                     return this.toggle();
                 }
                 return false;
@@ -368,16 +370,16 @@ extends Screen {
             public SenderEntry(GameProfile gameProfile, Text headingText, boolean fromReportedPlayer) {
                 this.headingText = headingText;
                 this.fromReportedPlayer = fromReportedPlayer;
-                this.skinTexturesSupplier = SelectionListWidget.this.client.getSkinProvider().getSkinTexturesSupplier(gameProfile);
+                this.skinTexturesSupplier = SelectionListWidget.this.client.getSkinProvider().supplySkinTextures(gameProfile, true);
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                int p = x - 12 + 4;
-                int q = y + (entryHeight - 12) / 2;
-                PlayerSkinDrawer.draw(context, this.skinTexturesSupplier.get(), p, q, 12);
-                int r = y + 1 + (entryHeight - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight) / 2;
-                context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, this.headingText, p + 12 + 4, r, this.fromReportedPlayer ? Colors.WHITE : -1593835521);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                int k = this.getContentX() - 12 + 4;
+                int l = this.getContentY() + (this.getContentHeight() - 12) / 2;
+                PlayerSkinDrawer.draw(context, this.skinTexturesSupplier.get(), k, l, 12);
+                int m = this.getContentY() + 1 + (this.getContentHeight() - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight) / 2;
+                context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, this.headingText, k + 12 + 4, m, this.fromReportedPlayer ? Colors.WHITE : -1593835521);
             }
         }
 
@@ -409,7 +411,7 @@ extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(Click click, boolean doubled) {
                 return this.canSelect();
             }
         }
@@ -418,7 +420,7 @@ extends Screen {
         public static class SeparatorEntry
         extends Entry {
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
             }
         }
 
@@ -432,13 +434,13 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                int p = y + entryHeight / 2;
-                int q = x + entryWidth - 8;
-                int r = ChatSelectionScreen.this.textRenderer.getWidth(this.text);
-                int s = (x + q - r) / 2;
-                int t = p - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight / 2;
-                context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, this.text, s, t, Colors.LIGHT_GRAY);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                int k = this.getContentMiddleY();
+                int l = this.getContentRightEnd() - 8;
+                int m = ChatSelectionScreen.this.textRenderer.getWidth(this.text);
+                int n = (this.getContentX() + l - m) / 2;
+                int o = k - ((ChatSelectionScreen)ChatSelectionScreen.this).textRenderer.fontHeight / 2;
+                context.drawTextWithShadow(ChatSelectionScreen.this.textRenderer, this.text, n, o, Colors.LIGHT_GRAY);
             }
 
             @Override

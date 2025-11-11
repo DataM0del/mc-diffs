@@ -94,7 +94,10 @@ public interface DispenserBehavior {
             @Override
             public ItemStack dispenseSilently(BlockPointer pointer, ItemStack stack) {
                 Direction lv = pointer.state().get(DispenserBlock.FACING);
-                EntityType<?> lv2 = ((SpawnEggItem)stack.getItem()).getEntityType(pointer.world().getRegistryManager(), stack);
+                EntityType<?> lv2 = ((SpawnEggItem)stack.getItem()).getEntityType(stack);
+                if (lv2 == null) {
+                    return stack;
+                }
                 try {
                     lv2.spawnFromItemStack(pointer.world(), stack, null, pointer.pos().offset(lv), SpawnReason.DISPENSER, lv != Direction.UP, false);
                 } catch (Exception exception) {
@@ -244,7 +247,7 @@ public interface DispenserBehavior {
                 ServerWorld lv = pointer.world();
                 BlockPos lv2 = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
                 if (BoneMealItem.useOnFertilizable(stack, lv, lv2) || BoneMealItem.useOnGround(stack, lv, lv2, null)) {
-                    if (!lv.isClient) {
+                    if (!lv.isClient()) {
                         lv.syncWorldEvent(WorldEvents.BONE_MEAL_USED, lv2, 15);
                     }
                 } else {
@@ -302,7 +305,7 @@ public interface DispenserBehavior {
                 BlockPos lv2 = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
                 CarvedPumpkinBlock lv3 = (CarvedPumpkinBlock)Blocks.CARVED_PUMPKIN;
                 if (lv.isAir(lv2) && lv3.canDispense(lv, lv2)) {
-                    if (!lv.isClient) {
+                    if (!lv.isClient()) {
                         lv.setBlockState(lv2, lv3.getDefaultState(), Block.NOTIFY_ALL);
                         lv.emitGameEvent(null, GameEvent.BLOCK_PLACE, lv2);
                     }
@@ -377,7 +380,7 @@ public interface DispenserBehavior {
                     return stack;
                 }
                 for (ArmadilloEntity armadilloEntity : list) {
-                    if (!armadilloEntity.brushScute()) continue;
+                    if (!armadilloEntity.brushScute(null, stack)) continue;
                     stack.damage(16, lv, null, item -> {});
                     return stack;
                 }
@@ -416,7 +419,7 @@ public interface DispenserBehavior {
                 BlockPos lv3 = pointer.pos();
                 BlockPos lv4 = pointer.pos().offset(pointer.state().get(DispenserBlock.FACING));
                 if (lv2.getBlockState(lv4).isIn(BlockTags.CONVERTABLE_TO_MUD)) {
-                    if (!lv2.isClient) {
+                    if (!lv2.isClient()) {
                         for (int i = 0; i < 5; ++i) {
                             lv2.spawnParticles(ParticleTypes.SPLASH, (double)lv3.getX() + lv2.random.nextDouble(), lv3.getY() + 1, (double)lv3.getZ() + lv2.random.nextDouble(), 1, 0.0, 0.0, 0.0, 1.0);
                         }

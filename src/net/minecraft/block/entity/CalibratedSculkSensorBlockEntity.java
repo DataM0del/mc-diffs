@@ -30,7 +30,7 @@ extends SculkSensorBlockEntity {
     protected class Callback
     extends SculkSensorBlockEntity.VibrationCallback {
         public Callback(BlockPos pos) {
-            super(pos);
+            super(CalibratedSculkSensorBlockEntity.this, pos);
         }
 
         @Override

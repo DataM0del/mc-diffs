@@ -27,36 +27,17 @@ public interface MultilineText {
     public static final MultilineText EMPTY = new MultilineText(){
 
         @Override
-        public void drawCenterWithShadow(DrawContext context, int x, int y) {
-        }
-
-        @Override
-        public void drawCenterWithShadow(DrawContext context, int x, int y, int lineHeight, int color) {
-        }
-
-        @Override
-        public void drawWithShadow(DrawContext context, int x, int y, int lineHeight, int color) {
-        }
-
-        @Override
-        public int draw(DrawContext context, int x, int y, int lineHeight, int color) {
+        public int draw(DrawContext context, Alignment alignment, int x, int y, int lineHeight, boolean bl, int color) {
             return y;
         }
 
         @Override
-        @Nullable
-        public Style getStyleAtCentered(int x, int y, int k, double mouseX, double mouseY) {
+        public Style getStyleAt(Alignment alignment, int baseX, int baseY, int lineHeight, double mouseX, double mouseY) {
             return null;
         }
 
         @Override
-        @Nullable
-        public Style getStyleAtLeftAligned(int x, int y, int k, double mouseX, double mouseY) {
-            return null;
-        }
-
-        @Override
-        public int count() {
+        public int getLineCount() {
             return 0;
         }
 
@@ -89,33 +70,11 @@ public interface MultilineText {
             private Language language;
 
             @Override
-            public void drawCenterWithShadow(DrawContext context, int x, int y) {
-                this.drawCenterWithShadow(context, x, y, renderer.fontHeight, -1);
-            }
-
-            @Override
-            public void drawCenterWithShadow(DrawContext context, int x, int y, int lineHeight, int color) {
+            public int draw(DrawContext context, Alignment alignment, int x, int y, int lineHeight, boolean bl, int color) {
                 int m = y;
                 for (Line lv : this.getLines()) {
-                    context.drawTextWithShadow(renderer, lv.text, x - lv.width / 2, m, color);
-                    m += lineHeight;
-                }
-            }
-
-            @Override
-            public void drawWithShadow(DrawContext context, int x, int y, int lineHeight, int color) {
-                int m = y;
-                for (Line lv : this.getLines()) {
-                    context.drawTextWithShadow(renderer, lv.text, x, m, color);
-                    m += lineHeight;
-                }
-            }
-
-            @Override
-            public int draw(DrawContext context, int x, int y, int lineHeight, int color) {
-                int m = y;
-                for (Line lv : this.getLines()) {
-                    context.drawText(renderer, lv.text, x, m, color, false);
+                    int n = alignment.getAdjustedX(x, lv.width);
+                    context.drawTextWithShadow(renderer, lv.text, n, m, color);
                     m += lineHeight;
                 }
                 return m;
@@ -123,35 +82,19 @@ public interface MultilineText {
 
             @Override
             @Nullable
-            public Style getStyleAtCentered(int x, int y, int k, double mouseX, double mouseY) {
+            public Style getStyleAt(Alignment alignment, int baseX, int baseY, int lineHeight, double mouseX, double mouseY) {
                 List<Line> list = this.getLines();
-                int l = MathHelper.floor((mouseY - (double)y) / (double)k);
+                int l = MathHelper.floor((mouseY - (double)baseY) / (double)lineHeight);
                 if (l < 0 || l >= list.size()) {
                     return null;
                 }
                 Line lv = list.get(l);
-                int m = x - lv.width / 2;
+                int m = alignment.getAdjustedX(baseX, lv.width);
                 if (mouseX < (double)m) {
                     return null;
                 }
                 int n = MathHelper.floor(mouseX - (double)m);
                 return renderer.getTextHandler().getStyleAt(lv.text, n);
-            }
-
-            @Override
-            @Nullable
-            public Style getStyleAtLeftAligned(int x, int y, int k, double mouseX, double mouseY) {
-                if (mouseX < (double)x) {
-                    return null;
-                }
-                List<Line> list = this.getLines();
-                int l = MathHelper.floor((mouseY - (double)y) / (double)k);
-                if (l < 0 || l >= list.size()) {
-                    return null;
-                }
-                Line lv = list.get(l);
-                int m = MathHelper.floor(mouseX - (double)x);
-                return renderer.getTextHandler().getStyleAt(lv.text, m);
             }
 
             private List<Line> getLines() {
@@ -182,7 +125,7 @@ public interface MultilineText {
             }
 
             @Override
-            public int count() {
+            public int getLineCount() {
                 return this.getLines().size();
             }
 
@@ -193,23 +136,44 @@ public interface MultilineText {
         };
     }
 
-    public void drawCenterWithShadow(DrawContext var1, int var2, int var3);
-
-    public void drawCenterWithShadow(DrawContext var1, int var2, int var3, int var4, int var5);
-
-    public void drawWithShadow(DrawContext var1, int var2, int var3, int var4, int var5);
-
-    public int draw(DrawContext var1, int var2, int var3, int var4, int var5);
+    public int draw(DrawContext var1, Alignment var2, int var3, int var4, int var5, boolean var6, int var7);
 
     @Nullable
-    public Style getStyleAtCentered(int var1, int var2, int var3, double var4, double var6);
+    public Style getStyleAt(Alignment var1, int var2, int var3, int var4, double var5, double var7);
 
-    @Nullable
-    public Style getStyleAtLeftAligned(int var1, int var2, int var3, double var4, double var6);
-
-    public int count();
+    public int getLineCount();
 
     public int getMaxWidth();
+
+    @Environment(value=EnvType.CLIENT)
+    public static enum Alignment {
+        LEFT{
+
+            @Override
+            int getAdjustedX(int x, int width) {
+                return x;
+            }
+        }
+        ,
+        CENTER{
+
+            @Override
+            int getAdjustedX(int x, int width) {
+                return x - width / 2;
+            }
+        }
+        ,
+        RIGHT{
+
+            @Override
+            int getAdjustedX(int x, int width) {
+                return x - width;
+            }
+        };
+
+
+        abstract int getAdjustedX(int var1, int var2);
+    }
 
     @Environment(value=EnvType.CLIENT)
     public record Line(OrderedText text, int width) {

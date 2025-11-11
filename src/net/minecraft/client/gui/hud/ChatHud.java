@@ -19,6 +19,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.client.gui.hud.MessageIndicator;
 import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.network.message.MessageHandler;
 import net.minecraft.client.util.ChatMessages;
 import net.minecraft.network.message.ChatVisibility;
@@ -53,6 +54,10 @@ public class ChatHud {
     private final List<ChatHudLine.Visible> visibleMessages = Lists.newArrayList();
     private int scrolledLines;
     private boolean hasUnreadNewMessages;
+    @Nullable
+    private Draft draft;
+    @Nullable
+    private ChatScreen screen;
     private final List<RemovalQueuedMessage> removalQueue = new ArrayList<RemovalQueuedMessage>();
 
     public ChatHud(MinecraftClient client) {
@@ -66,21 +71,21 @@ public class ChatHud {
         }
     }
 
-    private int method_71990(int i, int j, boolean bl, int k, class_11511 arg) {
+    private int forEachVisibleLine(int visibleLineCount, int currentTick, boolean focused, int windowHeight, LineConsumer consumer) {
         int l = this.getLineHeight();
         int m = 0;
-        for (int n = Math.min(this.visibleMessages.size() - this.scrolledLines, i) - 1; n >= 0; --n) {
+        for (int n = Math.min(this.visibleMessages.size() - this.scrolledLines, visibleLineCount) - 1; n >= 0; --n) {
             float f;
             int o = n + this.scrolledLines;
             ChatHudLine.Visible lv = this.visibleMessages.get(o);
             if (lv == null) continue;
-            int p = j - lv.addedTime();
-            float f2 = f = bl ? 1.0f : (float)ChatHud.getMessageOpacityMultiplier(p);
+            int p = currentTick - lv.addedTime();
+            float f2 = f = focused ? 1.0f : (float)ChatHud.getMessageOpacityMultiplier(p);
             if (!(f > 1.0E-5f)) continue;
             ++m;
-            int q = k - n * l;
+            int q = windowHeight - n * l;
             int r = q - l;
-            arg.accept(0, r, q, lv, n, f);
+            consumer.accept(0, r, q, lv, n, f);
         }
         return m;
     }
@@ -91,62 +96,62 @@ public class ChatHud {
         if (this.isChatHidden()) {
             return;
         }
-        int l2 = this.getVisibleLineCount();
-        int m2 = this.visibleMessages.size();
-        if (m2 <= 0) {
+        int l = this.getVisibleLineCount();
+        int m = this.visibleMessages.size();
+        if (m <= 0) {
             return;
         }
         Profiler lv = Profilers.get();
         lv.push("chat");
         float f = (float)this.getChatScale();
-        int n2 = MathHelper.ceil((float)this.getWidth() / f);
-        int o2 = context.getScaledWindowHeight();
+        int n = MathHelper.ceil((float)this.getWidth() / f);
+        int o = context.getScaledWindowHeight();
         context.getMatrices().pushMatrix();
         context.getMatrices().scale(f, f);
         context.getMatrices().translate(4.0f, 0.0f);
-        int p = MathHelper.floor((float)(o2 - 40) / f);
+        int p = MathHelper.floor((float)(o - 40) / f);
         int q = this.getMessageIndex(this.toChatLineX(mouseX), this.toChatLineY(mouseY));
-        float g2 = this.client.options.getChatOpacity().getValue().floatValue() * 0.9f + 0.1f;
-        float h2 = this.client.options.getTextBackgroundOpacity().getValue().floatValue();
+        float g = this.client.options.getChatOpacity().getValue().floatValue() * 0.9f + 0.1f;
+        float h = this.client.options.getTextBackgroundOpacity().getValue().floatValue();
         double d = this.client.options.getChatLineSpacing().getValue();
         int r = (int)Math.round(-8.0 * (d + 1.0) + 4.0 * d);
-        this.method_71990(l2, currentTick, focused, p, (l, m, n, arg2, o, h) -> {
-            context.fill(l - 4, m, l + n2 + 4 + 4, n, ColorHelper.withAlpha(h * h2, Colors.BLACK));
-            MessageIndicator lv = arg2.indicator();
+        this.forEachVisibleLine(l, currentTick, focused, p, (x1, y1, y2, line, messageIndex, backgroundOpacity) -> {
+            context.fill(x1 - 4, y1, x1 + n + 4 + 4, y2, ColorHelper.withAlpha(backgroundOpacity * h, Colors.BLACK));
+            MessageIndicator lv = line.indicator();
             if (lv != null) {
-                int p = ColorHelper.withAlpha(h * g2, lv.indicatorColor());
-                context.fill(l - 4, m, l - 2, n, p);
-                if (o == q && lv.icon() != null) {
-                    int q = this.getIndicatorX(arg2);
-                    int r = n + r + this.client.textRenderer.fontHeight;
+                int p = ColorHelper.withAlpha(backgroundOpacity * g, lv.indicatorColor());
+                context.fill(x1 - 4, y1, x1 - 2, y2, p);
+                if (messageIndex == q && lv.icon() != null) {
+                    int q = this.getIndicatorX(line);
+                    int r = y2 + r + this.client.textRenderer.fontHeight;
                     this.drawIndicatorIcon(context, q, r, lv.icon());
                 }
             }
         });
-        int s = this.method_71990(l2, currentTick, focused, p, (j, k, l, arg2, m, g) -> {
-            int n = l + r;
-            context.drawTextWithShadow(this.client.textRenderer, arg2.content(), j, n, ColorHelper.withAlpha(g * g2, Colors.WHITE));
+        int s = this.forEachVisibleLine(l, currentTick, focused, p, (x1, y1, y2, line, messageIndex, backgroundOpacity) -> {
+            int n = y2 + r;
+            context.drawTextWithShadow(this.client.textRenderer, line.content(), x1, n, ColorHelper.withAlpha(backgroundOpacity * g, Colors.WHITE));
         });
         long t = this.client.getMessageHandler().getUnprocessedMessageCount();
         if (t > 0L) {
-            u = (int)(128.0f * g2);
-            v = (int)(255.0f * h2);
+            u = (int)(128.0f * g);
+            v = (int)(255.0f * h);
             context.getMatrices().pushMatrix();
             context.getMatrices().translate(0.0f, p);
-            context.fill(-2, 0, n2 + 4, 9, v << 24);
+            context.fill(-2, 0, n + 4, 9, v << 24);
             context.drawTextWithShadow(this.client.textRenderer, Text.translatable("chat.queue", t), 0, 1, ColorHelper.withAlpha(u, Colors.WHITE));
             context.getMatrices().popMatrix();
         }
         if (focused) {
             u = this.getLineHeight();
-            v = m2 * u;
+            v = m * u;
             int w = s * u;
-            int x = this.scrolledLines * w / m2 - p;
+            int x = this.scrolledLines * w / m - p;
             int y = w * w / v;
             if (v != w) {
                 int z = x > 0 ? 170 : 96;
                 int aa = this.hasUnreadNewMessages ? 0xCC3333 : 0x3333AA;
-                int ab = n2 + 4;
+                int ab = n + 4;
                 context.fill(ab, -x, ab + 2, -x - y, ColorHelper.withAlpha(z, aa));
                 context.fill(ab + 2, -x, ab + 1, -x - y, ColorHelper.withAlpha(z, 0xCCCCCC));
             }
@@ -457,6 +462,41 @@ public class ChatHud {
         return (int)((double)this.client.textRenderer.fontHeight * (this.client.options.getChatLineSpacing().getValue() + 1.0));
     }
 
+    public void saveDraft(String text) {
+        boolean bl = text.startsWith("/");
+        this.draft = new Draft(text, bl ? ChatMethod.COMMAND : ChatMethod.MESSAGE);
+    }
+
+    public void discardDraft() {
+        this.draft = null;
+    }
+
+    public <T extends ChatScreen> T createScreen(ChatMethod method, ChatScreen.Factory<T> factory) {
+        if (this.draft != null && method.shouldKeepDraft(this.draft)) {
+            return factory.create(this.draft.text(), true);
+        }
+        return factory.create(method.getReplacement(), false);
+    }
+
+    public void setClientScreen(ChatMethod method, ChatScreen.Factory<?> factory) {
+        this.client.setScreen((Screen)this.createScreen(method, factory));
+    }
+
+    public void setScreen() {
+        Screen screen = this.client.currentScreen;
+        if (screen instanceof ChatScreen) {
+            ChatScreen lv;
+            this.screen = lv = (ChatScreen)screen;
+        }
+    }
+
+    @Nullable
+    public ChatScreen removeScreen() {
+        ChatScreen lv = this.screen;
+        this.screen = null;
+        return lv;
+    }
+
     public ChatState toChatState() {
         return new ChatState(List.copyOf(this.messages), List.copyOf(this.messageHistory), List.copyOf(this.removalQueue));
     }
@@ -473,12 +513,47 @@ public class ChatHud {
 
     @FunctionalInterface
     @Environment(value=EnvType.CLIENT)
-    static interface class_11511 {
+    static interface LineConsumer {
         public void accept(int var1, int var2, int var3, ChatHudLine.Visible var4, int var5, float var6);
     }
 
     @Environment(value=EnvType.CLIENT)
     record RemovalQueuedMessage(MessageSignatureData signature, int deletableAfter) {
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record Draft(String text, ChatMethod chatMethod) {
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static enum ChatMethod {
+        MESSAGE(""){
+
+            @Override
+            public boolean shouldKeepDraft(Draft draft) {
+                return true;
+            }
+        }
+        ,
+        COMMAND("/"){
+
+            @Override
+            public boolean shouldKeepDraft(Draft draft) {
+                return this == draft.chatMethod;
+            }
+        };
+
+        private final String replacement;
+
+        ChatMethod(String replacement) {
+            this.replacement = replacement;
+        }
+
+        public String getReplacement() {
+            return this.replacement;
+        }
+
+        public abstract boolean shouldKeepDraft(Draft var1);
     }
 
     @Environment(value=EnvType.CLIENT)

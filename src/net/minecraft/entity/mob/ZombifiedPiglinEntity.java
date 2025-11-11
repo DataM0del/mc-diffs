@@ -135,8 +135,8 @@ implements Angerable {
 
     private void angerNearbyZombifiedPiglins() {
         double d = this.getAttributeValue(EntityAttributes.FOLLOW_RANGE);
-        Box lv = Box.from(this.getPos()).expand(d, 10.0, d);
-        this.getWorld().getEntitiesByClass(ZombifiedPiglinEntity.class, lv, EntityPredicates.EXCEPT_SPECTATOR).stream().filter(zombifiedPiglin -> zombifiedPiglin != this).filter(zombifiedPiglin -> zombifiedPiglin.getTarget() == null).filter(zombifiedPiglin -> !zombifiedPiglin.isTeammate(this.getTarget())).forEach(zombifiedPiglin -> zombifiedPiglin.setTarget(this.getTarget()));
+        Box lv = Box.from(this.getEntityPos()).expand(d, 10.0, d);
+        this.getEntityWorld().getEntitiesByClass(ZombifiedPiglinEntity.class, lv, EntityPredicates.EXCEPT_SPECTATOR).stream().filter(zombifiedPiglin -> zombifiedPiglin != this).filter(zombifiedPiglin -> zombifiedPiglin.getTarget() == null).filter(zombifiedPiglin -> !zombifiedPiglin.isTeammate(this.getTarget())).forEach(zombifiedPiglin -> zombifiedPiglin.setTarget(this.getTarget()));
     }
 
     private void playAngrySound() {
@@ -175,7 +175,7 @@ implements Angerable {
     @Override
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
-        this.readAngerFromData(this.getWorld(), view);
+        this.readAngerFromData(this.getEntityWorld(), view);
     }
 
     @Override
@@ -206,11 +206,6 @@ implements Angerable {
     @Override
     protected void initEquipment(Random random, LocalDifficulty localDifficulty) {
         this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD));
-    }
-
-    @Override
-    protected ItemStack getSkull() {
-        return ItemStack.EMPTY;
     }
 
     @Override

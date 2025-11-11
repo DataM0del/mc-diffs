@@ -10,6 +10,7 @@ package net.minecraft.client.gui.screen.report;
 import java.util.UUID;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.report.ReportScreen;
 import net.minecraft.client.gui.widget.EditBoxWidget;
@@ -54,12 +55,12 @@ extends ReportScreen<UsernameAbuseReport.Builder> {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (super.mouseReleased(mouseX, mouseY, button)) {
+    public boolean mouseReleased(Click click) {
+        if (super.mouseReleased(click)) {
             return true;
         }
         if (this.commentsBox != null) {
-            return this.commentsBox.mouseReleased(mouseX, mouseY, button);
+            return this.commentsBox.mouseReleased(click);
         }
         return false;
     }

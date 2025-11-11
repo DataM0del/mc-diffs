@@ -158,8 +158,8 @@ implements AutoCloseable {
     }
 
     @Override
-    protected void apply(Definitions arg2, ResourceManager arg22, Profiler arg3) {
-        Cache lv = new Cache(arg2);
+    protected void apply(Definitions arg, ResourceManager arg2, Profiler arg3) {
+        Cache lv = new Cache(arg);
         HashSet<RenderPipeline> set = new HashSet<RenderPipeline>(RenderPipelines.getAll());
         ArrayList<Identifier> list = new ArrayList<Identifier>();
         GpuDevice gpuDevice = RenderSystem.getDevice();
@@ -171,7 +171,7 @@ implements AutoCloseable {
         }
         if (!list.isEmpty()) {
             gpuDevice.clearPipelineCache();
-            throw new RuntimeException("Failed to load required shader programs:\n" + list.stream().map(arg -> " - " + String.valueOf(arg)).collect(Collectors.joining("\n")));
+            throw new RuntimeException("Failed to load required shader programs:\n" + list.stream().map(id -> " - " + String.valueOf(id)).collect(Collectors.joining("\n")));
         }
         this.cache.close();
         this.cache = lv;

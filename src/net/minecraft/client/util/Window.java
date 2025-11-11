@@ -22,6 +22,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.WindowEventHandler;
 import net.minecraft.client.WindowSettings;
+import net.minecraft.client.gui.cursor.Cursor;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.util.GlException;
 import net.minecraft.client.util.Icons;
@@ -79,23 +80,25 @@ implements AutoCloseable {
     private boolean vsync;
     private boolean minimized;
     private boolean zeroWidthOrHeight;
+    private boolean allowCursorChanges;
+    private Cursor cursor = Cursor.DEFAULT;
 
-    public Window(WindowEventHandler eventHandler, MonitorTracker monitorTracker, WindowSettings settings, @Nullable String fullscreenVideoMode, String title) {
-        this.monitorTracker = monitorTracker;
+    public Window(WindowEventHandler eventHandler, MonitorTracker arg2, WindowSettings settings, @Nullable String fullscreenVideoMode, String title) {
+        this.monitorTracker = arg2;
         this.throwOnGlError();
         this.setPhase("Pre startup");
         this.eventHandler = eventHandler;
         Optional<VideoMode> optional = VideoMode.fromString(fullscreenVideoMode);
         this.fullscreenVideoMode = optional.isPresent() ? optional : (settings.fullscreenWidth().isPresent() && settings.fullscreenHeight().isPresent() ? Optional.of(new VideoMode(settings.fullscreenWidth().getAsInt(), settings.fullscreenHeight().getAsInt(), 8, 8, 8, 60)) : Optional.empty());
         this.currentFullscreen = this.fullscreen = settings.fullscreen();
-        Monitor lv = monitorTracker.getMonitor(GLFW.glfwGetPrimaryMonitor());
+        Monitor lv = arg2.getMonitor(GLFW.glfwGetPrimaryMonitor());
         this.windowedWidth = this.width = Math.max(settings.width(), 1);
         this.windowedHeight = this.height = Math.max(settings.height(), 1);
         GLFW.glfwDefaultWindowHints();
         GLFW.glfwWindowHint(GLFW.GLFW_CLIENT_API, GLFW.GLFW_OPENGL_API);
         GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_CREATION_API, GLFW.GLFW_NATIVE_CONTEXT_API);
         GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MAJOR, 3);
-        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 2);
+        GLFW.glfwWindowHint(GLFW.GLFW_CONTEXT_VERSION_MINOR, 3);
         GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_PROFILE, GLFW.GLFW_OPENGL_CORE_PROFILE);
         GLFW.glfwWindowHint(GLFW.GLFW_OPENGL_FORWARD_COMPAT, 1);
         this.handle = GLFW.glfwCreateWindow(this.width, this.height, title, this.fullscreen && lv != null ? lv.getHandle() : 0L, 0L);
@@ -303,7 +306,7 @@ implements AutoCloseable {
     }
 
     public void swapBuffers(@Nullable TracyFrameCapturer capturer) {
-        RenderSystem.flipFrame(this.handle, capturer);
+        RenderSystem.flipFrame(this, capturer);
         if (this.fullscreen != this.currentFullscreen) {
             this.currentFullscreen = this.fullscreen;
             this.updateFullscreen(this.vsync, capturer);
@@ -340,7 +343,7 @@ implements AutoCloseable {
                 this.fullscreen = false;
             } else {
                 if (MacWindowUtil.IS_MAC) {
-                    MacWindowUtil.toggleFullscreen(this.handle);
+                    MacWindowUtil.toggleFullscreen(this);
                 }
                 VideoMode lv2 = lv.findClosestVideoMode(this.fullscreenVideoMode);
                 if (!bl) {
@@ -355,7 +358,7 @@ implements AutoCloseable {
                 this.height = lv2.getHeight();
                 GLFW.glfwSetWindowMonitor(this.handle, lv.getHandle(), this.x, this.y, this.width, this.height, lv2.getRefreshRate());
                 if (MacWindowUtil.IS_MAC) {
-                    MacWindowUtil.fixStyleMask(this.handle);
+                    MacWindowUtil.fixStyleMask(this);
                 }
             }
         } else {
@@ -475,7 +478,7 @@ implements AutoCloseable {
     }
 
     public void setRawMouseMotion(boolean rawMouseMotion) {
-        InputUtil.setRawMouseMotionMode(this.handle, rawMouseMotion);
+        InputUtil.setRawMouseMotionMode(this, rawMouseMotion);
     }
 
     public void setCloseCallback(Runnable callback) {
@@ -487,6 +490,19 @@ implements AutoCloseable {
 
     public boolean hasZeroWidthOrHeight() {
         return this.zeroWidthOrHeight;
+    }
+
+    public void setAllowCursorChanges(boolean allowCursorChanges) {
+        this.allowCursorChanges = allowCursorChanges;
+    }
+
+    public void setCursor(Cursor cursor) {
+        Cursor lv;
+        Cursor cursor2 = lv = this.allowCursorChanges ? cursor : Cursor.DEFAULT;
+        if (this.cursor != lv) {
+            this.cursor = lv;
+            lv.applyTo(this);
+        }
     }
 
     @Environment(value=EnvType.CLIENT)

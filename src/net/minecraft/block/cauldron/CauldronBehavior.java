@@ -61,7 +61,7 @@ public interface CauldronBehavior {
             if (lv == null || !lv.matches(Potions.WATER)) {
                 return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
             }
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 Item lv2 = stack.getItem();
                 player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, new ItemStack(Items.GLASS_BOTTLE)));
                 player.incrementStat(Stats.USE_CAULDRON);
@@ -76,7 +76,7 @@ public interface CauldronBehavior {
         CauldronBehavior.registerBucketBehavior(map2);
         map2.put(Items.BUCKET, (state, world, pos, player, hand, stack) -> CauldronBehavior.emptyCauldron(state, world, pos, player, hand, stack, new ItemStack(Items.WATER_BUCKET), statex -> statex.get(LeveledCauldronBlock.LEVEL) == 3, SoundEvents.ITEM_BUCKET_FILL));
         map2.put(Items.GLASS_BOTTLE, (state, world, pos, player, hand, stack) -> {
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 Item lv = stack.getItem();
                 player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, PotionContentsComponent.createStack(Items.POTION, Potions.WATER)));
                 player.incrementStat(Stats.USE_CAULDRON);
@@ -95,7 +95,7 @@ public interface CauldronBehavior {
             if (lv == null || !lv.matches(Potions.WATER)) {
                 return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
             }
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, new ItemStack(Items.GLASS_BOTTLE)));
                 player.incrementStat(Stats.USE_CAULDRON);
                 player.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
@@ -161,7 +161,7 @@ public interface CauldronBehavior {
         if (!fullPredicate.test(state)) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             Item lv = stack.getItem();
             player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, output));
             player.incrementStat(Stats.USE_CAULDRON);
@@ -174,7 +174,7 @@ public interface CauldronBehavior {
     }
 
     public static ActionResult fillCauldron(World world, BlockPos pos, PlayerEntity player, Hand hand, ItemStack stack, BlockState state, SoundEvent soundEvent) {
-        if (!world.isClient) {
+        if (!world.isClient()) {
             Item lv = stack.getItem();
             player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, new ItemStack(Items.BUCKET)));
             player.incrementStat(Stats.FILL_CAULDRON);
@@ -203,7 +203,7 @@ public interface CauldronBehavior {
         if (!(lv instanceof ShulkerBoxBlock)) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             ItemStack lv2 = stack.copyComponentsToNewStack(Blocks.SHULKER_BOX, 1);
             player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, lv2, false));
             player.incrementStat(Stats.CLEAN_SHULKER_BOX);
@@ -217,7 +217,7 @@ public interface CauldronBehavior {
         if (lv.layers().isEmpty()) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             ItemStack lv2 = stack.copyWithCount(1);
             lv2.set(DataComponentTypes.BANNER_PATTERNS, lv.withoutTopLayer());
             player.setStackInHand(hand, ItemUsage.exchangeStack(stack, player, lv2, false));
@@ -234,7 +234,7 @@ public interface CauldronBehavior {
         if (!stack.contains(DataComponentTypes.DYED_COLOR)) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
-        if (!world.isClient) {
+        if (!world.isClient()) {
             stack.remove(DataComponentTypes.DYED_COLOR);
             player.incrementStat(Stats.CLEAN_ARMOR);
             LeveledCauldronBlock.decrementFluidLevel(state, world, pos);

@@ -17,10 +17,11 @@ import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.util.Unit;
 
 @Environment(value=EnvType.CLIENT)
 public class ShieldEntityModel
-extends Model {
+extends Model<Unit> {
     private static final String PLATE = "plate";
     private static final String HANDLE = "handle";
     private static final int field_32551 = 10;

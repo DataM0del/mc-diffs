@@ -61,7 +61,7 @@ implements Waterloggable {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return ConduitBlock.validateTicker(type, BlockEntityType.CONDUIT, world.isClient ? ConduitBlockEntity::clientTick : ConduitBlockEntity::serverTick);
+        return ConduitBlock.validateTicker(type, BlockEntityType.CONDUIT, world.isClient() ? ConduitBlockEntity::clientTick : ConduitBlockEntity::serverTick);
     }
 
     @Override

@@ -21,7 +21,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.server.ServerConfigEntry;
+import net.minecraft.server.dedicated.management.listener.ManagementListener;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
@@ -32,22 +34,30 @@ public abstract class ServerConfigList<K, V extends ServerConfigEntry<K>> {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private final File file;
     private final Map<String, V> map = Maps.newHashMap();
+    protected final ManagementListener field_62420;
 
-    public ServerConfigList(File file) {
+    public ServerConfigList(File file, ManagementListener arg) {
         this.file = file;
+        this.field_62420 = arg;
     }
 
     public File getFile() {
         return this.file;
     }
 
-    public void add(V entry) {
-        this.map.put(this.toString(((ServerConfigEntry)entry).getKey()), entry);
+    public boolean add(V arg) {
+        String string = this.toString(((ServerConfigEntry)arg).getKey());
+        ServerConfigEntry lv = (ServerConfigEntry)this.map.get(string);
+        if (arg.equals(lv)) {
+            return false;
+        }
+        this.map.put(string, arg);
         try {
             this.save();
         } catch (IOException iOException) {
             LOGGER.warn("Could not save the list after adding a user.", iOException);
         }
+        return true;
     }
 
     @Nullable
@@ -56,17 +66,30 @@ public abstract class ServerConfigList<K, V extends ServerConfigEntry<K>> {
         return (V)((ServerConfigEntry)this.map.get(this.toString(key)));
     }
 
-    public void remove(K key) {
-        this.map.remove(this.toString(key));
+    public boolean remove(K key) {
+        ServerConfigEntry lv = (ServerConfigEntry)this.map.remove(this.toString(key));
+        if (lv == null) {
+            return false;
+        }
         try {
             this.save();
         } catch (IOException iOException) {
             LOGGER.warn("Could not save the list after removing a user.", iOException);
         }
+        return true;
     }
 
-    public void remove(ServerConfigEntry<K> entry) {
-        this.remove(entry.getKey());
+    public boolean remove(ServerConfigEntry<K> entry) {
+        return this.remove(Objects.requireNonNull(entry.getKey()));
+    }
+
+    public void clear() {
+        this.map.clear();
+        try {
+            this.save();
+        } catch (IOException iOException) {
+            LOGGER.warn("Could not save the list after removing a user.", iOException);
+        }
     }
 
     public String[] getNames() {

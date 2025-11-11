@@ -3,8 +3,6 @@
  */
 package net.minecraft.command.argument;
 
-import com.google.common.collect.Lists;
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -23,6 +21,7 @@ import net.minecraft.command.CommandSource;
 import net.minecraft.command.EntitySelector;
 import net.minecraft.command.EntitySelectorReader;
 import net.minecraft.command.argument.EntityArgumentType;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
@@ -32,7 +31,7 @@ implements ArgumentType<GameProfileArgument> {
     private static final Collection<String> EXAMPLES = Arrays.asList("Player", "0123", "dd12be42-52a9-4a91-a8a1-11c01849e498", "@e");
     public static final SimpleCommandExceptionType UNKNOWN_PLAYER_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("argument.player.unknown"));
 
-    public static Collection<GameProfile> getProfileArgument(CommandContext<ServerCommandSource> context, String name) throws CommandSyntaxException {
+    public static Collection<PlayerConfigEntry> getProfileArgument(CommandContext<ServerCommandSource> context, String name) throws CommandSyntaxException {
         return context.getArgument(name, GameProfileArgument.class).getNames(context.getSource());
     }
 
@@ -65,7 +64,7 @@ implements ArgumentType<GameProfileArgument> {
         }
         String string = reader.getString().substring(i, reader.getCursor());
         return source -> {
-            Optional<GameProfile> optional = source.getServer().getUserCache().findByName(string);
+            Optional<PlayerConfigEntry> optional = source.getServer().getApiServices().nameToIdCache().findByName(string);
             return Collections.singleton(optional.orElseThrow(UNKNOWN_PLAYER_EXCEPTION::create));
         };
     }
@@ -105,7 +104,7 @@ implements ArgumentType<GameProfileArgument> {
 
     @FunctionalInterface
     public static interface GameProfileArgument {
-        public Collection<GameProfile> getNames(ServerCommandSource var1) throws CommandSyntaxException;
+        public Collection<PlayerConfigEntry> getNames(ServerCommandSource var1) throws CommandSyntaxException;
     }
 
     public static class SelectorBacked
@@ -117,14 +116,14 @@ implements ArgumentType<GameProfileArgument> {
         }
 
         @Override
-        public Collection<GameProfile> getNames(ServerCommandSource arg) throws CommandSyntaxException {
+        public Collection<PlayerConfigEntry> getNames(ServerCommandSource arg) throws CommandSyntaxException {
             List<ServerPlayerEntity> list = this.selector.getPlayers(arg);
             if (list.isEmpty()) {
                 throw EntityArgumentType.PLAYER_NOT_FOUND_EXCEPTION.create();
             }
-            ArrayList<GameProfile> list2 = Lists.newArrayList();
+            ArrayList<PlayerConfigEntry> list2 = new ArrayList<PlayerConfigEntry>();
             for (ServerPlayerEntity lv : list) {
-                list2.add(lv.getGameProfile());
+                list2.add(lv.getPlayerConfigEntry());
             }
             return list2;
         }

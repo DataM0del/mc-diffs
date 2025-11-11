@@ -50,7 +50,7 @@ extends Goal {
         if (!this.isInDanger()) {
             return false;
         }
-        if (this.mob.isOnFire() && (lv = this.locateClosestWater(this.mob.getWorld(), this.mob, 5)) != null) {
+        if (this.mob.isOnFire() && (lv = this.locateClosestWater(this.mob.getEntityWorld(), this.mob, 5)) != null) {
             this.targetX = lv.getX();
             this.targetY = lv.getY();
             this.targetZ = lv.getZ();

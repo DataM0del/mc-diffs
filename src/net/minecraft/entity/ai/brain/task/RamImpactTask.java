@@ -113,7 +113,7 @@ extends MultiTickTask<GoatEntity> {
 
     private boolean shouldSnapHorn(ServerWorld world, GoatEntity goat) {
         Vec3d lv = goat.getVelocity().multiply(1.0, 0.0, 1.0).normalize();
-        BlockPos lv2 = BlockPos.ofFloored(goat.getPos().add(lv));
+        BlockPos lv2 = BlockPos.ofFloored(goat.getEntityPos().add(lv));
         return world.getBlockState(lv2).isIn(BlockTags.SNAPS_GOAT_HORN) || world.getBlockState(lv2.up()).isIn(BlockTags.SNAPS_GOAT_HORN);
     }
 

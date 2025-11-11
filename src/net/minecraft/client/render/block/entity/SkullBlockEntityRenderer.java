@@ -17,19 +17,22 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.SkullBlock;
 import net.minecraft.block.WallSkullBlock;
 import net.minecraft.block.entity.SkullBlockEntity;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.block.entity.SkullBlockEntityModel;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
+import net.minecraft.client.render.block.entity.state.SkullBlockEntityRenderState;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.model.DragonHeadEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.entity.model.PiglinHeadEntityModel;
 import net.minecraft.client.render.entity.model.SkullEntityModel;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.texture.PlayerSkinCache;
 import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.type.ProfileComponent;
@@ -42,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class SkullBlockEntityRenderer
-implements BlockEntityRenderer<SkullBlockEntity> {
+implements BlockEntityRenderer<SkullBlockEntity, SkullBlockEntityRenderState> {
     private final Function<SkullBlock.SkullType, SkullBlockEntityModel> models;
     private static final Map<SkullBlock.SkullType, Identifier> TEXTURES = Util.make(Maps.newHashMap(), map -> {
         map.put(SkullBlock.Type.SKELETON, Identifier.ofVanilla("textures/entity/skeleton/skeleton.png"));
@@ -53,6 +56,7 @@ implements BlockEntityRenderer<SkullBlockEntity> {
         map.put(SkullBlock.Type.PIGLIN, Identifier.ofVanilla("textures/entity/piglin/piglin.png"));
         map.put(SkullBlock.Type.PLAYER, DefaultSkinHelper.getTexture());
     });
+    private final PlayerSkinCache skinCache;
 
     @Nullable
     public static SkullBlockEntityModel getModels(LoadedEntityModels models, SkullBlock.SkullType type) {
@@ -73,44 +77,57 @@ implements BlockEntityRenderer<SkullBlockEntity> {
     }
 
     public SkullBlockEntityRenderer(BlockEntityRendererFactory.Context context) {
-        LoadedEntityModels lv = context.getLoadedEntityModels();
+        LoadedEntityModels lv = context.loadedEntityModels();
+        this.skinCache = context.playerSkinRenderCache();
         this.models = Util.memoize(type -> SkullBlockEntityRenderer.getModels(lv, type));
     }
 
     @Override
-    public void render(SkullBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
-        float g = arg.getPoweredTicks(f);
-        BlockState lv = arg.getCachedState();
-        boolean bl = lv.getBlock() instanceof WallSkullBlock;
-        Direction lv2 = bl ? lv.get(WallSkullBlock.FACING) : null;
-        int k = bl ? RotationPropertyHelper.fromDirection(lv2.getOpposite()) : lv.get(SkullBlock.ROTATION);
-        float h = RotationPropertyHelper.toDegrees(k);
-        SkullBlock.SkullType lv3 = ((AbstractSkullBlock)lv.getBlock()).getSkullType();
-        SkullBlockEntityModel lv4 = this.models.apply(lv3);
-        RenderLayer lv5 = SkullBlockEntityRenderer.getRenderLayer(lv3, arg.getOwner());
-        SkullBlockEntityRenderer.renderSkull(lv2, h, g, arg2, arg3, i, lv4, lv5);
+    public SkullBlockEntityRenderState createRenderState() {
+        return new SkullBlockEntityRenderState();
     }
 
-    public static void renderSkull(@Nullable Direction direction, float yaw, float animationProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, SkullBlockEntityModel model, RenderLayer renderLayer) {
+    @Override
+    public void updateRenderState(SkullBlockEntity arg, SkullBlockEntityRenderState arg2, float f, Vec3d arg3, @Nullable ModelCommandRenderer.CrumblingOverlayCommand arg4) {
+        BlockEntityRenderer.super.updateRenderState(arg, arg2, f, arg3, arg4);
+        arg2.poweredTicks = arg.getPoweredTicks(f);
+        BlockState lv = arg.getCachedState();
+        boolean bl = lv.getBlock() instanceof WallSkullBlock;
+        arg2.facing = bl ? lv.get(WallSkullBlock.FACING) : null;
+        int i = bl ? RotationPropertyHelper.fromDirection(arg2.facing.getOpposite()) : lv.get(SkullBlock.ROTATION);
+        arg2.yaw = RotationPropertyHelper.toDegrees(i);
+        arg2.skullType = ((AbstractSkullBlock)lv.getBlock()).getSkullType();
+        arg2.renderLayer = this.renderSkull(arg2.skullType, arg);
+    }
+
+    @Override
+    public void render(SkullBlockEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
+        SkullBlockEntityModel lv = this.models.apply(arg.skullType);
+        SkullBlockEntityRenderer.render(arg.facing, arg.yaw, arg.poweredTicks, arg2, arg3, arg.lightmapCoordinates, lv, arg.renderLayer, 0, arg.crumblingOverlay);
+    }
+
+    public static void render(@Nullable Direction facing, float yaw, float poweredTicks, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, SkullBlockEntityModel model, RenderLayer renderLayer, int outlineColor, @Nullable ModelCommandRenderer.CrumblingOverlayCommand crumblingOverlay) {
         matrices.push();
-        if (direction == null) {
+        if (facing == null) {
             matrices.translate(0.5f, 0.0f, 0.5f);
         } else {
             float h = 0.25f;
-            matrices.translate(0.5f - (float)direction.getOffsetX() * 0.25f, 0.25f, 0.5f - (float)direction.getOffsetZ() * 0.25f);
+            matrices.translate(0.5f - (float)facing.getOffsetX() * 0.25f, 0.25f, 0.5f - (float)facing.getOffsetZ() * 0.25f);
         }
         matrices.scale(-1.0f, -1.0f, 1.0f);
-        VertexConsumer lv = vertexConsumers.getBuffer(renderLayer);
-        model.setHeadRotation(animationProgress, yaw, 0.0f);
-        model.render(matrices, lv, light, OverlayTexture.DEFAULT_UV);
+        SkullBlockEntityModel.SkullModelState lv = new SkullBlockEntityModel.SkullModelState();
+        lv.poweredTicks = poweredTicks;
+        lv.yaw = yaw;
+        queue.submitModel(model, lv, matrices, renderLayer, light, OverlayTexture.DEFAULT_UV, outlineColor, crumblingOverlay);
         matrices.pop();
     }
 
-    public static RenderLayer getRenderLayer(SkullBlock.SkullType type, @Nullable ProfileComponent profile) {
-        if (type != SkullBlock.Type.PLAYER || profile == null) {
-            return SkullBlockEntityRenderer.getCutoutRenderLayer(type, null);
+    private RenderLayer renderSkull(SkullBlock.SkullType skullType, SkullBlockEntity blockEntity) {
+        ProfileComponent lv;
+        if (skullType == SkullBlock.Type.PLAYER && (lv = blockEntity.getOwner()) != null) {
+            return this.skinCache.get(lv).getRenderLayer();
         }
-        return SkullBlockEntityRenderer.getTranslucentRenderLayer(MinecraftClient.getInstance().getSkinProvider().getSkinTextures(profile.gameProfile()).texture());
+        return SkullBlockEntityRenderer.getCutoutRenderLayer(skullType, null);
     }
 
     public static RenderLayer getCutoutRenderLayer(SkullBlock.SkullType type, @Nullable Identifier texture) {
@@ -119,6 +136,11 @@ implements BlockEntityRenderer<SkullBlockEntity> {
 
     public static RenderLayer getTranslucentRenderLayer(Identifier texture) {
         return RenderLayer.getEntityTranslucent(texture);
+    }
+
+    @Override
+    public /* synthetic */ BlockEntityRenderState createRenderState() {
+        return this.createRenderState();
     }
 }
 

@@ -13,15 +13,16 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.RainSplashParticle;
 import net.minecraft.client.particle.SpriteProvider;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class WaterSplashParticle
 extends RainSplashParticle {
-    WaterSplashParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i) {
-        super(arg, d, e, f);
+    WaterSplashParticle(ClientWorld arg, double d, double e, double f, double g, double h, double i, Sprite arg2) {
+        super(arg, d, e, f, arg2);
         this.gravityStrength = 0.04f;
         if (h == 0.0 && (g != 0.0 || i != 0.0)) {
             this.velocityX = g;
@@ -40,15 +41,8 @@ extends RainSplashParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            WaterSplashParticle lv = new WaterSplashParticle(arg2, d, e, f, g, h, i);
-            lv.setSprite(this.spriteProvider);
-            return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            return new WaterSplashParticle(arg2, d, e, f, g, h, i, this.spriteProvider.getSprite(arg3));
         }
     }
 }

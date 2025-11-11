@@ -116,7 +116,7 @@ implements ScreenHandlerProvider<LecternScreenHandler> {
     }
 
     @Override
-    protected void method_72151() {
+    protected void closeScreen() {
         this.client.player.closeHandledScreen();
     }
 

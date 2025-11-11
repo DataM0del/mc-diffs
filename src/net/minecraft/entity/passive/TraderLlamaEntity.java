@@ -45,7 +45,7 @@ extends LlamaEntity {
     @Override
     @Nullable
     protected LlamaEntity createChild() {
-        return EntityType.TRADER_LLAMA.create(this.getWorld(), SpawnReason.BREEDING);
+        return EntityType.TRADER_LLAMA.create(this.getEntityWorld(), SpawnReason.BREEDING);
     }
 
     @Override
@@ -85,7 +85,7 @@ extends LlamaEntity {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.tryDespawn();
         }
     }

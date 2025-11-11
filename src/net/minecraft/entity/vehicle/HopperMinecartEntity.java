@@ -103,17 +103,17 @@ implements Hopper {
     }
 
     private void tickHopper() {
-        if (!this.getWorld().isClient && this.isAlive() && this.isEnabled() && !this.hopperTicked && this.canOperate()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && this.isEnabled() && !this.hopperTicked && this.canOperate()) {
             this.hopperTicked = true;
             this.markDirty();
         }
     }
 
     public boolean canOperate() {
-        if (HopperBlockEntity.extract(this.getWorld(), this)) {
+        if (HopperBlockEntity.extract(this.getEntityWorld(), this)) {
             return true;
         }
-        List<Entity> list = this.getWorld().getEntitiesByClass(ItemEntity.class, this.getBoundingBox().expand(0.25, 0.0, 0.25), EntityPredicates.VALID_ENTITY);
+        List<Entity> list = this.getEntityWorld().getEntitiesByClass(ItemEntity.class, this.getBoundingBox().expand(0.25, 0.0, 0.25), EntityPredicates.VALID_ENTITY);
         for (ItemEntity itemEntity : list) {
             if (!HopperBlockEntity.extract(this, itemEntity)) continue;
             return true;

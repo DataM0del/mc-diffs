@@ -34,7 +34,6 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureSet;
 import net.minecraft.structure.StructureStart;
@@ -77,6 +76,7 @@ import net.minecraft.world.gen.chunk.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.gen.chunk.placement.StructurePlacement;
 import net.minecraft.world.gen.chunk.placement.StructurePlacementCalculator;
 import net.minecraft.world.gen.feature.PlacedFeature;
+import net.minecraft.world.gen.feature.util.FeatureDebugLogger;
 import net.minecraft.world.gen.feature.util.PlacedFeatureIndexer;
 import net.minecraft.world.gen.noise.NoiseConfig;
 import net.minecraft.world.gen.structure.Structure;
@@ -124,6 +124,9 @@ public abstract class ChunkGenerator {
 
     @Nullable
     public Pair<BlockPos, RegistryEntry<Structure>> locateStructure(ServerWorld world, RegistryEntryList<Structure> structures, BlockPos center, int radius, boolean skipReferencedStructures) {
+        if (SharedConstants.DISABLE_FEATURES) {
+            return null;
+        }
         StructurePlacementCalculator lv = world.getChunkManager().getStructurePlacementCalculator();
         Object2ObjectArrayMap<StructurePlacement, Set> map = new Object2ObjectArrayMap<StructurePlacement, Set>();
         for (RegistryEntry registryEntry : structures) {
@@ -311,6 +314,9 @@ public abstract class ChunkGenerator {
                 }
             }
             world.setCurrentlyGeneratingStructureName(null);
+            if (SharedConstants.FEATURE_COUNT) {
+                FeatureDebugLogger.incrementTotalChunksCount(world.toServerWorld());
+            }
         } catch (Exception exception3) {
             CrashReport lv15 = CrashReport.create(exception3, "Biome decoration");
             lv15.addElement("Generation").add("CenterX", lv.x).add("CenterZ", lv.z).add("Decoration Seed", l);
@@ -362,6 +368,9 @@ public abstract class ChunkGenerator {
     }
 
     public void setStructureStarts(DynamicRegistryManager registryManager, StructurePlacementCalculator placementCalculator, StructureAccessor structureAccessor, Chunk chunk, StructureTemplateManager structureTemplateManager, RegistryKey<World> dimension) {
+        if (SharedConstants.DISABLE_STRUCTURES) {
+            return;
+        }
         ChunkPos lv = chunk.getPos();
         ChunkSectionPos lv2 = ChunkSectionPos.from(chunk);
         NoiseConfig lv3 = placementCalculator.getNoiseConfig();
@@ -439,7 +448,6 @@ public abstract class ChunkGenerator {
                     try {
                         if (!lv3.hasChildren() || !lv3.getBoundingBox().intersectsXZ(l, m, l + 15, m + 15)) continue;
                         structureAccessor.addStructureReference(lv2, lv3.getStructure(), p, chunk);
-                        DebugInfoSender.sendStructureStart(world, lv3);
                     } catch (Exception exception) {
                         CrashReport lv4 = CrashReport.create(exception, "Generating structure reference");
                         CrashReportSection lv5 = lv4.addElement("Structure");

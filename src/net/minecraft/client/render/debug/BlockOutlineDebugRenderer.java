@@ -12,6 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -22,6 +23,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.World;
+import net.minecraft.world.debug.DebugDataStore;
 import org.joml.Matrix4f;
 
 @Environment(value=EnvType.CLIENT)
@@ -34,9 +36,9 @@ implements DebugRenderer.Renderer {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
         Matrix4f matrix4f = matrices.peek().getPositionMatrix();
-        World lv = this.client.player.getWorld();
+        World lv = this.client.player.getEntityWorld();
         BlockPos lv2 = BlockPos.ofFloored(cameraX, cameraY, cameraZ);
         for (BlockPos lv3 : BlockPos.iterate(lv2.add(-6, -6, -6), lv2.add(6, 6, 6))) {
             BlockState lv4 = lv.getBlockState(lv3);

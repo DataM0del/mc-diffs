@@ -13,6 +13,7 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -136,19 +137,24 @@ extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
         ClickEvent clickEvent;
         Style lv;
-        if (this.message != null && mouseY > 85.0 && mouseY < (double)(85 + this.textRenderer.fontHeight) && (lv = this.getTextComponentUnderMouse((int)mouseX)) != null && (clickEvent = lv.getClickEvent()) instanceof ClickEvent.OpenUrl) {
+        if (this.message != null && click.y() > 85.0 && click.y() < (double)(85 + this.textRenderer.fontHeight) && (lv = this.getTextComponentUnderMouse((int)click.x())) != null && (clickEvent = lv.getClickEvent()) instanceof ClickEvent.OpenUrl) {
             ClickEvent.OpenUrl lv2 = (ClickEvent.OpenUrl)clickEvent;
             return DeathScreen.handleOpenUri(this.client, this, lv2.uri());
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    @Override
+    public boolean keepOpenThroughPortal() {
+        return true;
     }
 
     @Override

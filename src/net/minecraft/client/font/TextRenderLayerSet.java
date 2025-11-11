@@ -18,11 +18,11 @@ import net.minecraft.util.Identifier;
 @Environment(value=EnvType.CLIENT)
 public record TextRenderLayerSet(RenderLayer normal, RenderLayer seeThrough, RenderLayer polygonOffset, RenderPipeline guiPipeline) {
     public static TextRenderLayerSet ofIntensity(Identifier textureId) {
-        return new TextRenderLayerSet(RenderLayer.getTextIntensity(textureId), RenderLayer.getTextIntensitySeeThrough(textureId), RenderLayer.getTextIntensityPolygonOffset(textureId), RenderPipelines.RENDERTYPE_TEXT_INTENSITY);
+        return new TextRenderLayerSet(RenderLayer.getTextIntensity(textureId), RenderLayer.getTextIntensitySeeThrough(textureId), RenderLayer.getTextIntensityPolygonOffset(textureId), RenderPipelines.GUI_TEXT_INTENSITY);
     }
 
     public static TextRenderLayerSet of(Identifier textureId) {
-        return new TextRenderLayerSet(RenderLayer.getText(textureId), RenderLayer.getTextSeeThrough(textureId), RenderLayer.getTextPolygonOffset(textureId), RenderPipelines.RENDERTYPE_TEXT);
+        return new TextRenderLayerSet(RenderLayer.getText(textureId), RenderLayer.getTextSeeThrough(textureId), RenderLayer.getTextPolygonOffset(textureId), RenderPipelines.GUI_TEXT);
     }
 
     public RenderLayer getRenderLayer(TextRenderer.TextLayerType layerType) {

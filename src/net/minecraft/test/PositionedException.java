@@ -24,9 +24,8 @@ extends GameTestException {
         return Text.translatable("test.error.position", this.message, this.pos.getX(), this.pos.getY(), this.pos.getZ(), this.relativePos.getX(), this.relativePos.getY(), this.relativePos.getZ(), this.tick);
     }
 
-    @Nullable
-    public String getDebugMessage() {
-        return super.getMessage();
+    public Text getDebugMessage() {
+        return this.message;
     }
 
     @Nullable

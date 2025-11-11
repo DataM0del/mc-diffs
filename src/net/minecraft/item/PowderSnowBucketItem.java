@@ -50,7 +50,7 @@ implements FluidModificationItem {
     @Override
     public boolean placeFluid(@Nullable LivingEntity user, World world, BlockPos pos, @Nullable BlockHitResult hitResult) {
         if (world.isInBuildLimit(pos) && world.isAir(pos)) {
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 world.setBlockState(pos, this.getBlock().getDefaultState(), Block.NOTIFY_ALL);
             }
             world.emitGameEvent((Entity)user, GameEvent.FLUID_PLACE, pos);

@@ -7,17 +7,12 @@
  */
 package net.minecraft.client.network;
 
-import com.google.common.base.Supplier;
-import com.google.common.base.Suppliers;
 import com.mojang.authlib.GameProfile;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.PlayerSkinProvider;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.network.encryption.PlayerPublicKey;
 import net.minecraft.network.encryption.PublicPlayerSession;
 import net.minecraft.network.message.MessageVerifier;
@@ -29,7 +24,8 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public class PlayerListEntry {
     private final GameProfile profile;
-    private final java.util.function.Supplier<SkinTextures> texturesSupplier;
+    @Nullable
+    private Supplier<SkinTextures> texturesSupplier;
     private GameMode gameMode = GameMode.DEFAULT;
     private int latency;
     @Nullable
@@ -43,23 +39,12 @@ public class PlayerListEntry {
     public PlayerListEntry(GameProfile profile, boolean secureChatEnforced) {
         this.profile = profile;
         this.messageVerifier = PlayerListEntry.getInitialVerifier(secureChatEnforced);
-        Supplier<java.util.function.Supplier> supplier = Suppliers.memoize(() -> PlayerListEntry.texturesSupplier(profile));
-        this.texturesSupplier = () -> (SkinTextures)((java.util.function.Supplier)supplier.get()).get();
     }
 
-    private static java.util.function.Supplier<SkinTextures> texturesSupplier(GameProfile profile) {
+    private static Supplier<SkinTextures> texturesSupplier(GameProfile profile) {
         MinecraftClient lv = MinecraftClient.getInstance();
-        PlayerSkinProvider lv2 = lv.getSkinProvider();
-        CompletableFuture<Optional<SkinTextures>> completableFuture = lv2.fetchSkinTextures(profile);
-        boolean bl = !lv.uuidEquals(profile.getId());
-        SkinTextures lv3 = DefaultSkinHelper.getSkinTextures(profile);
-        return () -> {
-            SkinTextures lv = completableFuture.getNow(Optional.empty()).orElse(lv3);
-            if (bl && !lv.secure()) {
-                return lv3;
-            }
-            return lv;
-        };
+        boolean bl = !lv.uuidEquals(profile.id());
+        return lv.getSkinProvider().supplySkinTextures(profile, bl);
     }
 
     public GameProfile getProfile() {
@@ -110,12 +95,15 @@ public class PlayerListEntry {
     }
 
     public SkinTextures getSkinTextures() {
+        if (this.texturesSupplier == null) {
+            this.texturesSupplier = PlayerListEntry.texturesSupplier(this.profile);
+        }
         return this.texturesSupplier.get();
     }
 
     @Nullable
     public Team getScoreboardTeam() {
-        return MinecraftClient.getInstance().world.getScoreboard().getScoreHolderTeam(this.getProfile().getName());
+        return MinecraftClient.getInstance().world.getScoreboard().getScoreHolderTeam(this.getProfile().name());
     }
 
     public void setDisplayName(@Nullable Text displayName) {
@@ -141,10 +129,6 @@ public class PlayerListEntry {
 
     public int getListOrder() {
         return this.listOrder;
-    }
-
-    private static /* synthetic */ SkinTextures method_71647(SkinTextures arg) {
-        return arg;
     }
 }
 

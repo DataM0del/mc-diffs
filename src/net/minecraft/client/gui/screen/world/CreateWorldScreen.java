@@ -65,6 +65,7 @@ import net.minecraft.client.gui.widget.Positioner;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.client.world.GeneratorOptionsFactory;
 import net.minecraft.client.world.GeneratorOptionsHolder;
@@ -106,7 +107,6 @@ import net.minecraft.world.level.WorldGenSettings;
 import net.minecraft.world.level.storage.LevelStorage;
 import org.apache.commons.lang3.mutable.MutableObject;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -132,8 +132,7 @@ extends Screen {
     private boolean recreated;
     private final SymlinkFinder symlinkFinder;
     private final CreateWorldCallback callback;
-    @Nullable
-    private final Screen parent;
+    private final Runnable field_62186;
     @Nullable
     private Path dataPackTempDir;
     @Nullable
@@ -141,23 +140,23 @@ extends Screen {
     @Nullable
     private TabNavigationWidget tabNavigation;
 
-    public static void show(MinecraftClient client, @Nullable Screen parent) {
-        CreateWorldScreen.show(client, parent, (screen, combinedDynamicRegistries, levelProperties, dataPackTempDir) -> screen.startServer(combinedDynamicRegistries, levelProperties));
+    public static void show(MinecraftClient client, Runnable runnable) {
+        CreateWorldScreen.show(client, runnable, (screen, combinedDynamicRegistries, levelProperties, dataPackTempDir) -> screen.startServer(combinedDynamicRegistries, levelProperties));
     }
 
-    public static void show(MinecraftClient client, @Nullable Screen parent, CreateWorldCallback callback) {
+    public static void show(MinecraftClient client, Runnable runnable, CreateWorldCallback callback) {
         GeneratorOptionsFactory lv = (dataPackContents, dynamicRegistries, settings) -> new GeneratorOptionsHolder(settings.worldGenSettings(), dynamicRegistries, dataPackContents, settings.dataConfiguration());
         Function<SaveLoading.LoadContextSupplierContext, WorldGenSettings> function = context -> new WorldGenSettings(GeneratorOptions.createRandom(), WorldPresets.createDemoOptions(context.worldGenRegistryManager()));
-        CreateWorldScreen.show(client, parent, function, lv, WorldPresets.DEFAULT, callback);
+        CreateWorldScreen.show(client, runnable, function, lv, WorldPresets.DEFAULT, callback);
     }
 
-    public static void showTestWorld(MinecraftClient client, @Nullable Screen parent) {
+    public static void showTestWorld(MinecraftClient client, Runnable runnable) {
         GeneratorOptionsFactory lv = (dataPackContents, dynamicRegistries, settings) -> new GeneratorOptionsHolder(settings.worldGenSettings().generatorOptions(), settings.worldGenSettings().dimensionOptionsRegistryHolder(), dynamicRegistries, dataPackContents, settings.dataConfiguration(), new InitialWorldOptions(WorldCreator.Mode.CREATIVE, Set.of(GameRules.DO_DAYLIGHT_CYCLE, GameRules.DO_WEATHER_CYCLE, GameRules.DO_MOB_SPAWNING), FlatLevelGeneratorPresets.REDSTONE_READY));
         Function<SaveLoading.LoadContextSupplierContext, WorldGenSettings> function = context -> new WorldGenSettings(GeneratorOptions.createTestWorld(), WorldPresets.createTestOptions(context.worldGenRegistryManager()));
-        CreateWorldScreen.show(client, parent, function, lv, WorldPresets.FLAT, (screen, combinedDynamicRegistries, levelProperties, dataPackTempDir) -> screen.startServer(combinedDynamicRegistries, levelProperties));
+        CreateWorldScreen.show(client, runnable, function, lv, WorldPresets.FLAT, (screen, combinedDynamicRegistries, levelProperties, dataPackTempDir) -> screen.startServer(combinedDynamicRegistries, levelProperties));
     }
 
-    private static void show(MinecraftClient client, @Nullable Screen parent, Function<SaveLoading.LoadContextSupplierContext, WorldGenSettings> settingsSupplier, GeneratorOptionsFactory generatorOptionsFactory, RegistryKey<WorldPreset> presetKey, CreateWorldCallback callback) {
+    private static void show(MinecraftClient client, Runnable runnable, Function<SaveLoading.LoadContextSupplierContext, WorldGenSettings> settingsSupplier, GeneratorOptionsFactory generatorOptionsFactory, RegistryKey<WorldPreset> presetKey, CreateWorldCallback callback) {
         CreateWorldScreen.showMessage(client, PREPARING_TEXT);
         ResourcePackManager lv = new ResourcePackManager(new VanillaDataPackProvider(client.getSymlinkFinder()));
         DataConfiguration lv2 = SharedConstants.isDevelopment ? new DataConfiguration(new DataPackSettings(List.of("vanilla", "tests"), List.of()), FeatureFlags.DEFAULT_ENABLED_FEATURES) : DataConfiguration.SAFE_MODE;
@@ -167,11 +166,11 @@ extends Screen {
             return generatorOptionsFactory.apply(dataPackContents, dynamicRegistries, (WorldCreationSettings)settings);
         }, Util.getMainWorkerExecutor(), client);
         client.runTasks(completableFuture::isDone);
-        client.setScreen(new CreateWorldScreen(client, parent, completableFuture.join(), Optional.of(presetKey), OptionalLong.empty(), callback));
+        client.setScreen(new CreateWorldScreen(client, runnable, completableFuture.join(), Optional.of(presetKey), OptionalLong.empty(), callback));
     }
 
-    public static CreateWorldScreen create(MinecraftClient client, @Nullable Screen parent, LevelInfo levelInfo, GeneratorOptionsHolder generatorOptionsHolder, @Nullable Path dataPackTempDir2) {
-        CreateWorldScreen lv = new CreateWorldScreen(client, parent, generatorOptionsHolder, WorldPresets.getWorldPreset(generatorOptionsHolder.selectedDimensions()), OptionalLong.of(generatorOptionsHolder.generatorOptions().getSeed()), (screen, combinedDynamicRegistries, levelProperties, dataPackTempDir) -> screen.startServer(combinedDynamicRegistries, levelProperties));
+    public static CreateWorldScreen create(MinecraftClient client, Runnable runnable, LevelInfo levelInfo, GeneratorOptionsHolder generatorOptionsHolder, @Nullable Path dataPackTempDir2) {
+        CreateWorldScreen lv = new CreateWorldScreen(client, runnable, generatorOptionsHolder, WorldPresets.getWorldPreset(generatorOptionsHolder.selectedDimensions()), OptionalLong.of(generatorOptionsHolder.generatorOptions().getSeed()), (screen, combinedDynamicRegistries, levelProperties, dataPackTempDir) -> screen.startServer(combinedDynamicRegistries, levelProperties));
         lv.recreated = true;
         lv.worldCreator.setWorldName(levelInfo.getLevelName());
         lv.worldCreator.setCheatsEnabled(levelInfo.areCommandsAllowed());
@@ -188,9 +187,9 @@ extends Screen {
         return lv;
     }
 
-    private CreateWorldScreen(MinecraftClient client, @Nullable Screen parent, GeneratorOptionsHolder generatorOptionsHolder, Optional<RegistryKey<WorldPreset>> defaultWorldType, OptionalLong seed, CreateWorldCallback callback) {
+    private CreateWorldScreen(MinecraftClient client, Runnable runnable, GeneratorOptionsHolder generatorOptionsHolder, Optional<RegistryKey<WorldPreset>> defaultWorldType, OptionalLong seed, CreateWorldCallback callback) {
         super(Text.translatable("selectWorld.create"));
-        this.parent = parent;
+        this.field_62186 = runnable;
         this.symlinkFinder = client.getSymlinkFinder();
         this.callback = callback;
         this.worldCreator = new WorldCreator(client.getLevelStorage().getSavesDirectory(), generatorOptionsHolder, defaultWorldType, seed);
@@ -283,14 +282,14 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.tabNavigation.trySwitchTabsWithKey(keyCode)) {
+    public boolean keyPressed(KeyInput input) {
+        if (this.tabNavigation.keyPressed(input)) {
             return true;
         }
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        if (super.keyPressed(input)) {
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (input.isEnter()) {
             this.createLevel();
             return true;
         }
@@ -303,7 +302,7 @@ extends Screen {
     }
 
     public void onCloseScreen() {
-        this.client.setScreen(this.parent);
+        this.field_62186.run();
         this.clearDataPackTempDir();
     }
 
@@ -571,7 +570,7 @@ extends Screen {
         private static final Text MAP_FEATURES_INFO_TEXT = Text.translatable("selectWorld.mapFeatures.info");
         private static final Text BONUS_ITEMS_TEXT = Text.translatable("selectWorld.bonusItems");
         private static final Text ENTER_SEED_TEXT = Text.translatable("selectWorld.enterSeed");
-        static final Text SEED_INFO_TEXT = Text.translatable("selectWorld.seedInfo").formatted(Formatting.DARK_GRAY);
+        static final Text SEED_INFO_TEXT = Text.translatable("selectWorld.seedInfo");
         private static final int field_42190 = 310;
         private final TextFieldWidget seedField;
         private final ButtonWidget customizeButton;

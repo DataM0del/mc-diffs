@@ -22,6 +22,7 @@ import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
 import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
 import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.network.ConnectedClientData;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
@@ -101,15 +102,15 @@ implements ServerCommonPacketListener {
 
     @Override
     public void onCustomClickAction(CustomClickActionC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.server);
+        NetworkThreadUtils.forceMainThread(packet, this, this.server.getPacketApplyBatcher());
         this.server.handleCustomClickAction(packet.id(), packet.payload());
     }
 
     @Override
     public void onResourcePackStatus(ResourcePackStatusC2SPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.server);
+        NetworkThreadUtils.forceMainThread(packet, this, this.server.getPacketApplyBatcher());
         if (packet.status() == ResourcePackStatusC2SPacket.Status.DECLINED && this.server.requireResourcePack()) {
-            LOGGER.info("Disconnecting {} due to resource pack {} rejection", (Object)this.getProfile().getName(), (Object)packet.id());
+            LOGGER.info("Disconnecting {} due to resource pack {} rejection", (Object)this.getProfile().name(), (Object)packet.id());
             this.disconnect(Text.translatable("multiplayer.requiredTexturePrompt.disconnect"));
         }
     }
@@ -184,7 +185,7 @@ implements ServerCommonPacketListener {
     }
 
     protected boolean isHost() {
-        return this.server.isHost(this.getProfile());
+        return this.server.isHost(new PlayerConfigEntry(this.getProfile()));
     }
 
     protected abstract GameProfile getProfile();

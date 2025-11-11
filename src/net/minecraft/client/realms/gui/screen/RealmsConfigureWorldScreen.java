@@ -30,6 +30,7 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.realms.RealmsClient;
 import net.minecraft.client.realms.RealmsError;
 import net.minecraft.client.realms.ServiceQuality;
@@ -81,7 +82,7 @@ extends RealmsScreen {
     private ButtonWidget playButton;
     @Nullable
     private TabNavigationWidget tabNavigation;
-    private final ThreePartsLayoutWidget layout = new ThreePartsLayoutWidget(this);
+    final ThreePartsLayoutWidget layout = new ThreePartsLayoutWidget(this);
 
     public RealmsConfigureWorldScreen(RealmsMainScreen parent, long serverId, @Nullable RealmsServer server, @Nullable RealmsRegionDataList regionDataList) {
         super(Text.empty());
@@ -150,8 +151,8 @@ extends RealmsScreen {
         return this.parent;
     }
 
-    public Screen method_72205(RealmsServiceException arg) {
-        return new RealmsGenericErrorScreen(arg, (Screen)this.parent);
+    public Screen createErrorScreen(RealmsServiceException error) {
+        return new RealmsGenericErrorScreen(error, (Screen)this.parent);
     }
 
     @Override
@@ -184,11 +185,11 @@ extends RealmsScreen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.tabNavigation.trySwitchTabsWithKey(keyCode)) {
+    public boolean keyPressed(KeyInput input) {
+        if (this.tabNavigation.keyPressed(input)) {
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
@@ -211,15 +212,15 @@ extends RealmsScreen {
     }
 
     public void fetchRegionDataList() {
-        RealmsUtil.method_72217(RealmsClient::getRegionDataList, RealmsUtil.method_72221(this::method_72205, "Couldn't get realms region data")).thenAcceptAsync(arg -> {
-            this.regionDataList = arg;
+        RealmsUtil.runAsync(RealmsClient::getRegionDataList, RealmsUtil.openingScreenAndLogging(this::createErrorScreen, "Couldn't get realms region data")).thenAcceptAsync(regionDataList -> {
+            this.regionDataList = regionDataList;
             this.refresh();
         }, (Executor)this.client);
     }
 
     public void fetchServerData(long worldId) {
-        RealmsUtil.method_72217(arg -> arg.getOwnWorld(worldId), RealmsUtil.method_72221(this::method_72205, "Couldn't get own world")).thenAcceptAsync(arg -> {
-            this.server = arg;
+        RealmsUtil.runAsync(client -> client.getOwnWorld(worldId), RealmsUtil.openingScreenAndLogging(this::createErrorScreen, "Couldn't get own world")).thenAcceptAsync(server -> {
+            this.server = server;
             this.refresh();
         }, (Executor)this.client);
     }
@@ -233,12 +234,18 @@ extends RealmsScreen {
             if (lv.region() == RealmsRegion.INVALID_REGION) continue;
             this.regions.put(lv.region(), lv.serviceQuality());
         }
+        int i = -1;
+        if (this.tabNavigation != null) {
+            i = this.tabNavigation.getTabs().indexOf(this.tabManager.getCurrentTab());
+        }
         if (this.tabNavigation != null) {
             this.remove(this.tabNavigation);
         }
-        this.tabNavigation = TabNavigationWidget.builder(this.tabManager, this.width).tabs(new RealmsWorldsTab(this, Objects.requireNonNull(this.client), this.server), new RealmsPlayerTab(this, this.client, this.server), new RealmsSubscriptionInfoTab(this, this.client, this.server), new RealmsSettingsTab(this, this.client, this.server, this.regions)).build();
-        this.addDrawableChild(this.tabNavigation);
-        this.tabNavigation.selectTab(0, false);
+        this.tabNavigation = this.addDrawableChild(TabNavigationWidget.builder(this.tabManager, this.width).tabs(new RealmsWorldsTab(this, Objects.requireNonNull(this.client), this.server), new RealmsPlayerTab(this, this.client, this.server), new RealmsSubscriptionInfoTab(this, this.client, this.server), new RealmsSettingsTab(this, this.client, this.server, this.regions)).build());
+        this.setFocused(this.tabNavigation);
+        if (i != -1) {
+            this.tabNavigation.selectTab(i, false);
+        }
         this.tabNavigation.setTabActive(3, !this.server.expired);
         if (this.server.expired) {
             this.tabNavigation.setTabTooltip(3, Tooltip.of(Text.translatable("mco.configure.world.settings.expired")));
@@ -294,12 +301,12 @@ extends RealmsScreen {
     }
 
     public void openTheWorld(boolean join) {
-        RealmsConfigureWorldScreen lv = this.method_71975(this.server);
+        RealmsConfigureWorldScreen lv = this.withServer(this.server);
         this.client.setScreen(new RealmsLongRunningMcoTaskScreen(this.getNewScreen(), new OpenServerTask(this.server, lv, join, this.client)));
     }
 
     public void closeTheWorld() {
-        RealmsConfigureWorldScreen lv = this.method_71975(this.server);
+        RealmsConfigureWorldScreen lv = this.withServer(this.server);
         this.client.setScreen(new RealmsLongRunningMcoTaskScreen(this.getNewScreen(), new CloseServerTask(this.server, lv)));
     }
 
@@ -337,8 +344,8 @@ extends RealmsScreen {
         return lv;
     }
 
-    public RealmsConfigureWorldScreen method_71975(RealmsServer arg) {
-        RealmsConfigureWorldScreen lv = new RealmsConfigureWorldScreen(this.parent, this.serverId, arg, this.regionDataList);
+    public RealmsConfigureWorldScreen withServer(RealmsServer server) {
+        RealmsConfigureWorldScreen lv = new RealmsConfigureWorldScreen(this.parent, this.serverId, server, this.regionDataList);
         lv.stateChanged = this.stateChanged;
         return lv;
     }

@@ -30,12 +30,12 @@ implements LayoutWidget {
     }
 
     @Override
-    public void setX(int x) {
+    public void setX(int i) {
         this.forEachElement(element -> {
-            int j = element.getX() + (x - this.getX());
+            int j = element.getX() + (i - this.getX());
             element.setX(j);
         });
-        this.x = x;
+        this.x = i;
     }
 
     @Override

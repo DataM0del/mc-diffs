@@ -24,6 +24,7 @@ import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.realms.SizeUnit;
 import net.minecraft.client.realms.dto.RealmsSettingDto;
 import net.minecraft.client.realms.dto.RealmsSlot;
@@ -40,13 +41,13 @@ import net.minecraft.client.realms.task.WorldCreationTask;
 import net.minecraft.client.realms.util.RealmsUploader;
 import net.minecraft.client.realms.util.UploadProgress;
 import net.minecraft.client.realms.util.UploadProgressTracker;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.world.level.storage.LevelSummary;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class RealmsUploadScreen
@@ -146,8 +147,8 @@ implements UploadProgressTracker {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.key() == InputUtil.GLFW_KEY_ESCAPE) {
             if (this.showDots) {
                 this.onCancel();
             } else {
@@ -155,7 +156,7 @@ implements UploadProgressTracker {
             }
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
@@ -232,7 +233,7 @@ implements UploadProgressTracker {
         RealmsWorldOptions lv;
         RealmsSlot lv2;
         Path path = this.client.runDirectory.toPath().resolve("saves").resolve(this.selectedLevel.getName());
-        RealmsUploader lv3 = new RealmsUploader(path, lv2 = new RealmsSlot(this.slotId, lv = RealmsWorldOptions.create(this.selectedLevel.getLevelInfo(), true, this.selectedLevel.getVersionInfo().getVersionName()), List.of(RealmsSettingDto.ofHardcore(this.selectedLevel.getLevelInfo().isHardcore()))), this.client.getSession(), this.worldId, this);
+        RealmsUploader lv3 = new RealmsUploader(path, lv2 = new RealmsSlot(this.slotId, lv = RealmsWorldOptions.create(this.selectedLevel.getLevelInfo(), this.selectedLevel.getVersionInfo().getVersionName()), List.of(RealmsSettingDto.ofHardcore(this.selectedLevel.getLevelInfo().isHardcore()))), this.client.getSession(), this.worldId, this);
         if (!this.uploader.compareAndSet(null, lv3)) {
             throw new IllegalStateException("Tried to start uploading but was already uploading");
         }

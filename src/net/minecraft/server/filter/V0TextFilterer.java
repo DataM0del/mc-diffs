@@ -65,8 +65,8 @@ extends AbstractTextFilterer {
                 JsonObject jsonObject = new JsonObject();
                 jsonObject.addProperty("server", string3);
                 jsonObject.addProperty("room", string4);
-                jsonObject.addProperty("user_id", profile.getId().toString());
-                jsonObject.addProperty("user_display_name", profile.getName());
+                jsonObject.addProperty("user_id", profile.id().toString());
+                jsonObject.addProperty("user_display_name", profile.name());
                 return jsonObject;
             };
             if (bl) {
@@ -75,8 +75,8 @@ extends AbstractTextFilterer {
                     jsonObject.addProperty("rule", i);
                     jsonObject.addProperty("server", string3);
                     jsonObject.addProperty("room", string4);
-                    jsonObject.addProperty("player", profile.getId().toString());
-                    jsonObject.addProperty("player_display_name", profile.getName());
+                    jsonObject.addProperty("player", profile.id().toString());
+                    jsonObject.addProperty("player_display_name", profile.name());
                     jsonObject.addProperty("text", message);
                     jsonObject.addProperty("language", "*");
                     return jsonObject;
@@ -88,8 +88,8 @@ extends AbstractTextFilterer {
                     jsonObject.addProperty("rule_id", string6);
                     jsonObject.addProperty("category", string3);
                     jsonObject.addProperty("subcategory", string4);
-                    jsonObject.addProperty("user_id", profile.getId().toString());
-                    jsonObject.addProperty("user_display_name", profile.getName());
+                    jsonObject.addProperty("user_id", profile.id().toString());
+                    jsonObject.addProperty("user_display_name", profile.name());
                     jsonObject.addProperty("text", message);
                     jsonObject.addProperty("language", "*");
                     return jsonObject;

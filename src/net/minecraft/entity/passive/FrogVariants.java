@@ -38,7 +38,7 @@ public interface FrogVariants {
     }
 
     private static void register(Registerable<FrogVariant> registry, RegistryKey<FrogVariant> key, String assetId, SpawnConditionSelectors spawnConditions) {
-        registry.register(key, new FrogVariant(new AssetInfo(Identifier.ofVanilla(assetId)), spawnConditions));
+        registry.register(key, new FrogVariant(new AssetInfo.TextureAssetInfo(Identifier.ofVanilla(assetId)), spawnConditions));
     }
 }
 

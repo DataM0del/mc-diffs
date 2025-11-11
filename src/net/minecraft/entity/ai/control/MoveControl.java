@@ -96,8 +96,8 @@ implements Control {
             this.entity.setYaw(this.wrapDegrees(this.entity.getYaw(), n, 90.0f));
             this.entity.setMovementSpeed((float)(this.speed * this.entity.getAttributeValue(EntityAttributes.MOVEMENT_SPEED)));
             BlockPos lv = this.entity.getBlockPos();
-            BlockState lv2 = this.entity.getWorld().getBlockState(lv);
-            VoxelShape lv3 = lv2.getCollisionShape(this.entity.getWorld(), lv);
+            BlockState lv2 = this.entity.getEntityWorld().getBlockState(lv);
+            VoxelShape lv3 = lv2.getCollisionShape(this.entity.getEntityWorld(), lv);
             if (o > (double)this.entity.getStepHeight() && d * d + e * e < (double)Math.max(1.0f, this.entity.getWidth()) || !lv3.isEmpty() && this.entity.getY() < lv3.getMax(Direction.Axis.Y) + (double)lv.getY() && !lv2.isIn(BlockTags.DOORS) && !lv2.isIn(BlockTags.FENCES)) {
                 this.entity.getJumpControl().setActive();
                 this.state = State.JUMPING;

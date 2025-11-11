@@ -9,14 +9,13 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
 
 @Environment(value=EnvType.CLIENT)
-public class AnimatedParticle
-extends SpriteBillboardParticle {
+public abstract class AnimatedParticle
+extends BillboardParticle {
     protected final SpriteProvider spriteProvider;
     private float targetRed;
     private float targetGreen;
@@ -24,7 +23,7 @@ extends SpriteBillboardParticle {
     private boolean changesColor;
 
     protected AnimatedParticle(ClientWorld world, double x, double y, double z, SpriteProvider spriteProvider, float upwardsAcceleration) {
-        super(world, x, y, z);
+        super(world, x, y, z, spriteProvider.getFirst());
         this.velocityMultiplier = 0.91f;
         this.gravityStrength = upwardsAcceleration;
         this.spriteProvider = spriteProvider;
@@ -46,14 +45,14 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
     }
 
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
         if (this.age > this.maxAge / 2) {
             this.setAlpha(1.0f - ((float)this.age - (float)(this.maxAge / 2)) / (float)this.maxAge);
             if (this.changesColor) {

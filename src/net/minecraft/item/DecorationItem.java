@@ -65,9 +65,9 @@ extends Item {
         }
         EntityType.copier(lv6, lv5, lv4).accept(lv7);
         if (lv7.canStayAttached()) {
-            if (!lv6.isClient) {
+            if (!lv6.isClient()) {
                 lv7.onPlace();
-                lv6.emitGameEvent((Entity)lv4, GameEvent.ENTITY_PLACE, lv7.getPos());
+                lv6.emitGameEvent((Entity)lv4, GameEvent.ENTITY_PLACE, lv7.getEntityPos());
                 lv6.spawnEntity(lv7);
             }
             lv5.decrement(1);

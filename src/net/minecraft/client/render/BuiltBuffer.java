@@ -16,9 +16,9 @@ import java.nio.FloatBuffer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.util.BufferAllocator;
+import net.minecraft.client.util.math.Vec3fArray;
 import org.apache.commons.lang3.mutable.MutableLong;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
 import org.lwjgl.system.MemoryUtil;
 
 @Environment(value=EnvType.CLIENT)
@@ -34,7 +34,7 @@ implements AutoCloseable {
         this.drawParameters = drawParameters;
     }
 
-    private static Vector3f[] collectCentroids(ByteBuffer buffer, int vertexCount, VertexFormat format) {
+    private static Vec3fArray collectCentroids(ByteBuffer buffer, int vertexCount, VertexFormat format) {
         int j = format.getOffset(VertexFormatElement.POSITION);
         if (j == -1) {
             throw new IllegalArgumentException("Cannot identify quad centers with no position element");
@@ -43,7 +43,7 @@ implements AutoCloseable {
         int k = format.getVertexSize() / 4;
         int l = k * 4;
         int m = vertexCount / 4;
-        Vector3f[] vector3fs = new Vector3f[m];
+        Vec3fArray lv = new Vec3fArray(m);
         for (int n = 0; n < m; ++n) {
             int o = n * l + j;
             int p = o + k * 2;
@@ -53,9 +53,12 @@ implements AutoCloseable {
             float q = floatBuffer.get(p + 0);
             float r = floatBuffer.get(p + 1);
             float s = floatBuffer.get(p + 2);
-            vector3fs[n] = new Vector3f((f + q) / 2.0f, (g + r) / 2.0f, (h + s) / 2.0f);
+            float t = (f + q) / 2.0f;
+            float u = (g + r) / 2.0f;
+            float v = (h + s) / 2.0f;
+            lv.set(n, t, u, v);
         }
-        return vector3fs;
+        return lv;
     }
 
     public ByteBuffer getBuffer() {
@@ -76,10 +79,10 @@ implements AutoCloseable {
         if (this.drawParameters.mode() != VertexFormat.DrawMode.QUADS) {
             return null;
         }
-        Vector3f[] vector3fs = BuiltBuffer.collectCentroids(this.buffer.getBuffer(), this.drawParameters.vertexCount(), this.drawParameters.format());
-        SortState lv = new SortState(vector3fs, this.drawParameters.indexType());
-        this.sortedBuffer = lv.sortAndStore(allocator, sorter);
-        return lv;
+        Vec3fArray lv = BuiltBuffer.collectCentroids(this.buffer.getBuffer(), this.drawParameters.vertexCount(), this.drawParameters.format());
+        SortState lv2 = new SortState(lv, this.drawParameters.indexType());
+        this.sortedBuffer = lv2.sortAndStore(allocator, sorter);
+        return lv2;
     }
 
     @Override
@@ -95,7 +98,7 @@ implements AutoCloseable {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record SortState(Vector3f[] centroids, VertexFormat.IndexType indexType) {
+    public record SortState(Vec3fArray centroids, VertexFormat.IndexType indexType) {
         @Nullable
         public BufferAllocator.CloseableBuffer sortAndStore(BufferAllocator allocator, VertexSorter sorter) {
             int[] is = sorter.sort(this.centroids);

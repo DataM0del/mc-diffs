@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.DrownedEntityModel;
@@ -33,9 +33,9 @@ extends FeatureRenderer<ZombieEntityRenderState, DrownedEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, ZombieEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, ZombieEntityRenderState arg3, float f, float g) {
         DrownedEntityModel lv = arg3.baby ? this.babyModel : this.model;
-        DrownedOverlayFeatureRenderer.render(lv, SKIN, arg, arg2, i, arg3, -1);
+        DrownedOverlayFeatureRenderer.render(lv, SKIN, arg, arg2, i, arg3, -1, 1);
     }
 }
 

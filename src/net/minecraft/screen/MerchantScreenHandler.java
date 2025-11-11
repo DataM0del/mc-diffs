@@ -138,7 +138,7 @@ extends ScreenHandler {
     private void playYesSound() {
         if (!this.merchant.isClient()) {
             Entity lv = (Entity)((Object)this.merchant);
-            lv.getWorld().playSoundClient(lv.getX(), lv.getY(), lv.getZ(), this.merchant.getYesSound(), SoundCategory.NEUTRAL, 1.0f, 1.0f, false);
+            lv.getEntityWorld().playSoundClient(lv.getX(), lv.getY(), lv.getZ(), this.merchant.getYesSound(), SoundCategory.NEUTRAL, 1.0f, 1.0f, false);
         }
     }
 

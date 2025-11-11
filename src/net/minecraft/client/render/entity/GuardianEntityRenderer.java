@@ -15,7 +15,7 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
@@ -24,6 +24,7 @@ import net.minecraft.client.render.entity.model.GuardianEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.GuardianEntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -72,25 +73,25 @@ extends MobEntityRenderer<GuardianEntity, GuardianEntityRenderState, GuardianEnt
     }
 
     @Override
-    public void render(GuardianEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
-        super.render(arg, arg2, arg3, i);
+    public void render(GuardianEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
+        super.render(arg, arg2, arg3, arg4);
         Vec3d lv = arg.beamTargetPos;
         if (lv != null) {
             float f = arg.beamTicks * 0.5f % 1.0f;
             arg2.push();
             arg2.translate(0.0f, arg.standingEyeHeight, 0.0f);
-            GuardianEntityRenderer.renderBeam(arg2, arg3.getBuffer(LAYER), lv.subtract(arg.cameraPosVec), arg.beamTicks, arg.beamProgress, f);
+            GuardianEntityRenderer.renderBeam(arg2, arg3, lv.subtract(arg.cameraPosVec), arg.beamTicks, arg.beamProgress, f);
             arg2.pop();
         }
     }
 
-    private static void renderBeam(MatrixStack matrices, VertexConsumer vertexConsumer, Vec3d arg3, float beamTicks, float g, float h) {
-        float i = (float)(arg3.length() + 1.0);
-        arg3 = arg3.normalize();
-        float j = (float)Math.acos(arg3.y);
-        float k = 1.5707964f - (float)Math.atan2(arg3.z, arg3.x);
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(k * 57.295776f));
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(j * 57.295776f));
+    private static void renderBeam(MatrixStack arg3, OrderedRenderCommandQueue arg22, Vec3d arg32, float beamTicks, float g, float h) {
+        float i = (float)(arg32.length() + 1.0);
+        arg32 = arg32.normalize();
+        float j = (float)Math.acos(arg32.y);
+        float k = 1.5707964f - (float)Math.atan2(arg32.z, arg32.x);
+        arg3.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(k * 57.295776f));
+        arg3.multiply(RotationAxis.POSITIVE_X.rotationDegrees(j * 57.295776f));
         float l = beamTicks * 0.05f * -1.5f;
         float m = g * g;
         int n = 64 + (int)(m * 191.0f);
@@ -119,20 +120,21 @@ extends MobEntityRenderer<GuardianEntity, GuardianEntityRenderState, GuardianEnt
         float ak = 0.4999f;
         float al = -1.0f + h;
         float am = al + i * 2.5f;
-        MatrixStack.Entry lv = matrices.peek();
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, aa, ai, ab, n, o, p, 0.4999f, am);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, aa, 0.0f, ab, n, o, p, 0.4999f, al);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, ac, 0.0f, ad, n, o, p, 0.0f, al);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, ac, ai, ad, n, o, p, 0.0f, am);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, ae, ai, af, n, o, p, 0.4999f, am);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, ae, 0.0f, af, n, o, p, 0.4999f, al);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, ag, 0.0f, ah, n, o, p, 0.0f, al);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, ag, ai, ah, n, o, p, 0.0f, am);
-        float an = MathHelper.floor(beamTicks) % 2 == 0 ? 0.5f : 0.0f;
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, s, ai, t, n, o, p, 0.5f, an + 0.5f);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, u, ai, v, n, o, p, 1.0f, an + 0.5f);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, y, ai, z, n, o, p, 1.0f, an);
-        GuardianEntityRenderer.vertex(vertexConsumer, lv, w, ai, x, n, o, p, 0.5f, an);
+        arg22.submitCustom(arg3, LAYER, (arg, arg2) -> {
+            GuardianEntityRenderer.vertex(arg2, arg, aa, ai, ab, n, o, p, 0.4999f, am);
+            GuardianEntityRenderer.vertex(arg2, arg, aa, 0.0f, ab, n, o, p, 0.4999f, al);
+            GuardianEntityRenderer.vertex(arg2, arg, ac, 0.0f, ad, n, o, p, 0.0f, al);
+            GuardianEntityRenderer.vertex(arg2, arg, ac, ai, ad, n, o, p, 0.0f, am);
+            GuardianEntityRenderer.vertex(arg2, arg, ae, ai, af, n, o, p, 0.4999f, am);
+            GuardianEntityRenderer.vertex(arg2, arg, ae, 0.0f, af, n, o, p, 0.4999f, al);
+            GuardianEntityRenderer.vertex(arg2, arg, ag, 0.0f, ah, n, o, p, 0.0f, al);
+            GuardianEntityRenderer.vertex(arg2, arg, ag, ai, ah, n, o, p, 0.0f, am);
+            float ac = MathHelper.floor(beamTicks) % 2 == 0 ? 0.5f : 0.0f;
+            GuardianEntityRenderer.vertex(arg2, arg, s, ai, t, n, o, p, 0.5f, ac + 0.5f);
+            GuardianEntityRenderer.vertex(arg2, arg, u, ai, v, n, o, p, 1.0f, ac + 0.5f);
+            GuardianEntityRenderer.vertex(arg2, arg, y, ai, z, n, o, p, 1.0f, ac);
+            GuardianEntityRenderer.vertex(arg2, arg, w, ai, x, n, o, p, 0.5f, ac);
+        });
     }
 
     private static void vertex(VertexConsumer vertexConsumer, MatrixStack.Entry matrix, float x, float y, float z, int red, int green, int blue, float u, float v) {

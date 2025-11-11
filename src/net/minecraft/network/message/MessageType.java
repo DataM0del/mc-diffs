@@ -52,7 +52,7 @@ public record MessageType(Decoration chat, Decoration narration) {
     }
 
     public static Parameters params(RegistryKey<MessageType> typeKey, Entity entity) {
-        return MessageType.params(typeKey, entity.getWorld().getRegistryManager(), entity.getDisplayName());
+        return MessageType.params(typeKey, entity.getEntityWorld().getRegistryManager(), entity.getDisplayName());
     }
 
     public static Parameters params(RegistryKey<MessageType> typeKey, ServerCommandSource source) {

@@ -14,10 +14,11 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CheckboxWidget;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class BackupPromptScreen
@@ -50,7 +51,7 @@ extends Screen {
     protected void init() {
         super.init();
         this.wrappedText = MultilineText.create(this.textRenderer, this.subtitle, this.width - 50);
-        int i = (this.wrappedText.count() + 1) * this.textRenderer.fontHeight;
+        int i = (this.wrappedText.getLineCount() + 1) * this.textRenderer.fontHeight;
         this.eraseCacheCheckbox = CheckboxWidget.builder(Text.translatable("selectWorld.backupEraseCache"), this.textRenderer).pos(this.width / 2 - 155 + 80, 76 + i).build();
         if (this.showEraseCacheCheckbox) {
             this.addDrawableChild(this.eraseCacheCheckbox);
@@ -64,7 +65,7 @@ extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 50, Colors.WHITE);
-        this.wrappedText.drawCenterWithShadow(context, this.width / 2, 70);
+        this.wrappedText.draw(context, MultilineText.Alignment.CENTER, this.width / 2, 70, this.textRenderer.fontHeight, true, -1);
     }
 
     @Override
@@ -73,12 +74,12 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.key() == InputUtil.GLFW_KEY_ESCAPE) {
             this.onCancel.run();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Environment(value=EnvType.CLIENT)

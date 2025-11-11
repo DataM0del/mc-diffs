@@ -37,7 +37,6 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
@@ -66,7 +65,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.GameRules;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -181,7 +179,7 @@ extends HostileEntity {
     @Override
     public void setBaby(boolean baby) {
         this.getDataTracker().set(BABY, baby);
-        if (this.getWorld() != null && !this.getWorld().isClient) {
+        if (this.getEntityWorld() != null && !this.getEntityWorld().isClient()) {
             EntityAttributeInstance lv = this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
             lv.removeModifier(BABY_SPEED_MODIFIER_ID);
             if (baby) {
@@ -204,7 +202,7 @@ extends HostileEntity {
 
     @Override
     public void tick() {
-        if (!this.getWorld().isClient && this.isAlive() && !this.isAiDisabled()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && !this.isAiDisabled()) {
             if (this.isConvertingInWater()) {
                 --this.ticksUntilWaterConversion;
                 if (this.ticksUntilWaterConversion < 0) {
@@ -258,12 +256,12 @@ extends HostileEntity {
     protected void convertInWater() {
         this.convertTo(EntityType.DROWNED);
         if (!this.isSilent()) {
-            this.getWorld().syncWorldEvent(null, WorldEvents.ZOMBIE_CONVERTS_TO_DROWNED, this.getBlockPos(), 0);
+            this.getEntityWorld().syncWorldEvent(null, WorldEvents.ZOMBIE_CONVERTS_TO_DROWNED, this.getBlockPos(), 0);
         }
     }
 
     protected void convertTo(EntityType<? extends ZombieEntity> entityType) {
-        this.convertTo(entityType, EntityConversionContext.create(this, true, true), newZombie -> newZombie.applyAttributeModifiers(newZombie.getWorld().getLocalDifficulty(newZombie.getBlockPos()).getClampedLocalDifficulty()));
+        this.convertTo(entityType, EntityConversionContext.create(this, true, true), newZombie -> newZombie.applyAttributeModifiers(newZombie.getEntityWorld().getLocalDifficulty(newZombie.getBlockPos()).getClampedLocalDifficulty()));
     }
 
     @VisibleForTesting
@@ -294,7 +292,7 @@ extends HostileEntity {
         if (lv == null && source.getAttacker() instanceof LivingEntity) {
             lv = (LivingEntity)source.getAttacker();
         }
-        if (lv != null && world.getDifficulty() == Difficulty.HARD && (double)this.random.nextFloat() < this.getAttributeValue(EntityAttributes.SPAWN_REINFORCEMENTS) && world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
+        if (lv != null && world.getDifficulty() == Difficulty.HARD && (double)this.random.nextFloat() < this.getAttributeValue(EntityAttributes.SPAWN_REINFORCEMENTS) && world.method_74962()) {
             int i = MathHelper.floor(this.getX());
             int j = MathHelper.floor(this.getY());
             int k = MathHelper.floor(this.getZ());
@@ -330,7 +328,7 @@ extends HostileEntity {
     public boolean tryAttack(ServerWorld world, Entity target) {
         boolean bl = super.tryAttack(world, target);
         if (bl) {
-            float f = this.getWorld().getLocalDifficulty(this.getBlockPos()).getLocalDifficulty();
+            float f = this.getEntityWorld().getLocalDifficulty(this.getBlockPos()).getLocalDifficulty();
             if (this.getMainHandStack().isEmpty() && this.isOnFire() && this.random.nextFloat() < f * 0.3f) {
                 target.setOnFireFor(2 * (int)f);
             }
@@ -374,7 +372,7 @@ extends HostileEntity {
     protected void initEquipment(Random random, LocalDifficulty localDifficulty) {
         super.initEquipment(random, localDifficulty);
         float f = random.nextFloat();
-        float f2 = this.getWorld().getDifficulty() == Difficulty.HARD ? 0.05f : 0.01f;
+        float f2 = this.getEntityWorld().getDifficulty() == Difficulty.HARD ? 0.05f : 0.01f;
         if (f < f2) {
             int i = random.nextInt(3);
             if (i == 0) {
@@ -409,8 +407,8 @@ extends HostileEntity {
     }
 
     @Override
-    public boolean onKilledOther(ServerWorld world, LivingEntity other) {
-        boolean bl = super.onKilledOther(world, other);
+    public boolean onKilledOther(ServerWorld world, LivingEntity other, DamageSource damageSource) {
+        boolean bl = super.onKilledOther(world, other, damageSource);
         if ((world.getDifficulty() == Difficulty.NORMAL || world.getDifficulty() == Difficulty.HARD) && other instanceof VillagerEntity) {
             VillagerEntity lv = (VillagerEntity)other;
             if (world.getDifficulty() != Difficulty.HARD && this.random.nextBoolean()) {
@@ -467,13 +465,13 @@ extends HostileEntity {
                         if (!list.isEmpty()) {
                             ChickenEntity lv3 = (ChickenEntity)list.get(0);
                             lv3.setHasJockey(true);
-                            this.startRiding(lv3);
+                            this.startRiding(lv3, false, false);
                         }
-                    } else if ((double)lv.nextFloat() < 0.05 && (lv4 = EntityType.CHICKEN.create(this.getWorld(), SpawnReason.JOCKEY)) != null) {
+                    } else if ((double)lv.nextFloat() < 0.05 && (lv4 = EntityType.CHICKEN.create(this.getEntityWorld(), SpawnReason.JOCKEY)) != null) {
                         lv4.refreshPositionAndAngles(this.getX(), this.getY(), this.getZ(), this.getYaw(), 0.0f);
                         lv4.initialize(world, difficulty, SpawnReason.JOCKEY, null);
                         lv4.setHasJockey(true);
-                        this.startRiding(lv4);
+                        this.startRiding(lv4, false, false);
                         world.spawnEntity(lv4);
                     }
                 }
@@ -527,22 +525,6 @@ extends HostileEntity {
 
     protected void initAttributes() {
         this.getAttributeInstance(EntityAttributes.SPAWN_REINFORCEMENTS).setBaseValue(this.random.nextDouble() * (double)0.1f);
-    }
-
-    @Override
-    protected void dropEquipment(ServerWorld world, DamageSource source, boolean causedByPlayer) {
-        ItemStack lv3;
-        CreeperEntity lv2;
-        super.dropEquipment(world, source, causedByPlayer);
-        Entity lv = source.getAttacker();
-        if (lv instanceof CreeperEntity && (lv2 = (CreeperEntity)lv).shouldDropHead() && !(lv3 = this.getSkull()).isEmpty()) {
-            lv2.onHeadDropped();
-            this.dropStack(world, lv3);
-        }
-    }
-
-    protected ItemStack getSkull() {
-        return new ItemStack(Items.ZOMBIE_HEAD);
     }
 
     class DestroyEggGoal

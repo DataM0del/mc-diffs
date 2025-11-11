@@ -48,8 +48,8 @@ extends Goal {
 
     private List<? extends MobEntity> getOthersInRange() {
         double d = ((LivingEntity)this.mob).getAttributeValue(EntityAttributes.FOLLOW_RANGE);
-        Box lv = Box.from(((Entity)this.mob).getPos()).expand(d, 10.0, d);
-        return ((Entity)this.mob).getWorld().getEntitiesByClass(this.mob.getClass(), lv, EntityPredicates.EXCEPT_SPECTATOR);
+        Box lv = Box.from(((Entity)this.mob).getEntityPos()).expand(d, 10.0, d);
+        return ((Entity)this.mob).getEntityWorld().getEntitiesByClass(this.mob.getClass(), lv, EntityPredicates.EXCEPT_SPECTATOR);
     }
 }
 

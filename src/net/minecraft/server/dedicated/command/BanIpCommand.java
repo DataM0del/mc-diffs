@@ -48,7 +48,7 @@ public class BanIpCommand {
         List<ServerPlayerEntity> list = source.getServer().getPlayerManager().getPlayersByIp(targetIp);
         BannedIpEntry lv2 = new BannedIpEntry(targetIp, null, source.getName(), null, reason == null ? null : reason.getString());
         lv.add(lv2);
-        source.sendFeedback(() -> Text.translatable("commands.banip.success", targetIp, lv2.getReason()), true);
+        source.sendFeedback(() -> Text.translatable("commands.banip.success", targetIp, lv2.getReasonText()), true);
         if (!list.isEmpty()) {
             source.sendFeedback(() -> Text.translatable("commands.banip.info", list.size(), EntitySelector.getNames(list)), true);
         }

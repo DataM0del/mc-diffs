@@ -29,6 +29,7 @@ import net.minecraft.client.gui.widget.EmptyWidget;
 import net.minecraft.client.gui.widget.SimplePositioningWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.TextWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.nbt.NbtCrashException;
 import net.minecraft.nbt.NbtException;
@@ -132,6 +133,16 @@ extends Screen {
     protected void refreshWidgetPositions() {
         this.layout.refreshPositions();
         SimplePositioningWidget.setPos(this.layout, this.getNavigationFocus());
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (this.nameFieldWidget.isFocused() && input.isEnter()) {
+            this.commit(this.nameFieldWidget.getText());
+            this.close();
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     @Override

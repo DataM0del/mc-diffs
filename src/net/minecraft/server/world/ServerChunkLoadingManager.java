@@ -4,7 +4,6 @@
 package net.minecraft.server.world;
 
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Iterables;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Queues;
 import com.google.common.collect.Sets;
@@ -33,7 +32,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -45,19 +43,20 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.boss.dragon.EnderDragonPart;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtException;
+import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.ChunkBiomeDataS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkRenderDistanceCenterS2CPacket;
 import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.WorldGenerationProgressListener;
 import net.minecraft.server.network.ChunkFilter;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.network.PlayerAssociatedNetworkHandler;
@@ -93,7 +92,6 @@ import net.minecraft.util.thread.ThreadExecutor;
 import net.minecraft.world.ChunkLoadingManager;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.PersistentStateManager;
-import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.AbstractChunkHolder;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkGenerationContext;
@@ -154,10 +152,8 @@ ChunkLoadingManager {
     private boolean chunkHolderListDirty;
     private final ChunkTaskScheduler worldGenScheduler;
     private final ChunkTaskScheduler lightScheduler;
-    private final WorldGenerationProgressListener worldGenerationProgressListener;
     private final ChunkStatusChangeListener chunkStatusChangeListener;
     private final LevelManager levelManager;
-    private final AtomicInteger totalChunksLoadedCount = new AtomicInteger();
     private final String saveDir;
     private final PlayerChunkWatchingManager playerChunkWatchingManager = new PlayerChunkWatchingManager();
     private final Int2ObjectMap<EntityTracker> entityTrackers = new Int2ObjectOpenHashMap<EntityTracker>();
@@ -169,7 +165,7 @@ ChunkLoadingManager {
     private int watchDistance;
     private final ChunkGenerationContext generationContext;
 
-    public ServerChunkLoadingManager(ServerWorld world, LevelStorage.Session session, DataFixer dataFixer, StructureTemplateManager structureTemplateManager, Executor executor, ThreadExecutor<Runnable> mainThreadExecutor, ChunkProvider chunkProvider, ChunkGenerator chunkGenerator, WorldGenerationProgressListener worldGenerationProgressListener, ChunkStatusChangeListener chunkStatusChangeListener, Supplier<PersistentStateManager> persistentStateManagerFactory, ChunkTicketManager ticketManager, int viewDistance, boolean dsync) {
+    public ServerChunkLoadingManager(ServerWorld world, LevelStorage.Session session, DataFixer dataFixer, StructureTemplateManager structureTemplateManager, Executor executor, ThreadExecutor<Runnable> mainThreadExecutor, ChunkProvider chunkProvider, ChunkGenerator chunkGenerator, ChunkStatusChangeListener chunkStatusChangeListener, Supplier<PersistentStateManager> persistentStateManagerFactory, ChunkTicketManager ticketManager, int viewDistance, boolean dsync) {
         super(new StorageKey(session.getDirectoryName(), world.getRegistryKey(), "chunk"), session.getWorldDirectory(world.getRegistryKey()).resolve("region"), dataFixer, dsync);
         Path path = session.getWorldDirectory(world.getRegistryKey());
         this.saveDir = path.getFileName().toString();
@@ -185,7 +181,6 @@ ChunkLoadingManager {
         this.structurePlacementCalculator = chunkGenerator.createStructurePlacementCalculator(lv.getOrThrow(RegistryKeys.STRUCTURE_SET), this.noiseConfig, l);
         this.mainThreadExecutor = mainThreadExecutor;
         SimpleConsecutiveExecutor lv3 = new SimpleConsecutiveExecutor(executor, "worldgen");
-        this.worldGenerationProgressListener = worldGenerationProgressListener;
         this.chunkStatusChangeListener = chunkStatusChangeListener;
         SimpleConsecutiveExecutor lv4 = new SimpleConsecutiveExecutor(executor, "light");
         this.worldGenScheduler = new ChunkTaskScheduler(lv3, executor);
@@ -215,7 +210,7 @@ ChunkLoadingManager {
         return this.noiseConfig;
     }
 
-    boolean isTracked(ServerPlayerEntity player, int chunkX, int chunkZ) {
+    public boolean isTracked(ServerPlayerEntity player, int chunkX, int chunkZ) {
         return player.getChunkFilter().isWithinDistance(chunkX, chunkZ) && !player.networkHandler.chunkDataSender.isInNextBatch(ChunkPos.toLong(chunkX, chunkZ));
     }
 
@@ -244,6 +239,12 @@ ChunkLoadingManager {
     @Nullable
     protected ChunkHolder getChunkHolder(long pos) {
         return this.chunkHolders.get(pos);
+    }
+
+    @Nullable
+    public ChunkStatus getStatus(long chunkPos) {
+        ChunkHolder lv = this.getChunkHolder(chunkPos);
+        return lv != null ? lv.getLatestStatus() : null;
     }
 
     protected IntSupplier getCompletedLevelSupplier(long pos) {
@@ -275,7 +276,7 @@ ChunkLoadingManager {
         return string + "\u00a7r";
     }
 
-    private CompletableFuture<OptionalChunk<List<Chunk>>> getRegion(ChunkHolder centerChunk, int margin, IntFunction<ChunkStatus> distanceToStatus) {
+    CompletableFuture<OptionalChunk<List<Chunk>>> getRegion(ChunkHolder centerChunk, int margin, IntFunction<ChunkStatus> distanceToStatus) {
         if (margin == 0) {
             ChunkStatus lv = distanceToStatus.apply(0);
             return centerChunk.load(lv, this).thenApply(chunk -> chunk.map(List::of));
@@ -478,7 +479,6 @@ ChunkLoadingManager {
                 }
                 this.lightingProvider.updateChunkStatus(lv.getPos());
                 this.lightingProvider.tick();
-                this.worldGenerationProgressListener.setChunkStatus(lv.getPos(), null);
                 this.chunkToNextSaveTimeMs.remove(lv.getPos().toLong());
             }
         }, this.unloadTaskQueue::add)).whenComplete((void_, throwable) -> {
@@ -499,7 +499,7 @@ ChunkLoadingManager {
 
     private CompletableFuture<Chunk> loadChunk(ChunkPos pos) {
         CompletionStage completableFuture = this.getUpdatedChunkNbt(pos).thenApplyAsync(optional -> optional.map(arg2 -> {
-            SerializedChunk lv = SerializedChunk.fromNbt(this.world, this.world.getRegistryManager(), arg2);
+            SerializedChunk lv = SerializedChunk.fromNbt(this.world, this.world.getPalettesFactory(), arg2);
             if (lv == null) {
                 LOGGER.error("Chunk file at {} is missing level data, skipping", (Object)pos);
             }
@@ -553,7 +553,7 @@ ChunkLoadingManager {
 
     private Chunk getProtoChunk(ChunkPos chunkPos) {
         this.markAsProtoChunk(chunkPos);
-        return new ProtoChunk(chunkPos, UpgradeData.NO_UPGRADE_DATA, this.world, (Registry<Biome>)this.world.getRegistryManager().getOrThrow(RegistryKeys.BIOME), null);
+        return new ProtoChunk(chunkPos, UpgradeData.NO_UPGRADE_DATA, this.world, this.world.getPalettesFactory(), null);
     }
 
     private void markAsProtoChunk(ChunkPos pos) {
@@ -588,9 +588,7 @@ ChunkLoadingManager {
             if (lv3 == null) {
                 throw new IllegalStateException("Parent chunk missing");
             }
-            CompletableFuture<Chunk> completableFuture = step.run(this.generationContext, chunks, lv3);
-            this.worldGenerationProgressListener.setChunkStatus(lv, step.targetStatus());
-            return completableFuture;
+            return step.run(this.generationContext, chunks, lv3);
         } catch (Exception exception) {
             exception.getStackTrace();
             CrashReport lv4 = CrashReport.create(exception, "Exception generating new chunk");
@@ -632,7 +630,7 @@ ChunkLoadingManager {
 
     public CompletableFuture<OptionalChunk<WorldChunk>> makeChunkTickable(ChunkHolder holder) {
         CompletableFuture<OptionalChunk<List<Chunk>>> completableFuture = this.getRegion(holder, 1, distance -> ChunkStatus.FULL);
-        CompletionStage completableFuture2 = completableFuture.thenApplyAsync(optionalChunk -> optionalChunk.map(chunks -> {
+        return completableFuture.thenApplyAsync(optionalChunk -> optionalChunk.map(chunks -> {
             WorldChunk lv = (WorldChunk)chunks.get(chunks.size() / 2);
             lv.runPostProcessing(this.world);
             this.world.disableTickSchedulers(lv);
@@ -644,11 +642,6 @@ ChunkLoadingManager {
             }
             return lv;
         }), (Executor)this.mainThreadExecutor);
-        ((CompletableFuture)completableFuture2).handle((chunk, throwable) -> {
-            this.totalChunksLoadedCount.getAndIncrement();
-            return null;
-        });
-        return completableFuture2;
     }
 
     private void sendToPlayers(ChunkHolder chunkHolder, WorldChunk chunk) {
@@ -658,14 +651,16 @@ ChunkLoadingManager {
             ServerChunkLoadingManager.track(lv2, chunk);
         }
         this.world.getChunkManager().markForUpdate(chunkHolder);
+        this.world.getSubscriptionTracker().trackChunk(chunk);
     }
 
     public CompletableFuture<OptionalChunk<WorldChunk>> makeChunkAccessible(ChunkHolder holder) {
         return this.getRegion(holder, 1, ChunkLevels::getStatusForAdditionalLevel).thenApply(optionalChunks -> optionalChunks.map(chunks -> (WorldChunk)chunks.get(chunks.size() / 2)));
     }
 
-    public int getTotalChunksLoadedCount() {
-        return this.totalChunksLoadedCount.get();
+    Stream<ChunkHolder> getChunkHolders(ChunkStatus status) {
+        int i = ChunkLevels.getLevelFromStatus(status);
+        return this.chunkHolders.values().stream().filter(holder -> holder.getLevel() <= i);
     }
 
     private boolean save(ChunkHolder chunkHolder, long currentTime) {
@@ -795,10 +790,6 @@ ChunkLoadingManager {
         return this.levelManager;
     }
 
-    protected Iterable<ChunkHolder> entryIterator() {
-        return Iterables.unmodifiableIterable(this.chunkHolders.values());
-    }
-
     void dump(Writer writer) throws IOException {
         CsvWriter lv = CsvWriter.makeHeader().addColumn("x").addColumn("z").addColumn("level").addColumn("in_memory").addColumn("status").addColumn("full_status").addColumn("accessible_ready").addColumn("ticking_ready").addColumn("entity_ticking_ready").addColumn("ticket").addColumn("spawning").addColumn("block_entity_count").addColumn("ticking_ticket").addColumn("ticking_level").addColumn("block_ticks").addColumn("fluid_ticks").startBody(writer);
         for (Long2ObjectMap.Entry entry : this.chunkHolders.long2ObjectEntrySet()) {
@@ -890,7 +881,7 @@ ChunkLoadingManager {
         if (player.isSpectator()) {
             return false;
         }
-        double d = ServerChunkLoadingManager.getSquaredDistance(pos, player.getPos());
+        double d = ServerChunkLoadingManager.getSquaredDistance(pos, player.getEntityPos());
         return d < 16384.0;
     }
 
@@ -976,7 +967,7 @@ ChunkLoadingManager {
     }
 
     private void sendWatchPackets(ServerPlayerEntity player, ChunkFilter chunkFilter) {
-        if (player.getWorld() != this.world) {
+        if (player.getEntityWorld() != this.world) {
             return;
         }
         ChunkFilter lv = player.getChunkFilter();
@@ -1071,17 +1062,39 @@ ChunkLoadingManager {
         }
     }
 
-    public void sendToOtherNearbyPlayers(Entity entity, Packet<?> packet) {
+    public void sendToOtherNearbyPlayers(Entity entity, Packet<? super ClientPlayPacketListener> packet) {
         EntityTracker lv = (EntityTracker)this.entityTrackers.get(entity.getId());
         if (lv != null) {
-            lv.sendToOtherNearbyPlayers(packet);
+            lv.sendToListeners(packet);
         }
     }
 
-    protected void sendToNearbyPlayers(Entity entity, Packet<?> packet) {
+    public void sendToOtherNearbyPlayersIf(Entity entity, Packet<? super ClientPlayPacketListener> packet, Predicate<ServerPlayerEntity> predicate) {
         EntityTracker lv = (EntityTracker)this.entityTrackers.get(entity.getId());
         if (lv != null) {
-            lv.sendToNearbyPlayers(packet);
+            lv.sendToListenersIf(packet, predicate);
+        }
+    }
+
+    protected void sendToNearbyPlayers(Entity entity, Packet<? super ClientPlayPacketListener> packet) {
+        EntityTracker lv = (EntityTracker)this.entityTrackers.get(entity.getId());
+        if (lv != null) {
+            lv.sendToSelfAndListeners(packet);
+        }
+    }
+
+    public boolean hasTrackingPlayer(Entity entity) {
+        EntityTracker lv = (EntityTracker)this.entityTrackers.get(entity.getId());
+        if (lv != null) {
+            return !lv.listeners.isEmpty();
+        }
+        return false;
+    }
+
+    public void forEachEntityTrackedBy(ServerPlayerEntity player, Consumer<Entity> action) {
+        for (EntityTracker lv : this.entityTrackers.values()) {
+            if (!lv.listeners.contains(player.networkHandler)) continue;
+            action.accept(lv.entity);
         }
     }
 
@@ -1120,6 +1133,14 @@ ChunkLoadingManager {
         });
     }
 
+    public void forEachChunk(Consumer<WorldChunk> action) {
+        for (ChunkHolder lv : this.chunkHolders.values()) {
+            WorldChunk lv2 = lv.getPostProcessedChunk();
+            if (lv2 == null) continue;
+            action.accept(lv2);
+        }
+    }
+
     class LevelManager
     extends ChunkLevelManager {
         protected LevelManager(ChunkTicketManager ticketManager, Executor executor, Executor mainThreadExecutor) {
@@ -1144,15 +1165,16 @@ ChunkLoadingManager {
         }
     }
 
-    class EntityTracker {
+    class EntityTracker
+    implements EntityTrackerEntry.TrackerPacketSender {
         final EntityTrackerEntry entry;
         final Entity entity;
         private final int maxDistance;
         ChunkSectionPos trackedSection;
-        private final Set<PlayerAssociatedNetworkHandler> listeners = Sets.newIdentityHashSet();
+        final Set<PlayerAssociatedNetworkHandler> listeners = Sets.newIdentityHashSet();
 
         public EntityTracker(Entity entity, int maxDistance, int tickInterval, boolean alwaysUpdateVelocity) {
-            this.entry = new EntityTrackerEntry(ServerChunkLoadingManager.this.world, entity, tickInterval, alwaysUpdateVelocity, this::sendToOtherNearbyPlayers, this::sendToOtherNearbyPlayers);
+            this.entry = new EntityTrackerEntry(ServerChunkLoadingManager.this.world, entity, tickInterval, alwaysUpdateVelocity, this);
             this.entity = entity;
             this.maxDistance = maxDistance;
             this.trackedSection = ChunkSectionPos.from(entity);
@@ -1169,23 +1191,28 @@ ChunkLoadingManager {
             return this.entity.getId();
         }
 
-        public void sendToOtherNearbyPlayers(Packet<?> packet) {
+        @Override
+        public void sendToListeners(Packet<? super ClientPlayPacketListener> packet) {
             for (PlayerAssociatedNetworkHandler lv : this.listeners) {
                 lv.sendPacket(packet);
             }
         }
 
-        public void sendToOtherNearbyPlayers(Packet<?> packet, List<UUID> except) {
-            for (PlayerAssociatedNetworkHandler lv : this.listeners) {
-                if (except.contains(lv.getPlayer().getUuid())) continue;
-                lv.sendPacket(packet);
+        @Override
+        public void sendToSelfAndListeners(Packet<? super ClientPlayPacketListener> packet) {
+            this.sendToListeners(packet);
+            Entity entity = this.entity;
+            if (entity instanceof ServerPlayerEntity) {
+                ServerPlayerEntity lv = (ServerPlayerEntity)entity;
+                lv.networkHandler.sendPacket(packet);
             }
         }
 
-        public void sendToNearbyPlayers(Packet<?> packet) {
-            this.sendToOtherNearbyPlayers(packet);
-            if (this.entity instanceof ServerPlayerEntity) {
-                ((ServerPlayerEntity)this.entity).networkHandler.sendPacket(packet);
+        @Override
+        public void sendToListenersIf(Packet<? super ClientPlayPacketListener> packet, Predicate<ServerPlayerEntity> predicate) {
+            for (PlayerAssociatedNetworkHandler lv : this.listeners) {
+                if (!predicate.test(lv.getPlayer())) continue;
+                lv.sendPacket(packet);
             }
         }
 
@@ -1198,6 +1225,9 @@ ChunkLoadingManager {
         public void stopTracking(ServerPlayerEntity player) {
             if (this.listeners.remove(player.networkHandler)) {
                 this.entry.stopTracking(player);
+                if (this.listeners.isEmpty()) {
+                    ServerChunkLoadingManager.this.world.getSubscriptionTracker().untrackEntity(this.entity);
+                }
             }
         }
 
@@ -1206,7 +1236,7 @@ ChunkLoadingManager {
             if (player == this.entity) {
                 return;
             }
-            Vec3d lv = player.getPos().subtract(this.entity.getPos());
+            Vec3d lv = player.getEntityPos().subtract(this.entity.getEntityPos());
             int i = ServerChunkLoadingManager.this.getViewDistance(player);
             double e = lv.x * lv.x + lv.z * lv.z;
             double d = Math.min(this.getMaxTrackDistance(), i * 16);
@@ -1215,9 +1245,13 @@ ChunkLoadingManager {
             if (bl) {
                 if (this.listeners.add(player.networkHandler)) {
                     this.entry.startTracking(player);
+                    if (this.listeners.size() == 1) {
+                        ServerChunkLoadingManager.this.world.getSubscriptionTracker().trackEntity(this.entity);
+                    }
+                    ServerChunkLoadingManager.this.world.getSubscriptionTracker().sendInitialIfSubscribed(player, this.entity);
                 }
-            } else if (this.listeners.remove(player.networkHandler)) {
-                this.entry.stopTracking(player);
+            } else {
+                this.stopTracking(player);
             }
         }
 

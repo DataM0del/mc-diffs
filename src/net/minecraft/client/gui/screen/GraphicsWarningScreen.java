@@ -53,7 +53,7 @@ extends Screen {
         int i = 5 + this.buttonWidth + 5;
         int j = i * this.choiceButtons.size();
         this.lines = MultilineText.create(this.textRenderer, j, this.message.toArray(new Text[0]));
-        int k = this.lines.count() * this.textRenderer.fontHeight;
+        int k = this.lines.getLineCount() * this.textRenderer.fontHeight;
         this.linesY = (int)((double)this.height / 2.0 - (double)k / 2.0);
         int l = this.linesY + k + this.textRenderer.fontHeight * 2;
         int m = (int)((double)this.width / 2.0 - (double)j / 2.0);
@@ -67,7 +67,7 @@ extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, this.linesY - this.textRenderer.fontHeight * 2, Colors.WHITE);
-        this.lines.drawCenterWithShadow(context, this.width / 2, this.linesY);
+        this.lines.draw(context, MultilineText.Alignment.CENTER, this.width / 2, this.linesY, this.textRenderer.fontHeight, true, -1);
     }
 
     @Override

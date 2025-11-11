@@ -17,6 +17,7 @@ import com.google.gson.JsonParseException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.sound.Sound;
@@ -77,7 +78,7 @@ implements JsonDeserializer<SoundEntry> {
         Sound.RegistrationType lv = fallback;
         if (json.has("type")) {
             lv = Sound.RegistrationType.getByName(JsonHelper.getString(json, "type"));
-            Validate.notNull(lv, "Invalid type", new Object[0]);
+            Objects.requireNonNull(lv, "Invalid type");
         }
         return lv;
     }

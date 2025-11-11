@@ -256,7 +256,7 @@ implements Angerable {
         super.readCustomData(view);
         Variants.readVariantFromNbt(view, RegistryKeys.WOLF_VARIANT).ifPresent(this::setVariant);
         this.setCollarColor(view.read("CollarColor", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLLAR_COLOR));
-        this.readAngerFromData(this.getWorld(), view);
+        this.readAngerFromData(this.getEntityWorld(), view);
         view.read("sound_variant", RegistryKey.createCodec(RegistryKeys.WOLF_SOUND_VARIANT)).flatMap(soundVariantKey -> this.getRegistryManager().getOrThrow(RegistryKeys.WOLF_SOUND_VARIANT).getOptional(soundVariantKey)).ifPresent(this::setSoundVariant);
     }
 
@@ -312,14 +312,14 @@ implements Angerable {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!this.getWorld().isClient && this.furWet && !this.canShakeWaterOff && !this.isNavigating() && this.isOnGround()) {
+        if (!this.getEntityWorld().isClient() && this.furWet && !this.canShakeWaterOff && !this.isNavigating() && this.isOnGround()) {
             this.canShakeWaterOff = true;
             this.shakeProgress = 0.0f;
             this.lastShakeProgress = 0.0f;
-            this.getWorld().sendEntityStatus(this, EntityStatuses.SHAKE_OFF_WATER);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.SHAKE_OFF_WATER);
         }
-        if (!this.getWorld().isClient) {
-            this.tickAngerLogic((ServerWorld)this.getWorld(), true);
+        if (!this.getEntityWorld().isClient()) {
+            this.tickAngerLogic((ServerWorld)this.getEntityWorld(), true);
         }
     }
 
@@ -333,8 +333,8 @@ implements Angerable {
         this.begAnimationProgress = this.isBegging() ? (this.begAnimationProgress += (1.0f - this.begAnimationProgress) * 0.4f) : (this.begAnimationProgress += (0.0f - this.begAnimationProgress) * 0.4f);
         if (this.isTouchingWaterOrRain()) {
             this.furWet = true;
-            if (this.canShakeWaterOff && !this.getWorld().isClient) {
-                this.getWorld().sendEntityStatus(this, EntityStatuses.RESET_WOLF_SHAKE);
+            if (this.canShakeWaterOff && !this.getEntityWorld().isClient()) {
+                this.getEntityWorld().sendEntityStatus(this, EntityStatuses.RESET_WOLF_SHAKE);
                 this.resetShake();
             }
         } else if ((this.furWet || this.canShakeWaterOff) && this.canShakeWaterOff) {
@@ -357,7 +357,7 @@ implements Angerable {
                 for (int j = 0; j < i; ++j) {
                     float g = (this.random.nextFloat() * 2.0f - 1.0f) * this.getWidth() * 0.5f;
                     float h = (this.random.nextFloat() * 2.0f - 1.0f) * this.getWidth() * 0.5f;
-                    this.getWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + (double)g, f + 0.8f, this.getZ() + (double)h, lv.x, lv.y, lv.z);
+                    this.getEntityWorld().addParticleClient(ParticleTypes.SPLASH, this.getX() + (double)g, f + 0.8f, this.getZ() + (double)h, lv.x, lv.y, lv.z);
                 }
             }
         }
@@ -497,7 +497,7 @@ implements Angerable {
             this.setTarget(null);
             return ActionResult.SUCCESS.noIncrementStat();
         }
-        if (this.getWorld().isClient || !lv.isOf(Items.BONE) || this.hasAngerTime()) return super.interactMob(player, hand);
+        if (this.getEntityWorld().isClient() || !lv.isOf(Items.BONE) || this.hasAngerTime()) return super.interactMob(player, hand);
         lv.decrementUnlessCreative(1, player);
         this.tryTame(player);
         return ActionResult.SUCCESS_SERVER;
@@ -509,9 +509,9 @@ implements Angerable {
             this.navigation.stop();
             this.setTarget(null);
             this.setSitting(true);
-            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
         } else {
-            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
         }
     }
 

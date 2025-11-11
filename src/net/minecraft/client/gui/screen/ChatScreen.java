@@ -10,6 +10,7 @@ package net.minecraft.client.gui.screen;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.hud.MessageIndicator;
@@ -18,14 +19,17 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.MutableText;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.MathHelper;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class ChatScreen
@@ -36,12 +40,15 @@ extends Screen {
     private String chatLastMessage = "";
     private int messageHistoryIndex = -1;
     protected TextFieldWidget chatField;
-    private String originalChatText;
+    protected String originalChatText;
+    protected boolean draft;
+    protected CloseReason closeReason = CloseReason.INTERRUPTED;
     ChatInputSuggestor chatInputSuggestor;
 
-    public ChatScreen(String originalChatText) {
+    public ChatScreen(String text, boolean draft) {
         super(Text.translatable("chat_screen.title"));
-        this.originalChatText = originalChatText;
+        this.originalChatText = text;
+        this.draft = draft;
     }
 
     @Override
@@ -58,10 +65,12 @@ extends Screen {
         this.chatField.setDrawsBackground(false);
         this.chatField.setText(this.originalChatText);
         this.chatField.setChangedListener(this::onChatFieldUpdate);
+        this.chatField.addFormatter(this::format);
         this.chatField.setFocusUnlocked(false);
         this.addDrawableChild(this.chatField);
         this.chatInputSuggestor = new ChatInputSuggestor(this.client, this, this.chatField, this.textRenderer, false, false, 1, 10, true, -805306368);
         this.chatInputSuggestor.setCanLeave(false);
+        this.chatInputSuggestor.setWindowActive(false);
         this.chatInputSuggestor.refresh();
     }
 
@@ -72,57 +81,78 @@ extends Screen {
 
     @Override
     public void resize(MinecraftClient client, int width, int height) {
-        String string = this.chatField.getText();
+        this.originalChatText = this.chatField.getText();
         this.init(client, width, height);
-        this.setText(string);
-        this.chatInputSuggestor.refresh();
+    }
+
+    @Override
+    public void close() {
+        this.closeReason = CloseReason.INTENTIONAL;
+        super.close();
     }
 
     @Override
     public void removed() {
         this.client.inGameHud.getChatHud().resetScroll();
+        this.originalChatText = this.chatField.getText();
+        if (this.shouldNotSaveDraft() || StringUtils.isBlank(this.originalChatText)) {
+            this.client.inGameHud.getChatHud().discardDraft();
+        } else if (!this.draft) {
+            this.client.inGameHud.getChatHud().saveDraft(this.originalChatText);
+        }
+    }
+
+    protected boolean shouldNotSaveDraft() {
+        return this.closeReason != CloseReason.INTERRUPTED && (this.closeReason != CloseReason.INTENTIONAL || this.client.options.getChatDrafts().getValue() == false);
     }
 
     private void onChatFieldUpdate(String chatText) {
-        String string2 = this.chatField.getText();
-        this.chatInputSuggestor.setWindowActive(!string2.equals(this.originalChatText));
+        this.chatInputSuggestor.setWindowActive(true);
         this.chatInputSuggestor.refresh();
+        this.draft = false;
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.chatInputSuggestor.keyPressed(keyCode, scanCode, modifiers)) {
+    public boolean keyPressed(KeyInput input) {
+        if (this.chatInputSuggestor.keyPressed(input)) {
             return true;
         }
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+        if (this.draft && input.key() == InputUtil.GLFW_KEY_BACKSPACE) {
+            this.chatField.setText("");
+            this.draft = false;
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            this.client.setScreen(null);
+        if (super.keyPressed(input)) {
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+        if (input.isEnter()) {
             this.sendMessage(this.chatField.getText(), true);
+            this.closeReason = CloseReason.DONE;
             this.client.setScreen(null);
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_UP) {
-            this.setChatFromHistory(-1);
-            return true;
+        switch (input.key()) {
+            case 265: {
+                this.setChatFromHistory(-1);
+                break;
+            }
+            case 264: {
+                this.setChatFromHistory(1);
+                break;
+            }
+            case 266: {
+                this.client.inGameHud.getChatHud().scroll(this.client.inGameHud.getChatHud().getVisibleLineCount() - 1);
+                break;
+            }
+            case 267: {
+                this.client.inGameHud.getChatHud().scroll(-this.client.inGameHud.getChatHud().getVisibleLineCount() + 1);
+                break;
+            }
+            default: {
+                return false;
+            }
         }
-        if (keyCode == GLFW.GLFW_KEY_DOWN) {
-            this.setChatFromHistory(1);
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_PAGE_UP) {
-            this.client.inGameHud.getChatHud().scroll(this.client.inGameHud.getChatHud().getVisibleLineCount() - 1);
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
-            this.client.inGameHud.getChatHud().scroll(-this.client.inGameHud.getChatHud().getVisibleLineCount() + 1);
-            return true;
-        }
-        return false;
+        return true;
     }
 
     @Override
@@ -130,7 +160,7 @@ extends Screen {
         if (this.chatInputSuggestor.mouseScrolled(verticalAmount = MathHelper.clamp(verticalAmount, -1.0, 1.0))) {
             return true;
         }
-        if (!ChatScreen.hasShiftDown()) {
+        if (!this.client.isShiftPressed()) {
             verticalAmount *= 7.0;
         }
         this.client.inGameHud.getChatHud().scroll((int)verticalAmount);
@@ -138,29 +168,26 @@ extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (this.chatInputSuggestor.mouseClicked((int)mouseX, (int)mouseY, button)) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (this.chatInputSuggestor.mouseClicked(click)) {
             return true;
         }
-        if (button == 0) {
+        if (click.button() == 0) {
             ChatHud lv = this.client.inGameHud.getChatHud();
-            if (lv.mouseClicked(mouseX, mouseY)) {
+            if (lv.mouseClicked(click.x(), click.y())) {
                 return true;
             }
-            Style lv2 = this.getTextStyleAt(mouseX, mouseY);
+            Style lv2 = this.getTextStyleAt(click.x(), click.y());
             if (lv2 != null && this.handleTextClick(lv2)) {
                 this.originalChatText = this.chatField.getText();
                 return true;
             }
         }
-        if (this.chatField.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    protected void insertText(String text, boolean override) {
+    public void insertText(String text, boolean override) {
         if (override) {
             this.chatField.setText(text);
         } else {
@@ -187,6 +214,14 @@ extends Screen {
         this.messageHistoryIndex = j;
     }
 
+    @Nullable
+    private OrderedText format(String string, int firstCharacterIndex) {
+        if (this.draft) {
+            return OrderedText.styledForwardsVisitedString(string, Style.EMPTY.withColor(Formatting.GRAY).withItalic(true));
+        }
+        return null;
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         context.fill(2, this.height - 14, this.width - 2, this.height - 2, this.client.options.getTextBackgroundColor(Integer.MIN_VALUE));
@@ -198,9 +233,7 @@ extends Screen {
             context.drawOrderedTooltip(this.textRenderer, this.textRenderer.wrapLines(lv.text(), 210), mouseX, mouseY);
         } else {
             Style lv2 = this.getTextStyleAt(mouseX, mouseY);
-            if (lv2 != null && lv2.getHoverEvent() != null) {
-                context.drawHoverEvent(this.textRenderer, lv2, mouseX, mouseY);
-            }
+            context.drawHoverEvent(this.textRenderer, lv2, mouseX, mouseY);
         }
     }
 
@@ -213,8 +246,9 @@ extends Screen {
         return false;
     }
 
-    private void setText(String text) {
-        this.chatField.setText(text);
+    @Override
+    public boolean keepOpenThroughPortal() {
+        return true;
     }
 
     @Override
@@ -248,6 +282,20 @@ extends Screen {
 
     public String normalize(String chatText) {
         return StringHelper.truncateChat(StringUtils.normalizeSpace(chatText.trim()));
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    protected static enum CloseReason {
+        INTENTIONAL,
+        INTERRUPTED,
+        DONE;
+
+    }
+
+    @FunctionalInterface
+    @Environment(value=EnvType.CLIENT)
+    public static interface Factory<T extends ChatScreen> {
+        public T create(String var1, boolean var2);
     }
 }
 

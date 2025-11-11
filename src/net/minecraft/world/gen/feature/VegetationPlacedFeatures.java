@@ -307,7 +307,7 @@ public class VegetationPlacedFeatures {
         PlacedFeatures.register(featureRegisterable, TREES_JUNGLE, lv58, VegetationPlacedFeatures.treeModifiers(PlacedFeatures.createCountExtraModifier(50, 0.1f, 1)));
         PlacedFeatures.register(featureRegisterable, BAMBOO_VEGETATION, lv59, VegetationPlacedFeatures.treeModifiers(PlacedFeatures.createCountExtraModifier(30, 0.1f, 1)));
         PlacedFeatures.register(featureRegisterable, MUSHROOM_ISLAND_VEGETATION, lv60, SquarePlacementModifier.of(), PlacedFeatures.MOTION_BLOCKING_HEIGHTMAP, BiomePlacementModifier.of());
-        PlacedFeatures.register(featureRegisterable, TREES_MANGROVE, lv61, CountPlacementModifier.of(25), SquarePlacementModifier.of(), SurfaceWaterDepthFilterPlacementModifier.of(5), PlacedFeatures.OCEAN_FLOOR_HEIGHTMAP, BiomePlacementModifier.of(), BlockFilterPlacementModifier.of(BlockPredicate.wouldSurvive(Blocks.MANGROVE_PROPAGULE.getDefaultState(), BlockPos.ORIGIN)));
+        PlacedFeatures.register(featureRegisterable, TREES_MANGROVE, lv61, CountPlacementModifier.of(25), SquarePlacementModifier.of(), SurfaceWaterDepthFilterPlacementModifier.of(5), PlacedFeatures.OCEAN_FLOOR_HEIGHTMAP, BiomePlacementModifier.of());
     }
 }
 

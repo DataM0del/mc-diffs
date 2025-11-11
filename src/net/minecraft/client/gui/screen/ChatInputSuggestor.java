@@ -36,9 +36,11 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientCommandSource;
 import net.minecraft.client.util.math.Rect2i;
 import net.minecraft.command.CommandSource;
@@ -94,7 +96,7 @@ public class ChatInputSuggestor {
         this.maxSuggestionSize = maxSuggestionSize;
         this.chatScreenSized = chatScreenSized;
         this.color = color;
-        textField.setRenderTextProvider(this::provideRenderText);
+        textField.addFormatter(this::provideRenderText);
     }
 
     public void setWindowActive(boolean windowActive) {
@@ -108,13 +110,13 @@ public class ChatInputSuggestor {
         this.canLeave = canLeave;
     }
 
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyInput input) {
         boolean bl;
         boolean bl2 = bl = this.window != null;
-        if (bl && this.window.keyPressed(keyCode, scanCode, modifiers)) {
+        if (bl && this.window.keyPressed(input)) {
             return true;
         }
-        if (this.owner.getFocused() == this.textField && keyCode == 258 && (!this.canLeave || bl)) {
+        if (this.owner.getFocused() == this.textField && input.isTab() && (!this.canLeave || bl)) {
             this.show(true);
             return true;
         }
@@ -125,8 +127,8 @@ public class ChatInputSuggestor {
         return this.window != null && this.window.mouseScrolled(MathHelper.clamp(amount, -1.0, 1.0));
     }
 
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return this.window != null && this.window.mouseClicked((int)mouseX, (int)mouseY, button);
+    public boolean mouseClicked(Click click) {
+        return this.window != null && this.window.mouseClicked((int)click.x(), (int)click.y());
     }
 
     public void show(boolean narrateFirstSuggestion) {
@@ -257,7 +259,7 @@ public class ChatInputSuggestor {
                     this.messages.add(ChatInputSuggestor.formatException(commandSyntaxException));
                 }
                 if (i > 0) {
-                    this.messages.add(ChatInputSuggestor.formatException(CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand().create()));
+                    this.messages.add(ChatInputSuggestor.formatException(CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownArgument().createWithContext(this.parse.getReader())));
                 }
             } else if (this.parse.getReader().canRead()) {
                 bl = true;
@@ -295,11 +297,12 @@ public class ChatInputSuggestor {
         return false;
     }
 
+    @Nullable
     private OrderedText provideRenderText(String original, int firstCharacterIndex) {
         if (this.parse != null) {
             return ChatInputSuggestor.highlight(this.parse, original, firstCharacterIndex);
         }
-        return OrderedText.styledForwardsVisitedString(original, Style.EMPTY);
+        return null;
     }
 
     @Nullable
@@ -436,13 +439,13 @@ public class ChatInputSuggestor {
             }
         }
 
-        public boolean mouseClicked(int x, int y, int button) {
+        public boolean mouseClicked(int x, int y) {
             if (!this.area.contains(x, y)) {
                 return false;
             }
-            int l = (y - this.area.getY()) / 12 + this.inWindowIndex;
-            if (l >= 0 && l < this.suggestions.size()) {
-                this.select(l);
+            int k = (y - this.area.getY()) / 12 + this.inWindowIndex;
+            if (k >= 0 && k < this.suggestions.size()) {
+                this.select(k);
                 this.complete();
             }
             return true;
@@ -458,25 +461,25 @@ public class ChatInputSuggestor {
             return false;
         }
 
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode == 265) {
+        public boolean keyPressed(KeyInput input) {
+            if (input.isUp()) {
                 this.scroll(-1);
                 this.completed = false;
                 return true;
             }
-            if (keyCode == 264) {
+            if (input.isDown()) {
                 this.scroll(1);
                 this.completed = false;
                 return true;
             }
-            if (keyCode == 258) {
+            if (input.isTab()) {
                 if (this.completed) {
-                    this.scroll(Screen.hasShiftDown() ? -1 : 1);
+                    this.scroll(input.hasShift() ? -1 : 1);
                 }
                 this.complete();
                 return true;
             }
-            if (keyCode == 256) {
+            if (input.isEscape()) {
                 ChatInputSuggestor.this.clearWindow();
                 ChatInputSuggestor.this.textField.setSuggestion(null);
                 return true;

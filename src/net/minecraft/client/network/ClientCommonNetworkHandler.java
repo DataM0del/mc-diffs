@@ -17,6 +17,7 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -39,12 +40,14 @@ import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.network.ClientConnectionState;
 import net.minecraft.client.network.CookieStorage;
+import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.ServerList;
 import net.minecraft.client.resource.server.ServerResourcePackLoader;
 import net.minecraft.client.session.telemetry.WorldSession;
 import net.minecraft.dialog.type.Dialog;
+import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.NetworkThreadUtils;
@@ -56,6 +59,7 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.UnknownCustomPayload;
 import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
 import net.minecraft.network.packet.c2s.common.CookieResponseC2SPacket;
+import net.minecraft.network.packet.c2s.common.CustomClickActionC2SPacket;
 import net.minecraft.network.packet.c2s.common.KeepAliveC2SPacket;
 import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
 import net.minecraft.network.packet.s2c.common.ClearDialogS2CPacket;
@@ -103,6 +107,8 @@ implements ClientCommonPacketListener {
     protected final Map<Identifier, byte[]> serverCookies;
     protected Map<String, String> customReportDetails;
     private ServerLinks serverLinks;
+    protected final Map<UUID, PlayerListEntry> seenPlayers;
+    protected boolean seenInsecureChatWarning;
 
     protected ClientCommonNetworkHandler(MinecraftClient client, ClientConnection connection, ClientConnectionState connectionState) {
         this.client = client;
@@ -114,6 +120,8 @@ implements ClientCommonPacketListener {
         this.serverCookies = connectionState.serverCookies();
         this.customReportDetails = connectionState.customReportDetails();
         this.serverLinks = connectionState.serverLinks();
+        this.seenPlayers = new HashMap<UUID, PlayerListEntry>(connectionState.seenPlayers());
+        this.seenInsecureChatWarning = connectionState.seenInsecureChatWarning();
     }
 
     public ServerLinks getServerLinks() {
@@ -163,7 +171,7 @@ implements ClientCommonPacketListener {
 
     @Override
     public void onPing(CommonPingS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         this.sendPacket(new CommonPongC2SPacket(packet.getParameter()));
     }
 
@@ -173,7 +181,7 @@ implements ClientCommonPacketListener {
         if (lv instanceof UnknownCustomPayload) {
             return;
         }
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         if (lv instanceof BrandCustomPayload) {
             BrandCustomPayload lv2 = (BrandCustomPayload)lv;
             this.brand = lv2.brand();
@@ -188,7 +196,7 @@ implements ClientCommonPacketListener {
     @Override
     public void onResourcePackSend(ResourcePackSendS2CPacket packet) {
         ServerInfo.ResourcePackPolicy lv;
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         UUID uUID = packet.id();
         URL uRL = ClientCommonNetworkHandler.getParsedResourcePackUrl(packet.url());
         if (uRL == null) {
@@ -207,7 +215,7 @@ implements ClientCommonPacketListener {
 
     @Override
     public void onResourcePackRemove(ResourcePackRemoveS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         packet.id().ifPresentOrElse(id -> this.client.getServerResourcePackProvider().remove((UUID)id), () -> this.client.getServerResourcePackProvider().removeAll());
     }
 
@@ -234,25 +242,25 @@ implements ClientCommonPacketListener {
 
     @Override
     public void onCookieRequest(CookieRequestS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         this.connection.send(new CookieResponseC2SPacket(packet.key(), this.serverCookies.get(packet.key())));
     }
 
     @Override
     public void onStoreCookie(StoreCookieS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         this.serverCookies.put(packet.key(), packet.payload());
     }
 
     @Override
     public void onCustomReportDetails(CustomReportDetailsS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         this.customReportDetails = packet.details();
     }
 
     @Override
     public void onServerLinks(ServerLinksS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         List<ServerLinks.StringifiedEntry> list = packet.links();
         ImmutableList.Builder builder = ImmutableList.builderWithExpectedSize(list.size());
         for (ServerLinks.StringifiedEntry lv : list) {
@@ -268,7 +276,7 @@ implements ClientCommonPacketListener {
 
     @Override
     public void onShowDialog(ShowDialogS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         this.showDialog(packet.dialog(), this.client.currentScreen);
     }
 
@@ -319,7 +327,7 @@ implements ClientCommonPacketListener {
 
     @Override
     public void onClearDialog(ClearDialogS2CPacket packet) {
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         this.clearDialog();
     }
 
@@ -344,7 +352,7 @@ implements ClientCommonPacketListener {
     @Override
     public void onServerTransfer(ServerTransferS2CPacket packet) {
         this.transferring = true;
-        NetworkThreadUtils.forceMainThread(packet, this, this.client);
+        NetworkThreadUtils.forceMainThread(packet, this, this.client.getPacketApplyBatcher());
         if (this.serverInfo == null) {
             throw new IllegalStateException("Cannot transfer to server from singleplayer");
         }
@@ -352,7 +360,7 @@ implements ClientCommonPacketListener {
         this.connection.tryDisableAutoRead();
         this.connection.handleDisconnection();
         ServerAddress lv = new ServerAddress(packet.host(), packet.port());
-        ConnectScreen.connect(Objects.requireNonNullElseGet(this.postDisconnectScreen, TitleScreen::new), this.client, lv, this.serverInfo, false, new CookieStorage(this.serverCookies));
+        ConnectScreen.connect(Objects.requireNonNullElseGet(this.postDisconnectScreen, TitleScreen::new), this.client, lv, this.serverInfo, false, new CookieStorage(this.serverCookies, this.seenPlayers, this.seenInsecureChatWarning));
     }
 
     @Override
@@ -397,7 +405,7 @@ implements ClientCommonPacketListener {
     }
 
     protected Screen createDisconnectedScreen(DisconnectionInfo info) {
-        Screen lv = Objects.requireNonNullElseGet(this.postDisconnectScreen, () -> new MultiplayerScreen(new TitleScreen()));
+        Screen lv = Objects.requireNonNullElseGet(this.postDisconnectScreen, () -> this.serverInfo != null ? new MultiplayerScreen(new TitleScreen()) : new TitleScreen());
         if (this.serverInfo != null && this.serverInfo.isRealm()) {
             return new DisconnectedScreen(lv, LOST_CONNECTION_TEXT, info, ScreenTexts.BACK);
         }
@@ -472,6 +480,34 @@ implements ClientCommonPacketListener {
 
         @Environment(value=EnvType.CLIENT)
         record Pack(UUID id, URL url, String hash) {
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    protected abstract class CommonDialogNetworkAccess
+    implements DialogNetworkAccess {
+        protected CommonDialogNetworkAccess() {
+        }
+
+        @Override
+        public void disconnect(Text reason) {
+            ClientCommonNetworkHandler.this.connection.disconnect(reason);
+            ClientCommonNetworkHandler.this.connection.handleDisconnection();
+        }
+
+        @Override
+        public void showDialog(RegistryEntry<Dialog> dialog, @Nullable Screen afterActionScreen) {
+            ClientCommonNetworkHandler.this.showDialog(dialog, this, afterActionScreen);
+        }
+
+        @Override
+        public void sendCustomClickActionPacket(Identifier id, Optional<NbtElement> payload) {
+            ClientCommonNetworkHandler.this.sendPacket(new CustomClickActionC2SPacket(id, payload));
+        }
+
+        @Override
+        public ServerLinks getServerLinks() {
+            return ClientCommonNetworkHandler.this.getServerLinks();
         }
     }
 }

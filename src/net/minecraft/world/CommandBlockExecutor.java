@@ -3,8 +3,10 @@
  */
 package net.minecraft.world;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Objects;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.screen.ScreenTexts;
@@ -26,9 +28,7 @@ import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
-public abstract class CommandBlockExecutor
-implements CommandOutput {
-    private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("HH:mm:ss");
+public abstract class CommandBlockExecutor {
     private static final Text DEFAULT_NAME = Text.literal("@");
     private static final int DEFAULT_LAST_EXECUTION = -1;
     private long lastExecution = -1L;
@@ -36,7 +36,7 @@ implements CommandOutput {
     private int successCount;
     private boolean trackOutput = true;
     @Nullable
-    private Text lastOutput;
+    Text lastOutput;
     private String command = "";
     @Nullable
     private Text customName;
@@ -87,7 +87,7 @@ implements CommandOutput {
     }
 
     public boolean execute(World world) {
-        if (world.isClient || world.getTime() == this.lastExecution) {
+        if (world.isClient() || world.getTime() == this.lastExecution) {
             return false;
         }
         if ("Searge".equalsIgnoreCase(this.command)) {
@@ -100,22 +100,30 @@ implements CommandOutput {
         if (minecraftServer.areCommandBlocksEnabled() && !StringHelper.isEmpty(this.command)) {
             try {
                 this.lastOutput = null;
-                ServerCommandSource lv = this.getSource().withReturnValueConsumer((successful, returnValue) -> {
-                    if (successful) {
-                        ++this.successCount;
-                    }
-                });
-                minecraftServer.getCommandManager().executeWithPrefix(lv, this.command);
+                try (CommandBlockOutput lv = this.createOutput();){
+                    CommandOutput lv2 = Objects.requireNonNullElse(lv, CommandOutput.DUMMY);
+                    ServerCommandSource lv3 = this.getSource(lv2).withReturnValueConsumer((successful, returnValue) -> {
+                        if (successful) {
+                            ++this.successCount;
+                        }
+                    });
+                    minecraftServer.getCommandManager().executeWithPrefix(lv3, this.command);
+                }
             } catch (Throwable throwable) {
-                CrashReport lv2 = CrashReport.create(throwable, "Executing command block");
-                CrashReportSection lv3 = lv2.addElement("Command to be executed");
-                lv3.add("Command", this::getCommand);
-                lv3.add("Name", () -> this.getName().getString());
-                throw new CrashException(lv2);
+                CrashReport lv4 = CrashReport.create(throwable, "Executing command block");
+                CrashReportSection lv5 = lv4.addElement("Command to be executed");
+                lv5.add("Command", this::getCommand);
+                lv5.add("Name", () -> this.getName().getString());
+                throw new CrashException(lv4);
             }
         }
         this.lastExecution = this.updateLastExecution ? world.getTime() : -1L;
         return true;
+    }
+
+    @Nullable
+    private CommandBlockOutput createOutput() {
+        return this.trackOutput ? new CommandBlockOutput() : null;
     }
 
     public Text getName() {
@@ -129,14 +137,6 @@ implements CommandOutput {
 
     public void setCustomName(@Nullable Text customName) {
         this.customName = customName;
-    }
-
-    @Override
-    public void sendMessage(Text message) {
-        if (this.trackOutput) {
-            this.lastOutput = Text.literal("[" + DATE_FORMAT.format(new Date()) + "] ").append(message);
-            this.markDirty();
-        }
     }
 
     public abstract ServerWorld getWorld();
@@ -159,7 +159,7 @@ implements CommandOutput {
         if (!player.isCreativeLevelTwoOp()) {
             return ActionResult.PASS;
         }
-        if (player.getWorld().isClient) {
+        if (player.getEntityWorld().isClient()) {
             player.openCommandBlockMinecartScreen(this);
         }
         return ActionResult.SUCCESS;
@@ -167,23 +167,46 @@ implements CommandOutput {
 
     public abstract Vec3d getPos();
 
-    public abstract ServerCommandSource getSource();
-
-    @Override
-    public boolean shouldReceiveFeedback() {
-        return this.getWorld().getGameRules().getBoolean(GameRules.SEND_COMMAND_FEEDBACK) && this.trackOutput;
-    }
-
-    @Override
-    public boolean shouldTrackOutput() {
-        return this.trackOutput;
-    }
-
-    @Override
-    public boolean shouldBroadcastConsoleToOps() {
-        return this.getWorld().getGameRules().getBoolean(GameRules.COMMAND_BLOCK_OUTPUT);
-    }
+    public abstract ServerCommandSource getSource(CommandOutput var1);
 
     public abstract boolean isEditable();
+
+    protected class CommandBlockOutput
+    implements CommandOutput,
+    AutoCloseable {
+        private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT);
+        private boolean closed;
+
+        protected CommandBlockOutput() {
+        }
+
+        @Override
+        public boolean shouldReceiveFeedback() {
+            return !this.closed && CommandBlockExecutor.this.getWorld().getGameRules().getBoolean(GameRules.SEND_COMMAND_FEEDBACK);
+        }
+
+        @Override
+        public boolean shouldTrackOutput() {
+            return !this.closed;
+        }
+
+        @Override
+        public boolean shouldBroadcastConsoleToOps() {
+            return !this.closed && CommandBlockExecutor.this.getWorld().getGameRules().getBoolean(GameRules.COMMAND_BLOCK_OUTPUT);
+        }
+
+        @Override
+        public void sendMessage(Text message) {
+            if (!this.closed) {
+                CommandBlockExecutor.this.lastOutput = Text.literal("[" + TIME_FORMATTER.format(ZonedDateTime.now()) + "] ").append(message);
+                CommandBlockExecutor.this.markDirty();
+            }
+        }
+
+        @Override
+        public void close() throws Exception {
+            this.closed = true;
+        }
+    }
 }
 

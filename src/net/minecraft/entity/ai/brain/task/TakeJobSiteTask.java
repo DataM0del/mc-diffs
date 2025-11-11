@@ -14,7 +14,6 @@ import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.village.VillagerProfession;
@@ -41,7 +40,7 @@ public class TakeJobSiteTask {
                 if (villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.JOB_SITE).isEmpty()) {
                     TargetUtil.walkTowards((LivingEntity)villager, lv, speed, 1);
                     villager.getBrain().remember(MemoryModuleType.POTENTIAL_JOB_SITE, GlobalPos.create(world.getRegistryKey(), lv));
-                    DebugInfoSender.sendPointOfInterest(world, lv);
+                    world.getSubscriptionTracker().onPoiUpdated(lv);
                 }
             });
             return true;

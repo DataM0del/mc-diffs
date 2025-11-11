@@ -4,6 +4,7 @@
 package net.minecraft.entity.vehicle;
 
 import java.util.function.Supplier;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.RideableInventory;
@@ -76,8 +77,8 @@ VehicleInventory {
 
     @Override
     public void remove(Entity.RemovalReason reason) {
-        if (!this.getWorld().isClient && reason.shouldDestroy()) {
-            ItemScatterer.spawn(this.getWorld(), this, (Inventory)this);
+        if (!this.getEntityWorld().isClient() && reason.shouldDestroy()) {
+            ItemScatterer.spawn(this.getEntityWorld(), this, (Inventory)this);
         }
         super.remove(reason);
     }
@@ -91,7 +92,7 @@ VehicleInventory {
         if (!this.canAddPassenger(player) || player.shouldCancelInteraction()) {
             World world;
             ActionResult lv2 = this.open(player);
-            if (lv2.isAccepted() && (world = player.getWorld()) instanceof ServerWorld) {
+            if (lv2.isAccepted() && (world = player.getEntityWorld()) instanceof ServerWorld) {
                 ServerWorld lv3 = (ServerWorld)world;
                 this.emitGameEvent(GameEvent.CONTAINER_OPEN, player);
                 PiglinBrain.onGuardedBlockInteracted(lv3, player, true);
@@ -104,7 +105,7 @@ VehicleInventory {
     @Override
     public void openInventory(PlayerEntity player) {
         player.openHandledScreen(this);
-        World world = player.getWorld();
+        World world = player.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.emitGameEvent(GameEvent.CONTAINER_OPEN, player);
@@ -202,8 +203,8 @@ VehicleInventory {
     }
 
     @Override
-    public void onClose(PlayerEntity player) {
-        this.getWorld().emitGameEvent(GameEvent.CONTAINER_CLOSE, this.getPos(), GameEvent.Emitter.of(player));
+    public void onClose(ContainerUser user) {
+        this.getEntityWorld().emitGameEvent(GameEvent.CONTAINER_CLOSE, this.getEntityPos(), GameEvent.Emitter.of(user.asLivingEntity()));
     }
 }
 

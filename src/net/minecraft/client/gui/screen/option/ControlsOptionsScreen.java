@@ -24,7 +24,7 @@ extends GameOptionsScreen {
     private static final Text TITLE_TEXT = Text.translatable("controls.title");
 
     private static SimpleOption<?>[] getOptions(GameOptions gameOptions) {
-        return new SimpleOption[]{gameOptions.getSneakToggled(), gameOptions.getSprintToggled(), gameOptions.getAutoJump(), gameOptions.getOperatorItemsTab()};
+        return new SimpleOption[]{gameOptions.getSneakToggled(), gameOptions.getSprintToggled(), gameOptions.getAttackToggled(), gameOptions.getUseToggled(), gameOptions.getAutoJump(), gameOptions.getSprintWindow(), gameOptions.getOperatorItemsTab()};
     }
 
     public ControlsOptionsScreen(Screen parent, GameOptions options) {

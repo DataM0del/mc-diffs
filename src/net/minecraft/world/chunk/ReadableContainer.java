@@ -3,6 +3,7 @@
  */
 package net.minecraft.world.chunk;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.mojang.serialization.DataResult;
 import java.util.List;
 import java.util.Optional;
@@ -10,7 +11,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.LongStream;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.collection.IndexedIterable;
+import net.minecraft.world.chunk.PaletteProvider;
 import net.minecraft.world.chunk.PalettedContainer;
 
 public interface ReadableContainer<T> {
@@ -22,6 +23,9 @@ public interface ReadableContainer<T> {
 
     public int getPacketSize();
 
+    @VisibleForTesting
+    public int getElementBits();
+
     public boolean hasAny(Predicate<T> var1);
 
     public void count(PalettedContainer.Counter<T> var1);
@@ -30,13 +34,18 @@ public interface ReadableContainer<T> {
 
     public PalettedContainer<T> slice();
 
-    public Serialized<T> serialize(IndexedIterable<T> var1, PalettedContainer.PaletteProvider var2);
+    public Serialized<T> serialize(PaletteProvider<T> var1);
 
     public static interface Reader<T, C extends ReadableContainer<T>> {
-        public DataResult<C> read(IndexedIterable<T> var1, PalettedContainer.PaletteProvider var2, Serialized<T> var3);
+        public DataResult<C> read(PaletteProvider<T> var1, Serialized<T> var2);
     }
 
-    public record Serialized<T>(List<T> paletteEntries, Optional<LongStream> storage) {
+    public record Serialized<T>(List<T> paletteEntries, Optional<LongStream> storage, int bitsPerEntry) {
+        public static final int MISSING_BITS_PER_ENTRY = -1;
+
+        public Serialized(List<T> paletteEntries, Optional<LongStream> storage) {
+            this(paletteEntries, storage, -1);
+        }
     }
 }
 

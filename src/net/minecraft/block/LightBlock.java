@@ -59,7 +59,7 @@ implements Waterloggable {
 
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        if (!world.isClient && player.isCreativeLevelTwoOp()) {
+        if (!world.isClient() && player.isCreativeLevelTwoOp()) {
             world.setBlockState(pos, (BlockState)state.cycle(LEVEL_15), Block.NOTIFY_LISTENERS);
             return ActionResult.SUCCESS_SERVER;
         }

@@ -10,9 +10,12 @@ package net.minecraft.client.gui.widget;
 import com.google.common.collect.Lists;
 import java.util.AbstractList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -21,17 +24,20 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ParentElement;
+import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.navigation.NavigationDirection;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ContainerWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
+import net.minecraft.client.gui.widget.Widget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
+import net.minecraft.util.Colors;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -39,12 +45,11 @@ public abstract class EntryListWidget<E extends Entry<E>>
 extends ContainerWidget {
     private static final Identifier MENU_LIST_BACKGROUND_TEXTURE = Identifier.ofVanilla("textures/gui/menu_list_background.png");
     private static final Identifier INWORLD_MENU_LIST_BACKGROUND_TEXTURE = Identifier.ofVanilla("textures/gui/inworld_menu_list_background.png");
+    private static final int SPACER_HEIGHT = 2;
     protected final MinecraftClient client;
     protected final int itemHeight;
     private final List<E> children = new Entries();
     protected boolean centerListVertically = true;
-    private boolean renderHeader;
-    protected int headerHeight;
     @Nullable
     private E selected;
     @Nullable
@@ -56,31 +61,21 @@ extends ContainerWidget {
         this.itemHeight = itemHeight;
     }
 
-    public EntryListWidget(MinecraftClient client, int width, int height, int y, int itemHeight, int headerHeight) {
-        this(client, width, height, y, itemHeight);
-        this.renderHeader = true;
-        this.headerHeight = headerHeight;
-    }
-
     @Nullable
     public E getSelectedOrNull() {
         return this.selected;
     }
 
-    public void setSelected(int index) {
-        if (index == -1) {
-            this.setSelected(null);
-        } else if (this.getEntryCount() != 0) {
-            this.setSelected(this.getEntry(index));
-        }
-    }
-
     public void setSelected(@Nullable E entry) {
         this.selected = entry;
-    }
-
-    public E getFirst() {
-        return (E)((Entry)this.children.get(0));
+        if (entry != null) {
+            boolean bl2;
+            boolean bl = ((Entry)entry).getContentY() < this.getY();
+            boolean bl3 = bl2 = ((Entry)entry).getContentBottomEnd() > this.getBottom();
+            if (this.client.getNavigationType().isKeyboard() || bl || bl2) {
+                this.scrollTo(entry);
+            }
+        }
     }
 
     @Nullable
@@ -89,7 +84,18 @@ extends ContainerWidget {
     }
 
     public final List<E> children() {
-        return this.children;
+        return Collections.unmodifiableList(this.children);
+    }
+
+    protected void sort(Comparator<E> comparator) {
+        this.children.sort(comparator);
+        this.recalculateAllChildrenPositions();
+    }
+
+    protected void swapEntriesOnPositions(int pos1, int pos2) {
+        Collections.swap(this.children, pos1, pos2);
+        this.recalculateAllChildrenPositions();
+        this.scrollTo((Entry)this.children.get(pos2));
     }
 
     protected void clearEntries() {
@@ -97,51 +103,86 @@ extends ContainerWidget {
         this.selected = null;
     }
 
-    public void replaceEntries(Collection<E> newEntries) {
-        this.clearEntries();
-        this.children.addAll(newEntries);
+    protected void clearEntriesExcept(E entryToKeep) {
+        this.children.removeIf(entry -> entry != entryToKeep);
+        if (this.selected != entryToKeep) {
+            this.setSelected(null);
+        }
     }
 
-    protected E getEntry(int index) {
-        return (E)((Entry)this.children().get(index));
+    public void replaceEntries(Collection<E> collection) {
+        this.clearEntries();
+        for (Entry lv : collection) {
+            this.addEntry(lv);
+        }
+    }
+
+    private int getYOfFirstEntry() {
+        return this.getY() + 2;
+    }
+
+    public int getYOfNextEntry() {
+        int i = this.getYOfFirstEntry() - (int)this.getScrollY();
+        for (Entry lv : this.children) {
+            i += lv.getHeight();
+        }
+        return i;
     }
 
     protected int addEntry(E entry) {
+        return this.addEntry(entry, this.itemHeight);
+    }
+
+    protected int addEntry(E entry, int entryHeight) {
+        ((Entry)entry).setX(this.getRowLeft());
+        ((Entry)entry).setWidth(this.getRowWidth());
+        ((Entry)entry).setY(this.getYOfNextEntry());
+        ((Entry)entry).setHeight(entryHeight);
         this.children.add(entry);
         return this.children.size() - 1;
     }
 
     protected void addEntryToTop(E entry) {
+        this.addEntryToTop(entry, this.itemHeight);
+    }
+
+    protected void addEntryToTop(E entry, int entryHeight) {
         double d = (double)this.getMaxScrollY() - this.getScrollY();
-        this.children.add(0, entry);
+        ((Entry)entry).setHeight(entryHeight);
+        this.children.addFirst(entry);
+        this.recalculateAllChildrenPositions();
         this.setScrollY((double)this.getMaxScrollY() - d);
     }
 
-    protected boolean removeEntryWithoutScrolling(E entry) {
+    private void recalculateAllChildrenPositions() {
+        int i = this.getYOfFirstEntry() - (int)this.getScrollY();
+        for (Entry lv : this.children) {
+            lv.setY(i);
+            i += lv.getHeight();
+            lv.setX(this.getRowLeft());
+            lv.setWidth(this.getRowWidth());
+        }
+    }
+
+    protected void removeEntryWithoutScrolling(E entry) {
         double d = (double)this.getMaxScrollY() - this.getScrollY();
-        boolean bl = this.removeEntry(entry);
+        this.removeEntry(entry);
         this.setScrollY((double)this.getMaxScrollY() - d);
-        return bl;
     }
 
     protected int getEntryCount() {
         return this.children().size();
     }
 
-    protected boolean isSelectedEntry(int index) {
-        return Objects.equals(this.getSelectedOrNull(), this.children().get(index));
+    protected boolean isEntrySelectionAllowed() {
+        return true;
     }
 
     @Nullable
     protected final E getEntryAtPosition(double x, double y) {
-        int i = this.getRowWidth() / 2;
-        int j = this.getX() + this.width / 2;
-        int k = j - i;
-        int l = j + i;
-        int m = MathHelper.floor(y - (double)this.getY()) - this.headerHeight + (int)this.getScrollY() - 4;
-        int n = m / this.itemHeight;
-        if (x >= (double)k && x <= (double)l && n >= 0 && m >= 0 && n < this.getEntryCount()) {
-            return (E)((Entry)this.children().get(n));
+        for (Entry lv : this.children) {
+            if (!lv.isMouseOver(x, y)) continue;
+            return (E)lv;
         }
         return null;
     }
@@ -151,20 +192,26 @@ extends ContainerWidget {
     }
 
     public void position(int width, int height, int y) {
+        this.position(width, height, 0, y);
+    }
+
+    public void position(int width, int height, int x, int y) {
         this.setDimensions(width, height);
-        this.setPosition(0, y);
+        this.setPosition(x, y);
+        this.recalculateAllChildrenPositions();
+        if (this.getSelectedOrNull() != null) {
+            this.scrollTo(this.getSelectedOrNull());
+        }
         this.refreshScroll();
     }
 
     @Override
     protected int getContentsHeightWithPadding() {
-        return this.getEntryCount() * this.itemHeight + this.headerHeight + 4;
-    }
-
-    protected void renderHeader(DrawContext context, int x, int y) {
-    }
-
-    protected void renderDecorations(DrawContext context, int mouseX, int mouseY) {
+        int i = 0;
+        for (Entry lv : this.children) {
+            i += lv.getHeight();
+        }
+        return i + 4;
     }
 
     @Override
@@ -172,16 +219,10 @@ extends ContainerWidget {
         this.hoveredEntry = this.isMouseOver(mouseX, mouseY) ? this.getEntryAtPosition(mouseX, mouseY) : null;
         this.drawMenuListBackground(context);
         this.enableScissor(context);
-        if (this.renderHeader) {
-            int k = this.getRowLeft();
-            int l = this.getY() + 4 - (int)this.getScrollY();
-            this.renderHeader(context, k, l);
-        }
         this.renderList(context, mouseX, mouseY, deltaTicks);
         context.disableScissor();
         this.drawHeaderAndFooterSeparators(context);
-        this.drawScrollbar(context);
-        this.renderDecorations(context, mouseX, mouseY);
+        this.drawScrollbar(context, mouseX, mouseY);
     }
 
     protected void drawHeaderAndFooterSeparators(DrawContext context) {
@@ -200,24 +241,37 @@ extends ContainerWidget {
         context.enableScissor(this.getX(), this.getY(), this.getRight(), this.getBottom());
     }
 
-    protected void centerScrollOn(E entry) {
-        this.setScrollY(this.children().indexOf(entry) * this.itemHeight + this.itemHeight / 2 - this.height / 2);
+    protected void scrollTo(E entry) {
+        int j;
+        int i = ((Entry)entry).getY() - this.getY() - 2;
+        if (i < 0) {
+            this.scroll(i);
+        }
+        if ((j = this.getBottom() - ((Entry)entry).getY() - ((Entry)entry).getHeight() - 2) < 0) {
+            this.scroll(-j);
+        }
     }
 
-    protected void ensureVisible(E entry) {
-        int k;
-        int i = this.getRowTop(this.children().indexOf(entry));
-        int j = i - this.getY() - 4 - this.itemHeight;
-        if (j < 0) {
-            this.scroll(j);
+    protected void centerScrollOn(E entry) {
+        int i = 0;
+        for (Entry lv : this.children) {
+            if (lv == entry) {
+                i += lv.getHeight() / 2;
+                break;
+            }
+            i += lv.getHeight();
         }
-        if ((k = this.getBottom() - i - this.itemHeight - this.itemHeight) < 0) {
-            this.scroll(-k);
-        }
+        this.setScrollY((double)i - (double)this.height / 2.0);
     }
 
     private void scroll(int amount) {
         this.setScrollY(this.getScrollY() + (double)amount);
+    }
+
+    @Override
+    public void setScrollY(double scrollY) {
+        super.setScrollY(scrollY);
+        this.recalculateAllChildrenPositions();
     }
 
     @Override
@@ -236,6 +290,14 @@ extends ContainerWidget {
     }
 
     @Override
+    public void setFocused(boolean focused) {
+        super.setFocused(focused);
+        if (!focused) {
+            this.setFocused(null);
+        }
+    }
+
+    @Override
     public void setFocused(@Nullable Element focused) {
         Element lv = this.getFocused();
         if (lv != focused && lv instanceof ParentElement) {
@@ -247,9 +309,6 @@ extends ContainerWidget {
         if (i >= 0) {
             Entry lv3 = (Entry)this.children.get(i);
             this.setSelected(lv3);
-            if (this.client.getNavigationType().isKeyboard()) {
-                this.ensureVisible(lv3);
-            }
         }
     }
 
@@ -295,37 +354,31 @@ extends ContainerWidget {
     }
 
     protected void renderList(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        int k = this.getRowLeft();
-        int l = this.getRowWidth();
-        int m = this.itemHeight - 4;
-        int n = this.getEntryCount();
-        for (int o = 0; o < n; ++o) {
-            int p = this.getRowTop(o);
-            int q = this.getRowBottom(o);
-            if (q < this.getY() || p > this.getBottom()) continue;
-            this.renderEntry(context, mouseX, mouseY, deltaTicks, o, k, p, l, m);
+        for (Entry lv : this.children) {
+            if (lv.getY() + lv.getHeight() < this.getY() || lv.getY() > this.getBottom()) continue;
+            this.renderEntry(context, mouseX, mouseY, deltaTicks, lv);
         }
     }
 
-    protected void renderEntry(DrawContext context, int mouseX, int mouseY, float delta, int index, int x, int y, int entryWidth, int entryHeight) {
-        E lv = this.getEntry(index);
-        ((Entry)lv).drawBorder(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, Objects.equals(this.hoveredEntry, lv), delta);
-        if (this.isSelectedEntry(index)) {
-            int p = this.isFocused() ? -1 : -8355712;
-            this.drawSelectionHighlight(context, y, entryWidth, entryHeight, p, -16777216);
+    protected void renderEntry(DrawContext context, int mouseX, int mouseY, float delta, E entry) {
+        if (this.isEntrySelectionAllowed() && this.getSelectedOrNull() == entry) {
+            int k = this.isFocused() ? -1 : -8355712;
+            this.drawSelectionHighlight(context, entry, k);
         }
-        ((Entry)lv).render(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, Objects.equals(this.hoveredEntry, lv), delta);
+        ((Entry)entry).render(context, mouseX, mouseY, Objects.equals(this.hoveredEntry, entry), delta);
     }
 
-    protected void drawSelectionHighlight(DrawContext context, int y, int entryWidth, int entryHeight, int borderColor, int fillColor) {
-        int n = this.getX() + (this.width - entryWidth) / 2;
-        int o = this.getX() + (this.width + entryWidth) / 2;
-        context.fill(n, y - 2, o, y + entryHeight + 2, borderColor);
-        context.fill(n + 1, y - 1, o - 1, y + entryHeight + 1, fillColor);
+    protected void drawSelectionHighlight(DrawContext context, E entry, int color) {
+        int j = ((Entry)entry).getX();
+        int k = ((Entry)entry).getY();
+        int l = j + ((Entry)entry).getWidth();
+        int m = k + ((Entry)entry).getHeight();
+        context.fill(j, k, l, m, color);
+        context.fill(j + 1, k + 1, l - 1, m - 1, Colors.BLACK);
     }
 
     public int getRowLeft() {
-        return this.getX() + this.width / 2 - this.getRowWidth() / 2 + 2;
+        return this.getX() + this.width / 2 - this.getRowWidth() / 2;
     }
 
     public int getRowRight() {
@@ -333,11 +386,12 @@ extends ContainerWidget {
     }
 
     public int getRowTop(int index) {
-        return this.getY() + 4 - (int)this.getScrollY() + index * this.itemHeight + this.headerHeight;
+        return ((Entry)this.children.get(index)).getY();
     }
 
     public int getRowBottom(int index) {
-        return this.getRowTop(index) + this.itemHeight;
+        Entry lv = (Entry)this.children.get(index);
+        return lv.getY() + lv.getHeight();
     }
 
     public int getRowWidth() {
@@ -355,21 +409,18 @@ extends ContainerWidget {
         return Selectable.SelectionType.NONE;
     }
 
-    @Nullable
-    protected E remove(int index) {
-        Entry lv = (Entry)this.children.get(index);
-        if (this.removeEntry((Entry)this.children.get(index))) {
-            return (E)lv;
-        }
-        return null;
+    protected void removeEntries(List<E> entries) {
+        entries.forEach(this::removeEntry);
     }
 
-    protected boolean removeEntry(E entry) {
+    protected void removeEntry(E entry) {
         boolean bl = this.children.remove(entry);
-        if (bl && entry == this.getSelectedOrNull()) {
-            this.setSelected(null);
+        if (bl) {
+            this.recalculateAllChildrenPositions();
+            if (entry == this.getSelectedOrNull()) {
+                this.setSelected(null);
+            }
         }
-        return bl;
     }
 
     @Nullable
@@ -454,7 +505,13 @@ extends ContainerWidget {
 
     @Environment(value=EnvType.CLIENT)
     protected static abstract class Entry<E extends Entry<E>>
-    implements Element {
+    implements Element,
+    Widget {
+        public static final int PADDING = 2;
+        private int x = 0;
+        private int y = 0;
+        private int width = 0;
+        private int height;
         @Deprecated
         EntryListWidget<E> parentList;
 
@@ -470,14 +527,90 @@ extends ContainerWidget {
             return this.parentList.getFocused() == this;
         }
 
-        public abstract void render(DrawContext var1, int var2, int var3, int var4, int var5, int var6, int var7, int var8, boolean var9, float var10);
+        public abstract void render(DrawContext var1, int var2, int var3, boolean var4, float var5);
 
-        public void drawBorder(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
+        @Override
+        public boolean isMouseOver(double d, double e) {
+            return this.getNavigationFocus().contains((int)d, (int)e);
         }
 
         @Override
-        public boolean isMouseOver(double mouseX, double mouseY) {
-            return Objects.equals(this.parentList.getEntryAtPosition(mouseX, mouseY), this);
+        public void setX(int i) {
+            this.x = i;
+        }
+
+        @Override
+        public void setY(int y) {
+            this.y = y;
+        }
+
+        public void setWidth(int width) {
+            this.width = width;
+        }
+
+        public void setHeight(int height) {
+            this.height = height;
+        }
+
+        public int getContentX() {
+            return this.getX() + 2;
+        }
+
+        public int getContentY() {
+            return this.getY() + 2;
+        }
+
+        public int getContentHeight() {
+            return this.getHeight() - 4;
+        }
+
+        public int getContentMiddleY() {
+            return this.getContentY() + this.getContentHeight() / 2;
+        }
+
+        public int getContentBottomEnd() {
+            return this.getContentY() + this.getContentHeight();
+        }
+
+        public int getContentWidth() {
+            return this.getWidth() - 4;
+        }
+
+        public int getContentMiddleX() {
+            return this.getContentX() + this.getContentWidth() / 2;
+        }
+
+        public int getContentRightEnd() {
+            return this.getContentX() + this.getContentWidth();
+        }
+
+        @Override
+        public int getX() {
+            return this.x;
+        }
+
+        @Override
+        public int getY() {
+            return this.y;
+        }
+
+        @Override
+        public int getWidth() {
+            return this.width;
+        }
+
+        @Override
+        public int getHeight() {
+            return this.height;
+        }
+
+        @Override
+        public void forEachChild(Consumer<ClickableWidget> consumer) {
+        }
+
+        @Override
+        public ScreenRect getNavigationFocus() {
+            return Widget.super.getNavigationFocus();
         }
     }
 }

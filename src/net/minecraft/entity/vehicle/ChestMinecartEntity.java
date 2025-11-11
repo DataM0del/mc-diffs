@@ -6,6 +6,7 @@ package net.minecraft.entity.vehicle;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ChestBlock;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.mob.PiglinBrain;
 import net.minecraft.entity.player.PlayerEntity;
@@ -60,15 +61,15 @@ extends StorageMinecartEntity {
     }
 
     @Override
-    public void onClose(PlayerEntity player) {
-        this.getWorld().emitGameEvent(GameEvent.CONTAINER_CLOSE, this.getPos(), GameEvent.Emitter.of(player));
+    public void onClose(ContainerUser user) {
+        this.getEntityWorld().emitGameEvent(GameEvent.CONTAINER_CLOSE, this.getEntityPos(), GameEvent.Emitter.of(user.asLivingEntity()));
     }
 
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
         World world;
         ActionResult lv = this.open(player);
-        if (lv.isAccepted() && (world = player.getWorld()) instanceof ServerWorld) {
+        if (lv.isAccepted() && (world = player.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             this.emitGameEvent(GameEvent.CONTAINER_OPEN, player);
             PiglinBrain.onGuardedBlockInteracted(lv2, player, true);

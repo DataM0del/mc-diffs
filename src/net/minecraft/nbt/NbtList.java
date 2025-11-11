@@ -54,7 +54,7 @@ implements AbstractNbtList {
         private static NbtList readList(DataInput input, NbtSizeTracker tracker) throws IOException {
             tracker.add(36L);
             byte b = input.readByte();
-            int i = 1.method_72224(input);
+            int i = 1.readListLength(input);
             if (b == 0 && i > 0) {
                 throw new InvalidNbtException("Missing type on ListTag");
             }
@@ -88,7 +88,7 @@ implements AbstractNbtList {
             /*
              * This method has failed to decompile.  When submitting a bug report, please provide this stack trace, and (if you hold appropriate legal rights) the relevant class file.
              * 
-             * org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [8[CASE], 4[SWITCH]], but top level block is 9[SWITCH]
+             * org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [4[SWITCH], 8[CASE]], but top level block is 9[SWITCH]
              *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op04StructuredStatement.processEndingBlocks(Op04StructuredStatement.java:435)
              *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op04StructuredStatement.buildNestedBlocks(Op04StructuredStatement.java:484)
              *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op03SimpleStatement.createInitialStructuredBlock(Op03SimpleStatement.java:736)
@@ -109,8 +109,8 @@ implements AbstractNbtList {
             throw new IllegalStateException("Decompilation failed");
         }
 
-        private static int method_72224(DataInput dataInput) throws IOException {
-            int i = dataInput.readInt();
+        private static int readListLength(DataInput input) throws IOException {
+            int i = input.readInt();
             if (i < 0) {
                 throw new InvalidNbtException("ListTag length cannot be negative: " + i);
             }

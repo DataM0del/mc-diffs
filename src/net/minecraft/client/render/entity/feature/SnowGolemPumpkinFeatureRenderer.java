@@ -13,10 +13,8 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -38,11 +36,11 @@ extends FeatureRenderer<SnowGolemEntityRenderState, SnowGolemEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, SnowGolemEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, SnowGolemEntityRenderState arg3, float f, float g) {
         if (!arg3.hasPumpkin) {
             return;
         }
-        if (arg3.invisible && !arg3.hasOutline) {
+        if (arg3.invisible && !arg3.hasOutline()) {
             return;
         }
         arg.push();
@@ -55,8 +53,8 @@ extends FeatureRenderer<SnowGolemEntityRenderState, SnowGolemEntityModel> {
         BlockStateModel lv2 = this.blockRenderManager.getModel(lv);
         int j = LivingEntityRenderer.getOverlay(arg3, 0.0f);
         arg.translate(-0.5f, -0.5f, -0.5f);
-        VertexConsumer lv3 = arg3.hasOutline && arg3.invisible ? arg2.getBuffer(RenderLayer.getOutline(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)) : arg2.getBuffer(RenderLayers.getEntityBlockLayer(lv));
-        BlockModelRenderer.render(arg.peek(), lv3, lv2, 0.0f, 0.0f, 0.0f, i, j);
+        RenderLayer lv3 = arg3.hasOutline() && arg3.invisible ? RenderLayer.getOutline(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE) : RenderLayers.getEntityBlockLayer(lv);
+        arg2.submitBlockStateModel(arg, lv3, lv2, 0.0f, 0.0f, 0.0f, i, j, arg3.outlineColor);
         arg.pop();
     }
 }

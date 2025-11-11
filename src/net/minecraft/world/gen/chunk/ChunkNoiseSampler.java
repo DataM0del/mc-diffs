@@ -7,6 +7,7 @@ import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,7 @@ DensityFunction.NoisePos {
     private final Map<DensityFunction, DensityFunction> actualDensityFunctionCache = new HashMap<DensityFunction, DensityFunction>();
     private final Long2IntMap surfaceHeightEstimateCache = new Long2IntOpenHashMap();
     private final AquiferSampler aquiferSampler;
-    private final DensityFunction initialDensityWithoutJaggedness;
+    private final DensityFunction preliminarySurfaceLevel;
     private final BlockStateSampler blockStateSampler;
     private final Blender blender;
     private final FlatCache cachedBlendAlphaDensityFunction;
@@ -119,19 +120,25 @@ DensityFunction.NoisePos {
         this.beardifying = beardifying;
         this.cachedBlendAlphaDensityFunction = new FlatCache(new BlendAlphaDensityFunction(), false);
         this.cachedBlendOffsetDensityFunction = new FlatCache(new BlendOffsetDensityFunction(), false);
-        for (int l = 0; l <= this.horizontalBiomeEnd; ++l) {
-            int m = this.startBiomeX + l;
-            n = BiomeCoords.toBlock(m);
-            for (o = 0; o <= this.horizontalBiomeEnd; ++o) {
-                int p = this.startBiomeZ + o;
-                int q = BiomeCoords.toBlock(p);
-                Blender.BlendResult lv = blender.calculate(n, q);
-                this.cachedBlendAlphaDensityFunction.cache[l][o] = lv.alpha();
-                this.cachedBlendOffsetDensityFunction.cache[l][o] = lv.blendingOffset();
+        if (!blender.isEmpty()) {
+            for (int l = 0; l <= this.horizontalBiomeEnd; ++l) {
+                int m = this.startBiomeX + l;
+                n = BiomeCoords.toBlock(m);
+                for (o = 0; o <= this.horizontalBiomeEnd; ++o) {
+                    int p = this.startBiomeZ + o;
+                    int q = BiomeCoords.toBlock(p);
+                    Blender.BlendResult lv = blender.calculate(n, q);
+                    this.cachedBlendAlphaDensityFunction.cache[l + o * this.cachedBlendAlphaDensityFunction.horizontalCacheSize] = lv.alpha();
+                    this.cachedBlendOffsetDensityFunction.cache[l + o * this.cachedBlendOffsetDensityFunction.horizontalCacheSize] = lv.blendingOffset();
+                }
             }
+        } else {
+            Arrays.fill(this.cachedBlendAlphaDensityFunction.cache, 1.0);
+            Arrays.fill(this.cachedBlendOffsetDensityFunction.cache, 0.0);
         }
         NoiseRouter lv2 = noiseConfig.getNoiseRouter();
         NoiseRouter lv3 = lv2.apply(this::getActualDensityFunction);
+        this.preliminarySurfaceLevel = lv3.preliminarySurfaceLevel();
         if (!chunkGeneratorSettings.hasAquifers()) {
             this.aquiferSampler = AquiferSampler.seaLevel(fluidLevelSampler);
         } else {
@@ -146,7 +153,6 @@ DensityFunction.NoisePos {
             list.add(OreVeinSampler.create(lv3.veinToggle(), lv3.veinRidged(), lv3.veinGap(), noiseConfig.getOreRandomDeriver()));
         }
         this.blockStateSampler = new ChainedBlockSource(list.toArray(new BlockStateSampler[0]));
-        this.initialDensityWithoutJaggedness = lv3.initialDensityWithoutJaggedness();
     }
 
     protected MultiNoiseUtil.MultiNoiseSampler createMultiNoiseSampler(NoiseRouter noiseRouter, List<MultiNoiseUtil.NoiseHypercube> spawnTarget) {
@@ -173,6 +179,18 @@ DensityFunction.NoisePos {
         return this.startBlockZ + this.cellBlockZ;
     }
 
+    public int estimateHighestSurfaceLevel(int minX, int minZ, int maxX, int maxZ) {
+        int m = Integer.MIN_VALUE;
+        for (int n = minZ; n <= maxZ; n += 4) {
+            for (int o = minX; o <= maxX; o += 4) {
+                int p = this.estimateSurfaceHeight(o, n);
+                if (p <= m) continue;
+                m = p;
+            }
+        }
+        return m;
+    }
+
     public int estimateSurfaceHeight(int blockX, int blockZ) {
         int k = BiomeCoords.toBlock(BiomeCoords.fromBlock(blockX));
         int l = BiomeCoords.toBlock(BiomeCoords.fromBlock(blockZ));
@@ -182,13 +200,7 @@ DensityFunction.NoisePos {
     private int calculateSurfaceHeightEstimate(long columnPos) {
         int i = ColumnPos.getX(columnPos);
         int j = ColumnPos.getZ(columnPos);
-        int k = this.generationShapeConfig.minimumY();
-        for (int m = k + this.generationShapeConfig.height(); m >= k; m -= this.verticalCellBlockCount) {
-            DensityFunction.UnblendedNoisePos unblendedNoisePos = new DensityFunction.UnblendedNoisePos(i, m, j);
-            if (!(this.initialDensityWithoutJaggedness.sample(unblendedNoisePos) > 0.390625)) continue;
-            return m;
-        }
-        return Integer.MAX_VALUE;
+        return MathHelper.floor(this.preliminarySurfaceLevel.sample(new DensityFunction.UnblendedNoisePos(i, 0, j)));
     }
 
     @Override
@@ -369,11 +381,13 @@ DensityFunction.NoisePos {
     implements DensityFunctionTypes.Wrapper,
     ParentedNoiseType {
         private final DensityFunction delegate;
-        final double[][] cache;
+        final double[] cache;
+        final int horizontalCacheSize;
 
         FlatCache(DensityFunction delegate, boolean sample) {
             this.delegate = delegate;
-            this.cache = new double[ChunkNoiseSampler.this.horizontalBiomeEnd + 1][ChunkNoiseSampler.this.horizontalBiomeEnd + 1];
+            this.horizontalCacheSize = ChunkNoiseSampler.this.horizontalBiomeEnd + 1;
+            this.cache = new double[this.horizontalCacheSize * this.horizontalCacheSize];
             if (sample) {
                 for (int i = 0; i <= ChunkNoiseSampler.this.horizontalBiomeEnd; ++i) {
                     int j = ChunkNoiseSampler.this.startBiomeX + i;
@@ -381,7 +395,7 @@ DensityFunction.NoisePos {
                     for (int l = 0; l <= ChunkNoiseSampler.this.horizontalBiomeEnd; ++l) {
                         int m = ChunkNoiseSampler.this.startBiomeZ + l;
                         int n = BiomeCoords.toBlock(m);
-                        this.cache[i][l] = delegate.sample(new DensityFunction.UnblendedNoisePos(k, 0, n));
+                        this.cache[i + l * this.horizontalCacheSize] = delegate.sample(new DensityFunction.UnblendedNoisePos(k, 0, n));
                     }
                 }
             }
@@ -393,9 +407,8 @@ DensityFunction.NoisePos {
             int j = BiomeCoords.fromBlock(pos.blockZ());
             int k = i - ChunkNoiseSampler.this.startBiomeX;
             int l = j - ChunkNoiseSampler.this.startBiomeZ;
-            int m = this.cache.length;
-            if (k >= 0 && l >= 0 && k < m && l < m) {
-                return this.cache[k][l];
+            if (k >= 0 && l >= 0 && k < this.horizontalCacheSize && l < this.horizontalCacheSize) {
+                return this.cache[k + l * this.horizontalCacheSize];
             }
             return this.delegate.sample(pos);
         }

@@ -8,7 +8,6 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 import net.minecraft.MinecraftVersion;
@@ -49,7 +48,7 @@ implements DataProvider {
     }
 
     public static MetadataProvider create(DataOutput output, Text description) {
-        return new MetadataProvider(output).add(PackResourceMetadata.SERIALIZER, new PackResourceMetadata(description, MinecraftVersion.CURRENT.packVersion(ResourceType.SERVER_DATA), Optional.empty()));
+        return new MetadataProvider(output).add(PackResourceMetadata.SERVER_DATA_SERIALIZER, new PackResourceMetadata(description, MinecraftVersion.DEVELOPMENT.packVersion(ResourceType.SERVER_DATA).majorRange()));
     }
 
     public static MetadataProvider create(DataOutput output, Text description, FeatureSet requiredFeatures) {

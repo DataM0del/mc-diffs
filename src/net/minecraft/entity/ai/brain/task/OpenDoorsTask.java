@@ -105,7 +105,7 @@ public class OpenDoorsTask {
         if (otherMobs.isEmpty()) {
             return false;
         }
-        return otherMobs.get().stream().filter(mob -> mob.getType() == entity.getType()).filter(mob -> pos.isWithinDistance(mob.getPos(), 2.0)).anyMatch(mob -> OpenDoorsTask.hasReached(mob.getBrain(), pos));
+        return otherMobs.get().stream().filter(mob -> mob.getType() == entity.getType()).filter(mob -> pos.isWithinDistance(mob.getEntityPos(), 2.0)).anyMatch(mob -> OpenDoorsTask.hasReached(mob.getBrain(), pos));
     }
 
     private static boolean hasReached(Brain<?> brain, BlockPos pos) {
@@ -125,7 +125,7 @@ public class OpenDoorsTask {
     }
 
     private static boolean cannotReachDoor(ServerWorld world, LivingEntity entity, GlobalPos doorPos) {
-        return doorPos.dimension() != world.getRegistryKey() || !doorPos.pos().isWithinDistance(entity.getPos(), 3.0);
+        return doorPos.dimension() != world.getRegistryKey() || !doorPos.pos().isWithinDistance(entity.getEntityPos(), 3.0);
     }
 
     private static Optional<Set<GlobalPos>> storePos(MemoryQueryResult<OptionalBox.Mu, Set<GlobalPos>> queryResult, Optional<Set<GlobalPos>> doors, ServerWorld world, BlockPos pos) {

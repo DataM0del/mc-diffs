@@ -71,7 +71,7 @@ implements Tameable {
     @Override
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
-        LazyEntityReference lv = LazyEntityReference.fromDataOrPlayerName(view, "Owner", this.getWorld());
+        LazyEntityReference lv = LazyEntityReference.fromDataOrPlayerName(view, "Owner", this.getEntityWorld());
         if (lv != null) {
             try {
                 this.dataTracker.set(OWNER_UUID, Optional.of(lv));
@@ -101,7 +101,7 @@ implements Tameable {
             double d = this.random.nextGaussian() * 0.02;
             double e = this.random.nextGaussian() * 0.02;
             double f = this.random.nextGaussian() * 0.02;
-            this.getWorld().addParticleClient(lv, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+            this.getEntityWorld().addParticleClient(lv, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
         }
     }
 
@@ -155,7 +155,7 @@ implements Tameable {
     }
 
     public void setOwner(@Nullable LivingEntity owner) {
-        this.dataTracker.set(OWNER_UUID, Optional.ofNullable(owner).map(LazyEntityReference::new));
+        this.dataTracker.set(OWNER_UUID, Optional.ofNullable(owner).map(LazyEntityReference::of));
     }
 
     public void setOwner(@Nullable LazyEntityReference<LivingEntity> owner) {
@@ -219,7 +219,7 @@ implements Tameable {
     public void onDeath(DamageSource damageSource) {
         LivingEntity livingEntity;
         ServerWorld lv;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld && (lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.SHOW_DEATH_MESSAGES) && (livingEntity = this.getOwner()) instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv2 = (ServerPlayerEntity)livingEntity;
             lv2.sendMessage(this.getDamageTracker().getDeathMessage());
@@ -272,12 +272,12 @@ implements Tameable {
         if (lv != PathNodeType.WALKABLE) {
             return false;
         }
-        BlockState lv2 = this.getWorld().getBlockState(pos.down());
+        BlockState lv2 = this.getEntityWorld().getBlockState(pos.down());
         if (!this.canTeleportOntoLeaves() && lv2.getBlock() instanceof LeavesBlock) {
             return false;
         }
         BlockPos lv3 = pos.subtract(this.getBlockPos());
-        return this.getWorld().isSpaceEmpty(this, this.getBoundingBox().offset(lv3));
+        return this.getEntityWorld().isSpaceEmpty(this, this.getBoundingBox().offset(lv3));
     }
 
     public final boolean cannotFollowOwner() {

@@ -14,9 +14,8 @@ import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BannerBlockEntityRenderer;
-import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
@@ -45,8 +44,8 @@ implements SpecialModelRenderer<BannerPatternsComponent> {
     }
 
     @Override
-    public void render(@Nullable BannerPatternsComponent arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
-        this.blockEntityRenderer.renderAsItem(arg3, arg4, i, j, this.baseColor, Objects.requireNonNullElse(arg, BannerPatternsComponent.DEFAULT));
+    public void render(@Nullable BannerPatternsComponent arg, ItemDisplayContext arg2, MatrixStack arg3, OrderedRenderCommandQueue arg4, int i, int j, boolean bl, int k) {
+        this.blockEntityRenderer.renderAsItem(arg3, arg4, i, j, this.baseColor, Objects.requireNonNullElse(arg, BannerPatternsComponent.DEFAULT), k);
     }
 
     @Override
@@ -70,8 +69,8 @@ implements SpecialModelRenderer<BannerPatternsComponent> {
         }
 
         @Override
-        public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
-            return new BannerModelRenderer(this.baseColor, new BannerBlockEntityRenderer(entityModels));
+        public SpecialModelRenderer<?> bake(SpecialModelRenderer.BakeContext context) {
+            return new BannerModelRenderer(this.baseColor, new BannerBlockEntityRenderer(context));
         }
     }
 }

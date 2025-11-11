@@ -62,7 +62,7 @@ extends BlockEntity
 implements NamedScreenHandlerFactory,
 Nameable,
 BeamEmitter {
-    private static final int field_31304 = 4;
+    private static final int MAX_LEVEL = 4;
     public static final List<List<RegistryEntry<StatusEffect>>> EFFECTS_BY_LEVEL = List.of(List.of(StatusEffects.SPEED, StatusEffects.HASTE), List.of(StatusEffects.RESISTANCE, StatusEffects.JUMP_BOOST), List.of(StatusEffects.STRENGTH), List.of(StatusEffects.REGENERATION));
     private static final Set<RegistryEntry<StatusEffect>> EFFECTS = EFFECTS_BY_LEVEL.stream().flatMap(Collection::stream).collect(Collectors.toSet());
     public static final int LEVEL_PROPERTY_INDEX = 0;
@@ -104,7 +104,7 @@ BeamEmitter {
                     break;
                 }
                 case 1: {
-                    if (!BeaconBlockEntity.this.world.isClient && !BeaconBlockEntity.this.beamSegments.isEmpty()) {
+                    if (!BeaconBlockEntity.this.world.isClient() && !BeaconBlockEntity.this.beamSegments.isEmpty()) {
                         BeaconBlockEntity.playSound(BeaconBlockEntity.this.world, BeaconBlockEntity.this.pos, SoundEvents.BLOCK_BEACON_POWER_SELECT);
                     }
                     BeaconBlockEntity.this.primary = BeaconBlockEntity.getEffectOrNull(BeaconScreenHandler.getStatusEffectForRawId(value));
@@ -196,7 +196,7 @@ BeamEmitter {
             blockEntity.minY = world.getBottomY() - 1;
             boolean bl = m > 0;
             blockEntity.beamSegments = blockEntity.field_19178;
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 boolean bl2;
                 boolean bl3 = bl2 = blockEntity.level > 0;
                 if (!bl && bl2) {
@@ -237,7 +237,7 @@ BeamEmitter {
     }
 
     private static void applyPlayerEffects(World world, BlockPos pos, int beaconLevel, @Nullable RegistryEntry<StatusEffect> primaryEffect, @Nullable RegistryEntry<StatusEffect> secondaryEffect) {
-        if (world.isClient || primaryEffect == null) {
+        if (world.isClient() || primaryEffect == null) {
             return;
         }
         double d = beaconLevel * 10 + 10;

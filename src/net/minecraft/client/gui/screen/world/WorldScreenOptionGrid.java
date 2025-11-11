@@ -156,7 +156,7 @@ class WorldScreenOptionGrid {
         Option build(Builder gridBuilder, GridWidget gridWidget, int row) {
             boolean bl;
             gridBuilder.incrementRows();
-            TextWidget lv = new TextWidget(this.text, MinecraftClient.getInstance().textRenderer).alignLeft();
+            TextWidget lv = new TextWidget(this.text, MinecraftClient.getInstance().textRenderer);
             gridWidget.add(lv, gridBuilder.rows, row, gridWidget.copyPositioner().relative(0.0f, 0.5f).marginLeft(gridBuilder.marginLeft));
             Optional<TooltipBoxDisplay> optional = gridBuilder.tooltipBoxDisplay;
             CyclingButtonWidget.Builder<Boolean> lv2 = CyclingButtonWidget.onOffBuilder(this.getter.getAsBoolean());

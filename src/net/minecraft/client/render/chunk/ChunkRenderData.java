@@ -102,7 +102,7 @@ implements AbstractChunkRenderData {
         if (lv != null) {
             if (lv.getVertexBuffer().size() < builtBuffer.getBuffer().remaining()) {
                 lv.getVertexBuffer().close();
-                lv.setVertexBuffer(RenderSystem.getDevice().createBuffer(() -> "Section vertex buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), 40, builtBuffer.getBuffer()));
+                lv.setVertexBuffer(RenderSystem.getDevice().createBuffer(() -> "Section vertex buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, builtBuffer.getBuffer()));
             } else if (!lv.getVertexBuffer().isClosed()) {
                 commandEncoder.writeToBuffer(lv.getVertexBuffer().slice(), builtBuffer.getBuffer());
             }
@@ -112,7 +112,7 @@ implements AbstractChunkRenderData {
                     if (lv.getIndexBuffer() != null) {
                         lv.getIndexBuffer().close();
                     }
-                    lv.setIndexBuffer(RenderSystem.getDevice().createBuffer(() -> "Section index buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), 72, byteBuffer));
+                    lv.setIndexBuffer(RenderSystem.getDevice().createBuffer(() -> "Section index buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST, byteBuffer));
                 } else if (!lv.getIndexBuffer().isClosed()) {
                     commandEncoder.writeToBuffer(lv.getIndexBuffer().slice(), byteBuffer);
                 }
@@ -123,9 +123,9 @@ implements AbstractChunkRenderData {
             lv.setIndexCount(builtBuffer.getDrawParameters().indexCount());
             lv.setIndexType(builtBuffer.getDrawParameters().indexType());
         } else {
-            GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Section vertex buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), 40, builtBuffer.getBuffer());
+            GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Section vertex buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, builtBuffer.getBuffer());
             ByteBuffer byteBuffer2 = builtBuffer.getSortedBuffer();
-            GpuBuffer gpuBuffer2 = byteBuffer2 != null ? RenderSystem.getDevice().createBuffer(() -> "Section index buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), 72, byteBuffer2) : null;
+            GpuBuffer gpuBuffer2 = byteBuffer2 != null ? RenderSystem.getDevice().createBuffer(() -> "Section index buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST, byteBuffer2) : null;
             Buffers lv2 = new Buffers(gpuBuffer, gpuBuffer2, builtBuffer.getDrawParameters().indexCount(), builtBuffer.getDrawParameters().indexType());
             this.buffersByLayer.put(layer, lv2);
         }
@@ -137,7 +137,7 @@ implements AbstractChunkRenderData {
             return;
         }
         if (lv.getIndexBuffer() == null) {
-            lv.setIndexBuffer(RenderSystem.getDevice().createBuffer(() -> "Section index buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), 72, buffer.getBuffer()));
+            lv.setIndexBuffer(RenderSystem.getDevice().createBuffer(() -> "Section index buffer - layer: " + layer.getName() + "; cords: " + ChunkSectionPos.unpackX(sectionPos) + ", " + ChunkSectionPos.unpackY(sectionPos) + ", " + ChunkSectionPos.unpackZ(sectionPos), GpuBuffer.USAGE_INDEX | GpuBuffer.USAGE_COPY_DST, buffer.getBuffer()));
         } else {
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
             if (!lv.getIndexBuffer().isClosed()) {

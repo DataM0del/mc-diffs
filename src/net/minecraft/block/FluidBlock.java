@@ -85,6 +85,9 @@ implements FluidDrainable {
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        if (context.shouldTreatFluidAsCube()) {
+            return VoxelShapes.fullCube();
+        }
         if (context.isAbove(COLLISION_SHAPE, pos, true) && state.get(LEVEL) == 0 && context.canWalkOnFluid(world.getFluidState(pos.up()), state.getFluidState())) {
             return COLLISION_SHAPE;
         }

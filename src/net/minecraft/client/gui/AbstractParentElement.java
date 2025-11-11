@@ -38,6 +38,9 @@ implements ParentElement {
 
     @Override
     public void setFocused(@Nullable Element focused) {
+        if (this.focused == focused) {
+            return;
+        }
         if (this.focused != null) {
             this.focused.setFocused(false);
         }

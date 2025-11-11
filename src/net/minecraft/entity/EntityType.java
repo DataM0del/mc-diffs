@@ -16,7 +16,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.entity.Entity;
@@ -31,9 +30,11 @@ import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MarkerEntity;
 import net.minecraft.entity.OminousItemSpawnerEntity;
+import net.minecraft.entity.PlayerLikeEntity;
 import net.minecraft.entity.SpawnGroup;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.TntEntity;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.ai.pathing.PathNodeMaker;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
@@ -44,6 +45,7 @@ import net.minecraft.entity.decoration.GlowItemFrameEntity;
 import net.minecraft.entity.decoration.InteractionEntity;
 import net.minecraft.entity.decoration.ItemFrameEntity;
 import net.minecraft.entity.decoration.LeashKnotEntity;
+import net.minecraft.entity.decoration.MannequinEntity;
 import net.minecraft.entity.decoration.painting.PaintingEntity;
 import net.minecraft.entity.mob.BlazeEntity;
 import net.minecraft.entity.mob.BoggedEntity;
@@ -96,6 +98,7 @@ import net.minecraft.entity.passive.CamelEntity;
 import net.minecraft.entity.passive.CatEntity;
 import net.minecraft.entity.passive.ChickenEntity;
 import net.minecraft.entity.passive.CodEntity;
+import net.minecraft.entity.passive.CopperGolemEntity;
 import net.minecraft.entity.passive.CowEntity;
 import net.minecraft.entity.passive.DolphinEntity;
 import net.minecraft.entity.passive.DonkeyEntity;
@@ -165,6 +168,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTable;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -204,6 +210,7 @@ TypeFilter<Entity, T> {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final RegistryEntry.Reference<EntityType<?>> registryEntry = Registries.ENTITY_TYPE.createEntry(this);
     public static final Codec<EntityType<?>> CODEC = Registries.ENTITY_TYPE.getCodec();
+    public static final PacketCodec<RegistryByteBuf, EntityType<?>> PACKET_CODEC = PacketCodecs.registryValue(RegistryKeys.ENTITY_TYPE);
     private static final float field_30054 = 1.3964844f;
     private static final int field_42459 = 10;
     public static final EntityType<BoatEntity> ACACIA_BOAT = EntityType.register("acacia_boat", Builder.create(EntityType.getBoatFactory(() -> Items.ACACIA_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
@@ -220,37 +227,38 @@ TypeFilter<Entity, T> {
     public static final EntityType<BeeEntity> BEE = EntityType.register("bee", Builder.create(BeeEntity::new, SpawnGroup.CREATURE).dimensions(0.7f, 0.6f).eyeHeight(0.3f).maxTrackingRange(8));
     public static final EntityType<BoatEntity> BIRCH_BOAT = EntityType.register("birch_boat", Builder.create(EntityType.getBoatFactory(() -> Items.BIRCH_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<ChestBoatEntity> BIRCH_CHEST_BOAT = EntityType.register("birch_chest_boat", Builder.create(EntityType.getChestBoatFactory(() -> Items.BIRCH_CHEST_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
-    public static final EntityType<BlazeEntity> BLAZE = EntityType.register("blaze", Builder.create(BlazeEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.6f, 1.8f).maxTrackingRange(8));
+    public static final EntityType<BlazeEntity> BLAZE = EntityType.register("blaze", Builder.create(BlazeEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.6f, 1.8f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<DisplayEntity.BlockDisplayEntity> BLOCK_DISPLAY = EntityType.register("block_display", Builder.create(DisplayEntity.BlockDisplayEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.0f, 0.0f).maxTrackingRange(10).trackingTickInterval(1));
-    public static final EntityType<BoggedEntity> BOGGED = EntityType.register("bogged", Builder.create(BoggedEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.99f).eyeHeight(1.74f).vehicleAttachment(-0.7f).maxTrackingRange(8));
-    public static final EntityType<BreezeEntity> BREEZE = EntityType.register("breeze", Builder.create(BreezeEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.77f).eyeHeight(1.3452f).maxTrackingRange(10));
+    public static final EntityType<BoggedEntity> BOGGED = EntityType.register("bogged", Builder.create(BoggedEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.99f).eyeHeight(1.74f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<BreezeEntity> BREEZE = EntityType.register("breeze", Builder.create(BreezeEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.77f).eyeHeight(1.3452f).maxTrackingRange(10).notAllowedInPeaceful());
     public static final EntityType<BreezeWindChargeEntity> BREEZE_WIND_CHARGE = EntityType.register("breeze_wind_charge", Builder.create(BreezeWindChargeEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.3125f, 0.3125f).eyeHeight(0.0f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<CamelEntity> CAMEL = EntityType.register("camel", Builder.create(CamelEntity::new, SpawnGroup.CREATURE).dimensions(1.7f, 2.375f).eyeHeight(2.275f).maxTrackingRange(10));
     public static final EntityType<CatEntity> CAT = EntityType.register("cat", Builder.create(CatEntity::new, SpawnGroup.CREATURE).dimensions(0.6f, 0.7f).eyeHeight(0.35f).passengerAttachments(0.5125f).maxTrackingRange(8));
-    public static final EntityType<CaveSpiderEntity> CAVE_SPIDER = EntityType.register("cave_spider", Builder.create(CaveSpiderEntity::new, SpawnGroup.MONSTER).dimensions(0.7f, 0.5f).eyeHeight(0.45f).maxTrackingRange(8));
+    public static final EntityType<CaveSpiderEntity> CAVE_SPIDER = EntityType.register("cave_spider", Builder.create(CaveSpiderEntity::new, SpawnGroup.MONSTER).dimensions(0.7f, 0.5f).eyeHeight(0.45f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<BoatEntity> CHERRY_BOAT = EntityType.register("cherry_boat", Builder.create(EntityType.getBoatFactory(() -> Items.CHERRY_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<ChestBoatEntity> CHERRY_CHEST_BOAT = EntityType.register("cherry_chest_boat", Builder.create(EntityType.getChestBoatFactory(() -> Items.CHERRY_CHEST_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<ChestMinecartEntity> CHEST_MINECART = EntityType.register("chest_minecart", Builder.create(ChestMinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
     public static final EntityType<ChickenEntity> CHICKEN = EntityType.register("chicken", Builder.create(ChickenEntity::new, SpawnGroup.CREATURE).dimensions(0.4f, 0.7f).eyeHeight(0.644f).passengerAttachments(new Vec3d(0.0, 0.7, -0.1)).maxTrackingRange(10));
     public static final EntityType<CodEntity> COD = EntityType.register("cod", Builder.create(CodEntity::new, SpawnGroup.WATER_AMBIENT).dimensions(0.5f, 0.3f).eyeHeight(0.195f).maxTrackingRange(4));
+    public static final EntityType<CopperGolemEntity> COPPER_GOLEM = EntityType.register("copper_golem", Builder.create(CopperGolemEntity::new, SpawnGroup.MISC).dimensions(0.49f, 0.98f).eyeHeight(0.8125f).maxTrackingRange(10));
     public static final EntityType<CommandBlockMinecartEntity> COMMAND_BLOCK_MINECART = EntityType.register("command_block_minecart", Builder.create(CommandBlockMinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
     public static final EntityType<CowEntity> COW = EntityType.register("cow", Builder.create(CowEntity::new, SpawnGroup.CREATURE).dimensions(0.9f, 1.4f).eyeHeight(1.3f).passengerAttachments(1.36875f).maxTrackingRange(10));
-    public static final EntityType<CreakingEntity> CREAKING = EntityType.register("creaking", Builder.create(CreakingEntity::new, SpawnGroup.MONSTER).dimensions(0.9f, 2.7f).eyeHeight(2.3f).maxTrackingRange(8));
-    public static final EntityType<CreeperEntity> CREEPER = EntityType.register("creeper", Builder.create(CreeperEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.7f).maxTrackingRange(8));
+    public static final EntityType<CreakingEntity> CREAKING = EntityType.register("creaking", Builder.create(CreakingEntity::new, SpawnGroup.MONSTER).dimensions(0.9f, 2.7f).eyeHeight(2.3f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<CreeperEntity> CREEPER = EntityType.register("creeper", Builder.create(CreeperEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.7f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<BoatEntity> DARK_OAK_BOAT = EntityType.register("dark_oak_boat", Builder.create(EntityType.getBoatFactory(() -> Items.DARK_OAK_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<ChestBoatEntity> DARK_OAK_CHEST_BOAT = EntityType.register("dark_oak_chest_boat", Builder.create(EntityType.getChestBoatFactory(() -> Items.DARK_OAK_CHEST_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<DolphinEntity> DOLPHIN = EntityType.register("dolphin", Builder.create(DolphinEntity::new, SpawnGroup.WATER_CREATURE).dimensions(0.9f, 0.6f).eyeHeight(0.3f));
     public static final EntityType<DonkeyEntity> DONKEY = EntityType.register("donkey", Builder.create(DonkeyEntity::new, SpawnGroup.CREATURE).dimensions(1.3964844f, 1.5f).eyeHeight(1.425f).passengerAttachments(1.1125f).maxTrackingRange(10));
     public static final EntityType<DragonFireballEntity> DRAGON_FIREBALL = EntityType.register("dragon_fireball", Builder.create(DragonFireballEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(1.0f, 1.0f).maxTrackingRange(4).trackingTickInterval(10));
-    public static final EntityType<DrownedEntity> DROWNED = EntityType.register("drowned", Builder.create(DrownedEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.74f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8));
+    public static final EntityType<DrownedEntity> DROWNED = EntityType.register("drowned", Builder.create(DrownedEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.74f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<EggEntity> EGG = EntityType.register("egg", Builder.create(EggEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
-    public static final EntityType<ElderGuardianEntity> ELDER_GUARDIAN = EntityType.register("elder_guardian", Builder.create(ElderGuardianEntity::new, SpawnGroup.MONSTER).dimensions(1.9975f, 1.9975f).eyeHeight(0.99875f).passengerAttachments(2.350625f).maxTrackingRange(10));
-    public static final EntityType<EndermanEntity> ENDERMAN = EntityType.register("enderman", Builder.create(EndermanEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 2.9f).eyeHeight(2.55f).passengerAttachments(2.80625f).maxTrackingRange(8));
-    public static final EntityType<EndermiteEntity> ENDERMITE = EntityType.register("endermite", Builder.create(EndermiteEntity::new, SpawnGroup.MONSTER).dimensions(0.4f, 0.3f).eyeHeight(0.13f).passengerAttachments(0.2375f).maxTrackingRange(8));
+    public static final EntityType<ElderGuardianEntity> ELDER_GUARDIAN = EntityType.register("elder_guardian", Builder.create(ElderGuardianEntity::new, SpawnGroup.MONSTER).dimensions(1.9975f, 1.9975f).eyeHeight(0.99875f).passengerAttachments(2.350625f).maxTrackingRange(10).notAllowedInPeaceful());
+    public static final EntityType<EndermanEntity> ENDERMAN = EntityType.register("enderman", Builder.create(EndermanEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 2.9f).eyeHeight(2.55f).passengerAttachments(2.80625f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<EndermiteEntity> ENDERMITE = EntityType.register("endermite", Builder.create(EndermiteEntity::new, SpawnGroup.MONSTER).dimensions(0.4f, 0.3f).eyeHeight(0.13f).passengerAttachments(0.2375f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<EnderDragonEntity> ENDER_DRAGON = EntityType.register("ender_dragon", Builder.create(EnderDragonEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(16.0f, 8.0f).passengerAttachments(3.0f).maxTrackingRange(10));
     public static final EntityType<EnderPearlEntity> ENDER_PEARL = EntityType.register("ender_pearl", Builder.create(EnderPearlEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<EndCrystalEntity> END_CRYSTAL = EntityType.register("end_crystal", Builder.create(EndCrystalEntity::new, SpawnGroup.MISC).dropsNothing().makeFireImmune().dimensions(2.0f, 2.0f).maxTrackingRange(16).trackingTickInterval(Integer.MAX_VALUE));
-    public static final EntityType<EvokerEntity> EVOKER = EntityType.register("evoker", Builder.create(EvokerEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8));
+    public static final EntityType<EvokerEntity> EVOKER = EntityType.register("evoker", Builder.create(EvokerEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<EvokerFangsEntity> EVOKER_FANGS = EntityType.register("evoker_fangs", Builder.create(EvokerFangsEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.5f, 0.8f).maxTrackingRange(6).trackingTickInterval(2));
     public static final EntityType<ExperienceBottleEntity> EXPERIENCE_BOTTLE = EntityType.register("experience_bottle", Builder.create(ExperienceBottleEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<ExperienceOrbEntity> EXPERIENCE_ORB = EntityType.register("experience_orb", Builder.create(ExperienceOrbEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.5f, 0.5f).maxTrackingRange(6).trackingTickInterval(20));
@@ -261,18 +269,18 @@ TypeFilter<Entity, T> {
     public static final EntityType<FoxEntity> FOX = EntityType.register("fox", Builder.create(FoxEntity::new, SpawnGroup.CREATURE).dimensions(0.6f, 0.7f).eyeHeight(0.4f).passengerAttachments(new Vec3d(0.0, 0.6375, -0.25)).maxTrackingRange(8).allowSpawningInside(Blocks.SWEET_BERRY_BUSH));
     public static final EntityType<FrogEntity> FROG = EntityType.register("frog", Builder.create(FrogEntity::new, SpawnGroup.CREATURE).dimensions(0.5f, 0.5f).passengerAttachments(new Vec3d(0.0, 0.375, -0.25)).maxTrackingRange(10));
     public static final EntityType<FurnaceMinecartEntity> FURNACE_MINECART = EntityType.register("furnace_minecart", Builder.create(FurnaceMinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
-    public static final EntityType<GhastEntity> GHAST = EntityType.register("ghast", Builder.create(GhastEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(4.0f, 4.0f).eyeHeight(2.6f).passengerAttachments(4.0625f).vehicleAttachment(0.5f).maxTrackingRange(10));
+    public static final EntityType<GhastEntity> GHAST = EntityType.register("ghast", Builder.create(GhastEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(4.0f, 4.0f).eyeHeight(2.6f).passengerAttachments(4.0625f).vehicleAttachment(0.5f).maxTrackingRange(10).notAllowedInPeaceful());
     public static final EntityType<HappyGhastEntity> HAPPY_GHAST = EntityType.register("happy_ghast", Builder.create(HappyGhastEntity::new, SpawnGroup.CREATURE).dimensions(4.0f, 4.0f).eyeHeight(2.6f).passengerAttachments(new Vec3d(0.0, 4.0, 1.7), new Vec3d(-1.7, 4.0, 0.0), new Vec3d(0.0, 4.0, -1.7), new Vec3d(1.7, 4.0, 0.0)).vehicleAttachment(0.5f).maxTrackingRange(10));
-    public static final EntityType<GiantEntity> GIANT = EntityType.register("giant", Builder.create(GiantEntity::new, SpawnGroup.MONSTER).dimensions(3.6f, 12.0f).eyeHeight(10.44f).vehicleAttachment(-3.75f).maxTrackingRange(10));
+    public static final EntityType<GiantEntity> GIANT = EntityType.register("giant", Builder.create(GiantEntity::new, SpawnGroup.MONSTER).dimensions(3.6f, 12.0f).eyeHeight(10.44f).vehicleAttachment(-3.75f).maxTrackingRange(10).notAllowedInPeaceful());
     public static final EntityType<GlowItemFrameEntity> GLOW_ITEM_FRAME = EntityType.register("glow_item_frame", Builder.create(GlowItemFrameEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.5f, 0.5f).eyeHeight(0.0f).maxTrackingRange(10).trackingTickInterval(Integer.MAX_VALUE));
     public static final EntityType<GlowSquidEntity> GLOW_SQUID = EntityType.register("glow_squid", Builder.create(GlowSquidEntity::new, SpawnGroup.UNDERGROUND_WATER_CREATURE).dimensions(0.8f, 0.8f).eyeHeight(0.4f).maxTrackingRange(10));
     public static final EntityType<GoatEntity> GOAT = EntityType.register("goat", Builder.create(GoatEntity::new, SpawnGroup.CREATURE).dimensions(0.9f, 1.3f).passengerAttachments(1.1125f).maxTrackingRange(10));
-    public static final EntityType<GuardianEntity> GUARDIAN = EntityType.register("guardian", Builder.create(GuardianEntity::new, SpawnGroup.MONSTER).dimensions(0.85f, 0.85f).eyeHeight(0.425f).passengerAttachments(0.975f).maxTrackingRange(8));
+    public static final EntityType<GuardianEntity> GUARDIAN = EntityType.register("guardian", Builder.create(GuardianEntity::new, SpawnGroup.MONSTER).dimensions(0.85f, 0.85f).eyeHeight(0.425f).passengerAttachments(0.975f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<HoglinEntity> HOGLIN = EntityType.register("hoglin", Builder.create(HoglinEntity::new, SpawnGroup.MONSTER).dimensions(1.3964844f, 1.4f).passengerAttachments(1.49375f).maxTrackingRange(8));
     public static final EntityType<HopperMinecartEntity> HOPPER_MINECART = EntityType.register("hopper_minecart", Builder.create(HopperMinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
     public static final EntityType<HorseEntity> HORSE = EntityType.register("horse", Builder.create(HorseEntity::new, SpawnGroup.CREATURE).dimensions(1.3964844f, 1.6f).eyeHeight(1.52f).passengerAttachments(1.44375f).maxTrackingRange(10));
-    public static final EntityType<HuskEntity> HUSK = EntityType.register("husk", Builder.create(HuskEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.74f).passengerAttachments(2.075f).vehicleAttachment(-0.7f).maxTrackingRange(8));
-    public static final EntityType<IllusionerEntity> ILLUSIONER = EntityType.register("illusioner", Builder.create(IllusionerEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8));
+    public static final EntityType<HuskEntity> HUSK = EntityType.register("husk", Builder.create(HuskEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.74f).passengerAttachments(2.075f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<IllusionerEntity> ILLUSIONER = EntityType.register("illusioner", Builder.create(IllusionerEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<InteractionEntity> INTERACTION = EntityType.register("interaction", Builder.create(InteractionEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.0f, 0.0f).maxTrackingRange(10));
     public static final EntityType<IronGolemEntity> IRON_GOLEM = EntityType.register("iron_golem", Builder.create(IronGolemEntity::new, SpawnGroup.MISC).dimensions(1.4f, 2.7f).maxTrackingRange(10));
     public static final EntityType<ItemEntity> ITEM = EntityType.register("item", Builder.create(ItemEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).eyeHeight(0.2125f).maxTrackingRange(6).trackingTickInterval(20));
@@ -284,9 +292,10 @@ TypeFilter<Entity, T> {
     public static final EntityType<LightningEntity> LIGHTNING_BOLT = EntityType.register("lightning_bolt", Builder.create(LightningEntity::new, SpawnGroup.MISC).dropsNothing().disableSaving().dimensions(0.0f, 0.0f).maxTrackingRange(16).trackingTickInterval(Integer.MAX_VALUE));
     public static final EntityType<LlamaEntity> LLAMA = EntityType.register("llama", Builder.create(LlamaEntity::new, SpawnGroup.CREATURE).dimensions(0.9f, 1.87f).eyeHeight(1.7765f).passengerAttachments(new Vec3d(0.0, 1.37, -0.3)).maxTrackingRange(10));
     public static final EntityType<LlamaSpitEntity> LLAMA_SPIT = EntityType.register("llama_spit", Builder.create(LlamaSpitEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
-    public static final EntityType<MagmaCubeEntity> MAGMA_CUBE = EntityType.register("magma_cube", Builder.create(MagmaCubeEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.52f, 0.52f).eyeHeight(0.325f).spawnBoxScale(4.0f).maxTrackingRange(8));
+    public static final EntityType<MagmaCubeEntity> MAGMA_CUBE = EntityType.register("magma_cube", Builder.create(MagmaCubeEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.52f, 0.52f).eyeHeight(0.325f).spawnBoxScale(4.0f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<BoatEntity> MANGROVE_BOAT = EntityType.register("mangrove_boat", Builder.create(EntityType.getBoatFactory(() -> Items.MANGROVE_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<ChestBoatEntity> MANGROVE_CHEST_BOAT = EntityType.register("mangrove_chest_boat", Builder.create(EntityType.getChestBoatFactory(() -> Items.MANGROVE_CHEST_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
+    public static final EntityType<MannequinEntity> MANNEQUIN = EntityType.register("mannequin", Builder.create(MannequinEntity::create, SpawnGroup.MISC).dimensions(0.6f, 1.8f).eyeHeight(1.62f).vehicleAttachment(PlayerLikeEntity.VEHICLE_ATTACHMENT).maxTrackingRange(32).trackingTickInterval(2));
     public static final EntityType<MarkerEntity> MARKER = EntityType.register("marker", Builder.create(MarkerEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.0f, 0.0f).maxTrackingRange(0));
     public static final EntityType<MinecartEntity> MINECART = EntityType.register("minecart", Builder.create(MinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
     public static final EntityType<MooshroomEntity> MOOSHROOM = EntityType.register("mooshroom", Builder.create(MooshroomEntity::new, SpawnGroup.CREATURE).dimensions(0.9f, 1.4f).eyeHeight(1.3f).passengerAttachments(1.36875f).maxTrackingRange(10));
@@ -300,36 +309,36 @@ TypeFilter<Entity, T> {
     public static final EntityType<ChestBoatEntity> PALE_OAK_CHEST_BOAT = EntityType.register("pale_oak_chest_boat", Builder.create(EntityType.getChestBoatFactory(() -> Items.PALE_OAK_CHEST_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<PandaEntity> PANDA = EntityType.register("panda", Builder.create(PandaEntity::new, SpawnGroup.CREATURE).dimensions(1.3f, 1.25f).maxTrackingRange(10));
     public static final EntityType<ParrotEntity> PARROT = EntityType.register("parrot", Builder.create(ParrotEntity::new, SpawnGroup.CREATURE).dimensions(0.5f, 0.9f).eyeHeight(0.54f).passengerAttachments(0.4625f).maxTrackingRange(8));
-    public static final EntityType<PhantomEntity> PHANTOM = EntityType.register("phantom", Builder.create(PhantomEntity::new, SpawnGroup.MONSTER).dimensions(0.9f, 0.5f).eyeHeight(0.175f).passengerAttachments(0.3375f).vehicleAttachment(-0.125f).maxTrackingRange(8));
+    public static final EntityType<PhantomEntity> PHANTOM = EntityType.register("phantom", Builder.create(PhantomEntity::new, SpawnGroup.MONSTER).dimensions(0.9f, 0.5f).eyeHeight(0.175f).passengerAttachments(0.3375f).vehicleAttachment(-0.125f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<PigEntity> PIG = EntityType.register("pig", Builder.create(PigEntity::new, SpawnGroup.CREATURE).dimensions(0.9f, 0.9f).passengerAttachments(0.86875f).maxTrackingRange(10));
     public static final EntityType<PiglinEntity> PIGLIN = EntityType.register("piglin", Builder.create(PiglinEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.79f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8));
-    public static final EntityType<PiglinBruteEntity> PIGLIN_BRUTE = EntityType.register("piglin_brute", Builder.create(PiglinBruteEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.79f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8));
-    public static final EntityType<PillagerEntity> PILLAGER = EntityType.register("pillager", Builder.create(PillagerEntity::new, SpawnGroup.MONSTER).spawnableFarFromPlayer().dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8));
+    public static final EntityType<PiglinBruteEntity> PIGLIN_BRUTE = EntityType.register("piglin_brute", Builder.create(PiglinBruteEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.79f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<PillagerEntity> PILLAGER = EntityType.register("pillager", Builder.create(PillagerEntity::new, SpawnGroup.MONSTER).spawnableFarFromPlayer().dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<PolarBearEntity> POLAR_BEAR = EntityType.register("polar_bear", Builder.create(PolarBearEntity::new, SpawnGroup.CREATURE).allowSpawningInside(Blocks.POWDER_SNOW).dimensions(1.4f, 1.4f).maxTrackingRange(10));
     public static final EntityType<SplashPotionEntity> SPLASH_POTION = EntityType.register("splash_potion", Builder.create(SplashPotionEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<LingeringPotionEntity> LINGERING_POTION = EntityType.register("lingering_potion", Builder.create(LingeringPotionEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<PufferfishEntity> PUFFERFISH = EntityType.register("pufferfish", Builder.create(PufferfishEntity::new, SpawnGroup.WATER_AMBIENT).dimensions(0.7f, 0.7f).eyeHeight(0.455f).maxTrackingRange(4));
     public static final EntityType<RabbitEntity> RABBIT = EntityType.register("rabbit", Builder.create(RabbitEntity::new, SpawnGroup.CREATURE).dimensions(0.4f, 0.5f).maxTrackingRange(8));
-    public static final EntityType<RavagerEntity> RAVAGER = EntityType.register("ravager", Builder.create(RavagerEntity::new, SpawnGroup.MONSTER).dimensions(1.95f, 2.2f).passengerAttachments(new Vec3d(0.0, 2.2625, -0.0625)).maxTrackingRange(10));
+    public static final EntityType<RavagerEntity> RAVAGER = EntityType.register("ravager", Builder.create(RavagerEntity::new, SpawnGroup.MONSTER).dimensions(1.95f, 2.2f).passengerAttachments(new Vec3d(0.0, 2.2625, -0.0625)).maxTrackingRange(10).notAllowedInPeaceful());
     public static final EntityType<SalmonEntity> SALMON = EntityType.register("salmon", Builder.create(SalmonEntity::new, SpawnGroup.WATER_AMBIENT).dimensions(0.7f, 0.4f).eyeHeight(0.26f).maxTrackingRange(4));
     public static final EntityType<SheepEntity> SHEEP = EntityType.register("sheep", Builder.create(SheepEntity::new, SpawnGroup.CREATURE).dimensions(0.9f, 1.3f).eyeHeight(1.235f).passengerAttachments(1.2375f).maxTrackingRange(10));
     public static final EntityType<ShulkerEntity> SHULKER = EntityType.register("shulker", Builder.create(ShulkerEntity::new, SpawnGroup.MONSTER).makeFireImmune().spawnableFarFromPlayer().dimensions(1.0f, 1.0f).eyeHeight(0.5f).maxTrackingRange(10));
     public static final EntityType<ShulkerBulletEntity> SHULKER_BULLET = EntityType.register("shulker_bullet", Builder.create(ShulkerBulletEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.3125f, 0.3125f).maxTrackingRange(8));
-    public static final EntityType<SilverfishEntity> SILVERFISH = EntityType.register("silverfish", Builder.create(SilverfishEntity::new, SpawnGroup.MONSTER).dimensions(0.4f, 0.3f).eyeHeight(0.13f).passengerAttachments(0.2375f).maxTrackingRange(8));
-    public static final EntityType<SkeletonEntity> SKELETON = EntityType.register("skeleton", Builder.create(SkeletonEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.99f).eyeHeight(1.74f).vehicleAttachment(-0.7f).maxTrackingRange(8));
+    public static final EntityType<SilverfishEntity> SILVERFISH = EntityType.register("silverfish", Builder.create(SilverfishEntity::new, SpawnGroup.MONSTER).dimensions(0.4f, 0.3f).eyeHeight(0.13f).passengerAttachments(0.2375f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<SkeletonEntity> SKELETON = EntityType.register("skeleton", Builder.create(SkeletonEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.99f).eyeHeight(1.74f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<SkeletonHorseEntity> SKELETON_HORSE = EntityType.register("skeleton_horse", Builder.create(SkeletonHorseEntity::new, SpawnGroup.CREATURE).dimensions(1.3964844f, 1.6f).eyeHeight(1.52f).passengerAttachments(1.31875f).maxTrackingRange(10));
-    public static final EntityType<SlimeEntity> SLIME = EntityType.register("slime", Builder.create(SlimeEntity::new, SpawnGroup.MONSTER).dimensions(0.52f, 0.52f).eyeHeight(0.325f).spawnBoxScale(4.0f).maxTrackingRange(10));
+    public static final EntityType<SlimeEntity> SLIME = EntityType.register("slime", Builder.create(SlimeEntity::new, SpawnGroup.MONSTER).dimensions(0.52f, 0.52f).eyeHeight(0.325f).spawnBoxScale(4.0f).maxTrackingRange(10).notAllowedInPeaceful());
     public static final EntityType<SmallFireballEntity> SMALL_FIREBALL = EntityType.register("small_fireball", Builder.create(SmallFireballEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.3125f, 0.3125f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<SnifferEntity> SNIFFER = EntityType.register("sniffer", Builder.create(SnifferEntity::new, SpawnGroup.CREATURE).dimensions(1.9f, 1.75f).eyeHeight(1.05f).passengerAttachments(2.09375f).nameTagAttachment(2.05f).maxTrackingRange(10));
     public static final EntityType<SnowballEntity> SNOWBALL = EntityType.register("snowball", Builder.create(SnowballEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<SnowGolemEntity> SNOW_GOLEM = EntityType.register("snow_golem", Builder.create(SnowGolemEntity::new, SpawnGroup.MISC).allowSpawningInside(Blocks.POWDER_SNOW).dimensions(0.7f, 1.9f).eyeHeight(1.7f).maxTrackingRange(8));
     public static final EntityType<SpawnerMinecartEntity> SPAWNER_MINECART = EntityType.register("spawner_minecart", Builder.create(SpawnerMinecartEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.98f, 0.7f).passengerAttachments(0.1875f).maxTrackingRange(8));
     public static final EntityType<SpectralArrowEntity> SPECTRAL_ARROW = EntityType.register("spectral_arrow", Builder.create(SpectralArrowEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.5f, 0.5f).eyeHeight(0.13f).maxTrackingRange(4).trackingTickInterval(20));
-    public static final EntityType<SpiderEntity> SPIDER = EntityType.register("spider", Builder.create(SpiderEntity::new, SpawnGroup.MONSTER).dimensions(1.4f, 0.9f).eyeHeight(0.65f).passengerAttachments(0.765f).maxTrackingRange(8));
+    public static final EntityType<SpiderEntity> SPIDER = EntityType.register("spider", Builder.create(SpiderEntity::new, SpawnGroup.MONSTER).dimensions(1.4f, 0.9f).eyeHeight(0.65f).passengerAttachments(0.765f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<BoatEntity> SPRUCE_BOAT = EntityType.register("spruce_boat", Builder.create(EntityType.getBoatFactory(() -> Items.SPRUCE_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<ChestBoatEntity> SPRUCE_CHEST_BOAT = EntityType.register("spruce_chest_boat", Builder.create(EntityType.getChestBoatFactory(() -> Items.SPRUCE_CHEST_BOAT), SpawnGroup.MISC).dropsNothing().dimensions(1.375f, 0.5625f).eyeHeight(0.5625f).maxTrackingRange(10));
     public static final EntityType<SquidEntity> SQUID = EntityType.register("squid", Builder.create(SquidEntity::new, SpawnGroup.WATER_CREATURE).dimensions(0.8f, 0.8f).eyeHeight(0.4f).maxTrackingRange(8));
-    public static final EntityType<StrayEntity> STRAY = EntityType.register("stray", Builder.create(StrayEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.99f).eyeHeight(1.74f).vehicleAttachment(-0.7f).allowSpawningInside(Blocks.POWDER_SNOW).maxTrackingRange(8));
+    public static final EntityType<StrayEntity> STRAY = EntityType.register("stray", Builder.create(StrayEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.99f).eyeHeight(1.74f).vehicleAttachment(-0.7f).allowSpawningInside(Blocks.POWDER_SNOW).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<StriderEntity> STRIDER = EntityType.register("strider", Builder.create(StriderEntity::new, SpawnGroup.CREATURE).makeFireImmune().dimensions(0.9f, 1.7f).maxTrackingRange(10));
     public static final EntityType<TadpoleEntity> TADPOLE = EntityType.register("tadpole", Builder.create(TadpoleEntity::new, SpawnGroup.CREATURE).dimensions(0.4f, 0.3f).eyeHeight(0.19500001f).maxTrackingRange(10));
     public static final EntityType<DisplayEntity.TextDisplayEntity> TEXT_DISPLAY = EntityType.register("text_display", Builder.create(DisplayEntity.TextDisplayEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.0f, 0.0f).maxTrackingRange(10).trackingTickInterval(1));
@@ -339,23 +348,23 @@ TypeFilter<Entity, T> {
     public static final EntityType<TridentEntity> TRIDENT = EntityType.register("trident", Builder.create(TridentEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.5f, 0.5f).eyeHeight(0.13f).maxTrackingRange(4).trackingTickInterval(20));
     public static final EntityType<TropicalFishEntity> TROPICAL_FISH = EntityType.register("tropical_fish", Builder.create(TropicalFishEntity::new, SpawnGroup.WATER_AMBIENT).dimensions(0.5f, 0.4f).eyeHeight(0.26f).maxTrackingRange(4));
     public static final EntityType<TurtleEntity> TURTLE = EntityType.register("turtle", Builder.create(TurtleEntity::new, SpawnGroup.CREATURE).dimensions(1.2f, 0.4f).passengerAttachments(new Vec3d(0.0, 0.55625, -0.25)).maxTrackingRange(10));
-    public static final EntityType<VexEntity> VEX = EntityType.register("vex", Builder.create(VexEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.4f, 0.8f).eyeHeight(0.51875f).passengerAttachments(0.7375f).vehicleAttachment(0.04f).maxTrackingRange(8));
+    public static final EntityType<VexEntity> VEX = EntityType.register("vex", Builder.create(VexEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.4f, 0.8f).eyeHeight(0.51875f).passengerAttachments(0.7375f).vehicleAttachment(0.04f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<VillagerEntity> VILLAGER = EntityType.register("villager", Builder.create(VillagerEntity::new, SpawnGroup.MISC).dimensions(0.6f, 1.95f).eyeHeight(1.62f).maxTrackingRange(10));
-    public static final EntityType<VindicatorEntity> VINDICATOR = EntityType.register("vindicator", Builder.create(VindicatorEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8));
+    public static final EntityType<VindicatorEntity> VINDICATOR = EntityType.register("vindicator", Builder.create(VindicatorEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.0f).vehicleAttachment(-0.6f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<WanderingTraderEntity> WANDERING_TRADER = EntityType.register("wandering_trader", Builder.create(WanderingTraderEntity::new, SpawnGroup.CREATURE).dimensions(0.6f, 1.95f).eyeHeight(1.62f).maxTrackingRange(10));
-    public static final EntityType<WardenEntity> WARDEN = EntityType.register("warden", Builder.create(WardenEntity::new, SpawnGroup.MONSTER).dimensions(0.9f, 2.9f).passengerAttachments(3.15f).attachment(EntityAttachmentType.WARDEN_CHEST, 0.0f, 1.6f, 0.0f).maxTrackingRange(16).makeFireImmune());
+    public static final EntityType<WardenEntity> WARDEN = EntityType.register("warden", Builder.create(WardenEntity::new, SpawnGroup.MONSTER).dimensions(0.9f, 2.9f).passengerAttachments(3.15f).attachment(EntityAttachmentType.WARDEN_CHEST, 0.0f, 1.6f, 0.0f).maxTrackingRange(16).makeFireImmune().notAllowedInPeaceful());
     public static final EntityType<WindChargeEntity> WIND_CHARGE = EntityType.register("wind_charge", Builder.create(WindChargeEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.3125f, 0.3125f).eyeHeight(0.0f).maxTrackingRange(4).trackingTickInterval(10));
-    public static final EntityType<WitchEntity> WITCH = EntityType.register("witch", Builder.create(WitchEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.62f).passengerAttachments(2.2625f).maxTrackingRange(8));
-    public static final EntityType<WitherEntity> WITHER = EntityType.register("wither", Builder.create(WitherEntity::new, SpawnGroup.MONSTER).makeFireImmune().allowSpawningInside(Blocks.WITHER_ROSE).dimensions(0.9f, 3.5f).maxTrackingRange(10));
-    public static final EntityType<WitherSkeletonEntity> WITHER_SKELETON = EntityType.register("wither_skeleton", Builder.create(WitherSkeletonEntity::new, SpawnGroup.MONSTER).makeFireImmune().allowSpawningInside(Blocks.WITHER_ROSE).dimensions(0.7f, 2.4f).eyeHeight(2.1f).vehicleAttachment(-0.875f).maxTrackingRange(8));
+    public static final EntityType<WitchEntity> WITCH = EntityType.register("witch", Builder.create(WitchEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.62f).passengerAttachments(2.2625f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<WitherEntity> WITHER = EntityType.register("wither", Builder.create(WitherEntity::new, SpawnGroup.MONSTER).makeFireImmune().allowSpawningInside(Blocks.WITHER_ROSE).dimensions(0.9f, 3.5f).maxTrackingRange(10).notAllowedInPeaceful());
+    public static final EntityType<WitherSkeletonEntity> WITHER_SKELETON = EntityType.register("wither_skeleton", Builder.create(WitherSkeletonEntity::new, SpawnGroup.MONSTER).makeFireImmune().allowSpawningInside(Blocks.WITHER_ROSE).dimensions(0.7f, 2.4f).eyeHeight(2.1f).vehicleAttachment(-0.875f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<WitherSkullEntity> WITHER_SKULL = EntityType.register("wither_skull", Builder.create(WitherSkullEntity::new, SpawnGroup.MISC).dropsNothing().dimensions(0.3125f, 0.3125f).maxTrackingRange(4).trackingTickInterval(10));
     public static final EntityType<WolfEntity> WOLF = EntityType.register("wolf", Builder.create(WolfEntity::new, SpawnGroup.CREATURE).dimensions(0.6f, 0.85f).eyeHeight(0.68f).passengerAttachments(new Vec3d(0.0, 0.81875, -0.0625)).maxTrackingRange(10));
-    public static final EntityType<ZoglinEntity> ZOGLIN = EntityType.register("zoglin", Builder.create(ZoglinEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(1.3964844f, 1.4f).passengerAttachments(1.49375f).maxTrackingRange(8));
-    public static final EntityType<ZombieEntity> ZOMBIE = EntityType.register("zombie", Builder.create(ZombieEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.74f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8));
+    public static final EntityType<ZoglinEntity> ZOGLIN = EntityType.register("zoglin", Builder.create(ZoglinEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(1.3964844f, 1.4f).passengerAttachments(1.49375f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<ZombieEntity> ZOMBIE = EntityType.register("zombie", Builder.create(ZombieEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).eyeHeight(1.74f).passengerAttachments(2.0125f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
     public static final EntityType<ZombieHorseEntity> ZOMBIE_HORSE = EntityType.register("zombie_horse", Builder.create(ZombieHorseEntity::new, SpawnGroup.CREATURE).dimensions(1.3964844f, 1.6f).eyeHeight(1.52f).passengerAttachments(1.31875f).maxTrackingRange(10));
-    public static final EntityType<ZombieVillagerEntity> ZOMBIE_VILLAGER = EntityType.register("zombie_villager", Builder.create(ZombieVillagerEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.125f).vehicleAttachment(-0.7f).eyeHeight(1.74f).maxTrackingRange(8));
-    public static final EntityType<ZombifiedPiglinEntity> ZOMBIFIED_PIGLIN = EntityType.register("zombified_piglin", Builder.create(ZombifiedPiglinEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.6f, 1.95f).eyeHeight(1.79f).passengerAttachments(2.0f).vehicleAttachment(-0.7f).maxTrackingRange(8));
-    public static final EntityType<PlayerEntity> PLAYER = EntityType.register("player", Builder.create(SpawnGroup.MISC).disableSaving().disableSummon().dimensions(0.6f, 1.8f).eyeHeight(1.62f).vehicleAttachment(PlayerEntity.VEHICLE_ATTACHMENT_POS).maxTrackingRange(32).trackingTickInterval(2));
+    public static final EntityType<ZombieVillagerEntity> ZOMBIE_VILLAGER = EntityType.register("zombie_villager", Builder.create(ZombieVillagerEntity::new, SpawnGroup.MONSTER).dimensions(0.6f, 1.95f).passengerAttachments(2.125f).vehicleAttachment(-0.7f).eyeHeight(1.74f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<ZombifiedPiglinEntity> ZOMBIFIED_PIGLIN = EntityType.register("zombified_piglin", Builder.create(ZombifiedPiglinEntity::new, SpawnGroup.MONSTER).makeFireImmune().dimensions(0.6f, 1.95f).eyeHeight(1.79f).passengerAttachments(2.0f).vehicleAttachment(-0.7f).maxTrackingRange(8).notAllowedInPeaceful());
+    public static final EntityType<PlayerEntity> PLAYER = EntityType.register("player", Builder.create(SpawnGroup.MISC).disableSaving().disableSummon().dimensions(0.6f, 1.8f).eyeHeight(1.62f).vehicleAttachment(PlayerLikeEntity.VEHICLE_ATTACHMENT).maxTrackingRange(32).trackingTickInterval(2));
     public static final EntityType<FishingBobberEntity> FISHING_BOBBER = EntityType.register("fishing_bobber", Builder.create(FishingBobberEntity::new, SpawnGroup.MISC).dropsNothing().disableSaving().disableSummon().dimensions(0.25f, 0.25f).maxTrackingRange(4).trackingTickInterval(5));
     private static final Set<EntityType<?>> POTENTIALLY_EXECUTES_COMMANDS = Set.of(FALLING_BLOCK, COMMAND_BLOCK_MINECART, SPAWNER_MINECART);
     private final EntityFactory<T> factory;
@@ -374,6 +383,7 @@ TypeFilter<Entity, T> {
     private final EntityDimensions dimensions;
     private final float spawnBoxScale;
     private final FeatureSet requiredFeatures;
+    private final boolean allowedInPeaceful;
 
     private static <T extends Entity> EntityType<T> register(RegistryKey<EntityType<?>> key, Builder<T> type) {
         return Registry.register(Registries.ENTITY_TYPE, key, type.build(key));
@@ -395,7 +405,7 @@ TypeFilter<Entity, T> {
         return Registries.ENTITY_TYPE.getOptionalValue(Identifier.tryParse(id));
     }
 
-    public EntityType(EntityFactory<T> factory, SpawnGroup spawnGroup, boolean saveable, boolean summonable, boolean fireImmune, boolean spawnableFarFromPlayer, ImmutableSet<Block> canSpawnInside, EntityDimensions dimensions, float spawnBoxScale, int maxTrackDistance, int trackTickInterval, String translationKey, Optional<RegistryKey<LootTable>> lootTable, FeatureSet requiredFeatures) {
+    public EntityType(EntityFactory<T> factory, SpawnGroup spawnGroup, boolean saveable, boolean summonable, boolean fireImmune, boolean spawnableFarFromPlayer, ImmutableSet<Block> canSpawnInside, EntityDimensions dimensions, float spawnBoxScale, int maxTrackDistance, int trackTickInterval, String translationKey, Optional<RegistryKey<LootTable>> lootTable, FeatureSet requiredFeatures, boolean allowedInPeaceful) {
         this.factory = factory;
         this.spawnGroup = spawnGroup;
         this.spawnableFarFromPlayer = spawnableFarFromPlayer;
@@ -410,6 +420,7 @@ TypeFilter<Entity, T> {
         this.translationKey = translationKey;
         this.lootTableKey = lootTable;
         this.requiredFeatures = requiredFeatures;
+        this.allowedInPeaceful = allowedInPeaceful;
     }
 
     @Nullable
@@ -431,8 +442,8 @@ TypeFilter<Entity, T> {
     }
 
     public static <T extends Entity> Consumer<T> nbtCopier(Consumer<T> chained, World world, ItemStack stack, @Nullable LivingEntity spawner) {
-        NbtComponent lv = stack.getOrDefault(DataComponentTypes.ENTITY_DATA, NbtComponent.DEFAULT);
-        if (!lv.isEmpty()) {
+        TypedEntityData<EntityType<?>> lv = stack.get(DataComponentTypes.ENTITY_DATA);
+        if (lv != null) {
             return chained.andThen(entity -> EntityType.loadFromEntityNbt(world, spawner, entity, lv));
         }
         return chained;
@@ -491,25 +502,24 @@ TypeFilter<Entity, T> {
         return 1.0 + VoxelShapes.calculateMaxOffset(Direction.Axis.Y, boundingBox, iterable, invertY ? -2.0 : -1.0);
     }
 
-    public static void loadFromEntityNbt(World world, @Nullable LivingEntity spawner, @Nullable Entity entity, NbtComponent nbt) {
+    public static void loadFromEntityNbt(World world, @Nullable LivingEntity spawner, @Nullable Entity entity, TypedEntityData<EntityType<?>> data) {
         block5: {
             block6: {
                 MinecraftServer minecraftServer = world.getServer();
                 if (minecraftServer == null || entity == null) {
                     return;
                 }
-                EntityType<?> lv = nbt.getRegistryValueOfId(minecraftServer.getRegistryManager(), RegistryKeys.ENTITY_TYPE);
-                if (entity.getType() != lv) {
+                if (entity.getType() != data.getType()) {
                     return;
                 }
-                if (world.isClient || !entity.getType().canPotentiallyExecuteCommands()) break block5;
+                if (world.isClient() || !entity.getType().canPotentiallyExecuteCommands()) break block5;
                 if (!(spawner instanceof PlayerEntity)) break block6;
-                PlayerEntity lv2 = (PlayerEntity)spawner;
-                if (minecraftServer.getPlayerManager().isOperator(lv2.getGameProfile())) break block5;
+                PlayerEntity lv = (PlayerEntity)spawner;
+                if (minecraftServer.getPlayerManager().isOperator(lv.getPlayerConfigEntry())) break block5;
             }
             return;
         }
-        nbt.applyToEntity(entity);
+        data.applyToEntity(entity);
     }
 
     public boolean isSaveable() {
@@ -581,6 +591,12 @@ TypeFilter<Entity, T> {
         return Util.ifPresentOrElse(EntityType.fromData(view).map(type -> type.create(world, reason)), entity -> entity.readData(view), () -> LOGGER.warn("Skipping Entity with id {}", (Object)view.getString("id", "[invalid]")));
     }
 
+    public static Optional<Entity> getEntityFromData(EntityType<?> type, ReadView readView, World world, SpawnReason spawnReason) {
+        Optional<Entity> optional = Optional.ofNullable(type.create(world, spawnReason));
+        optional.ifPresent(entity -> entity.readData(readView));
+        return optional;
+    }
+
     public Box getSpawnBox(double x, double y, double z) {
         float g = this.spawnBoxScale * this.getWidth() / 2.0f;
         float h = this.spawnBoxScale * this.getHeight();
@@ -614,15 +630,30 @@ TypeFilter<Entity, T> {
     }
 
     @Nullable
-    public static Entity loadEntityWithPassengers(ReadView view, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
-        return EntityType.loadEntityFromData(view, world, reason).map(entityProcessor).map(entity -> {
-            for (ReadView lv : view.getListReadView("Passengers")) {
-                Entity lv2 = EntityType.loadEntityWithPassengers(lv, world, reason, entityProcessor);
-                if (lv2 == null) continue;
-                lv2.startRiding((Entity)entity, true);
-            }
+    public static Entity loadEntityWithPassengers(EntityType<?> type, NbtCompound data, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
+        try (ErrorReporter.Logging lv = new ErrorReporter.Logging(LOGGER);){
+            Entity entity = EntityType.loadEntityWithPassengers(type, NbtReadView.create(lv, world.getRegistryManager(), data), world, reason, entityProcessor);
             return entity;
-        }).orElse(null);
+        }
+    }
+
+    @Nullable
+    public static Entity loadEntityWithPassengers(ReadView view, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
+        return EntityType.loadEntityFromData(view, world, reason).map(entityProcessor).map(entity -> EntityType.loadEntityPassengers(entity, view, world, reason, entityProcessor)).orElse(null);
+    }
+
+    @Nullable
+    public static Entity loadEntityWithPassengers(EntityType<?> type, ReadView view, World world, SpawnReason reason, Function<Entity, Entity> entityProcessor) {
+        return EntityType.loadEntityFromData(type, view, world, reason).map(entityProcessor).map(entity -> EntityType.loadEntityPassengers(entity, view, world, reason, entityProcessor)).orElse(null);
+    }
+
+    private static Entity loadEntityPassengers(Entity entity, ReadView view, World world, SpawnReason reason, Function<Entity, Entity> entityPostProcessor) {
+        for (ReadView lv : view.getListReadView("Passengers")) {
+            Entity lv2 = EntityType.loadEntityWithPassengers(lv, world, reason, entityPostProcessor);
+            if (lv2 == null) continue;
+            lv2.startRiding(entity, true, false);
+        }
+        return entity;
     }
 
     public static Stream<Entity> streamFromData(ReadView.ListReadView view, World world, SpawnReason reason) {
@@ -635,6 +666,15 @@ TypeFilter<Entity, T> {
     private static Optional<Entity> loadEntityFromData(ReadView view, World world, SpawnReason reason) {
         try {
             return EntityType.getEntityFromData(view, world, reason);
+        } catch (RuntimeException runtimeException) {
+            LOGGER.warn("Exception loading entity: ", runtimeException);
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<Entity> loadEntityFromData(EntityType<?> type, ReadView view, World world, SpawnReason reason) {
+        try {
+            return EntityType.getEntityFromData(type, view, world, reason);
         } catch (RuntimeException runtimeException) {
             LOGGER.warn("Exception loading entity: ", runtimeException);
             return Optional.empty();
@@ -677,6 +717,10 @@ TypeFilter<Entity, T> {
         return this.registryEntry;
     }
 
+    public boolean isAllowedInPeaceful() {
+        return this.allowedInPeaceful;
+    }
+
     private static EntityFactory<BoatEntity> getBoatFactory(Supplier<Item> itemSupplier) {
         return (type, world) -> new BoatEntity(type, world, itemSupplier);
     }
@@ -713,6 +757,7 @@ TypeFilter<Entity, T> {
         private FeatureSet requiredFeatures = FeatureFlags.VANILLA_FEATURES;
         private RegistryKeyedValue<EntityType<?>, Optional<RegistryKey<LootTable>>> lootTable = registryKey -> Optional.of(RegistryKey.of(RegistryKeys.LOOT_TABLE, registryKey.getValue().withPrefixedPath("entities/")));
         private final RegistryKeyedValue<EntityType<?>, String> translationKey = registryKey -> Util.createTranslationKey("entity", registryKey.getValue());
+        private boolean allowedInPeaceful = true;
 
         private Builder(EntityFactory<T> factory, SpawnGroup spawnGroup) {
             this.factory = factory;
@@ -824,11 +869,16 @@ TypeFilter<Entity, T> {
             return this;
         }
 
+        public Builder<T> notAllowedInPeaceful() {
+            this.allowedInPeaceful = false;
+            return this;
+        }
+
         public EntityType<T> build(RegistryKey<EntityType<?>> registryKey) {
             if (this.saveable) {
                 Util.getChoiceType(TypeReferences.ENTITY_TREE, registryKey.getValue().toString());
             }
-            return new EntityType<T>(this.factory, this.spawnGroup, this.saveable, this.summonable, this.fireImmune, this.spawnableFarFromPlayer, this.canSpawnInside, this.dimensions.withAttachments(this.attachments), this.spawnBoxScale, this.maxTrackingRange, this.trackingTickInterval, this.translationKey.get(registryKey), this.lootTable.get(registryKey), this.requiredFeatures);
+            return new EntityType<T>(this.factory, this.spawnGroup, this.saveable, this.summonable, this.fireImmune, this.spawnableFarFromPlayer, this.canSpawnInside, this.dimensions.withAttachments(this.attachments), this.spawnBoxScale, this.maxTrackingRange, this.trackingTickInterval, this.translationKey.get(registryKey), this.lootTable.get(registryKey), this.requiredFeatures, this.allowedInPeaceful);
         }
     }
 

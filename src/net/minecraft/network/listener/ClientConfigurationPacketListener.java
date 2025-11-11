@@ -5,6 +5,7 @@ package net.minecraft.network.listener;
 
 import net.minecraft.network.NetworkPhase;
 import net.minecraft.network.listener.ClientCommonPacketListener;
+import net.minecraft.network.packet.s2c.config.CodeOfConductS2CPacket;
 import net.minecraft.network.packet.s2c.config.DynamicRegistriesS2CPacket;
 import net.minecraft.network.packet.s2c.config.FeaturesS2CPacket;
 import net.minecraft.network.packet.s2c.config.ReadyS2CPacket;
@@ -17,6 +18,8 @@ extends ClientCommonPacketListener {
     default public NetworkPhase getPhase() {
         return NetworkPhase.CONFIGURATION;
     }
+
+    public void onCodeOfConduct(CodeOfConductS2CPacket var1);
 
     public void onReady(ReadyS2CPacket var1);
 

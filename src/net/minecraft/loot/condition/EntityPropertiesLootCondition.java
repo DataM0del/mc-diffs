@@ -18,9 +18,9 @@ import net.minecraft.predicate.entity.EntityPredicate;
 import net.minecraft.util.context.ContextParameter;
 import net.minecraft.util.math.Vec3d;
 
-public record EntityPropertiesLootCondition(Optional<EntityPredicate> predicate, LootContext.EntityTarget entity) implements LootCondition
+public record EntityPropertiesLootCondition(Optional<EntityPredicate> predicate, LootContext.EntityReference entity) implements LootCondition
 {
-    public static final MapCodec<EntityPropertiesLootCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(EntityPredicate.CODEC.optionalFieldOf("predicate").forGetter(EntityPropertiesLootCondition::predicate), ((MapCodec)LootContext.EntityTarget.CODEC.fieldOf("entity")).forGetter(EntityPropertiesLootCondition::entity)).apply((Applicative<EntityPropertiesLootCondition, ?>)instance, EntityPropertiesLootCondition::new));
+    public static final MapCodec<EntityPropertiesLootCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(EntityPredicate.CODEC.optionalFieldOf("predicate").forGetter(EntityPropertiesLootCondition::predicate), ((MapCodec)LootContext.EntityReference.CODEC.fieldOf("entity")).forGetter(EntityPropertiesLootCondition::entity)).apply((Applicative<EntityPropertiesLootCondition, ?>)instance, EntityPropertiesLootCondition::new));
 
     @Override
     public LootConditionType getType() {
@@ -39,15 +39,15 @@ public record EntityPropertiesLootCondition(Optional<EntityPredicate> predicate,
         return this.predicate.isEmpty() || this.predicate.get().test(arg.getWorld(), lv2, lv);
     }
 
-    public static LootCondition.Builder create(LootContext.EntityTarget entity) {
+    public static LootCondition.Builder create(LootContext.EntityReference entity) {
         return EntityPropertiesLootCondition.builder(entity, EntityPredicate.Builder.create());
     }
 
-    public static LootCondition.Builder builder(LootContext.EntityTarget entity, EntityPredicate.Builder predicateBuilder) {
+    public static LootCondition.Builder builder(LootContext.EntityReference entity, EntityPredicate.Builder predicateBuilder) {
         return () -> new EntityPropertiesLootCondition(Optional.of(predicateBuilder.build()), entity);
     }
 
-    public static LootCondition.Builder builder(LootContext.EntityTarget entity, EntityPredicate predicate) {
+    public static LootCondition.Builder builder(LootContext.EntityReference entity, EntityPredicate predicate) {
         return () -> new EntityPropertiesLootCondition(Optional.of(predicate), entity);
     }
 

@@ -20,7 +20,7 @@ public class UpdateJobSiteTask {
     public static Task<VillagerEntity> create() {
         return TaskTriggerer.task(context -> context.group(context.queryMemoryValue(MemoryModuleType.POTENTIAL_JOB_SITE), context.queryMemoryOptional(MemoryModuleType.JOB_SITE)).apply(context, (potentialJobSite, jobSite) -> (world, entity, time) -> {
             GlobalPos lv = (GlobalPos)context.getValue(potentialJobSite);
-            if (!lv.pos().isWithinDistance(entity.getPos(), 2.0) && !entity.isNatural()) {
+            if (!lv.pos().isWithinDistance(entity.getEntityPos(), 2.0) && !entity.isNatural()) {
                 return false;
             }
             potentialJobSite.forget();

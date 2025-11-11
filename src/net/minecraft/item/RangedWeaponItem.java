@@ -62,7 +62,7 @@ extends Item {
             k = -k;
             int n = l;
             ProjectileEntity.spawn(this.createArrowEntity(world, shooter, stack, lv, critical), world, lv, projectile -> this.shoot(shooter, (ProjectileEntity)projectile, n, speed, divergence, m, target));
-            stack.damage(this.getWeaponStackDamage(lv), shooter, LivingEntity.getSlotForHand(hand));
+            stack.damage(this.getWeaponStackDamage(lv), shooter, hand.getEquipmentSlot());
             if (stack.isEmpty()) break;
         }
     }
@@ -89,7 +89,7 @@ extends Item {
         if (projectileStack.isEmpty()) {
             return List.of();
         }
-        World world = shooter.getWorld();
+        World world = shooter.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             n = EnchantmentHelper.getProjectileCount(lv, stack, shooter, 1);
@@ -111,7 +111,7 @@ extends Item {
         ItemStack lv2;
         int i;
         World world;
-        if (!multishot && !shooter.isInCreativeMode() && (world = shooter.getWorld()) instanceof ServerWorld) {
+        if (!multishot && !shooter.isInCreativeMode() && (world = shooter.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             v0 = EnchantmentHelper.getAmmoUse(lv, stack, projectileStack, 1);
         } else {

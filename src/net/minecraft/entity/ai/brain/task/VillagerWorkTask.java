@@ -35,7 +35,7 @@ extends MultiTickTask<VillagerEntity> {
         }
         this.lastCheckedTime = arg.getTime();
         GlobalPos lv = arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.JOB_SITE).get();
-        return lv.dimension() == arg.getRegistryKey() && lv.pos().isWithinDistance(arg2.getPos(), 1.73);
+        return lv.dimension() == arg.getRegistryKey() && lv.pos().isWithinDistance(arg2.getEntityPos(), 1.73);
     }
 
     @Override
@@ -60,7 +60,7 @@ extends MultiTickTask<VillagerEntity> {
             return false;
         }
         GlobalPos lv = optional.get();
-        return lv.dimension() == arg.getRegistryKey() && lv.pos().isWithinDistance(arg2.getPos(), 1.73);
+        return lv.dimension() == arg.getRegistryKey() && lv.pos().isWithinDistance(arg2.getEntityPos(), 1.73);
     }
 
     @Override

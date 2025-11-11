@@ -15,6 +15,7 @@ import net.minecraft.client.render.entity.feature.DrownedOverlayFeatureRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.DrownedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.ZombieEntityRenderState;
@@ -33,7 +34,7 @@ extends ZombieBaseEntityRenderer<DrownedEntity, ZombieEntityRenderState, Drowned
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/zombie/drowned.png");
 
     public DrownedEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED)), new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED_BABY)), new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED_INNER_ARMOR)), new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED_OUTER_ARMOR)), new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED_BABY_INNER_ARMOR)), new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED_BABY_OUTER_ARMOR)));
+        super(arg, new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED)), new DrownedEntityModel(arg.getPart(EntityModelLayers.DROWNED_BABY)), EquipmentModelData.mapToEntityModel(EntityModelLayers.DROWNED_EQUIPMENT, arg.getEntityModels(), DrownedEntityModel::new), EquipmentModelData.mapToEntityModel(EntityModelLayers.DROWNED_BABY_EQUIPMENT, arg.getEntityModels(), DrownedEntityModel::new));
         this.addFeature(new DrownedOverlayFeatureRenderer(this, arg.getEntityModels()));
     }
 

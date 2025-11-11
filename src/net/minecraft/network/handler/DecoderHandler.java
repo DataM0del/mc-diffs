@@ -33,9 +33,6 @@ implements NetworkStateTransitionHandler {
     protected void decode(ChannelHandlerContext context, ByteBuf buf, List<Object> objects) throws Exception {
         Packet lv;
         int i = buf.readableBytes();
-        if (i == 0) {
-            return;
-        }
         try {
             lv = (Packet)this.state.codec().decode(buf);
         } catch (Exception exception) {

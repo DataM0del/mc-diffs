@@ -100,7 +100,7 @@ implements ToggleableFeature {
     }
 
     public void playApplySound(LivingEntity entity, int amplifier) {
-        this.applySound.ifPresent(sound -> entity.getWorld().playSound(null, entity.getX(), entity.getY(), entity.getZ(), (SoundEvent)sound, entity.getSoundCategory(), 1.0f, 1.0f));
+        this.applySound.ifPresent(sound -> entity.getEntityWorld().playSound(null, entity.getX(), entity.getY(), entity.getZ(), (SoundEvent)sound, entity.getSoundCategory(), 1.0f, 1.0f));
     }
 
     public void onEntityRemoval(ServerWorld world, LivingEntity entity, int amplifier, Entity.RemovalReason reason) {

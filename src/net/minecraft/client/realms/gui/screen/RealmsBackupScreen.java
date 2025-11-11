@@ -227,24 +227,24 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            int p = y + entryHeight / 2;
-            int q = p - ((RealmsBackupScreen)RealmsBackupScreen.this).textRenderer.fontHeight - 2;
-            int r = p + 2;
-            int s = this.mBackup.isUploadedVersion() ? RealmsScreen.GREEN : Colors.WHITE;
-            context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, Text.translatable("mco.backup.entry", RealmsUtil.convertToAgePresentation(this.mBackup.lastModifiedDate)), x, q, s);
-            context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, this.getMediumDatePresentation(this.mBackup.lastModifiedDate), x, r, RealmsScreen.DARK_GRAY);
-            int t = 0;
-            int u = y + entryHeight / 2 - 10;
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            int k = this.getContentMiddleY();
+            int l = k - ((RealmsBackupScreen)RealmsBackupScreen.this).textRenderer.fontHeight - 2;
+            int m = k + 2;
+            int n = this.mBackup.isUploadedVersion() ? RealmsScreen.GREEN : Colors.WHITE;
+            context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, Text.translatable("mco.backup.entry", RealmsUtil.convertToAgePresentation(this.mBackup.lastModifiedDate)), this.getContentX(), l, n);
+            context.drawTextWithShadow(RealmsBackupScreen.this.textRenderer, this.getMediumDatePresentation(this.mBackup.lastModifiedDate), this.getContentX(), m, RealmsScreen.DARK_GRAY);
+            int o = 0;
+            int p = this.getContentMiddleY() - 10;
             if (this.restoreButton != null) {
-                this.restoreButton.setX(x + entryWidth - (t += this.restoreButton.getWidth() + 8));
-                this.restoreButton.setY(u);
-                this.restoreButton.render(context, mouseX, mouseY, tickProgress);
+                this.restoreButton.setX(this.getContentRightEnd() - (o += this.restoreButton.getWidth() + 8));
+                this.restoreButton.setY(p);
+                this.restoreButton.render(context, mouseX, mouseY, deltaTicks);
             }
             if (this.changesButton != null) {
-                this.changesButton.setX(x + entryWidth - (t += this.changesButton.getWidth() + 8));
-                this.changesButton.setY(u);
-                this.changesButton.render(context, mouseX, mouseY, tickProgress);
+                this.changesButton.setX(this.getContentRightEnd() - (o += this.changesButton.getWidth() + 8));
+                this.changesButton.setY(p);
+                this.changesButton.render(context, mouseX, mouseY, deltaTicks);
             }
         }
 

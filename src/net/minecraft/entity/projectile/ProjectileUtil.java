@@ -28,21 +28,21 @@ public final class ProjectileUtil {
 
     public static HitResult getCollision(Entity entity, Predicate<Entity> predicate) {
         Vec3d lv = entity.getVelocity();
-        World lv2 = entity.getWorld();
-        Vec3d lv3 = entity.getPos();
+        World lv2 = entity.getEntityWorld();
+        Vec3d lv3 = entity.getEntityPos();
         return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, ProjectileUtil.getToleranceMargin(entity), RaycastContext.ShapeType.COLLIDER);
     }
 
     public static HitResult getCollision(Entity entity, Predicate<Entity> predicate, RaycastContext.ShapeType raycastShapeType) {
         Vec3d lv = entity.getVelocity();
-        World lv2 = entity.getWorld();
-        Vec3d lv3 = entity.getPos();
+        World lv2 = entity.getEntityWorld();
+        Vec3d lv3 = entity.getEntityPos();
         return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, ProjectileUtil.getToleranceMargin(entity), raycastShapeType);
     }
 
     public static HitResult getCollision(Entity entity, Predicate<Entity> predicate, double range) {
         Vec3d lv = entity.getRotationVec(0.0f).multiply(range);
-        World lv2 = entity.getWorld();
+        World lv2 = entity.getEntityWorld();
         Vec3d lv3 = entity.getEyePos();
         return ProjectileUtil.getCollision(lv3, entity, predicate, lv, lv2, 0.0f, RaycastContext.ShapeType.COLLIDER);
     }
@@ -62,7 +62,7 @@ public final class ProjectileUtil {
 
     @Nullable
     public static EntityHitResult raycast(Entity entity, Vec3d min, Vec3d max, Box box, Predicate<Entity> predicate, double maxDistance) {
-        World lv = entity.getWorld();
+        World lv = entity.getEntityWorld();
         double e = maxDistance;
         Entity lv2 = null;
         Vec3d lv3 = null;
@@ -154,7 +154,7 @@ public final class ProjectileUtil {
 
     public static PersistentProjectileEntity createArrowProjectile(LivingEntity entity, ItemStack stack, float damageModifier, @Nullable ItemStack bow) {
         ArrowItem lv = (ArrowItem)(stack.getItem() instanceof ArrowItem ? stack.getItem() : Items.ARROW);
-        PersistentProjectileEntity lv2 = lv.createArrow(entity.getWorld(), stack, entity, bow);
+        PersistentProjectileEntity lv2 = lv.createArrow(entity.getEntityWorld(), stack, entity, bow);
         lv2.applyDamageModifier(damageModifier);
         return lv2;
     }

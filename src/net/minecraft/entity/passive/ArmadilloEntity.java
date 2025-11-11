@@ -9,6 +9,7 @@ import io.netty.buffer.ByteBuf;
 import java.util.function.IntFunction;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.AnimationState;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -35,7 +36,6 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -108,12 +108,6 @@ extends AnimalEntity {
         return this.dataTracker.get(STATE);
     }
 
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-    }
-
     public void setState(State state) {
         this.dataTracker.set(STATE, state);
     }
@@ -161,7 +155,7 @@ extends AnimalEntity {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             this.updateAnimationStates();
         }
         if (this.isNotIdle()) {
@@ -214,9 +208,9 @@ extends AnimalEntity {
 
     @Override
     public void handleStatus(byte status) {
-        if (status == EntityStatuses.PEEKING && this.getWorld().isClient) {
+        if (status == EntityStatuses.PEEKING && this.getEntityWorld().isClient()) {
             this.peeking = true;
-            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMADILLO_PEEK, this.getSoundCategory(), 1.0f, 1.0f, false);
+            this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMADILLO_PEEK, this.getSoundCategory(), 1.0f, 1.0f, false);
         } else {
             super.handleStatus(status);
         }
@@ -314,8 +308,8 @@ extends AnimalEntity {
     @Override
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
-        if (lv.isOf(Items.BRUSH) && this.brushScute()) {
-            lv.damage(16, (LivingEntity)player, ArmadilloEntity.getSlotForHand(hand));
+        if (lv.isOf(Items.BRUSH) && this.brushScute(player, lv)) {
+            lv.damage(16, (LivingEntity)player, hand.getEquipmentSlot());
             return ActionResult.SUCCESS;
         }
         if (this.isNotIdle()) {
@@ -324,16 +318,16 @@ extends AnimalEntity {
         return super.interactMob(player, hand);
     }
 
-    public boolean brushScute() {
+    public boolean brushScute(@Nullable Entity interactingEntity, ItemStack tool) {
         if (this.isBaby()) {
             return false;
         }
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            this.dropStack(lv, new ItemStack(Items.ARMADILLO_SCUTE));
-            this.emitGameEvent(GameEvent.ENTITY_INTERACT);
+            this.forEachBrushedItem(lv, LootTables.ARMADILLO_BRUSH, interactingEntity, tool, this::dropStack);
             this.playSoundIfNotSilent(SoundEvents.ENTITY_ARMADILLO_BRUSH);
+            this.emitGameEvent(GameEvent.ENTITY_INTERACT);
         }
         return true;
     }

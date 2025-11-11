@@ -33,9 +33,9 @@ extends Feature<SimpleBlockFeatureConfig> {
         if (!lv4.canPlaceAt(lv2, lv3)) return false;
         if (lv4.getBlock() instanceof TallPlantBlock) {
             if (!lv2.isAir(lv3.up())) return false;
-            TallPlantBlock.placeAt(lv2, lv4, lv3, 2);
+            TallPlantBlock.placeAt(lv2, lv4, lv3, Block.NOTIFY_LISTENERS);
         } else if (lv4.getBlock() instanceof PaleMossCarpetBlock) {
-            PaleMossCarpetBlock.placeAt(lv2, lv3, lv2.getRandom(), 2);
+            PaleMossCarpetBlock.placeAt(lv2, lv3, lv2.getRandom(), Block.NOTIFY_LISTENERS);
         } else {
             lv2.setBlockState(lv3, lv4, Block.NOTIFY_LISTENERS);
         }

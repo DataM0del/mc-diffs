@@ -53,7 +53,7 @@ implements Stainable {
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         BlockEntity blockEntity;
-        if (!world.isClient && (blockEntity = world.getBlockEntity(pos)) instanceof BeaconBlockEntity) {
+        if (!world.isClient() && (blockEntity = world.getBlockEntity(pos)) instanceof BeaconBlockEntity) {
             BeaconBlockEntity lv = (BeaconBlockEntity)blockEntity;
             player.openHandledScreen(lv);
             player.incrementStat(Stats.INTERACT_WITH_BEACON);

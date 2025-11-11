@@ -11,8 +11,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.world.ClientWorld;
 
 @Environment(value=EnvType.CLIENT)
@@ -27,11 +25,7 @@ extends Particle {
     }
 
     @Override
-    public final void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
-    }
-
-    @Override
-    public ParticleTextureSheet getType() {
+    public ParticleTextureSheet textureSheet() {
         return ParticleTextureSheet.NO_RENDER;
     }
 }

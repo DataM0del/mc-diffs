@@ -30,7 +30,7 @@ extends AbstractPhase {
             float f = (this.dragon.getRandom().nextFloat() - 0.5f) * 8.0f;
             float g = (this.dragon.getRandom().nextFloat() - 0.5f) * 4.0f;
             float h = (this.dragon.getRandom().nextFloat() - 0.5f) * 8.0f;
-            this.dragon.getWorld().addParticleClient(ParticleTypes.EXPLOSION_EMITTER, this.dragon.getX() + (double)f, this.dragon.getY() + 2.0 + (double)g, this.dragon.getZ() + (double)h, 0.0, 0.0, 0.0);
+            this.dragon.getEntityWorld().addParticleClient(ParticleTypes.EXPLOSION_EMITTER, this.dragon.getX() + (double)f, this.dragon.getY() + 2.0 + (double)g, this.dragon.getZ() + (double)h, 0.0, 0.0, 0.0);
         }
     }
 

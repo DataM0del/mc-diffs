@@ -18,6 +18,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
@@ -36,7 +37,8 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.ToggleButtonWidget;
-import net.minecraft.client.input.KeyCodes;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.recipebook.ClientRecipeBook;
 import net.minecraft.client.resource.language.LanguageDefinition;
@@ -56,12 +58,10 @@ import net.minecraft.screen.AbstractFurnaceScreenHandler;
 import net.minecraft.screen.AbstractRecipeScreenHandler;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.context.ContextParameterMap;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class RecipeBookWidget<T extends AbstractRecipeScreenHandler>
@@ -72,7 +72,7 @@ Selectable {
     protected static final Identifier TEXTURE = Identifier.ofVanilla("textures/gui/recipe_book.png");
     private static final int field_52839 = 256;
     private static final int field_52840 = 256;
-    private static final Text SEARCH_HINT_TEXT = Text.translatable("gui.recipebook.search_hint").formatted(Formatting.ITALIC).formatted(Formatting.GRAY);
+    private static final Text SEARCH_HINT_TEXT = Text.translatable("gui.recipebook.search_hint").fillStyle(TextFieldWidget.SEARCH_STYLE);
     public static final int field_32408 = 147;
     public static final int field_32409 = 166;
     private static final int field_32410 = 86;
@@ -297,7 +297,7 @@ Selectable {
         if (!this.isOpen()) {
             return;
         }
-        if (!Screen.hasControlDown()) {
+        if (!this.client.isCtrlPressed()) {
             this.displayTime += deltaTicks;
         }
         int k = this.getLeft();
@@ -326,16 +326,16 @@ Selectable {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean bl;
+    public boolean mouseClicked(Click click, boolean doubled) {
+        boolean bl2;
         if (!this.isOpen() || this.client.player.isSpectator()) {
             return false;
         }
-        if (this.recipesArea.mouseClicked(mouseX, mouseY, button, this.getLeft(), this.getTop(), 147, 166)) {
+        if (this.recipesArea.mouseClicked(click, this.getLeft(), this.getTop(), 147, 166, doubled)) {
             NetworkRecipeId lv = this.recipesArea.getLastClickedRecipe();
             RecipeResultCollection lv2 = this.recipesArea.getLastClickedResults();
             if (lv != null && lv2 != null) {
-                if (!this.select(lv2, lv)) {
+                if (!this.select(lv2, lv, click.hasShift())) {
                     return false;
                 }
                 this.selectedRecipeResults = lv2;
@@ -347,23 +347,23 @@ Selectable {
             return true;
         }
         if (this.searchField != null) {
-            boolean bl2 = bl = this.searchFieldRect != null && this.searchFieldRect.contains(MathHelper.floor(mouseX), MathHelper.floor(mouseY));
-            if (bl || this.searchField.mouseClicked(mouseX, mouseY, button)) {
+            boolean bl = bl2 = this.searchFieldRect != null && this.searchFieldRect.contains(MathHelper.floor(click.x()), MathHelper.floor(click.y()));
+            if (bl2 || this.searchField.mouseClicked(click, doubled)) {
                 this.searchField.setFocused(true);
                 return true;
             }
             this.searchField.setFocused(false);
         }
-        if (this.toggleCraftableButton.mouseClicked(mouseX, mouseY, button)) {
-            bl = this.toggleFilteringCraftable();
-            this.toggleCraftableButton.setToggled(bl);
+        if (this.toggleCraftableButton.mouseClicked(click, doubled)) {
+            bl2 = this.toggleFilteringCraftable();
+            this.toggleCraftableButton.setToggled(bl2);
             this.updateTooltip();
             this.sendBookDataPacket();
-            this.refreshResults(false, bl);
+            this.refreshResults(false, bl2);
             return true;
         }
         for (RecipeGroupButtonWidget lv3 : this.tabButtons) {
-            if (!lv3.mouseClicked(mouseX, mouseY, button)) continue;
+            if (!lv3.mouseClicked(click, doubled)) continue;
             if (this.currentTab != lv3) {
                 if (this.currentTab != null) {
                     this.currentTab.setToggled(false);
@@ -377,13 +377,21 @@ Selectable {
         return false;
     }
 
-    private boolean select(RecipeResultCollection results, NetworkRecipeId recipeId) {
+    @Override
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (this.searchField != null && this.searchField.isFocused()) {
+            return this.searchField.mouseDragged(click, offsetX, offsetY);
+        }
+        return false;
+    }
+
+    private boolean select(RecipeResultCollection results, NetworkRecipeId recipeId, boolean bl) {
         if (!results.isCraftable(recipeId) && recipeId.equals(this.selectedRecipeId)) {
             return false;
         }
         this.selectedRecipeId = recipeId;
         this.ghostRecipe.clear();
-        this.client.interactionManager.clickRecipe(this.client.player.currentScreenHandler.syncId, recipeId, Screen.hasShiftDown());
+        this.client.interactionManager.clickRecipe(this.client.player.currentScreenHandler.syncId, recipeId, bl);
         return true;
     }
 
@@ -394,7 +402,7 @@ Selectable {
         return bl;
     }
 
-    public boolean isClickOutsideBounds(double mouseX, double mouseY, int x, int y, int backgroundWidth, int backgroundHeight, int button) {
+    public boolean isClickOutsideBounds(double mouseX, double mouseY, int x, int y, int backgroundWidth, int backgroundHeight) {
         if (!this.isOpen()) {
             return true;
         }
@@ -404,57 +412,57 @@ Selectable {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(KeyInput input) {
         this.searching = false;
         if (!this.isOpen() || this.client.player.isSpectator()) {
             return false;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && !this.isWide()) {
+        if (input.isEscape() && !this.isWide()) {
             this.setOpen(false);
             return true;
         }
-        if (this.searchField.keyPressed(keyCode, scanCode, modifiers)) {
+        if (this.searchField.keyPressed(input)) {
             this.refreshSearchResults();
             return true;
         }
-        if (this.searchField.isFocused() && this.searchField.isVisible() && keyCode != GLFW.GLFW_KEY_ESCAPE) {
+        if (this.searchField.isFocused() && this.searchField.isVisible() && !input.isEscape()) {
             return true;
         }
-        if (this.client.options.chatKey.matchesKey(keyCode, scanCode) && !this.searchField.isFocused()) {
+        if (this.client.options.chatKey.matchesKey(input) && !this.searchField.isFocused()) {
             this.searching = true;
             this.searchField.setFocused(true);
             return true;
         }
-        if (KeyCodes.isToggle(keyCode) && this.selectedRecipeResults != null && this.selectedRecipe != null) {
+        if (input.isEnterOrSpace() && this.selectedRecipeResults != null && this.selectedRecipe != null) {
             ClickableWidget.playClickSound(MinecraftClient.getInstance().getSoundManager());
-            return this.select(this.selectedRecipeResults, this.selectedRecipe);
+            return this.select(this.selectedRecipeResults, this.selectedRecipe, input.hasShift());
         }
         return false;
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+    public boolean keyReleased(KeyInput input) {
         this.searching = false;
-        return Element.super.keyReleased(keyCode, scanCode, modifiers);
+        return Element.super.keyReleased(input);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharInput input) {
         if (this.searching) {
             return false;
         }
         if (!this.isOpen() || this.client.player.isSpectator()) {
             return false;
         }
-        if (this.searchField.charTyped(chr, modifiers)) {
+        if (this.searchField.charTyped(input)) {
             this.refreshSearchResults();
             return true;
         }
-        return Element.super.charTyped(chr, modifiers);
+        return Element.super.charTyped(input);
     }
 
     @Override
-    public boolean isMouseOver(double mouseX, double mouseY) {
+    public boolean isMouseOver(double d, double e) {
         return false;
     }
 
@@ -533,7 +541,7 @@ Selectable {
     public void appendNarrations(NarrationMessageBuilder builder) {
         ArrayList<ClickableWidget> list = Lists.newArrayList();
         this.recipesArea.forEachButton(button -> {
-            if (button.isNarratable()) {
+            if (button.isInteractable()) {
                 list.add((ClickableWidget)button);
             }
         });
@@ -542,7 +550,7 @@ Selectable {
         list.addAll(this.tabButtons);
         Screen.SelectedElementNarrationData lv = Screen.findSelectedElementData(list, null);
         if (lv != null) {
-            lv.selectable.appendNarrations(builder.nextMessage());
+            lv.selectable().appendNarrations(builder.nextMessage());
         }
     }
 

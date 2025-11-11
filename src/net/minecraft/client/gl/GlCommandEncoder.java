@@ -24,7 +24,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import java.lang.runtime.SwitchBootstraps;
 import java.nio.ByteBuffer;
-import java.nio.IntBuffer;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -115,11 +114,11 @@ implements CommandEncoder {
         if (optionalInt.isPresent()) {
             int k = optionalInt.getAsInt();
             GL11.glClearColor(ColorHelper.getRedFloat(k), ColorHelper.getGreenFloat(k), ColorHelper.getBlueFloat(k), ColorHelper.getAlphaFloat(k));
-            j |= GlConst.GL_COLOR_BUFFER_BIT;
+            j |= 0x4000;
         }
         if (gpuTextureView2 != null && optionalDouble.isPresent()) {
             GL11.glClearDepth(optionalDouble.getAsDouble());
-            j |= GlConst.GL_DEPTH_BUFFER_BIT;
+            j |= 0x100;
         }
         if (j != 0) {
             GlStateManager._disableScissorTest();
@@ -142,7 +141,7 @@ implements CommandEncoder {
         GL11.glClearColor(ColorHelper.getRedFloat(i), ColorHelper.getGreenFloat(i), ColorHelper.getBlueFloat(i), ColorHelper.getAlphaFloat(i));
         GlStateManager._disableScissorTest();
         GlStateManager._colorMask(true, true, true, true);
-        GlStateManager._clear(GlConst.GL_COLOR_BUFFER_BIT);
+        GlStateManager._clear(16384);
         GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, 0, 0);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
     }
@@ -161,7 +160,7 @@ implements CommandEncoder {
         GL11.glClearColor(ColorHelper.getRedFloat(i), ColorHelper.getGreenFloat(i), ColorHelper.getBlueFloat(i), ColorHelper.getAlphaFloat(i));
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
-        GlStateManager._clear(GlConst.GL_DEPTH_BUFFER_BIT | GlConst.GL_COLOR_BUFFER_BIT);
+        GlStateManager._clear(16640);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
     }
 
@@ -181,7 +180,7 @@ implements CommandEncoder {
         GL11.glClearColor(ColorHelper.getRedFloat(i), ColorHelper.getGreenFloat(i), ColorHelper.getBlueFloat(i), ColorHelper.getAlphaFloat(i));
         GlStateManager._depthMask(true);
         GlStateManager._colorMask(true, true, true, true);
-        GlStateManager._clear(GlConst.GL_DEPTH_BUFFER_BIT | GlConst.GL_COLOR_BUFFER_BIT);
+        GlStateManager._clear(16640);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
     }
 
@@ -217,7 +216,7 @@ implements CommandEncoder {
         GL11.glClearDepth(d);
         GlStateManager._depthMask(true);
         GlStateManager._disableScissorTest();
-        GlStateManager._clear(GlConst.GL_DEPTH_BUFFER_BIT);
+        GlStateManager._clear(256);
         GL11.glDrawBuffer(GlConst.GL_COLOR_ATTACHMENT0);
         GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_DEPTH_ATTACHMENT, GlConst.GL_TEXTURE_2D, 0, 0);
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
@@ -269,10 +268,10 @@ implements CommandEncoder {
         if (i > gpuBufferSlice.length()) {
             throw new IllegalArgumentException("Cannot write more data than the slice allows (attempting to write " + i + " bytes into a slice of length " + gpuBufferSlice.length() + ")");
         }
-        if (gpuBufferSlice.length() + gpuBufferSlice.offset() > lv.size) {
-            throw new IllegalArgumentException("Cannot write more data than this buffer can hold (attempting to write " + i + " bytes at offset " + gpuBufferSlice.offset() + " to " + lv.size + " size buffer)");
+        if (gpuBufferSlice.length() + gpuBufferSlice.offset() > lv.size()) {
+            throw new IllegalArgumentException("Cannot write more data than this buffer can hold (attempting to write " + i + " bytes at offset " + gpuBufferSlice.offset() + " to " + lv.size() + " size buffer)");
         }
-        this.backend.getBufferManager().setBufferSubData(lv.id, gpuBufferSlice.offset(), byteBuffer);
+        this.backend.getBufferManager().setBufferSubData(lv.id, gpuBufferSlice.offset(), byteBuffer, lv.usage());
     }
 
     @Override
@@ -298,8 +297,8 @@ implements CommandEncoder {
         if (bl2 && (lv.usage() & GpuBuffer.USAGE_MAP_WRITE) == 0) {
             throw new IllegalStateException("Buffer is not writable");
         }
-        if (gpuBufferSlice.offset() + gpuBufferSlice.length() > lv.size) {
-            throw new IllegalArgumentException("Cannot map more data than this buffer can hold (attempting to map " + gpuBufferSlice.length() + " bytes at offset " + gpuBufferSlice.offset() + " from " + lv.size + " size buffer)");
+        if (gpuBufferSlice.offset() + gpuBufferSlice.length() > lv.size()) {
+            throw new IllegalArgumentException("Cannot map more data than this buffer can hold (attempting to map " + gpuBufferSlice.length() + " bytes at offset " + gpuBufferSlice.offset() + " from " + lv.size() + " size buffer)");
         }
         int i = 0;
         if (bl) {
@@ -320,8 +319,8 @@ implements CommandEncoder {
         if (lv.closed) {
             throw new IllegalStateException("Source buffer already closed");
         }
-        if ((lv.usage() & GpuBuffer.USAGE_COPY_DST) == 0) {
-            throw new IllegalStateException("Source buffer needs USAGE_COPY_DST to be a destination for a copy");
+        if ((lv.usage() & GpuBuffer.USAGE_COPY_SRC) == 0) {
+            throw new IllegalStateException("Source buffer needs USAGE_COPY_SRC to be a source for a copy");
         }
         GlGpuBuffer lv2 = (GlGpuBuffer)gpuBufferSlice2.buffer();
         if (lv2.closed) {
@@ -333,13 +332,13 @@ implements CommandEncoder {
         if (gpuBufferSlice.length() != gpuBufferSlice2.length()) {
             throw new IllegalArgumentException("Cannot copy from slice of size " + gpuBufferSlice.length() + " to slice of size " + gpuBufferSlice2.length() + ", they must be equal");
         }
-        if (gpuBufferSlice.offset() + gpuBufferSlice.length() > lv.size) {
-            throw new IllegalArgumentException("Cannot copy more data than the source buffer holds (attempting to copy " + gpuBufferSlice.length() + " bytes at offset " + gpuBufferSlice.offset() + " from " + lv.size + " size buffer)");
+        if (gpuBufferSlice.offset() + gpuBufferSlice.length() > lv.size()) {
+            throw new IllegalArgumentException("Cannot copy more data than the source buffer holds (attempting to copy " + gpuBufferSlice.length() + " bytes at offset " + gpuBufferSlice.offset() + " from " + lv.size() + " size buffer)");
         }
-        if (gpuBufferSlice2.offset() + gpuBufferSlice2.length() > lv2.size) {
-            throw new IllegalArgumentException("Cannot copy more data than the target buffer can hold (attempting to copy " + gpuBufferSlice2.length() + " bytes at offset " + gpuBufferSlice2.offset() + " to " + lv2.size + " size buffer)");
+        if (gpuBufferSlice2.offset() + gpuBufferSlice2.length() > lv2.size()) {
+            throw new IllegalArgumentException("Cannot copy more data than the target buffer can hold (attempting to copy " + gpuBufferSlice2.length() + " bytes at offset " + gpuBufferSlice2.offset() + " to " + lv2.size() + " size buffer)");
         }
-        this.backend.getBufferManager().method_72237(lv.id, lv2.id, gpuBufferSlice.offset(), gpuBufferSlice2.offset(), gpuBufferSlice.length());
+        this.backend.getBufferManager().copyBufferSubData(lv.id, lv2.id, gpuBufferSlice.offset(), gpuBufferSlice2.offset(), gpuBufferSlice.length());
     }
 
     @Override
@@ -397,7 +396,7 @@ implements CommandEncoder {
     }
 
     @Override
-    public void writeToTexture(GpuTexture gpuTexture, IntBuffer intBuffer, NativeImage.Format arg, int i, int j, int k, int l, int m, int n) {
+    public void writeToTexture(GpuTexture gpuTexture, ByteBuffer byteBuffer, NativeImage.Format arg, int i, int j, int k, int l, int m, int n) {
         int o;
         if (this.renderPassOpen) {
             throw new IllegalStateException("Close the existing render pass before performing additional commands");
@@ -405,8 +404,8 @@ implements CommandEncoder {
         if (i < 0 || i >= gpuTexture.getMipLevels()) {
             throw new IllegalArgumentException("Invalid mipLevel, must be >= 0 and < " + gpuTexture.getMipLevels());
         }
-        if (m * n > intBuffer.remaining()) {
-            throw new IllegalArgumentException("Copy would overrun the source buffer (remaining length of " + intBuffer.remaining() + ", but copy is " + m + "x" + n + ")");
+        if (m * n * arg.getChannelCount() > byteBuffer.remaining()) {
+            throw new IllegalArgumentException("Copy would overrun the source buffer (remaining length of " + byteBuffer.remaining() + ", but copy is " + m + "x" + n + " of format " + String.valueOf((Object)arg) + ")");
         }
         if (k + m > gpuTexture.getWidth(i) || l + n > gpuTexture.getHeight(i)) {
             throw new IllegalArgumentException("Dest texture (" + gpuTexture.getWidth(i) + "x" + gpuTexture.getHeight(i) + ") is not large enough to write a rectangle of " + m + "x" + n + " at " + k + "x" + l);
@@ -431,7 +430,7 @@ implements CommandEncoder {
         GlStateManager._pixelStore(GlConst.GL_UNPACK_SKIP_PIXELS, 0);
         GlStateManager._pixelStore(GlConst.GL_UNPACK_SKIP_ROWS, 0);
         GlStateManager._pixelStore(GlConst.GL_UNPACK_ALIGNMENT, arg.getChannelCount());
-        GlStateManager._texSubImage2D(o, i, k, l, m, n, GlConst.toGl(arg), GlConst.GL_UNSIGNED_BYTE, intBuffer);
+        GlStateManager._texSubImage2D(o, i, k, l, m, n, GlConst.toGl(arg), GlConst.GL_UNSIGNED_BYTE, byteBuffer);
     }
 
     @Override
@@ -624,13 +623,14 @@ implements CommandEncoder {
                     throw new IllegalStateException("Index buffer must have GpuBuffer.USAGE_INDEX!");
                 }
             }
-            if (pass.vertexBuffers[0] == null) {
-                throw new IllegalStateException("Missing vertex buffer at slot 0");
+            CompiledShaderPipeline lv = pass.pipeline;
+            if (pass.vertexBuffers[0] == null && lv != null && !lv.info().getVertexFormat().getElements().isEmpty()) {
+                throw new IllegalStateException("Vertex format contains elements but vertex buffer at slot 0 is null");
             }
-            if (pass.vertexBuffers[0].isClosed()) {
+            if (pass.vertexBuffers[0] != null && pass.vertexBuffers[0].isClosed()) {
                 throw new IllegalStateException("Vertex buffer at slot 0 has been closed!");
             }
-            if ((pass.vertexBuffers[0].usage() & GpuBuffer.USAGE_VERTEX) == 0) {
+            if (pass.vertexBuffers[0] != null && (pass.vertexBuffers[0].usage() & GpuBuffer.USAGE_VERTEX) == 0) {
                 throw new IllegalStateException("Vertex buffer must have GpuBuffer.USAGE_VERTEX!");
             }
         }
@@ -747,7 +747,7 @@ implements CommandEncoder {
 lbl72:
                     // 2 sources
 
-                    GlStateManager._activeTexture(GlConst.GL_TEXTURE0 + k);
+                    GlStateManager._activeTexture(33984 + k);
                     GL11C.glBindTexture(35882, l);
                     if (!bl2) continue block15;
                     gpuBufferSlice3 = pass.simpleUniforms.get(string2);
@@ -764,7 +764,7 @@ lbl72:
             if (bl || bl2) {
                 GlStateManager._glUniform1i(m, n);
             }
-            GlStateManager._activeTexture(GlConst.GL_TEXTURE0 + n);
+            GlStateManager._activeTexture(33984 + n);
             lv4 = lv3.texture();
             if ((lv4.usage() & 16) != 0) {
                 o = 34067;

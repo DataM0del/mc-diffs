@@ -17,12 +17,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.client.texture.DynamicTexture;
 import net.minecraft.client.texture.MissingSprite;
@@ -63,29 +66,29 @@ TextureTickListener {
         this.maxTextureSize = RenderSystem.getDevice().getMaxTextureSize();
     }
 
-    private void method_72240(int i, int j, int k) {
-        LOGGER.info("Created: {}x{}x{} {}-atlas", i, j, k, this.id);
+    private void createTexture(int width, int height, int mipLevel) {
+        LOGGER.info("Created: {}x{}x{} {}-atlas", width, height, mipLevel, this.id);
         GpuDevice gpuDevice = RenderSystem.getDevice();
         this.close();
-        this.glTexture = gpuDevice.createTexture(this.id::toString, 7, TextureFormat.RGBA8, i, j, 1, k + 1);
+        this.glTexture = gpuDevice.createTexture(this.id::toString, 7, TextureFormat.RGBA8, width, height, 1, mipLevel + 1);
         this.glTextureView = gpuDevice.createTextureView(this.glTexture);
-        this.width = i;
-        this.height = j;
-        this.mipLevel = k;
+        this.width = width;
+        this.height = height;
+        this.mipLevel = mipLevel;
     }
 
     public void upload(SpriteLoader.StitchResult stitchResult) {
-        this.method_72240(stitchResult.width(), stitchResult.height(), stitchResult.mipLevel());
+        this.createTexture(stitchResult.width(), stitchResult.height(), stitchResult.mipLevel());
         this.clear();
         this.setFilter(false, this.mipLevel > 1);
-        this.sprites = Map.copyOf(stitchResult.regions());
+        this.sprites = Map.copyOf(stitchResult.sprites());
         this.missingSprite = this.sprites.get(MissingSprite.getMissingSpriteId());
         if (this.missingSprite == null) {
             throw new IllegalStateException("Atlas '" + String.valueOf(this.id) + "' (" + this.sprites.size() + " sprites) has no missing texture sprite");
         }
         ArrayList<SpriteContents> list = new ArrayList<SpriteContents>();
         ArrayList<Sprite.TickableAnimation> list2 = new ArrayList<Sprite.TickableAnimation>();
-        for (Sprite lv : stitchResult.regions().values()) {
+        for (Sprite lv : stitchResult.sprites().values()) {
             list.add(lv.getContents());
             try {
                 lv.upload(this.glTexture);
@@ -102,6 +105,15 @@ TextureTickListener {
         }
         this.spritesToLoad = List.copyOf(list);
         this.animatedSprites = List.copyOf(list2);
+        if (SharedConstants.DUMP_TEXTURE_ATLAS) {
+            Path path = TextureUtil.getDebugTexturePath();
+            try {
+                Files.createDirectories(path, new FileAttribute[0]);
+                this.save(this.id, path);
+            } catch (IOException iOException) {
+                LOGGER.warn("Failed to dump atlas contents to {}", (Object)path);
+            }
+        }
     }
 
     @Override
@@ -143,6 +155,10 @@ TextureTickListener {
             throw new IllegalStateException("Tried to lookup sprite, but atlas is not initialized");
         }
         return lv;
+    }
+
+    public Sprite getMissingSprite() {
+        return Objects.requireNonNull(this.missingSprite, "Atlas not initialized");
     }
 
     public void clear() {

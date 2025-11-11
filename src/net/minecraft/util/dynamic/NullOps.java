@@ -19,10 +19,42 @@ import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import net.minecraft.util.Unit;
 import net.minecraft.util.dynamic.AbstractListBuilder;
+import org.jetbrains.annotations.Nullable;
 
 public class NullOps
 implements DynamicOps<Unit> {
     public static final NullOps INSTANCE = new NullOps();
+    private static final MapLike<Unit> field_61219 = new MapLike<Unit>(){
+
+        @Override
+        @Nullable
+        public Unit get(Unit arg) {
+            return null;
+        }
+
+        @Override
+        @Nullable
+        public Unit get(String string) {
+            return null;
+        }
+
+        @Override
+        public Stream<Pair<Unit, Unit>> entries() {
+            return Stream.empty();
+        }
+
+        @Override
+        @Nullable
+        public /* synthetic */ Object get(String string) {
+            return this.get(string);
+        }
+
+        @Override
+        @Nullable
+        public /* synthetic */ Object get(Object object) {
+            return this.get((Unit)((Object)object));
+        }
+    };
 
     private NullOps() {
     }
@@ -94,17 +126,17 @@ implements DynamicOps<Unit> {
 
     @Override
     public DataResult<Number> getNumberValue(Unit arg) {
-        return DataResult.error(() -> "Not a number");
+        return DataResult.success(0);
     }
 
     @Override
     public DataResult<Boolean> getBooleanValue(Unit arg) {
-        return DataResult.error(() -> "Not a boolean");
+        return DataResult.success(false);
     }
 
     @Override
     public DataResult<String> getStringValue(Unit arg) {
-        return DataResult.error(() -> "Not a string");
+        return DataResult.success("");
     }
 
     @Override
@@ -134,42 +166,42 @@ implements DynamicOps<Unit> {
 
     @Override
     public DataResult<Stream<Pair<Unit, Unit>>> getMapValues(Unit arg) {
-        return DataResult.error(() -> "Not a map");
+        return DataResult.success(Stream.empty());
     }
 
     @Override
     public DataResult<Consumer<BiConsumer<Unit, Unit>>> getMapEntries(Unit arg) {
-        return DataResult.error(() -> "Not a map");
+        return DataResult.success(biConsumer -> {});
     }
 
     @Override
     public DataResult<MapLike<Unit>> getMap(Unit arg) {
-        return DataResult.error(() -> "Not a map");
+        return DataResult.success(field_61219);
     }
 
     @Override
     public DataResult<Stream<Unit>> getStream(Unit arg) {
-        return DataResult.error(() -> "Not a list");
+        return DataResult.success(Stream.empty());
     }
 
     @Override
     public DataResult<Consumer<Consumer<Unit>>> getList(Unit arg) {
-        return DataResult.error(() -> "Not a list");
+        return DataResult.success(consumer -> {});
     }
 
     @Override
     public DataResult<ByteBuffer> getByteBuffer(Unit arg) {
-        return DataResult.error(() -> "Not a byte list");
+        return DataResult.success(ByteBuffer.wrap(new byte[0]));
     }
 
     @Override
     public DataResult<IntStream> getIntStream(Unit arg) {
-        return DataResult.error(() -> "Not an int list");
+        return DataResult.success(IntStream.empty());
     }
 
     @Override
     public DataResult<LongStream> getLongStream(Unit arg) {
-        return DataResult.error(() -> "Not a long list");
+        return DataResult.success(LongStream.empty());
     }
 
     @Override

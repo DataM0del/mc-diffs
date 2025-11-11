@@ -30,7 +30,7 @@ public class KickCommand {
         }
         int i = 0;
         for (ServerPlayerEntity lv : targets) {
-            if (source.getServer().isHost(lv.getGameProfile())) continue;
+            if (source.getServer().isHost(lv.getPlayerConfigEntry())) continue;
             lv.networkHandler.disconnect(reason);
             source.sendFeedback(() -> Text.translatable("commands.kick.success", lv.getDisplayName(), reason), true);
             ++i;

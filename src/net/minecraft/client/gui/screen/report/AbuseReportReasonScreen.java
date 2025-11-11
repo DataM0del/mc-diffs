@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -91,7 +92,7 @@ extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         super.render(context, mouseX, mouseY, deltaTicks);
         context.fill(this.getLeft(), this.getTop(), this.getRight(), this.getBottom(), Colors.BLACK);
-        context.drawBorder(this.getLeft(), this.getTop(), this.getWidth(), this.getHeight(), Colors.WHITE);
+        context.drawStrokedRectangle(this.getLeft(), this.getTop(), this.getWidth(), this.getHeight(), Colors.WHITE);
         context.drawTextWithShadow(this.textRenderer, DESCRIPTION_TEXT, this.getLeft() + 4, this.getTop() + 4, Colors.WHITE);
         ReasonListWidget.ReasonEntry lv = (ReasonListWidget.ReasonEntry)this.reasonList.getSelectedOrNull();
         if (lv != null) {
@@ -102,7 +103,7 @@ extends Screen {
             int o = l - k;
             int p = n - m;
             int q = this.textRenderer.getWrappedLinesHeight(lv.reason.getDescription(), o);
-            context.drawWrappedTextWithShadow(this.textRenderer, lv.reason.getDescription(), k, m + (p - q) / 2, o, -1);
+            context.drawWrappedTextWithShadow(this.textRenderer, lv.reason.getDescription(), k, m + (p - q) / 2, o, Colors.WHITE);
         }
     }
 
@@ -176,10 +177,10 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                int p = x + 1;
-                int q = y + (entryHeight - ((AbuseReportReasonScreen)AbuseReportReasonScreen.this).textRenderer.fontHeight) / 2 + 1;
-                context.drawTextWithShadow(AbuseReportReasonScreen.this.textRenderer, this.reason.getText(), p, q, Colors.WHITE);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                int k = this.getContentX() + 1;
+                int l = this.getContentY() + (this.getContentHeight() - ((AbuseReportReasonScreen)AbuseReportReasonScreen.this).textRenderer.fontHeight) / 2 + 1;
+                context.drawTextWithShadow(AbuseReportReasonScreen.this.textRenderer, this.reason.getText(), k, l, Colors.WHITE);
             }
 
             @Override
@@ -188,9 +189,9 @@ extends Screen {
             }
 
             @Override
-            public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            public boolean mouseClicked(Click click, boolean doubled) {
                 ReasonListWidget.this.setSelected(this);
-                return super.mouseClicked(mouseX, mouseY, button);
+                return super.mouseClicked(click, doubled);
             }
 
             public AbuseReportReason getReason() {

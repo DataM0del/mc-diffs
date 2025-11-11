@@ -112,7 +112,7 @@ implements RangedAttackMob {
 
     @Override
     public void tickMovement() {
-        if (!this.getWorld().isClient && this.isAlive()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive()) {
             this.raidGoal.decreaseCooldown();
             if (this.raidGoal.getCooldown() <= 0) {
                 this.attackPlayerGoal.setEnabled(true);
@@ -147,7 +147,7 @@ implements RangedAttackMob {
                     this.drinkTimeLeft = this.getMainHandStack().getMaxUseTime(this);
                     this.setDrinking(true);
                     if (!this.isSilent()) {
-                        this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WITCH_DRINK, this.getSoundCategory(), 1.0f, 0.8f + this.random.nextFloat() * 0.4f);
+                        this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WITCH_DRINK, this.getSoundCategory(), 1.0f, 0.8f + this.random.nextFloat() * 0.4f);
                     }
                     EntityAttributeInstance lv4 = this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
                     lv4.removeModifier(DRINKING_SPEED_PENALTY_MODIFIER_ID);
@@ -155,7 +155,7 @@ implements RangedAttackMob {
                 }
             }
             if (this.random.nextFloat() < 7.5E-4f) {
-                this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_WITCH_PARTICLES);
+                this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_WITCH_PARTICLES);
             }
         }
         super.tickMovement();
@@ -170,7 +170,7 @@ implements RangedAttackMob {
     public void handleStatus(byte status) {
         if (status == EntityStatuses.ADD_WITCH_PARTICLES) {
             for (int i = 0; i < this.random.nextInt(35) + 10; ++i) {
-                this.getWorld().addParticleClient(ParticleTypes.WITCH, this.getX() + this.random.nextGaussian() * (double)0.13f, this.getBoundingBox().maxY + 0.5 + this.random.nextGaussian() * (double)0.13f, this.getZ() + this.random.nextGaussian() * (double)0.13f, 0.0, 0.0, 0.0);
+                this.getEntityWorld().addParticleClient(ParticleTypes.WITCH, this.getX() + this.random.nextGaussian() * (double)0.13f, this.getBoundingBox().maxY + 0.5 + this.random.nextGaussian() * (double)0.13f, this.getZ() + this.random.nextGaussian() * (double)0.13f, 0.0, 0.0, 0.0);
             }
         } else {
             super.handleStatus(status);
@@ -210,14 +210,14 @@ implements RangedAttackMob {
         } else if (h <= 3.0 && !target.hasStatusEffect(StatusEffects.WEAKNESS) && this.random.nextFloat() < 0.25f) {
             lv2 = Potions.WEAKNESS;
         }
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv3 = (ServerWorld)world;
             ItemStack lv4 = PotionContentsComponent.createStack(Items.SPLASH_POTION, lv2);
             ProjectileEntity.spawnWithVelocity(SplashPotionEntity::new, lv3, lv4, this, d, e + h * 0.2, g, 0.75f, 8.0f);
         }
         if (!this.isSilent()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WITCH_THROW, this.getSoundCategory(), 1.0f, 0.8f + this.random.nextFloat() * 0.4f);
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WITCH_THROW, this.getSoundCategory(), 1.0f, 0.8f + this.random.nextFloat() * 0.4f);
         }
     }
 

@@ -14,11 +14,12 @@ import net.minecraft.util.profiler.Profilers;
 public interface SynchronousResourceReloader
 extends ResourceReloader {
     @Override
-    default public CompletableFuture<Void> reload(ResourceReloader.Synchronizer synchronizer, ResourceManager manager, Executor prepareExecutor, Executor applyExecutor) {
-        return synchronizer.whenPrepared(Unit.INSTANCE).thenRunAsync(() -> {
+    default public CompletableFuture<Void> reload(ResourceReloader.Store store, Executor prepareExecutor, ResourceReloader.Synchronizer reloadSynchronizer, Executor applyExecutor) {
+        ResourceManager lv = store.getResourceManager();
+        return reloadSynchronizer.whenPrepared(Unit.INSTANCE).thenRunAsync(() -> {
             Profiler lv = Profilers.get();
             lv.push("listener");
-            this.reload(manager);
+            this.reload(lv);
             lv.pop();
         }, applyExecutor);
     }

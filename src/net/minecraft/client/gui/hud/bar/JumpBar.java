@@ -29,7 +29,7 @@ implements Bar {
 
     public JumpBar(MinecraftClient client) {
         this.client = client;
-        this.jumpingMount = Objects.requireNonNull(client.player).getJumpingMount();
+        this.jumpingMount = Objects.requireNonNull(Objects.requireNonNull(client.player).getJumpingMount());
     }
 
     @Override

@@ -43,11 +43,11 @@ extends DiveJumpingGoal {
 
     private boolean isWater(BlockPos pos, int offsetX, int offsetZ, int multiplier) {
         BlockPos lv = pos.add(offsetX * multiplier, 0, offsetZ * multiplier);
-        return this.dolphin.getWorld().getFluidState(lv).isIn(FluidTags.WATER) && !this.dolphin.getWorld().getBlockState(lv).blocksMovement();
+        return this.dolphin.getEntityWorld().getFluidState(lv).isIn(FluidTags.WATER) && !this.dolphin.getEntityWorld().getBlockState(lv).blocksMovement();
     }
 
     private boolean isAirAbove(BlockPos pos, int offsetX, int offsetZ, int multiplier) {
-        return this.dolphin.getWorld().getBlockState(pos.add(offsetX * multiplier, 1, offsetZ * multiplier)).isAir() && this.dolphin.getWorld().getBlockState(pos.add(offsetX * multiplier, 2, offsetZ * multiplier)).isAir();
+        return this.dolphin.getEntityWorld().getBlockState(pos.add(offsetX * multiplier, 1, offsetZ * multiplier)).isAir() && this.dolphin.getEntityWorld().getBlockState(pos.add(offsetX * multiplier, 2, offsetZ * multiplier)).isAir();
     }
 
     @Override
@@ -77,7 +77,7 @@ extends DiveJumpingGoal {
     public void tick() {
         boolean bl = this.inWater;
         if (!bl) {
-            FluidState lv = this.dolphin.getWorld().getFluidState(this.dolphin.getBlockPos());
+            FluidState lv = this.dolphin.getEntityWorld().getFluidState(this.dolphin.getBlockPos());
             this.inWater = lv.isIn(FluidTags.WATER);
         }
         if (this.inWater && !bl) {

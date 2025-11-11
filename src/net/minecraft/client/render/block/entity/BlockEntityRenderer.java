@@ -10,13 +10,23 @@ package net.minecraft.client.render.block.entity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
-public interface BlockEntityRenderer<T extends BlockEntity> {
-    public void render(T var1, float var2, MatrixStack var3, VertexConsumerProvider var4, int var5, int var6, Vec3d var7);
+public interface BlockEntityRenderer<T extends BlockEntity, S extends BlockEntityRenderState> {
+    public S createRenderState();
+
+    default public void updateRenderState(T blockEntity, S state, float tickProgress, Vec3d cameraPos, @Nullable ModelCommandRenderer.CrumblingOverlayCommand crumblingOverlay) {
+        BlockEntityRenderState.updateBlockEntityRenderState(blockEntity, state, crumblingOverlay);
+    }
+
+    public void render(S var1, MatrixStack var2, OrderedRenderCommandQueue var3, CameraRenderState var4);
 
     default public boolean rendersOutsideBoundingBox() {
         return false;

@@ -37,7 +37,7 @@ extends BlockWithEntity {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return SpawnerBlock.validateTicker(type, BlockEntityType.MOB_SPAWNER, world.isClient ? MobSpawnerBlockEntity::clientTick : MobSpawnerBlockEntity::serverTick);
+        return SpawnerBlock.validateTicker(type, BlockEntityType.MOB_SPAWNER, world.isClient() ? MobSpawnerBlockEntity::clientTick : MobSpawnerBlockEntity::serverTick);
     }
 
     @Override

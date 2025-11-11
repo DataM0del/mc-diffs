@@ -3,6 +3,8 @@
  */
 package net.minecraft;
 
+import net.minecraft.SharedConstants;
+
 public record SaveVersion(int id, String series) {
     public static final String MAIN_SERIES = "main";
 
@@ -11,6 +13,9 @@ public record SaveVersion(int id, String series) {
     }
 
     public boolean isAvailableTo(SaveVersion other) {
+        if (SharedConstants.OPEN_INCOMPATIBLE_WORLDS) {
+            return true;
+        }
         return this.series().equals(other.series());
     }
 }

@@ -51,7 +51,7 @@ public record ConsumableComponent(float consumeSeconds, UseAction useAction, Reg
             user.setCurrentHand(hand);
             return ActionResult.CONSUME;
         }
-        ItemStack lv = this.finishConsumption(user.getWorld(), user, stack);
+        ItemStack lv = this.finishConsumption(user.getEntityWorld(), user, stack);
         return ActionResult.CONSUME.withNewHandStack(lv);
     }
 
@@ -64,7 +64,7 @@ public record ConsumableComponent(float consumeSeconds, UseAction useAction, Reg
             Criteria.CONSUME_ITEM.trigger(lv2, stack);
         }
         stack.streamAll(Consumable.class).forEach(consumable -> consumable.onConsume(world, user, stack, this));
-        if (!world.isClient) {
+        if (!world.isClient()) {
             this.onConsumeEffects.forEach(effect -> effect.onConsume(world, stack, user));
         }
         user.emitGameEvent(this.useAction == UseAction.DRINK ? GameEvent.DRINK : GameEvent.EAT);

@@ -97,7 +97,7 @@ implements Shearable {
 
     @Override
     public void tickMovement() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.eatGrassTimer = Math.max(0, this.eatGrassTimer - 1);
         }
         super.tickMovement();
@@ -150,13 +150,13 @@ implements Shearable {
     public ActionResult interactMob(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
         if (lv.isOf(Items.SHEARS)) {
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
                 if (this.isShearable()) {
                     this.sheared(lv2, SoundCategory.PLAYERS, lv);
                     this.emitGameEvent(GameEvent.SHEAR, player);
-                    lv.damage(1, (LivingEntity)player, SheepEntity.getSlotForHand(hand));
+                    lv.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
                     return ActionResult.SUCCESS_SERVER;
                 }
             }

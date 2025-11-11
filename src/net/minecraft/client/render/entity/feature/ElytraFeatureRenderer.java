@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.equipment.EquipmentRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
@@ -20,10 +20,10 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.entity.state.BipedEntityRenderState;
 import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
-import net.minecraft.client.util.SkinTextures;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.EquippableComponent;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -43,7 +43,7 @@ extends FeatureRenderer<S, M> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, S arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, S arg3, float f, float g) {
         ItemStack lv = ((BipedEntityRenderState)arg3).equippedChestStack;
         EquippableComponent lv2 = lv.get(DataComponentTypes.EQUIPPABLE);
         if (lv2 == null || lv2.assetId().isEmpty()) {
@@ -53,8 +53,7 @@ extends FeatureRenderer<S, M> {
         ElytraEntityModel lv4 = ((BipedEntityRenderState)arg3).baby ? this.babyModel : this.model;
         arg.push();
         arg.translate(0.0f, 0.0f, 0.125f);
-        lv4.setAngles((BipedEntityRenderState)arg3);
-        this.equipmentRenderer.render(EquipmentModel.LayerType.WINGS, lv2.assetId().get(), lv4, lv, arg, arg2, i, lv3);
+        this.equipmentRenderer.render(EquipmentModel.LayerType.WINGS, lv2.assetId().get(), lv4, arg3, lv, arg, arg2, i, lv3, ((BipedEntityRenderState)arg3).outlineColor, 0);
         arg.pop();
     }
 
@@ -63,11 +62,11 @@ extends FeatureRenderer<S, M> {
         if (state instanceof PlayerEntityRenderState) {
             PlayerEntityRenderState lv = (PlayerEntityRenderState)state;
             SkinTextures lv2 = lv.skinTextures;
-            if (lv2.elytraTexture() != null) {
-                return lv2.elytraTexture();
+            if (lv2.elytra() != null) {
+                return lv2.elytra().texturePath();
             }
-            if (lv2.capeTexture() != null && lv.capeVisible) {
-                return lv2.capeTexture();
+            if (lv2.cape() != null && lv.capeVisible) {
+                return lv2.cape().texturePath();
             }
         }
         return null;

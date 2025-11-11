@@ -4,7 +4,6 @@
 package net.minecraft.entity.mob;
 
 import com.google.common.annotations.VisibleForTesting;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.conversion.EntityConversionContext;
 import net.minecraft.entity.damage.DamageSource;
@@ -12,9 +11,6 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.AbstractSkeletonEntity;
-import net.minecraft.entity.mob.CreeperEntity;
-import net.minecraft.item.Items;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.storage.ReadView;
@@ -56,7 +52,7 @@ extends AbstractSkeletonEntity {
 
     @Override
     public void tick() {
-        if (!this.getWorld().isClient && this.isAlive() && !this.isAiDisabled()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && !this.isAiDisabled()) {
             if (this.inPowderSnow) {
                 if (this.isConverting()) {
                     --this.conversionTime;
@@ -103,7 +99,7 @@ extends AbstractSkeletonEntity {
     protected void convertToStray() {
         this.convertTo(EntityType.STRAY, EntityConversionContext.create(this, true, true), stray -> {
             if (!this.isSilent()) {
-                this.getWorld().syncWorldEvent(null, WorldEvents.SKELETON_CONVERTS_TO_STRAY, this.getBlockPos(), 0);
+                this.getEntityWorld().syncWorldEvent(null, WorldEvents.SKELETON_CONVERTS_TO_STRAY, this.getBlockPos(), 0);
             }
         });
     }
@@ -131,17 +127,6 @@ extends AbstractSkeletonEntity {
     @Override
     SoundEvent getStepSound() {
         return SoundEvents.ENTITY_SKELETON_STEP;
-    }
-
-    @Override
-    protected void dropEquipment(ServerWorld world, DamageSource source, boolean causedByPlayer) {
-        CreeperEntity lv2;
-        super.dropEquipment(world, source, causedByPlayer);
-        Entity lv = source.getAttacker();
-        if (lv instanceof CreeperEntity && (lv2 = (CreeperEntity)lv).shouldDropHead()) {
-            lv2.onHeadDropped();
-            this.dropItem(world, Items.SKELETON_SKULL);
-        }
     }
 }
 

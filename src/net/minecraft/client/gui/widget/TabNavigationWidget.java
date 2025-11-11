@@ -33,6 +33,7 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
 import net.minecraft.client.gui.widget.TabButtonWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -74,23 +75,23 @@ Selectable {
     }
 
     @Override
-    public boolean isMouseOver(double mouseX, double mouseY) {
-        return mouseX >= (double)this.grid.getX() && mouseY >= (double)this.grid.getY() && mouseX < (double)(this.grid.getX() + this.grid.getWidth()) && mouseY < (double)(this.grid.getY() + this.grid.getHeight());
+    public boolean isMouseOver(double d, double e) {
+        return d >= (double)this.grid.getX() && e >= (double)this.grid.getY() && d < (double)(this.grid.getX() + this.grid.getWidth()) && e < (double)(this.grid.getY() + this.grid.getHeight());
     }
 
     @Override
     public void setFocused(boolean focused) {
         super.setFocused(focused);
         if (this.getFocused() != null) {
-            this.getFocused().setFocused(focused);
+            this.setFocused(null);
         }
     }
 
     @Override
     public void setFocused(@Nullable Element focused) {
         TabButtonWidget lv;
-        if (focused instanceof TabButtonWidget && (lv = (TabButtonWidget)focused).isNarratable()) {
-            super.setFocused(focused);
+        super.setFocused(focused);
+        if (focused instanceof TabButtonWidget && (lv = (TabButtonWidget)focused).isInteractable()) {
             this.tabManager.setCurrentTab(lv.getTab(), true);
         }
     }
@@ -170,7 +171,7 @@ Selectable {
     public void selectTab(int index, boolean clickSound) {
         if (this.isFocused()) {
             this.setFocused((Element)this.tabButtons.get(index));
-        } else if (((TabButtonWidget)this.tabButtons.get(index)).isNarratable()) {
+        } else if (((TabButtonWidget)this.tabButtons.get(index)).isInteractable()) {
             this.tabManager.setCurrentTab((Tab)this.tabs.get(index), clickSound);
         }
     }
@@ -187,30 +188,32 @@ Selectable {
         }
     }
 
-    public boolean trySwitchTabsWithKey(int keyCode) {
-        int j;
-        if (Screen.hasControlDown() && (j = this.getTabForKey(keyCode)) != -1) {
-            this.selectTab(MathHelper.clamp(j, 0, this.tabs.size() - 1), true);
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int i;
+        if (input.hasCtrl() && (i = this.getTabForKey(input)) != -1) {
+            this.selectTab(MathHelper.clamp(i, 0, this.tabs.size() - 1), true);
             return true;
         }
         return false;
     }
 
-    private int getTabForKey(int keyCode) {
-        return this.getTabForKey(this.getCurrentTabIndex(), keyCode);
+    private int getTabForKey(KeyInput arg) {
+        return this.getTabForKey(this.getCurrentTabIndex(), arg);
     }
 
-    private int getTabForKey(int index, int keyCode) {
-        if (keyCode >= 49 && keyCode <= 57) {
-            return keyCode - 49;
+    private int getTabForKey(int index, KeyInput arg) {
+        int j = arg.asNumber();
+        if (j != -1) {
+            return Math.floorMod(j - 1, 10);
         }
-        if (keyCode == 258 && index != -1) {
-            int k = Screen.hasShiftDown() ? index - 1 : index + 1;
+        if (arg.isTab() && index != -1) {
+            int k = arg.hasShift() ? index - 1 : index + 1;
             int l = Math.floorMod(k, this.tabs.size());
             if (((TabButtonWidget)this.tabButtons.get((int)l)).active) {
                 return l;
             }
-            return this.getTabForKey(l, keyCode);
+            return this.getTabForKey(l, arg);
         }
         return -1;
     }

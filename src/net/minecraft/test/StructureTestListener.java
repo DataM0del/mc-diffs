@@ -4,10 +4,10 @@
 package net.minecraft.test;
 
 import com.google.common.base.MoreObjects;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.TestInstanceBlockEntity;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTestException;
 import net.minecraft.test.GameTestState;
@@ -36,13 +36,13 @@ implements TestListener {
 
     private void retry(GameTestState state, TestRunContext context, boolean lastPassed) {
         TestAttemptConfig lv = state.getTestAttemptConfig();
-        Object string = String.format("[Run: %4d, Ok: %4d, Fail: %4d", this.attempt, this.successes, this.attempt - this.successes);
+        Object string = String.format(Locale.ROOT, "[Run: %4d, Ok: %4d, Fail: %4d", this.attempt, this.successes, this.attempt - this.successes);
         if (!lv.isDisabled()) {
-            string = (String)string + String.format(", Left: %4d", lv.numberOfTries() - this.attempt);
+            string = (String)string + String.format(Locale.ROOT, ", Left: %4d", lv.numberOfTries() - this.attempt);
         }
         string = (String)string + "]";
         String string2 = String.valueOf(state.getId()) + " " + (lastPassed ? "passed" : "failed") + "! " + state.getElapsedMilliseconds() + "ms";
-        String string3 = String.format("%-53s%s", string, string2);
+        String string3 = String.format(Locale.ROOT, "%-53s%s", string, string2);
         if (lastPassed) {
             StructureTestListener.passTest(state, string3);
         } else {
@@ -128,7 +128,7 @@ implements TestListener {
         Throwable throwable2 = MoreObjects.firstNonNull(ExceptionUtils.getRootCause(output), output);
         if (throwable2 instanceof PositionedException) {
             PositionedException lv = (PositionedException)throwable2;
-            StructureTestListener.addGameTestMarker(test.getWorld(), lv.getPos(), lv.getDebugMessage());
+            test.getTestInstanceBlockEntity().addError(lv.getPos(), lv.getDebugMessage());
         }
         TestFailureLogger.failTest(test);
     }
@@ -142,10 +142,6 @@ implements TestListener {
 
     protected static void sendMessageToAllPlayers(ServerWorld world, Formatting formatting, String message) {
         world.getPlayers(player -> true).forEach(player -> player.sendMessage(Text.literal(message).formatted(formatting)));
-    }
-
-    private static void addGameTestMarker(ServerWorld world, BlockPos pos, String message) {
-        DebugInfoSender.addGameTestMarker(world, pos, message, -2130771968, Integer.MAX_VALUE);
     }
 }
 

@@ -54,7 +54,7 @@ extends AbstractMinecartEntity {
     @Override
     public void tick() {
         super.tick();
-        if (!this.getWorld().isClient()) {
+        if (!this.getEntityWorld().isClient()) {
             if (this.fuel > 0) {
                 --this.fuel;
             }
@@ -64,7 +64,7 @@ extends AbstractMinecartEntity {
             this.setLit(this.fuel > 0);
         }
         if (this.isLit() && this.random.nextInt(4) == 0) {
-            this.getWorld().addParticleClient(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.8, this.getZ(), 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 0.8, this.getZ(), 0.0, 0.0, 0.0);
         }
     }
 
@@ -110,14 +110,22 @@ extends AbstractMinecartEntity {
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
-        if (lv.isIn(ItemTags.FURNACE_MINECART_FUEL) && this.fuel + 3600 <= 32000) {
+        if (this.addFuel(player.getEntityPos(), lv)) {
             lv.decrementUnlessCreative(1, player);
-            this.fuel += 3600;
-        }
-        if (this.fuel > 0) {
-            this.pushVec = this.getPos().subtract(player.getPos()).getHorizontal();
         }
         return ActionResult.SUCCESS;
+    }
+
+    public boolean addFuel(Vec3d velocity, ItemStack stack) {
+        if (stack.isIn(ItemTags.FURNACE_MINECART_FUEL) && this.fuel + 3600 <= 32000) {
+            this.fuel += 3600;
+        } else {
+            return false;
+        }
+        if (this.fuel > 0) {
+            this.pushVec = this.getEntityPos().subtract(velocity).getHorizontal();
+        }
+        return true;
     }
 
     @Override

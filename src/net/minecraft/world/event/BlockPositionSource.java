@@ -15,15 +15,10 @@ import net.minecraft.world.World;
 import net.minecraft.world.event.PositionSource;
 import net.minecraft.world.event.PositionSourceType;
 
-public class BlockPositionSource
-implements PositionSource {
-    public static final MapCodec<BlockPositionSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(blockPositionSource -> blockPositionSource.pos)).apply((Applicative<BlockPositionSource, ?>)instance, BlockPositionSource::new));
-    public static final PacketCodec<ByteBuf, BlockPositionSource> PACKET_CODEC = PacketCodec.tuple(BlockPos.PACKET_CODEC, source -> source.pos, BlockPositionSource::new);
-    private final BlockPos pos;
-
-    public BlockPositionSource(BlockPos pos) {
-        this.pos = pos;
-    }
+public record BlockPositionSource(BlockPos pos) implements PositionSource
+{
+    public static final MapCodec<BlockPositionSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(BlockPositionSource::pos)).apply((Applicative<BlockPositionSource, ?>)instance, BlockPositionSource::new));
+    public static final PacketCodec<ByteBuf, BlockPositionSource> PACKET_CODEC = PacketCodec.tuple(BlockPos.PACKET_CODEC, BlockPositionSource::pos, BlockPositionSource::new);
 
     @Override
     public Optional<Vec3d> getPos(World world) {

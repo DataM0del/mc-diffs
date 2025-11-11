@@ -19,8 +19,8 @@ import net.minecraft.client.render.model.json.Transformation;
 import net.minecraft.item.ItemDisplayContext;
 
 @Environment(value=EnvType.CLIENT)
-public record ModelTransformation(Transformation thirdPersonLeftHand, Transformation thirdPersonRightHand, Transformation firstPersonLeftHand, Transformation firstPersonRightHand, Transformation head, Transformation gui, Transformation ground, Transformation fixed) {
-    public static final ModelTransformation NONE = new ModelTransformation(Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY);
+public record ModelTransformation(Transformation thirdPersonLeftHand, Transformation thirdPersonRightHand, Transformation firstPersonLeftHand, Transformation firstPersonRightHand, Transformation head, Transformation gui, Transformation ground, Transformation fixed, Transformation fixedFromBottom) {
+    public static final ModelTransformation NONE = new ModelTransformation(Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY, Transformation.IDENTITY);
 
     public Transformation getTransformation(ItemDisplayContext renderMode) {
         return switch (renderMode) {
@@ -32,6 +32,7 @@ public record ModelTransformation(Transformation thirdPersonLeftHand, Transforma
             case ItemDisplayContext.GUI -> this.gui;
             case ItemDisplayContext.GROUND -> this.ground;
             case ItemDisplayContext.FIXED -> this.fixed;
+            case ItemDisplayContext.ON_SHELF -> this.fixedFromBottom;
             default -> Transformation.IDENTITY;
         };
     }
@@ -59,7 +60,8 @@ public record ModelTransformation(Transformation thirdPersonLeftHand, Transforma
             Transformation lv6 = this.parseModelTransformation(jsonDeserializationContext, jsonObject, ItemDisplayContext.GUI);
             Transformation lv7 = this.parseModelTransformation(jsonDeserializationContext, jsonObject, ItemDisplayContext.GROUND);
             Transformation lv8 = this.parseModelTransformation(jsonDeserializationContext, jsonObject, ItemDisplayContext.FIXED);
-            return new ModelTransformation(lv2, lv, lv4, lv3, lv5, lv6, lv7, lv8);
+            Transformation lv9 = this.parseModelTransformation(jsonDeserializationContext, jsonObject, ItemDisplayContext.ON_SHELF);
+            return new ModelTransformation(lv2, lv, lv4, lv3, lv5, lv6, lv7, lv8, lv9);
         }
 
         private Transformation parseModelTransformation(JsonDeserializationContext ctx, JsonObject json, ItemDisplayContext displayContext) {

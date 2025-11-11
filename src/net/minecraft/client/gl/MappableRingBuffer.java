@@ -26,7 +26,7 @@ implements AutoCloseable {
 
     public MappableRingBuffer(Supplier<String> nameSupplier, int usage, int size) {
         GpuDevice gpuDevice = RenderSystem.getDevice();
-        if ((usage & 1) == 0 && (usage & 2) == 0) {
+        if ((usage & GpuBuffer.USAGE_MAP_READ) == 0 && (usage & GpuBuffer.USAGE_MAP_WRITE) == 0) {
             throw new IllegalArgumentException("MappableRingBuffer requires at least one of USAGE_MAP_READ or USAGE_MAP_WRITE");
         }
         for (int k = 0; k < 3; ++k) {

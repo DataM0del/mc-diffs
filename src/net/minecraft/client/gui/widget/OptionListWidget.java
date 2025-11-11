@@ -11,7 +11,6 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
@@ -89,16 +88,6 @@ extends ElementListWidget<WidgetEntry> {
         }
     }
 
-    public Optional<Element> getHoveredWidget(double mouseX, double mouseY) {
-        for (WidgetEntry lv : this.children()) {
-            for (Element element : lv.children()) {
-                if (!element.isMouseOver(mouseX, mouseY)) continue;
-                return Optional.of(element);
-            }
-        }
-        return Optional.empty();
-    }
-
     @Environment(value=EnvType.CLIENT)
     protected static class OptionWidgetEntry
     extends WidgetEntry {
@@ -146,13 +135,13 @@ extends ElementListWidget<WidgetEntry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            int p = 0;
-            int q = this.screen.width / 2 - 155;
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            int k = 0;
+            int l = this.screen.width / 2 - 155;
             for (ClickableWidget lv : this.widgets) {
-                lv.setPosition(q + p, y);
-                lv.render(context, mouseX, mouseY, tickProgress);
-                p += 160;
+                lv.setPosition(l + k, this.getContentY());
+                lv.render(context, mouseX, mouseY, deltaTicks);
+                k += 160;
             }
         }
 

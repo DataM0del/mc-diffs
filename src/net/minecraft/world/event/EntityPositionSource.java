@@ -43,7 +43,7 @@ implements PositionSource {
         if (this.source.left().isEmpty()) {
             this.findEntityInWorld(world);
         }
-        return this.source.left().map(entity -> entity.getPos().add(0.0, this.yOffset, 0.0));
+        return this.source.left().map(entity -> entity.getEntityPos().add(0.0, this.yOffset, 0.0));
     }
 
     private void findEntityInWorld(World world) {
@@ -61,7 +61,7 @@ implements PositionSource {
         });
     }
 
-    private UUID getUuid() {
+    public UUID getUuid() {
         return this.source.map(Entity::getUuid, entityId -> entityId.map(Function.identity(), entityIdx -> {
             throw new RuntimeException("Unable to get entityId from uuid");
         }));

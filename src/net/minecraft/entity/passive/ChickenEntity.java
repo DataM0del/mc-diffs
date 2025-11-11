@@ -113,7 +113,7 @@ extends AnimalEntity {
             this.setVelocity(lv.multiply(1.0, 0.6, 1.0));
         }
         this.flapProgress += this.flapSpeed * 2.0f;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             if (this.isAlive() && !this.isBaby() && !this.hasJockey() && --this.eggLayTime <= 0) {

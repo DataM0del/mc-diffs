@@ -66,7 +66,7 @@ public record EquippableComponent(EquipmentSlot slot, RegistryEntry<SoundEvent> 
         if (EnchantmentHelper.hasAnyEnchantmentsWith(lv, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE) && !player.isCreative() || ItemStack.areItemsAndComponentsEqual(stack, lv)) {
             return ActionResult.FAIL;
         }
-        if (!player.getWorld().isClient()) {
+        if (!player.getEntityWorld().isClient()) {
             player.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
         }
         if (stack.getCount() <= 1) {
@@ -88,7 +88,7 @@ public record EquippableComponent(EquipmentSlot slot, RegistryEntry<SoundEvent> 
         if (!entity.canEquip(stack, this.slot) || entity.hasStackEquipped(this.slot) || !entity.isAlive()) {
             return ActionResult.PASS;
         }
-        if (!player.getWorld().isClient()) {
+        if (!player.getEntityWorld().isClient()) {
             entity.equipStack(this.slot, stack.split(1));
             if (entity instanceof MobEntity) {
                 MobEntity lv = (MobEntity)entity;

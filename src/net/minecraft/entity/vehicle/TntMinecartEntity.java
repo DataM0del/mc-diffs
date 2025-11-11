@@ -62,12 +62,12 @@ extends AbstractMinecartEntity {
         super.tick();
         if (this.fuseTicks > 0) {
             --this.fuseTicks;
-            this.getWorld().addParticleClient(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 0.0, 0.0, 0.0);
         } else if (this.fuseTicks == 0) {
             this.explode(this.damageSource, this.getVelocity().horizontalLengthSquared());
         }
         if (this.horizontalCollision && (d = this.getVelocity().horizontalLengthSquared()) >= (double)0.01f) {
-            this.explode(d);
+            this.explode(this.damageSource, d);
         }
     }
 
@@ -105,12 +105,8 @@ extends AbstractMinecartEntity {
         return new ItemStack(Items.TNT_MINECART);
     }
 
-    protected void explode(double power) {
-        this.explode(null, power);
-    }
-
     protected void explode(@Nullable DamageSource damageSource, double power) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (lv.getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
@@ -127,7 +123,7 @@ extends AbstractMinecartEntity {
     public boolean handleFallDamage(double fallDistance, float damagePerDistance, DamageSource damageSource) {
         if (fallDistance >= 3.0) {
             double e = fallDistance / 10.0;
-            this.explode(e * e);
+            this.explode(this.damageSource, e * e);
         }
         return super.handleFallDamage(fallDistance, damagePerDistance, damageSource);
     }
@@ -150,18 +146,18 @@ extends AbstractMinecartEntity {
 
     public void prime(@Nullable DamageSource source) {
         ServerWorld lv;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld && !(lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
             return;
         }
         this.fuseTicks = 80;
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (source != null && this.damageSource == null) {
                 this.damageSource = this.getDamageSources().explosion(this, source.getAttacker());
             }
-            this.getWorld().sendEntityStatus(this, EntityStatuses.SET_SHEEP_EAT_GRASS_TIMER_OR_PRIME_TNT_MINECART);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.SET_SHEEP_EAT_GRASS_TIMER_OR_PRIME_TNT_MINECART);
             if (!this.isSilent()) {
-                this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.BLOCKS, 1.0f, 1.0f);
+                this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_TNT_PRIMED, SoundCategory.BLOCKS, 1.0f, 1.0f);
             }
         }
     }

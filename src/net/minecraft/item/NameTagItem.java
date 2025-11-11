@@ -23,7 +23,7 @@ extends Item {
     public ActionResult useOnEntity(ItemStack stack, PlayerEntity user, LivingEntity entity, Hand hand) {
         Text lv = stack.get(DataComponentTypes.CUSTOM_NAME);
         if (lv != null && entity.getType().isSaveable()) {
-            if (!user.getWorld().isClient && entity.isAlive()) {
+            if (!user.getEntityWorld().isClient() && entity.isAlive()) {
                 entity.setCustomName(lv);
                 if (entity instanceof MobEntity) {
                     MobEntity lv2 = (MobEntity)entity;

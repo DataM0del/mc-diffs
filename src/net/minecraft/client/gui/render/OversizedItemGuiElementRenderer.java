@@ -19,6 +19,8 @@ import net.minecraft.client.gui.render.state.special.OversizedItemGuiElementRend
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
+import net.minecraft.client.render.command.RenderDispatcher;
 import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import org.jetbrains.annotations.Nullable;
@@ -70,7 +72,10 @@ extends SpecialGuiElementRenderer<OversizedItemGuiElementRenderState> {
         } else {
             MinecraftClient.getInstance().gameRenderer.getDiffuseLighting().setShaderLights(DiffuseLighting.Type.ITEMS_3D);
         }
-        lv3.render(arg2, this.vertexConsumers, 0xF000F0, OverlayTexture.DEFAULT_UV);
+        RenderDispatcher lv4 = MinecraftClient.getInstance().gameRenderer.getEntityRenderDispatcher();
+        OrderedRenderCommandQueueImpl lv5 = lv4.getQueue();
+        lv3.render(arg2, lv5, 0xF000F0, OverlayTexture.DEFAULT_UV, 0);
+        lv4.render();
         this.modelKey = lv3.getModelKey();
     }
 

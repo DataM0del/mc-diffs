@@ -8,6 +8,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Objects;
 import net.minecraft.server.ServerConfigEntry;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
@@ -20,6 +21,7 @@ extends ServerConfigEntry<T> {
     protected final String source;
     @Nullable
     protected final Date expiryDate;
+    @Nullable
     protected final String reason;
 
     public BanEntry(@Nullable T key, @Nullable Date creationDate, @Nullable String source, @Nullable Date expiryDate, @Nullable String reason) {
@@ -27,7 +29,7 @@ extends ServerConfigEntry<T> {
         this.creationDate = creationDate == null ? new Date() : creationDate;
         this.source = source == null ? "(Unknown)" : source;
         this.expiryDate = expiryDate;
-        this.reason = reason == null ? "Banned by an operator." : reason;
+        this.reason = reason;
     }
 
     protected BanEntry(@Nullable T key, JsonObject json) {
@@ -47,7 +49,7 @@ extends ServerConfigEntry<T> {
             date2 = null;
         }
         this.expiryDate = date2;
-        this.reason = json.has("reason") ? json.get("reason").getAsString() : "Banned by an operator.";
+        this.reason = json.has("reason") ? json.get("reason").getAsString() : null;
     }
 
     public Date getCreationDate() {
@@ -63,8 +65,14 @@ extends ServerConfigEntry<T> {
         return this.expiryDate;
     }
 
+    @Nullable
     public String getReason() {
         return this.reason;
+    }
+
+    public Text getReasonText() {
+        String string = this.getReason();
+        return string == null ? Text.translatable("multiplayer.disconnect.banned.reason.default") : Text.literal(string);
     }
 
     public abstract Text toText();
@@ -83,6 +91,17 @@ extends ServerConfigEntry<T> {
         json.addProperty("source", this.source);
         json.addProperty("expires", this.expiryDate == null ? FOREVER : DATE_FORMAT.format(this.expiryDate));
         json.addProperty("reason", this.reason);
+    }
+
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || this.getClass() != o.getClass()) {
+            return false;
+        }
+        BanEntry lv = (BanEntry)o;
+        return Objects.equals(this.source, lv.source) && Objects.equals(this.expiryDate, lv.expiryDate) && Objects.equals(this.reason, lv.reason) && Objects.equals(this.getKey(), lv.getKey());
     }
 }
 

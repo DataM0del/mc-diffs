@@ -42,7 +42,7 @@ implements Packet<ClientPlayPacketListener> {
     }
 
     private ChunkDeltaUpdateS2CPacket(PacketByteBuf buf) {
-        this.sectionPos = ChunkSectionPos.from(buf.readLong());
+        this.sectionPos = (ChunkSectionPos)ChunkSectionPos.PACKET_CODEC.decode(buf);
         int i = buf.readVarInt();
         this.positions = new short[i];
         this.blockStates = new BlockState[i];
@@ -54,7 +54,7 @@ implements Packet<ClientPlayPacketListener> {
     }
 
     private void write(PacketByteBuf buf) {
-        buf.writeLong(this.sectionPos.asLong());
+        ChunkSectionPos.PACKET_CODEC.encode(buf, this.sectionPos);
         buf.writeVarInt(this.positions.length);
         for (int i = 0; i < this.positions.length; ++i) {
             buf.writeVarLong((long)Block.getRawIdFromState(this.blockStates[i]) << 12 | (long)this.positions[i]);

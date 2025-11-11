@@ -139,8 +139,8 @@ implements Monster {
 
     @Override
     public void addFlapEffects() {
-        if (this.getWorld().isClient && !this.isSilent()) {
-            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_FLAP, this.getSoundCategory(), 5.0f, 0.8f + this.random.nextFloat() * 0.3f, false);
+        if (this.getEntityWorld().isClient() && !this.isSilent()) {
+            this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_FLAP, this.getSoundCategory(), 5.0f, 0.8f + this.random.nextFloat() * 0.3f, false);
         }
     }
 
@@ -159,14 +159,14 @@ implements Monster {
         EnderDragonFight lv2;
         World world;
         this.addAirTravelEffects();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.setHealth(this.getHealth());
             if (!this.isSilent() && !this.phaseManager.getCurrent().isSittingOrHovering() && --this.ticksUntilNextGrowl < 0) {
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_GROWL, this.getSoundCategory(), 2.5f, 0.8f + this.random.nextFloat() * 0.3f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_GROWL, this.getSoundCategory(), 2.5f, 0.8f + this.random.nextFloat() * 0.3f, false);
                 this.ticksUntilNextGrowl = 200 + this.random.nextInt(200);
             }
         }
-        if (this.fight == null && (world = this.getWorld()) instanceof ServerWorld && (lv2 = (lv = (ServerWorld)world).getEnderDragonFight()) != null && this.getUuid().equals(lv2.getDragonUuid())) {
+        if (this.fight == null && (world = this.getEntityWorld()) instanceof ServerWorld && (lv2 = (lv = (ServerWorld)world).getEnderDragonFight()) != null && this.getUuid().equals(lv2.getDragonUuid())) {
             this.fight = lv2;
         }
         this.lastWingPosition = this.wingPosition;
@@ -174,7 +174,7 @@ implements Monster {
             float f = (this.random.nextFloat() - 0.5f) * 8.0f;
             float g = (this.random.nextFloat() - 0.5f) * 4.0f;
             float h = (this.random.nextFloat() - 0.5f) * 8.0f;
-            this.getWorld().addParticleClient(ParticleTypes.EXPLOSION, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(ParticleTypes.EXPLOSION, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h, 0.0, 0.0, 0.0);
             return;
         }
         this.tickWithEndCrystals();
@@ -187,7 +187,7 @@ implements Monster {
             return;
         }
         this.frameTracker.tick(this.getY(), this.getYaw());
-        World world2 = this.getWorld();
+        World world2 = this.getEntityWorld();
         if (!(world2 instanceof ServerWorld)) {
             this.interpolator.tick();
             this.phaseManager.getCurrent().clientTick();
@@ -234,7 +234,7 @@ implements Monster {
                 this.setVelocity(this.getVelocity().multiply(p, 0.91f, p));
             }
         }
-        if (!this.getWorld().isClient()) {
+        if (!this.getEntityWorld().isClient()) {
             this.tickBlockCollision();
         }
         this.bodyYaw = this.getYaw();
@@ -251,7 +251,7 @@ implements Monster {
         this.movePart(this.body, v * 0.5f, 0.0, -w * 0.5f);
         this.movePart(this.rightWing, w * 4.5f, 2.0, v * 4.5f);
         this.movePart(this.leftWing, w * -4.5f, 2.0, v * -4.5f);
-        World world3 = this.getWorld();
+        World world3 = this.getEntityWorld();
         if (world3 instanceof ServerWorld) {
             ServerWorld lv10 = (ServerWorld)world3;
             if (this.hurtTime == 0) {
@@ -286,7 +286,7 @@ implements Monster {
             o = (float)(aa + 1) * 2.0f;
             this.movePart(lv12, -(v * 1.5f + ac * o) * s, lv13.y() - lv11.y() - (double)((o + 1.5f) * t) + 1.5, (w * 1.5f + m * o) * s);
         }
-        World world4 = this.getWorld();
+        World world4 = this.getEntityWorld();
         if (world4 instanceof ServerWorld) {
             ServerWorld lv14 = (ServerWorld)world4;
             this.slowedDownByBlock = this.destroyBlocks(lv14, this.head.getBoundingBox()) | this.destroyBlocks(lv14, this.neck.getBoundingBox()) | this.destroyBlocks(lv14, this.body.getBoundingBox());
@@ -326,7 +326,7 @@ implements Monster {
             }
         }
         if (this.random.nextInt(10) == 0) {
-            List<EndCrystalEntity> list = this.getWorld().getNonSpectatingEntities(EndCrystalEntity.class, this.getBoundingBox().expand(32.0));
+            List<EndCrystalEntity> list = this.getEntityWorld().getNonSpectatingEntities(EndCrystalEntity.class, this.getBoundingBox().expand(32.0));
             EndCrystalEntity lv = null;
             double d = Double.MAX_VALUE;
             for (EndCrystalEntity lv2 : list) {
@@ -459,16 +459,16 @@ implements Monster {
             float f = (this.random.nextFloat() - 0.5f) * 8.0f;
             float g = (this.random.nextFloat() - 0.5f) * 4.0f;
             float h2 = (this.random.nextFloat() - 0.5f) * 8.0f;
-            this.getWorld().addParticleClient(ParticleTypes.EXPLOSION_EMITTER, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h2, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(ParticleTypes.EXPLOSION_EMITTER, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h2, 0.0, 0.0, 0.0);
         }
         int i = 500;
         if (this.fight != null && !this.fight.hasPreviouslyKilled()) {
             i = 12000;
         }
-        if ((h2 = this.getWorld()) instanceof ServerWorld) {
+        if ((h2 = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)h2;
             if (this.ticksSinceDeath > 150 && this.ticksSinceDeath % 5 == 0 && lv.getGameRules().getBoolean(GameRules.DO_MOB_LOOT)) {
-                ExperienceOrbEntity.spawn(lv, this.getPos(), MathHelper.floor((float)i * 0.08f));
+                ExperienceOrbEntity.spawn(lv, this.getEntityPos(), MathHelper.floor((float)i * 0.08f));
             }
             if (this.ticksSinceDeath == 1 && !this.isSilent()) {
                 lv.syncGlobalEvent(WorldEvents.ENDER_DRAGON_DIES, this.getBlockPos(), 0);
@@ -478,12 +478,12 @@ implements Monster {
         this.move(MovementType.SELF, lv2);
         for (EnderDragonPart lv3 : this.parts) {
             lv3.resetPosition();
-            lv3.setPosition(lv3.getPos().add(lv2));
+            lv3.setPosition(lv3.getEntityPos().add(lv2));
         }
-        if (this.ticksSinceDeath == 200 && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.ticksSinceDeath == 200 && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv4 = (ServerWorld)world;
             if (lv4.getGameRules().getBoolean(GameRules.DO_MOB_LOOT)) {
-                ExperienceOrbEntity.spawn(lv4, this.getPos(), MathHelper.floor((float)i * 0.2f));
+                ExperienceOrbEntity.spawn(lv4, this.getEntityPos(), MathHelper.floor((float)i * 0.2f));
             }
             if (this.fight != null) {
                 this.fight.dragonKilled(this);
@@ -511,7 +511,7 @@ implements Monster {
                     l = MathHelper.floor(20.0f * MathHelper.cos(2.0f * ((float)(-Math.PI) + 0.7853982f * (float)(k -= 20))));
                     m = MathHelper.floor(20.0f * MathHelper.sin(2.0f * ((float)(-Math.PI) + 0.7853982f * (float)k)));
                 }
-                int n = Math.max(73, this.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(l, 0, m)).getY() + j);
+                int n = Math.max(73, this.getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, new BlockPos(l, 0, m)).getY() + j);
                 this.pathNodes[i] = new PathNode(l, n, m);
             }
             this.pathNodeConnections[0] = 6146;
@@ -693,8 +693,8 @@ implements Monster {
         Phase lv = this.phaseManager.getCurrent();
         PhaseType<? extends Phase> lv2 = lv.getType();
         if (lv2 == PhaseType.LANDING || lv2 == PhaseType.TAKEOFF) {
-            BlockPos lv3 = this.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, EndPortalFeature.offsetOrigin(this.fightOrigin));
-            float g = Math.max((float)Math.sqrt(lv3.getSquaredDistance(this.getPos())) / 4.0f, 1.0f);
+            BlockPos lv3 = this.getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, EndPortalFeature.offsetOrigin(this.fightOrigin));
+            float g = Math.max((float)Math.sqrt(lv3.getSquaredDistance(this.getEntityPos())) / 4.0f, 1.0f);
             float h = 6.0f / g;
             float i = this.getPitch();
             float j = 1.5f;
@@ -725,7 +725,7 @@ implements Monster {
 
     @Override
     public void onTrackedDataSet(TrackedData<?> data) {
-        if (PHASE_TYPE.equals(data) && this.getWorld().isClient) {
+        if (PHASE_TYPE.equals(data) && this.getEntityWorld().isClient()) {
             this.phaseManager.setPhase(PhaseType.getFromId(this.getDataTracker().get(PHASE_TYPE)));
         }
         super.onTrackedDataSet(data);

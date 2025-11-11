@@ -22,7 +22,7 @@ import net.minecraft.util.math.MathHelper;
 
 @Environment(value=EnvType.CLIENT)
 public class BookModel
-extends Model {
+extends Model<BookModelState> {
     private static final String LEFT_PAGES = "left_pages";
     private static final String RIGHT_PAGES = "right_pages";
     private static final String FLIP_PAGE1 = "flip_page1";
@@ -58,18 +58,24 @@ extends Model {
         return TexturedModelData.of(lv, 64, 32);
     }
 
-    public void setPageAngles(float pageTurnAmount, float leftFlipAmount, float rightFlipAmount, float pageTurnSpeed) {
-        float j = (MathHelper.sin(pageTurnAmount * 0.02f) * 0.1f + 1.25f) * pageTurnSpeed;
-        this.leftCover.yaw = (float)Math.PI + j;
-        this.rightCover.yaw = -j;
-        this.leftPages.yaw = j;
-        this.rightPages.yaw = -j;
-        this.leftFlippingPage.yaw = j - j * 2.0f * leftFlipAmount;
-        this.rightFlippingPage.yaw = j - j * 2.0f * rightFlipAmount;
-        this.leftPages.originX = MathHelper.sin(j);
-        this.rightPages.originX = MathHelper.sin(j);
-        this.leftFlippingPage.originX = MathHelper.sin(j);
-        this.rightFlippingPage.originX = MathHelper.sin(j);
+    @Override
+    public void setAngles(BookModelState arg) {
+        super.setAngles(arg);
+        float f = (MathHelper.sin(arg.pageTurnAmount * 0.02f) * 0.1f + 1.25f) * arg.pageTurnSpeed;
+        this.leftCover.yaw = (float)Math.PI + f;
+        this.rightCover.yaw = -f;
+        this.leftPages.yaw = f;
+        this.rightPages.yaw = -f;
+        this.leftFlippingPage.yaw = f - f * 2.0f * arg.leftFlipAmount;
+        this.rightFlippingPage.yaw = f - f * 2.0f * arg.rightFlipAmount;
+        this.leftPages.originX = MathHelper.sin(f);
+        this.rightPages.originX = MathHelper.sin(f);
+        this.leftFlippingPage.originX = MathHelper.sin(f);
+        this.rightFlippingPage.originX = MathHelper.sin(f);
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public record BookModelState(float pageTurnAmount, float leftFlipAmount, float rightFlipAmount, float pageTurnSpeed) {
     }
 }
 

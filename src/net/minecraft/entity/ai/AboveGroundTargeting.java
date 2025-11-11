@@ -24,7 +24,7 @@ public class AboveGroundTargeting {
             if (lv2 == null) {
                 return null;
             }
-            if (NavigationConditions.isWaterAt(entity, lv2 = FuzzyPositions.upWhile(lv2, entity.getRandom().nextInt(maxAboveSolid - minAboveSolid + 1) + minAboveSolid, entity.getWorld().getTopYInclusive(), pos -> NavigationConditions.isSolidAt(entity, pos))) || NavigationConditions.hasPathfindingPenalty(entity, lv2)) {
+            if (NavigationConditions.isWaterAt(entity, lv2 = FuzzyPositions.upWhile(lv2, entity.getRandom().nextInt(maxAboveSolid - minAboveSolid + 1) + minAboveSolid, entity.getEntityWorld().getTopYInclusive(), pos -> NavigationConditions.isSolidAt(entity, pos))) || NavigationConditions.hasPathfindingPenalty(entity, lv2)) {
                 return null;
             }
             return lv2;

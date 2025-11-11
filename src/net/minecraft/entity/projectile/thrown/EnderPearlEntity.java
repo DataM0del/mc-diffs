@@ -76,24 +76,20 @@ extends ThrownItemEntity {
     @Nullable
     public Entity getOwner() {
         World world;
-        if (this.owner == null || !((world = this.getWorld()) instanceof ServerWorld)) {
+        if (this.owner == null || !((world = this.getEntityWorld()) instanceof ServerWorld)) {
             return super.getOwner();
         }
         ServerWorld lv = (ServerWorld)world;
-        return this.owner.resolve(uuid -> EnderPearlEntity.resolveOwner(lv, uuid), Entity.class);
+        return this.owner.getEntityByClass(lv, Entity.class);
     }
 
     @Nullable
-    private static Entity resolveOwner(ServerWorld world, UUID uuid) {
-        Entity lv = world.getEntity(uuid);
+    private static Entity getPlayer(ServerWorld world, UUID uuid) {
+        Entity lv = world.getEntityAnyDimension(uuid);
         if (lv != null) {
             return lv;
         }
-        for (ServerWorld lv2 : world.getServer().getWorlds()) {
-            if (lv2 == world || (lv = lv2.getEntity(uuid)) == null) continue;
-            return lv;
-        }
-        return null;
+        return world.getServer().getPlayerManager().getPlayer(uuid);
     }
 
     @Override
@@ -109,9 +105,9 @@ extends ThrownItemEntity {
             block13: {
                 super.onCollision(hitResult);
                 for (int i = 0; i < 32; ++i) {
-                    this.getWorld().addParticleClient(ParticleTypes.PORTAL, this.getX(), this.getY() + this.random.nextDouble() * 2.0, this.getZ(), this.random.nextGaussian(), 0.0, this.random.nextGaussian());
+                    this.getEntityWorld().addParticleClient(ParticleTypes.PORTAL, this.getX(), this.getY() + this.random.nextDouble() * 2.0, this.getZ(), this.random.nextGaussian(), 0.0, this.random.nextGaussian());
                 }
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (!(world instanceof ServerWorld)) break block13;
                 lv = (ServerWorld)world;
                 if (!this.isRemoved()) break block14;
@@ -129,7 +125,7 @@ extends ThrownItemEntity {
             if (lv4.networkHandler.isConnectionOpen()) {
                 ServerPlayerEntity lv6;
                 EndermiteEntity lv5;
-                if (this.random.nextFloat() < 0.05f && lv.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING) && (lv5 = EntityType.ENDERMITE.create(lv, SpawnReason.TRIGGERED)) != null) {
+                if (this.random.nextFloat() < 0.05f && lv.method_74962() && (lv5 = EntityType.ENDERMITE.create(lv, SpawnReason.TRIGGERED)) != null) {
                     lv5.refreshPositionAndAngles(lv2.getX(), lv2.getY(), lv2.getZ(), lv2.getYaw(), lv2.getPitch());
                     lv.spawnEntity(lv5);
                 }
@@ -139,7 +135,7 @@ extends ThrownItemEntity {
                 if ((lv6 = lv4.teleportTo(new TeleportTarget(lv, lv3, Vec3d.ZERO, 0.0f, 0.0f, PositionFlag.combine(PositionFlag.ROT, PositionFlag.DELTA), TeleportTarget.NO_OP))) != null) {
                     lv6.onLanding();
                     lv6.clearCurrentExplosion();
-                    lv6.damage(lv4.getWorld(), this.getDamageSources().enderPearl(), 5.0f);
+                    lv6.damage(lv4.getEntityWorld(), this.getDamageSources().enderPearl(), 5.0f);
                 }
                 this.playTeleportSound(lv, lv3);
             }
@@ -154,7 +150,7 @@ extends ThrownItemEntity {
     }
 
     private static boolean canTeleportEntityTo(Entity entity, World world) {
-        if (entity.getWorld().getRegistryKey() == world.getRegistryKey()) {
+        if (entity.getEntityWorld().getRegistryKey() == world.getRegistryKey()) {
             if (entity instanceof LivingEntity) {
                 LivingEntity lv = (LivingEntity)entity;
                 return lv.isAlive() && !lv.isSleeping();
@@ -169,12 +165,18 @@ extends ThrownItemEntity {
      */
     @Override
     public void tick() {
-        i = ChunkSectionPos.getSectionCoordFloored(this.getPos().getX());
-        j = ChunkSectionPos.getSectionCoordFloored(this.getPos().getZ());
-        lv = this.getOwner();
-        if (!(lv instanceof ServerPlayerEntity)) ** GOTO lbl-1000
-        lv2 = (ServerPlayerEntity)lv;
-        if (!lv.isAlive() && lv2.getWorld().getGameRules().getBoolean(GameRules.ENDER_PEARLS_VANISH_ON_DEATH)) {
+        var2_1 = this.getEntityWorld();
+        if (!(var2_1 instanceof ServerWorld)) {
+            super.tick();
+            return;
+        }
+        lv = (ServerWorld)var2_1;
+        i = ChunkSectionPos.getSectionCoordFloored(this.getEntityPos().getX());
+        j = ChunkSectionPos.getSectionCoordFloored(this.getEntityPos().getZ());
+        v0 = lv2 = this.owner != null ? EnderPearlEntity.getPlayer(lv, this.owner.getUuid()) : null;
+        if (!(lv2 instanceof ServerPlayerEntity)) ** GOTO lbl-1000
+        lv3 = (ServerPlayerEntity)lv2;
+        if (!lv2.isAlive() && !lv3.notInAnyWorld && lv3.getEntityWorld().getGameRules().getBoolean(GameRules.ENDER_PEARLS_VANISH_ON_DEATH)) {
             this.discard();
         } else lbl-1000:
         // 2 sources
@@ -185,10 +187,10 @@ extends ThrownItemEntity {
         if (!this.isAlive()) {
             return;
         }
-        lv3 = BlockPos.ofFloored(this.getPos());
-        if ((--this.chunkTicketExpiryTicks <= 0L || i != ChunkSectionPos.getSectionCoord(lv3.getX()) || j != ChunkSectionPos.getSectionCoord(lv3.getZ())) && lv instanceof ServerPlayerEntity) {
-            lv4 = (ServerPlayerEntity)lv;
-            this.chunkTicketExpiryTicks = lv4.handleThrownEnderPearl(this);
+        lv4 = BlockPos.ofFloored(this.getEntityPos());
+        if ((--this.chunkTicketExpiryTicks <= 0L || i != ChunkSectionPos.getSectionCoord(lv4.getX()) || j != ChunkSectionPos.getSectionCoord(lv4.getZ())) && lv2 instanceof ServerPlayerEntity) {
+            lv5 = (ServerPlayerEntity)lv2;
+            this.chunkTicketExpiryTicks = lv5.handleThrownEnderPearl(this);
         }
     }
 
@@ -201,7 +203,7 @@ extends ThrownItemEntity {
     public Entity teleportTo(TeleportTarget teleportTarget) {
         Entity lv = super.teleportTo(teleportTarget);
         if (lv != null) {
-            lv.addPortalChunkTicketAt(BlockPos.ofFloored(lv.getPos()));
+            lv.addPortalChunkTicketAt(BlockPos.ofFloored(lv.getEntityPos()));
         }
         return lv;
     }

@@ -7,8 +7,9 @@
  */
 package net.minecraft.client.gui.widget;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
@@ -16,18 +17,22 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.screen.ButtonTextures;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
@@ -41,9 +46,10 @@ extends ClickableWidget {
     public static final int field_32194 = -1;
     public static final int field_32195 = 1;
     private static final int field_32197 = 1;
-    private static final int VERTICAL_CURSOR_COLOR = -3092272;
     private static final String HORIZONTAL_CURSOR = "_";
     public static final int DEFAULT_EDITABLE_COLOR = -2039584;
+    public static final Style PLACEHOLDER_STYLE = Style.EMPTY.withColor(Formatting.DARK_GRAY);
+    public static final Style SEARCH_STYLE = Style.EMPTY.withFormatting(Formatting.GRAY, Formatting.ITALIC);
     private static final int field_45354 = 300;
     private final TextRenderer textRenderer;
     private String text = "";
@@ -63,7 +69,7 @@ extends ClickableWidget {
     @Nullable
     private Consumer<String> changedListener;
     private Predicate<String> textPredicate = Objects::nonNull;
-    private BiFunction<String, Integer, OrderedText> renderTextProvider = (string, firstCharacterIndex) -> OrderedText.styledForwardsVisitedString(string, Style.EMPTY);
+    private final List<Formatter> formatters = new ArrayList<Formatter>();
     @Nullable
     private Text placeholder;
     private long lastSwitchFocusTime = Util.getMeasuringTimeMs();
@@ -91,8 +97,8 @@ extends ClickableWidget {
         this.changedListener = changedListener;
     }
 
-    public void setRenderTextProvider(BiFunction<String, Integer, OrderedText> renderTextProvider) {
-        this.renderTextProvider = renderTextProvider;
+    public void addFormatter(Formatter formatter) {
+        this.formatters.add(formatter);
     }
 
     @Override
@@ -122,8 +128,8 @@ extends ClickableWidget {
     }
 
     @Override
-    public void setX(int x) {
-        super.setX(x);
+    public void setX(int i) {
+        super.setX(i);
         this.updateTextPosition();
     }
 
@@ -170,8 +176,8 @@ extends ClickableWidget {
         this.updateTextPosition();
     }
 
-    private void erase(int offset) {
-        if (Screen.hasControlDown()) {
+    private void erase(int offset, boolean words) {
+        if (words) {
             this.eraseWords(offset);
         } else {
             this.eraseCharacters(offset);
@@ -256,9 +262,9 @@ extends ClickableWidget {
         return Util.moveCursor(this.text, this.selectionStart, offset);
     }
 
-    public void setCursor(int cursor, boolean shiftKeyPressed) {
+    public void setCursor(int cursor, boolean select) {
         this.setSelectionStart(cursor);
-        if (!shiftKeyPressed) {
+        if (!select) {
             this.setSelectionEnd(this.selectionStart);
         }
         this.onChanged(this.text);
@@ -278,64 +284,64 @@ extends ClickableWidget {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (!this.isNarratable() || !this.isFocused()) {
+    public boolean keyPressed(KeyInput input) {
+        if (!this.isInteractable() || !this.isFocused()) {
             return false;
         }
-        switch (keyCode) {
+        switch (input.key()) {
             case 263: {
-                if (Screen.hasControlDown()) {
-                    this.setCursor(this.getWordSkipPosition(-1), Screen.hasShiftDown());
+                if (input.hasCtrl()) {
+                    this.setCursor(this.getWordSkipPosition(-1), input.hasShift());
                 } else {
-                    this.moveCursor(-1, Screen.hasShiftDown());
+                    this.moveCursor(-1, input.hasShift());
                 }
                 return true;
             }
             case 262: {
-                if (Screen.hasControlDown()) {
-                    this.setCursor(this.getWordSkipPosition(1), Screen.hasShiftDown());
+                if (input.hasCtrl()) {
+                    this.setCursor(this.getWordSkipPosition(1), input.hasShift());
                 } else {
-                    this.moveCursor(1, Screen.hasShiftDown());
+                    this.moveCursor(1, input.hasShift());
                 }
                 return true;
             }
             case 259: {
                 if (this.editable) {
-                    this.erase(-1);
+                    this.erase(-1, input.hasCtrl());
                 }
                 return true;
             }
             case 261: {
                 if (this.editable) {
-                    this.erase(1);
+                    this.erase(1, input.hasCtrl());
                 }
                 return true;
             }
             case 268: {
-                this.setCursorToStart(Screen.hasShiftDown());
+                this.setCursorToStart(input.hasShift());
                 return true;
             }
             case 269: {
-                this.setCursorToEnd(Screen.hasShiftDown());
+                this.setCursorToEnd(input.hasShift());
                 return true;
             }
         }
-        if (Screen.isSelectAll(keyCode)) {
+        if (input.isSelectAll()) {
             this.setCursorToEnd(false);
             this.setSelectionEnd(0);
             return true;
         }
-        if (Screen.isCopy(keyCode)) {
+        if (input.isCopy()) {
             MinecraftClient.getInstance().keyboard.setClipboard(this.getSelectedText());
             return true;
         }
-        if (Screen.isPaste(keyCode)) {
+        if (input.isPaste()) {
             if (this.isEditable()) {
                 this.write(MinecraftClient.getInstance().keyboard.getClipboard());
             }
             return true;
         }
-        if (Screen.isCut(keyCode)) {
+        if (input.isCut()) {
             MinecraftClient.getInstance().keyboard.setClipboard(this.getSelectedText());
             if (this.isEditable()) {
                 this.write("");
@@ -346,28 +352,49 @@ extends ClickableWidget {
     }
 
     public boolean isActive() {
-        return this.isNarratable() && this.isFocused() && this.isEditable();
+        return this.isInteractable() && this.isFocused() && this.isEditable();
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
+    public boolean charTyped(CharInput input) {
         if (!this.isActive()) {
             return false;
         }
-        if (StringHelper.isValidChar(chr)) {
+        if (input.isValidChar()) {
             if (this.editable) {
-                this.write(Character.toString(chr));
+                this.write(input.asString());
             }
             return true;
         }
         return false;
     }
 
+    private int calculateCursorPos(Click click) {
+        int i = Math.min(MathHelper.floor(click.x()) - this.textX, this.getInnerWidth());
+        String string = this.text.substring(this.firstCharacterIndex);
+        return this.firstCharacterIndex + this.textRenderer.trimToWidth(string, i).length();
+    }
+
+    private void selectWord(Click click) {
+        int i = this.calculateCursorPos(click);
+        int j = this.getWordSkipPosition(-1, i);
+        int k = this.getWordSkipPosition(1, i);
+        this.setCursor(j, false);
+        this.setCursor(k, true);
+    }
+
     @Override
-    public void onClick(double mouseX, double mouseY) {
-        int i = MathHelper.floor(mouseX) - this.textX;
-        String string = this.textRenderer.trimToWidth(this.text.substring(this.firstCharacterIndex), this.getInnerWidth());
-        this.setCursor(this.textRenderer.trimToWidth(string, i).length() + this.firstCharacterIndex, Screen.hasShiftDown());
+    public void onClick(Click click, boolean doubled) {
+        if (doubled) {
+            this.selectWord(click);
+        } else {
+            this.setCursor(this.calculateCursorPos(click), click.hasShift());
+        }
+    }
+
+    @Override
+    protected void onDrag(Click click, double offsetX, double offsetY) {
+        this.setCursor(this.calculateCursorPos(click), true);
     }
 
     @Override
@@ -380,7 +407,7 @@ extends ClickableWidget {
             return;
         }
         if (this.drawsBackground()) {
-            Identifier lv = TEXTURES.get(this.isNarratable(), this.isFocused());
+            Identifier lv = TEXTURES.get(this.isInteractable(), this.isFocused());
             context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, this.getX(), this.getY(), this.getWidth(), this.getHeight());
         }
         int k = this.editable ? this.editableColor : this.uneditableColor;
@@ -392,7 +419,7 @@ extends ClickableWidget {
         int n = MathHelper.clamp(this.selectionEnd - this.firstCharacterIndex, 0, string.length());
         if (!string.isEmpty()) {
             String string2 = bl ? string.substring(0, l) : string;
-            OrderedText lv2 = this.renderTextProvider.apply(string2, this.firstCharacterIndex);
+            OrderedText lv2 = this.format(string2, this.firstCharacterIndex);
             context.drawText(this.textRenderer, lv2, m, this.textY, k, this.textShadow);
             m += this.textRenderer.getWidth(lv2) + 1;
         }
@@ -405,7 +432,7 @@ extends ClickableWidget {
             --m;
         }
         if (!string.isEmpty() && bl && l < string.length()) {
-            context.drawText(this.textRenderer, this.renderTextProvider.apply(string.substring(l), this.selectionStart), m, this.textY, k, this.textShadow);
+            context.drawText(this.textRenderer, this.format(string.substring(l), this.selectionStart), m, this.textY, k, this.textShadow);
         }
         if (this.placeholder != null && string.isEmpty() && !this.isFocused()) {
             context.drawTextWithShadow(this.textRenderer, this.placeholder, m, this.textY, k);
@@ -419,11 +446,23 @@ extends ClickableWidget {
         }
         if (bl2) {
             if (bl3) {
-                context.fill(o, this.textY - 1, o + 1, this.textY + 1 + this.textRenderer.fontHeight, -3092272);
+                context.fill(o, this.textY - 1, o + 1, this.textY + 1 + this.textRenderer.fontHeight, k);
             } else {
                 context.drawText(this.textRenderer, HORIZONTAL_CURSOR, o, this.textY, k, this.textShadow);
             }
         }
+        if (this.isHovered()) {
+            context.setCursor(this.isEditable() ? StandardCursors.IBEAM : StandardCursors.NOT_ALLOWED);
+        }
+    }
+
+    private OrderedText format(String string, int firstCharacterIndex) {
+        for (Formatter lv : this.formatters) {
+            OrderedText lv2 = lv.format(string, firstCharacterIndex);
+            if (lv2 == null) continue;
+            return lv2;
+        }
+        return OrderedText.styledForwardsVisitedString(string, Style.EMPTY);
     }
 
     private void updateTextPosition() {
@@ -557,7 +596,15 @@ extends ClickableWidget {
     }
 
     public void setPlaceholder(Text placeholder) {
-        this.placeholder = placeholder;
+        boolean bl = placeholder.getStyle().equals(Style.EMPTY);
+        this.placeholder = bl ? placeholder.copy().fillStyle(PLACEHOLDER_STYLE) : placeholder;
+    }
+
+    @FunctionalInterface
+    @Environment(value=EnvType.CLIENT)
+    public static interface Formatter {
+        @Nullable
+        public OrderedText format(String var1, int var2);
     }
 }
 

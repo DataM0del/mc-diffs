@@ -70,7 +70,7 @@ extends Item {
         SoundEvent lv = instrument.soundEvent().value();
         float f = instrument.range() / 16.0f;
         world.playSoundFromEntity(player, player, lv, SoundCategory.RECORDS, f, 1.0f);
-        world.emitGameEvent(GameEvent.INSTRUMENT_PLAY, player.getPos(), GameEvent.Emitter.of(player));
+        world.emitGameEvent(GameEvent.INSTRUMENT_PLAY, player.getEntityPos(), GameEvent.Emitter.of(player));
     }
 }
 

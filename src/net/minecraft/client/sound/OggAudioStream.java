@@ -107,7 +107,7 @@ implements BufferedAudioStream {
                     return null;
                 }
                 case -1: {
-                    throw new IllegalStateException("Corrupt or missing data in bitstream");
+                    throw new IOException("Corrupt or missing data in bitstream");
                 }
             }
             break;

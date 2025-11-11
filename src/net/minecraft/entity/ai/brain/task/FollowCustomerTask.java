@@ -27,7 +27,7 @@ extends MultiTickTask<VillagerEntity> {
     @Override
     protected boolean shouldRun(ServerWorld arg, VillagerEntity arg2) {
         PlayerEntity lv = arg2.getCustomer();
-        return arg2.isAlive() && lv != null && !arg2.isTouchingWater() && !arg2.velocityModified && arg2.squaredDistanceTo(lv) <= 16.0 && lv.currentScreenHandler != null;
+        return arg2.isAlive() && lv != null && !arg2.isTouchingWater() && !arg2.velocityModified && arg2.squaredDistanceTo(lv) <= 16.0;
     }
 
     @Override

@@ -11,17 +11,19 @@ import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.EditBox;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.ScrollableTextFieldWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
-import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
 
 @Environment(value=EnvType.CLIENT)
@@ -82,29 +84,33 @@ extends ScrollableTextFieldWidget {
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
-        this.editBox.setSelecting(Screen.hasShiftDown());
-        this.moveCursor(mouseX, mouseY);
+    public void onClick(Click click, boolean doubled) {
+        if (doubled) {
+            this.editBox.selectWord();
+        } else {
+            this.editBox.setSelecting(click.hasShift());
+            this.moveCursor(click.x(), click.y());
+        }
     }
 
     @Override
-    protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
+    protected void onDrag(Click click, double offsetX, double offsetY) {
         this.editBox.setSelecting(true);
-        this.moveCursor(mouseX, mouseY);
-        this.editBox.setSelecting(Screen.hasShiftDown());
+        this.moveCursor(click.x(), click.y());
+        this.editBox.setSelecting(click.hasShift());
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return this.editBox.handleSpecialKey(keyCode);
+    public boolean keyPressed(KeyInput input) {
+        return this.editBox.handleSpecialKey(input);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (!(this.visible && this.isFocused() && StringHelper.isValidChar(chr))) {
+    public boolean charTyped(CharInput input) {
+        if (!(this.visible && this.isFocused() && input.isValidChar())) {
             return false;
         }
-        this.editBox.replaceSelection(Character.toString(chr));
+        this.editBox.replaceSelection(input.asString());
         return true;
     }
 
@@ -121,19 +127,23 @@ extends ScrollableTextFieldWidget {
         int l = 0;
         int m = 0;
         int n = this.getTextY();
+        boolean bl3 = false;
         for (EditBox.Substring lv : this.editBox.getLines()) {
-            boolean bl3 = this.isVisible(n, n + this.textRenderer.fontHeight);
+            boolean bl4 = this.isVisible(n, n + this.textRenderer.fontHeight);
             int o = this.getTextX();
-            if (bl && bl2 && k >= lv.beginIndex() && k < lv.endIndex()) {
-                if (bl3) {
+            if (bl && bl2 && k >= lv.beginIndex() && k <= lv.endIndex()) {
+                if (bl4) {
                     string2 = string.substring(lv.beginIndex(), k);
                     context.drawText(this.textRenderer, string2, o, n, this.textColor, this.textShadow);
                     l = o + this.textRenderer.getWidth(string2);
-                    context.fill(l, n - 1, l + 1, n + 1 + this.textRenderer.fontHeight, this.cursorColor);
+                    if (!bl3) {
+                        context.fill(l, n - 1, l + 1, n + 1 + this.textRenderer.fontHeight, this.cursorColor);
+                        bl3 = true;
+                    }
                     context.drawText(this.textRenderer, string.substring(k, lv.endIndex()), l, n, this.textColor, this.textShadow);
                 }
             } else {
-                if (bl3) {
+                if (bl4) {
                     string2 = string.substring(lv.beginIndex(), lv.endIndex());
                     context.drawText(this.textRenderer, string2, o, n, this.textColor, this.textShadow);
                     l = o + this.textRenderer.getWidth(string2) - 1;
@@ -143,7 +153,7 @@ extends ScrollableTextFieldWidget {
             n += this.textRenderer.fontHeight;
         }
         if (bl && !bl2 && this.isVisible(m, m + this.textRenderer.fontHeight)) {
-            context.drawText(this.textRenderer, UNDERSCORE, l, m, this.cursorColor, this.textShadow);
+            context.drawText(this.textRenderer, UNDERSCORE, l + 1, m, this.cursorColor, this.textShadow);
         }
         if (this.editBox.hasSelection()) {
             EditBox.Substring lv2 = this.editBox.getSelection();
@@ -162,6 +172,9 @@ extends ScrollableTextFieldWidget {
                 }
                 n += this.textRenderer.fontHeight;
             }
+        }
+        if (this.isHovered()) {
+            context.setCursor(StandardCursors.IBEAM);
         }
     }
 

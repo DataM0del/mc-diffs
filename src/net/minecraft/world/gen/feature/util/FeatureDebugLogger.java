@@ -67,8 +67,17 @@ public class FeatureDebugLogger {
             RegistryWrapper.Impl lv = world.getRegistryManager().getOrThrow(RegistryKeys.PLACED_FEATURE);
             String string2 = (bl ? "running" : "dead") + " " + string;
             Integer integer = features.chunksWithFeatures().getValue();
-            LOGGER.debug(string2 + " total_chunks: " + integer);
-            features.featureData().forEach((featureData, count) -> LOGGER.debug(string2 + " " + String.format(Locale.ROOT, "%10d ", count) + String.format(Locale.ROOT, "%10f ", (double)count.intValue() / (double)integer.intValue()) + String.valueOf(featureData.topFeature().flatMap(((Registry)lv)::getKey).map(RegistryKey::getValue)) + " " + String.valueOf(featureData.feature().feature()) + " " + String.valueOf(featureData.feature())));
+            LOGGER.debug("{} total_chunks: {}", (Object)string2, (Object)integer);
+            features.featureData().forEach((featureData, count) -> {
+                Object[] objectArray = new Object[6];
+                objectArray[0] = string2;
+                objectArray[1] = String.format(Locale.ROOT, "%10d", count);
+                objectArray[2] = String.format(Locale.ROOT, "%10f", (double)count.intValue() / (double)integer.intValue());
+                objectArray[3] = featureData.topFeature().flatMap(((Registry)lv)::getKey).map(RegistryKey::getValue);
+                objectArray[4] = featureData.feature().feature();
+                objectArray[5] = featureData.feature();
+                LOGGER.debug("{} {} {} {} {} {}", objectArray);
+            });
         });
     }
 

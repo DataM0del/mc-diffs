@@ -20,14 +20,14 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryFixedCodec;
 import net.minecraft.util.AssetInfo;
 
-public record FrogVariant(AssetInfo assetInfo, SpawnConditionSelectors spawnConditions) implements VariantSelectorProvider<SpawnContext, SpawnCondition>
+public record FrogVariant(AssetInfo.TextureAssetInfo assetInfo, SpawnConditionSelectors spawnConditions) implements VariantSelectorProvider<SpawnContext, SpawnCondition>
 {
-    public static final Codec<FrogVariant> CODEC = RecordCodecBuilder.create(instance -> instance.group(AssetInfo.MAP_CODEC.forGetter(FrogVariant::assetInfo), ((MapCodec)SpawnConditionSelectors.CODEC.fieldOf("spawn_conditions")).forGetter(FrogVariant::spawnConditions)).apply((Applicative<FrogVariant, ?>)instance, FrogVariant::new));
-    public static final Codec<FrogVariant> NETWORK_CODEC = RecordCodecBuilder.create(instance -> instance.group(AssetInfo.MAP_CODEC.forGetter(FrogVariant::assetInfo)).apply((Applicative<FrogVariant, ?>)instance, FrogVariant::new));
+    public static final Codec<FrogVariant> CODEC = RecordCodecBuilder.create(instance -> instance.group(AssetInfo.TextureAssetInfo.MAP_CODEC.forGetter(FrogVariant::assetInfo), ((MapCodec)SpawnConditionSelectors.CODEC.fieldOf("spawn_conditions")).forGetter(FrogVariant::spawnConditions)).apply((Applicative<FrogVariant, ?>)instance, FrogVariant::new));
+    public static final Codec<FrogVariant> NETWORK_CODEC = RecordCodecBuilder.create(instance -> instance.group(AssetInfo.TextureAssetInfo.MAP_CODEC.forGetter(FrogVariant::assetInfo)).apply((Applicative<FrogVariant, ?>)instance, FrogVariant::new));
     public static final Codec<RegistryEntry<FrogVariant>> ENTRY_CODEC = RegistryFixedCodec.of(RegistryKeys.FROG_VARIANT);
     public static final PacketCodec<RegistryByteBuf, RegistryEntry<FrogVariant>> PACKET_CODEC = PacketCodecs.registryEntry(RegistryKeys.FROG_VARIANT);
 
-    private FrogVariant(AssetInfo assetInfo) {
+    private FrogVariant(AssetInfo.TextureAssetInfo assetInfo) {
         this(assetInfo, SpawnConditionSelectors.EMPTY);
     }
 

@@ -7,7 +7,6 @@
  */
 package net.minecraft.client.render;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -21,6 +20,7 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.state.WeatherRenderState;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.particle.ParticleTypes;
@@ -67,56 +67,47 @@ public class WeatherRendering {
         }
     }
 
-    public void renderPrecipitation(World world, VertexConsumerProvider vertexConsumers, int ticks, float tickProgress, Vec3d pos) {
-        float g = world.getRainGradient(tickProgress);
-        if (g <= 0.0f) {
+    public void buildPrecipitationPieces(World world, int ticks, float tickProgress, Vec3d arg2, WeatherRenderState arg3) {
+        arg3.intensity = world.getRainGradient(tickProgress);
+        if (arg3.intensity <= 0.0f) {
             return;
         }
-        int j = MinecraftClient.isFancyGraphicsOrBetter() ? 10 : 5;
-        ArrayList<Piece> list = new ArrayList<Piece>();
-        ArrayList<Piece> list2 = new ArrayList<Piece>();
-        this.buildPrecipitationPieces(world, ticks, tickProgress, pos, j, list, list2);
-        if (!list.isEmpty() || !list2.isEmpty()) {
-            this.renderPrecipitation(vertexConsumers, pos, j, g, list, list2);
-        }
-    }
-
-    private void buildPrecipitationPieces(World world, int ticks, float tickProgress, Vec3d pos, int range, List<Piece> rainOut, List<Piece> snowOut) {
-        int k = MathHelper.floor(pos.x);
-        int l = MathHelper.floor(pos.y);
-        int m = MathHelper.floor(pos.z);
+        arg3.radius = MinecraftClient.isFancyGraphicsOrBetter() ? 10 : 5;
+        int j = MathHelper.floor(arg2.x);
+        int k = MathHelper.floor(arg2.y);
+        int l = MathHelper.floor(arg2.z);
         BlockPos.Mutable lv = new BlockPos.Mutable();
         Random lv2 = Random.create();
-        for (int n = m - range; n <= m + range; ++n) {
-            for (int o = k - range; o <= k + range; ++o) {
+        for (int m = l - arg3.radius; m <= l + arg3.radius; ++m) {
+            for (int n = j - arg3.radius; n <= j + arg3.radius; ++n) {
                 Biome.Precipitation lv3;
-                int p = world.getTopY(Heightmap.Type.MOTION_BLOCKING, o, n);
-                int q = Math.max(l - range, p);
-                int r = Math.max(l + range, p);
-                if (r - q == 0 || (lv3 = this.getPrecipitationAt(world, lv.set(o, l, n))) == Biome.Precipitation.NONE) continue;
-                int s = o * o * 3121 + o * 45238971 ^ n * n * 418711 + n * 13761;
-                lv2.setSeed(s);
-                int t = Math.max(l, p);
-                int u = WorldRenderer.getLightmapCoordinates(world, lv.set(o, t, n));
+                int o = world.getTopY(Heightmap.Type.MOTION_BLOCKING, n, m);
+                int p = Math.max(k - arg3.radius, o);
+                int q = Math.max(k + arg3.radius, o);
+                if (q - p == 0 || (lv3 = this.getPrecipitationAt(world, lv.set(n, k, m))) == Biome.Precipitation.NONE) continue;
+                int r = n * n * 3121 + n * 45238971 ^ m * m * 418711 + m * 13761;
+                lv2.setSeed(r);
+                int s = Math.max(k, o);
+                int t = WorldRenderer.getLightmapCoordinates(world, lv.set(n, s, m));
                 if (lv3 == Biome.Precipitation.RAIN) {
-                    rainOut.add(this.createRainPiece(lv2, ticks, o, q, r, n, u, tickProgress));
+                    arg3.rainPieces.add(this.createRainPiece(lv2, ticks, n, p, q, m, t, tickProgress));
                     continue;
                 }
                 if (lv3 != Biome.Precipitation.SNOW) continue;
-                snowOut.add(this.createSnowPiece(lv2, ticks, o, q, r, n, u, tickProgress));
+                arg3.snowPieces.add(this.createSnowPiece(lv2, ticks, n, p, q, m, t, tickProgress));
             }
         }
     }
 
-    private void renderPrecipitation(VertexConsumerProvider vertexConsumers, Vec3d pos, int range, float gradient, List<Piece> rainPieces, List<Piece> snowPieces) {
+    public void renderPrecipitation(VertexConsumerProvider vertexConsumers, Vec3d pos, WeatherRenderState arg3) {
         RenderLayer lv;
-        if (!rainPieces.isEmpty()) {
+        if (!arg3.rainPieces.isEmpty()) {
             lv = RenderLayer.getWeather(RAIN_TEXTURE, MinecraftClient.isFabulousGraphicsOrBetter());
-            this.renderPieces(vertexConsumers.getBuffer(lv), rainPieces, pos, 1.0f, range, gradient);
+            this.renderPieces(vertexConsumers.getBuffer(lv), arg3.rainPieces, pos, 1.0f, arg3.radius, arg3.intensity);
         }
-        if (!snowPieces.isEmpty()) {
+        if (!arg3.snowPieces.isEmpty()) {
             lv = RenderLayer.getWeather(SNOW_TEXTURE, MinecraftClient.isFabulousGraphicsOrBetter());
-            this.renderPieces(vertexConsumers.getBuffer(lv), snowPieces, pos, 0.8f, range, gradient);
+            this.renderPieces(vertexConsumers.getBuffer(lv), arg3.snowPieces, pos, 0.8f, arg3.radius, arg3.intensity);
         }
     }
 
@@ -211,7 +202,7 @@ public class WeatherRendering {
     }
 
     @Environment(value=EnvType.CLIENT)
-    record Piece(int x, int z, int bottomY, int topY, float uOffset, float vOffset, int lightCoords) {
+    public record Piece(int x, int z, int bottomY, int topY, float uOffset, float vOffset, int lightCoords) {
     }
 }
 

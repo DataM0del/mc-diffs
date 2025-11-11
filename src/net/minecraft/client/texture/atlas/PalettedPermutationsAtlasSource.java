@@ -32,7 +32,6 @@ import net.minecraft.client.texture.atlas.AtlasSource;
 import net.minecraft.client.texture.atlas.AtlasSprite;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.metadata.ResourceMetadata;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
 import org.jetbrains.annotations.Nullable;
@@ -140,7 +139,7 @@ public record PalettedPermutationsAtlasSource(List<Identifier> textures, Identif
         public SpriteContents apply(SpriteOpener arg) {
             try {
                 NativeImage lv = this.baseImage.read().applyToCopy(this.palette.get());
-                SpriteContents spriteContents = new SpriteContents(this.permutationLocation, new SpriteDimensions(lv.getWidth(), lv.getHeight()), lv, ResourceMetadata.NONE);
+                SpriteContents spriteContents = new SpriteContents(this.permutationLocation, new SpriteDimensions(lv.getWidth(), lv.getHeight()), lv);
                 return spriteContents;
             } catch (IOException | IllegalArgumentException exception) {
                 LOGGER.error("unable to apply palette to {}", (Object)this.permutationLocation, (Object)exception);

@@ -306,6 +306,10 @@ public class TextureMap {
         return new TextureMap().put(TextureKey.PARTICLE, TextureMap.getSubId(Blocks.SCULK_SHRIEKER, "_bottom")).put(TextureKey.SIDE, TextureMap.getSubId(Blocks.SCULK_SHRIEKER, "_side")).put(TextureKey.TOP, TextureMap.getSubId(Blocks.SCULK_SHRIEKER, "_top")).put(TextureKey.INNER_TOP, TextureMap.getSubId(Blocks.SCULK_SHRIEKER, string + "_inner_top")).put(TextureKey.BOTTOM, TextureMap.getSubId(Blocks.SCULK_SHRIEKER, "_bottom"));
     }
 
+    public static TextureMap bars(Block block) {
+        return new TextureMap().put(TextureKey.BARS, TextureMap.getId(block)).put(TextureKey.EDGE, TextureMap.getId(block));
+    }
+
     public static TextureMap layer0(Item item) {
         return new TextureMap().put(TextureKey.LAYER0, TextureMap.getId(item));
     }

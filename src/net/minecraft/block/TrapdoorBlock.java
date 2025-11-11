@@ -120,7 +120,7 @@ implements Waterloggable {
 
     @Override
     protected void neighborUpdate(BlockState state, World world, BlockPos pos, Block sourceBlock, @Nullable WireOrientation wireOrientation, boolean notify) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         boolean bl2 = world.isReceivingRedstonePower(pos);

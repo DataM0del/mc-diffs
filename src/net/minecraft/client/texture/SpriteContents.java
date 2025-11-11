@@ -7,17 +7,24 @@
  */
 package net.minecraft.client.texture;
 
+import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.resource.metadata.AnimationFrameResourceMetadata;
 import net.minecraft.client.resource.metadata.AnimationResourceMetadata;
 import net.minecraft.client.texture.Animator;
@@ -25,7 +32,7 @@ import net.minecraft.client.texture.MipmapHelper;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.SpriteDimensions;
 import net.minecraft.client.texture.TextureStitcher;
-import net.minecraft.resource.metadata.ResourceMetadata;
+import net.minecraft.resource.metadata.ResourceMetadataSerializer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
@@ -39,21 +46,25 @@ public class SpriteContents
 implements TextureStitcher.Stitchable,
 AutoCloseable {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private final Identifier id;
+    final Identifier id;
     final int width;
     final int height;
     private final NativeImage image;
     NativeImage[] mipmapLevelsImages;
     @Nullable
     private final Animation animation;
-    private final ResourceMetadata metadata;
+    private final List<ResourceMetadataSerializer.Value<?>> additionalMetadata;
 
-    public SpriteContents(Identifier id, SpriteDimensions dimensions, NativeImage image, ResourceMetadata metadata) {
+    public SpriteContents(Identifier id, SpriteDimensions dimensions, NativeImage image) {
+        this(id, dimensions, image, Optional.empty(), List.of());
+    }
+
+    public SpriteContents(Identifier id, SpriteDimensions dimensions, NativeImage image, Optional<AnimationResourceMetadata> animationResourceMetadata, List<ResourceMetadataSerializer.Value<?>> additionalMetadata) {
         this.id = id;
         this.width = dimensions.width();
         this.height = dimensions.height();
-        this.metadata = metadata;
-        this.animation = metadata.decode(AnimationResourceMetadata.SERIALIZER).map(animationMetadata -> this.createAnimation(dimensions, image.getWidth(), image.getHeight(), (AnimationResourceMetadata)animationMetadata)).orElse(null);
+        this.additionalMetadata = additionalMetadata;
+        this.animation = animationResourceMetadata.map(animationMetadata -> this.createAnimation(dimensions, image.getWidth(), image.getHeight(), (AnimationResourceMetadata)animationMetadata)).orElse(null);
         this.image = image;
         this.mipmapLevelsImages = new NativeImage[]{this.image};
     }
@@ -63,26 +74,22 @@ AutoCloseable {
             this.mipmapLevelsImages = MipmapHelper.getMipmapLevelsImages(this.mipmapLevelsImages, mipmapLevels);
         } catch (Throwable throwable) {
             CrashReport lv = CrashReport.create(throwable, "Generating mipmaps for frame");
-            CrashReportSection lv2 = lv.addElement("Sprite being mipmapped");
-            lv2.add("First frame", () -> {
-                StringBuilder stringBuilder = new StringBuilder();
-                if (stringBuilder.length() > 0) {
-                    stringBuilder.append(", ");
-                }
-                stringBuilder.append(this.image.getWidth()).append("x").append(this.image.getHeight());
-                return stringBuilder.toString();
-            });
-            CrashReportSection lv3 = lv.addElement("Frame being iterated");
-            lv3.add("Sprite name", this.id);
-            lv3.add("Sprite size", () -> this.width + " x " + this.height);
-            lv3.add("Sprite frames", () -> this.getFrameCount() + " frames");
-            lv3.add("Mipmap levels", mipmapLevels);
+            CrashReportSection lv2 = lv.addElement("Frame being iterated");
+            lv2.add("Sprite name", this.id);
+            lv2.add("Sprite size", () -> this.width + " x " + this.height);
+            lv2.add("Sprite frames", () -> this.getFrameCount() + " frames");
+            lv2.add("Mipmap levels", mipmapLevels);
+            lv2.add("Original image size", () -> this.image.getWidth() + "x" + this.image.getHeight());
             throw new CrashException(lv);
         }
     }
 
     private int getFrameCount() {
         return this.animation != null ? this.animation.frames.size() : 1;
+    }
+
+    public boolean isAnimated() {
+        return this.getFrameCount() > 1;
     }
 
     @Nullable
@@ -165,8 +172,13 @@ AutoCloseable {
         return this.animation != null ? this.animation.createAnimator() : null;
     }
 
-    public ResourceMetadata getMetadata() {
-        return this.metadata;
+    public <T> Optional<T> getAdditionalMetadataValue(ResourceMetadataSerializer<T> serializer) {
+        for (ResourceMetadataSerializer.Value<?> lv : this.additionalMetadata) {
+            Optional<T> optional = lv.getValueIfMatching(serializer);
+            if (!optional.isPresent()) continue;
+            return optional;
+        }
+        return Optional.empty();
     }
 
     @Override
@@ -302,9 +314,10 @@ AutoCloseable {
             int k = lv2.index;
             int l = list.get((int)((arg.frame + 1) % list.size())).index;
             if (k != l) {
+                int o;
                 for (int m = 0; m < this.images.length; ++m) {
                     int n = SpriteContents.this.width >> m;
-                    int o = SpriteContents.this.height >> m;
+                    o = SpriteContents.this.height >> m;
                     for (int p = 0; p < o; ++p) {
                         for (int q = 0; q < n; ++q) {
                             int r = this.getPixelColor(lv, k, m, q, p);
@@ -314,6 +327,18 @@ AutoCloseable {
                     }
                 }
                 SpriteContents.this.upload(i, j, 0, 0, this.images, gpuTexture);
+                if (SharedConstants.DUMP_INTERPOLATED_TEXTURE_FRAMES) {
+                    try {
+                        Path path = TextureUtil.getDebugTexturePath();
+                        Path path2 = path.resolve(SpriteContents.this.id.toUnderscoreSeparatedString());
+                        Files.createDirectories(path2, new FileAttribute[0]);
+                        for (o = 0; o < this.images.length; ++o) {
+                            this.images[o].writeTo(path2.resolve(SpriteContents.this.id.toUnderscoreSeparatedString() + "_" + o + "_" + k + "_" + l + ".png"));
+                        }
+                    } catch (IOException iOException) {
+                        // empty catch block
+                    }
+                }
             }
         }
 

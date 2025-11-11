@@ -22,6 +22,7 @@ import net.minecraft.client.gui.screen.ingame.BookSigningScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.PageTurnWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
 import net.minecraft.entity.player.PlayerEntity;
@@ -162,18 +163,23 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        switch (keyCode) {
+    public boolean deferSubtitles() {
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        switch (input.key()) {
             case 266: {
-                this.previousPageButton.onPress();
+                this.previousPageButton.onPress(input);
                 return true;
             }
             case 267: {
-                this.nextPageButton.onPress();
+                this.nextPageButton.onPress(input);
                 return true;
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
@@ -187,7 +193,7 @@ extends Screen {
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderInGameBackground(context);
+        super.renderBackground(context, mouseX, mouseY, deltaTicks);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, BookScreen.BOOK_TEXTURE, (this.width - 192) / 2, 2, 0.0f, 0.0f, 192, 192, 256, 256);
     }
 }

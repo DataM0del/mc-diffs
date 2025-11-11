@@ -13,6 +13,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.MultilineText;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.AbstractTextWidget;
 import net.minecraft.text.Style;
@@ -80,7 +81,7 @@ extends AbstractTextWidget {
 
     @Override
     public int getHeight() {
-        return this.cacheKeyToText.map(this.getCacheKey()).count() * this.getTextRenderer().fontHeight;
+        return this.cacheKeyToText.map(this.getCacheKey()).getLineCount() * this.getTextRenderer().fontHeight;
     }
 
     @Override
@@ -91,15 +92,14 @@ extends AbstractTextWidget {
         int m = this.getTextRenderer().fontHeight;
         int n = this.getTextColor();
         if (this.centered) {
-            lv.drawCenterWithShadow(context, k + this.getWidth() / 2, l, m, n);
+            int o = k + this.getWidth() / 2;
+            lv.draw(context, MultilineText.Alignment.CENTER, o, l, m, true, n);
         } else {
-            lv.drawWithShadow(context, k, l, m, n);
+            lv.draw(context, MultilineText.Alignment.LEFT, k, l, m, true, n);
         }
-        if (this.allowHoverEvents) {
+        if (this.isHovered() && this.allowHoverEvents) {
             Style lv2 = this.getStyleAt(mouseX, mouseY);
-            if (this.isHovered()) {
-                context.drawHoverEvent(this.getTextRenderer(), lv2, mouseX, mouseY);
-            }
+            context.drawHoverEvent(this.getTextRenderer(), lv2, mouseX, mouseY);
         }
     }
 
@@ -110,19 +110,20 @@ extends AbstractTextWidget {
         int j = this.getY();
         int k = this.getTextRenderer().fontHeight;
         if (this.centered) {
-            return lv.getStyleAtCentered(i + this.getWidth() / 2, j, k, mouseX, mouseY);
+            int l = i + this.getWidth() / 2;
+            return lv.getStyleAt(MultilineText.Alignment.CENTER, l, j, k, mouseX, mouseY);
         }
-        return lv.getStyleAtLeftAligned(i, j, k, mouseX, mouseY);
+        return lv.getStyleAt(MultilineText.Alignment.LEFT, i, j, k, mouseX, mouseY);
     }
 
     @Override
-    public void onClick(double mouseX, double mouseY) {
+    public void onClick(Click click, boolean doubled) {
         Style lv;
-        if (this.onClick != null && (lv = this.getStyleAt(mouseX, mouseY)) != null) {
+        if (this.onClick != null && (lv = this.getStyleAt(click.x(), click.y())) != null) {
             this.onClick.accept(lv);
             return;
         }
-        super.onClick(mouseX, mouseY);
+        super.onClick(click, doubled);
     }
 
     private CacheKey getCacheKey() {

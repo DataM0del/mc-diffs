@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.fix.ProtoChunkTickListFix;
 import net.minecraft.util.Util;
@@ -214,9 +215,9 @@ extends DataFix {
         }
         Optional<Dynamic<?>> optional = level.get("Status").result();
         if (optional.isPresent() && !"empty".equals(string = (dynamic2 = optional.get()).asString(""))) {
+            ProtoChunkTickListFix.PalettedSection lv;
             level = level.set("blending_data", level.createMap(ImmutableMap.of(level.createString("old_noise"), level.createBoolean(field_35668.contains(string)))));
-            ProtoChunkTickListFix.PalettedSection lv = supplier.get();
-            if (lv != null) {
+            if (!SharedConstants.DISABLE_BELOW_ZERO_RETROGENERATION && (lv = supplier.get()) != null) {
                 BitSet bitSet = new BitSet(256);
                 boolean bl4 = string.equals("noise");
                 for (int i = 0; i < 16; ++i) {

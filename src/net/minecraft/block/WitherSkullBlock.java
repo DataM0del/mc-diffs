@@ -61,7 +61,7 @@ extends SkullBlock {
 
     public static void onPlaced(World world, BlockPos pos, SkullBlockEntity blockEntity) {
         boolean bl;
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         BlockState lv = blockEntity.getCachedState();
@@ -89,7 +89,7 @@ extends SkullBlock {
     }
 
     public static boolean canDispense(World world, BlockPos pos, ItemStack stack) {
-        if (stack.isOf(Items.WITHER_SKELETON_SKULL) && pos.getY() >= world.getBottomY() + 2 && world.getDifficulty() != Difficulty.PEACEFUL && !world.isClient) {
+        if (stack.isOf(Items.WITHER_SKELETON_SKULL) && pos.getY() >= world.getBottomY() + 2 && world.getDifficulty() != Difficulty.PEACEFUL && !world.isClient()) {
             return WitherSkullBlock.getWitherDispenserPattern().searchAround(world, pos) != null;
         }
         return false;

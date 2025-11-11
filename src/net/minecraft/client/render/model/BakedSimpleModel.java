@@ -123,7 +123,8 @@ extends SimpleModel {
         Transformation lv6 = BakedSimpleModel.extractTransformation(model, ItemDisplayContext.GUI);
         Transformation lv7 = BakedSimpleModel.extractTransformation(model, ItemDisplayContext.GROUND);
         Transformation lv8 = BakedSimpleModel.extractTransformation(model, ItemDisplayContext.FIXED);
-        return new ModelTransformation(lv, lv2, lv3, lv4, lv5, lv6, lv7, lv8);
+        Transformation lv9 = BakedSimpleModel.extractTransformation(model, ItemDisplayContext.ON_SHELF);
+        return new ModelTransformation(lv, lv2, lv3, lv4, lv5, lv6, lv7, lv8, lv9);
     }
 
     default public ModelTransformation getTransformations() {

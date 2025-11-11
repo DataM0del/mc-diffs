@@ -8,18 +8,18 @@ import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
-import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.RedstoneWireBlock;
 import net.minecraft.block.enums.WireConnection;
-import net.minecraft.network.packet.s2c.custom.DebugRedstoneUpdateOrderCustomPayload;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.RedstoneController;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
 import org.jetbrains.annotations.Nullable;
 
 public class ExperimentalRedstoneController
@@ -59,6 +59,7 @@ extends RedstoneController {
     }
 
     private void update(World world) {
+        ServerWorld lv;
         this.wireOrientationsAndPowers.forEach((pos, orientationAndPower) -> {
             WireOrientation lv = ExperimentalRedstoneController.unpackOrientation(orientationAndPower);
             BlockState lv2 = world.getBlockState((BlockPos)pos);
@@ -75,6 +76,9 @@ extends RedstoneController {
                 }
             }
         });
+        if (world instanceof ServerWorld && (lv = (ServerWorld)world).getSubscriptionTracker().isSubscribed(DebugSubscriptionTypes.REDSTONE_WIRE_ORIENTATIONS)) {
+            this.wireOrientationsAndPowers.forEach((pos, power) -> lv.getSubscriptionTracker().sendBlockDebugData((BlockPos)pos, DebugSubscriptionTypes.REDSTONE_WIRE_ORIENTATIONS, ExperimentalRedstoneController.unpackOrientation(power)));
+        }
     }
 
     private static boolean canProvidePowerTo(BlockState wireState, Direction direction) {
@@ -208,11 +212,6 @@ extends RedstoneController {
             return ExperimentalRedstoneController.unpackPower(i);
         }
         return super.getWirePowerAt(world, pos);
-    }
-
-    private static /* synthetic */ void method_61837(List list, BlockPos arg, Integer integer) {
-        WireOrientation lv = ExperimentalRedstoneController.unpackOrientation(integer);
-        list.add(new DebugRedstoneUpdateOrderCustomPayload.Wire(arg, lv));
     }
 }
 

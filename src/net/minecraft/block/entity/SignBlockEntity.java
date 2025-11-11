@@ -138,7 +138,7 @@ extends BlockEntity {
 
     public void tryChangeText(PlayerEntity player, boolean front, List<FilteredMessage> messages) {
         if (this.isWaxed() || !player.getUuid().equals(this.getEditor()) || this.world == null) {
-            LOGGER.warn("Player {} just tried to change non-editable sign", (Object)player.getName().getString());
+            LOGGER.warn("Player {} just tried to change non-editable sign", (Object)player.getStringifiedName());
             return;
         }
         this.changeText(text -> this.getTextWithMessages(player, messages, (SignText)text), front);
@@ -218,7 +218,7 @@ extends BlockEntity {
     }
 
     private static ServerCommandSource createCommandSource(@Nullable PlayerEntity player, ServerWorld world, BlockPos pos) {
-        String string = player == null ? "Sign" : player.getName().getString();
+        String string = player == null ? "Sign" : player.getStringifiedName();
         Text lv = player == null ? Text.literal("Sign") : player.getDisplayName();
         return new ServerCommandSource(CommandOutput.DUMMY, Vec3d.ofCenter(pos), Vec2f.ZERO, world, 2, string, lv, world.getServer(), player);
     }

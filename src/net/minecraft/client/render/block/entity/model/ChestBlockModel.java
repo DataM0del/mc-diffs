@@ -21,7 +21,7 @@ import net.minecraft.client.render.entity.model.EntityModelPartNames;
 
 @Environment(value=EnvType.CLIENT)
 public class ChestBlockModel
-extends Model {
+extends Model<Float> {
     private static final String BOTTOM = "bottom";
     private static final String LID = "lid";
     private static final String LOCK = "lock";
@@ -61,8 +61,10 @@ extends Model {
         return TexturedModelData.of(lv, 64, 64);
     }
 
-    public void setLockAndLidPitch(float animationProgress) {
-        this.lock.pitch = this.lid.pitch = -(animationProgress * 1.5707964f);
+    @Override
+    public void setAngles(Float float_) {
+        super.setAngles(float_);
+        this.lock.pitch = this.lid.pitch = -(float_.floatValue() * 1.5707964f);
     }
 }
 

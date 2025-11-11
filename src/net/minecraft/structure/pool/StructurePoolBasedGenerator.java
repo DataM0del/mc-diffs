@@ -58,7 +58,7 @@ public class StructurePoolBasedGenerator {
     static final Logger LOGGER = LogUtils.getLogger();
     private static final int HEIGHT_NOT_SET = Integer.MIN_VALUE;
 
-    public static Optional<Structure.StructurePosition> generate(Structure.Context context, RegistryEntry<StructurePool> structurePool, Optional<Identifier> id, int size, BlockPos pos, boolean useExpansionHack, Optional<Heightmap.Type> projectStartToHeightmap, int maxDistanceFromCenter, StructurePoolAliasLookup aliasLookup, DimensionPadding dimensionPadding, StructureLiquidSettings liquidSettings) {
+    public static Optional<Structure.StructurePosition> generate(Structure.Context context, RegistryEntry<StructurePool> structurePool, Optional<Identifier> id, int size, BlockPos pos, boolean useExpansionHack, Optional<Heightmap.Type> projectStartToHeightmap, JigsawStructure.MaxDistanceFromCenter maxDistanceFromCenter, StructurePoolAliasLookup aliasLookup, DimensionPadding dimensionPadding, StructureLiquidSettings liquidSettings) {
         BlockPos lv11;
         DynamicRegistryManager lv = context.dynamicRegistryManager();
         ChunkGenerator lv2 = context.chunkGenerator();
@@ -87,36 +87,36 @@ public class StructurePoolBasedGenerator {
         BlockPos lv13 = pos.subtract(lv12);
         PoolStructurePiece lv14 = new PoolStructurePiece(lv3, lv9, lv13, lv9.getGroundLevelDelta(), lv7, lv9.getBoundingBox(lv3, lv13, lv7), liquidSettings);
         BlockBox lv15 = lv14.getBoundingBox();
-        int k = (lv15.getMaxX() + lv15.getMinX()) / 2;
-        int l = (lv15.getMaxZ() + lv15.getMinZ()) / 2;
-        int m = projectStartToHeightmap.isEmpty() ? lv13.getY() : pos.getY() + lv2.getHeightOnGround(k, l, projectStartToHeightmap.get(), lv4, context.noiseConfig());
-        int n = lv15.getMinY() + lv14.getGroundLevelDelta();
-        lv14.translate(0, m - n, 0);
-        if (StructurePoolBasedGenerator.method_65173(lv4, dimensionPadding, lv14.getBoundingBox())) {
+        int j = (lv15.getMaxX() + lv15.getMinX()) / 2;
+        int k = (lv15.getMaxZ() + lv15.getMinZ()) / 2;
+        int l = projectStartToHeightmap.isEmpty() ? lv13.getY() : pos.getY() + lv2.getHeightOnGround(j, k, projectStartToHeightmap.get(), lv4, context.noiseConfig());
+        int m = lv15.getMinY() + lv14.getGroundLevelDelta();
+        lv14.translate(0, l - m, 0);
+        if (StructurePoolBasedGenerator.exceedsHeightLimit(lv4, dimensionPadding, lv14.getBoundingBox())) {
             LOGGER.debug("Center piece {} with bounding box {} does not fit dimension padding {}", lv9, lv14.getBoundingBox(), dimensionPadding);
             return Optional.empty();
         }
-        int o = m + lv12.getY();
-        return Optional.of(new Structure.StructurePosition(new BlockPos(k, o, l), collector -> {
+        int n = l + lv12.getY();
+        return Optional.of(new Structure.StructurePosition(new BlockPos(j, n, k), collector -> {
             ArrayList<PoolStructurePiece> list = Lists.newArrayList();
             list.add(lv14);
             if (size <= 0) {
                 return;
             }
-            Box lv = new Box(k - maxDistanceFromCenter, Math.max(o - maxDistanceFromCenter, lv4.getBottomY() + dimensionPadding.bottom()), l - maxDistanceFromCenter, k + maxDistanceFromCenter + 1, Math.min(o + maxDistanceFromCenter + 1, lv4.getTopYInclusive() + 1 - dimensionPadding.top()), l + maxDistanceFromCenter + 1);
+            Box lv = new Box(j - maxDistanceFromCenter.horizontal(), Math.max(n - maxDistanceFromCenter.vertical(), lv4.getBottomY() + dimensionPadding.bottom()), k - maxDistanceFromCenter.horizontal(), j + maxDistanceFromCenter.horizontal() + 1, Math.min(n + maxDistanceFromCenter.vertical() + 1, lv4.getTopYInclusive() + 1 - dimensionPadding.top()), k + maxDistanceFromCenter.horizontal() + 1);
             VoxelShape lv2 = VoxelShapes.combineAndSimplify(VoxelShapes.cuboid(lv), VoxelShapes.cuboid(Box.from(lv15)), BooleanBiFunction.ONLY_FIRST);
             StructurePoolBasedGenerator.generate(context.noiseConfig(), size, useExpansionHack, lv2, lv3, lv4, lv5, (Registry)lv6, lv14, list, lv2, aliasLookup, liquidSettings);
             list.forEach(collector::addPiece);
         }));
     }
 
-    private static boolean method_65173(HeightLimitView arg, DimensionPadding arg2, BlockBox arg3) {
-        if (arg2 == DimensionPadding.NONE) {
+    private static boolean exceedsHeightLimit(HeightLimitView world, DimensionPadding padding, BlockBox box) {
+        if (padding == DimensionPadding.NONE) {
             return false;
         }
-        int i = arg.getBottomY() + arg2.bottom();
-        int j = arg.getTopYInclusive() - arg2.top();
-        return arg3.getMinY() < i || arg3.getMaxY() > j;
+        int i = world.getBottomY() + padding.bottom();
+        int j = world.getTopYInclusive() - padding.top();
+        return box.getMinY() < i || box.getMaxY() > j;
     }
 
     private static Optional<BlockPos> findStartingJigsawPos(StructurePoolElement pool, Identifier id, BlockPos pos, BlockRotation rotation, StructureTemplateManager structureManager, ChunkRandom random) {
@@ -143,7 +143,7 @@ public class StructurePoolBasedGenerator {
         StructureAccessor lv3 = world.getStructureAccessor();
         Random lv4 = world.getRandom();
         Structure.Context lv5 = new Structure.Context(world.getRegistryManager(), lv, lv.getBiomeSource(), world.getChunkManager().getNoiseConfig(), lv2, world.getSeed(), new ChunkPos(pos), world, biome -> true);
-        Optional<Structure.StructurePosition> optional = StructurePoolBasedGenerator.generate(lv5, structurePool, Optional.of(id), size, pos, false, Optional.empty(), 128, StructurePoolAliasLookup.EMPTY, JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS);
+        Optional<Structure.StructurePosition> optional = StructurePoolBasedGenerator.generate(lv5, structurePool, Optional.of(id), size, pos, false, Optional.empty(), new JigsawStructure.MaxDistanceFromCenter(128), StructurePoolAliasLookup.EMPTY, JigsawStructure.DEFAULT_DIMENSION_PADDING, JigsawStructure.DEFAULT_LIQUID_SETTINGS);
         if (optional.isPresent()) {
             StructurePiecesCollector lv6 = optional.get().generate();
             for (StructurePiece lv7 : lv6.toList().pieces()) {

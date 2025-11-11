@@ -32,7 +32,7 @@ extends Goal {
         if (!this.doorValid) {
             return false;
         }
-        BlockState lv = this.mob.getWorld().getBlockState(this.doorPos);
+        BlockState lv = this.mob.getEntityWorld().getBlockState(this.doorPos);
         if (!(lv.getBlock() instanceof DoorBlock)) {
             this.doorValid = false;
             return false;
@@ -42,8 +42,8 @@ extends Goal {
 
     protected void setDoorOpen(boolean open) {
         BlockState lv;
-        if (this.doorValid && (lv = this.mob.getWorld().getBlockState(this.doorPos)).getBlock() instanceof DoorBlock) {
-            ((DoorBlock)lv.getBlock()).setOpen(this.mob, this.mob.getWorld(), lv, this.doorPos, open);
+        if (this.doorValid && (lv = this.mob.getEntityWorld().getBlockState(this.doorPos)).getBlock() instanceof DoorBlock) {
+            ((DoorBlock)lv.getBlock()).setOpen(this.mob, this.mob.getEntityWorld(), lv, this.doorPos, open);
         }
     }
 
@@ -63,12 +63,12 @@ extends Goal {
             PathNode lv2 = lv.getNode(i);
             this.doorPos = new BlockPos(lv2.x, lv2.y + 1, lv2.z);
             if (this.mob.squaredDistanceTo(this.doorPos.getX(), this.mob.getY(), this.doorPos.getZ()) > 2.25) continue;
-            this.doorValid = DoorBlock.canOpenByHand(this.mob.getWorld(), this.doorPos);
+            this.doorValid = DoorBlock.canOpenByHand(this.mob.getEntityWorld(), this.doorPos);
             if (!this.doorValid) continue;
             return true;
         }
         this.doorPos = this.mob.getBlockPos().up();
-        this.doorValid = DoorBlock.canOpenByHand(this.mob.getWorld(), this.doorPos);
+        this.doorValid = DoorBlock.canOpenByHand(this.mob.getEntityWorld(), this.doorPos);
         return this.doorValid;
     }
 

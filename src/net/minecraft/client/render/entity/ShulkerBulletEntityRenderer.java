@@ -11,14 +11,14 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.ShulkerBulletEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ShulkerBulletEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.projectile.ShulkerBulletEntity;
 import net.minecraft.util.Identifier;
@@ -44,7 +44,7 @@ extends EntityRenderer<ShulkerBulletEntity, ShulkerBulletEntityRenderState> {
     }
 
     @Override
-    public void render(ShulkerBulletEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(ShulkerBulletEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         float f = arg.age;
         arg2.translate(0.0f, 0.15f, 0.0f);
@@ -52,14 +52,11 @@ extends EntityRenderer<ShulkerBulletEntity, ShulkerBulletEntityRenderState> {
         arg2.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.cos(f * 0.1f) * 180.0f));
         arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(MathHelper.sin(f * 0.15f) * 360.0f));
         arg2.scale(-0.5f, -0.5f, 0.5f);
-        this.model.setAngles(arg);
-        VertexConsumer lv = arg3.getBuffer(this.model.getLayer(TEXTURE));
-        this.model.render(arg2, lv, i, OverlayTexture.DEFAULT_UV);
+        arg3.submitModel(this.model, arg, arg2, this.model.getLayer(TEXTURE), arg.light, OverlayTexture.DEFAULT_UV, arg.outlineColor, null);
         arg2.scale(1.5f, 1.5f, 1.5f);
-        VertexConsumer lv2 = arg3.getBuffer(LAYER);
-        this.model.render(arg2, lv2, i, OverlayTexture.DEFAULT_UV, 0x26FFFFFF);
+        arg3.getBatchingQueue(1).submitModel(this.model, arg, arg2, LAYER, arg.light, OverlayTexture.DEFAULT_UV, 0x26FFFFFF, null, arg.outlineColor, null);
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

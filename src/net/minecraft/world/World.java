@@ -33,6 +33,7 @@ import net.minecraft.item.FuelRegistry;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.map.MapState;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.particle.BlockParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.predicate.entity.EntityPredicates;
@@ -52,6 +53,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.TypeFilter;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -64,7 +66,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.Heightmap;
@@ -76,27 +77,25 @@ import net.minecraft.world.WorldProperties;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.source.BiomeAccess;
 import net.minecraft.world.block.ChainRestrictedNeighborUpdater;
-import net.minecraft.world.block.NeighborUpdater;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.chunk.BlockEntityTickInvoker;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.PalettesFactory;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.LightingProvider;
 import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.entity.EntityLookup;
-import net.minecraft.world.entity.EntityQueriable;
-import net.minecraft.world.entity.UniquelyIdentifiable;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.explosion.ExplosionBehavior;
 import net.minecraft.world.tick.TickManager;
+import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class World
 implements WorldAccess,
-EntityQueriable<Entity>,
 AutoCloseable {
     public static final Codec<RegistryKey<World>> CODEC = RegistryKey.createCodec(RegistryKeys.WORLD);
     public static final RegistryKey<World> OVERWORLD = RegistryKey.of(RegistryKeys.WORLD, Identifier.ofVanilla("overworld"));
@@ -109,8 +108,9 @@ AutoCloseable {
     public static final int field_30969 = 24000;
     public static final int MAX_Y = 20000000;
     public static final int MIN_Y = -20000000;
+    private static final Pool<BlockParticleEffect> EXPLOSION_BLOCK_PARTICLES = Pool.builder().add(new BlockParticleEffect(ParticleTypes.POOF, 0.5f, 1.0f)).add(new BlockParticleEffect(ParticleTypes.SMOKE, 1.0f, 1.0f)).build();
     protected final List<BlockEntityTickInvoker> blockEntityTickers = Lists.newArrayList();
-    protected final NeighborUpdater neighborUpdater;
+    protected final ChainRestrictedNeighborUpdater neighborUpdater;
     private final List<BlockEntityTickInvoker> pendingBlockEntityTickers = Lists.newArrayList();
     private boolean iteratingTickingBlockEntities;
     private final Thread thread;
@@ -127,37 +127,26 @@ AutoCloseable {
     private final Random threadSafeRandom = Random.createThreadSafe();
     private final RegistryEntry<DimensionType> dimensionEntry;
     protected final MutableWorldProperties properties;
-    public final boolean isClient;
-    private final WorldBorder border;
+    private final boolean isClient;
     private final BiomeAccess biomeAccess;
     private final RegistryKey<World> registryKey;
     private final DynamicRegistryManager registryManager;
     private final DamageSources damageSources;
+    private final PalettesFactory palettesFactory;
     private long tickOrder;
 
     protected World(MutableWorldProperties properties, RegistryKey<World> registryRef, DynamicRegistryManager registryManager, RegistryEntry<DimensionType> dimensionEntry, boolean isClient, boolean debugWorld, long seed, int maxChainedNeighborUpdates) {
         this.properties = properties;
         this.dimensionEntry = dimensionEntry;
-        final DimensionType lv = dimensionEntry.value();
+        DimensionType lv = dimensionEntry.value();
         this.registryKey = registryRef;
         this.isClient = isClient;
-        this.border = lv.coordinateScale() != 1.0 ? new WorldBorder(this){
-
-            @Override
-            public double getCenterX() {
-                return super.getCenterX() / lv.coordinateScale();
-            }
-
-            @Override
-            public double getCenterZ() {
-                return super.getCenterZ() / lv.coordinateScale();
-            }
-        } : new WorldBorder();
         this.thread = Thread.currentThread();
         this.biomeAccess = new BiomeAccess(this, seed);
         this.debugWorld = debugWorld;
         this.neighborUpdater = new ChainRestrictedNeighborUpdater(this, maxChainedNeighborUpdates);
         this.registryManager = registryManager;
+        this.palettesFactory = PalettesFactory.fromRegistryManager(registryManager);
         this.damageSources = new DamageSources(registryManager);
     }
 
@@ -217,7 +206,7 @@ AutoCloseable {
         if (this.isOutOfHeightLimit(pos)) {
             return false;
         }
-        if (!this.isClient && this.isDebugWorld()) {
+        if (!this.isClient() && this.isDebugWorld()) {
             return false;
         }
         WorldChunk lv = this.getWorldChunk(pos);
@@ -229,17 +218,17 @@ AutoCloseable {
                 if (lv3 != lv4) {
                     this.scheduleBlockRerenderIfNeeded(pos, lv3, lv4);
                 }
-                if ((flags & Block.NOTIFY_LISTENERS) != 0 && (!this.isClient || (flags & Block.NO_REDRAW) == 0) && (this.isClient || lv.getLevelType() != null && lv.getLevelType().isAfter(ChunkLevelType.BLOCK_TICKING))) {
+                if ((flags & Block.NOTIFY_LISTENERS) != 0 && (!this.isClient() || (flags & Block.NO_REDRAW) == 0) && (this.isClient() || lv.getLevelType() != null && lv.getLevelType().isAfter(ChunkLevelType.BLOCK_TICKING))) {
                     this.updateListeners(pos, lv3, state, flags);
                 }
                 if ((flags & Block.NOTIFY_NEIGHBORS) != 0) {
                     this.updateNeighbors(pos, lv3.getBlock());
-                    if (!this.isClient && state.hasComparatorOutput()) {
+                    if (!this.isClient() && state.hasComparatorOutput()) {
                         this.updateComparators(pos, lv2);
                     }
                 }
                 if ((flags & Block.FORCE_STATE) == 0 && maxUpdateDepth > 0) {
-                    int k = flags & ~(Block.NOTIFY_NEIGHBORS | Block.SKIP_DROPS);
+                    int k = flags & ~(Block.SKIP_DROPS | Block.NOTIFY_NEIGHBORS);
                     lv3.prepare(this, pos, k, maxUpdateDepth - 1);
                     state.updateNeighbors(this, pos, k, maxUpdateDepth - 1);
                     state.prepare(this, pos, k, maxUpdateDepth - 1);
@@ -419,9 +408,7 @@ AutoCloseable {
         (this.iteratingTickingBlockEntities ? this.pendingBlockEntityTickers : this.blockEntityTickers).add(ticker);
     }
 
-    protected void tickBlockEntities() {
-        Profiler lv = Profilers.get();
-        lv.push("blockEntities");
+    public void tickBlockEntities() {
         this.iteratingTickingBlockEntities = true;
         if (!this.pendingBlockEntityTickers.isEmpty()) {
             this.blockEntityTickers.addAll(this.pendingBlockEntityTickers);
@@ -430,16 +417,15 @@ AutoCloseable {
         Iterator<BlockEntityTickInvoker> iterator = this.blockEntityTickers.iterator();
         boolean bl = this.getTickManager().shouldTick();
         while (iterator.hasNext()) {
-            BlockEntityTickInvoker lv2 = iterator.next();
-            if (lv2.isRemoved()) {
+            BlockEntityTickInvoker lv = iterator.next();
+            if (lv.isRemoved()) {
                 iterator.remove();
                 continue;
             }
-            if (!bl || !this.shouldTickBlockPos(lv2.getPos())) continue;
-            lv2.tick();
+            if (!bl || !this.shouldTickBlockPos(lv.getPos())) continue;
+            lv.tick();
         }
         this.iteratingTickingBlockEntities = false;
-        lv.pop();
     }
 
     public <T extends Entity> void tickEntity(Consumer<T> tickConsumer, T entity) {
@@ -466,22 +452,22 @@ AutoCloseable {
     }
 
     public void createExplosion(@Nullable Entity entity, double x, double y, double z, float power, ExplosionSourceType explosionSourceType) {
-        this.createExplosion(entity, Explosion.createDamageSource(this, entity), null, x, y, z, power, false, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.ENTITY_GENERIC_EXPLODE);
+        this.createExplosion(entity, Explosion.createDamageSource(this, entity), null, x, y, z, power, false, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, EXPLOSION_BLOCK_PARTICLES, SoundEvents.ENTITY_GENERIC_EXPLODE);
     }
 
     public void createExplosion(@Nullable Entity entity, double x, double y, double z, float power, boolean createFire, ExplosionSourceType explosionSourceType) {
-        this.createExplosion(entity, Explosion.createDamageSource(this, entity), null, x, y, z, power, createFire, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.ENTITY_GENERIC_EXPLODE);
+        this.createExplosion(entity, Explosion.createDamageSource(this, entity), null, x, y, z, power, createFire, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, EXPLOSION_BLOCK_PARTICLES, SoundEvents.ENTITY_GENERIC_EXPLODE);
     }
 
     public void createExplosion(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionBehavior behavior, Vec3d pos, float power, boolean createFire, ExplosionSourceType explosionSourceType) {
-        this.createExplosion(entity, damageSource, behavior, pos.getX(), pos.getY(), pos.getZ(), power, createFire, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.ENTITY_GENERIC_EXPLODE);
+        this.createExplosion(entity, damageSource, behavior, pos.getX(), pos.getY(), pos.getZ(), power, createFire, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, EXPLOSION_BLOCK_PARTICLES, SoundEvents.ENTITY_GENERIC_EXPLODE);
     }
 
     public void createExplosion(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionBehavior behavior, double x, double y, double z, float power, boolean createFire, ExplosionSourceType explosionSourceType) {
-        this.createExplosion(entity, damageSource, behavior, x, y, z, power, createFire, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.ENTITY_GENERIC_EXPLODE);
+        this.createExplosion(entity, damageSource, behavior, x, y, z, power, createFire, explosionSourceType, ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, EXPLOSION_BLOCK_PARTICLES, SoundEvents.ENTITY_GENERIC_EXPLODE);
     }
 
-    public abstract void createExplosion(@Nullable Entity var1, @Nullable DamageSource var2, @Nullable ExplosionBehavior var3, double var4, double var6, double var8, float var10, boolean var11, ExplosionSourceType var12, ParticleEffect var13, ParticleEffect var14, RegistryEntry<SoundEvent> var15);
+    public abstract void createExplosion(@Nullable Entity var1, @Nullable DamageSource var2, @Nullable ExplosionBehavior var3, double var4, double var6, double var8, float var10, boolean var11, ExplosionSourceType var12, ParticleEffect var13, ParticleEffect var14, Pool<BlockParticleEffect> var15, RegistryEntry<SoundEvent> var16);
 
     public abstract String asString();
 
@@ -491,7 +477,7 @@ AutoCloseable {
         if (this.isOutOfHeightLimit(pos)) {
             return null;
         }
-        if (!this.isClient && Thread.currentThread() != this.thread) {
+        if (!this.isClient() && Thread.currentThread() != this.thread) {
             return null;
         }
         return this.getWorldChunk(pos).getBlockEntity(pos, WorldChunk.CreationType.IMMEDIATE);
@@ -545,16 +531,17 @@ AutoCloseable {
         this.getChunkManager().setMobSpawnOptions(spawnMonsters);
     }
 
-    public BlockPos getSpawnPos() {
-        BlockPos lv = this.properties.getSpawnPos();
-        if (!this.getWorldBorder().contains(lv)) {
-            lv = this.getTopPosition(Heightmap.Type.MOTION_BLOCKING, BlockPos.ofFloored(this.getWorldBorder().getCenterX(), 0.0, this.getWorldBorder().getCenterZ()));
-        }
-        return lv;
-    }
+    public abstract void setSpawnPoint(WorldProperties.SpawnPoint var1);
 
-    public float getSpawnAngle() {
-        return this.properties.getSpawnAngle();
+    public abstract WorldProperties.SpawnPoint getSpawnPoint();
+
+    public WorldProperties.SpawnPoint ensureWithinBorder(WorldProperties.SpawnPoint spawnPoint) {
+        WorldBorder lv = this.getWorldBorder();
+        if (!lv.contains(spawnPoint.getPos())) {
+            BlockPos lv2 = this.getTopPosition(Heightmap.Type.MOTION_BLOCKING, BlockPos.ofFloored(lv.getCenterX(), 0.0, lv.getCenterZ()));
+            return WorldProperties.SpawnPoint.create(spawnPoint.getDimension(), lv2, spawnPoint.yaw(), spawnPoint.pitch());
+        }
+        return spawnPoint;
     }
 
     protected void initWeatherGradients() {
@@ -627,6 +614,28 @@ AutoCloseable {
         });
     }
 
+    public <T extends Entity> boolean hasEntities(TypeFilter<Entity, T> filter, Box box, Predicate<? super T> predicate) {
+        Profilers.get().visit("hasEntities");
+        MutableBoolean mutableBoolean = new MutableBoolean();
+        this.getEntityLookup().forEachIntersects(filter, box, entity -> {
+            if (predicate.test(entity)) {
+                mutableBoolean.setTrue();
+                return LazyIterationConsumer.NextIteration.ABORT;
+            }
+            if (entity instanceof EnderDragonEntity) {
+                EnderDragonEntity lv = (EnderDragonEntity)entity;
+                for (EnderDragonPart lv2 : lv.getBodyParts()) {
+                    Entity lv3 = (Entity)filter.downcast(lv2);
+                    if (lv3 == null || !predicate.test(lv3)) continue;
+                    mutableBoolean.setTrue();
+                    return LazyIterationConsumer.NextIteration.ABORT;
+                }
+            }
+            return LazyIterationConsumer.NextIteration.CONTINUE;
+        });
+        return mutableBoolean.isTrue();
+    }
+
     public List<Entity> getCrammedEntities(Entity entity, Box box) {
         return this.getOtherEntities(entity, box, EntityPredicates.canBePushedBy(entity));
     }
@@ -634,10 +643,19 @@ AutoCloseable {
     @Nullable
     public abstract Entity getEntityById(int var1);
 
-    @Override
     @Nullable
-    public Entity getEntity(UUID uUID) {
-        return this.getEntityLookup().get(uUID);
+    public Entity getEntity(UUID uuid) {
+        return this.getEntityLookup().get(uuid);
+    }
+
+    @Nullable
+    public Entity getEntityAnyDimension(UUID uuid) {
+        return this.getEntity(uuid);
+    }
+
+    @Nullable
+    public PlayerEntity getPlayerAnyDimension(UUID uuid) {
+        return this.getPlayerByUuid(uuid);
     }
 
     public abstract Collection<EnderDragonPart> getEnderDragonParts();
@@ -792,11 +810,6 @@ AutoCloseable {
     public void setLightningTicksLeft(int lightningTicksLeft) {
     }
 
-    @Override
-    public WorldBorder getWorldBorder() {
-        return this.border;
-    }
-
     public void sendPacket(Packet<?> packet) {
         throw new UnsupportedOperationException("Can't send packets to server unless you're on the client.");
     }
@@ -874,15 +887,13 @@ AutoCloseable {
         return 0;
     }
 
-    @Override
-    public /* synthetic */ Chunk getChunk(int chunkX, int chunkZ) {
-        return this.getChunk(chunkX, chunkZ);
+    public PalettesFactory getPalettesFactory() {
+        return this.palettesFactory;
     }
 
     @Override
-    @Nullable
-    public /* synthetic */ UniquelyIdentifiable getEntity(UUID uuid) {
-        return this.getEntity(uuid);
+    public /* synthetic */ Chunk getChunk(int chunkX, int chunkZ) {
+        return this.getChunk(chunkX, chunkZ);
     }
 
     public static enum ExplosionSourceType implements StringIdentifiable

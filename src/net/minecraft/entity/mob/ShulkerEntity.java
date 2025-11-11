@@ -181,13 +181,13 @@ implements Monster {
     @Override
     public void tick() {
         super.tick();
-        if (!(this.getWorld().isClient || this.hasVehicle() || this.canStay(this.getBlockPos(), this.getAttachedFace()))) {
+        if (!(this.getEntityWorld().isClient() || this.hasVehicle() || this.canStay(this.getBlockPos(), this.getAttachedFace()))) {
             this.tryAttachOrTeleport();
         }
         if (this.tickOpenProgress()) {
             this.moveEntities();
         }
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.teleportLerpTimer > 0) {
                 --this.teleportLerpTimer;
             } else {
@@ -235,7 +235,7 @@ implements Monster {
         if (h <= 0.0f) {
             return;
         }
-        List<Entity> list = this.getWorld().getOtherEntities(this, ShulkerEntity.calculateBoundingBox(this.getScale(), lv, g, f, this.getPos()), EntityPredicates.EXCEPT_SPECTATOR.and(arg -> !arg.isConnectedThroughVehicle(this)));
+        List<Entity> list = this.getEntityWorld().getOtherEntities(this, ShulkerEntity.calculateBoundingBox(this.getScale(), lv, g, f, this.getEntityPos()), EntityPredicates.EXCEPT_SPECTATOR.and(arg -> !arg.isConnectedThroughVehicle(this)));
         for (Entity lv2 : list) {
             if (lv2 instanceof ShulkerEntity || lv2.noClip) continue;
             lv2.move(MovementType.SHULKER, new Vec3d(h * (float)lv.getOffsetX(), h * (float)lv.getOffsetY(), h * (float)lv.getOffsetZ()));
@@ -255,19 +255,19 @@ implements Monster {
     }
 
     @Override
-    public boolean startRiding(Entity entity, boolean force) {
-        if (this.getWorld().isClient()) {
+    public boolean startRiding(Entity entity, boolean force, boolean emitEvent) {
+        if (this.getEntityWorld().isClient()) {
             this.lastAttachedBlock = null;
             this.teleportLerpTimer = 0;
         }
         this.setAttachedFace(Direction.DOWN);
-        return super.startRiding(entity, force);
+        return super.startRiding(entity, force, emitEvent);
     }
 
     @Override
     public void stopRiding() {
         super.stopRiding();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.lastAttachedBlock = this.getBlockPos();
         }
         this.lastBodyYaw = 0.0f;
@@ -316,7 +316,7 @@ implements Monster {
         if (!lv2.equals(lv)) {
             this.dataTracker.set(PEEK_AMOUNT, (byte)0);
             this.velocityDirty = true;
-            if (this.getWorld().isClient && !this.hasVehicle() && !lv2.equals(this.lastAttachedBlock)) {
+            if (this.getEntityWorld().isClient() && !this.hasVehicle() && !lv2.equals(this.lastAttachedBlock)) {
                 this.lastAttachedBlock = lv;
                 this.teleportLerpTimer = 6;
                 this.lastRenderX = this.getX();
@@ -340,15 +340,15 @@ implements Monster {
             return false;
         }
         Direction lv = direction.getOpposite();
-        if (!this.getWorld().isDirectionSolid(pos.offset(direction), this, lv)) {
+        if (!this.getEntityWorld().isDirectionSolid(pos.offset(direction), this, lv)) {
             return false;
         }
         Box lv2 = ShulkerEntity.calculateBoundingBox(this.getScale(), lv, 1.0f, pos.toBottomCenterPos()).contract(1.0E-6);
-        return this.getWorld().isSpaceEmpty(this, lv2);
+        return this.getEntityWorld().isSpaceEmpty(this, lv2);
     }
 
     private boolean isInvalidPosition(BlockPos pos) {
-        BlockState lv = this.getWorld().getBlockState(pos);
+        BlockState lv = this.getEntityWorld().getBlockState(pos);
         if (lv.isAir()) {
             return false;
         }
@@ -364,12 +364,12 @@ implements Monster {
         for (int i = 0; i < 5; ++i) {
             Direction lv3;
             BlockPos lv2 = lv.add(MathHelper.nextBetween(this.random, -8, 8), MathHelper.nextBetween(this.random, -8, 8), MathHelper.nextBetween(this.random, -8, 8));
-            if (lv2.getY() <= this.getWorld().getBottomY() || !this.getWorld().isAir(lv2) || !this.getWorld().getWorldBorder().contains(lv2) || !this.getWorld().isSpaceEmpty(this, new Box(lv2).contract(1.0E-6)) || (lv3 = this.findAttachSide(lv2)) == null) continue;
+            if (lv2.getY() <= this.getEntityWorld().getBottomY() || !this.getEntityWorld().isAir(lv2) || !this.getEntityWorld().getWorldBorder().contains(lv2) || !this.getEntityWorld().isSpaceEmpty(this, new Box(lv2).contract(1.0E-6)) || (lv3 = this.findAttachSide(lv2)) == null) continue;
             this.detach();
             this.setAttachedFace(lv3);
             this.playSound(SoundEvents.ENTITY_SHULKER_TELEPORT, 1.0f, 1.0f);
             this.setPosition((double)lv2.getX() + 0.5, lv2.getY(), (double)lv2.getZ() + 0.5);
-            this.getWorld().emitGameEvent(GameEvent.TELEPORT, lv, GameEvent.Emitter.of(this));
+            this.getEntityWorld().emitGameEvent(GameEvent.TELEPORT, lv, GameEvent.Emitter.of(this));
             this.dataTracker.set(PEEK_AMOUNT, (byte)0);
             this.setTarget(null);
             return true;
@@ -404,21 +404,21 @@ implements Monster {
     }
 
     private void spawnNewShulker() {
-        Vec3d lv = this.getPos();
+        Vec3d lv = this.getEntityPos();
         Box lv2 = this.getBoundingBox();
         if (this.isClosed() || !this.tryTeleport()) {
             return;
         }
-        int i = this.getWorld().getEntitiesByType(EntityType.SHULKER, lv2.expand(8.0), Entity::isAlive).size();
+        int i = this.getEntityWorld().getEntitiesByType(EntityType.SHULKER, lv2.expand(8.0), Entity::isAlive).size();
         float f = (float)(i - 1) / 5.0f;
-        if (this.getWorld().random.nextFloat() < f) {
+        if (this.getEntityWorld().random.nextFloat() < f) {
             return;
         }
-        ShulkerEntity lv3 = EntityType.SHULKER.create(this.getWorld(), SpawnReason.BREEDING);
+        ShulkerEntity lv3 = EntityType.SHULKER.create(this.getEntityWorld(), SpawnReason.BREEDING);
         if (lv3 != null) {
             lv3.setColor(this.getColorOptional());
             lv3.refreshPositionAfterTeleport(lv);
-            this.getWorld().spawnEntity(lv3);
+            this.getEntityWorld().spawnEntity(lv3);
         }
     }
 
@@ -448,7 +448,7 @@ implements Monster {
     }
 
     void setPeekAmount(int peekAmount) {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.getAttributeInstance(EntityAttributes.ARMOR).removeModifier(COVERED_ARMOR_MODIFIER_ID);
             if (peekAmount == 0) {
                 this.getAttributeInstance(EntityAttributes.ARMOR).addPersistentModifier(COVERED_ARMOR_BONUS);
@@ -593,7 +593,7 @@ implements Monster {
             if (lv == null || !lv.isAlive()) {
                 return false;
             }
-            return ShulkerEntity.this.getWorld().getDifficulty() != Difficulty.PEACEFUL;
+            return ShulkerEntity.this.getEntityWorld().getDifficulty() != Difficulty.PEACEFUL;
         }
 
         @Override
@@ -614,7 +614,7 @@ implements Monster {
 
         @Override
         public void tick() {
-            if (ShulkerEntity.this.getWorld().getDifficulty() == Difficulty.PEACEFUL) {
+            if (ShulkerEntity.this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL) {
                 return;
             }
             --this.counter;
@@ -627,7 +627,7 @@ implements Monster {
             if (d < 400.0) {
                 if (this.counter <= 0) {
                     this.counter = 20 + ShulkerEntity.this.random.nextInt(10) * 20 / 2;
-                    ShulkerEntity.this.getWorld().spawnEntity(new ShulkerBulletEntity(ShulkerEntity.this.getWorld(), ShulkerEntity.this, lv, ShulkerEntity.this.getAttachedFace().getAxis()));
+                    ShulkerEntity.this.getEntityWorld().spawnEntity(new ShulkerBulletEntity(ShulkerEntity.this.getEntityWorld(), ShulkerEntity.this, lv, ShulkerEntity.this.getAttachedFace().getAxis()));
                     ShulkerEntity.this.playSound(SoundEvents.ENTITY_SHULKER_SHOOT, 2.0f, (ShulkerEntity.this.random.nextFloat() - ShulkerEntity.this.random.nextFloat()) * 0.2f + 1.0f);
                 }
             } else {
@@ -681,7 +681,7 @@ implements Monster {
 
         @Override
         public boolean canStart() {
-            if (ShulkerEntity.this.getWorld().getDifficulty() == Difficulty.PEACEFUL) {
+            if (ShulkerEntity.this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL) {
                 return false;
             }
             return super.canStart();

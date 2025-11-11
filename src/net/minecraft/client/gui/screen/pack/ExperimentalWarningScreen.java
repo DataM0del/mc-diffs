@@ -156,9 +156,9 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-                context.drawTextWithShadow(((DetailsScreen)DetailsScreen.this).client.textRenderer, this.displayName, x, y, Colors.WHITE);
-                this.multilineDetails.drawWithShadow(context, x, y + 12, ((DetailsScreen)DetailsScreen.this).textRenderer.fontHeight, -1);
+            public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+                context.drawTextWithShadow(((DetailsScreen)DetailsScreen.this).client.textRenderer, this.displayName, this.getContentX(), this.getContentY(), Colors.WHITE);
+                this.multilineDetails.draw(context, MultilineText.Alignment.LEFT, this.getContentX(), this.getContentY() + 12, ((DetailsScreen)DetailsScreen.this).textRenderer.fontHeight, true, -1);
             }
 
             @Override

@@ -18,6 +18,7 @@ import net.minecraft.text.KeybindTextContent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.NbtDataSource;
 import net.minecraft.text.NbtTextContent;
+import net.minecraft.text.ObjectTextContent;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.ParsedSelector;
 import net.minecraft.text.PlainTextContent;
@@ -27,6 +28,7 @@ import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Style;
 import net.minecraft.text.TextContent;
 import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.text.object.TextObjectContents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ChunkPos;
 import org.jetbrains.annotations.Nullable;
@@ -188,6 +190,10 @@ StringVisitable {
 
     public static MutableText selector(ParsedSelector selector, Optional<Text> separator) {
         return MutableText.of(new SelectorTextContent(selector, separator));
+    }
+
+    public static MutableText object(TextObjectContents object) {
+        return MutableText.of(new ObjectTextContent(object));
     }
 
     public static Text of(Date date) {

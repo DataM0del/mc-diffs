@@ -76,7 +76,7 @@ extends MoveToTargetPosGoal {
     @Override
     public void tick() {
         super.tick();
-        World lv = this.stepAndDestroyMob.getWorld();
+        World lv = this.stepAndDestroyMob.getEntityWorld();
         BlockPos lv2 = this.stepAndDestroyMob.getBlockPos();
         BlockPos lv3 = this.tweakToProperPos(lv2, lv);
         Random lv4 = this.stepAndDestroyMob.getRandom();
@@ -86,7 +86,7 @@ extends MoveToTargetPosGoal {
             if (this.counter > 0) {
                 lv5 = this.stepAndDestroyMob.getVelocity();
                 this.stepAndDestroyMob.setVelocity(lv5.x, 0.3, lv5.z);
-                if (!lv.isClient) {
+                if (!lv.isClient()) {
                     d = 0.08;
                     ((ServerWorld)lv).spawnParticles(new ItemStackParticleEffect(ParticleTypes.ITEM, new ItemStack(Items.EGG)), (double)lv3.getX() + 0.5, (double)lv3.getY() + 0.7, (double)lv3.getZ() + 0.5, 3, ((double)lv4.nextFloat() - 0.5) * 0.08, ((double)lv4.nextFloat() - 0.5) * 0.08, ((double)lv4.nextFloat() - 0.5) * 0.08, 0.15f);
                 }
@@ -100,7 +100,7 @@ extends MoveToTargetPosGoal {
             }
             if (this.counter > 60) {
                 lv.removeBlock(lv3, false);
-                if (!lv.isClient) {
+                if (!lv.isClient()) {
                     for (int i = 0; i < 20; ++i) {
                         d = lv4.nextGaussian() * 0.02;
                         double e = lv4.nextGaussian() * 0.02;

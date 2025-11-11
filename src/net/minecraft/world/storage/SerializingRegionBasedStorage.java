@@ -266,10 +266,6 @@ implements AutoCloseable {
         this.unsavedElements.add(ChunkPos.toLong(ChunkSectionPos.unpackX(pos), ChunkSectionPos.unpackZ(pos)));
     }
 
-    static int getDataVersion(Dynamic<?> dynamic) {
-        return dynamic.get("DataVersion").asInt(1945);
-    }
-
     public void saveChunk(ChunkPos pos) {
         if (this.unsavedElements.remove(pos.toLong())) {
             this.save(pos);
@@ -283,17 +279,15 @@ implements AutoCloseable {
 
     record LoadResult<T>(Int2ObjectMap<T> sectionsByY, boolean versionChanged) {
         public static <T> LoadResult<T> fromNbt(Codec<T> sectionCodec, DynamicOps<NbtElement> ops, NbtElement nbt, ChunkPosKeyedStorage storage, HeightLimitView world) {
-            int j;
             Dynamic<NbtElement> dynamic = new Dynamic<NbtElement>(ops, nbt);
-            int i = SerializingRegionBasedStorage.getDataVersion(dynamic);
-            boolean bl = i != (j = SharedConstants.getGameVersion().dataVersion().id());
-            Dynamic<NbtElement> dynamic2 = storage.update(dynamic, i);
+            Dynamic<NbtElement> dynamic2 = storage.update(dynamic, 1945);
+            boolean bl = dynamic != dynamic2;
             OptionalDynamic<NbtElement> optionalDynamic = dynamic2.get(SerializingRegionBasedStorage.SECTIONS_KEY);
             Int2ObjectOpenHashMap int2ObjectMap = new Int2ObjectOpenHashMap();
-            for (int k = world.getBottomSectionCoord(); k <= world.getTopSectionCoord(); ++k) {
-                Optional optional = optionalDynamic.get(Integer.toString(k)).result().flatMap(section -> sectionCodec.parse(section).resultOrPartial(LOGGER::error));
+            for (int i = world.getBottomSectionCoord(); i <= world.getTopSectionCoord(); ++i) {
+                Optional optional = optionalDynamic.get(Integer.toString(i)).result().flatMap(section -> sectionCodec.parse(section).resultOrPartial(LOGGER::error));
                 if (!optional.isPresent()) continue;
-                int2ObjectMap.put(k, optional.get());
+                int2ObjectMap.put(i, optional.get());
             }
             return new LoadResult(int2ObjectMap, bl);
         }

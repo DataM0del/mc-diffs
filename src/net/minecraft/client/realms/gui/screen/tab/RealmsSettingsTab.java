@@ -77,7 +77,7 @@ implements RealmsUpdatableTab {
         lv.add(EmptyWidget.ofHeight(2));
         lv.add(new TextWidget(REGION_PREFERENCE_TEXT, screen.getTextRenderer()));
         AxisGridWidget lv2 = new AxisGridWidget(0, 0, 212, screen.getTextRenderer().fontHeight, AxisGridWidget.DisplayAxis.HORIZONTAL);
-        this.regionText = lv2.add(new TextWidget(192, screen.getTextRenderer().fontHeight, Text.empty(), screen.getTextRenderer()).alignLeft());
+        this.regionText = lv2.add(new TextWidget(192, screen.getTextRenderer().fontHeight, Text.empty(), screen.getTextRenderer()));
         this.serviceQualityIcon = lv2.add(IconWidget.create(10, 8, ServiceQuality.UNKNOWN.getIcon()));
         lv.add(lv2);
         lv.add(ButtonWidget.builder(Text.translatable("mco.configure.world.buttons.region_preference"), button -> this.showRegionPreferenceScreen()).dimensions(0, 0, 212, 20).build());

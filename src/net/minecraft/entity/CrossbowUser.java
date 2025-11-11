@@ -28,7 +28,7 @@ extends RangedAttackMob {
         Item item = lv2.getItem();
         if (item instanceof CrossbowItem) {
             CrossbowItem lv3 = (CrossbowItem)item;
-            lv3.shootAll(entity.getWorld(), entity, lv, lv2, speed, 14 - entity.getWorld().getDifficulty().getId() * 4, this.getTarget());
+            lv3.shootAll(entity.getEntityWorld(), entity, lv, lv2, speed, 14 - entity.getEntityWorld().getDifficulty().getId() * 4, this.getTarget());
         }
         this.postShoot();
     }

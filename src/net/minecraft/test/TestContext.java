@@ -7,6 +7,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Either;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -20,6 +21,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ButtonBlock;
+import net.minecraft.block.HorizontalFacingBlock;
 import net.minecraft.block.LeverBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.LockableContainerBlockEntity;
@@ -50,6 +52,7 @@ import net.minecraft.server.command.FillBiomeCommand;
 import net.minecraft.server.network.ConnectedClientData;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.state.property.Properties;
 import net.minecraft.state.property.Property;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.test.GameTestException;
@@ -147,6 +150,18 @@ public class TestContext {
         return this.spawnEntity(type, Vec3d.ofBottomCenter(pos));
     }
 
+    public <E extends Entity> List<E> spawnEntities(EntityType<E> type, BlockPos pos, int count) {
+        return this.spawnEntities(type, Vec3d.ofBottomCenter(pos), count);
+    }
+
+    public <E extends Entity> List<E> spawnEntities(EntityType<E> type, Vec3d pos, int count) {
+        ArrayList<E> list = new ArrayList<E>();
+        for (int j = 0; j < count; ++j) {
+            list.add(this.spawnEntity(type, pos));
+        }
+        return list;
+    }
+
     public <E extends Entity> E spawnEntity(EntityType<E> type, Vec3d pos) {
         ServerWorld lv = this.getWorld();
         E lv2 = type.create(lv, SpawnReason.STRUCTURE);
@@ -158,7 +173,10 @@ public class TestContext {
             lv3.setPersistent();
         }
         Vec3d lv4 = this.getAbsolute(pos);
-        ((Entity)lv2).refreshPositionAndAngles(lv4.x, lv4.y, lv4.z, ((Entity)lv2).getYaw(), ((Entity)lv2).getPitch());
+        float f = ((Entity)lv2).applyRotation(this.getRotation());
+        ((Entity)lv2).refreshPositionAndAngles(lv4.x, lv4.y, lv4.z, f, ((Entity)lv2).getPitch());
+        ((Entity)lv2).setBodyYaw(f);
+        ((Entity)lv2).setHeadYaw(f);
         lv.spawnEntity((Entity)lv2);
         return lv2;
     }
@@ -185,8 +203,8 @@ public class TestContext {
         }
         Vec3d lv = this.getAbsolute(new Vec3d(x, y, z));
         list.sort((a, b) -> {
-            double d = a.getPos().distanceTo(lv);
-            double e = b.getPos().distanceTo(lv);
+            double d = a.getEntityPos().distanceTo(lv);
+            double e = b.getEntityPos().distanceTo(lv);
             return Double.compare(d, e);
         });
         return (E)((Entity)list.get(0));
@@ -360,6 +378,21 @@ public class TestContext {
         this.getWorld().setBlockState(this.getAbsolutePos(pos), state, Block.NOTIFY_ALL);
     }
 
+    public void setBlockFacing(BlockPos pos, Block block, Direction facing) {
+        this.setBlockFacing(pos, block.getDefaultState(), facing);
+    }
+
+    public void setBlockFacing(BlockPos pos, BlockState block, Direction facing) {
+        BlockState lv = block;
+        if (block.contains(HorizontalFacingBlock.FACING)) {
+            lv = (BlockState)block.with(HorizontalFacingBlock.FACING, facing);
+        }
+        if (block.contains(Properties.FACING)) {
+            lv = (BlockState)block.with(Properties.FACING, facing);
+        }
+        this.getWorld().setBlockState(this.getAbsolutePos(pos), lv, Block.NOTIFY_ALL);
+    }
+
     public void useNightTime() {
         this.setTime(13000);
     }
@@ -454,8 +487,7 @@ public class TestContext {
     }
 
     public void expectEntity(EntityType<?> type) {
-        List<Entity> list = this.getWorld().getEntitiesByType(type, this.getTestBox(), Entity::isAlive);
-        if (list.isEmpty()) {
+        if (!this.getWorld().hasEntities(type, this.getTestBox(), Entity::isAlive)) {
             throw this.createError("test.error.expected_entity_in_test", type.getName());
         }
     }
@@ -466,16 +498,14 @@ public class TestContext {
 
     public void expectEntityAt(EntityType<?> type, BlockPos pos) {
         BlockPos lv = this.getAbsolutePos(pos);
-        List<Entity> list = this.getWorld().getEntitiesByType(type, new Box(lv), Entity::isAlive);
-        if (list.isEmpty()) {
+        if (!this.getWorld().hasEntities(type, new Box(lv), Entity::isAlive)) {
             throw this.createError(pos, "test.error.expected_entity", type.getName());
         }
     }
 
     public void expectEntityInside(EntityType<?> type, Box box) {
         Box lv = this.getAbsolute(box);
-        List<Entity> list = this.getWorld().getEntitiesByType(type, lv, Entity::isAlive);
-        if (list.isEmpty()) {
+        if (!this.getWorld().hasEntities(type, lv, Entity::isAlive)) {
             throw this.createError(BlockPos.ofFloored(box.getCenter()), "test.error.expected_entity", type.getName());
         }
     }
@@ -538,40 +568,30 @@ public class TestContext {
 
     public void expectItemAt(Item item, BlockPos pos, double radius) {
         BlockPos lv = this.getAbsolutePos(pos);
-        List<ItemEntity> list = this.getWorld().getEntitiesByType(EntityType.ITEM, new Box(lv).expand(radius), Entity::isAlive);
-        for (Entity entity : list) {
-            ItemEntity lv3 = (ItemEntity)entity;
-            if (!lv3.getStack().getItem().equals(item)) continue;
-            return;
+        Predicate<ItemEntity> predicate = entity -> entity.isAlive() && entity.getStack().isOf(item);
+        if (!this.getWorld().hasEntities(EntityType.ITEM, new Box(lv).expand(radius), predicate)) {
+            throw this.createError(pos, "test.error.expected_item", item.getName());
         }
-        throw this.createError(pos, "test.error.expected_item", item.getName());
     }
 
     public void dontExpectItemAt(Item item, BlockPos pos, double radius) {
         BlockPos lv = this.getAbsolutePos(pos);
-        List<ItemEntity> list = this.getWorld().getEntitiesByType(EntityType.ITEM, new Box(lv).expand(radius), Entity::isAlive);
-        for (Entity entity : list) {
-            ItemEntity lv3 = (ItemEntity)entity;
-            if (!lv3.getStack().getItem().equals(item)) continue;
+        Predicate<ItemEntity> predicate = entity -> entity.isAlive() && entity.getStack().isOf(item);
+        if (this.getWorld().hasEntities(EntityType.ITEM, new Box(lv).expand(radius), predicate)) {
             throw this.createError(pos, "test.error.unexpected_item", item.getName());
         }
     }
 
     public void expectItem(Item item) {
-        List<ItemEntity> list = this.getWorld().getEntitiesByType(EntityType.ITEM, this.getTestBox(), Entity::isAlive);
-        for (Entity entity : list) {
-            ItemEntity lv2 = (ItemEntity)entity;
-            if (!lv2.getStack().getItem().equals(item)) continue;
-            return;
+        Predicate<ItemEntity> predicate = entity -> entity.isAlive() && entity.getStack().isOf(item);
+        if (!this.getWorld().hasEntities(EntityType.ITEM, this.getTestBox(), predicate)) {
+            throw this.createError("test.error.expected_item", item.getName());
         }
-        throw this.createError("test.error.expected_item", item.getName());
     }
 
     public void dontExpectItem(Item item) {
-        List<ItemEntity> list = this.getWorld().getEntitiesByType(EntityType.ITEM, this.getTestBox(), Entity::isAlive);
-        for (Entity entity : list) {
-            ItemEntity lv2 = (ItemEntity)entity;
-            if (!lv2.getStack().getItem().equals(item)) continue;
+        Predicate<ItemEntity> predicate = entity -> entity.isAlive() && entity.getStack().isOf(item);
+        if (this.getWorld().hasEntities(EntityType.ITEM, this.getTestBox(), predicate)) {
             throw this.createError("test.error.unexpected_item", item.getName());
         }
     }
@@ -589,8 +609,7 @@ public class TestContext {
 
     public void dontExpectEntityAt(EntityType<?> type, BlockPos pos) {
         BlockPos lv = this.getAbsolutePos(pos);
-        List<Entity> list = this.getWorld().getEntitiesByType(type, new Box(lv), Entity::isAlive);
-        if (!list.isEmpty()) {
+        if (this.getWorld().hasEntities(type, new Box(lv), Entity::isAlive)) {
             throw this.createError(pos, "test.error.unexpected_entity", type.getName());
         }
     }
@@ -607,8 +626,7 @@ public class TestContext {
         Vec3d lv = new Vec3d(x, y, z);
         Vec3d lv2 = this.getAbsolute(lv);
         Predicate<Entity> predicate = entity -> entity.getBoundingBox().intersects(lv2, lv2);
-        List<Entity> list = this.getWorld().getEntitiesByType(type, this.getTestBox(), predicate);
-        if (list.isEmpty()) {
+        if (!this.getWorld().hasEntities(type, this.getTestBox(), predicate)) {
             throw this.createError("test.error.expected_entity_touching", type.getName(), lv2.getX(), lv2.getY(), lv2.getZ(), x, y, z);
         }
     }
@@ -617,8 +635,7 @@ public class TestContext {
         Vec3d lv = new Vec3d(x, y, z);
         Vec3d lv2 = this.getAbsolute(lv);
         Predicate<Entity> predicate = entity -> !entity.getBoundingBox().intersects(lv2, lv2);
-        List<Entity> list = this.getWorld().getEntitiesByType(type, this.getTestBox(), predicate);
-        if (list.isEmpty()) {
+        if (!this.getWorld().hasEntities(type, this.getTestBox(), predicate)) {
             throw this.createError("test.error.expected_entity_not_touching", type.getName(), lv2.getX(), lv2.getY(), lv2.getZ(), x, y, z);
         }
     }
@@ -723,7 +740,7 @@ public class TestContext {
     }
 
     public void expectEntityIn(Entity entity, Box box, Text message) {
-        if (!box.contains(this.getRelative(entity.getPos()))) {
+        if (!box.contains(this.getRelative(entity.getEntityPos()))) {
             throw this.createError(message);
         }
     }
@@ -845,6 +862,10 @@ public class TestContext {
         throw this.createError(message);
     }
 
+    public void throwGameTestException(String message) {
+        throw this.createError(Text.literal(message));
+    }
+
     public void addTask(Runnable task) {
         this.test.createTimedTaskRunner().createAndAdd(task).fail(() -> this.createError("test.error.fail", new Object[0]));
     }
@@ -894,6 +915,10 @@ public class TestContext {
 
     public BlockRotation getRotation() {
         return this.test.getRotation();
+    }
+
+    public Direction getDirection() {
+        return this.test.getRotation().rotate(Direction.SOUTH);
     }
 
     public void assertTrue(boolean condition, Text message) {

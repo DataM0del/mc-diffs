@@ -18,10 +18,9 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.entity.EntityRenderDispatcher;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.command.RenderCommandQueue;
+import net.minecraft.client.render.entity.EntityRenderManager;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.BlockDisplayEntityRenderState;
@@ -29,6 +28,7 @@ import net.minecraft.client.render.entity.state.DisplayEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ItemDisplayEntityRenderState;
 import net.minecraft.client.render.entity.state.TextDisplayEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.decoration.DisplayEntity;
@@ -44,7 +44,7 @@ import org.joml.Quaternionf;
 @Environment(value=EnvType.CLIENT)
 public abstract class DisplayEntityRenderer<T extends DisplayEntity, S, ST extends DisplayEntityRenderState>
 extends EntityRenderer<T, ST> {
-    private final EntityRenderDispatcher renderDispatcher;
+    private final EntityRenderManager renderDispatcher;
 
     protected DisplayEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg);
@@ -103,38 +103,37 @@ extends EntityRenderer<T, ST> {
     }
 
     @Override
-    public void render(ST arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(ST arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         DisplayEntity.RenderState lv = ((DisplayEntityRenderState)arg).displayRenderState;
         if (lv == null || !((DisplayEntityRenderState)arg).canRender()) {
             return;
         }
         float f = ((DisplayEntityRenderState)arg).lerpProgress;
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
         arg2.push();
         arg2.multiply(this.getBillboardRotation(lv, arg, new Quaternionf()));
         AffineTransformation lv2 = lv.transformation().interpolate(f);
         arg2.multiplyPositionMatrix(lv2.getMatrix());
-        this.render(arg, arg2, arg3, i, f);
+        this.render(arg, arg2, arg3, ((DisplayEntityRenderState)arg).light, f);
         arg2.pop();
     }
 
-    private Quaternionf getBillboardRotation(DisplayEntity.RenderState renderState, ST state, Quaternionf quaternionf) {
-        Camera lv = this.renderDispatcher.camera;
+    private Quaternionf getBillboardRotation(DisplayEntity.RenderState renderState, ST state, Quaternionf rotation) {
         return switch (renderState.billboardConstraints()) {
             default -> throw new MatchException(null, null);
-            case DisplayEntity.BillboardMode.FIXED -> quaternionf.rotationYXZ((float)(-Math.PI) / 180 * ((DisplayEntityRenderState)state).yaw, (float)Math.PI / 180 * ((DisplayEntityRenderState)state).pitch, 0.0f);
-            case DisplayEntity.BillboardMode.HORIZONTAL -> quaternionf.rotationYXZ((float)(-Math.PI) / 180 * ((DisplayEntityRenderState)state).yaw, (float)Math.PI / 180 * DisplayEntityRenderer.getNegatedPitch(lv), 0.0f);
-            case DisplayEntity.BillboardMode.VERTICAL -> quaternionf.rotationYXZ((float)(-Math.PI) / 180 * DisplayEntityRenderer.getBackwardsYaw(lv), (float)Math.PI / 180 * ((DisplayEntityRenderState)state).pitch, 0.0f);
-            case DisplayEntity.BillboardMode.CENTER -> quaternionf.rotationYXZ((float)(-Math.PI) / 180 * DisplayEntityRenderer.getBackwardsYaw(lv), (float)Math.PI / 180 * DisplayEntityRenderer.getNegatedPitch(lv), 0.0f);
+            case DisplayEntity.BillboardMode.FIXED -> rotation.rotationYXZ((float)(-Math.PI) / 180 * ((DisplayEntityRenderState)state).yaw, (float)Math.PI / 180 * ((DisplayEntityRenderState)state).pitch, 0.0f);
+            case DisplayEntity.BillboardMode.HORIZONTAL -> rotation.rotationYXZ((float)(-Math.PI) / 180 * ((DisplayEntityRenderState)state).yaw, (float)Math.PI / 180 * DisplayEntityRenderer.getNegatedPitch(((DisplayEntityRenderState)state).cameraPitch), 0.0f);
+            case DisplayEntity.BillboardMode.VERTICAL -> rotation.rotationYXZ((float)(-Math.PI) / 180 * DisplayEntityRenderer.getBackwardsYaw(((DisplayEntityRenderState)state).cameraYaw), (float)Math.PI / 180 * ((DisplayEntityRenderState)state).pitch, 0.0f);
+            case DisplayEntity.BillboardMode.CENTER -> rotation.rotationYXZ((float)(-Math.PI) / 180 * DisplayEntityRenderer.getBackwardsYaw(((DisplayEntityRenderState)state).cameraYaw), (float)Math.PI / 180 * DisplayEntityRenderer.getNegatedPitch(((DisplayEntityRenderState)state).cameraPitch), 0.0f);
         };
     }
 
-    private static float getBackwardsYaw(Camera camera) {
-        return camera.getYaw() - 180.0f;
+    private static float getBackwardsYaw(float yaw) {
+        return yaw - 180.0f;
     }
 
-    private static float getNegatedPitch(Camera camera) {
-        return -camera.getPitch();
+    private static float getNegatedPitch(float pitch) {
+        return -pitch;
     }
 
     private static <T extends DisplayEntity> float lerpYaw(T entity, float deltaTicks) {
@@ -145,7 +144,7 @@ extends EntityRenderer<T, ST> {
         return entity.getLerpedPitch(deltaTicks);
     }
 
-    protected abstract void render(ST var1, MatrixStack var2, VertexConsumerProvider var3, int var4, float var5);
+    protected abstract void render(ST var1, MatrixStack var2, OrderedRenderCommandQueue var3, int var4, float var5);
 
     @Override
     public void updateRenderState(T arg, ST arg2, float f) {
@@ -154,6 +153,9 @@ extends EntityRenderer<T, ST> {
         ((DisplayEntityRenderState)arg2).lerpProgress = ((DisplayEntity)arg).getLerpProgress(f);
         ((DisplayEntityRenderState)arg2).yaw = DisplayEntityRenderer.lerpYaw(arg, f);
         ((DisplayEntityRenderState)arg2).pitch = DisplayEntityRenderer.lerpPitch(arg, f);
+        Camera lv = this.renderDispatcher.camera;
+        ((DisplayEntityRenderState)arg2).cameraPitch = lv.getPitch();
+        ((DisplayEntityRenderState)arg2).cameraYaw = lv.getYaw();
     }
 
     @Override
@@ -206,7 +208,7 @@ extends EntityRenderer<T, ST> {
         }
 
         @Override
-        public void render(TextDisplayEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i, float f) {
+        public void render(TextDisplayEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, int i, float f) {
             int j;
             float g;
             DisplayEntity.TextDisplayEntity.Data lv = arg.data;
@@ -233,12 +235,14 @@ extends EntityRenderer<T, ST> {
             int n = lv3.lines().size() * l - 1;
             matrix4f.translate(1.0f - (float)m / 2.0f, -n, 0.0f);
             if (j != 0) {
-                VertexConsumer lv4 = arg3.getBuffer(bl ? RenderLayer.getTextBackgroundSeeThrough() : RenderLayer.getTextBackground());
-                lv4.vertex(matrix4f, -1.0f, -1.0f, 0.0f).color(j).light(i);
-                lv4.vertex(matrix4f, -1.0f, (float)n, 0.0f).color(j).light(i);
-                lv4.vertex(matrix4f, (float)m, (float)n, 0.0f).color(j).light(i);
-                lv4.vertex(matrix4f, (float)m, -1.0f, 0.0f).color(j).light(i);
+                arg3.submitCustom(arg2, bl ? RenderLayer.getTextBackgroundSeeThrough() : RenderLayer.getTextBackground(), (matricesEntry, vertexConsumer) -> {
+                    vertexConsumer.vertex(matricesEntry, -1.0f, -1.0f, 0.0f).color(j).light(i);
+                    vertexConsumer.vertex(matricesEntry, -1.0f, (float)n, 0.0f).color(j).light(i);
+                    vertexConsumer.vertex(matricesEntry, (float)m, (float)n, 0.0f).color(j).light(i);
+                    vertexConsumer.vertex(matricesEntry, (float)m, -1.0f, 0.0f).color(j).light(i);
+                });
             }
+            RenderCommandQueue lv4 = arg3.getBatchingQueue(j != 0 ? 1 : 0);
             for (DisplayEntity.TextDisplayEntity.TextLine lv5 : lv3.lines()) {
                 float h = switch (lv2) {
                     default -> throw new MatchException(null, null);
@@ -246,7 +250,7 @@ extends EntityRenderer<T, ST> {
                     case DisplayEntity.TextDisplayEntity.TextAlignment.RIGHT -> m - lv5.width();
                     case DisplayEntity.TextDisplayEntity.TextAlignment.CENTER -> (float)m / 2.0f - (float)lv5.width() / 2.0f;
                 };
-                this.displayTextRenderer.draw(lv5.contents(), h, g, c << 24 | 0xFFFFFF, bl3, matrix4f, arg3, bl ? TextRenderer.TextLayerType.SEE_THROUGH : TextRenderer.TextLayerType.POLYGON_OFFSET, 0, i);
+                lv4.submitText(arg2, h, g, lv5.contents(), bl3, bl ? TextRenderer.TextLayerType.SEE_THROUGH : TextRenderer.TextLayerType.POLYGON_OFFSET, i, c << 24 | 0xFFFFFF, 0, 0);
                 g += (float)l;
             }
         }
@@ -299,12 +303,12 @@ extends EntityRenderer<T, ST> {
         }
 
         @Override
-        public void render(ItemDisplayEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i, float f) {
+        public void render(ItemDisplayEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, int i, float f) {
             if (arg.itemRenderState.isEmpty()) {
                 return;
             }
             arg2.multiply(RotationAxis.POSITIVE_Y.rotation((float)Math.PI));
-            arg.itemRenderState.render(arg2, arg3, i, OverlayTexture.DEFAULT_UV);
+            arg.itemRenderState.render(arg2, arg3, i, OverlayTexture.DEFAULT_UV, arg.outlineColor);
         }
 
         @Override
@@ -331,11 +335,8 @@ extends EntityRenderer<T, ST> {
     @Environment(value=EnvType.CLIENT)
     public static class BlockDisplayEntityRenderer
     extends DisplayEntityRenderer<DisplayEntity.BlockDisplayEntity, DisplayEntity.BlockDisplayEntity.Data, BlockDisplayEntityRenderState> {
-        private final BlockRenderManager blockRenderManager;
-
         protected BlockDisplayEntityRenderer(EntityRendererFactory.Context arg) {
             super(arg);
-            this.blockRenderManager = arg.getBlockRenderManager();
         }
 
         @Override
@@ -350,8 +351,8 @@ extends EntityRenderer<T, ST> {
         }
 
         @Override
-        public void render(BlockDisplayEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i, float f) {
-            this.blockRenderManager.renderBlockAsEntity(arg.data.blockState(), arg2, arg3, i, OverlayTexture.DEFAULT_UV);
+        public void render(BlockDisplayEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, int i, float f) {
+            arg3.submitBlock(arg2, arg.data.blockState(), i, OverlayTexture.DEFAULT_UV, arg.outlineColor);
         }
 
         @Override

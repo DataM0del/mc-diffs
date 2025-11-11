@@ -35,7 +35,7 @@ extends Goal {
             return false;
         }
         LivingEntity lv = this.tameable.getOwner();
-        if (lv == null || lv.getWorld() != this.tameable.getWorld()) {
+        if (lv == null || lv.getEntityWorld() != this.tameable.getEntityWorld()) {
             return true;
         }
         if (this.tameable.squaredDistanceTo(lv) < 144.0 && lv.getAttacker() != null) {

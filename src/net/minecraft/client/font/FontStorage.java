@@ -7,9 +7,7 @@
  */
 package net.minecraft.client.font;
 
-import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
-import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -18,47 +16,74 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.BakedGlyph;
 import net.minecraft.client.font.BuiltinEmptyGlyph;
+import net.minecraft.client.font.EffectGlyph;
 import net.minecraft.client.font.Font;
 import net.minecraft.client.font.FontFilterType;
 import net.minecraft.client.font.Glyph;
-import net.minecraft.client.font.GlyphAtlasTexture;
+import net.minecraft.client.font.GlyphBaker;
 import net.minecraft.client.font.GlyphContainer;
-import net.minecraft.client.font.RenderableGlyph;
-import net.minecraft.client.font.TextRenderLayerSet;
-import net.minecraft.client.texture.TextureManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.font.GlyphMetrics;
+import net.minecraft.client.font.GlyphProvider;
+import net.minecraft.client.font.TextDrawable;
+import net.minecraft.client.font.UploadableGlyph;
+import net.minecraft.text.Style;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
-import org.slf4j.Logger;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class FontStorage
 implements AutoCloseable {
-    private static final Logger LOGGER = LogUtils.getLogger();
-    private static final Random RANDOM = Random.create();
     private static final float MAX_ADVANCE = 32.0f;
-    private final TextureManager textureManager;
-    private final Identifier id;
-    private BakedGlyph blankBakedGlyph;
-    private BakedGlyph whiteRectangleBakedGlyph;
+    private static final BakedGlyph MISSING_GLYPH = new BakedGlyph(){
+
+        @Override
+        public GlyphMetrics getMetrics() {
+            return BuiltinEmptyGlyph.MISSING;
+        }
+
+        @Override
+        @Nullable
+        public TextDrawable create(float x, float y, int color, int shadowColor, Style style, float boldOffset, float shadowOffset) {
+            return null;
+        }
+    };
+    final GlyphBaker glyphBaker;
+    final Glyph.AbstractGlyphBaker abstractBaker = new Glyph.AbstractGlyphBaker(){
+
+        @Override
+        public BakedGlyph bake(GlyphMetrics metrics, UploadableGlyph renderable) {
+            return Objects.requireNonNullElse(FontStorage.this.glyphBaker.bake(metrics, renderable), FontStorage.this.blankBakedGlyph);
+        }
+
+        @Override
+        public BakedGlyph getBlankGlyph() {
+            return FontStorage.this.blankBakedGlyph;
+        }
+    };
     private List<Font.FontFilterPair> allFonts = List.of();
     private List<Font> availableFonts = List.of();
-    private final GlyphContainer<BakedGlyph> bakedGlyphCache = new GlyphContainer(BakedGlyph[]::new, rowCount -> new BakedGlyph[rowCount][]);
-    private final GlyphContainer<GlyphPair> glyphCache = new GlyphContainer(GlyphPair[]::new, rowCount -> new GlyphPair[rowCount][]);
     private final Int2ObjectMap<IntList> charactersByWidth = new Int2ObjectOpenHashMap<IntList>();
-    private final List<GlyphAtlasTexture> glyphAtlases = Lists.newArrayList();
-    private final IntFunction<GlyphPair> glyphFinder = this::findGlyph;
-    private final IntFunction<BakedGlyph> glyphBaker = this::bake;
+    private final GlyphContainer<GlyphPair> bakedGlyphCache = new GlyphContainer(GlyphPair[]::new, rowCount -> new GlyphPair[rowCount][]);
+    private final IntFunction<GlyphPair> findGlyph = this::findGlyph;
+    BakedGlyph blankBakedGlyph = MISSING_GLYPH;
+    private final Supplier<BakedGlyph> blankGlyphSupplier = () -> this.blankBakedGlyph;
+    private final GlyphPair blankBakedGlyphPair = new GlyphPair(this.blankGlyphSupplier, this.blankGlyphSupplier);
+    @Nullable
+    private EffectGlyph whiteRectangleBakedGlyph;
+    private final GlyphProvider anyGlyphs = new Glyphs(false);
+    private final GlyphProvider advanceValidatingGlyphs = new Glyphs(true);
 
-    public FontStorage(TextureManager textureManager, Identifier id) {
-        this.textureManager = textureManager;
-        this.id = id;
+    public FontStorage(GlyphBaker baker) {
+        this.glyphBaker = baker;
     }
 
     public void setFonts(List<Font.FontFilterPair> allFonts, Set<FontFilterType> activeFilters) {
@@ -73,12 +98,11 @@ implements AutoCloseable {
     }
 
     private void clear() {
-        this.glyphAtlases.clear();
+        this.glyphBaker.clear();
         this.bakedGlyphCache.clear();
-        this.glyphCache.clear();
         this.charactersByWidth.clear();
-        this.blankBakedGlyph = BuiltinEmptyGlyph.MISSING.bake(this::bake);
-        this.whiteRectangleBakedGlyph = BuiltinEmptyGlyph.WHITE.bake(this::bake);
+        this.blankBakedGlyph = Objects.requireNonNull(BuiltinEmptyGlyph.MISSING.bake(this.glyphBaker));
+        this.whiteRectangleBakedGlyph = BuiltinEmptyGlyph.WHITE.bake(this.glyphBaker);
     }
 
     private List<Font> applyFilters(List<Font.FontFilterPair> allFonts, Set<FontFilterType> activeFilters) {
@@ -95,8 +119,8 @@ implements AutoCloseable {
                 Glyph lv2 = lv.getGlyph(codePoint);
                 if (lv2 == null) continue;
                 set2.add(lv);
-                if (lv2 == BuiltinEmptyGlyph.MISSING) break;
-                this.charactersByWidth.computeIfAbsent(MathHelper.ceil(lv2.getAdvance(false)), i -> new IntArrayList()).add(codePoint);
+                if (lv2.getMetrics() == BuiltinEmptyGlyph.MISSING) break;
+                this.charactersByWidth.computeIfAbsent(MathHelper.ceil(lv2.getMetrics().getAdvance(false)), i -> new IntArrayList()).add(codePoint);
                 break;
             }
         });
@@ -105,10 +129,10 @@ implements AutoCloseable {
 
     @Override
     public void close() {
-        this.glyphAtlases.clear();
+        this.glyphBaker.close();
     }
 
-    private static boolean isAdvanceInvalid(Glyph glyph) {
+    private static boolean isAdvanceInvalid(GlyphMetrics glyph) {
         float f = glyph.getAdvance(false);
         if (f < 0.0f || f > 32.0f) {
             return true;
@@ -118,78 +142,94 @@ implements AutoCloseable {
     }
 
     private GlyphPair findGlyph(int codePoint) {
-        Glyph lv = null;
+        LazyBakedGlyph lv = null;
         for (Font lv2 : this.availableFonts) {
             Glyph lv3 = lv2.getGlyph(codePoint);
             if (lv3 == null) continue;
             if (lv == null) {
-                lv = lv3;
+                lv = new LazyBakedGlyph(lv3);
             }
-            if (FontStorage.isAdvanceInvalid(lv3)) continue;
-            return new GlyphPair(lv, lv3);
+            if (FontStorage.isAdvanceInvalid(lv3.getMetrics())) continue;
+            if (lv.glyph == lv3) {
+                return new GlyphPair(lv, lv);
+            }
+            return new GlyphPair(lv, new LazyBakedGlyph(lv3));
         }
         if (lv != null) {
-            return new GlyphPair(lv, BuiltinEmptyGlyph.MISSING);
+            return new GlyphPair(lv, this.blankGlyphSupplier);
         }
-        return GlyphPair.MISSING;
+        return this.blankBakedGlyphPair;
     }
 
-    public Glyph getGlyph(int codePoint, boolean validateAdvance) {
-        return this.glyphCache.computeIfAbsent(codePoint, this.glyphFinder).getGlyph(validateAdvance);
+    GlyphPair getBaked(int codePoint) {
+        return this.bakedGlyphCache.computeIfAbsent(codePoint, this.findGlyph);
     }
 
-    private BakedGlyph bake(int codePoint) {
-        for (Font lv : this.availableFonts) {
-            Glyph lv2 = lv.getGlyph(codePoint);
-            if (lv2 == null) continue;
-            return lv2.bake(this::bake);
-        }
-        LOGGER.warn("Couldn't find glyph for character {} (\\u{})", (Object)Character.toString(codePoint), (Object)String.format("%04x", codePoint));
-        return this.blankBakedGlyph;
-    }
-
-    public BakedGlyph getBaked(int codePoint) {
-        return this.bakedGlyphCache.computeIfAbsent(codePoint, this.glyphBaker);
-    }
-
-    private BakedGlyph bake(RenderableGlyph c) {
-        for (GlyphAtlasTexture lv : this.glyphAtlases) {
-            BakedGlyph lv2 = lv.bake(c);
-            if (lv2 == null) continue;
-            return lv2;
-        }
-        Identifier lv3 = this.id.withSuffixedPath("/" + this.glyphAtlases.size());
-        boolean bl = c.hasColor();
-        TextRenderLayerSet lv4 = bl ? TextRenderLayerSet.of(lv3) : TextRenderLayerSet.ofIntensity(lv3);
-        GlyphAtlasTexture lv5 = new GlyphAtlasTexture(lv3::toString, lv4, bl);
-        this.glyphAtlases.add(lv5);
-        this.textureManager.registerTexture(lv3, lv5);
-        BakedGlyph lv6 = lv5.bake(c);
-        return lv6 == null ? this.blankBakedGlyph : lv6;
-    }
-
-    public BakedGlyph getObfuscatedBakedGlyph(Glyph glyph) {
-        IntList intList = (IntList)this.charactersByWidth.get(MathHelper.ceil(glyph.getAdvance(false)));
+    public BakedGlyph getObfuscatedBakedGlyph(Random random, int width) {
+        IntList intList = (IntList)this.charactersByWidth.get(width);
         if (intList != null && !intList.isEmpty()) {
-            return this.getBaked(intList.getInt(RANDOM.nextInt(intList.size())));
+            return this.getBaked(intList.getInt(random.nextInt(intList.size()))).advanceValidating().get();
         }
         return this.blankBakedGlyph;
     }
 
-    public Identifier getId() {
-        return this.id;
+    public EffectGlyph getRectangleBakedGlyph() {
+        return Objects.requireNonNull(this.whiteRectangleBakedGlyph);
     }
 
-    public BakedGlyph getRectangleBakedGlyph() {
-        return this.whiteRectangleBakedGlyph;
+    public GlyphProvider getGlyphs(boolean advanceValidating) {
+        return advanceValidating ? this.advanceValidatingGlyphs : this.anyGlyphs;
     }
 
     @Environment(value=EnvType.CLIENT)
-    record GlyphPair(Glyph glyph, Glyph advanceValidatedGlyph) {
-        static final GlyphPair MISSING = new GlyphPair(BuiltinEmptyGlyph.MISSING, BuiltinEmptyGlyph.MISSING);
+    record GlyphPair(Supplier<BakedGlyph> any, Supplier<BakedGlyph> advanceValidating) {
+        Supplier<BakedGlyph> get(boolean advanceValidating) {
+            return advanceValidating ? this.advanceValidating : this.any;
+        }
+    }
 
-        Glyph getGlyph(boolean validateAdvance) {
-            return validateAdvance ? this.advanceValidatedGlyph : this.glyph;
+    @Environment(value=EnvType.CLIENT)
+    public class Glyphs
+    implements GlyphProvider {
+        private final boolean advanceValidating;
+
+        public Glyphs(boolean advanceValidating) {
+            this.advanceValidating = advanceValidating;
+        }
+
+        @Override
+        public BakedGlyph get(int codePoint) {
+            return FontStorage.this.getBaked(codePoint).get(this.advanceValidating).get();
+        }
+
+        @Override
+        public BakedGlyph getObfuscated(Random random, int width) {
+            return FontStorage.this.getObfuscatedBakedGlyph(random, width);
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    class LazyBakedGlyph
+    implements Supplier<BakedGlyph> {
+        final Glyph glyph;
+        @Nullable
+        private BakedGlyph baked;
+
+        LazyBakedGlyph(Glyph glyph) {
+            this.glyph = glyph;
+        }
+
+        @Override
+        public BakedGlyph get() {
+            if (this.baked == null) {
+                this.baked = this.glyph.bake(FontStorage.this.abstractBaker);
+            }
+            return this.baked;
+        }
+
+        @Override
+        public /* synthetic */ Object get() {
+            return this.get();
         }
     }
 }

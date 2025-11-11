@@ -3,6 +3,7 @@
  */
 package net.minecraft.util.math;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Iterators;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -49,6 +50,8 @@ public enum Direction implements StringIdentifiable
     public static final Codec<Direction> INDEX_CODEC;
     @Deprecated
     public static final Codec<Direction> HORIZONTAL_QUARTER_TURNS_CODEC;
+    private static final ImmutableList<Axis> YXZ;
+    private static final ImmutableList<Axis> YZX;
     private final int index;
     private final int oppositeIndex;
     private final int horizontalQuarterTurns;
@@ -416,6 +419,13 @@ public enum Direction implements StringIdentifiable
         throw new IllegalArgumentException("No such direction: " + String.valueOf((Object)direction) + " " + String.valueOf(axis));
     }
 
+    public static ImmutableList<Axis> method_73163(Vec3d arg) {
+        if (Math.abs(arg.x) < Math.abs(arg.z)) {
+            return YZX;
+        }
+        return YXZ;
+    }
+
     public Vec3i getVector() {
         return this.vec3i;
     }
@@ -442,6 +452,8 @@ public enum Direction implements StringIdentifiable
         PACKET_CODEC = PacketCodecs.indexed(INDEX_TO_VALUE_FUNCTION, Direction::getIndex);
         INDEX_CODEC = Codec.BYTE.xmap(Direction::byIndex, direction -> (byte)direction.getIndex());
         HORIZONTAL_QUARTER_TURNS_CODEC = Codec.BYTE.xmap(Direction::fromHorizontalQuarterTurns, direction -> (byte)direction.getHorizontalQuarterTurns());
+        YXZ = ImmutableList.of(Axis.Y, Axis.X, Axis.Z);
+        YZX = ImmutableList.of(Axis.Y, Axis.Z, Axis.X);
         ALL = Direction.values();
         VALUES = (Direction[])Arrays.stream(ALL).sorted(Comparator.comparingInt(direction -> direction.index)).toArray(Direction[]::new);
         HORIZONTAL = (Direction[])Arrays.stream(ALL).filter(direction -> direction.getAxis().isHorizontal()).sorted(Comparator.comparingInt(direction -> direction.horizontalQuarterTurns)).toArray(Direction[]::new);

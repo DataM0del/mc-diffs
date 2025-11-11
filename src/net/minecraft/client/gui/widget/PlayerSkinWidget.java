@@ -10,6 +10,7 @@ package net.minecraft.client.gui.widget;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.navigation.GuiNavigation;
 import net.minecraft.client.gui.navigation.GuiNavigationPath;
@@ -19,7 +20,8 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.sound.SoundManager;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -51,14 +53,14 @@ extends ClickableWidget {
         float g = 0.97f * (float)this.getHeight() / 2.125f;
         float h = -1.0625f;
         SkinTextures lv = this.skinSupplier.get();
-        PlayerEntityModel lv2 = lv.model() == SkinTextures.Model.SLIM ? this.slimModel : this.wideModel;
-        context.addPlayerSkin(lv2, lv.texture(), g, this.xRotation, this.yRotation, -1.0625f, this.getX(), this.getY(), this.getRight(), this.getBottom());
+        PlayerEntityModel lv2 = lv.model() == PlayerSkinType.SLIM ? this.slimModel : this.wideModel;
+        context.addPlayerSkin(lv2, lv.body().texturePath(), g, this.xRotation, this.yRotation, -1.0625f, this.getX(), this.getY(), this.getRight(), this.getBottom());
     }
 
     @Override
-    protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
-        this.xRotation = MathHelper.clamp(this.xRotation - (float)deltaY * 2.5f, -50.0f, 50.0f);
-        this.yRotation += (float)deltaX * 2.5f;
+    protected void onDrag(Click click, double offsetX, double offsetY) {
+        this.xRotation = MathHelper.clamp(this.xRotation - (float)offsetY * 2.5f, -50.0f, 50.0f);
+        this.yRotation += (float)offsetX * 2.5f;
     }
 
     @Override
@@ -67,11 +69,6 @@ extends ClickableWidget {
 
     @Override
     protected void appendClickableNarrations(NarrationMessageBuilder builder) {
-    }
-
-    @Override
-    public boolean isNarratable() {
-        return false;
     }
 
     @Override

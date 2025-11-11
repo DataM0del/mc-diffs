@@ -4,23 +4,29 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.Optional;
 import java.util.function.Predicate;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.CopperChestBlock;
 import net.minecraft.block.HorizontalFacingBlock;
+import net.minecraft.block.Oxidizable;
 import net.minecraft.block.pattern.BlockPattern;
 import net.minecraft.block.pattern.BlockPatternBuilder;
 import net.minecraft.block.pattern.CachedBlockPosition;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
+import net.minecraft.entity.passive.CopperGolemEntity;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.passive.SnowGolemEntity;
+import net.minecraft.item.HoneycombItem;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.predicate.block.BlockStatePredicate;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
@@ -43,6 +49,10 @@ extends HorizontalFacingBlock {
     private BlockPattern ironGolemDispenserPattern;
     @Nullable
     private BlockPattern ironGolemPattern;
+    @Nullable
+    private BlockPattern copperGolemDispenserPattern;
+    @Nullable
+    private BlockPattern copperGolemPattern;
     private static final Predicate<BlockState> IS_GOLEM_HEAD_PREDICATE = state -> state != null && (state.isOf(Blocks.CARVED_PUMPKIN) || state.isOf(Blocks.JACK_O_LANTERN));
 
     public MapCodec<? extends CarvedPumpkinBlock> getCodec() {
@@ -63,24 +73,40 @@ extends HorizontalFacingBlock {
     }
 
     public boolean canDispense(WorldView world, BlockPos pos) {
-        return this.getSnowGolemDispenserPattern().searchAround(world, pos) != null || this.getIronGolemDispenserPattern().searchAround(world, pos) != null;
+        return this.getSnowGolemDispenserPattern().searchAround(world, pos) != null || this.getIronGolemDispenserPattern().searchAround(world, pos) != null || this.getCopperGolemDispenserPattern().searchAround(world, pos) != null;
     }
 
     private void trySpawnEntity(World world, BlockPos pos) {
+        CopperGolemEntity lv6;
+        IronGolemEntity lv4;
+        SnowGolemEntity lv2;
         BlockPattern.Result lv = this.getSnowGolemPattern().searchAround(world, pos);
-        if (lv != null) {
-            SnowGolemEntity lv2 = EntityType.SNOW_GOLEM.create(world, SpawnReason.TRIGGERED);
-            if (lv2 != null) {
-                CarvedPumpkinBlock.spawnEntity(world, lv, lv2, lv.translate(0, 2, 0).getBlockPos());
-            }
-        } else {
-            IronGolemEntity lv4;
-            BlockPattern.Result lv3 = this.getIronGolemPattern().searchAround(world, pos);
-            if (lv3 != null && (lv4 = EntityType.IRON_GOLEM.create(world, SpawnReason.TRIGGERED)) != null) {
-                lv4.setPlayerCreated(true);
-                CarvedPumpkinBlock.spawnEntity(world, lv3, lv4, lv3.translate(1, 2, 0).getBlockPos());
-            }
+        if (lv != null && (lv2 = EntityType.SNOW_GOLEM.create(world, SpawnReason.TRIGGERED)) != null) {
+            CarvedPumpkinBlock.spawnEntity(world, lv, lv2, lv.translate(0, 2, 0).getBlockPos());
+            return;
         }
+        BlockPattern.Result lv3 = this.getIronGolemPattern().searchAround(world, pos);
+        if (lv3 != null && (lv4 = EntityType.IRON_GOLEM.create(world, SpawnReason.TRIGGERED)) != null) {
+            lv4.setPlayerCreated(true);
+            CarvedPumpkinBlock.spawnEntity(world, lv3, lv4, lv3.translate(1, 2, 0).getBlockPos());
+            return;
+        }
+        BlockPattern.Result lv5 = this.getCopperGolemPattern().searchAround(world, pos);
+        if (lv5 != null && (lv6 = EntityType.COPPER_GOLEM.create(world, SpawnReason.TRIGGERED)) != null) {
+            CarvedPumpkinBlock.spawnEntity(world, lv5, lv6, lv5.translate(0, 0, 0).getBlockPos());
+            this.replaceCopperBlockWithChest(world, lv5);
+            lv6.onSpawn(this.getOxidationLevel(lv5));
+        }
+    }
+
+    private Oxidizable.OxidationLevel getOxidationLevel(BlockPattern.Result patternResult) {
+        BlockState lv = patternResult.translate(0, 1, 0).getBlockState();
+        Block lv2 = lv.getBlock();
+        if (lv2 instanceof Oxidizable) {
+            Oxidizable lv3 = (Oxidizable)((Object)lv2);
+            return (Oxidizable.OxidationLevel)lv3.getDegradationLevel();
+        }
+        return (Oxidizable.OxidationLevel)Optional.ofNullable((Block)HoneycombItem.WAXED_TO_UNWAXED_BLOCKS.get().get(lv.getBlock())).filter(block -> block instanceof Oxidizable).map(block -> (Oxidizable)((Object)block)).orElse((Oxidizable)((Object)Blocks.COPPER_BLOCK)).getDegradationLevel();
     }
 
     private static void spawnEntity(World world, BlockPattern.Result patternResult, Entity entity, BlockPos pos) {
@@ -148,6 +174,28 @@ extends HorizontalFacingBlock {
             this.ironGolemPattern = BlockPatternBuilder.start().aisle("~^~", "###", "~#~").where('^', CachedBlockPosition.matchesBlockState(IS_GOLEM_HEAD_PREDICATE)).where('#', CachedBlockPosition.matchesBlockState(BlockStatePredicate.forBlock(Blocks.IRON_BLOCK))).where('~', pos -> pos.getBlockState().isAir()).build();
         }
         return this.ironGolemPattern;
+    }
+
+    private BlockPattern getCopperGolemDispenserPattern() {
+        if (this.copperGolemDispenserPattern == null) {
+            this.copperGolemDispenserPattern = BlockPatternBuilder.start().aisle(" ", "#").where('#', CachedBlockPosition.matchesBlockState(state -> state.isIn(BlockTags.COPPER))).build();
+        }
+        return this.copperGolemDispenserPattern;
+    }
+
+    private BlockPattern getCopperGolemPattern() {
+        if (this.copperGolemPattern == null) {
+            this.copperGolemPattern = BlockPatternBuilder.start().aisle("^", "#").where('^', CachedBlockPosition.matchesBlockState(IS_GOLEM_HEAD_PREDICATE)).where('#', CachedBlockPosition.matchesBlockState(state -> state.isIn(BlockTags.COPPER))).build();
+        }
+        return this.copperGolemPattern;
+    }
+
+    public void replaceCopperBlockWithChest(World world, BlockPattern.Result patternResult) {
+        CachedBlockPosition lv = patternResult.translate(0, 1, 0);
+        CachedBlockPosition lv2 = patternResult.translate(0, 0, 0);
+        Direction lv3 = lv2.getBlockState().get(FACING);
+        BlockState lv4 = CopperChestBlock.fromCopperBlock(lv.getBlockState().getBlock(), lv3, world, lv.getBlockPos());
+        world.setBlockState(lv.getBlockPos(), lv4, Block.NOTIFY_LISTENERS);
     }
 }
 

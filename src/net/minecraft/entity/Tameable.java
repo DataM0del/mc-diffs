@@ -13,11 +13,11 @@ public interface Tameable {
     @Nullable
     public LazyEntityReference<LivingEntity> getOwnerReference();
 
-    public World getWorld();
+    public World getEntityWorld();
 
     @Nullable
     default public LivingEntity getOwner() {
-        return LazyEntityReference.resolve(this.getOwnerReference(), this.getWorld(), LivingEntity.class);
+        return LazyEntityReference.getLivingEntity(this.getOwnerReference(), this.getEntityWorld());
     }
 
     @Nullable

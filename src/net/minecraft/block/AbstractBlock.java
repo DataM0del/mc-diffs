@@ -61,7 +61,6 @@ import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.resource.featuretoggle.ToggleableFeature;
 import net.minecraft.screen.NamedScreenHandlerFactory;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.state.State;
@@ -236,6 +235,10 @@ implements ToggleableFeature {
         return this.requiredFeatures;
     }
 
+    protected boolean keepBlockEntityWhenReplacedWith(BlockState state) {
+        return false;
+    }
+
     protected BlockState rotate(BlockState state, BlockRotation rotation) {
         return state;
     }
@@ -298,7 +301,7 @@ implements ToggleableFeature {
         return state.isFullCube(world, pos) ? 0.2f : 1.0f;
     }
 
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return 0;
     }
 
@@ -934,8 +937,8 @@ implements ToggleableFeature {
             return this.getBlock().hasComparatorOutput(this.asBlockState());
         }
 
-        public int getComparatorOutput(World world, BlockPos pos) {
-            return this.getBlock().getComparatorOutput(this.asBlockState(), world, pos);
+        public int getComparatorOutput(World world, BlockPos pos, Direction arg3) {
+            return this.getBlock().getComparatorOutput(this.asBlockState(), world, pos, arg3);
         }
 
         public float getHardness(BlockView world, BlockPos pos) {
@@ -1026,7 +1029,6 @@ implements ToggleableFeature {
         }
 
         public void neighborUpdate(World world, BlockPos pos, Block sourceBlock, @Nullable WireOrientation wireOrientation, boolean notify) {
-            DebugInfoSender.sendNeighborUpdate(world, pos);
             this.getBlock().neighborUpdate(this.asBlockState(), world, pos, sourceBlock, wireOrientation, notify);
         }
 
@@ -1157,6 +1159,10 @@ implements ToggleableFeature {
 
         public boolean hasBlockEntity() {
             return this.getBlock() instanceof BlockEntityProvider;
+        }
+
+        public boolean keepBlockEntityWhenReplacedWith(BlockState state) {
+            return this.getBlock().keepBlockEntityWhenReplacedWith(state);
         }
 
         @Nullable

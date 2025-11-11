@@ -15,7 +15,6 @@ import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityInteraction;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
@@ -52,8 +51,6 @@ import net.minecraft.village.VillagerData;
 import net.minecraft.village.VillagerDataContainer;
 import net.minecraft.village.VillagerGossips;
 import net.minecraft.village.VillagerType;
-import net.minecraft.world.LocalDifficulty;
-import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import org.jetbrains.annotations.Nullable;
@@ -86,7 +83,7 @@ implements VillagerDataContainer {
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
         builder.add(CONVERTING, false);
-        builder.add(VILLAGER_DATA, VillagerEntity.createVillagerData());
+        builder.add(VILLAGER_DATA, this.createVillagerData());
     }
 
     @Override
@@ -103,7 +100,7 @@ implements VillagerDataContainer {
     @Override
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
-        this.dataTracker.set(VILLAGER_DATA, view.read("VillagerData", VillagerData.CODEC).orElseGet(VillagerEntity::createVillagerData));
+        this.dataTracker.set(VILLAGER_DATA, view.read("VillagerData", VillagerData.CODEC).orElseGet(this::createVillagerData));
         this.offerData = view.read("Offers", TradeOfferList.CODEC).orElse(null);
         this.gossip = view.read("Gossips", VillagerGossips.CODEC).orElse(null);
         int i = view.getInt("ConversionTime", -1);
@@ -117,13 +114,23 @@ implements VillagerDataContainer {
         this.experience = view.getInt("Xp", 0);
     }
 
+    private VillagerData createVillagerData() {
+        World lv = this.getEntityWorld();
+        Optional optional = Registries.VILLAGER_PROFESSION.getRandom(this.random);
+        VillagerData lv2 = VillagerEntity.createVillagerData().withType(lv.getRegistryManager(), VillagerType.forBiome(lv.getBiome(this.getBlockPos())));
+        if (optional.isPresent()) {
+            lv2 = lv2.withProfession(optional.get());
+        }
+        return lv2;
+    }
+
     @Override
     public void tick() {
-        if (!this.getWorld().isClient && this.isAlive() && this.isConverting()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && this.isConverting()) {
             int i = this.getConversionRate();
             this.conversionTimer -= i;
             if (this.conversionTimer <= 0) {
-                this.finishConversion((ServerWorld)this.getWorld());
+                this.finishConversion((ServerWorld)this.getEntityWorld());
             }
         }
         super.tick();
@@ -135,7 +142,7 @@ implements VillagerDataContainer {
         if (lv.isOf(Items.GOLDEN_APPLE)) {
             if (this.hasStatusEffect(StatusEffects.WEAKNESS)) {
                 lv.decrementUnlessCreative(1, player);
-                if (!this.getWorld().isClient) {
+                if (!this.getEntityWorld().isClient()) {
                     this.setConverting(player.getUuid(), this.random.nextInt(2401) + 3600);
                 }
                 return ActionResult.SUCCESS_SERVER;
@@ -164,15 +171,15 @@ implements VillagerDataContainer {
         this.conversionTimer = delay;
         this.getDataTracker().set(CONVERTING, true);
         this.removeStatusEffect(StatusEffects.WEAKNESS);
-        this.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, delay, Math.min(this.getWorld().getDifficulty().getId() - 1, 0)));
-        this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_CURE_ZOMBIE_VILLAGER_SOUND);
+        this.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, delay, Math.min(this.getEntityWorld().getDifficulty().getId() - 1, 0)));
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_CURE_ZOMBIE_VILLAGER_SOUND);
     }
 
     @Override
     public void handleStatus(byte status) {
         if (status == EntityStatuses.PLAY_CURE_ZOMBIE_VILLAGER_SOUND) {
             if (!this.isSilent()) {
-                this.getWorld().playSoundClient(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ZOMBIE_VILLAGER_CURE, this.getSoundCategory(), 1.0f + this.random.nextFloat(), this.random.nextFloat() * 0.7f + 0.3f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ZOMBIE_VILLAGER_CURE, this.getSoundCategory(), 1.0f + this.random.nextFloat(), this.random.nextFloat() * 0.7f + 0.3f, false);
             }
             return;
         }
@@ -220,7 +227,7 @@ implements VillagerDataContainer {
             for (int k = (int)this.getX() - 4; k < (int)this.getX() + 4 && j < 14; ++k) {
                 for (int l = (int)this.getY() - 4; l < (int)this.getY() + 4 && j < 14; ++l) {
                     for (int m = (int)this.getZ() - 4; m < (int)this.getZ() + 4 && j < 14; ++m) {
-                        BlockState lv2 = this.getWorld().getBlockState(lv.set(k, l, m));
+                        BlockState lv2 = this.getEntityWorld().getBlockState(lv.set(k, l, m));
                         if (!lv2.isOf(Blocks.IRON_BARS) && !(lv2.getBlock() instanceof BedBlock)) continue;
                         if (this.random.nextFloat() < 0.3f) {
                             ++i;
@@ -261,29 +268,12 @@ implements VillagerDataContainer {
         return SoundEvents.ENTITY_ZOMBIE_VILLAGER_STEP;
     }
 
-    @Override
-    protected ItemStack getSkull() {
-        return ItemStack.EMPTY;
-    }
-
     public void setOfferData(TradeOfferList offerData) {
         this.offerData = offerData;
     }
 
     public void setGossip(VillagerGossips gossip) {
         this.gossip = gossip;
-    }
-
-    @Override
-    @Nullable
-    public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
-        VillagerData lv = this.getVillagerData().withType(world.getRegistryManager(), VillagerType.forBiome(world.getBiome(this.getBlockPos())));
-        Optional optional = Registries.VILLAGER_PROFESSION.getRandom(this.random);
-        if (optional.isPresent()) {
-            lv = lv.withProfession(optional.get());
-        }
-        this.setVillagerData(lv);
-        return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
     @Override

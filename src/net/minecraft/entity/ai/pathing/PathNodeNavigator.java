@@ -3,7 +3,6 @@
  */
 package net.minecraft.entity.ai.pathing;
 
-import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import java.util.ArrayList;
@@ -12,6 +11,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.entity.ai.pathing.Path;
@@ -32,12 +32,16 @@ public class PathNodeNavigator {
     private final PathNode[] successors = new PathNode[32];
     private int range;
     private final PathNodeMaker pathNodeMaker;
-    private static final boolean field_31808 = false;
     private final PathMinHeap minHeap = new PathMinHeap();
+    private BooleanSupplier shouldSendDebugData = () -> false;
 
     public PathNodeNavigator(PathNodeMaker pathNodeMaker, int range) {
         this.pathNodeMaker = pathNodeMaker;
         this.range = range;
+    }
+
+    public void setShouldSendDebugData(BooleanSupplier shouldSendDebugData) {
+        this.shouldSendDebugData = shouldSendDebugData;
     }
 
     public void setRange(int range) {
@@ -68,7 +72,8 @@ public class PathNodeNavigator {
         startNode.heapWeight = startNode.distanceToNearestTarget = this.calculateDistances(startNode, set);
         this.minHeap.clear();
         this.minHeap.push(startNode);
-        ImmutableSet set2 = ImmutableSet.of();
+        boolean bl = this.shouldSendDebugData.getAsBoolean();
+        HashSet<PathNode> set2 = bl ? new HashSet<PathNode>() : Set.of();
         int j = 0;
         HashSet<TargetPathNode> set3 = Sets.newHashSetWithExpectedSize(set.size());
         int k = (int)((float)this.range * rangeMultiplier);
@@ -81,6 +86,9 @@ public class PathNodeNavigator {
                 set3.add(lv3);
             }
             if (!set3.isEmpty()) break;
+            if (bl) {
+                set2.add(lv2);
+            }
             if (lv2.getDistance(startNode) >= followRange) continue;
             int l = this.pathNodeMaker.getSuccessors(this.successors, lv2);
             for (int m = 0; m < l; ++m) {
@@ -100,12 +108,15 @@ public class PathNodeNavigator {
                 this.minHeap.push(lv4);
             }
         }
-        Optional<Path> optional = !set3.isEmpty() ? set3.stream().map(node -> this.createPath(node.getNearestNode(), (BlockPos)positions.get(node), true)).min(Comparator.comparingInt(Path::getLength)) : set.stream().map(arg -> this.createPath(arg.getNearestNode(), (BlockPos)positions.get(arg), false)).min(Comparator.comparingDouble(Path::getManhattanDistanceFromTarget).thenComparingInt(Path::getLength));
+        Optional<Path> optional = !set3.isEmpty() ? set3.stream().map(node -> this.createPath(node.getNearestNode(), (BlockPos)positions.get(node), true)).min(Comparator.comparingInt(Path::getLength)) : set.stream().map(node -> this.createPath(node.getNearestNode(), (BlockPos)positions.get(node), false)).min(Comparator.comparingDouble(Path::getManhattanDistanceFromTarget).thenComparingInt(Path::getLength));
         lv.pop();
         if (optional.isEmpty()) {
             return null;
         }
         Path lv5 = optional.get();
+        if (bl) {
+            lv5.setDebugInfo(this.minHeap.getNodes(), (PathNode[])set2.toArray(PathNode[]::new), set);
+        }
         return lv5;
     }
 
@@ -132,10 +143,6 @@ public class PathNodeNavigator {
             list.add(0, lv);
         }
         return new Path(list, target, reachesTarget);
-    }
-
-    private static /* synthetic */ PathNode[] method_52609(int i) {
-        return new PathNode[i];
     }
 }
 

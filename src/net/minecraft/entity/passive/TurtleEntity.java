@@ -42,7 +42,7 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.loot.LootTables;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -260,8 +260,8 @@ extends AnimalEntity {
         super.tickMovement();
         if (this.isAlive() && this.isDiggingSand() && this.sandDiggingCounter >= 1 && this.sandDiggingCounter % 5 == 0) {
             BlockPos lv = this.getBlockPos();
-            if (TurtleEggBlock.isSandBelow(this.getWorld(), lv)) {
-                this.getWorld().syncWorldEvent(WorldEvents.BLOCK_BROKEN, lv, Block.getRawIdFromState(this.getWorld().getBlockState(lv.down())));
+            if (TurtleEggBlock.isSandBelow(this.getEntityWorld(), lv)) {
+                this.getEntityWorld().syncWorldEvent(WorldEvents.BLOCK_BROKEN, lv, Block.getRawIdFromState(this.getEntityWorld().getBlockState(lv.down())));
                 this.emitGameEvent(GameEvent.ENTITY_ACTION);
             }
         }
@@ -272,8 +272,8 @@ extends AnimalEntity {
         ServerWorld lv;
         World world;
         super.onGrowUp();
-        if (!this.isBaby() && (world = this.getWorld()) instanceof ServerWorld && (lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.DO_MOB_LOOT)) {
-            this.dropItem(lv, Items.TURTLE_SCUTE, 1);
+        if (!this.isBaby() && (world = this.getEntityWorld()) instanceof ServerWorld && (lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.DO_MOB_LOOT)) {
+            this.forEachGiftedItem(lv, LootTables.TURTLE_GROW_GAMEPLAY, this::dropStack);
         }
     }
 
@@ -283,7 +283,7 @@ extends AnimalEntity {
             this.updateVelocity(0.1f, movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));
-            if (!(this.getTarget() != null || this.landBound && this.homePos.isWithinDistance(this.getPos(), 20.0))) {
+            if (!(this.getTarget() != null || this.landBound && this.homePos.isWithinDistance(this.getEntityPos(), 20.0))) {
                 this.setVelocity(this.getVelocity().add(0.0, -0.005, 0.0));
             }
         } else {
@@ -318,7 +318,7 @@ extends AnimalEntity {
         private void updateVelocity() {
             if (this.turtle.isTouchingWater()) {
                 this.turtle.setVelocity(this.turtle.getVelocity().add(0.0, 0.005, 0.0));
-                if (!this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 16.0)) {
+                if (!this.turtle.homePos.isWithinDistance(this.turtle.getEntityPos(), 16.0)) {
                     this.turtle.setMovementSpeed(Math.max(this.turtle.getMovementSpeed() / 2.0f, 0.08f));
                 }
                 if (this.turtle.isBaby()) {
@@ -365,7 +365,7 @@ extends AnimalEntity {
             if (!this.isInDanger()) {
                 return false;
             }
-            BlockPos lv = this.locateClosestWater(this.mob.getWorld(), this.mob, 7);
+            BlockPos lv = this.locateClosestWater(this.mob.getEntityWorld(), this.mob, 7);
             if (lv != null) {
                 this.targetX = lv.getX();
                 this.targetY = lv.getY();
@@ -423,7 +423,7 @@ extends AnimalEntity {
 
         @Override
         public boolean canStart() {
-            if (this.turtle.hasEgg() && this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 9.0)) {
+            if (this.turtle.hasEgg() && this.turtle.homePos.isWithinDistance(this.turtle.getEntityPos(), 9.0)) {
                 return super.canStart();
             }
             return false;
@@ -431,7 +431,7 @@ extends AnimalEntity {
 
         @Override
         public boolean shouldContinue() {
-            return super.shouldContinue() && this.turtle.hasEgg() && this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 9.0);
+            return super.shouldContinue() && this.turtle.hasEgg() && this.turtle.homePos.isWithinDistance(this.turtle.getEntityPos(), 9.0);
         }
 
         @Override
@@ -442,7 +442,7 @@ extends AnimalEntity {
                 if (this.turtle.sandDiggingCounter < 1) {
                     this.turtle.setDiggingSand(true);
                 } else if (this.turtle.sandDiggingCounter > this.getTickCount(200)) {
-                    World lv2 = this.turtle.getWorld();
+                    World lv2 = this.turtle.getEntityWorld();
                     lv2.playSound(null, lv, SoundEvents.ENTITY_TURTLE_LAY_EGG, SoundCategory.BLOCKS, 0.3f, 0.9f + lv2.random.nextFloat() * 0.2f);
                     BlockPos lv3 = this.targetPos.up();
                     BlockState lv4 = (BlockState)Blocks.TURTLE_EGG.getDefaultState().with(TurtleEggBlock.EGGS, this.turtle.random.nextInt(4) + 1);
@@ -480,7 +480,7 @@ extends AnimalEntity {
 
         @Override
         public boolean shouldContinue() {
-            return !this.turtle.isTouchingWater() && this.tryingTime <= 1200 && this.isTargetPos(this.turtle.getWorld(), this.targetPos);
+            return !this.turtle.isTouchingWater() && this.tryingTime <= 1200 && this.isTargetPos(this.turtle.getEntityWorld(), this.targetPos);
         }
 
         @Override
@@ -529,7 +529,7 @@ extends AnimalEntity {
             if (this.turtle.getRandom().nextInt(GoHomeGoal.toGoalTicks(700)) != 0) {
                 return false;
             }
-            return !this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 64.0);
+            return !this.turtle.homePos.isWithinDistance(this.turtle.getEntityPos(), 64.0);
         }
 
         @Override
@@ -546,13 +546,13 @@ extends AnimalEntity {
 
         @Override
         public boolean shouldContinue() {
-            return !this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 7.0) && !this.noPath && this.homeReachingTryTicks <= this.getTickCount(600);
+            return !this.turtle.homePos.isWithinDistance(this.turtle.getEntityPos(), 7.0) && !this.noPath && this.homeReachingTryTicks <= this.getTickCount(600);
         }
 
         @Override
         public void tick() {
             BlockPos lv = this.turtle.homePos;
-            boolean bl = lv.isWithinDistance(this.turtle.getPos(), 16.0);
+            boolean bl = lv.isWithinDistance(this.turtle.getEntityPos(), 16.0);
             if (bl) {
                 ++this.homeReachingTryTicks;
             }
@@ -562,7 +562,7 @@ extends AnimalEntity {
                 if (lv3 == null) {
                     lv3 = NoPenaltyTargeting.findTo(this.turtle, 8, 7, lv2, 1.5707963705062866);
                 }
-                if (lv3 != null && !bl && !this.turtle.getWorld().getBlockState(BlockPos.ofFloored(lv3)).isOf(Blocks.WATER)) {
+                if (lv3 != null && !bl && !this.turtle.getEntityWorld().getBlockState(BlockPos.ofFloored(lv3)).isOf(Blocks.WATER)) {
                     lv3 = NoPenaltyTargeting.findTo(this.turtle, 16, 5, lv2, 1.5707963705062866);
                 }
                 if (lv3 == null) {
@@ -598,7 +598,7 @@ extends AnimalEntity {
             int k = lv.nextInt(1025) - 512;
             int l = lv.nextInt(9) - 4;
             int m = lv.nextInt(1025) - 512;
-            if ((double)l + this.turtle.getY() > (double)(this.turtle.getWorld().getSeaLevel() - 1)) {
+            if ((double)l + this.turtle.getY() > (double)(this.turtle.getEntityWorld().getSeaLevel() - 1)) {
                 l = 0;
             }
             this.turtle.travelPos = BlockPos.ofFloored((double)k + this.turtle.getX(), (double)l + this.turtle.getY(), (double)m + this.turtle.getZ());
@@ -621,7 +621,7 @@ extends AnimalEntity {
                     int i = MathHelper.floor(lv2.x);
                     int j = MathHelper.floor(lv2.z);
                     int k = 34;
-                    if (!this.turtle.getWorld().isRegionLoaded(i - 34, j - 34, i + 34, j + 34)) {
+                    if (!this.turtle.getEntityWorld().isRegionLoaded(i - 34, j - 34, i + 34, j + 34)) {
                         lv2 = null;
                     }
                 }

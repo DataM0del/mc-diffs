@@ -51,6 +51,7 @@ import net.minecraft.server.command.AbstractServerCommandSource;
 import net.minecraft.server.command.AdvancementCommand;
 import net.minecraft.server.command.AttributeCommand;
 import net.minecraft.server.command.BossBarCommand;
+import net.minecraft.server.command.ChaseCommand;
 import net.minecraft.server.command.ClearCommand;
 import net.minecraft.server.command.CloneCommand;
 import net.minecraft.server.command.DamageCommand;
@@ -67,6 +68,7 @@ import net.minecraft.server.command.EffectCommand;
 import net.minecraft.server.command.EnchantCommand;
 import net.minecraft.server.command.ExecuteCommand;
 import net.minecraft.server.command.ExperienceCommand;
+import net.minecraft.server.command.FetchProfileCommand;
 import net.minecraft.server.command.FillBiomeCommand;
 import net.minecraft.server.command.FillCommand;
 import net.minecraft.server.command.ForceLoadCommand;
@@ -225,6 +227,7 @@ public class CommandManager {
         RandomCommand.register(this.dispatcher);
         ReloadCommand.register(this.dispatcher);
         RecipeCommand.register(this.dispatcher);
+        FetchProfileCommand.register(this.dispatcher);
         ReturnCommand.register(this.dispatcher);
         RideCommand.register(this.dispatcher);
         RotateCommand.register(this.dispatcher);
@@ -256,7 +259,10 @@ public class CommandManager {
         if (FlightProfiler.INSTANCE.isAvailable()) {
             JfrCommand.register(this.dispatcher);
         }
-        if (SharedConstants.isDevelopment) {
+        if (SharedConstants.CHASE_COMMAND) {
+            ChaseCommand.register(this.dispatcher);
+        }
+        if (SharedConstants.DEV_COMMANDS || SharedConstants.isDevelopment) {
             RaidCommand.register(this.dispatcher, commandRegistryAccess);
             DebugPathCommand.register(this.dispatcher);
             DebugMobSpawningCommand.register(this.dispatcher);
@@ -326,7 +332,7 @@ public class CommandManager {
                 }
             }
             lv.sendError(Text.translatable("command.failed").styled(style -> style.withHoverEvent(new HoverEvent.ShowText(lv2))));
-            if (SharedConstants.isDevelopment) {
+            if (SharedConstants.VERBOSE_COMMAND_ERRORS || SharedConstants.isDevelopment) {
                 lv.sendError(Text.literal(Util.getInnermostMessage(exception)));
                 LOGGER.error("'/{}' threw an exception", (Object)command, (Object)exception);
             }

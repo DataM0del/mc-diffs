@@ -12,7 +12,6 @@ import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BedBlock;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.DoubleBlockProperties;
 import net.minecraft.block.entity.BedBlockEntity;
@@ -24,37 +23,50 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.block.entity.LightmapCoordinatesRetriever;
+import net.minecraft.client.render.block.entity.state.BedBlockEntityRenderState;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Unit;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class BedBlockEntityRenderer
-implements BlockEntityRenderer<BedBlockEntity> {
-    private final Model bedHead;
-    private final Model bedFoot;
+implements BlockEntityRenderer<BedBlockEntity, BedBlockEntityRenderState> {
+    private final SpriteHolder materials;
+    private final Model.SinglePartModel bedHead;
+    private final Model.SinglePartModel bedFoot;
 
     public BedBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
-        this(ctx.getLoadedEntityModels());
+        this(ctx.spriteHolder(), ctx.loadedEntityModels());
     }
 
-    public BedBlockEntityRenderer(LoadedEntityModels models) {
-        this.bedHead = new Model.SinglePartModel(models.getModelPart(EntityModelLayers.BED_HEAD), RenderLayer::getEntitySolid);
-        this.bedFoot = new Model.SinglePartModel(models.getModelPart(EntityModelLayers.BED_FOOT), RenderLayer::getEntitySolid);
+    public BedBlockEntityRenderer(SpecialModelRenderer.BakeContext context) {
+        this(context.spriteHolder(), context.entityModelSet());
+    }
+
+    public BedBlockEntityRenderer(SpriteHolder materials, LoadedEntityModels entityModelSet) {
+        this.materials = materials;
+        this.bedHead = new Model.SinglePartModel(entityModelSet.getModelPart(EntityModelLayers.BED_HEAD), RenderLayer::getEntitySolid);
+        this.bedFoot = new Model.SinglePartModel(entityModelSet.getModelPart(EntityModelLayers.BED_FOOT), RenderLayer::getEntitySolid);
     }
 
     public static TexturedModelData getHeadTexturedModelData() {
@@ -76,27 +88,37 @@ implements BlockEntityRenderer<BedBlockEntity> {
     }
 
     @Override
-    public void render(BedBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
-        World lv = arg.getWorld();
-        if (lv != null) {
-            SpriteIdentifier lv2 = TexturedRenderLayers.getBedTextureId(arg.getColor());
-            BlockState lv3 = arg.getCachedState();
-            DoubleBlockProperties.PropertySource<BedBlockEntity> lv4 = DoubleBlockProperties.toPropertySource(BlockEntityType.BED, BedBlock::getBedPart, BedBlock::getOppositePartDirection, ChestBlock.FACING, lv3, lv, arg.getPos(), (world, pos) -> false);
-            int k = ((Int2IntFunction)lv4.apply(new LightmapCoordinatesRetriever())).get(i);
-            this.renderPart(arg2, arg3, lv3.get(BedBlock.PART) == BedPart.HEAD ? this.bedHead : this.bedFoot, (Direction)lv3.get(BedBlock.FACING), lv2, k, j, false);
+    public BedBlockEntityRenderState createRenderState() {
+        return new BedBlockEntityRenderState();
+    }
+
+    @Override
+    public void updateRenderState(BedBlockEntity arg, BedBlockEntityRenderState arg2, float f, Vec3d arg3, @Nullable ModelCommandRenderer.CrumblingOverlayCommand arg4) {
+        BlockEntityRenderer.super.updateRenderState(arg, arg2, f, arg3, arg4);
+        arg2.dyeColor = arg.getColor();
+        arg2.facing = (Direction)arg.getCachedState().get(BedBlock.FACING);
+        boolean bl = arg2.headPart = arg.getCachedState().get(BedBlock.PART) == BedPart.HEAD;
+        if (arg.getWorld() != null) {
+            DoubleBlockProperties.PropertySource<BedBlockEntity> lv = DoubleBlockProperties.toPropertySource(BlockEntityType.BED, BedBlock::getBedPart, BedBlock::getOppositePartDirection, ChestBlock.FACING, arg.getCachedState(), arg.getWorld(), arg.getPos(), (world, pos) -> false);
+            arg2.lightmapCoordinates = ((Int2IntFunction)lv.apply(new LightmapCoordinatesRetriever())).get(arg2.lightmapCoordinates);
         }
     }
 
-    public void renderAsItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, SpriteIdentifier textureId) {
-        this.renderPart(matrices, vertexConsumers, this.bedHead, Direction.SOUTH, textureId, light, overlay, false);
-        this.renderPart(matrices, vertexConsumers, this.bedFoot, Direction.SOUTH, textureId, light, overlay, true);
+    @Override
+    public void render(BedBlockEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
+        SpriteIdentifier lv = TexturedRenderLayers.getBedTextureId(arg.dyeColor);
+        this.renderPart(arg2, arg3, arg.headPart ? this.bedHead : this.bedFoot, arg.facing, lv, arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, false, arg.crumblingOverlay, 0);
     }
 
-    private void renderPart(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Model model, Direction direction, SpriteIdentifier sprite, int light, int overlay, boolean isFoot) {
+    public void renderAsItem(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, int overlay, SpriteIdentifier textureId, int k) {
+        this.renderPart(matrices, queue, this.bedHead, Direction.SOUTH, textureId, light, overlay, false, null, k);
+        this.renderPart(matrices, queue, this.bedFoot, Direction.SOUTH, textureId, light, overlay, true, null, k);
+    }
+
+    private void renderPart(MatrixStack matrices, OrderedRenderCommandQueue queue, Model.SinglePartModel model, Direction direction, SpriteIdentifier spriteId, int light, int overlay, boolean isFoot, @Nullable ModelCommandRenderer.CrumblingOverlayCommand crumblingOverlay, int k) {
         matrices.push();
         BedBlockEntityRenderer.setTransforms(matrices, isFoot, direction);
-        VertexConsumer lv = sprite.getVertexConsumer(vertexConsumers, RenderLayer::getEntitySolid);
-        model.render(matrices, lv, light, overlay);
+        queue.submitModel(model, Unit.INSTANCE, matrices, spriteId.getRenderLayer(RenderLayer::getEntitySolid), light, overlay, -1, this.materials.getSprite(spriteId), k, crumblingOverlay);
         matrices.pop();
     }
 
@@ -115,6 +137,11 @@ implements BlockEntityRenderer<BedBlockEntity> {
         lv.loadIdentity();
         BedBlockEntityRenderer.setTransforms(lv, true, Direction.SOUTH);
         this.bedFoot.getRootPart().collectVertices(lv, vertices);
+    }
+
+    @Override
+    public /* synthetic */ BlockEntityRenderState createRenderState() {
+        return this.createRenderState();
     }
 }
 

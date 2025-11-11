@@ -38,7 +38,6 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -173,10 +172,10 @@ extends AbstractHorseEntity {
         if (this.dashCooldown > 0) {
             --this.dashCooldown;
             if (this.dashCooldown == 0) {
-                this.getWorld().playSound(null, this.getBlockPos(), SoundEvents.ENTITY_CAMEL_DASH_READY, SoundCategory.NEUTRAL, 1.0f, 1.0f);
+                this.getEntityWorld().playSound(null, this.getBlockPos(), SoundEvents.ENTITY_CAMEL_DASH_READY, SoundCategory.NEUTRAL, 1.0f, 1.0f);
             }
         }
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             this.updateAnimations();
         }
         if (this.isStationary()) {
@@ -395,15 +394,15 @@ extends AbstractHorseEntity {
             this.lovePlayer(player);
         }
         if (bl3 = this.isBaby()) {
-            this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
-            if (!this.getWorld().isClient) {
+            this.getEntityWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+            if (!this.getEntityWorld().isClient()) {
                 this.growUp(10);
             }
         }
         if (bl || bl2 || bl3) {
             SoundEvent lv;
             if (!this.isSilent() && (lv = this.getEatSound()) != null) {
-                this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+                this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
             }
             this.emitGameEvent(GameEvent.EAT);
             return true;
@@ -518,12 +517,6 @@ extends AbstractHorseEntity {
         return this.getPassengerList().size() <= 2;
     }
 
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-    }
-
     public boolean isSitting() {
         return this.dataTracker.get(LAST_POSE_TICK) < 0L;
     }
@@ -548,7 +541,7 @@ extends AbstractHorseEntity {
         this.playSound(SoundEvents.ENTITY_CAMEL_SIT);
         this.setPose(EntityPose.SITTING);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        this.setLastPoseTick(-this.getWorld().getTime());
+        this.setLastPoseTick(-this.getEntityWorld().getTime());
     }
 
     public void startStanding() {
@@ -558,13 +551,13 @@ extends AbstractHorseEntity {
         this.playSound(SoundEvents.ENTITY_CAMEL_STAND);
         this.setPose(EntityPose.STANDING);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        this.setLastPoseTick(this.getWorld().getTime());
+        this.setLastPoseTick(this.getEntityWorld().getTime());
     }
 
     public void setStanding() {
         this.setPose(EntityPose.STANDING);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        this.initLastPoseTick(this.getWorld().getTime());
+        this.initLastPoseTick(this.getEntityWorld().getTime());
     }
 
     @VisibleForTesting
@@ -577,7 +570,7 @@ extends AbstractHorseEntity {
     }
 
     public long getTimeSinceLastPoseTick() {
-        return this.getWorld().getTime() - Math.abs(this.dataTracker.get(LAST_POSE_TICK));
+        return this.getEntityWorld().getTime() - Math.abs(this.dataTracker.get(LAST_POSE_TICK));
     }
 
     @Override
@@ -603,7 +596,7 @@ extends AbstractHorseEntity {
 
     @Override
     public void openInventory(PlayerEntity player) {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             player.openHorseInventory(this, this.items);
         }
     }

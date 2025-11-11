@@ -11,37 +11,53 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.EndGatewayBlockEntity;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.block.entity.AbstractEndPortalBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BeaconBlockEntityRenderer;
-import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
-import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
+import net.minecraft.client.render.block.entity.state.EndGatewayBlockEntityRenderState;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class EndGatewayBlockEntityRenderer
-extends EndPortalBlockEntityRenderer<EndGatewayBlockEntity> {
+extends AbstractEndPortalBlockEntityRenderer<EndGatewayBlockEntity, EndGatewayBlockEntityRenderState> {
     private static final Identifier BEAM_TEXTURE = Identifier.ofVanilla("textures/entity/end_gateway_beam.png");
 
-    public EndGatewayBlockEntityRenderer(BlockEntityRendererFactory.Context arg) {
-        super(arg);
+    @Override
+    public EndGatewayBlockEntityRenderState createRenderState() {
+        return new EndGatewayBlockEntityRenderState();
     }
 
     @Override
-    public void render(EndGatewayBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
-        if (arg.isRecentlyGenerated() || arg.needsCooldownBeforeTeleporting()) {
-            float g = arg.isRecentlyGenerated() ? arg.getRecentlyGeneratedBeamHeight(f) : arg.getCooldownBeamHeight(f);
+    public void updateRenderState(EndGatewayBlockEntity arg, EndGatewayBlockEntityRenderState arg2, float f, Vec3d arg3, @Nullable ModelCommandRenderer.CrumblingOverlayCommand arg4) {
+        super.updateRenderState(arg, arg2, f, arg3, arg4);
+        World lv = arg.getWorld();
+        if (arg.isRecentlyGenerated() || arg.needsCooldownBeforeTeleporting() && lv != null) {
+            arg2.beamHeight = arg.isRecentlyGenerated() ? arg.getRecentlyGeneratedBeamHeight(f) : arg.getCooldownBeamHeight(f);
             double d = arg.isRecentlyGenerated() ? (double)arg.getWorld().getTopYInclusive() : 50.0;
-            g = MathHelper.sin(g * (float)Math.PI);
-            int k = MathHelper.floor((double)g * d);
-            int l = arg.isRecentlyGenerated() ? DyeColor.MAGENTA.getEntityColor() : DyeColor.PURPLE.getEntityColor();
-            long m = arg.getWorld().getTime();
-            BeaconBlockEntityRenderer.renderBeam(arg2, arg3, BEAM_TEXTURE, f, g, m, -k, k * 2, l, 0.15f, 0.175f);
+            arg2.beamHeight = MathHelper.sin(arg2.beamHeight * (float)Math.PI);
+            arg2.beamSpan = MathHelper.floor((double)arg2.beamHeight * d);
+            arg2.beamColor = arg.isRecentlyGenerated() ? DyeColor.MAGENTA.getEntityColor() : DyeColor.PURPLE.getEntityColor();
+            arg2.beamRotationDegrees = arg.getWorld() != null ? (float)Math.floorMod(arg.getWorld().getTime(), 40) + f : 0.0f;
+        } else {
+            arg2.beamSpan = 0;
         }
-        super.render(arg, f, arg2, arg3, i, j, arg4);
+    }
+
+    @Override
+    public void render(EndGatewayBlockEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
+        if (arg.beamSpan > 0) {
+            BeaconBlockEntityRenderer.renderBeam(arg2, arg3, BEAM_TEXTURE, arg.beamHeight, arg.beamRotationDegrees, -arg.beamSpan, arg.beamSpan * 2, arg.beamColor, 0.15f, 0.175f);
+        }
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override
@@ -62,6 +78,11 @@ extends EndPortalBlockEntityRenderer<EndGatewayBlockEntity> {
     @Override
     public int getRenderDistance() {
         return 256;
+    }
+
+    @Override
+    public /* synthetic */ BlockEntityRenderState createRenderState() {
+        return this.createRenderState();
     }
 }
 

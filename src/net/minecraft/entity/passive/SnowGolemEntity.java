@@ -98,10 +98,10 @@ RangedAttackMob {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            if (this.getWorld().getBiome(this.getBlockPos()).isIn(BiomeTags.SNOW_GOLEM_MELTS)) {
+            if (this.getEntityWorld().getBiome(this.getBlockPos()).isIn(BiomeTags.SNOW_GOLEM_MELTS)) {
                 this.damage(lv, this.getDamageSources().onFire(), 1.0f);
             }
             if (!lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
@@ -113,9 +113,9 @@ RangedAttackMob {
                 int k = MathHelper.floor(this.getY());
                 int l = MathHelper.floor(this.getZ() + (double)((float)(i / 2 % 2 * 2 - 1) * 0.25f));
                 BlockPos lv3 = new BlockPos(j, k, l);
-                if (!this.getWorld().getBlockState(lv3).isAir() || !lv2.canPlaceAt(this.getWorld(), lv3)) continue;
-                this.getWorld().setBlockState(lv3, lv2);
-                this.getWorld().emitGameEvent(GameEvent.BLOCK_PLACE, lv3, GameEvent.Emitter.of(this, lv2));
+                if (!this.getEntityWorld().getBlockState(lv3).isAir() || !lv2.canPlaceAt(this.getEntityWorld(), lv3)) continue;
+                this.getEntityWorld().setBlockState(lv3, lv2);
+                this.getEntityWorld().emitGameEvent(GameEvent.BLOCK_PLACE, lv3, GameEvent.Emitter.of(this, lv2));
             }
         }
     }
@@ -126,7 +126,7 @@ RangedAttackMob {
         double e = target.getEyeY() - (double)1.1f;
         double g = target.getZ() - this.getZ();
         double h = Math.sqrt(d * d + g * g) * (double)0.2f;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             ItemStack lv2 = new ItemStack(Items.SNOWBALL);
@@ -139,12 +139,12 @@ RangedAttackMob {
     protected ActionResult interactMob(PlayerEntity player, Hand hand) {
         ItemStack lv = player.getStackInHand(hand);
         if (lv.isOf(Items.SHEARS) && this.isShearable()) {
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
                 this.sheared(lv2, SoundCategory.PLAYERS, lv);
                 this.emitGameEvent(GameEvent.SHEAR, player);
-                lv.damage(1, (LivingEntity)player, SnowGolemEntity.getSlotForHand(hand));
+                lv.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
             }
             return ActionResult.SUCCESS;
         }

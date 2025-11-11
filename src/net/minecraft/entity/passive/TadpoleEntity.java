@@ -33,7 +33,6 @@ import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -105,7 +104,7 @@ extends FishEntity {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.setTadpoleAge(this.tadpoleAge + 1);
         }
     }
@@ -151,12 +150,6 @@ extends FishEntity {
     }
 
     @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-    }
-
-    @Override
     public boolean isFromBucket() {
         return true;
     }
@@ -194,7 +187,7 @@ extends FishEntity {
     private void eatSlimeBall(PlayerEntity player, ItemStack stack) {
         this.decrementItem(player, stack);
         this.increaseAge(PassiveEntity.toGrowUpAge(this.getTicksUntilGrowth()));
-        this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+        this.getEntityWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
     }
 
     private void decrementItem(PlayerEntity player, ItemStack stack) {
@@ -217,11 +210,11 @@ extends FishEntity {
     }
 
     private void growUp() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.convertTo(EntityType.FROG, EntityConversionContext.create(this, false, false), frog -> {
-                frog.initialize(lv, this.getWorld().getLocalDifficulty(frog.getBlockPos()), SpawnReason.CONVERSION, null);
+                frog.initialize(lv, this.getEntityWorld().getLocalDifficulty(frog.getBlockPos()), SpawnReason.CONVERSION, null);
                 frog.setPersistent();
                 frog.recalculateDimensions(this.getDimensions(this.getPose()));
                 this.playSound(SoundEvents.ENTITY_TADPOLE_GROW_UP, 0.15f, 1.0f);

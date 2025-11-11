@@ -268,7 +268,7 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
                 }
             }
             if (lv != null) {
-                effect.effect().apply(world, level, context, lv, lv.getPos());
+                effect.effect().apply(world, level, context, lv, lv.getEntityPos());
             }
         }
     }
@@ -293,11 +293,11 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
     }
 
     public void onTick(ServerWorld world, int level, EnchantmentEffectContext context, Entity user) {
-        Enchantment.applyEffects(this.getEffect(EnchantmentEffectComponentTypes.TICK), Enchantment.createEnchantedEntityLootContext(world, level, user, user.getPos()), effect -> effect.apply(world, level, context, user, user.getPos()));
+        Enchantment.applyEffects(this.getEffect(EnchantmentEffectComponentTypes.TICK), Enchantment.createEnchantedEntityLootContext(world, level, user, user.getEntityPos()), effect -> effect.apply(world, level, context, user, user.getEntityPos()));
     }
 
     public void onProjectileSpawned(ServerWorld world, int level, EnchantmentEffectContext context, Entity user) {
-        Enchantment.applyEffects(this.getEffect(EnchantmentEffectComponentTypes.PROJECTILE_SPAWNED), Enchantment.createEnchantedEntityLootContext(world, level, user, user.getPos()), effect -> effect.apply(world, level, context, user, user.getPos()));
+        Enchantment.applyEffects(this.getEffect(EnchantmentEffectComponentTypes.PROJECTILE_SPAWNED), Enchantment.createEnchantedEntityLootContext(world, level, user, user.getEntityPos()), effect -> effect.apply(world, level, context, user, user.getEntityPos()));
     }
 
     public void onHitBlock(ServerWorld world, int level, EnchantmentEffectContext context, Entity enchantedEntity, Vec3d pos, BlockState state) {
@@ -309,7 +309,7 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
     }
 
     private void modifyValue(ComponentType<List<EnchantmentEffectEntry<EnchantmentValueEffect>>> type, ServerWorld world, int level, ItemStack stack, Entity user, MutableFloat value) {
-        Enchantment.applyEffects(this.getEffect(type), Enchantment.createEnchantedEntityLootContext(world, level, user, user.getPos()), effect -> value.setValue(effect.apply(level, user.getRandom(), value.floatValue())));
+        Enchantment.applyEffects(this.getEffect(type), Enchantment.createEnchantedEntityLootContext(world, level, user, user.getEntityPos()), effect -> value.setValue(effect.apply(level, user.getRandom(), value.floatValue())));
     }
 
     private void modifyValue(ComponentType<List<EnchantmentEffectEntry<EnchantmentValueEffect>>> type, ServerWorld world, int level, ItemStack stack, Entity user, DamageSource damageSource, MutableFloat value) {
@@ -317,7 +317,7 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
     }
 
     public static LootContext createEnchantedDamageLootContext(ServerWorld world, int level, Entity entity, DamageSource damageSource) {
-        LootWorldContext lv = new LootWorldContext.Builder(world).add(LootContextParameters.THIS_ENTITY, entity).add(LootContextParameters.ENCHANTMENT_LEVEL, level).add(LootContextParameters.ORIGIN, entity.getPos()).add(LootContextParameters.DAMAGE_SOURCE, damageSource).addOptional(LootContextParameters.ATTACKING_ENTITY, damageSource.getAttacker()).addOptional(LootContextParameters.DIRECT_ATTACKING_ENTITY, damageSource.getSource()).build(LootContextTypes.ENCHANTED_DAMAGE);
+        LootWorldContext lv = new LootWorldContext.Builder(world).add(LootContextParameters.THIS_ENTITY, entity).add(LootContextParameters.ENCHANTMENT_LEVEL, level).add(LootContextParameters.ORIGIN, entity.getEntityPos()).add(LootContextParameters.DAMAGE_SOURCE, damageSource).addOptional(LootContextParameters.ATTACKING_ENTITY, damageSource.getAttacker()).addOptional(LootContextParameters.DIRECT_ATTACKING_ENTITY, damageSource.getSource()).build(LootContextTypes.ENCHANTED_DAMAGE);
         return new LootContext.Builder(lv).build(Optional.empty());
     }
 
@@ -327,7 +327,7 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
     }
 
     private static LootContext createEnchantedLocationLootContext(ServerWorld world, int level, Entity entity, boolean enchantmentActive) {
-        LootWorldContext lv = new LootWorldContext.Builder(world).add(LootContextParameters.THIS_ENTITY, entity).add(LootContextParameters.ENCHANTMENT_LEVEL, level).add(LootContextParameters.ORIGIN, entity.getPos()).add(LootContextParameters.ENCHANTMENT_ACTIVE, enchantmentActive).build(LootContextTypes.ENCHANTED_LOCATION);
+        LootWorldContext lv = new LootWorldContext.Builder(world).add(LootContextParameters.THIS_ENTITY, entity).add(LootContextParameters.ENCHANTMENT_LEVEL, level).add(LootContextParameters.ORIGIN, entity.getEntityPos()).add(LootContextParameters.ENCHANTMENT_ACTIVE, enchantmentActive).build(LootContextTypes.ENCHANTED_LOCATION);
         return new LootContext.Builder(lv).build(Optional.empty());
     }
 
@@ -357,7 +357,7 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
         if (!this.slotMatches(lv)) {
             Set<EnchantmentLocationBasedEffect> set = map.remove(this);
             if (set != null) {
-                set.forEach(effect -> effect.remove(context, user, user.getPos(), level));
+                set.forEach(effect -> effect.remove(context, user, user.getEntityPos(), level));
             }
             return;
         }
@@ -374,11 +374,11 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
                     }
                     set.add(lv3);
                 }
-                lv3.apply(world, level, context, user, user.getPos(), !bl);
+                lv3.apply(world, level, context, user, user.getEntityPos(), !bl);
                 continue;
             }
             if (set == null || !set.remove(lv3)) continue;
-            lv3.remove(context, user, user.getPos(), level);
+            lv3.remove(context, user, user.getEntityPos(), level);
         }
         if (set != null && set.isEmpty()) {
             map.remove(this);
@@ -395,7 +395,7 @@ public record Enchantment(Text description, Definition definition, RegistryEntry
             return;
         }
         for (EnchantmentLocationBasedEffect lv2 : set) {
-            lv2.remove(context, user, user.getPos(), level);
+            lv2.remove(context, user, user.getEntityPos(), level);
         }
     }
 

@@ -12,6 +12,7 @@ import java.time.Instant;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -25,6 +26,7 @@ import net.minecraft.util.shape.VoxelSet;
 import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.light.LightStorage;
 import net.minecraft.world.chunk.light.LightingProvider;
+import net.minecraft.world.debug.DebugDataStore;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -48,7 +50,7 @@ implements DebugRenderer.Renderer {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
         Instant instant = Instant.now();
         if (this.data == null || Duration.between(this.lastUpdateTime, instant).compareTo(UPDATE_INTERVAL) > 0) {
             this.lastUpdateTime = instant;
@@ -87,7 +89,7 @@ implements DebugRenderer.Renderer {
         float g = (float)((double)ChunkSectionPos.getBlockCoord(x) - cameraX);
         float h = (float)((double)ChunkSectionPos.getBlockCoord(y) - cameraY);
         float l = (float)((double)ChunkSectionPos.getBlockCoord(z) - cameraZ);
-        VertexRendering.drawSide(matrices, vertexConsumer, direction, g, h, l, g + 16.0f, h + 16.0f, l + 16.0f, color.x(), color.y(), color.z(), color.w());
+        VertexRendering.drawSide(matrices.peek().getPositionMatrix(), vertexConsumer, direction, g, h, l, g + 16.0f, h + 16.0f, l + 16.0f, color.x(), color.y(), color.z(), color.w());
     }
 
     private static void drawEdge(MatrixStack matrices, VertexConsumer vertexConsumer, double cameraX, double cameraY, double cameraZ, int x1, int y1, int z1, int x2, int y2, int z, Vector4f color) {

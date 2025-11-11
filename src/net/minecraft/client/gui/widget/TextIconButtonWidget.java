@@ -12,6 +12,8 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ButtonTextures;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -20,15 +22,18 @@ import org.jetbrains.annotations.Nullable;
 @Environment(value=EnvType.CLIENT)
 public abstract class TextIconButtonWidget
 extends ButtonWidget {
-    protected final Identifier texture;
+    protected final ButtonTextures texture;
     protected final int textureWidth;
     protected final int textureHeight;
 
-    TextIconButtonWidget(int width, int height, Text message, int textureWidth, int textureHeight, Identifier texture, ButtonWidget.PressAction onPress, @Nullable ButtonWidget.NarrationSupplier narrationSupplier) {
+    TextIconButtonWidget(int width, int height, Text message, int textureWidth, int textureHeight, ButtonTextures textures, ButtonWidget.PressAction onPress, @Nullable Text tooltip, @Nullable ButtonWidget.NarrationSupplier narrationSupplier) {
         super(0, 0, width, height, message, onPress, narrationSupplier == null ? DEFAULT_NARRATION_SUPPLIER : narrationSupplier);
+        if (tooltip != null) {
+            this.setTooltip(Tooltip.of(tooltip));
+        }
         this.textureWidth = textureWidth;
         this.textureHeight = textureHeight;
-        this.texture = texture;
+        this.texture = textures;
     }
 
     public static Builder builder(Text text, ButtonWidget.PressAction onPress, boolean hideLabel) {
@@ -43,11 +48,13 @@ extends ButtonWidget {
         private int width = 150;
         private int height = 20;
         @Nullable
-        private Identifier texture;
+        private ButtonTextures texture;
         private int textureWidth;
         private int textureHeight;
         @Nullable
-        ButtonWidget.NarrationSupplier narrationSupplier;
+        private Text tooltip;
+        @Nullable
+        private ButtonWidget.NarrationSupplier narrationSupplier;
 
         public Builder(Text text, ButtonWidget.PressAction onPress, boolean hideText) {
             this.text = text;
@@ -67,9 +74,21 @@ extends ButtonWidget {
         }
 
         public Builder texture(Identifier texture, int width, int height) {
+            this.texture = new ButtonTextures(texture);
+            this.textureWidth = width;
+            this.textureHeight = height;
+            return this;
+        }
+
+        public Builder texture(ButtonTextures texture, int width, int height) {
             this.texture = texture;
             this.textureWidth = width;
             this.textureHeight = height;
+            return this;
+        }
+
+        public Builder useTextAsTooltip() {
+            this.tooltip = this.text;
             return this;
         }
 
@@ -83,17 +102,17 @@ extends ButtonWidget {
                 throw new IllegalStateException("Sprite not set");
             }
             if (this.hideText) {
-                return new IconOnly(this.width, this.height, this.text, this.textureWidth, this.textureHeight, this.texture, this.onPress, this.narrationSupplier);
+                return new IconOnly(this.width, this.height, this.text, this.textureWidth, this.textureHeight, this.texture, this.onPress, this.tooltip, this.narrationSupplier);
             }
-            return new WithText(this.width, this.height, this.text, this.textureWidth, this.textureHeight, this.texture, this.onPress, this.narrationSupplier);
+            return new WithText(this.width, this.height, this.text, this.textureWidth, this.textureHeight, this.texture, this.onPress, this.tooltip, this.narrationSupplier);
         }
     }
 
     @Environment(value=EnvType.CLIENT)
     public static class WithText
     extends TextIconButtonWidget {
-        protected WithText(int i, int j, Text arg, int k, int l, Identifier arg2, ButtonWidget.PressAction arg3, @Nullable ButtonWidget.NarrationSupplier arg4) {
-            super(i, j, arg, k, l, arg2, arg3, arg4);
+        protected WithText(int i, int j, Text arg, int k, int l, ButtonTextures arg2, ButtonWidget.PressAction arg3, @Nullable Text arg4, @Nullable ButtonWidget.NarrationSupplier arg5) {
+            super(i, j, arg, k, l, arg2, arg3, arg4, arg5);
         }
 
         @Override
@@ -101,7 +120,7 @@ extends ButtonWidget {
             super.renderWidget(context, mouseX, mouseY, deltaTicks);
             int k = this.getX() + this.getWidth() - this.textureWidth - 2;
             int l = this.getY() + this.getHeight() / 2 - this.textureHeight / 2;
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture, k, l, this.textureWidth, this.textureHeight, this.alpha);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture.get(this.isInteractable(), this.isSelected()), k, l, this.textureWidth, this.textureHeight, this.alpha);
         }
 
         @Override
@@ -116,8 +135,8 @@ extends ButtonWidget {
     @Environment(value=EnvType.CLIENT)
     public static class IconOnly
     extends TextIconButtonWidget {
-        protected IconOnly(int i, int j, Text arg, int k, int l, Identifier arg2, ButtonWidget.PressAction arg3, @Nullable ButtonWidget.NarrationSupplier arg4) {
-            super(i, j, arg, k, l, arg2, arg3, arg4);
+        protected IconOnly(int i, int j, Text arg, int k, int l, ButtonTextures arg2, ButtonWidget.PressAction arg3, @Nullable Text arg4, @Nullable ButtonWidget.NarrationSupplier arg5) {
+            super(i, j, arg, k, l, arg2, arg3, arg4, arg5);
         }
 
         @Override
@@ -125,7 +144,7 @@ extends ButtonWidget {
             super.renderWidget(context, mouseX, mouseY, deltaTicks);
             int k = this.getX() + this.getWidth() / 2 - this.textureWidth / 2;
             int l = this.getY() + this.getHeight() / 2 - this.textureHeight / 2;
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture, k, l, this.textureWidth, this.textureHeight, this.alpha);
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, this.texture.get(this.isInteractable(), this.isSelected()), k, l, this.textureWidth, this.textureHeight, this.alpha);
         }
 
         @Override

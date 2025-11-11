@@ -5,7 +5,6 @@ package net.minecraft.command.argument;
 
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import java.util.Objects;
 import net.minecraft.command.argument.CoordinateArgument;
 import net.minecraft.command.argument.PosArgument;
 import net.minecraft.command.argument.Vec3ArgumentType;
@@ -14,18 +13,9 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
 
-public class LookingPosArgument
-implements PosArgument {
+public record LookingPosArgument(double x, double y, double z) implements PosArgument
+{
     public static final char CARET = '^';
-    private final double x;
-    private final double y;
-    private final double z;
-
-    public LookingPosArgument(double x, double y, double z) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
-    }
 
     @Override
     public Vec3d getPos(ServerCommandSource source) {
@@ -94,21 +84,6 @@ implements PosArgument {
         }
         reader.skip();
         return reader.canRead() && reader.peek() != ' ' ? reader.readDouble() : 0.0;
-    }
-
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof LookingPosArgument)) {
-            return false;
-        }
-        LookingPosArgument lv = (LookingPosArgument)o;
-        return this.x == lv.x && this.y == lv.y && this.z == lv.z;
-    }
-
-    public int hashCode() {
-        return Objects.hash(this.x, this.y, this.z);
     }
 }
 

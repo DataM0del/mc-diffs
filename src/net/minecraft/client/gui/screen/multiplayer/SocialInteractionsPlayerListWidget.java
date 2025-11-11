@@ -10,7 +10,7 @@ package net.minecraft.client.gui.screen.multiplayer;
 import com.google.common.base.Strings;
 import com.google.common.collect.Lists;
 import com.mojang.authlib.GameProfile;
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -61,6 +61,9 @@ extends ElementListWidget<SocialInteractionsPlayerListEntry> {
     public void update(Collection<UUID> uuids, double scrollAmount, boolean includeOffline) {
         HashMap<UUID, SocialInteractionsPlayerListEntry> map = new HashMap<UUID, SocialInteractionsPlayerListEntry>();
         this.setPlayers(uuids, map);
+        if (includeOffline) {
+            this.collectOfflinePlayers(map);
+        }
         this.markOfflineMembers(map, includeOffline);
         this.refresh(map.values(), scrollAmount);
     }
@@ -70,38 +73,55 @@ extends ElementListWidget<SocialInteractionsPlayerListEntry> {
         for (UUID uUID : playerUuids) {
             PlayerListEntry lv2 = lv.getPlayerListEntry(uUID);
             if (lv2 == null) continue;
-            boolean bl = lv2.hasPublicKey();
-            entriesByUuids.put(uUID, new SocialInteractionsPlayerListEntry(this.client, this.parent, uUID, lv2.getProfile().getName(), lv2::getSkinTextures, bl));
+            SocialInteractionsPlayerListEntry lv3 = this.createListEntry(uUID, lv2);
+            entriesByUuids.put(uUID, lv3);
         }
     }
 
+    private void collectOfflinePlayers(Map<UUID, SocialInteractionsPlayerListEntry> entriesByUuids) {
+        Map<UUID, PlayerListEntry> map2 = this.client.player.networkHandler.getSeenPlayers();
+        for (Map.Entry<UUID, PlayerListEntry> entry : map2.entrySet()) {
+            entriesByUuids.computeIfAbsent(entry.getKey(), uuid -> {
+                SocialInteractionsPlayerListEntry lv = this.createListEntry((UUID)uuid, (PlayerListEntry)entry.getValue());
+                lv.setOffline(true);
+                return lv;
+            });
+        }
+    }
+
+    private SocialInteractionsPlayerListEntry createListEntry(UUID uuid, PlayerListEntry playerListEntry) {
+        return new SocialInteractionsPlayerListEntry(this.client, this.parent, uuid, playerListEntry.getProfile().name(), playerListEntry::getSkinTextures, playerListEntry.hasPublicKey());
+    }
+
     private void markOfflineMembers(Map<UUID, SocialInteractionsPlayerListEntry> entries, boolean includeOffline) {
-        Collection<GameProfile> collection = SocialInteractionsPlayerListWidget.collectReportableProfiles(this.client.getAbuseReportContext().getChatLog());
-        for (GameProfile gameProfile : collection) {
+        Map<UUID, GameProfile> map2 = SocialInteractionsPlayerListWidget.collectReportableProfiles(this.client.getAbuseReportContext().getChatLog());
+        map2.forEach((uuid2, profile) -> {
             SocialInteractionsPlayerListEntry lv;
             if (includeOffline) {
-                lv = entries.computeIfAbsent(gameProfile.getId(), uuid -> {
-                    SocialInteractionsPlayerListEntry lv = new SocialInteractionsPlayerListEntry(this.client, this.parent, gameProfile.getId(), gameProfile.getName(), this.client.getSkinProvider().getSkinTexturesSupplier(gameProfile), true);
+                lv = entries.computeIfAbsent((UUID)uuid2, uuid -> {
+                    SocialInteractionsPlayerListEntry lv = new SocialInteractionsPlayerListEntry(this.client, this.parent, profile.id(), profile.name(), this.client.getSkinProvider().supplySkinTextures((GameProfile)profile, true), true);
                     lv.setOffline(true);
                     return lv;
                 });
             } else {
-                lv = entries.get(gameProfile.getId());
-                if (lv == null) continue;
+                lv = (SocialInteractionsPlayerListEntry)entries.get(uuid2);
+                if (lv == null) {
+                    return;
+                }
             }
             lv.setSentMessage(true);
-        }
+        });
     }
 
-    private static Collection<GameProfile> collectReportableProfiles(ChatLog log) {
-        ObjectLinkedOpenHashSet<GameProfile> set = new ObjectLinkedOpenHashSet<GameProfile>();
+    private static Map<UUID, GameProfile> collectReportableProfiles(ChatLog log) {
+        Object2ObjectLinkedOpenHashMap<UUID, GameProfile> map = new Object2ObjectLinkedOpenHashMap<UUID, GameProfile>();
         for (int i = log.getMaxIndex(); i >= log.getMinIndex(); --i) {
             ReceivedMessage.ChatMessage lv2;
             ChatLogEntry lv = log.get(i);
             if (!(lv instanceof ReceivedMessage.ChatMessage) || !(lv2 = (ReceivedMessage.ChatMessage)lv).message().hasSignature()) continue;
-            set.add(lv2.profile());
+            map.put(lv2.getSenderUuid(), lv2.profile());
         }
-        return set;
+        return map;
     }
 
     private void sortPlayers() {
@@ -153,16 +173,16 @@ extends ElementListWidget<SocialInteractionsPlayerListEntry> {
     }
 
     public void setPlayerOnline(PlayerListEntry player, SocialInteractionsScreen.Tab tab) {
-        UUID uUID = player.getProfile().getId();
+        UUID uUID = player.getProfile().id();
         for (SocialInteractionsPlayerListEntry lv : this.players) {
             if (!lv.getUuid().equals(uUID)) continue;
             lv.setOffline(false);
             return;
         }
-        if ((tab == SocialInteractionsScreen.Tab.ALL || this.client.getSocialInteractionsManager().isPlayerMuted(uUID)) && (Strings.isNullOrEmpty(this.currentSearch) || player.getProfile().getName().toLowerCase(Locale.ROOT).contains(this.currentSearch))) {
+        if ((tab == SocialInteractionsScreen.Tab.ALL || this.client.getSocialInteractionsManager().isPlayerMuted(uUID)) && (Strings.isNullOrEmpty(this.currentSearch) || player.getProfile().name().toLowerCase(Locale.ROOT).contains(this.currentSearch))) {
             SocialInteractionsPlayerListEntry lv;
             boolean bl = player.hasPublicKey();
-            lv = new SocialInteractionsPlayerListEntry(this.client, this.parent, player.getProfile().getId(), player.getProfile().getName(), player::getSkinTextures, bl);
+            lv = new SocialInteractionsPlayerListEntry(this.client, this.parent, player.getProfile().id(), player.getProfile().name(), player::getSkinTextures, bl);
             this.addEntry(lv);
             this.players.add(lv);
         }

@@ -7,11 +7,12 @@
  */
 package net.minecraft.client.render.entity;
 
+import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
@@ -19,9 +20,11 @@ import net.minecraft.client.render.entity.model.TridentEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.TridentEntityRenderState;
 import net.minecraft.client.render.item.ItemRenderer;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Unit;
 import net.minecraft.util.math.RotationAxis;
 
 @Environment(value=EnvType.CLIENT)
@@ -36,14 +39,16 @@ extends EntityRenderer<TridentEntity, TridentEntityRenderState> {
     }
 
     @Override
-    public void render(TridentEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(TridentEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(arg.yaw - 90.0f));
         arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(arg.pitch + 90.0f));
-        VertexConsumer lv = ItemRenderer.getItemGlintConsumer(arg3, this.model.getLayer(TEXTURE), false, arg.enchanted);
-        this.model.render(arg2, lv, i, OverlayTexture.DEFAULT_UV);
+        List<RenderLayer> list = ItemRenderer.getGlintRenderLayers(this.model.getLayer(TEXTURE), false, arg.enchanted);
+        for (int i = 0; i < list.size(); ++i) {
+            arg3.getBatchingQueue(i).submitModel(this.model, Unit.INSTANCE, arg2, list.get(i), arg.light, OverlayTexture.DEFAULT_UV, -1, null, arg.outlineColor, null);
+        }
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

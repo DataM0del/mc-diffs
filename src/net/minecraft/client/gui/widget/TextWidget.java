@@ -21,7 +21,10 @@ import net.minecraft.util.Language;
 @Environment(value=EnvType.CLIENT)
 public class TextWidget
 extends AbstractTextWidget {
-    private float horizontalAlignment = 0.5f;
+    private int maxWidth = 0;
+    private int cachedWidth = 0;
+    private boolean cachedWidthDirty = true;
+    private TextOverflow textOverflow = TextOverflow.CLAMPED;
 
     public TextWidget(Text message, TextRenderer textRenderer) {
         this(0, 0, textRenderer.getWidth(message.asOrderedText()), textRenderer.fontHeight, message, textRenderer);
@@ -42,33 +45,57 @@ extends AbstractTextWidget {
         return this;
     }
 
-    private TextWidget align(float horizontalAlignment) {
-        this.horizontalAlignment = horizontalAlignment;
+    @Override
+    public void setMessage(Text message) {
+        super.setMessage(message);
+        this.cachedWidthDirty = true;
+    }
+
+    public TextWidget setMaxWidth(int width) {
+        return this.setMaxWidth(width, TextOverflow.CLAMPED);
+    }
+
+    public TextWidget setMaxWidth(int width, TextOverflow textOverflow) {
+        this.maxWidth = width;
+        this.textOverflow = textOverflow;
         return this;
     }
 
-    public TextWidget alignLeft() {
-        return this.align(0.0f);
-    }
-
-    public TextWidget alignCenter() {
-        return this.align(0.5f);
-    }
-
-    public TextWidget alignRight() {
-        return this.align(1.0f);
+    @Override
+    public int getWidth() {
+        if (this.maxWidth > 0) {
+            if (this.cachedWidthDirty) {
+                this.cachedWidth = Math.min(this.maxWidth, this.getTextRenderer().getWidth(this.getMessage().asOrderedText()));
+                this.cachedWidthDirty = false;
+            }
+            return this.cachedWidth;
+        }
+        return super.getWidth();
     }
 
     @Override
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        boolean bl;
         Text lv = this.getMessage();
         TextRenderer lv2 = this.getTextRenderer();
-        int k = this.getWidth();
+        int k = this.maxWidth > 0 ? this.maxWidth : this.getWidth();
         int l = lv2.getWidth(lv);
-        int m = this.getX() + Math.round(this.horizontalAlignment * (float)(k - l));
+        int m = this.getX();
         int n = this.getY() + (this.getHeight() - lv2.fontHeight) / 2;
-        OrderedText lv3 = l > k ? this.trim(lv, k) : lv.asOrderedText();
-        context.drawTextWithShadow(lv2, lv3, m, n, this.getTextColor());
+        boolean bl2 = bl = l > k;
+        if (bl) {
+            switch (this.textOverflow.ordinal()) {
+                case 0: {
+                    context.drawTextWithShadow(lv2, this.trim(lv, k), m, n, this.getTextColor());
+                    break;
+                }
+                case 1: {
+                    this.drawScrollableText(context, lv2, 2, this.getTextColor());
+                }
+            }
+        } else {
+            context.drawTextWithShadow(lv2, lv.asOrderedText(), m, n, this.getTextColor());
+        }
     }
 
     private OrderedText trim(Text text, int width) {
@@ -80,6 +107,13 @@ extends AbstractTextWidget {
     @Override
     public /* synthetic */ AbstractTextWidget setTextColor(int textColor) {
         return this.setTextColor(textColor);
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static enum TextOverflow {
+        CLAMPED,
+        SCROLLING;
+
     }
 }
 

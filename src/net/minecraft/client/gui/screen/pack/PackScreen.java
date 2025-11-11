@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -32,8 +33,6 @@ import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.ParentElement;
-import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.NoticeScreen;
 import net.minecraft.client.gui.screen.Screen;
@@ -44,6 +43,7 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.texture.NativeImage;
@@ -72,7 +72,10 @@ extends Screen {
     private static final Text AVAILABLE_TITLE = Text.translatable("pack.available.title");
     private static final Text SELECTED_TITLE = Text.translatable("pack.selected.title");
     private static final Text OPEN_FOLDER = Text.translatable("pack.openFolder");
+    private static final Text SEARCH_BOX_PLACEHOLDER = Text.translatable("gui.packSelection.search").fillStyle(TextFieldWidget.SEARCH_STYLE);
     private static final int field_32395 = 200;
+    private static final int field_62930 = 4;
+    private static final int field_62931 = 15;
     private static final Text DROP_INFO = Text.translatable("pack.dropInfo").formatted(Formatting.GRAY);
     private static final Text FOLDER_INFO = Text.translatable("pack.folderInfo");
     private static final int field_32396 = 20;
@@ -82,9 +85,14 @@ extends Screen {
     @Nullable
     private DirectoryWatcher directoryWatcher;
     private long refreshTimeout;
+    @Nullable
     private PackListWidget availablePackList;
+    @Nullable
     private PackListWidget selectedPackList;
+    @Nullable
+    private TextFieldWidget searchBox;
     private final Path file;
+    @Nullable
     private ButtonWidget doneButton;
     private final Map<String, Identifier> iconTextures = Maps.newHashMap();
 
@@ -114,29 +122,50 @@ extends Screen {
 
     @Override
     protected void init() {
-        DirectionalLayoutWidget lv = this.layout.addHeader(DirectionalLayoutWidget.vertical().spacing(5));
+        this.layout.setHeaderHeight(4 + this.textRenderer.fontHeight + 4 + this.textRenderer.fontHeight + 4 + 15 + 4);
+        DirectionalLayoutWidget lv = this.layout.addHeader(DirectionalLayoutWidget.vertical().spacing(4));
         lv.getMainPositioner().alignHorizontalCenter();
         lv.add(new TextWidget(this.getTitle(), this.textRenderer));
         lv.add(new TextWidget(DROP_INFO, this.textRenderer));
+        this.searchBox = lv.add(new TextFieldWidget(this.textRenderer, 0, 0, 200, 15, Text.empty()));
+        this.searchBox.setPlaceholder(SEARCH_BOX_PLACEHOLDER);
+        this.searchBox.setChangedListener(this::setSearch);
         this.availablePackList = this.addDrawableChild(new PackListWidget(this.client, this, 200, this.height - 66, AVAILABLE_TITLE));
         this.selectedPackList = this.addDrawableChild(new PackListWidget(this.client, this, 200, this.height - 66, SELECTED_TITLE));
         DirectionalLayoutWidget lv2 = this.layout.addFooter(DirectionalLayoutWidget.horizontal().spacing(8));
         lv2.add(ButtonWidget.builder(OPEN_FOLDER, button -> Util.getOperatingSystem().open(this.file)).tooltip(Tooltip.of(FOLDER_INFO)).build());
         this.doneButton = lv2.add(ButtonWidget.builder(ScreenTexts.DONE, button -> this.close()).build());
-        this.refresh();
-        this.layout.forEachChild(arg2 -> {
-            ClickableWidget cfr_ignored_0 = (ClickableWidget)this.addDrawableChild(arg2);
+        this.layout.forEachChild(child -> {
+            ClickableWidget cfr_ignored_0 = (ClickableWidget)this.addDrawableChild(child);
         });
         this.refreshWidgetPositions();
+        this.setInitialFocus(this.searchBox);
+        this.refresh();
+    }
+
+    private void setSearch(String search) {
+        this.filter(search, this.organizer.getEnabledPacks(), this.selectedPackList);
+        this.filter(search, this.organizer.getDisabledPacks(), this.availablePackList);
+    }
+
+    private void filter(String search, Stream<ResourcePackOrganizer.Pack> packs, @Nullable PackListWidget listWidget) {
+        if (listWidget == null) {
+            return;
+        }
+        String string2 = search.toLowerCase(Locale.ROOT);
+        Stream<ResourcePackOrganizer.Pack> stream2 = packs.filter(pack -> search.isBlank() || pack.getName().toLowerCase(Locale.ROOT).contains(string2) || pack.getDisplayName().getString().toLowerCase(Locale.ROOT).contains(string2) || pack.getDescription().getString().toLowerCase(Locale.ROOT).contains(string2));
+        listWidget.set(stream2, null);
     }
 
     @Override
     protected void refreshWidgetPositions() {
         this.layout.refreshPositions();
-        this.availablePackList.position(200, this.layout);
-        this.availablePackList.setX(this.width / 2 - 15 - 200);
-        this.selectedPackList.position(200, this.layout);
-        this.selectedPackList.setX(this.width / 2 + 15);
+        if (this.availablePackList != null) {
+            this.availablePackList.position(200, this.layout.getContentHeight(), this.width / 2 - 15 - 200, this.layout.getHeaderHeight());
+        }
+        if (this.selectedPackList != null) {
+            this.selectedPackList.position(200, this.layout.getContentHeight(), this.width / 2 + 15, this.layout.getHeaderHeight());
+        }
     }
 
     @Override
@@ -156,39 +185,33 @@ extends Screen {
         }
     }
 
-    private void updatePackLists() {
-        this.updatePackList(this.selectedPackList, this.organizer.getEnabledPacks());
-        this.updatePackList(this.availablePackList, this.organizer.getDisabledPacks());
-        this.doneButton.active = !this.selectedPackList.children().isEmpty();
-    }
-
-    private void updatePackList(PackListWidget widget, Stream<ResourcePackOrganizer.Pack> packs) {
-        widget.children().clear();
-        PackListWidget.ResourcePackEntry lv = (PackListWidget.ResourcePackEntry)widget.getSelectedOrNull();
-        String string = lv == null ? "" : lv.getName();
-        widget.setSelected(null);
-        packs.forEach(pack -> {
-            PackListWidget.ResourcePackEntry lv = new PackListWidget.ResourcePackEntry(this.client, widget, (ResourcePackOrganizer.Pack)pack);
-            widget.children().add(lv);
-            if (pack.getName().equals(string)) {
-                widget.setSelected(lv);
-            }
-        });
-    }
-
-    public void switchFocusedList(PackListWidget listWidget) {
-        PackListWidget lv = this.selectedPackList == listWidget ? this.availablePackList : this.selectedPackList;
-        this.switchFocus(GuiNavigationPath.of(lv.getFirst(), new ParentElement[]{lv, this}));
+    private void updatePackLists(@Nullable ResourcePackOrganizer.AbstractPack focused) {
+        if (this.selectedPackList != null) {
+            this.selectedPackList.set(this.organizer.getEnabledPacks(), focused);
+        }
+        if (this.availablePackList != null) {
+            this.availablePackList.set(this.organizer.getDisabledPacks(), focused);
+        }
+        if (this.searchBox != null) {
+            this.setSearch(this.searchBox.getText());
+        }
+        if (this.doneButton != null) {
+            this.doneButton.active = !this.selectedPackList.children().isEmpty();
+        }
     }
 
     public void clearSelection() {
-        this.selectedPackList.setSelected(null);
-        this.availablePackList.setSelected(null);
+        if (this.selectedPackList != null) {
+            this.selectedPackList.setSelected(null);
+        }
+        if (this.availablePackList != null) {
+            this.availablePackList.setSelected(null);
+        }
     }
 
     private void refresh() {
         this.organizer.refresh();
-        this.updatePackLists();
+        this.updatePackLists(null);
         this.refreshTimeout = 0L;
         this.iconTextures.clear();
     }

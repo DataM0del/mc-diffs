@@ -14,7 +14,6 @@ import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.EntityPose;
-import net.minecraft.text.Text;
 import net.minecraft.util.math.Direction;
 import org.jetbrains.annotations.Nullable;
 
@@ -36,11 +35,8 @@ extends EntityRenderState {
     public boolean usingRiptide;
     public boolean hurt;
     public boolean invisibleToPlayer;
-    public boolean hasOutline;
     @Nullable
     public Direction sleepingDirection;
-    @Nullable
-    public Text customName;
     public EntityPose pose = EntityPose.STANDING;
     public final ItemRenderState headItemRenderState = new ItemRenderState();
     public float headItemAnimationProgress;

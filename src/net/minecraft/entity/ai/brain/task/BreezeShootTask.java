@@ -77,7 +77,7 @@ extends MultiTickTask<BreezeEntity> {
         if (lv2 == null) {
             return;
         }
-        arg2.lookAt(EntityAnchorArgumentType.EntityAnchor.EYES, lv2.getPos());
+        arg2.lookAt(EntityAnchorArgumentType.EntityAnchor.EYES, lv2.getEntityPos());
         if (lv.getOptionalRegisteredMemory(MemoryModuleType.BREEZE_SHOOT_CHARGING).isPresent() || lv.getOptionalRegisteredMemory(MemoryModuleType.BREEZE_SHOOT_RECOVER).isPresent()) {
             return;
         }
@@ -90,7 +90,7 @@ extends MultiTickTask<BreezeEntity> {
     }
 
     private static boolean isTargetWithinRange(BreezeEntity breeze, LivingEntity target) {
-        double d = breeze.getPos().squaredDistanceTo(target.getPos());
+        double d = breeze.getEntityPos().squaredDistanceTo(target.getEntityPos());
         return d < 256.0;
     }
 

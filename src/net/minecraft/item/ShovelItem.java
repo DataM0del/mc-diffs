@@ -53,11 +53,11 @@ extends Item {
                 lv6 = (BlockState)lv3.with(CampfireBlock.LIT, false);
             }
             if (lv6 != null) {
-                if (!lv.isClient) {
+                if (!lv.isClient()) {
                     lv.setBlockState(lv2, lv6, Block.NOTIFY_ALL_AND_REDRAW);
                     lv.emitGameEvent(GameEvent.BLOCK_CHANGE, lv2, GameEvent.Emitter.of(lv4, lv6));
                     if (lv4 != null) {
-                        context.getStack().damage(1, (LivingEntity)lv4, LivingEntity.getSlotForHand(context.getHand()));
+                        context.getStack().damage(1, (LivingEntity)lv4, context.getHand().getEquipmentSlot());
                     }
                 }
                 return ActionResult.SUCCESS;

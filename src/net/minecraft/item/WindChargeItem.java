@@ -36,7 +36,7 @@ implements ProjectileItem {
         ItemStack lv = user.getStackInHand(hand);
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
-            ProjectileEntity.spawnWithVelocity((world2, shooter, stack) -> new WindChargeEntity(user, world, user.getPos().getX(), user.getEyePos().getY(), user.getPos().getZ()), lv2, lv, user, 0.0f, POWER, 1.0f);
+            ProjectileEntity.spawnWithVelocity((world2, shooter, stack) -> new WindChargeEntity(user, world, user.getEntityPos().getX(), user.getEyePos().getY(), user.getEntityPos().getZ()), lv2, lv, user, 0.0f, POWER, 1.0f);
         }
         world.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.ENTITY_WIND_CHARGE_THROW, SoundCategory.NEUTRAL, 0.5f, 0.4f / (world.getRandom().nextFloat() * 0.4f + 0.8f));
         user.incrementStat(Stats.USED.getOrCreateStat(this));

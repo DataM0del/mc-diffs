@@ -79,7 +79,7 @@ implements Ownable {
         this.lastX = x;
         this.lastY = y;
         this.lastZ = z;
-        this.causingEntity = igniter != null ? new LazyEntityReference<LivingEntity>(igniter) : null;
+        this.causingEntity = LazyEntityReference.of(igniter);
     }
 
     @Override
@@ -117,22 +117,22 @@ implements Ownable {
         this.setFuse(i);
         if (i <= 0) {
             this.discard();
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 this.explode();
             }
         } else {
             this.updateWaterState();
-            if (this.getWorld().isClient) {
-                this.getWorld().addParticleClient(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 0.0, 0.0, 0.0);
+            if (this.getEntityWorld().isClient()) {
+                this.getEntityWorld().addParticleClient(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 0.0, 0.0, 0.0);
             }
         }
     }
 
     private void explode() {
         ServerWorld lv;
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld && (lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
-            this.getWorld().createExplosion(this, Explosion.createDamageSource(this.getWorld(), this), this.teleported ? TELEPORTED_EXPLOSION_BEHAVIOR : null, this.getX(), this.getBodyY(0.0625), this.getZ(), this.explosionPower, false, World.ExplosionSourceType.TNT);
+            this.getEntityWorld().createExplosion(this, Explosion.createDamageSource(this.getEntityWorld(), this), this.teleported ? TELEPORTED_EXPLOSION_BEHAVIOR : null, this.getX(), this.getBodyY(0.0625), this.getZ(), this.explosionPower, false, World.ExplosionSourceType.TNT);
         }
     }
 
@@ -157,7 +157,7 @@ implements Ownable {
     @Override
     @Nullable
     public LivingEntity getOwner() {
-        return LazyEntityReference.resolve(this.causingEntity, this.getWorld(), LivingEntity.class);
+        return LazyEntityReference.getLivingEntity(this.causingEntity, this.getEntityWorld());
     }
 
     @Override

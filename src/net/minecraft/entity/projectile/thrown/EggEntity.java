@@ -42,7 +42,7 @@ extends ThrownItemEntity {
         if (status == EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES) {
             double d = 0.08;
             for (int i = 0; i < 8; ++i) {
-                this.getWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, this.getStack()), this.getX(), this.getY(), this.getZ(), ((double)this.random.nextFloat() - 0.5) * 0.08, ((double)this.random.nextFloat() - 0.5) * 0.08, ((double)this.random.nextFloat() - 0.5) * 0.08);
+                this.getEntityWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, this.getStack()), this.getX(), this.getY(), this.getZ(), ((double)this.random.nextFloat() - 0.5) * 0.08, ((double)this.random.nextFloat() - 0.5) * 0.08, ((double)this.random.nextFloat() - 0.5) * 0.08);
             }
         }
     }
@@ -56,23 +56,23 @@ extends ThrownItemEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (this.random.nextInt(8) == 0) {
                 int i = 1;
                 if (this.random.nextInt(32) == 0) {
                     i = 4;
                 }
                 for (int j = 0; j < i; ++j) {
-                    ChickenEntity lv = EntityType.CHICKEN.create(this.getWorld(), SpawnReason.TRIGGERED);
+                    ChickenEntity lv = EntityType.CHICKEN.create(this.getEntityWorld(), SpawnReason.TRIGGERED);
                     if (lv == null) continue;
                     lv.setBreedingAge(-24000);
                     lv.refreshPositionAndAngles(this.getX(), this.getY(), this.getZ(), this.getYaw(), 0.0f);
                     Optional.ofNullable(this.getStack().get(DataComponentTypes.CHICKEN_VARIANT)).flatMap(variant -> variant.resolveEntry(this.getRegistryManager())).ifPresent(lv::setVariant);
                     if (!lv.recalculateDimensions(EMPTY_DIMENSIONS)) break;
-                    this.getWorld().spawnEntity(lv);
+                    this.getEntityWorld().spawnEntity(lv);
                 }
             }
-            this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
             this.discard();
         }
     }

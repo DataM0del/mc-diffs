@@ -3,6 +3,7 @@
  */
 package net.minecraft.resource;
 
+import net.minecraft.resource.PackVersion;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.dynamic.Range;
@@ -10,8 +11,10 @@ import net.minecraft.util.dynamic.Range;
 public enum ResourcePackCompatibility {
     TOO_OLD("old"),
     TOO_NEW("new"),
+    UNKNOWN("unknown"),
     COMPATIBLE("compatible");
 
+    public static final int field_61160 = Integer.MAX_VALUE;
     private final Text notification;
     private final Text confirmMessage;
 
@@ -24,11 +27,14 @@ public enum ResourcePackCompatibility {
         return this == COMPATIBLE;
     }
 
-    public static ResourcePackCompatibility from(Range<Integer> range, int current) {
-        if (range.maxInclusive() < current) {
+    public static ResourcePackCompatibility from(Range<PackVersion> range, PackVersion arg2) {
+        if (range.minInclusive().major() == Integer.MAX_VALUE) {
+            return UNKNOWN;
+        }
+        if (range.maxInclusive().compareTo(arg2) < 0) {
             return TOO_OLD;
         }
-        if (current < range.minInclusive()) {
+        if (arg2.compareTo(range.minInclusive()) < 0) {
             return TOO_NEW;
         }
         return COMPATIBLE;

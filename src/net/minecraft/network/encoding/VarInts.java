@@ -6,7 +6,7 @@ package net.minecraft.network.encoding;
 import io.netty.buffer.ByteBuf;
 
 public class VarInts {
-    private static final int MAX_BYTES = 5;
+    public static final int MAX_BYTES = 5;
     private static final int DATA_BITS_MASK = 127;
     private static final int MORE_BITS_MASK = 128;
     private static final int DATA_BITS_PER_BYTE = 7;

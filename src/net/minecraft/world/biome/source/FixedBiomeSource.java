@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.biome.Biome;
@@ -64,7 +65,7 @@ implements BiomeAccess.Storage {
     @Override
     @Nullable
     public Pair<BlockPos, RegistryEntry<Biome>> locateBiome(BlockPos origin, int radius, int horizontalBlockCheckInterval, int verticalBlockCheckInterval, Predicate<RegistryEntry<Biome>> predicate, MultiNoiseUtil.MultiNoiseSampler noiseSampler, WorldView world) {
-        return predicate.test(this.biome) ? Pair.of(origin, this.biome) : null;
+        return predicate.test(this.biome) ? Pair.of(origin.withY(MathHelper.clamp(origin.getY(), world.getBottomY() + 1, world.getTopYInclusive() + 1)), this.biome) : null;
     }
 
     @Override

@@ -90,7 +90,7 @@ extends PatrolEntity {
 
     @Override
     public void tickMovement() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (this.isAlive()) {
@@ -98,7 +98,7 @@ extends PatrolEntity {
                 if (this.canJoinRaid()) {
                     if (lv2 == null) {
                         Raid lv3;
-                        if (this.getWorld().getTime() % 20L == 0L && (lv3 = lv.getRaidAt(this.getBlockPos())) != null && RaidManager.isValidRaiderFor(this)) {
+                        if (this.getEntityWorld().getTime() % 20L == 0L && (lv3 = lv.getRaidAt(this.getBlockPos())) != null && RaidManager.isValidRaiderFor(this)) {
                             lv3.addRaider(lv, lv3.getGroupsSpawned(), this, null, true);
                         }
                     } else {
@@ -120,7 +120,7 @@ extends PatrolEntity {
 
     @Override
     public void onDeath(DamageSource damageSource) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             Entity lv2 = damageSource.getAttacker();
@@ -160,7 +160,7 @@ extends PatrolEntity {
     }
 
     public boolean hasRaid() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return false;
         }
@@ -194,7 +194,7 @@ extends PatrolEntity {
         super.writeCustomData(view);
         view.putInt("Wave", this.wave);
         view.putBoolean("CanJoinRaid", this.ableToJoinRaid);
-        if (this.raid != null && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.raid != null && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             lv.getRaidManager().getRaidId(this.raid).ifPresent(raidId -> view.putInt("RaidId", raidId));
         }
@@ -205,7 +205,7 @@ extends PatrolEntity {
         super.readCustomData(view);
         this.wave = view.getInt("Wave", 0);
         this.ableToJoinRaid = view.getBoolean("CanJoinRaid", false);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             view.getOptionalInt("RaidId").ifPresent(raidId -> {
@@ -304,10 +304,10 @@ extends PatrolEntity {
             }
             Int2LongOpenHashMap int2LongOpenHashMap = new Int2LongOpenHashMap();
             double d = this.field_52512.getAttributeValue(EntityAttributes.FOLLOW_RANGE);
-            List<ItemEntity> list = ((Entity)this.actor).getWorld().getEntitiesByClass(ItemEntity.class, ((Entity)this.actor).getBoundingBox().expand(d, 8.0, d), OBTAINABLE_OMINOUS_BANNER_PREDICATE);
+            List<ItemEntity> list = ((Entity)this.actor).getEntityWorld().getEntitiesByClass(ItemEntity.class, ((Entity)this.actor).getBoundingBox().expand(d, 8.0, d), OBTAINABLE_OMINOUS_BANNER_PREDICATE);
             for (ItemEntity lv : list) {
                 long l = this.bannerItemCache.getOrDefault(lv.getId(), Long.MIN_VALUE);
-                if (this.field_52512.getWorld().getTime() < l) {
+                if (this.field_52512.getEntityWorld().getTime() < l) {
                     int2LongOpenHashMap.put(lv.getId(), l);
                     continue;
                 }
@@ -317,7 +317,7 @@ extends PatrolEntity {
                     this.bannerItemEntity = lv;
                     return true;
                 }
-                int2LongOpenHashMap.put(lv.getId(), this.field_52512.getWorld().getTime() + 600L);
+                int2LongOpenHashMap.put(lv.getId(), this.field_52512.getEntityWorld().getTime() + 600L);
             }
             this.bannerItemCache = int2LongOpenHashMap;
             return false;
@@ -368,7 +368,7 @@ extends PatrolEntity {
         @Override
         public void tick() {
             if (this.bannerItemEntity != null && this.bannerItemEntity.isInRange((Entity)this.actor, 1.414)) {
-                ((RaiderEntity)this.actor).loot(PickUpBannerAsLeaderGoal.castToServerWorld(this.field_52512.getWorld()), this.bannerItemEntity);
+                ((RaiderEntity)this.actor).loot(PickUpBannerAsLeaderGoal.castToServerWorld(this.field_52512.getEntityWorld()), this.bannerItemEntity);
             }
         }
     }
@@ -400,7 +400,7 @@ extends PatrolEntity {
         }
 
         private boolean tryFindHome() {
-            ServerWorld lv = (ServerWorld)this.raider.getWorld();
+            ServerWorld lv = (ServerWorld)this.raider.getEntityWorld();
             BlockPos lv2 = this.raider.getBlockPos();
             Optional<BlockPos> optional = lv.getPointOfInterestStorage().getPosition(poi -> poi.matchesKey(PointOfInterestTypes.HOME), this::canLootHome, PointOfInterestStorage.OccupationStatus.ANY, lv2, 48, this.raider.random);
             if (optional.isEmpty()) {
@@ -415,12 +415,12 @@ extends PatrolEntity {
             if (this.raider.getNavigation().isIdle()) {
                 return false;
             }
-            return this.raider.getTarget() == null && !this.home.isWithinDistance(this.raider.getPos(), (double)(this.raider.getWidth() + (float)this.distance)) && !this.finished;
+            return this.raider.getTarget() == null && !this.home.isWithinDistance(this.raider.getEntityPos(), (double)(this.raider.getWidth() + (float)this.distance)) && !this.finished;
         }
 
         @Override
         public void stop() {
-            if (this.home.isWithinDistance(this.raider.getPos(), (double)this.distance)) {
+            if (this.home.isWithinDistance(this.raider.getEntityPos(), (double)this.distance)) {
                 this.lastHomes.add(this.home);
             }
         }

@@ -18,7 +18,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.PiglinActivity;
 import net.minecraft.entity.mob.PiglinBrain;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
@@ -95,7 +94,7 @@ extends HostileEntity {
     }
 
     public boolean shouldZombify() {
-        return !this.getWorld().getDimension().piglinSafe() && !this.isImmuneToZombification() && !this.isAiDisabled();
+        return !this.getEntityWorld().getDimension().piglinSafe() && !this.isImmuneToZombification() && !this.isAiDisabled();
     }
 
     protected void zombify(ServerWorld world) {
@@ -123,12 +122,6 @@ extends HostileEntity {
         if (PiglinBrain.hasIdleActivity(this)) {
             super.playAmbientSound();
         }
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     protected abstract void playZombificationSound();

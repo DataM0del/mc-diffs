@@ -7,7 +7,6 @@
  */
 package net.minecraft.client;
 
-import com.mojang.authlib.properties.PropertyMap;
 import java.io.File;
 import java.net.Proxy;
 import java.nio.file.Path;
@@ -38,14 +37,10 @@ public class RunArgs {
     @Environment(value=EnvType.CLIENT)
     public static class Network {
         public final Session session;
-        public final PropertyMap userProperties;
-        public final PropertyMap profileProperties;
         public final Proxy netProxy;
 
-        public Network(Session session, PropertyMap userProperties, PropertyMap profileProperties, Proxy proxy) {
+        public Network(Session session, Proxy proxy) {
             this.session = session;
-            this.userProperties = userProperties;
-            this.profileProperties = profileProperties;
             this.netProxy = proxy;
         }
     }
@@ -79,8 +74,9 @@ public class RunArgs {
         public final boolean onlineChatDisabled;
         public final boolean tracyEnabled;
         public final boolean renderDebugLabels;
+        public final boolean offlineDeveloperMode;
 
-        public Game(boolean demo, String version, String versionType, boolean multiplayerDisabled, boolean onlineChatDisabled, boolean tracyEnabled, boolean renderDebugLabels) {
+        public Game(boolean demo, String version, String versionType, boolean multiplayerDisabled, boolean onlineChatDisabled, boolean tracyEnabled, boolean renderDebugLabels, boolean offlineDeveloperMode) {
             this.demo = demo;
             this.version = version;
             this.versionType = versionType;
@@ -88,6 +84,7 @@ public class RunArgs {
             this.onlineChatDisabled = onlineChatDisabled;
             this.tracyEnabled = tracyEnabled;
             this.renderDebugLabels = renderDebugLabels;
+            this.offlineDeveloperMode = offlineDeveloperMode;
         }
     }
 

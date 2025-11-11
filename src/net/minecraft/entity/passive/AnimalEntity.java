@@ -6,8 +6,6 @@ package net.minecraft.entity.passive;
 import java.util.Optional;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.Blocks;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.UseRemainderComponent;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ExperienceOrbEntity;
@@ -77,7 +75,7 @@ extends PassiveEntity {
                 double d = this.random.nextGaussian() * 0.02;
                 double e = this.random.nextGaussian() * 0.02;
                 double f = this.random.nextGaussian() * 0.02;
-                this.getWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+                this.getEntityWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
             }
         }
     }
@@ -156,7 +154,7 @@ extends PassiveEntity {
                 this.playEatSound();
                 return ActionResult.SUCCESS;
             }
-            if (this.getWorld().isClient) {
+            if (this.getEntityWorld().isClient()) {
                 return ActionResult.CONSUME;
             }
         }
@@ -164,16 +162,6 @@ extends PassiveEntity {
     }
 
     protected void playEatSound() {
-    }
-
-    protected void eat(PlayerEntity player, Hand hand, ItemStack stack) {
-        int i = stack.getCount();
-        UseRemainderComponent lv = stack.get(DataComponentTypes.USE_REMAINDER);
-        stack.decrementUnlessCreative(1, player);
-        if (lv != null) {
-            ItemStack lv2 = lv.convert(stack, i, player.isInCreativeMode(), player::giveOrDropStack);
-            player.setStackInHand(hand, lv2);
-        }
     }
 
     public boolean canEat() {
@@ -184,9 +172,9 @@ extends PassiveEntity {
         this.loveTicks = 600;
         if (player instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)player;
-            this.lovingPlayer = new LazyEntityReference<ServerPlayerEntity>(lv);
+            this.lovingPlayer = LazyEntityReference.of(lv);
         }
-        this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_BREEDING_PARTICLES);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_BREEDING_PARTICLES);
     }
 
     public void setLoveTicks(int loveTicks) {
@@ -199,7 +187,7 @@ extends PassiveEntity {
 
     @Nullable
     public ServerPlayerEntity getLovingPlayer() {
-        return LazyEntityReference.resolve(this.lovingPlayer, this.getWorld()::getPlayerByUuid, ServerPlayerEntity.class);
+        return LazyEntityReference.resolve(this.lovingPlayer, this.getEntityWorld(), ServerPlayerEntity.class);
     }
 
     public boolean isInLove() {
@@ -253,7 +241,7 @@ extends PassiveEntity {
                 double d = this.random.nextGaussian() * 0.02;
                 double e = this.random.nextGaussian() * 0.02;
                 double f = this.random.nextGaussian() * 0.02;
-                this.getWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+                this.getEntityWorld().addParticleClient(ParticleTypes.HEART, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
             }
         } else {
             super.handleStatus(status);

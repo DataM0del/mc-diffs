@@ -38,6 +38,7 @@ implements DataProvider {
         DyeColor lv2;
         equipmentBiConsumer.accept(EquipmentAssetKeys.LEATHER, EquipmentModel.builder().addHumanoidLayers(Identifier.ofVanilla("leather"), true).addHumanoidLayers(Identifier.ofVanilla("leather_overlay"), false).addLayers(EquipmentModel.LayerType.HORSE_BODY, EquipmentModel.Layer.createWithLeatherColor(Identifier.ofVanilla("leather"), true)).build());
         equipmentBiConsumer.accept(EquipmentAssetKeys.CHAINMAIL, EquipmentAssetProvider.createHumanoidOnlyModel("chainmail"));
+        equipmentBiConsumer.accept(EquipmentAssetKeys.COPPER, EquipmentAssetProvider.createHumanoidAndHorseModel("copper"));
         equipmentBiConsumer.accept(EquipmentAssetKeys.IRON, EquipmentAssetProvider.createHumanoidAndHorseModel("iron"));
         equipmentBiConsumer.accept(EquipmentAssetKeys.GOLD, EquipmentAssetProvider.createHumanoidAndHorseModel("gold"));
         equipmentBiConsumer.accept(EquipmentAssetKeys.DIAMOND, EquipmentAssetProvider.createHumanoidAndHorseModel("diamond"));

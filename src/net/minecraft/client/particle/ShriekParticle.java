@@ -9,27 +9,27 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.particle.BillboardParticle;
+import net.minecraft.client.particle.BillboardParticleSubmittable;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ShriekParticleEffect;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 import org.joml.Quaternionf;
 
 @Environment(value=EnvType.CLIENT)
 public class ShriekParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private static final float X_ROTATION = 1.0472f;
     private int delay;
 
-    ShriekParticle(ClientWorld world, double x, double y, double z, int delay) {
-        super(world, x, y, z, 0.0, 0.0, 0.0);
+    ShriekParticle(ClientWorld world, double x, double y, double z, int delay, Sprite sprite) {
+        super(world, x, y, z, 0.0, 0.0, 0.0, sprite);
         this.scale = 0.85f;
         this.delay = delay;
         this.maxAge = 30;
@@ -45,16 +45,16 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+    public void render(BillboardParticleSubmittable submittable, Camera camera, float tickProgress) {
         if (this.delay > 0) {
             return;
         }
         this.alpha = 1.0f - MathHelper.clamp(((float)this.age + tickProgress) / (float)this.maxAge, 0.0f, 1.0f);
         Quaternionf quaternionf = new Quaternionf();
         quaternionf.rotationX(-1.0472f);
-        this.render(vertexConsumer, camera, quaternionf, tickProgress);
+        this.render(submittable, camera, quaternionf, tickProgress);
         quaternionf.rotationYXZ((float)(-Math.PI), 1.0472f, 0.0f);
-        this.render(vertexConsumer, camera, quaternionf, tickProgress);
+        this.render(submittable, camera, quaternionf, tickProgress);
     }
 
     @Override
@@ -63,8 +63,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
     }
 
     @Override
@@ -86,16 +86,10 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(ShriekParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            ShriekParticle lv = new ShriekParticle(arg2, d, e, f, arg.getDelay());
-            lv.setSprite(this.spriteProvider);
+        public Particle createParticle(ShriekParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            ShriekParticle lv = new ShriekParticle(arg2, d, e, f, arg.getDelay(), this.spriteProvider.getSprite(arg3));
             lv.setAlpha(1.0f);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((ShriekParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

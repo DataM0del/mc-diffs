@@ -24,9 +24,9 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 public final class ChunkSkyLightProvider
 extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
-    private static final long field_44743 = ChunkLightProvider.class_8531.packWithAllDirectionsSet(15);
-    private static final long field_44744 = ChunkLightProvider.class_8531.packWithOneDirectionCleared(15, Direction.UP);
-    private static final long field_44745 = ChunkLightProvider.class_8531.packWithOneDirectionCleared(15, false, Direction.UP);
+    private static final long field_44743 = ChunkLightProvider.PackedInfo.packWithAllDirectionsSet(15);
+    private static final long field_44744 = ChunkLightProvider.PackedInfo.packWithOneDirectionCleared(15, Direction.UP);
+    private static final long field_44745 = ChunkLightProvider.PackedInfo.packWithOneDirectionCleared(15, false, Direction.UP);
     private final BlockPos.Mutable field_44746 = new BlockPos.Mutable();
     private final ChunkSkyLight defaultSkyLight;
 
@@ -59,13 +59,13 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
     }
 
     @Override
-    protected void method_51529(long l) {
+    protected void checkForLightUpdate(long blockPos) {
         boolean bl;
         int n;
-        int i = BlockPos.unpackLongX(l);
-        int j = BlockPos.unpackLongY(l);
-        int k = BlockPos.unpackLongZ(l);
-        long m = ChunkSectionPos.fromBlockPos(l);
+        int i = BlockPos.unpackLongX(blockPos);
+        int j = BlockPos.unpackLongY(blockPos);
+        int k = BlockPos.unpackLongZ(blockPos);
+        long m = ChunkSectionPos.fromBlockPos(blockPos);
         int n2 = n = ((SkyLightStorage)this.lightStorage).isSectionInEnabledColumn(m) ? this.getSkyLightOrDefault(i, k, Integer.MAX_VALUE) : Integer.MAX_VALUE;
         if (n != Integer.MAX_VALUE) {
             this.method_51590(i, k, n);
@@ -75,15 +75,15 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
         }
         boolean bl2 = bl = j >= n;
         if (bl) {
-            this.method_51565(l, field_44744);
-            this.method_51566(l, field_44745);
+            this.queueLightDecrease(blockPos, field_44744);
+            this.queueLightIncrease(blockPos, field_44745);
         } else {
-            int o = ((SkyLightStorage)this.lightStorage).get(l);
+            int o = ((SkyLightStorage)this.lightStorage).get(blockPos);
             if (o > 0) {
-                ((SkyLightStorage)this.lightStorage).set(l, 0);
-                this.method_51565(l, ChunkLightProvider.class_8531.packWithAllDirectionsSet(o));
+                ((SkyLightStorage)this.lightStorage).set(blockPos, 0);
+                this.queueLightDecrease(blockPos, ChunkLightProvider.PackedInfo.packWithAllDirectionsSet(o));
             } else {
-                this.method_51565(l, field_44731);
+                this.queueLightDecrease(blockPos, field_44731);
             }
         }
     }
@@ -112,7 +112,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                         return;
                     }
                     ((SkyLightStorage)this.lightStorage).set(t, 0);
-                    this.method_51565(t, s == k - 1 ? field_44743 : field_44744);
+                    this.queueLightDecrease(t, s == k - 1 ? field_44743 : field_44744);
                 }
             }
             --p;
@@ -136,7 +136,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                     }
                     ((SkyLightStorage)this.lightStorage).set(u, 15);
                     if (t >= o && t != k) continue;
-                    this.method_51566(u, field_44745);
+                    this.queueLightIncrease(u, field_44745);
                 }
             }
             q = ChunkSectionPos.offset(q, Direction.UP);
@@ -144,45 +144,45 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
     }
 
     @Override
-    protected void method_51531(long l, long m, int i) {
+    protected void propagateLightIncrease(long blockPos, long packed, int lightLevel) {
         BlockState lv = null;
-        int j = this.getNumberOfSectionsBelowPos(l);
+        int j = this.getNumberOfSectionsBelowPos(blockPos);
         for (Direction lv2 : DIRECTIONS) {
             int k;
             int o;
             long n;
-            if (!ChunkLightProvider.class_8531.isDirectionBitSet(m, lv2) || !((SkyLightStorage)this.lightStorage).hasSection(ChunkSectionPos.fromBlockPos(n = BlockPos.offset(l, lv2))) || (o = i - 1) <= (k = ((SkyLightStorage)this.lightStorage).get(n))) continue;
+            if (!ChunkLightProvider.PackedInfo.isDirectionBitSet(packed, lv2) || !((SkyLightStorage)this.lightStorage).hasSection(ChunkSectionPos.fromBlockPos(n = BlockPos.offset(blockPos, lv2))) || (o = lightLevel - 1) <= (k = ((SkyLightStorage)this.lightStorage).get(n))) continue;
             this.field_44746.set(n);
             BlockState lv3 = this.getStateForLighting(this.field_44746);
-            int p = i - this.getOpacity(lv3);
+            int p = lightLevel - this.getOpacity(lv3);
             if (p <= k) continue;
             if (lv == null) {
-                BlockState blockState = lv = ChunkLightProvider.class_8531.isTrivial(m) ? Blocks.AIR.getDefaultState() : this.getStateForLighting(this.field_44746.set(l));
+                BlockState blockState = lv = ChunkLightProvider.PackedInfo.isTrivial(packed) ? Blocks.AIR.getDefaultState() : this.getStateForLighting(this.field_44746.set(blockPos));
             }
             if (this.shapesCoverFullCube(lv, lv3, lv2)) continue;
             ((SkyLightStorage)this.lightStorage).set(n, p);
             if (p > 1) {
-                this.method_51566(n, ChunkLightProvider.class_8531.packWithOneDirectionCleared(p, ChunkSkyLightProvider.isTrivialForLighting(lv3), lv2.getOpposite()));
+                this.queueLightIncrease(n, ChunkLightProvider.PackedInfo.packWithOneDirectionCleared(p, ChunkSkyLightProvider.isTrivialForLighting(lv3), lv2.getOpposite()));
             }
             this.method_51587(n, lv2, p, true, j);
         }
     }
 
     @Override
-    protected void method_51530(long l, long m) {
-        int i = this.getNumberOfSectionsBelowPos(l);
-        int j = ChunkLightProvider.class_8531.getLightLevel(m);
+    protected void propagateLightDecrease(long blockPos, long packed) {
+        int i = this.getNumberOfSectionsBelowPos(blockPos);
+        int j = ChunkLightProvider.PackedInfo.getLightLevel(packed);
         for (Direction lv : DIRECTIONS) {
             int k;
             long n;
-            if (!ChunkLightProvider.class_8531.isDirectionBitSet(m, lv) || !((SkyLightStorage)this.lightStorage).hasSection(ChunkSectionPos.fromBlockPos(n = BlockPos.offset(l, lv))) || (k = ((SkyLightStorage)this.lightStorage).get(n)) == 0) continue;
+            if (!ChunkLightProvider.PackedInfo.isDirectionBitSet(packed, lv) || !((SkyLightStorage)this.lightStorage).hasSection(ChunkSectionPos.fromBlockPos(n = BlockPos.offset(blockPos, lv))) || (k = ((SkyLightStorage)this.lightStorage).get(n)) == 0) continue;
             if (k <= j - 1) {
                 ((SkyLightStorage)this.lightStorage).set(n, 0);
-                this.method_51565(n, ChunkLightProvider.class_8531.packWithOneDirectionCleared(k, lv.getOpposite()));
+                this.queueLightDecrease(n, ChunkLightProvider.PackedInfo.packWithOneDirectionCleared(k, lv.getOpposite()));
                 this.method_51587(n, lv, k, false, i);
                 continue;
             }
-            this.method_51566(n, ChunkLightProvider.class_8531.method_51579(k, false, lv.getOpposite()));
+            this.queueLightIncrease(n, ChunkLightProvider.PackedInfo.packWithRepropagate(k, false, lv.getOpposite()));
         }
     }
 
@@ -234,11 +234,11 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                 if (bl) {
                     ((SkyLightStorage)this.lightStorage).set(u, lightLevel);
                     if (lightLevel <= 1) continue;
-                    this.method_51566(u, ChunkLightProvider.class_8531.packWithOneDirectionCleared(lightLevel, true, direction.getOpposite()));
+                    this.queueLightIncrease(u, ChunkLightProvider.PackedInfo.packWithOneDirectionCleared(lightLevel, true, direction.getOpposite()));
                     continue;
                 }
                 ((SkyLightStorage)this.lightStorage).set(u, 0);
-                this.method_51565(u, ChunkLightProvider.class_8531.packWithOneDirectionCleared(lightLevel, direction.getOpposite()));
+                this.queueLightDecrease(u, ChunkLightProvider.PackedInfo.packWithOneDirectionCleared(lightLevel, direction.getOpposite()));
             }
             --q;
         }
@@ -325,7 +325,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                         lv6.set(s, ChunkSectionPos.getLocalCoord(z), r, 15);
                         if (z != t && z >= y) continue;
                         long aa = BlockPos.asLong(k + s, z, m + r);
-                        this.method_51566(aa, ChunkLightProvider.class_8531.method_51578(z == t, z < u, z < v, z < w, z < x));
+                        this.queueLightIncrease(aa, ChunkLightProvider.PackedInfo.packSkyLightPropagation(z == t, z < u, z < v, z < w, z < x));
                     }
                     if (t >= p) continue;
                     bl = true;

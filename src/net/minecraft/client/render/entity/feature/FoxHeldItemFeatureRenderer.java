@@ -10,7 +10,7 @@ package net.minecraft.client.render.entity.feature;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.FoxEntityModel;
@@ -27,7 +27,7 @@ extends FeatureRenderer<FoxEntityRenderState, FoxEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, FoxEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, FoxEntityRenderState arg3, float f, float g) {
         ItemRenderState lv = arg3.itemRenderState;
         if (lv.isEmpty()) {
             return;
@@ -58,7 +58,7 @@ extends FeatureRenderer<FoxEntityRenderState, FoxEntityModel> {
         if (bl) {
             arg.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(90.0f));
         }
-        lv.render(arg, arg2, i, OverlayTexture.DEFAULT_UV);
+        lv.render(arg, arg2, i, OverlayTexture.DEFAULT_UV, arg3.outlineColor);
         arg.pop();
     }
 }

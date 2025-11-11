@@ -8,16 +8,10 @@
 package net.minecraft.client.session;
 
 import com.mojang.util.UndashedUuid;
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class Session {
@@ -26,15 +20,13 @@ public class Session {
     private final String accessToken;
     private final Optional<String> xuid;
     private final Optional<String> clientId;
-    private final AccountType accountType;
 
-    public Session(String username, UUID uuid, String accessToken, Optional<String> xuid, Optional<String> clientId, AccountType accountType) {
+    public Session(String username, UUID uuid, String accessToken, Optional<String> xuid, Optional<String> clientId) {
         this.username = username;
         this.uuid = uuid;
         this.accessToken = accessToken;
         this.xuid = xuid;
         this.clientId = clientId;
-        this.accountType = accountType;
     }
 
     public String getSessionId() {
@@ -59,37 +51,6 @@ public class Session {
 
     public Optional<String> getXuid() {
         return this.xuid;
-    }
-
-    public AccountType getAccountType() {
-        return this.accountType;
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    public static enum AccountType {
-        LEGACY("legacy"),
-        MOJANG("mojang"),
-        MSA("msa");
-
-        private static final Map<String, AccountType> BY_NAME;
-        private final String name;
-
-        private AccountType(String name) {
-            this.name = name;
-        }
-
-        @Nullable
-        public static AccountType byName(String name) {
-            return BY_NAME.get(name.toLowerCase(Locale.ROOT));
-        }
-
-        public String getName() {
-            return this.name;
-        }
-
-        static {
-            BY_NAME = Arrays.stream(AccountType.values()).collect(Collectors.toMap(type -> type.name, Function.identity()));
-        }
     }
 }
 

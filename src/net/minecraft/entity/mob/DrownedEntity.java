@@ -91,7 +91,7 @@ implements RangedAttackMob {
         this.goalSelector.add(2, new TridentAttackGoal(this, 1.0, 40, 10.0f));
         this.goalSelector.add(2, new DrownedAttackGoal(this, 1.0, false));
         this.goalSelector.add(5, new LeaveWaterGoal(this, 1.0));
-        this.goalSelector.add(6, new TargetAboveWaterGoal(this, 1.0, this.getWorld().getSeaLevel()));
+        this.goalSelector.add(6, new TargetAboveWaterGoal(this, 1.0, this.getEntityWorld().getSeaLevel()));
         this.goalSelector.add(7, new WanderAroundGoal(this, 1.0));
         this.targetSelector.add(1, new RevengeGoal(this, DrownedEntity.class).setGroupRevenge(ZombifiedPiglinEntity.class));
         this.targetSelector.add(2, new ActiveTargetGoal<PlayerEntity>(this, PlayerEntity.class, 10, true, false, (target, world) -> this.canDrownedAttackTarget(target)));
@@ -171,11 +171,6 @@ implements RangedAttackMob {
     }
 
     @Override
-    protected ItemStack getSkull() {
-        return ItemStack.EMPTY;
-    }
-
-    @Override
     protected void initEquipment(Random random, LocalDifficulty localDifficulty) {
         if ((double)random.nextFloat() > 0.9) {
             int i = random.nextInt(16);
@@ -207,7 +202,7 @@ implements RangedAttackMob {
 
     public boolean canDrownedAttackTarget(@Nullable LivingEntity target) {
         if (target != null) {
-            return !this.getWorld().isDay() || target.isTouchingWater();
+            return !this.getEntityWorld().isDay() || target.isTouchingWater();
         }
         return false;
     }
@@ -238,7 +233,7 @@ implements RangedAttackMob {
 
     @Override
     public void updateSwimming() {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.setSwimming(this.canActVoluntarily() && this.isSubmergedInWater() && this.isTargetingUnderwater());
         }
     }
@@ -259,15 +254,15 @@ implements RangedAttackMob {
     public void shootAt(LivingEntity target, float pullProgress) {
         ItemStack lv = this.getMainHandStack();
         ItemStack lv2 = lv.isOf(Items.TRIDENT) ? lv : new ItemStack(Items.TRIDENT);
-        TridentEntity lv3 = new TridentEntity(this.getWorld(), this, lv2);
+        TridentEntity lv3 = new TridentEntity(this.getEntityWorld(), this, lv2);
         double d = target.getX() - this.getX();
         double e = target.getBodyY(0.3333333333333333) - lv3.getY();
         double g = target.getZ() - this.getZ();
         double h = Math.sqrt(d * d + g * g);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv4 = (ServerWorld)world;
-            ProjectileEntity.spawnWithVelocity(lv3, lv4, lv2, d, e + h * (double)0.2f, g, 1.6f, 14 - this.getWorld().getDifficulty().getId() * 4);
+            ProjectileEntity.spawnWithVelocity(lv3, lv4, lv2, d, e + h * (double)0.2f, g, 1.6f, 14 - this.getEntityWorld().getDifficulty().getId() * 4);
         }
         this.playSound(SoundEvents.ENTITY_DROWNED_SHOOT, 1.0f, 1.0f / (this.getRandom().nextFloat() * 0.4f + 0.8f));
     }
@@ -334,7 +329,7 @@ implements RangedAttackMob {
         public WanderAroundOnSurfaceGoal(PathAwareEntity mob, double speed) {
             this.mob = mob;
             this.speed = speed;
-            this.world = mob.getWorld();
+            this.world = mob.getEntityWorld();
             this.setControls(EnumSet.of(Goal.Control.MOVE));
         }
 
@@ -439,7 +434,7 @@ implements RangedAttackMob {
 
         @Override
         public boolean canStart() {
-            return super.canStart() && !this.drowned.getWorld().isDay() && this.drowned.isTouchingWater() && this.drowned.getY() >= (double)(this.drowned.getWorld().getSeaLevel() - 3);
+            return super.canStart() && !this.drowned.getEntityWorld().isDay() && this.drowned.isTouchingWater() && this.drowned.getY() >= (double)(this.drowned.getEntityWorld().getSeaLevel() - 3);
         }
 
         @Override
@@ -483,7 +478,7 @@ implements RangedAttackMob {
 
         @Override
         public boolean canStart() {
-            return !this.drowned.getWorld().isDay() && this.drowned.isTouchingWater() && this.drowned.getY() < (double)(this.minY - 2);
+            return !this.drowned.getEntityWorld().isDay() && this.drowned.isTouchingWater() && this.drowned.getY() < (double)(this.minY - 2);
         }
 
         @Override

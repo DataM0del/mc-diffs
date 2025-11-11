@@ -10,6 +10,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -75,10 +76,12 @@ StructureBoxRendering {
     private static final List<BeamEmitter.BeamSegment> REQUIRED_FAIL_BEAM_SEGMENTS = List.of(new BeamEmitter.BeamSegment(ColorHelper.getArgb(255, 0, 0)));
     private static final List<BeamEmitter.BeamSegment> OPTIONAL_FAIL_BEAM_SEGMENTS = List.of(new BeamEmitter.BeamSegment(ColorHelper.getArgb(255, 128, 0)));
     private static final Vec3i STRUCTURE_OFFSET = new Vec3i(0, 1, 1);
-    private Data data = new Data(Optional.empty(), Vec3i.ZERO, BlockRotation.NONE, false, Status.CLEARED, Optional.empty());
+    private Data data;
+    private final List<Error> errors = new ArrayList<Error>();
 
     public TestInstanceBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityType.TEST_INSTANCE_BLOCK, pos, state);
+        this.data = new Data(Optional.empty(), Vec3i.ZERO, BlockRotation.NONE, false, Status.CLEARED, Optional.empty());
     }
 
     public void setData(Data data) {
@@ -138,7 +141,6 @@ StructureBoxRendering {
 
     public void setFinished() {
         this.setData(this.data.withStatus(Status.FINISHED));
-        this.clearBarriers();
     }
 
     public void setRunning() {
@@ -165,11 +167,16 @@ StructureBoxRendering {
     @Override
     protected void readData(ReadView view) {
         view.read("data", Data.CODEC).ifPresent(this::setData);
+        this.errors.clear();
+        this.errors.addAll(view.read("errors", Error.LIST_CODEC).orElse(List.of()));
     }
 
     @Override
     protected void writeData(WriteView view) {
         view.put("data", Data.CODEC, this.data);
+        if (!this.errors.isEmpty()) {
+            view.put("errors", Error.LIST_CODEC, this.errors);
+        }
     }
 
     @Override
@@ -211,6 +218,7 @@ StructureBoxRendering {
 
     public void reset(Consumer<Text> messageConsumer) {
         this.clearBarriers();
+        this.clearErrors();
         boolean bl = this.placeStructure();
         if (bl) {
             messageConsumer.accept(Text.translatable("test_instance_block.reset_success", this.getTestName()).formatted(Formatting.GREEN));
@@ -278,7 +286,7 @@ StructureBoxRendering {
             messageConsumer.accept(Text.translatable("test_instance_block.error.no_test_structure", lv2.getX(), lv2.getY(), lv2.getZ()).formatted(Formatting.RED));
             return;
         }
-        TestRunContext.clearDebugMarkers(lv);
+        this.clearErrors();
         TestManager.INSTANCE.clear();
         RuntimeTestInstances.clear();
         messageConsumer.accept(Text.translatable("test_instance_block.starting", optional.get().getIdAsString()));
@@ -305,6 +313,7 @@ StructureBoxRendering {
         StructurePlacementData lv = new StructurePlacementData().setRotation(this.getRotation()).setIgnoreEntities(this.data.ignoreEntities()).setUpdateNeighbors(true);
         BlockPos lv2 = this.getStartPos();
         this.setChunksForced();
+        TestInstanceUtil.clearArea(this.getBlockBox(), world);
         this.discardEntities();
         template.place(world, lv2, lv2, lv, world.getRandom(), Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS | Block.NOTIFY_LISTENERS);
     }
@@ -365,6 +374,22 @@ StructureBoxRendering {
         });
     }
 
+    public void addError(BlockPos pos, Text message) {
+        this.errors.add(new Error(pos, message));
+        this.markDirty();
+    }
+
+    public void clearErrors() {
+        if (!this.errors.isEmpty()) {
+            this.errors.clear();
+            this.markDirty();
+        }
+    }
+
+    public List<Error> getErrors() {
+        return this.errors;
+    }
+
     public /* synthetic */ Packet toUpdatePacket() {
         return this.toUpdatePacket();
     }
@@ -417,6 +442,11 @@ StructureBoxRendering {
             CODEC = StringIdentifiable.createCodec(Status::values);
             PACKET_CODEC = PacketCodecs.indexed(Status::fromIndex, status -> status.index);
         }
+    }
+
+    public record Error(BlockPos pos, Text text) {
+        public static final Codec<Error> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(Error::pos), ((MapCodec)TextCodecs.CODEC.fieldOf("text")).forGetter(Error::text)).apply((Applicative<Error, ?>)instance, Error::new));
+        public static final Codec<List<Error>> LIST_CODEC = CODEC.listOf();
     }
 }
 

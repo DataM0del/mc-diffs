@@ -11,7 +11,6 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.OverlayVertexConsumer;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
@@ -21,14 +20,10 @@ import net.minecraft.client.render.VertexConsumers;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MatrixUtil;
-import net.minecraft.world.World;
-import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class ItemRenderer {
@@ -37,13 +32,7 @@ public class ItemRenderer {
     public static final float field_60154 = 0.5f;
     public static final float field_60155 = 0.75f;
     public static final float field_60156 = 0.0078125f;
-    public static final int field_55295 = -1;
-    private final ItemModelManager itemModelManager;
-    private final ItemRenderState itemRenderState = new ItemRenderState();
-
-    public ItemRenderer(ItemModelManager itemModelManager) {
-        this.itemModelManager = itemModelManager;
-    }
+    public static final int NO_TINT = -1;
 
     public static void renderItem(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, int[] tints, List<BakedQuad> quads, RenderLayer layer, ItemRenderState.Glint glint) {
         VertexConsumer lv2;
@@ -61,20 +50,13 @@ public class ItemRenderer {
         ItemRenderer.renderBakedItemQuads(matrices, lv2, quads, tints, light, overlay);
     }
 
-    public static VertexConsumer getArmorGlintConsumer(VertexConsumerProvider provider, RenderLayer layer, boolean glint) {
-        if (glint) {
-            return VertexConsumers.union(provider.getBuffer(RenderLayer.getArmorEntityGlint()), provider.getBuffer(layer));
-        }
-        return provider.getBuffer(layer);
-    }
-
     private static VertexConsumer getSpecialItemGlintConsumer(VertexConsumerProvider consumers, RenderLayer layer, MatrixStack.Entry matrix) {
-        return VertexConsumers.union((VertexConsumer)new OverlayVertexConsumer(consumers.getBuffer(ItemRenderer.useTranslucentGlint(layer) ? RenderLayer.getGlintTranslucent() : RenderLayer.getGlint()), matrix, 0.0078125f), consumers.getBuffer(layer));
+        return VertexConsumers.union((VertexConsumer)new OverlayVertexConsumer(consumers.getBuffer(ItemRenderer.useTransparentGlint(layer) ? RenderLayer.getGlintTranslucent() : RenderLayer.getGlint()), matrix, 0.0078125f), consumers.getBuffer(layer));
     }
 
     public static VertexConsumer getItemGlintConsumer(VertexConsumerProvider vertexConsumers, RenderLayer layer, boolean solid, boolean glint) {
         if (glint) {
-            if (ItemRenderer.useTranslucentGlint(layer)) {
+            if (ItemRenderer.useTransparentGlint(layer)) {
                 return VertexConsumers.union(vertexConsumers.getBuffer(RenderLayer.getGlintTranslucent()), vertexConsumers.getBuffer(layer));
             }
             return VertexConsumers.union(vertexConsumers.getBuffer(solid ? RenderLayer.getGlint() : RenderLayer.getEntityGlint()), vertexConsumers.getBuffer(layer));
@@ -82,7 +64,17 @@ public class ItemRenderer {
         return vertexConsumers.getBuffer(layer);
     }
 
-    private static boolean useTranslucentGlint(RenderLayer renderLayer) {
+    public static List<RenderLayer> getGlintRenderLayers(RenderLayer renderLayer, boolean solid, boolean transparent) {
+        if (transparent) {
+            if (ItemRenderer.useTransparentGlint(renderLayer)) {
+                return List.of(renderLayer, RenderLayer.getGlintTranslucent());
+            }
+            return List.of(renderLayer, solid ? RenderLayer.getGlint() : RenderLayer.getEntityGlint());
+        }
+        return List.of(renderLayer);
+    }
+
+    private static boolean useTransparentGlint(RenderLayer renderLayer) {
         return MinecraftClient.isFabulousGraphicsOrBetter() && renderLayer == TexturedRenderLayers.getItemEntityTranslucentCull();
     }
 
@@ -114,15 +106,6 @@ public class ItemRenderer {
             }
             vertexConsumer.quad(lv, lv2, g, h, l, f, light, overlay);
         }
-    }
-
-    public void renderItem(ItemStack stack, ItemDisplayContext displayContext, int light, int overlay, MatrixStack matrices, VertexConsumerProvider vertexConsumers, @Nullable World world, int seed) {
-        this.renderItem(null, stack, displayContext, matrices, vertexConsumers, world, light, overlay, seed);
-    }
-
-    public void renderItem(@Nullable LivingEntity entity, ItemStack stack, ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, @Nullable World world, int light, int overlay, int seed) {
-        this.itemModelManager.clearAndUpdate(this.itemRenderState, stack, displayContext, world, entity, seed);
-        this.itemRenderState.render(matrices, vertexConsumers, light, overlay);
     }
 }
 

@@ -101,7 +101,7 @@ extends FishEntity {
 
     @Override
     public void tick() {
-        if (!this.getWorld().isClient && this.isAlive() && this.canActVoluntarily()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && this.canActVoluntarily()) {
             if (this.inflateTicks > 0) {
                 if (this.getPuffState() == 0) {
                     this.playSound(SoundEvents.ENTITY_PUFFER_FISH_BLOW_UP);
@@ -128,11 +128,11 @@ extends FishEntity {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (this.isAlive() && this.getPuffState() > 0) {
-                List<MobEntity> list = this.getWorld().getEntitiesByClass(MobEntity.class, this.getBoundingBox().expand(0.3), arg2 -> BLOW_UP_TARGET_PREDICATE.test(lv, this, (LivingEntity)arg2));
+                List<MobEntity> list = this.getEntityWorld().getEntitiesByClass(MobEntity.class, this.getBoundingBox().expand(0.3), arg2 -> BLOW_UP_TARGET_PREDICATE.test(lv, this, (LivingEntity)arg2));
                 for (MobEntity lv2 : list) {
                     if (!lv2.isAlive()) continue;
                     this.sting(lv, lv2);
@@ -154,9 +154,9 @@ extends FishEntity {
         int i = this.getPuffState();
         if (player instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)player;
-            if (i > 0 && player.damage(lv.getWorld(), this.getDamageSources().mobAttack(this), 1 + i)) {
+            if (i > 0 && player.damage(lv.getEntityWorld(), this.getDamageSources().mobAttack(this), 1 + i)) {
                 if (!this.isSilent()) {
-                    lv.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.PUFFERFISH_STING, GameStateChangeS2CPacket.field_33328));
+                    lv.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.PUFFERFISH_STING, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
                 }
                 player.addStatusEffect(new StatusEffectInstance(StatusEffects.POISON, 60 * i, 0), this);
             }
@@ -205,7 +205,7 @@ extends FishEntity {
 
         @Override
         public boolean canStart() {
-            List<LivingEntity> list = this.pufferfish.getWorld().getEntitiesByClass(LivingEntity.class, this.pufferfish.getBoundingBox().expand(2.0), arg -> BLOW_UP_TARGET_PREDICATE.test(InflateGoal.getServerWorld(this.pufferfish), this.pufferfish, (LivingEntity)arg));
+            List<LivingEntity> list = this.pufferfish.getEntityWorld().getEntitiesByClass(LivingEntity.class, this.pufferfish.getBoundingBox().expand(2.0), arg -> BLOW_UP_TARGET_PREDICATE.test(InflateGoal.getServerWorld(this.pufferfish), this.pufferfish, (LivingEntity)arg));
             return !list.isEmpty();
         }
 

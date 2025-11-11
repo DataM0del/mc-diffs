@@ -33,7 +33,7 @@ extends AbstractPhase {
             this.updatePath();
         } else {
             BlockPos lv = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, EndPortalFeature.offsetOrigin(this.dragon.getFightOrigin()));
-            if (!lv.isWithinDistance(this.dragon.getPos(), 10.0)) {
+            if (!lv.isWithinDistance(this.dragon.getEntityPos(), 10.0)) {
                 this.dragon.getPhaseManager().setPhase(PhaseType.HOLDING_PATTERN);
             }
         }

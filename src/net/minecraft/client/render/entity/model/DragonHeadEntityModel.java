@@ -40,10 +40,11 @@ extends SkullBlockEntityModel {
     }
 
     @Override
-    public void setHeadRotation(float animationProgress, float yaw, float pitch) {
-        this.jaw.pitch = (float)(Math.sin(animationProgress * (float)Math.PI * 0.2f) + 1.0) * 0.2f;
-        this.head.yaw = yaw * ((float)Math.PI / 180);
-        this.head.pitch = pitch * ((float)Math.PI / 180);
+    public void setAngles(SkullBlockEntityModel.SkullModelState arg) {
+        super.setAngles(arg);
+        this.jaw.pitch = (float)(Math.sin(arg.poweredTicks * (float)Math.PI * 0.2f) + 1.0) * 0.2f;
+        this.head.yaw = arg.yaw * ((float)Math.PI / 180);
+        this.head.pitch = arg.pitch * ((float)Math.PI / 180);
     }
 }
 

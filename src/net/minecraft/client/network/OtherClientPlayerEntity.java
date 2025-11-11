@@ -62,18 +62,16 @@ extends AbstractClientPlayerEntity {
             this.addVelocityInternal(new Vec3d((this.clientVelocity.x - this.getVelocity().x) / (double)this.velocityLerpDivisor, (this.clientVelocity.y - this.getVelocity().y) / (double)this.velocityLerpDivisor, (this.clientVelocity.z - this.getVelocity().z) / (double)this.velocityLerpDivisor));
             --this.velocityLerpDivisor;
         }
-        this.lastStrideDistance = this.strideDistance;
         this.tickHandSwing();
-        float f = !this.isOnGround() || this.isDead() ? 0.0f : (float)Math.min(0.1, this.getVelocity().horizontalLength());
-        this.strideDistance += (f - this.strideDistance) * 0.4f;
+        this.tickPlayerMovement();
         try (ScopedProfiler lv = Profilers.get().scoped("push");){
             this.tickCramming();
         }
     }
 
     @Override
-    public void setVelocityClient(double x, double y, double z) {
-        this.clientVelocity = new Vec3d(x, y, z);
+    public void setVelocityClient(Vec3d clientVelocity) {
+        this.clientVelocity = clientVelocity;
         this.velocityLerpDivisor = this.getType().getTrackTickInterval() + 1;
     }
 

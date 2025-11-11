@@ -4,6 +4,7 @@
 package net.minecraft.inventory;
 
 import net.minecraft.block.entity.EnderChestBlockEntity;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.inventory.StackWithSlot;
@@ -56,19 +57,19 @@ extends SimpleInventory {
     }
 
     @Override
-    public void onOpen(PlayerEntity player) {
+    public void onOpen(ContainerUser user) {
         if (this.activeBlockEntity != null) {
-            this.activeBlockEntity.onOpen(player);
+            this.activeBlockEntity.onOpen(user);
         }
-        super.onOpen(player);
+        super.onOpen(user);
     }
 
     @Override
-    public void onClose(PlayerEntity player) {
+    public void onClose(ContainerUser user) {
         if (this.activeBlockEntity != null) {
-            this.activeBlockEntity.onClose(player);
+            this.activeBlockEntity.onClose(user);
         }
-        super.onClose(player);
+        super.onClose(user);
         this.activeBlockEntity = null;
     }
 }

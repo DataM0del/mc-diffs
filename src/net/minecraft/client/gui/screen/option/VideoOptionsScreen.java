@@ -14,6 +14,7 @@ import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.GraphicsWarningScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
@@ -104,8 +105,8 @@ extends GameOptionsScreen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button2) {
-        if (super.mouseClicked(mouseX, mouseY, button2)) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (super.mouseClicked(click, doubled)) {
             if (this.warningManager.shouldWarn()) {
                 String string3;
                 String string2;
@@ -140,7 +141,7 @@ extends GameOptionsScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (Screen.hasControlDown()) {
+        if (this.client.isCtrlPressed()) {
             SimpleOption<Integer> lv = this.gameOptions.getGuiScale();
             SimpleOption.Callbacks<Integer> callbacks = lv.getCallbacks();
             if (callbacks instanceof SimpleOption.MaxSuppliableIntCallbacks) {

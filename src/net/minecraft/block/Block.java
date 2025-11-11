@@ -10,9 +10,11 @@ import com.google.common.collect.ImmutableMap;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.MapCodec;
 import it.unimi.dsi.fastutil.objects.Object2ByteLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -38,9 +40,12 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
+import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextParameters;
+import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
@@ -244,6 +249,21 @@ implements ItemConvertible {
 
     public static boolean cannotConnect(BlockState state) {
         return state.getBlock() instanceof LeavesBlock || state.isOf(Blocks.BARRIER) || state.isOf(Blocks.CARVED_PUMPKIN) || state.isOf(Blocks.JACK_O_LANTERN) || state.isOf(Blocks.MELON) || state.isOf(Blocks.PUMPKIN) || state.isIn(BlockTags.SHULKER_BOXES);
+    }
+
+    protected static boolean generateBlockInteractLoot(ServerWorld world, RegistryKey<LootTable> lootTable, BlockState state, @Nullable BlockEntity blockEntity, @Nullable ItemStack tool, @Nullable Entity interactingEntity, BiConsumer<ServerWorld, ItemStack> lootConsumer) {
+        return Block.generateLoot(world, lootTable, context -> context.add(LootContextParameters.BLOCK_STATE, state).addOptional(LootContextParameters.BLOCK_ENTITY, blockEntity).addOptional(LootContextParameters.INTERACTING_ENTITY, interactingEntity).addOptional(LootContextParameters.TOOL, tool).build(LootContextTypes.BLOCK_INTERACT), lootConsumer);
+    }
+
+    protected static boolean generateLoot(ServerWorld world, RegistryKey<LootTable> lootTable, Function<LootWorldContext.Builder, LootWorldContext> contextFactory, BiConsumer<ServerWorld, ItemStack> lootConsumer) {
+        LootWorldContext lv2;
+        LootTable lv = world.getServer().getReloadableRegistries().getLootTable(lootTable);
+        ObjectArrayList<ItemStack> list = lv.generateLoot(lv2 = contextFactory.apply(new LootWorldContext.Builder(world)));
+        if (!list.isEmpty()) {
+            list.forEach(stack -> lootConsumer.accept(world, (ItemStack)stack));
+            return true;
+        }
+        return false;
     }
 
     public static boolean shouldDrawSide(BlockState state, BlockState otherState, Direction side) {

@@ -24,7 +24,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.scoreboard.ReadableScoreboardScore;
 import net.minecraft.scoreboard.ScoreHolder;
@@ -63,7 +63,7 @@ public class PlayerListHud {
     private static final Identifier FULL_HEART_TEXTURE = Identifier.ofVanilla("hud/heart/full");
     private static final Identifier ABSORBING_HALF_HEART_BLINKING_TEXTURE = Identifier.ofVanilla("hud/heart/absorbing_half_blinking");
     private static final Identifier HALF_HEART_TEXTURE = Identifier.ofVanilla("hud/heart/half");
-    private static final Comparator<PlayerListEntry> ENTRY_ORDERING = Comparator.comparingInt(entry -> -entry.getListOrder()).thenComparingInt(entry -> entry.getGameMode() == GameMode.SPECTATOR ? 1 : 0).thenComparing(entry -> Nullables.mapOrElse(entry.getScoreboardTeam(), Team::getName, "")).thenComparing(entry -> entry.getProfile().getName(), String::compareToIgnoreCase);
+    private static final Comparator<PlayerListEntry> ENTRY_ORDERING = Comparator.comparingInt(entry -> -entry.getListOrder()).thenComparingInt(entry -> entry.getGameMode() == GameMode.SPECTATOR ? 1 : 0).thenComparing(entry -> Nullables.mapOrElse(entry.getScoreboardTeam(), Team::getName, "")).thenComparing(entry -> entry.getProfile().name(), String::compareToIgnoreCase);
     public static final int MAX_ROWS = 20;
     private final MinecraftClient client;
     private final InGameHud inGameHud;
@@ -83,7 +83,7 @@ public class PlayerListHud {
         if (entry.getDisplayName() != null) {
             return this.applyGameModeFormatting(entry, entry.getDisplayName().copy());
         }
-        return this.applyGameModeFormatting(entry, Team.decorateName(entry.getScoreboardTeam(), Text.literal(entry.getProfile().getName())));
+        return this.applyGameModeFormatting(entry, Team.decorateName(entry.getScoreboardTeam(), Text.literal(entry.getProfile().name())));
     }
 
     private Text applyGameModeFormatting(PlayerListEntry entry, MutableText name) {
@@ -138,7 +138,7 @@ public class PlayerListHud {
             list2.add(new ScoreDisplayEntry(lv2, m, lv3, n));
         }
         if (!this.hearts.isEmpty()) {
-            Set set = list.stream().map(playerEntry -> playerEntry.getProfile().getId()).collect(Collectors.toSet());
+            Set set = list.stream().map(playerEntry -> playerEntry.getProfile().id()).collect(Collectors.toSet());
             this.hearts.keySet().removeIf(uuid -> !set.contains(uuid));
         }
         int p = o = list.size();
@@ -190,14 +190,14 @@ public class PlayerListHud {
             ScoreDisplayEntry lv10 = (ScoreDisplayEntry)list2.get(x);
             GameProfile gameProfile = lv9.getProfile();
             if (bl) {
-                PlayerEntity lv11 = this.client.world.getPlayerByUuid(gameProfile.getId());
-                boolean bl22 = lv11 != null && LivingEntityRenderer.shouldFlipUpsideDown(lv11);
-                PlayerSkinDrawer.draw(context, lv9.getSkinTextures().texture(), z, aa, 8, lv9.shouldShowHat(), bl22, -1);
+                PlayerEntity lv11 = this.client.world.getPlayerByUuid(gameProfile.id());
+                boolean bl22 = lv11 != null && PlayerEntityRenderer.shouldFlipUpsideDown(lv11);
+                PlayerSkinDrawer.draw(context, lv9.getSkinTextures().body().texturePath(), z, aa, 8, lv9.shouldShowHat(), bl22, -1);
                 z += 9;
             }
             context.drawTextWithShadow(this.client.textRenderer, lv10.name, z, aa, lv9.getGameMode() == GameMode.SPECTATOR ? -1862270977 : Colors.WHITE);
             if (objective != null && lv9.getGameMode() != GameMode.SPECTATOR && (ac = (ab = z + k + 1) + r) - ab > 5) {
-                this.renderScoreboardObjective(objective, aa, lv10, ab, ac, gameProfile.getId(), context);
+                this.renderScoreboardObjective(objective, aa, lv10, ab, ac, gameProfile.id(), context);
             }
             this.renderLatencyIcon(context, n, z - (bl ? 9 : 0), aa, lv9);
         }

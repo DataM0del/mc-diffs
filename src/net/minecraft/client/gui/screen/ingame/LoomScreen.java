@@ -13,11 +13,13 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.BannerPattern;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.DiffuseLighting;
 import net.minecraft.client.render.TexturedRenderLayers;
+import net.minecraft.client.render.block.entity.model.BannerFlagBlockModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.texture.Sprite;
@@ -25,6 +27,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.BannerItem;
+import net.minecraft.item.DyeItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.screen.LoomScreenHandler;
@@ -60,7 +63,7 @@ extends HandledScreen<LoomScreenHandler> {
     private static final float field_59943 = 64.0f;
     private static final float field_59944 = 21.0f;
     private static final float field_59945 = 40.0f;
-    private ModelPart bannerField;
+    private BannerFlagBlockModel bannerField;
     @Nullable
     private BannerPatternsComponent bannerPatterns;
     private ItemStack banner = ItemStack.EMPTY;
@@ -81,7 +84,8 @@ extends HandledScreen<LoomScreenHandler> {
     @Override
     protected void init() {
         super.init();
-        this.bannerField = this.client.getLoadedEntityModels().getModelPart(EntityModelLayers.STANDING_BANNER_FLAG).getChild("flag");
+        ModelPart lv = this.client.getLoadedEntityModels().getModelPart(EntityModelLayers.STANDING_BANNER_FLAG);
+        this.bannerField = new BannerFlagBlockModel(lv);
     }
 
     @Override
@@ -130,17 +134,27 @@ extends HandledScreen<LoomScreenHandler> {
             List<RegistryEntry<BannerPattern>> list = ((LoomScreenHandler)this.handler).getBannerPatterns();
             block0: for (int q = 0; q < 4; ++q) {
                 for (int r = 0; r < 4; ++r) {
+                    Identifier lv8;
                     boolean bl;
                     int s = q + this.visibleTopRow;
                     int t = s * 4 + r;
                     if (t >= list.size()) break block0;
                     int u = p + r * 14;
                     int v = n + q * 14;
+                    RegistryEntry<BannerPattern> lv7 = list.get(t);
                     boolean bl2 = bl = mouseX >= u && mouseY >= v && mouseX < u + 14 && mouseY < v + 14;
-                    Identifier lv7 = t == ((LoomScreenHandler)this.handler).getSelectedPattern() ? PATTERN_SELECTED_TEXTURE : (bl ? PATTERN_HIGHLIGHTED_TEXTURE : PATTERN_TEXTURE);
-                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv7, u, v, 14, 14);
-                    Sprite lv8 = TexturedRenderLayers.getBannerPatternTextureId(list.get(t)).getSprite();
-                    this.drawBanner(context, u, v, lv8);
+                    if (t == ((LoomScreenHandler)this.handler).getSelectedPattern()) {
+                        lv8 = PATTERN_SELECTED_TEXTURE;
+                    } else if (bl) {
+                        lv8 = PATTERN_HIGHLIGHTED_TEXTURE;
+                        DyeColor lv9 = ((DyeItem)this.dye.getItem()).getColor();
+                        context.drawTooltip(Text.translatable(lv7.value().translationKey() + "." + lv9.getId()), mouseX, mouseY);
+                    } else {
+                        lv8 = PATTERN_TEXTURE;
+                    }
+                    context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv8, u, v, 14, 14);
+                    Sprite lv10 = context.getSprite(TexturedRenderLayers.getBannerPatternTextureId(lv7));
+                    this.drawBanner(context, u, v, lv10);
                 }
             }
         }
@@ -163,44 +177,44 @@ extends HandledScreen<LoomScreenHandler> {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
         this.scrollbarClicked = false;
         if (this.canApplyDyePattern) {
-            int j = this.x + 60;
-            int k = this.y + 13;
-            for (int l = 0; l < 4; ++l) {
-                for (int m = 0; m < 4; ++m) {
-                    double f = mouseX - (double)(j + m * 14);
-                    double g = mouseY - (double)(k + l * 14);
-                    int n = l + this.visibleTopRow;
-                    int o = n * 4 + m;
-                    if (!(f >= 0.0) || !(g >= 0.0) || !(f < 14.0) || !(g < 14.0) || !((LoomScreenHandler)this.handler).onButtonClick(this.client.player, o)) continue;
+            int i = this.x + 60;
+            int j = this.y + 13;
+            for (int k = 0; k < 4; ++k) {
+                for (int l = 0; l < 4; ++l) {
+                    double d = click.x() - (double)(i + l * 14);
+                    double e = click.y() - (double)(j + k * 14);
+                    int m = k + this.visibleTopRow;
+                    int n = m * 4 + l;
+                    if (!(d >= 0.0) || !(e >= 0.0) || !(d < 14.0) || !(e < 14.0) || !((LoomScreenHandler)this.handler).onButtonClick(this.client.player, n)) continue;
                     MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_LOOM_SELECT_PATTERN, 1.0f));
-                    this.client.interactionManager.clickButton(((LoomScreenHandler)this.handler).syncId, o);
+                    this.client.interactionManager.clickButton(((LoomScreenHandler)this.handler).syncId, n);
                     return true;
                 }
             }
-            j = this.x + 119;
-            k = this.y + 9;
-            if (mouseX >= (double)j && mouseX < (double)(j + 12) && mouseY >= (double)k && mouseY < (double)(k + 56)) {
+            i = this.x + 119;
+            j = this.y + 9;
+            if (click.x() >= (double)i && click.x() < (double)(i + 12) && click.y() >= (double)j && click.y() < (double)(j + 56)) {
                 this.scrollbarClicked = true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        int j = this.getRows() - 4;
-        if (this.scrollbarClicked && this.canApplyDyePattern && j > 0) {
-            int k = this.y + 13;
-            int l = k + 56;
-            this.scrollPosition = ((float)mouseY - (float)k - 7.5f) / ((float)(l - k) - 15.0f);
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        int i = this.getRows() - 4;
+        if (this.scrollbarClicked && this.canApplyDyePattern && i > 0) {
+            int j = this.y + 13;
+            int k = j + 56;
+            this.scrollPosition = ((float)click.y() - (float)j - 7.5f) / ((float)(k - j) - 15.0f);
             this.scrollPosition = MathHelper.clamp(this.scrollPosition, 0.0f, 1.0f);
-            this.visibleTopRow = Math.max((int)((double)(this.scrollPosition * (float)j) + 0.5), 0);
+            this.visibleTopRow = Math.max((int)((double)(this.scrollPosition * (float)i) + 0.5), 0);
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override
@@ -218,7 +232,7 @@ extends HandledScreen<LoomScreenHandler> {
     }
 
     @Override
-    protected boolean isClickOutsideBounds(double mouseX, double mouseY, int left, int top, int button) {
+    protected boolean isClickOutsideBounds(double mouseX, double mouseY, int left, int top) {
         return mouseX < (double)left || mouseY < (double)top || mouseX >= (double)(left + this.backgroundWidth) || mouseY >= (double)(top + this.backgroundHeight);
     }
 

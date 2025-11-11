@@ -65,8 +65,8 @@ public class StringHelper {
         return StringHelper.truncate(text, 256, false);
     }
 
-    public static boolean isValidChar(char c) {
-        return c != '\u00a7' && c >= ' ' && c != '\u007f';
+    public static boolean isValidChar(int c) {
+        return c != 167 && c >= 32 && c != 127;
     }
 
     public static boolean isValidPlayerName(String name) {

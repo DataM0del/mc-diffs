@@ -5,9 +5,11 @@ package net.minecraft.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.EntityView;
@@ -35,6 +37,19 @@ extends EntityView {
     @Nullable
     default public <T extends LivingEntity> T getClosestEntity(Class<? extends T> clazz, TargetPredicate targetPredicate, @Nullable LivingEntity entity, double x, double y, double z, Box box) {
         return (T)this.getClosestEntity(this.getEntitiesByClass(clazz, box, potentialEntity -> true), targetPredicate, entity, x, y, z);
+    }
+
+    @Nullable
+    default public LivingEntity getClosestEntity(TagKey<EntityType<?>> type, TargetPredicate predicate2, @Nullable LivingEntity target, double x, double y, double z, Box box) {
+        double g = Double.MAX_VALUE;
+        LivingEntity lv = null;
+        for (LivingEntity lv2 : this.getEntitiesByClass(LivingEntity.class, box, predicate -> predicate.getType().isIn(type))) {
+            double h;
+            if (!predicate2.test(this.toServerWorld(), target, lv2) || !((h = lv2.squaredDistanceTo(x, y, z)) < g)) continue;
+            g = h;
+            lv = lv2;
+        }
+        return lv;
     }
 
     @Nullable

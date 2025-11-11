@@ -74,7 +74,7 @@ public class DialogBodyHandlers {
 
         @Override
         public Widget createWidget(DialogScreen<?> arg, PlainMessageDialogBody arg2) {
-            return new NarratedMultilineTextWidget(arg2.width(), arg2.contents(), arg.getTextRenderer(), false, false, 4).setStyleConfig(true, style -> DialogBodyHandlers.runActionFromStyle(arg, style)).setCentered(true);
+            return new NarratedMultilineTextWidget(arg2.width(), arg2.contents(), arg.getTextRenderer(), false, NarratedMultilineTextWidget.BackgroundRendering.NEVER, 4).setStyleConfig(true, style -> DialogBodyHandlers.runActionFromStyle(arg, style)).setCentered(true);
         }
     }
 
@@ -92,7 +92,7 @@ public class DialogBodyHandlers {
                 lv2.getMainPositioner().alignVerticalCenter();
                 ItemStackWidget lv3 = new ItemStackWidget(MinecraftClient.getInstance(), 0, 0, arg22.width(), arg22.height(), ScreenTexts.EMPTY, arg22.item(), arg22.showDecorations(), arg22.showTooltip());
                 lv2.add(lv3);
-                lv2.add(new NarratedMultilineTextWidget(lv.width(), lv.contents(), arg.getTextRenderer(), false, false, 4).setStyleConfig(true, arg2 -> DialogBodyHandlers.runActionFromStyle(arg, arg2)));
+                lv2.add(new NarratedMultilineTextWidget(lv.width(), lv.contents(), arg.getTextRenderer(), false, NarratedMultilineTextWidget.BackgroundRendering.NEVER, 4).setStyleConfig(true, arg2 -> DialogBodyHandlers.runActionFromStyle(arg, arg2)));
                 return lv2;
             }
             return new ItemStackWidget(MinecraftClient.getInstance(), 0, 0, arg22.width(), arg22.height(), arg22.item().getName(), arg22.item(), arg22.showDecorations(), arg22.showTooltip());

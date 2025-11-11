@@ -14,16 +14,15 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BlockStateComponent;
 import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
 import net.minecraft.item.ItemUsageContext;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.BlockSoundGroup;
@@ -147,36 +146,29 @@ extends Item {
     }
 
     public static boolean writeNbtToBlockEntity(World world, @Nullable PlayerEntity player, BlockPos pos, ItemStack stack) {
-        if (world.isClient) {
+        BlockEntity lv2;
+        if (world.isClient()) {
             return false;
         }
-        NbtComponent lv = stack.getOrDefault(DataComponentTypes.BLOCK_ENTITY_DATA, NbtComponent.DEFAULT);
-        if (!lv.isEmpty()) {
-            BlockEntityType<?> lv2 = lv.getRegistryValueOfId(world.getRegistryManager(), RegistryKeys.BLOCK_ENTITY_TYPE);
-            if (lv2 == null) {
+        TypedEntityData<BlockEntityType<?>> lv = stack.get(DataComponentTypes.BLOCK_ENTITY_DATA);
+        if (lv != null && (lv2 = world.getBlockEntity(pos)) != null) {
+            BlockEntityType<?> lv3 = lv2.getType();
+            if (lv3 != lv.getType()) {
                 return false;
             }
-            BlockEntity lv3 = world.getBlockEntity(pos);
-            if (lv3 != null) {
-                BlockEntityType<?> lv4 = lv3.getType();
-                if (lv4 != lv2) {
-                    return false;
-                }
-                if (lv4.canPotentiallyExecuteCommands() && (player == null || !player.isCreativeLevelTwoOp())) {
-                    return false;
-                }
-                return lv.applyToBlockEntity(lv3, world.getRegistryManager());
+            if (lv3.canPotentiallyExecuteCommands() && (player == null || !player.isCreativeLevelTwoOp())) {
+                return false;
             }
+            return lv.applyToBlockEntity(lv2, world.getRegistryManager());
         }
         return false;
     }
 
     @Override
     public boolean shouldShowOperatorBlockWarnings(ItemStack stack, @Nullable PlayerEntity player) {
-        NbtComponent lv;
+        TypedEntityData<BlockEntityType<?>> lv;
         if (player != null && player.getPermissionLevel() >= 2 && (lv = stack.get(DataComponentTypes.BLOCK_ENTITY_DATA)) != null) {
-            BlockEntityType<?> lv2 = lv.getRegistryValueOfId(player.getWorld().getRegistryManager(), RegistryKeys.BLOCK_ENTITY_TYPE);
-            return lv2 != null && lv2.canPotentiallyExecuteCommands();
+            return lv.getType().canPotentiallyExecuteCommands();
         }
         return false;
     }
@@ -208,7 +200,7 @@ extends Item {
             stack.remove(DataComponentTypes.BLOCK_ENTITY_DATA);
         } else {
             BlockEntity.writeId(view, type);
-            stack.set(DataComponentTypes.BLOCK_ENTITY_DATA, NbtComponent.of(view.getNbt()));
+            stack.set(DataComponentTypes.BLOCK_ENTITY_DATA, TypedEntityData.create(type, view.getNbt()));
         }
     }
 

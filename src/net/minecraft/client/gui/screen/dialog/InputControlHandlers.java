@@ -106,7 +106,7 @@ public class InputControlHandlers {
 
                 @Override
                 public String get() {
-                    return NbtString.method_72226((String)supplier.get());
+                    return NbtString.escapeUnquoted((String)supplier.get());
                 }
 
                 @Override

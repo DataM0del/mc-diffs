@@ -74,7 +74,6 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.PointOfInterestTypeTags;
 import net.minecraft.registry.tag.TagKey;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -93,6 +92,9 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.WorldView;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.DebugTrackable;
+import net.minecraft.world.debug.data.BeeDebugData;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import org.jetbrains.annotations.Nullable;
@@ -230,7 +232,7 @@ Flutterer {
         this.cropsGrownSincePollination = view.getInt(CROPS_GROWN_SINCE_POLLINATION_KEY, 0);
         this.hivePos = view.read(HIVE_POS_KEY, BlockPos.CODEC).orElse(null);
         this.flowerPos = view.read(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
-        this.readAngerFromData(this.getWorld(), view);
+        this.readAngerFromData(this.getEntityWorld(), view);
     }
 
     @Override
@@ -243,9 +245,9 @@ Flutterer {
                 LivingEntity lv2 = (LivingEntity)target;
                 lv2.setStingerCount(lv2.getStingerCount() + 1);
                 int i = 0;
-                if (this.getWorld().getDifficulty() == Difficulty.NORMAL) {
+                if (this.getEntityWorld().getDifficulty() == Difficulty.NORMAL) {
                     i = 10;
-                } else if (this.getWorld().getDifficulty() == Difficulty.HARD) {
+                } else if (this.getEntityWorld().getDifficulty() == Difficulty.HARD) {
                     i = 18;
                 }
                 if (i > 0) {
@@ -264,7 +266,7 @@ Flutterer {
         super.tick();
         if (this.hasNectar() && this.getCropsGrownSincePollination() < 10 && this.random.nextFloat() < 0.05f) {
             for (int i = 0; i < this.random.nextInt(2) + 1; ++i) {
-                this.addParticle(this.getWorld(), this.getX() - (double)0.3f, this.getX() + (double)0.3f, this.getZ() - (double)0.3f, this.getZ() + (double)0.3f, this.getBodyY(0.5), ParticleTypes.FALLING_NECTAR);
+                this.addParticle(this.getEntityWorld(), this.getX() - (double)0.3f, this.getX() + (double)0.3f, this.getZ() - (double)0.3f, this.getZ() + (double)0.3f, this.getBodyY(0.5), ParticleTypes.FALLING_NECTAR);
             }
         }
         this.updateBodyPitch();
@@ -340,12 +342,12 @@ Flutterer {
         if (this.cannotEnterHiveTicks > 0 || this.pollinateGoal.isRunning() || this.hasStung() || this.getTarget() != null) {
             return false;
         }
-        boolean bl = this.failedPollinatingTooLong() || BeeEntity.isNightOrRaining(this.getWorld()) || this.hasNectar();
+        boolean bl = this.failedPollinatingTooLong() || BeeEntity.isNightOrRaining(this.getEntityWorld()) || this.hasNectar();
         return bl && !this.isHiveNearFire();
     }
 
     public static boolean isNightOrRaining(World world) {
-        return world.getDimension().hasSkyLight() && (world.isNight() || world.isRaining());
+        return world.getDimension().hasSkyLight() && world.getRegistryKey() != World.END && (world.isNight() || world.isRaining());
     }
 
     public void setCannotEnterHiveTicks(int cannotEnterHiveTicks) {
@@ -416,7 +418,7 @@ Flutterer {
     }
 
     private boolean doesHiveHaveSpace(BlockPos pos) {
-        BlockEntity lv = this.getWorld().getBlockEntity(pos);
+        BlockEntity lv = this.getEntityWorld().getBlockEntity(pos);
         if (lv instanceof BeehiveBlockEntity) {
             return !((BeehiveBlockEntity)lv).isFullOfBees();
         }
@@ -439,12 +441,6 @@ Flutterer {
         return this.goalSelector;
     }
 
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBeeDebugData(this);
-    }
-
     int getCropsGrownSincePollination() {
         return this.cropsGrownSincePollination;
     }
@@ -460,7 +456,7 @@ Flutterer {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (this.cannotEnterHiveTicks > 0) {
                 --this.cannotEnterHiveTicks;
             }
@@ -486,7 +482,7 @@ Flutterer {
         if (this.isTooFar(this.hivePos)) {
             return null;
         }
-        return this.getWorld().getBlockEntity(this.hivePos, BlockEntityType.BEEHIVE).orElse(null);
+        return this.getEntityWorld().getBlockEntity(this.hivePos, BlockEntityType.BEEHIVE).orElse(null);
     }
 
     boolean hasValidHive() {
@@ -572,7 +568,7 @@ Flutterer {
         ItemStack lv = player.getStackInHand(hand);
         if (this.isBreedingItem(lv) && (itemConvertible = lv.getItem()) instanceof BlockItem && (itemConvertible = (lv2 = (BlockItem)itemConvertible).getBlock()) instanceof FlowerBlock && (lv4 = (lv3 = (FlowerBlock)itemConvertible).getContactEffect()) != null) {
             this.eat(player, hand, lv);
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 this.addStatusEffect(lv4);
             }
             return ActionResult.SUCCESS;
@@ -675,6 +671,12 @@ Flutterer {
     }
 
     @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
+        super.registerTracking(world, tracker);
+        tracker.track(DebugSubscriptionTypes.BEES, () -> new BeeDebugData(Optional.ofNullable(this.getHivePos()), Optional.ofNullable(this.getFlowerPos()), this.getMoveGoalTicks(), this.getPossibleHives()));
+    }
+
+    @Override
     @Nullable
     public /* synthetic */ PassiveEntity createChild(ServerWorld world, PassiveEntity entity) {
         return this.createChild(world, entity);
@@ -725,7 +727,7 @@ Flutterer {
         @Override
         public boolean canBeeStart() {
             BeehiveBlockEntity lv;
-            if (BeeEntity.this.hivePos != null && BeeEntity.this.canEnterHive() && BeeEntity.this.hivePos.isWithinDistance(BeeEntity.this.getPos(), 2.0) && (lv = BeeEntity.this.getHive()) != null) {
+            if (BeeEntity.this.hivePos != null && BeeEntity.this.canEnterHive() && BeeEntity.this.hivePos.isWithinDistance(BeeEntity.this.getEntityPos(), 2.0) && (lv = BeeEntity.this.getHive()) != null) {
                 if (lv.isFullOfBees()) {
                     BeeEntity.this.hivePos = null;
                 } else {
@@ -761,15 +763,15 @@ Flutterer {
 
         @Override
         public void start() {
-            if (BeeEntity.this.hivePos != null && BeeEntity.this.getWorld().isPosLoaded(BeeEntity.this.hivePos) && !BeeEntity.this.hasValidHive()) {
+            if (BeeEntity.this.hivePos != null && BeeEntity.this.getEntityWorld().isPosLoaded(BeeEntity.this.hivePos) && !BeeEntity.this.hasValidHive()) {
                 BeeEntity.this.clearHivePos();
             }
-            this.lastValidateTime = BeeEntity.this.getWorld().getTime();
+            this.lastValidateTime = BeeEntity.this.getEntityWorld().getTime();
         }
 
         @Override
         public boolean canBeeStart() {
-            return BeeEntity.this.getWorld().getTime() > this.lastValidateTime + (long)this.ticksUntilNextValidate;
+            return BeeEntity.this.getEntityWorld().getTime() > this.lastValidateTime + (long)this.ticksUntilNextValidate;
         }
 
         @Override
@@ -790,15 +792,15 @@ Flutterer {
 
         @Override
         public void start() {
-            if (BeeEntity.this.flowerPos != null && BeeEntity.this.getWorld().isPosLoaded(BeeEntity.this.flowerPos) && !this.isFlower(BeeEntity.this.flowerPos)) {
+            if (BeeEntity.this.flowerPos != null && BeeEntity.this.getEntityWorld().isPosLoaded(BeeEntity.this.flowerPos) && !this.isFlower(BeeEntity.this.flowerPos)) {
                 BeeEntity.this.clearFlowerPos();
             }
-            this.lastValidateTime = BeeEntity.this.getWorld().getTime();
+            this.lastValidateTime = BeeEntity.this.getEntityWorld().getTime();
         }
 
         @Override
         public boolean canBeeStart() {
-            return BeeEntity.this.getWorld().getTime() > this.lastValidateTime + (long)this.ticksUntilNextValidate;
+            return BeeEntity.this.getEntityWorld().getTime() > this.lastValidateTime + (long)this.ticksUntilNextValidate;
         }
 
         @Override
@@ -807,7 +809,7 @@ Flutterer {
         }
 
         private boolean isFlower(BlockPos pos) {
-            return BeeEntity.isAttractive(BeeEntity.this.getWorld().getBlockState(pos));
+            return BeeEntity.isAttractive(BeeEntity.this.getEntityWorld().getBlockState(pos));
         }
     }
 
@@ -842,7 +844,7 @@ Flutterer {
             if (BeeEntity.this.hasNectar()) {
                 return false;
             }
-            if (BeeEntity.this.getWorld().isRaining()) {
+            if (BeeEntity.this.getEntityWorld().isRaining()) {
                 return false;
             }
             Optional<BlockPos> optional = this.getFlower();
@@ -863,7 +865,7 @@ Flutterer {
             if (!BeeEntity.this.hasFlower()) {
                 return false;
             }
-            if (BeeEntity.this.getWorld().isRaining()) {
+            if (BeeEntity.this.getEntityWorld().isRaining()) {
                 return false;
             }
             if (this.completedPollination()) {
@@ -921,7 +923,7 @@ Flutterer {
                 return;
             }
             Vec3d lv = Vec3d.ofBottomCenter(BeeEntity.this.flowerPos).add(0.0, 0.6f, 0.0);
-            if (lv.distanceTo(BeeEntity.this.getPos()) > 1.0) {
+            if (lv.distanceTo(BeeEntity.this.getEntityPos()) > 1.0) {
                 this.nextTarget = lv;
                 this.moveToNextTarget();
                 return;
@@ -929,7 +931,7 @@ Flutterer {
             if (this.nextTarget == null) {
                 this.nextTarget = lv;
             }
-            boolean bl = BeeEntity.this.getPos().distanceTo(this.nextTarget) <= 0.1;
+            boolean bl = BeeEntity.this.getEntityPos().distanceTo(this.nextTarget) <= 0.1;
             boolean bl2 = true;
             if (!bl && this.ticks > 600) {
                 BeeEntity.this.clearFlowerPos();
@@ -969,16 +971,16 @@ Flutterer {
             Long2LongOpenHashMap long2LongOpenHashMap = new Long2LongOpenHashMap();
             for (BlockPos lv : iterable) {
                 long l = this.unreachableFlowerPosCache.getOrDefault(lv.asLong(), Long.MIN_VALUE);
-                if (BeeEntity.this.getWorld().getTime() < l) {
+                if (BeeEntity.this.getEntityWorld().getTime() < l) {
                     long2LongOpenHashMap.put(lv.asLong(), l);
                     continue;
                 }
-                if (!BeeEntity.isAttractive(BeeEntity.this.getWorld().getBlockState(lv))) continue;
+                if (!BeeEntity.isAttractive(BeeEntity.this.getEntityWorld().getBlockState(lv))) continue;
                 Path lv2 = BeeEntity.this.navigation.findPathTo(lv, 1);
                 if (lv2 != null && lv2.reachesTarget()) {
                     return Optional.of(lv);
                 }
-                long2LongOpenHashMap.put(lv.asLong(), BeeEntity.this.getWorld().getTime() + 600L);
+                long2LongOpenHashMap.put(lv.asLong(), BeeEntity.this.getEntityWorld().getTime() + 600L);
             }
             this.unreachableFlowerPosCache = long2LongOpenHashMap;
             return Optional.empty();
@@ -1018,7 +1020,7 @@ Flutterer {
 
         private List<BlockPos> getNearbyFreeHives() {
             BlockPos lv = BeeEntity.this.getBlockPos();
-            PointOfInterestStorage lv2 = ((ServerWorld)BeeEntity.this.getWorld()).getPointOfInterestStorage();
+            PointOfInterestStorage lv2 = ((ServerWorld)BeeEntity.this.getEntityWorld()).getPointOfInterestStorage();
             Stream<PointOfInterest> stream = lv2.getInCircle(poiType -> poiType.isIn(PointOfInterestTypeTags.BEE_HOME), lv, 20, PointOfInterestStorage.OccupationStatus.ANY);
             return stream.map(PointOfInterest::getPos).filter(BeeEntity.this::doesHiveHaveSpace).sorted(Comparator.comparingDouble(arg2 -> arg2.getSquaredDistance(lv))).collect(Collectors.toList());
         }
@@ -1043,7 +1045,7 @@ Flutterer {
 
         @Override
         public boolean canBeeStart() {
-            return BeeEntity.this.hivePos != null && !BeeEntity.this.isTooFar(BeeEntity.this.hivePos) && !BeeEntity.this.hasPositionTarget() && BeeEntity.this.canEnterHive() && !this.isCloseEnough(BeeEntity.this.hivePos) && BeeEntity.this.getWorld().getBlockState(BeeEntity.this.hivePos).isIn(BlockTags.BEEHIVES);
+            return BeeEntity.this.hivePos != null && !BeeEntity.this.isTooFar(BeeEntity.this.hivePos) && !BeeEntity.this.hasPositionTarget() && BeeEntity.this.canEnterHive() && !this.isCloseEnough(BeeEntity.this.hivePos) && BeeEntity.this.getEntityWorld().getBlockState(BeeEntity.this.hivePos).isIn(BlockTags.BEEHIVES);
         }
 
         @Override
@@ -1227,7 +1229,7 @@ Flutterer {
             for (int i = 1; i <= 2; ++i) {
                 Fertilizable lv6;
                 BlockPos lv = BeeEntity.this.getBlockPos().down(i);
-                BlockState lv2 = BeeEntity.this.getWorld().getBlockState(lv);
+                BlockState lv2 = BeeEntity.this.getEntityWorld().getBlockState(lv);
                 Block lv3 = lv2.getBlock();
                 BlockState lv4 = null;
                 if (!lv2.isIn(BlockTags.BEE_GROWABLES)) continue;
@@ -1246,13 +1248,13 @@ Flutterer {
                     if (j < 3) {
                         lv4 = (BlockState)lv2.with(SweetBerryBushBlock.AGE, j + 1);
                     }
-                } else if ((lv2.isOf(Blocks.CAVE_VINES) || lv2.isOf(Blocks.CAVE_VINES_PLANT)) && (lv6 = (Fertilizable)((Object)lv2.getBlock())).isFertilizable(BeeEntity.this.getWorld(), lv, lv2)) {
-                    lv6.grow((ServerWorld)BeeEntity.this.getWorld(), BeeEntity.this.random, lv, lv2);
-                    lv4 = BeeEntity.this.getWorld().getBlockState(lv);
+                } else if ((lv2.isOf(Blocks.CAVE_VINES) || lv2.isOf(Blocks.CAVE_VINES_PLANT)) && (lv6 = (Fertilizable)((Object)lv2.getBlock())).isFertilizable(BeeEntity.this.getEntityWorld(), lv, lv2)) {
+                    lv6.grow((ServerWorld)BeeEntity.this.getEntityWorld(), BeeEntity.this.random, lv, lv2);
+                    lv4 = BeeEntity.this.getEntityWorld().getBlockState(lv);
                 }
                 if (lv4 == null) continue;
-                BeeEntity.this.getWorld().syncWorldEvent(WorldEvents.BEE_FERTILIZES_PLANT, lv, 15);
-                BeeEntity.this.getWorld().setBlockState(lv, lv4);
+                BeeEntity.this.getEntityWorld().syncWorldEvent(WorldEvents.BEE_FERTILIZES_PLANT, lv, 15);
+                BeeEntity.this.getEntityWorld().setBlockState(lv, lv4);
                 BeeEntity.this.addCropCounter();
             }
         }
@@ -1287,7 +1289,7 @@ Flutterer {
             Vec3d lv2;
             if (BeeEntity.this.hasValidHive() && !BeeEntity.this.isWithinDistance(BeeEntity.this.hivePos, this.getMaxWanderDistance())) {
                 Vec3d lv = Vec3d.ofCenter(BeeEntity.this.hivePos);
-                lv2 = lv.subtract(BeeEntity.this.getPos()).normalize();
+                lv2 = lv.subtract(BeeEntity.this.getEntityPos()).normalize();
             } else {
                 lv2 = BeeEntity.this.getRotationVec(0.0f);
             }

@@ -42,6 +42,7 @@ import net.minecraft.client.gl.GlDebug;
 import net.minecraft.client.gl.GlGpuBuffer;
 import net.minecraft.client.gl.GlImportProcessor;
 import net.minecraft.client.gl.GpuBufferManager;
+import net.minecraft.client.gl.GpuDeviceInfo;
 import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.ShaderProgram;
 import net.minecraft.client.gl.VertexBufferManager;
@@ -88,11 +89,12 @@ implements GpuDevice {
         GLCapabilities gLCapabilities = GL.createCapabilities();
         int j = GlBackend.determineMaxTextureSize();
         GLFW.glfwSetWindowSizeLimits(contextId, -1, -1, j, j);
+        GpuDeviceInfo lv = GpuDeviceInfo.get(this);
         this.glDebug = GlDebug.enableDebug(debugVerbosity, sync, this.usedGlCapabilities);
         this.debugLabelManager = DebugLabelManager.create(gLCapabilities, renderDebugLabels, this.usedGlCapabilities);
         this.vertexBufferManager = VertexBufferManager.create(gLCapabilities, this.debugLabelManager, this.usedGlCapabilities);
         this.gpuBufferManager = GpuBufferManager.create(gLCapabilities, this.usedGlCapabilities);
-        this.bufferManager = BufferManager.create(gLCapabilities, this.usedGlCapabilities);
+        this.bufferManager = BufferManager.create(gLCapabilities, this.usedGlCapabilities, lv);
         this.maxTextureSize = j;
         this.defaultShaderSourceGetter = shaderSourceGetter;
         this.commandEncoder = new GlCommandEncoder(this);
@@ -314,19 +316,10 @@ implements GpuDevice {
 
     private static void applyAmdCleanupHack() {
         int i = GlStateManager.glCreateShader(35633);
-        GlStateManager.glShaderSource(i, "#version 150\nvoid main() {\n    gl_Position = vec4(0.0);\n}\n");
-        GlStateManager.glCompileShader(i);
-        int j = GlStateManager.glCreateShader(35632);
-        GlStateManager.glShaderSource(j, "#version 150\nlayout(std140) uniform Dummy {\n    float Value;\n};\nout vec4 fragColor;\nvoid main() {\n    fragColor = vec4(0.0);\n}\n");
-        GlStateManager.glCompileShader(j);
-        int k = GlStateManager.glCreateProgram();
-        GlStateManager.glAttachShader(k, i);
-        GlStateManager.glAttachShader(k, j);
-        GlStateManager.glLinkProgram(k);
-        GL31.glGetUniformBlockIndex(k, "Dummy");
+        int j = GlStateManager.glCreateProgram();
+        GlStateManager.glAttachShader(j, i);
         GlStateManager.glDeleteShader(i);
-        GlStateManager.glDeleteShader(j);
-        GlStateManager.glDeleteProgram(k);
+        GlStateManager.glDeleteProgram(j);
     }
 
     @Override

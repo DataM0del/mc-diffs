@@ -30,7 +30,7 @@ implements AutoCloseable {
             if (pendingUpdate != null) {
                 return pendingUpdate.withSequence(this.sequence);
             }
-            return new PendingUpdate(this.sequence, state, player.getPos());
+            return new PendingUpdate(this.sequence, state, player.getEntityPos());
         });
     }
 

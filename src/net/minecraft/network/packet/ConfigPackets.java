@@ -8,8 +8,10 @@ import net.minecraft.network.listener.ClientConfigurationPacketListener;
 import net.minecraft.network.listener.ServerConfigurationPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
+import net.minecraft.network.packet.c2s.config.AcceptCodeOfConductC2SPacket;
 import net.minecraft.network.packet.c2s.config.ReadyC2SPacket;
 import net.minecraft.network.packet.c2s.config.SelectKnownPacksC2SPacket;
+import net.minecraft.network.packet.s2c.config.CodeOfConductS2CPacket;
 import net.minecraft.network.packet.s2c.config.DynamicRegistriesS2CPacket;
 import net.minecraft.network.packet.s2c.config.FeaturesS2CPacket;
 import net.minecraft.network.packet.s2c.config.ReadyS2CPacket;
@@ -18,11 +20,13 @@ import net.minecraft.network.packet.s2c.config.SelectKnownPacksS2CPacket;
 import net.minecraft.util.Identifier;
 
 public class ConfigPackets {
+    public static final PacketType<CodeOfConductS2CPacket> CODE_OF_CONDUCT = ConfigPackets.s2c("code_of_conduct");
     public static final PacketType<ReadyS2CPacket> FINISH_CONFIGURATION_S2C = ConfigPackets.s2c("finish_configuration");
     public static final PacketType<DynamicRegistriesS2CPacket> REGISTRY_DATA = ConfigPackets.s2c("registry_data");
-    public static final PacketType<FeaturesS2CPacket> UPDATE_ENABLED_FEATURES = ConfigPackets.s2c("update_enabled_features");
-    public static final PacketType<SelectKnownPacksS2CPacket> SELECT_KNOWN_PACKS_S2C = ConfigPackets.s2c("select_known_packs");
     public static final PacketType<ResetChatS2CPacket> RESET_CHAT = ConfigPackets.s2c("reset_chat");
+    public static final PacketType<SelectKnownPacksS2CPacket> SELECT_KNOWN_PACKS_S2C = ConfigPackets.s2c("select_known_packs");
+    public static final PacketType<FeaturesS2CPacket> UPDATE_ENABLED_FEATURES = ConfigPackets.s2c("update_enabled_features");
+    public static final PacketType<AcceptCodeOfConductC2SPacket> ACCEPT_CODE_OF_CONDUCT = ConfigPackets.c2s("accept_code_of_conduct");
     public static final PacketType<ReadyC2SPacket> FINISH_CONFIGURATION_C2S = ConfigPackets.c2s("finish_configuration");
     public static final PacketType<SelectKnownPacksC2SPacket> SELECT_KNOWN_PACKS_C2S = ConfigPackets.c2s("select_known_packs");
 

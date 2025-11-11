@@ -9,8 +9,6 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.feature.BreezeEyesFeatureRenderer;
@@ -20,7 +18,6 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.BreezeEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.mob.BreezeEntity;
 import net.minecraft.util.Identifier;
 
@@ -31,15 +28,8 @@ extends MobEntityRenderer<BreezeEntity, BreezeEntityRenderState, BreezeEntityMod
 
     public BreezeEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new BreezeEntityModel(arg.getPart(EntityModelLayers.BREEZE)), 0.5f);
-        this.addFeature(new BreezeWindFeatureRenderer(arg, this));
-        this.addFeature(new BreezeEyesFeatureRenderer(this));
-    }
-
-    @Override
-    public void render(BreezeEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
-        BreezeEntityModel lv = (BreezeEntityModel)this.getModel();
-        BreezeEntityRenderer.updatePartVisibility(lv, lv.getHead(), lv.getRods());
-        super.render(arg, arg2, arg3, i);
+        this.addFeature(new BreezeWindFeatureRenderer(this, arg.getEntityModels()));
+        this.addFeature(new BreezeEyesFeatureRenderer(this, arg.getEntityModels()));
     }
 
     @Override
@@ -61,17 +51,6 @@ extends MobEntityRenderer<BreezeEntity, BreezeEntityRenderState, BreezeEntityMod
         arg2.slidingBackAnimationState.copyFrom(arg.slidingBackAnimationState);
         arg2.inhalingAnimationState.copyFrom(arg.inhalingAnimationState);
         arg2.longJumpingAnimationState.copyFrom(arg.longJumpingAnimationState);
-    }
-
-    public static BreezeEntityModel updatePartVisibility(BreezeEntityModel model, ModelPart ... modelParts) {
-        model.getHead().visible = false;
-        model.getEyes().visible = false;
-        model.getRods().visible = false;
-        model.getWindBody().visible = false;
-        for (ModelPart lv : modelParts) {
-            lv.visible = true;
-        }
-        return model;
     }
 
     @Override

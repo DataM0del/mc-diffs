@@ -133,7 +133,7 @@ public class ChaseClient {
             }
             ServerPlayerEntity lv = list.get(0);
             ServerWorld lv2 = this.minecraftServer.getOverworld();
-            ServerCommandSource lv3 = new ServerCommandSource(lv.getCommandOutput(), Vec3d.of(lv2.getSpawnPos()), Vec2f.ZERO, lv2, 4, "", ScreenTexts.EMPTY, this.minecraftServer, lv);
+            ServerCommandSource lv3 = new ServerCommandSource(lv.getCommandOutput(), Vec3d.of(lv2.getSpawnPoint().getPos()), Vec2f.ZERO, lv2, 4, "", ScreenTexts.EMPTY, this.minecraftServer, lv);
             CommandManager lv4 = this.minecraftServer.getCommandManager();
             lv4.executeWithPrefix(lv3, command);
         });

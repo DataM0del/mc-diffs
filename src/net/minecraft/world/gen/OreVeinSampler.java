@@ -3,6 +3,7 @@
  */
 package net.minecraft.world.gen;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.MathHelper;
@@ -26,7 +27,7 @@ public final class OreVeinSampler {
     }
 
     protected static ChunkNoiseSampler.BlockStateSampler create(DensityFunction veinToggle, DensityFunction veinRidged, DensityFunction veinGap, RandomSplitter randomDeriver) {
-        BlockState lv = null;
+        BlockState lv = SharedConstants.ORE_VEINS ? Blocks.AIR.getDefaultState() : null;
         return pos -> {
             double d = veinToggle.sample(pos);
             int i = pos.blockY();
@@ -53,7 +54,7 @@ public final class OreVeinSampler {
             if ((double)lv2.nextFloat() < g && veinGap.sample(pos) > (double)-0.3f) {
                 return lv2.nextFloat() < 0.02f ? lv.rawOreBlock : lv.ore;
             }
-            return lv.stone;
+            return SharedConstants.ORE_VEINS ? Blocks.OAK_BUTTON.getDefaultState() : lv.stone;
         };
     }
 

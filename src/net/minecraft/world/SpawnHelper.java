@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
@@ -46,6 +47,7 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.SpawnDensityCapper;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProperties;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.SpawnSettings;
@@ -184,11 +186,12 @@ public final class SpawnHelper {
         if (squaredDistance <= 576.0) {
             return false;
         }
-        if (world.getSpawnPos().isWithinDistance(new Vec3d((double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5), 24.0)) {
+        WorldProperties.SpawnPoint lv = world.getSpawnPoint();
+        if (lv.getDimension() == world.getRegistryKey() && lv.getPos().isWithinDistance(new Vec3d((double)pos.getX() + 0.5, pos.getY(), (double)pos.getZ() + 0.5), 24.0)) {
             return false;
         }
-        ChunkPos lv = new ChunkPos(pos);
-        return Objects.equals(lv, chunk.getPos()) || world.canSpawnEntitiesAt(lv);
+        ChunkPos lv2 = new ChunkPos(pos);
+        return Objects.equals(lv2, chunk.getPos()) || world.canSpawnEntitiesAt(lv2);
     }
 
     private static boolean canSpawn(ServerWorld world, SpawnGroup group, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, SpawnSettings.SpawnEntry spawnEntry, BlockPos.Mutable pos, double squaredDistance) {
@@ -420,7 +423,7 @@ public final class SpawnHelper {
         }
 
         boolean canSpawn(SpawnGroup group, ChunkPos chunkPos) {
-            return this.densityCapper.canSpawn(group, chunkPos);
+            return this.densityCapper.canSpawn(group, chunkPos) || SharedConstants.IGNORE_LOCAL_MOB_CAP;
         }
     }
 

@@ -12,7 +12,7 @@ import net.minecraft.util.math.Vec3d;
 
 public final class LongJumpUtil {
     public static Optional<Vec3d> getJumpingVelocity(MobEntity entity, Vec3d jumpTarget, float maxVelocity, int angle, boolean requireClearPath) {
-        Vec3d lv = entity.getPos();
+        Vec3d lv = entity.getEntityPos();
         Vec3d lv2 = new Vec3d(jumpTarget.x - lv.x, 0.0, jumpTarget.z - lv.z).normalize().multiply(0.5);
         Vec3d lv3 = jumpTarget.subtract(lv2);
         Vec3d lv4 = lv3.subtract(lv);
@@ -65,7 +65,7 @@ public final class LongJumpUtil {
         Vec3d lv3 = lastPos;
         for (int j = 0; j < i; ++j) {
             Vec3d vec3d = lv3 = j == i - 1 ? nextPos : lv3.add(lv2.multiply(d * (double)0.9f));
-            if (entity.getWorld().isSpaceEmpty(entity, dimensions.getBoxAt(lv3))) continue;
+            if (entity.getEntityWorld().isSpaceEmpty(entity, dimensions.getBoxAt(lv3))) continue;
             return false;
         }
         return true;

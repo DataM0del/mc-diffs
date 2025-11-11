@@ -12,7 +12,6 @@ import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.brain.task.MultiTickTask;
 import net.minecraft.entity.ai.brain.task.TargetUtil;
 import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
@@ -56,7 +55,7 @@ extends MultiTickTask<VillagerEntity> {
             if (lv3.test(lv, poiType -> true)) {
                 lv3.releaseTicket(lv);
             }
-            DebugInfoSender.sendPointOfInterest(arg, lv);
+            arg.getSubscriptionTracker().onPoiUpdated(lv);
         });
         arg2.getBrain().forget(MemoryModuleType.POTENTIAL_JOB_SITE);
     }

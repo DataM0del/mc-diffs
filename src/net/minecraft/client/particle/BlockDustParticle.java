@@ -12,20 +12,19 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class BlockDustParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final BlockPos blockPos;
     private final float sampleU;
     private final float sampleV;
@@ -35,9 +34,8 @@ extends SpriteBillboardParticle {
     }
 
     public BlockDustParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, BlockState state, BlockPos blockPos) {
-        super(world, x, y, z, velocityX, velocityY, velocityZ);
+        super(world, x, y, z, velocityX, velocityY, velocityZ, MinecraftClient.getInstance().getBlockRenderManager().getModels().getModelParticleSprite(state));
         this.blockPos = blockPos;
-        this.setSprite(MinecraftClient.getInstance().getBlockRenderManager().getModels().getModelParticleSprite(state));
         this.gravityStrength = 1.0f;
         this.red = 0.6f;
         this.green = 0.6f;
@@ -54,8 +52,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.TERRAIN_SHEET;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.BLOCK_ATLAS_TRANSLUCENT;
     }
 
     @Override
@@ -101,19 +99,13 @@ extends SpriteBillboardParticle {
     implements ParticleFactory<BlockStateParticleEffect> {
         @Override
         @Nullable
-        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             BlockDustParticle lv = BlockDustParticle.create(arg, arg2, d, e, f, g, h, i);
             if (lv != null) {
                 lv.setVelocity(0.0, 0.0, 0.0);
-                lv.setMaxAge(arg2.random.nextInt(10) + 1);
+                lv.setMaxAge(arg3.nextInt(10) + 1);
             }
             return lv;
-        }
-
-        @Override
-        @Nullable
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((BlockStateParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -122,19 +114,13 @@ extends SpriteBillboardParticle {
     implements ParticleFactory<BlockStateParticleEffect> {
         @Override
         @Nullable
-        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             BlockDustParticle lv = BlockDustParticle.create(arg, arg2, d, e, f, g, h, i);
             if (lv != null) {
-                lv.setVelocity(arg2.random.nextGaussian() / 30.0, h + arg2.random.nextGaussian() / 2.0, arg2.random.nextGaussian() / 30.0);
-                lv.setMaxAge(arg2.random.nextInt(20) + 20);
+                lv.setVelocity(arg3.nextGaussian() / 30.0, h + arg3.nextGaussian() / 2.0, arg3.nextGaussian() / 30.0);
+                lv.setMaxAge(arg3.nextInt(20) + 20);
             }
             return lv;
-        }
-
-        @Override
-        @Nullable
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((BlockStateParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -143,14 +129,8 @@ extends SpriteBillboardParticle {
     implements ParticleFactory<BlockStateParticleEffect> {
         @Override
         @Nullable
-        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(BlockStateParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             return BlockDustParticle.create(arg, arg2, d, e, f, g, h, i);
-        }
-
-        @Override
-        @Nullable
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((BlockStateParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

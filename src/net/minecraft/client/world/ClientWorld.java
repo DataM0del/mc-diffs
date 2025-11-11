@@ -25,22 +25,30 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.color.world.BiomeColors;
+import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.network.PendingUpdateManager;
+import net.minecraft.client.particle.BlockDustParticle;
 import net.minecraft.client.particle.FireworksSparkParticle;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.DimensionEffects;
+import net.minecraft.client.render.EndLightFlashManager;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
+import net.minecraft.client.sound.EndLightFlashSoundInstance;
 import net.minecraft.client.sound.EntityTrackingSoundInstance;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.world.BiomeColorCache;
+import net.minecraft.client.world.BlockParticleEffectsManager;
 import net.minecraft.client.world.ClientChunkManager;
 import net.minecraft.client.world.DataCache;
 import net.minecraft.client.world.WorldEventHandler;
@@ -59,10 +67,13 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.map.MapState;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
+import net.minecraft.particle.BlockParticleEffect;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.particle.ParticlesMode;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.minecraft.recipe.RecipeManager;
@@ -75,11 +86,13 @@ import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.CubicSampler;
 import net.minecraft.util.CuboidBlockIterator;
 import net.minecraft.util.Util;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -92,7 +105,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.profiler.ScopedProfiler;
 import net.minecraft.util.shape.VoxelShape;
@@ -106,6 +118,7 @@ import net.minecraft.world.WorldProperties;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeKeys;
 import net.minecraft.world.biome.ColorResolver;
+import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.chunk.ChunkManager;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.dimension.DimensionType;
@@ -137,6 +150,8 @@ implements DataCache.CacheContext<ClientWorld> {
     private final Properties clientWorldProperties;
     private final DimensionEffects dimensionEffects;
     private final TickManager tickManager;
+    @Nullable
+    private final EndLightFlashManager endLightFlashManager;
     private final MinecraftClient client = MinecraftClient.getInstance();
     final List<AbstractClientPlayerEntity> players = Lists.newArrayList();
     final List<EnderDragonPart> enderDragonParts = Lists.newArrayList();
@@ -154,17 +169,22 @@ implements DataCache.CacheContext<ClientWorld> {
     private int simulationDistance;
     private final PendingUpdateManager pendingUpdateManager = new PendingUpdateManager();
     private final Set<BlockEntity> blockEntities = new ReferenceOpenHashSet<BlockEntity>();
+    private final BlockParticleEffectsManager blockParticlesManager = new BlockParticleEffectsManager();
+    private final WorldBorder worldBorder = new WorldBorder();
     private final int seaLevel;
     private boolean shouldTickTimeOfDay;
     private static final Set<Item> BLOCK_MARKER_ITEMS = Set.of(Items.BARRIER, Items.LIGHT);
 
     public void handlePlayerActionResponse(int sequence) {
+        if (SharedConstants.BLOCK_BREAK) {
+            LOGGER.debug("ACK {}", (Object)sequence);
+        }
         this.pendingUpdateManager.processPendingUpdates(sequence, this);
     }
 
     @Override
     public void loadBlockEntity(BlockEntity blockEntity) {
-        BlockEntityRenderer<BlockEntity> lv = this.client.getBlockEntityRenderDispatcher().get(blockEntity);
+        BlockEntityRenderer lv = this.client.getBlockEntityRenderDispatcher().get(blockEntity);
         if (lv != null && lv.rendersOutsideBoundingBox()) {
             this.blockEntities.add(blockEntity);
         }
@@ -185,7 +205,7 @@ implements DataCache.CacheContext<ClientWorld> {
         if (lv != state) {
             this.setBlockState(pos, state, Block.NOTIFY_ALL | Block.FORCE_STATE);
             ClientPlayerEntity lv2 = this.client.player;
-            if (this == lv2.getWorld() && lv2.collidesWithStateAtPos(pos, state)) {
+            if (this == lv2.getEntityWorld() && lv2.collidesWithStateAtPos(pos, state)) {
                 lv2.updatePosition(playerPos.x, playerPos.y, playerPos.z);
             }
         }
@@ -216,9 +236,10 @@ implements DataCache.CacheContext<ClientWorld> {
         this.clientWorldProperties = properties;
         this.worldRenderer = worldRenderer;
         this.seaLevel = seaLevel;
-        this.worldEventHandler = new WorldEventHandler(this.client, this, worldRenderer);
+        this.worldEventHandler = new WorldEventHandler(this.client, this);
         this.dimensionEffects = DimensionEffects.byDimensionType(dimensionType.value());
-        this.setSpawnPos(new BlockPos(8, 64, 8), 0.0f);
+        this.endLightFlashManager = this.dimensionEffects.hasAlternateSkyColor() ? new EndLightFlashManager() : null;
+        this.setSpawnPoint(WorldProperties.SpawnPoint.create(registryRef, new BlockPos(8, 64, 8), 0.0f, 0.0f));
         this.simulationDistance = simulationDistance;
         this.calculateAmbientDarkness();
         this.initWeatherGradients();
@@ -241,6 +262,11 @@ implements DataCache.CacheContext<ClientWorld> {
         return this.dimensionEffects;
     }
 
+    @Nullable
+    public EndLightFlashManager getEndLightFlashManager() {
+        return this.endLightFlashManager;
+    }
+
     public void tick(BooleanSupplier shouldKeepTicking) {
         this.getWorldBorder().tick();
         this.calculateAmbientDarkness();
@@ -250,6 +276,13 @@ implements DataCache.CacheContext<ClientWorld> {
         if (this.lightningTicksLeft > 0) {
             this.setLightningTicksLeft(this.lightningTicksLeft - 1);
         }
+        if (this.endLightFlashManager != null) {
+            this.endLightFlashManager.tick(this.getTime());
+            if (this.endLightFlashManager.shouldFlash() && !(this.client.currentScreen instanceof CreditsScreen)) {
+                this.client.getSoundManager().play(new EndLightFlashSoundInstance(SoundEvents.WEATHER_END_FLASH, SoundCategory.WEATHER, this.random, this.client.gameRenderer.getCamera(), this.endLightFlashManager.getPitch(), this.endLightFlashManager.getYaw()), 30);
+            }
+        }
+        this.blockParticlesManager.tick(this);
         try (ScopedProfiler lv = Profilers.get().scoped("blocks");){
             this.chunkManager.tick(shouldKeepTicking, true);
         }
@@ -273,16 +306,12 @@ implements DataCache.CacheContext<ClientWorld> {
     }
 
     public void tickEntities() {
-        Profiler lv = Profilers.get();
-        lv.push("entities");
         this.entityList.forEach(entity -> {
             if (entity.isRemoved() || entity.hasVehicle() || this.tickManager.shouldSkipTick((Entity)entity)) {
                 return;
             }
             this.tickEntity(this::tickEntity, entity);
         });
-        lv.pop();
-        this.tickBlockEntities();
     }
 
     public boolean hasEntity(Entity entity) {
@@ -534,6 +563,11 @@ implements DataCache.CacheContext<ClientWorld> {
     }
 
     @Override
+    public WorldBorder getWorldBorder() {
+        return this.worldBorder;
+    }
+
+    @Override
     public RecipeManager getRecipeManager() {
         return this.networkHandler.getRecipeManager();
     }
@@ -618,22 +652,58 @@ implements DataCache.CacheContext<ClientWorld> {
 
     @Override
     public void addParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        this.worldRenderer.addParticle(parameters, parameters.getType().shouldAlwaysSpawn(), x, y, z, velocityX, velocityY, velocityZ);
+        this.addParticle(parameters, parameters.getType().shouldAlwaysSpawn(), false, x, y, z, velocityX, velocityY, velocityZ);
     }
 
     @Override
     public void addParticleClient(ParticleEffect parameters, boolean force, boolean canSpawnOnMinimal, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        this.worldRenderer.addParticle(parameters, parameters.getType().shouldAlwaysSpawn() || force, canSpawnOnMinimal, x, y, z, velocityX, velocityY, velocityZ);
+        this.addParticle(parameters, parameters.getType().shouldAlwaysSpawn() || force, canSpawnOnMinimal, x, y, z, velocityX, velocityY, velocityZ);
     }
 
     @Override
     public void addImportantParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        this.worldRenderer.addParticle(parameters, false, true, x, y, z, velocityX, velocityY, velocityZ);
+        this.addParticle(parameters, false, true, x, y, z, velocityX, velocityY, velocityZ);
     }
 
     @Override
     public void addImportantParticleClient(ParticleEffect parameters, boolean force, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        this.worldRenderer.addParticle(parameters, parameters.getType().shouldAlwaysSpawn() || force, true, x, y, z, velocityX, velocityY, velocityZ);
+        this.addParticle(parameters, parameters.getType().shouldAlwaysSpawn() || force, true, x, y, z, velocityX, velocityY, velocityZ);
+    }
+
+    private void addParticle(ParticleEffect arg, boolean bl, boolean bl2, double d, double e, double f, double g, double h, double i) {
+        try {
+            Camera lv = this.client.gameRenderer.getCamera();
+            ParticlesMode lv2 = this.getParticlesMode(bl2);
+            if (bl) {
+                this.client.particleManager.addParticle(arg, d, e, f, g, h, i);
+                return;
+            }
+            if (lv.getPos().squaredDistanceTo(d, e, f) > 1024.0) {
+                return;
+            }
+            if (lv2 == ParticlesMode.MINIMAL) {
+                return;
+            }
+            this.client.particleManager.addParticle(arg, d, e, f, g, h, i);
+        } catch (Throwable throwable) {
+            CrashReport lv3 = CrashReport.create(throwable, "Exception while adding particle");
+            CrashReportSection lv4 = lv3.addElement("Particle being added");
+            lv4.add("ID", Registries.PARTICLE_TYPE.getId(arg.getType()));
+            lv4.add("Parameters", () -> ParticleTypes.TYPE_CODEC.encodeStart(this.getRegistryManager().getOps(NbtOps.INSTANCE), arg).toString());
+            lv4.add("Position", () -> CrashReportSection.createPositionString((HeightLimitView)this, d, e, f));
+            throw new CrashException(lv3);
+        }
+    }
+
+    private ParticlesMode getParticlesMode(boolean bl) {
+        ParticlesMode lv = this.client.options.getParticles().getValue();
+        if (bl && lv == ParticlesMode.MINIMAL && this.random.nextInt(10) == 0) {
+            lv = ParticlesMode.DECREASED;
+        }
+        if (lv == ParticlesMode.DECREASED && this.random.nextInt(3) == 0) {
+            lv = ParticlesMode.MINIMAL;
+        }
+        return lv;
     }
 
     public List<AbstractClientPlayerEntity> getPlayers() {
@@ -776,8 +846,14 @@ implements DataCache.CacheContext<ClientWorld> {
         return (k / j & 0xFF) << 16 | (l / j & 0xFF) << 8 | m / j & 0xFF;
     }
 
-    public void setSpawnPos(BlockPos pos, float angle) {
-        this.properties.setSpawnPos(pos, angle);
+    @Override
+    public void setSpawnPoint(WorldProperties.SpawnPoint spawnPoint) {
+        this.properties.setSpawnPoint(this.ensureWithinBorder(spawnPoint));
+    }
+
+    @Override
+    public WorldProperties.SpawnPoint getSpawnPoint() {
+        return this.properties.getSpawnPoint();
     }
 
     public String toString() {
@@ -813,7 +889,66 @@ implements DataCache.CacheContext<ClientWorld> {
 
     @Override
     public void addBlockBreakParticles(BlockPos pos, BlockState state) {
-        this.client.particleManager.addBlockBreakParticles(pos, state);
+        if (state.isAir() || !state.hasBlockBreakParticles()) {
+            return;
+        }
+        VoxelShape lv = state.getOutlineShape(this, pos);
+        double d = 0.25;
+        lv.forEachBox((minX, minY, minZ, maxX, maxY, maxZ) -> {
+            double j = Math.min(1.0, maxX - minX);
+            double k = Math.min(1.0, maxY - minY);
+            double l = Math.min(1.0, maxZ - minZ);
+            int m = Math.max(2, MathHelper.ceil(j / 0.25));
+            int n = Math.max(2, MathHelper.ceil(k / 0.25));
+            int o = Math.max(2, MathHelper.ceil(l / 0.25));
+            for (int p = 0; p < m; ++p) {
+                for (int q = 0; q < n; ++q) {
+                    for (int r = 0; r < o; ++r) {
+                        double s = ((double)p + 0.5) / (double)m;
+                        double t = ((double)q + 0.5) / (double)n;
+                        double u = ((double)r + 0.5) / (double)o;
+                        double v = s * j + minX;
+                        double w = t * k + minY;
+                        double x = u * l + minZ;
+                        this.client.particleManager.addParticle(new BlockDustParticle(this, (double)pos.getX() + v, (double)pos.getY() + w, (double)pos.getZ() + x, s - 0.5, t - 0.5, u - 0.5, state, pos));
+                    }
+                }
+            }
+        });
+    }
+
+    public void spawnBlockBreakingParticle(BlockPos pos, Direction direction) {
+        BlockState lv = this.getBlockState(pos);
+        if (lv.getRenderType() == BlockRenderType.INVISIBLE || !lv.hasBlockBreakParticles()) {
+            return;
+        }
+        int i = pos.getX();
+        int j = pos.getY();
+        int k = pos.getZ();
+        float f = 0.1f;
+        Box lv2 = lv.getOutlineShape(this, pos).getBoundingBox();
+        double d = (double)i + this.random.nextDouble() * (lv2.maxX - lv2.minX - (double)0.2f) + (double)0.1f + lv2.minX;
+        double e = (double)j + this.random.nextDouble() * (lv2.maxY - lv2.minY - (double)0.2f) + (double)0.1f + lv2.minY;
+        double g = (double)k + this.random.nextDouble() * (lv2.maxZ - lv2.minZ - (double)0.2f) + (double)0.1f + lv2.minZ;
+        if (direction == Direction.DOWN) {
+            e = (double)j + lv2.minY - (double)0.1f;
+        }
+        if (direction == Direction.UP) {
+            e = (double)j + lv2.maxY + (double)0.1f;
+        }
+        if (direction == Direction.NORTH) {
+            g = (double)k + lv2.minZ - (double)0.1f;
+        }
+        if (direction == Direction.SOUTH) {
+            g = (double)k + lv2.maxZ + (double)0.1f;
+        }
+        if (direction == Direction.WEST) {
+            d = (double)i + lv2.minX - (double)0.1f;
+        }
+        if (direction == Direction.EAST) {
+            d = (double)i + lv2.maxX + (double)0.1f;
+        }
+        this.client.particleManager.addParticle(new BlockDustParticle(this, d, e, g, 0.0, 0.0, 0.0, lv, pos).move(0.2f).scale(0.6f));
     }
 
     public void setSimulationDistance(int simulationDistance) {
@@ -840,7 +975,7 @@ implements DataCache.CacheContext<ClientWorld> {
     }
 
     @Override
-    public void createExplosion(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionBehavior behavior, double x, double y, double z, float power, boolean createFire, World.ExplosionSourceType explosionSourceType, ParticleEffect smallParticle, ParticleEffect largeParticle, RegistryEntry<SoundEvent> soundEvent) {
+    public void createExplosion(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionBehavior behavior, double x, double y, double z, float power, boolean createFire, World.ExplosionSourceType explosionSourceType, ParticleEffect smallParticle, ParticleEffect largeParticle, Pool<BlockParticleEffect> blockParticles, RegistryEntry<SoundEvent> soundEvent) {
     }
 
     @Override
@@ -856,6 +991,10 @@ implements DataCache.CacheContext<ClientWorld> {
     @Override
     public void registerForCleaning(DataCache<ClientWorld, ?> arg) {
         this.networkHandler.registerForCleaning(arg);
+    }
+
+    public void addBlockParticleEffects(Vec3d center, float radius, int blockCount, Pool<BlockParticleEffect> particles) {
+        this.blockParticlesManager.scheduleBlockParticles(center, radius, blockCount, particles);
     }
 
     @Override
@@ -977,8 +1116,7 @@ implements DataCache.CacheContext<ClientWorld> {
     implements MutableWorldProperties {
         private final boolean hardcore;
         private final boolean flatWorld;
-        private BlockPos spawnPos;
-        private float spawnAngle;
+        private WorldProperties.SpawnPoint position;
         private long time;
         private long timeOfDay;
         private boolean raining;
@@ -992,13 +1130,8 @@ implements DataCache.CacheContext<ClientWorld> {
         }
 
         @Override
-        public BlockPos getSpawnPos() {
-            return this.spawnPos;
-        }
-
-        @Override
-        public float getSpawnAngle() {
-            return this.spawnAngle;
+        public WorldProperties.SpawnPoint getSpawnPoint() {
+            return this.position;
         }
 
         @Override
@@ -1020,9 +1153,8 @@ implements DataCache.CacheContext<ClientWorld> {
         }
 
         @Override
-        public void setSpawnPos(BlockPos pos, float angle) {
-            this.spawnPos = pos.toImmutable();
-            this.spawnAngle = angle;
+        public void setSpawnPoint(WorldProperties.SpawnPoint spawnPoint) {
+            this.position = spawnPoint;
         }
 
         @Override

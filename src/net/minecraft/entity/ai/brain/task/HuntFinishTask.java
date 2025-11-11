@@ -15,7 +15,7 @@ public class HuntFinishTask {
         return TaskTriggerer.task(context -> context.group(context.queryMemoryValue(MemoryModuleType.ATTACK_TARGET), context.queryMemoryOptional(MemoryModuleType.HUNTED_RECENTLY)).apply(context, (attackTarget, huntedRecently) -> (world, entity, time) -> {
             LivingEntity lv = (LivingEntity)context.getValue(attackTarget);
             if (lv.getType() == EntityType.HOGLIN && lv.isDead()) {
-                huntedRecently.remember(true, PiglinBrain.HUNT_MEMORY_DURATION.get(entity.getWorld().random));
+                huntedRecently.remember(true, PiglinBrain.HUNT_MEMORY_DURATION.get(entity.getEntityWorld().random));
             }
             return true;
         }));

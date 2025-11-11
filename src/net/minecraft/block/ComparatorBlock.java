@@ -108,12 +108,12 @@ implements BlockEntityProvider {
         BlockPos lv2 = pos.offset(lv);
         BlockState lv3 = world.getBlockState(lv2);
         if (lv3.hasComparatorOutput()) {
-            i = lv3.getComparatorOutput(world, lv2);
+            i = lv3.getComparatorOutput(world, lv2, lv.getOpposite());
         } else if (i < 15 && lv3.isSolidBlock(world, lv2)) {
             lv2 = lv2.offset(lv);
             lv3 = world.getBlockState(lv2);
             ItemFrameEntity lv4 = this.getAttachedItemFrame(world, lv, lv2);
-            int j = Math.max(lv4 == null ? Integer.MIN_VALUE : lv4.getComparatorPower(), lv3.hasComparatorOutput() ? lv3.getComparatorOutput(world, lv2) : Integer.MIN_VALUE);
+            int j = Math.max(lv4 == null ? Integer.MIN_VALUE : lv4.getComparatorPower(), lv3.hasComparatorOutput() ? lv3.getComparatorOutput(world, lv2, lv.getOpposite()) : Integer.MIN_VALUE);
             if (j != Integer.MIN_VALUE) {
                 i = j;
             }

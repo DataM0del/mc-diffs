@@ -6,6 +6,7 @@ package net.minecraft.structure.processor;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.SharedConstants;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.command.argument.BlockArgumentParser;
@@ -33,7 +34,7 @@ extends StructureProcessor {
     public StructureTemplate.StructureBlockInfo process(WorldView world, BlockPos pos, BlockPos pivot, StructureTemplate.StructureBlockInfo originalBlockInfo, StructureTemplate.StructureBlockInfo currentBlockInfo, StructurePlacementData data) {
         BlockState lv3;
         BlockState lv = currentBlockInfo.state();
-        if (!lv.isOf(Blocks.JIGSAW)) {
+        if (!lv.isOf(Blocks.JIGSAW) || SharedConstants.KEEP_JIGSAW_BLOCKS_DURING_STRUCTURE_GEN) {
             return currentBlockInfo;
         }
         if (currentBlockInfo.nbt() == null) {

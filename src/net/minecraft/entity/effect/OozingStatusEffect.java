@@ -48,7 +48,7 @@ extends StatusEffect {
         int k = world.getGameRules().getInt(GameRules.MAX_ENTITY_CRAMMING);
         int l = OozingStatusEffect.getSlimesToSpawn(k, SlimeCounter.around(entity), j);
         for (int m = 0; m < l; ++m) {
-            this.spawnSlime(entity.getWorld(), entity.getX(), entity.getY() + 0.5, entity.getZ());
+            this.spawnSlime(entity.getEntityWorld(), entity.getX(), entity.getY() + 0.5, entity.getZ());
         }
     }
 
@@ -69,7 +69,7 @@ extends StatusEffect {
         public static SlimeCounter around(LivingEntity entity) {
             return limit -> {
                 ArrayList list = new ArrayList();
-                entity.getWorld().collectEntitiesByType(EntityType.SLIME, entity.getBoundingBox().expand(2.0), slime -> slime != entity, list, limit);
+                entity.getEntityWorld().collectEntitiesByType(EntityType.SLIME, entity.getBoundingBox().expand(2.0), slime -> slime != entity, list, limit);
                 return list.size();
             };
         }

@@ -11,14 +11,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.BreezeEntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.BreezeEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.entity.state.BreezeEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
@@ -29,16 +27,15 @@ extends FeatureRenderer<BreezeEntityRenderState, BreezeEntityModel> {
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/breeze/breeze_wind.png");
     private final BreezeEntityModel model;
 
-    public BreezeWindFeatureRenderer(EntityRendererFactory.Context entityRendererContext, FeatureRendererContext<BreezeEntityRenderState, BreezeEntityModel> featureContext) {
-        super(featureContext);
-        this.model = new BreezeEntityModel(entityRendererContext.getPart(EntityModelLayers.BREEZE_WIND));
+    public BreezeWindFeatureRenderer(FeatureRendererContext<BreezeEntityRenderState, BreezeEntityModel> arg, LoadedEntityModels arg2) {
+        super(arg);
+        this.model = new BreezeEntityModel(arg2.getModelPart(EntityModelLayers.BREEZE_WIND));
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, BreezeEntityRenderState arg3, float f, float g) {
-        VertexConsumer lv = arg2.getBuffer(RenderLayer.getBreezeWind(TEXTURE, this.getXOffset(arg3.age) % 1.0f, 0.0f));
-        this.model.setAngles(arg3);
-        BreezeEntityRenderer.updatePartVisibility(this.model, this.model.getWindBody()).render(arg, lv, i, OverlayTexture.DEFAULT_UV);
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, BreezeEntityRenderState arg3, float f, float g) {
+        RenderLayer lv = RenderLayer.getBreezeWind(TEXTURE, this.getXOffset(arg3.age) % 1.0f, 0.0f);
+        arg2.getBatchingQueue(1).submitModel(this.model, arg3, arg, lv, i, OverlayTexture.DEFAULT_UV, -1, null, arg3.outlineColor, null);
     }
 
     private float getXOffset(float tickProgress) {

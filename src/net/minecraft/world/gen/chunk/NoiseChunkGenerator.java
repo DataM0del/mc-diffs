@@ -85,6 +85,9 @@ extends ChunkGenerator {
         AquiferSampler.FluidLevel lv2 = new AquiferSampler.FluidLevel(i, settings.defaultFluid());
         AquiferSampler.FluidLevel lv3 = new AquiferSampler.FluidLevel(DimensionType.MIN_HEIGHT * 2, Blocks.AIR.getDefaultState());
         return (x, y, z) -> {
+            if (SharedConstants.DISABLE_FLUID_GENERATION) {
+                return lv3;
+            }
             if (y < Math.min(-54, i)) {
                 return lv;
             }
@@ -141,7 +144,7 @@ extends ChunkGenerator {
         NoiseRouter lv = noiseConfig.getNoiseRouter();
         DensityFunction.UnblendedNoisePos lv2 = new DensityFunction.UnblendedNoisePos(pos.getX(), pos.getY(), pos.getZ());
         double d = lv.ridges().sample(lv2);
-        text.add("NoiseRouter T: " + decimalFormat.format(lv.temperature().sample(lv2)) + " V: " + decimalFormat.format(lv.vegetation().sample(lv2)) + " C: " + decimalFormat.format(lv.continents().sample(lv2)) + " E: " + decimalFormat.format(lv.erosion().sample(lv2)) + " D: " + decimalFormat.format(lv.depth().sample(lv2)) + " W: " + decimalFormat.format(d) + " PV: " + decimalFormat.format(DensityFunctions.getPeaksValleysNoise((float)d)) + " AS: " + decimalFormat.format(lv.initialDensityWithoutJaggedness().sample(lv2)) + " N: " + decimalFormat.format(lv.finalDensity().sample(lv2)));
+        text.add("NoiseRouter T: " + decimalFormat.format(lv.temperature().sample(lv2)) + " V: " + decimalFormat.format(lv.vegetation().sample(lv2)) + " C: " + decimalFormat.format(lv.continents().sample(lv2)) + " E: " + decimalFormat.format(lv.erosion().sample(lv2)) + " D: " + decimalFormat.format(lv.depth().sample(lv2)) + " W: " + decimalFormat.format(d) + " PV: " + decimalFormat.format(DensityFunctions.getPeaksValleysNoise((float)d)) + " PS: " + decimalFormat.format(lv.preliminarySurfaceLevel().sample(lv2)) + " N: " + decimalFormat.format(lv.finalDensity().sample(lv2)));
     }
 
     private OptionalInt sampleHeightmap(HeightLimitView world, NoiseConfig noiseConfig, int x, int z, @Nullable MutableObject<VerticalBlockSample> columnSample, @Nullable Predicate<BlockState> stopPredicate) {
@@ -198,7 +201,7 @@ extends ChunkGenerator {
 
     @Override
     public void buildSurface(ChunkRegion region, StructureAccessor structures, NoiseConfig noiseConfig, Chunk chunk) {
-        if (SharedConstants.isOutsideGenerationArea(chunk.getPos())) {
+        if (SharedConstants.isOutsideGenerationArea(chunk.getPos()) || SharedConstants.DISABLE_SURFACE) {
             return;
         }
         HeightContext lv = new HeightContext(this, region);
@@ -214,6 +217,9 @@ extends ChunkGenerator {
 
     @Override
     public void carve(ChunkRegion chunkRegion, long seed, NoiseConfig noiseConfig, BiomeAccess biomeAccess, StructureAccessor structureAccessor, Chunk chunk) {
+        if (SharedConstants.DISABLE_CARVERS) {
+            return;
+        }
         BiomeAccess lv = biomeAccess.withSource((biomeX, biomeY, biomeZ) -> this.biomeSource.getBiome(biomeX, biomeY, biomeZ, noiseConfig.getMultiNoiseSampler()));
         ChunkRandom lv2 = new ChunkRandom(new CheckedRandom(RandomSeed.getSeed()));
         int i = 8;
@@ -334,6 +340,11 @@ extends ChunkGenerator {
     }
 
     private BlockState getBlockState(ChunkNoiseSampler chunkNoiseSampler, int x, int y, int z, BlockState state) {
+        int l;
+        int m;
+        if (SharedConstants.AQUIFERS && z >= 0 && z % 4 == 0 && y == (m = (l = chunkNoiseSampler.estimateSurfaceHeight(x, z)) + 8)) {
+            state = m < this.getSeaLevel() ? Blocks.SLIME_BLOCK.getDefaultState() : Blocks.HONEY_BLOCK.getDefaultState();
+        }
         return state;
     }
 

@@ -27,9 +27,9 @@ extends MobEntityRenderer<T, CreakingEntityRenderState, CreakingEntityModel> {
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/creaking/creaking.png");
     private static final Identifier EYES_TEXTURE = Identifier.ofVanilla("textures/entity/creaking/creaking_eyes.png");
 
-    public CreakingEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, new CreakingEntityModel(arg.getPart(EntityModelLayers.CREAKING)), 0.6f);
-        this.addFeature(new EmissiveFeatureRenderer<CreakingEntityRenderState, CreakingEntityModel>(this, EYES_TEXTURE, (state, tickProgress) -> 1.0f, CreakingEntityModel::getEmissiveParts, RenderLayer::getEyes, true));
+    public CreakingEntityRenderer(EntityRendererFactory.Context arg2) {
+        super(arg2, new CreakingEntityModel(arg2.getPart(EntityModelLayers.CREAKING)), 0.6f);
+        this.addFeature(new EmissiveFeatureRenderer<CreakingEntityRenderState, CreakingEntityModel>(this, arg -> EYES_TEXTURE, (state, tickProgress) -> state.glowingEyes ? 1.0f : 0.0f, new CreakingEntityModel(arg2.getPart(EntityModelLayers.CREAKING_EYES)), RenderLayer::getEyes, true));
     }
 
     @Override

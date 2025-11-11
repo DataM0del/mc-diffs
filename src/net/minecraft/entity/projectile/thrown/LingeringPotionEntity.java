@@ -36,7 +36,7 @@ extends PotionEntity {
 
     @Override
     public void spawnAreaEffectCloud(ServerWorld world, ItemStack stack, HitResult hitResult) {
-        AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getWorld(), this.getX(), this.getY(), this.getZ());
+        AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ());
         Entity entity = this.getOwner();
         if (entity instanceof LivingEntity) {
             LivingEntity lv2 = (LivingEntity)entity;

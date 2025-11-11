@@ -31,10 +31,10 @@ public class ResourcePackOrganizer {
     final List<ResourcePackProfile> enabledPacks;
     final List<ResourcePackProfile> disabledPacks;
     final Function<ResourcePackProfile, Identifier> iconIdSupplier;
-    final Runnable updateCallback;
+    final Consumer<AbstractPack> updateCallback;
     private final Consumer<ResourcePackManager> applier;
 
-    public ResourcePackOrganizer(Runnable updateCallback, Function<ResourcePackProfile, Identifier> iconIdSupplier, ResourcePackManager resourcePackManager, Consumer<ResourcePackManager> applier) {
+    public ResourcePackOrganizer(Consumer<AbstractPack> updateCallback, Function<ResourcePackProfile, Identifier> iconIdSupplier, ResourcePackManager resourcePackManager, Consumer<ResourcePackManager> applier) {
         this.updateCallback = updateCallback;
         this.iconIdSupplier = iconIdSupplier;
         this.resourcePackManager = resourcePackManager;
@@ -135,7 +135,7 @@ public class ResourcePackOrganizer {
     }
 
     @Environment(value=EnvType.CLIENT)
-    abstract class AbstractPack
+    public abstract class AbstractPack
     implements Pack {
         private final ResourcePackProfile profile;
 
@@ -190,7 +190,7 @@ public class ResourcePackOrganizer {
         protected void toggle() {
             this.getCurrentList().remove(this.profile);
             this.profile.getInitialPosition().insert(this.getOppositeList(), this.profile, ResourcePackProfile::getPosition, true);
-            ResourcePackOrganizer.this.updateCallback.run();
+            ResourcePackOrganizer.this.updateCallback.accept(this);
             ResourcePackOrganizer.this.refreshEnabledProfiles();
             this.toggleHighContrastOption();
         }
@@ -207,7 +207,7 @@ public class ResourcePackOrganizer {
             int j = list.indexOf(this.profile);
             list.remove(j);
             list.add(j + offset, this.profile);
-            ResourcePackOrganizer.this.updateCallback.run();
+            ResourcePackOrganizer.this.updateCallback.accept(this);
         }
 
         @Override

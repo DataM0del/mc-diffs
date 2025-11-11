@@ -68,20 +68,6 @@ public abstract class RenderPhase {
         }
         return MinecraftClient.getInstance().getFramebuffer();
     });
-    protected static final Target TRANSLUCENT_TARGET = new Target("translucent_target", () -> {
-        Framebuffer lv = MinecraftClient.getInstance().worldRenderer.getTranslucentFramebuffer();
-        if (lv != null) {
-            return lv;
-        }
-        return MinecraftClient.getInstance().getFramebuffer();
-    });
-    protected static final Target PARTICLES_TARGET = new Target("particles_target", () -> {
-        Framebuffer lv = MinecraftClient.getInstance().worldRenderer.getParticlesFramebuffer();
-        if (lv != null) {
-            return lv;
-        }
-        return MinecraftClient.getInstance().getFramebuffer();
-    });
     protected static final Target WEATHER_TARGET = new Target("weather_target", () -> {
         Framebuffer lv = MinecraftClient.getInstance().worldRenderer.getWeatherFramebuffer();
         if (lv != null) {

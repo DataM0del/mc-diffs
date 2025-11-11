@@ -12,8 +12,8 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.TestableWorld;
 
 public abstract class CaveSurface {
-    public static Bounded method_35326(int i, int j) {
-        return new Bounded(i - 1, j + 1);
+    public static Bounded method_35326(int floor, int ceiling) {
+        return new Bounded(floor - 1, ceiling + 1);
     }
 
     public static Bounded createBounded(int floor, int ceiling) {

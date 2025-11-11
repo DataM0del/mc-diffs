@@ -39,10 +39,10 @@ public interface Hoglin {
         }
         double g = target.getX() - attacker.getX();
         double h = target.getZ() - attacker.getZ();
-        float i = attacker.getWorld().random.nextInt(21) - 10;
-        double j = f * (double)(attacker.getWorld().random.nextFloat() * 0.5f + 0.2f);
+        float i = attacker.getEntityWorld().random.nextInt(21) - 10;
+        double j = f * (double)(attacker.getEntityWorld().random.nextFloat() * 0.5f + 0.2f);
         Vec3d lv = new Vec3d(g, 0.0, h).normalize().multiply(j).rotateY(i);
-        double k = f * (double)attacker.getWorld().random.nextFloat() * 0.5;
+        double k = f * (double)attacker.getEntityWorld().random.nextFloat() * 0.5;
         target.addVelocity(lv.x, k, lv.z);
         target.velocityModified = true;
     }

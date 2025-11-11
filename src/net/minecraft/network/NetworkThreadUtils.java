@@ -5,13 +5,13 @@ package net.minecraft.network;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.OffThreadException;
+import net.minecraft.network.PacketApplyBatcher;
 import net.minecraft.network.listener.PacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
-import net.minecraft.util.thread.ThreadExecutor;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -19,26 +19,12 @@ public class NetworkThreadUtils {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static <T extends PacketListener> void forceMainThread(Packet<T> packet, T listener, ServerWorld world) throws OffThreadException {
-        NetworkThreadUtils.forceMainThread(packet, listener, world.getServer());
+        NetworkThreadUtils.forceMainThread(packet, listener, world.getServer().getPacketApplyBatcher());
     }
 
-    public static <T extends PacketListener> void forceMainThread(Packet<T> packet, T listener, ThreadExecutor<?> engine) throws OffThreadException {
-        if (!engine.isOnThread()) {
-            engine.executeSync(() -> {
-                if (listener.accepts(packet)) {
-                    try {
-                        packet.apply(listener);
-                    } catch (Exception exception) {
-                        CrashException lv;
-                        if (exception instanceof CrashException && (lv = (CrashException)exception).getCause() instanceof OutOfMemoryError) {
-                            throw NetworkThreadUtils.createCrashException(exception, packet, listener);
-                        }
-                        listener.onPacketException(packet, exception);
-                    }
-                } else {
-                    LOGGER.debug("Ignoring packet due to disconnection: {}", (Object)packet);
-                }
-            });
+    public static <T extends PacketListener> void forceMainThread(Packet<T> packet, T listener, PacketApplyBatcher batcher) throws OffThreadException {
+        if (!batcher.isOnThread()) {
+            batcher.add(listener, packet);
             throw OffThreadException.INSTANCE;
         }
     }

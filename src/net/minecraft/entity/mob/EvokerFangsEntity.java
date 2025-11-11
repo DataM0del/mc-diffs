@@ -52,13 +52,13 @@ implements Ownable {
     }
 
     public void setOwner(@Nullable LivingEntity owner) {
-        this.owner = owner != null ? new LazyEntityReference<LivingEntity>(owner) : null;
+        this.owner = LazyEntityReference.of(owner);
     }
 
     @Override
     @Nullable
     public LivingEntity getOwner() {
-        return LazyEntityReference.resolve(this.owner, this.getWorld(), LivingEntity.class);
+        return LazyEntityReference.getLivingEntity(this.owner, this.getEntityWorld());
     }
 
     @Override
@@ -76,7 +76,7 @@ implements Ownable {
     @Override
     public void tick() {
         super.tick();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.playingAnimation) {
                 --this.ticksLeft;
                 if (this.ticksLeft == 14) {
@@ -87,19 +87,19 @@ implements Ownable {
                         double g = (this.random.nextDouble() * 2.0 - 1.0) * 0.3;
                         double h = 0.3 + this.random.nextDouble() * 0.3;
                         double j = (this.random.nextDouble() * 2.0 - 1.0) * 0.3;
-                        this.getWorld().addParticleClient(ParticleTypes.CRIT, d, e + 1.0, f, g, h, j);
+                        this.getEntityWorld().addParticleClient(ParticleTypes.CRIT, d, e + 1.0, f, g, h, j);
                     }
                 }
             }
         } else if (--this.warmup < 0) {
             if (this.warmup == -8) {
-                List<LivingEntity> list = this.getWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox().expand(0.2, 0.0, 0.2));
+                List<LivingEntity> list = this.getEntityWorld().getNonSpectatingEntities(LivingEntity.class, this.getBoundingBox().expand(0.2, 0.0, 0.2));
                 for (LivingEntity lv : list) {
                     this.damage(lv);
                 }
             }
             if (!this.startedAttack) {
-                this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_ATTACK_SOUND);
+                this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_ATTACK_SOUND);
                 this.startedAttack = true;
             }
             if (--this.ticksLeft < 0) {
@@ -121,7 +121,7 @@ implements Ownable {
                 return;
             }
             DamageSource lv2 = this.getDamageSources().indirectMagic(this, lv);
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld && target.damage(lv3 = (ServerWorld)world, lv2, 6.0f)) {
                 EnchantmentHelper.onTargetDamaged(lv3, target, lv2);
             }
@@ -134,7 +134,7 @@ implements Ownable {
         if (status == EntityStatuses.PLAY_ATTACK_SOUND) {
             this.playingAnimation = true;
             if (!this.isSilent()) {
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_EVOKER_FANGS_ATTACK, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.2f + 0.85f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_EVOKER_FANGS_ATTACK, this.getSoundCategory(), 1.0f, this.random.nextFloat() * 0.2f + 0.85f, false);
             }
         }
     }

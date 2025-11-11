@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.report.AbuseReportReasonScreen;
 import net.minecraft.client.gui.screen.report.ReportScreen;
@@ -23,7 +24,7 @@ import net.minecraft.client.session.report.AbuseReportContext;
 import net.minecraft.client.session.report.AbuseReportReason;
 import net.minecraft.client.session.report.AbuseReportType;
 import net.minecraft.client.session.report.SkinAbuseReport;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
 
 @Environment(value=EnvType.CLIENT)
@@ -77,11 +78,11 @@ extends ReportScreen<SkinAbuseReport.Builder> {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (super.mouseReleased(mouseX, mouseY, button)) {
+    public boolean mouseReleased(Click click) {
+        if (super.mouseReleased(click)) {
             return true;
         }
-        return this.commentsBox.mouseReleased(mouseX, mouseY, button);
+        return this.commentsBox.mouseReleased(click);
     }
 }
 

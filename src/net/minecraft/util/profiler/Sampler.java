@@ -47,6 +47,9 @@ public class Sampler {
     }
 
     public static <T> Builder<T> builder(String name, SampleType type, ToDoubleFunction<T> retriever, T context) {
+        if (retriever == null) {
+            throw new IllegalStateException();
+        }
         return new Builder<T>(name, type, retriever, context);
     }
 

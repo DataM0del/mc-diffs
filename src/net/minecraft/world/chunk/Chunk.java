@@ -29,7 +29,6 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.structure.StructureStart;
@@ -53,6 +52,7 @@ import net.minecraft.world.biome.source.util.MultiNoiseUtil;
 import net.minecraft.world.chunk.BelowZeroRetrogen;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.chunk.PalettesFactory;
 import net.minecraft.world.chunk.UpgradeData;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.ChunkSkyLight;
@@ -95,7 +95,7 @@ StructureHolder {
     protected final HeightLimitView heightLimitView;
     protected final ChunkSection[] sectionArray;
 
-    public Chunk(ChunkPos pos, UpgradeData upgradeData, HeightLimitView heightLimitView, Registry<Biome> biomeRegistry, long inhabitedTime, @Nullable ChunkSection[] sectionArray, @Nullable BlendingData blendingData) {
+    public Chunk(ChunkPos pos, UpgradeData upgradeData, HeightLimitView heightLimitView, PalettesFactory palettesFactory, long inhabitedTime, @Nullable ChunkSection[] sectionArray, @Nullable BlendingData blendingData) {
         this.pos = pos;
         this.upgradeData = upgradeData;
         this.heightLimitView = heightLimitView;
@@ -111,13 +111,13 @@ StructureHolder {
                 LOGGER.warn("Could not set level chunk sections, array length is {} instead of {}", (Object)sectionArray.length, (Object)this.sectionArray.length);
             }
         }
-        Chunk.fillSectionArray(biomeRegistry, this.sectionArray);
+        Chunk.fillSectionArray(palettesFactory, this.sectionArray);
     }
 
-    private static void fillSectionArray(Registry<Biome> biomeRegistry, ChunkSection[] sectionArray) {
+    private static void fillSectionArray(PalettesFactory palettesFactory, ChunkSection[] sectionArray) {
         for (int i = 0; i < sectionArray.length; ++i) {
             if (sectionArray[i] != null) continue;
-            sectionArray[i] = new ChunkSection(biomeRegistry);
+            sectionArray[i] = new ChunkSection(palettesFactory);
         }
     }
 
@@ -187,7 +187,7 @@ StructureHolder {
         Heightmap lv = this.heightmaps.get(type);
         if (lv == null) {
             if (SharedConstants.isDevelopment && this instanceof WorldChunk) {
-                LOGGER.error("Unprimed heightmap: " + String.valueOf(type) + " " + x + " " + z);
+                LOGGER.error("Unprimed heightmap: {} {} {}", type, x, z);
             }
             Heightmap.populateHeightmaps(this, EnumSet.of(type));
             lv = this.heightmaps.get(type);

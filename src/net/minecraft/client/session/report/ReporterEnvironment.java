@@ -11,6 +11,7 @@ import com.mojang.authlib.yggdrasil.request.AbuseReportRequest;
 import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.realms.dto.RealmsServer;
 import org.jetbrains.annotations.Nullable;
@@ -59,7 +60,7 @@ public record ReporterEnvironment(String clientVersion, @Nullable Server server)
 
     private static String getVersion() {
         StringBuilder stringBuilder = new StringBuilder();
-        stringBuilder.append("1.21.8");
+        stringBuilder.append(SharedConstants.getGameVersion().id());
         if (MinecraftClient.getModStatus().isModded()) {
             stringBuilder.append(" (modded)");
         }

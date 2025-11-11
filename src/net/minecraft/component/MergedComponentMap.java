@@ -84,6 +84,11 @@ implements ComponentMap {
     }
 
     @Nullable
+    public <T> T set(Component<T> component) {
+        return this.set(component.type(), component.value());
+    }
+
+    @Nullable
     public <T> T remove(ComponentType<? extends T> type) {
         this.onWrite();
         T object = this.baseComponents.get(type);

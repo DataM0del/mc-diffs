@@ -30,7 +30,7 @@ implements LookTarget {
 
     @Override
     public Vec3d getPos() {
-        return this.useEyeHeight ? this.entity.getPos().add(0.0, this.entity.getStandingEyeHeight(), 0.0) : this.entity.getPos();
+        return this.useEyeHeight ? this.entity.getEntityPos().add(0.0, this.entity.getStandingEyeHeight(), 0.0) : this.entity.getEntityPos();
     }
 
     @Override

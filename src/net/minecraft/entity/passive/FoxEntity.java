@@ -167,7 +167,7 @@ extends AnimalEntity {
         this.followBabyTurtleGoal = new ActiveTargetGoal<TurtleEntity>(this, TurtleEntity.class, 10, false, false, TurtleEntity.BABY_TURTLE_ON_LAND_FILTER);
         this.followFishGoal = new ActiveTargetGoal<FishEntity>(this, FishEntity.class, 20, false, false, (entity, world) -> entity instanceof SchoolingFishEntity);
         this.goalSelector.add(0, new FoxSwimGoal());
-        this.goalSelector.add(0, new PowderSnowJumpGoal(this, this.getWorld()));
+        this.goalSelector.add(0, new PowderSnowJumpGoal(this, this.getEntityWorld()));
         this.goalSelector.add(1, new StopWanderingGoal());
         this.goalSelector.add(2, new EscapeWhenNotAggressiveGoal(2.2));
         this.goalSelector.add(3, new MateGoal(this, 1.0));
@@ -192,20 +192,20 @@ extends AnimalEntity {
 
     @Override
     public void tickMovement() {
-        if (!this.getWorld().isClient && this.isAlive() && this.canActVoluntarily()) {
+        if (!this.getEntityWorld().isClient() && this.isAlive() && this.canActVoluntarily()) {
             LivingEntity lv3;
             ++this.eatingTime;
             ItemStack lv = this.getEquippedStack(EquipmentSlot.MAINHAND);
             if (this.canEat(lv)) {
                 if (this.eatingTime > 600) {
-                    ItemStack lv2 = lv.finishUsing(this.getWorld(), this);
+                    ItemStack lv2 = lv.finishUsing(this.getEntityWorld(), this);
                     if (!lv2.isEmpty()) {
                         this.equipStack(EquipmentSlot.MAINHAND, lv2);
                     }
                     this.eatingTime = 0;
                 } else if (this.eatingTime > 560 && this.random.nextFloat() < 0.1f) {
                     this.playEatSound();
-                    this.getWorld().sendEntityStatus(this, EntityStatuses.CREATE_EATING_PARTICLES);
+                    this.getEntityWorld().sendEntityStatus(this, EntityStatuses.CREATE_EATING_PARTICLES);
                 }
             }
             if ((lv3 = this.getTarget()) == null || !lv3.isAlive()) {
@@ -249,7 +249,7 @@ extends AnimalEntity {
             if (!lv.isEmpty()) {
                 for (int i = 0; i < 8; ++i) {
                     Vec3d lv2 = new Vec3d(((double)this.random.nextFloat() - 0.5) * 0.1, Math.random() * 0.1 + 0.1, 0.0).rotateX(-this.getPitch() * ((float)Math.PI / 180)).rotateY(-this.getYaw() * ((float)Math.PI / 180));
-                    this.getWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, lv), this.getX() + this.getRotationVector().x / 2.0, this.getY(), this.getZ() + this.getRotationVector().z / 2.0, lv2.x, lv2.y + 0.05, lv2.z);
+                    this.getEntityWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, lv), this.getX() + this.getRotationVector().x / 2.0, this.getY(), this.getZ() + this.getRotationVector().z / 2.0, lv2.x, lv2.y + 0.05, lv2.z);
                 }
             }
         } else {
@@ -360,7 +360,7 @@ extends AnimalEntity {
     }
 
     void trust(LivingEntity entity) {
-        this.trust(new LazyEntityReference<LivingEntity>(entity));
+        this.trust(LazyEntityReference.of(entity));
     }
 
     private void trust(LazyEntityReference<LivingEntity> entity) {
@@ -390,7 +390,7 @@ extends AnimalEntity {
         this.setVariant(view.read("Type", Variant.CODEC).orElse(Variant.DEFAULT));
         this.setSitting(view.getBoolean("Sitting", false));
         this.setCrouching(view.getBoolean("Crouching", false));
-        if (this.getWorld() instanceof ServerWorld) {
+        if (this.getEntityWorld() instanceof ServerWorld) {
             this.addTypeSpecificGoals();
         }
     }
@@ -457,19 +457,19 @@ extends AnimalEntity {
     }
 
     private void spit(ItemStack stack) {
-        if (stack.isEmpty() || this.getWorld().isClient) {
+        if (stack.isEmpty() || this.getEntityWorld().isClient()) {
             return;
         }
-        ItemEntity lv = new ItemEntity(this.getWorld(), this.getX() + this.getRotationVector().x, this.getY() + 1.0, this.getZ() + this.getRotationVector().z, stack);
+        ItemEntity lv = new ItemEntity(this.getEntityWorld(), this.getX() + this.getRotationVector().x, this.getY() + 1.0, this.getZ() + this.getRotationVector().z, stack);
         lv.setPickupDelay(40);
         lv.setThrower(this);
         this.playSound(SoundEvents.ENTITY_FOX_SPIT, 1.0f, 1.0f);
-        this.getWorld().spawnEntity(lv);
+        this.getEntityWorld().spawnEntity(lv);
     }
 
     private void dropItem(ItemStack stack) {
-        ItemEntity lv = new ItemEntity(this.getWorld(), this.getX(), this.getY(), this.getZ(), stack);
-        this.getWorld().spawnEntity(lv);
+        ItemEntity lv = new ItemEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ(), stack);
+        this.getEntityWorld().spawnEntity(lv);
     }
 
     @Override
@@ -495,16 +495,16 @@ extends AnimalEntity {
         super.tick();
         if (this.canActVoluntarily()) {
             boolean bl = this.isTouchingWater();
-            if (bl || this.getTarget() != null || this.getWorld().isThundering()) {
+            if (bl || this.getTarget() != null || this.getEntityWorld().isThundering()) {
                 this.stopSleeping();
             }
             if (bl || this.isSleeping()) {
                 this.setSitting(false);
             }
-            if (this.isWalking() && this.getWorld().random.nextFloat() < 0.2f) {
+            if (this.isWalking() && this.getEntityWorld().random.nextFloat() < 0.2f) {
                 BlockPos lv = this.getBlockPos();
-                BlockState lv2 = this.getWorld().getBlockState(lv);
-                this.getWorld().syncWorldEvent(WorldEvents.BLOCK_BROKEN, lv, Block.getRawIdFromState(lv2));
+                BlockState lv2 = this.getEntityWorld().getBlockState(lv);
+                this.getEntityWorld().syncWorldEvent(WorldEvents.BLOCK_BROKEN, lv, Block.getRawIdFromState(lv2));
             }
         }
         this.lastHeadRollProgress = this.headRollProgress;
@@ -609,7 +609,7 @@ extends AnimalEntity {
         if (this.isSleeping()) {
             return SoundEvents.ENTITY_FOX_SLEEP;
         }
-        if (!this.getWorld().isDay() && this.random.nextFloat() < 0.1f && (list = this.getWorld().getEntitiesByClass(PlayerEntity.class, this.getBoundingBox().expand(16.0, 16.0, 16.0), EntityPredicates.EXCEPT_SPECTATOR)).isEmpty()) {
+        if (!this.getEntityWorld().isDay() && this.random.nextFloat() < 0.1f && (list = this.getEntityWorld().getEntitiesByClass(PlayerEntity.class, this.getBoundingBox().expand(16.0, 16.0, 16.0), EntityPredicates.EXCEPT_SPECTATOR)).isEmpty()) {
             return SoundEvents.ENTITY_FOX_SCREECH;
         }
         return SoundEvents.ENTITY_FOX_AMBIENT;
@@ -650,7 +650,7 @@ extends AnimalEntity {
             double g = f == 0.0 ? 0.0 : d * (double)((float)j / 6.0f);
             double h = f == 0.0 ? e * (double)((float)j / 6.0f) : g / f;
             for (int k = 1; k < 4; ++k) {
-                if (fox.getWorld().getBlockState(BlockPos.ofFloored(fox.getX() + h, fox.getY() + (double)k, fox.getZ() + g)).isReplaceable()) continue;
+                if (fox.getEntityWorld().getBlockState(BlockPos.ofFloored(fox.getX() + h, fox.getY() + (double)k, fox.getZ() + g)).isReplaceable()) continue;
                 return false;
             }
         }
@@ -986,8 +986,8 @@ extends AnimalEntity {
                 }
             }
             if (lv != null && FoxEntity.this.distanceTo(lv) <= 2.0f) {
-                FoxEntity.this.tryAttack(JumpChasingGoal.castToServerWorld(FoxEntity.this.getWorld()), lv);
-            } else if (FoxEntity.this.getPitch() > 0.0f && FoxEntity.this.isOnGround() && (float)FoxEntity.this.getVelocity().y != 0.0f && FoxEntity.this.getWorld().getBlockState(FoxEntity.this.getBlockPos()).isOf(Blocks.SNOW)) {
+                FoxEntity.this.tryAttack(JumpChasingGoal.castToServerWorld(FoxEntity.this.getEntityWorld()), lv);
+            } else if (FoxEntity.this.getPitch() > 0.0f && FoxEntity.this.isOnGround() && (float)FoxEntity.this.getVelocity().y != 0.0f && FoxEntity.this.getEntityWorld().getBlockState(FoxEntity.this.getBlockPos()).isOf(Blocks.SNOW)) {
                 FoxEntity.this.setPitch(60.0f);
                 FoxEntity.this.setTarget(null);
                 FoxEntity.this.setWalking(true);
@@ -1009,7 +1009,7 @@ extends AnimalEntity {
             if (FoxEntity.this.isSleeping() || this.mob.getTarget() != null) {
                 return false;
             }
-            if (FoxEntity.this.getWorld().isThundering() && FoxEntity.this.getWorld().isSkyVisible(this.mob.getBlockPos())) {
+            if (FoxEntity.this.getEntityWorld().isThundering() && FoxEntity.this.getEntityWorld().isSkyVisible(this.mob.getBlockPos())) {
                 return this.targetShadedPos();
             }
             if (this.timer > 0) {
@@ -1018,7 +1018,7 @@ extends AnimalEntity {
             }
             this.timer = 100;
             BlockPos lv = this.mob.getBlockPos();
-            return FoxEntity.this.getWorld().isDay() && FoxEntity.this.getWorld().isSkyVisible(lv) && !((ServerWorld)FoxEntity.this.getWorld()).isNearOccupiedPointOfInterest(lv) && this.targetShadedPos();
+            return FoxEntity.this.getEntityWorld().isDay() && FoxEntity.this.getEntityWorld().isSkyVisible(lv) && !((ServerWorld)FoxEntity.this.getEntityWorld()).isNearOccupiedPointOfInterest(lv) && this.targetShadedPos();
         }
 
         @Override
@@ -1083,7 +1083,7 @@ extends AnimalEntity {
                 --this.timer;
                 return false;
             }
-            return FoxEntity.this.getWorld().isDay() && this.isAtFavoredLocation() && !this.canCalmDown() && !FoxEntity.this.inPowderSnow;
+            return FoxEntity.this.getEntityWorld().isDay() && this.isAtFavoredLocation() && !this.canCalmDown() && !FoxEntity.this.inPowderSnow;
         }
 
         @Override
@@ -1197,10 +1197,10 @@ extends AnimalEntity {
         }
 
         protected void eatBerries() {
-            if (!EatBerriesGoal.castToServerWorld(FoxEntity.this.getWorld()).getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
+            if (!EatBerriesGoal.castToServerWorld(FoxEntity.this.getEntityWorld()).getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 return;
             }
-            BlockState lv = FoxEntity.this.getWorld().getBlockState(this.targetPos);
+            BlockState lv = FoxEntity.this.getEntityWorld().getBlockState(this.targetPos);
             if (lv.isOf(Blocks.SWEET_BERRY_BUSH)) {
                 this.pickSweetBerries(lv);
             } else if (CaveVines.hasBerries(lv)) {
@@ -1209,24 +1209,24 @@ extends AnimalEntity {
         }
 
         private void pickGlowBerries(BlockState state) {
-            CaveVines.pickBerries(FoxEntity.this, state, FoxEntity.this.getWorld(), this.targetPos);
+            CaveVines.pickBerries(FoxEntity.this, state, FoxEntity.this.getEntityWorld(), this.targetPos);
         }
 
         private void pickSweetBerries(BlockState state) {
             int i = state.get(SweetBerryBushBlock.AGE);
             state.with(SweetBerryBushBlock.AGE, 1);
-            int j = 1 + FoxEntity.this.getWorld().random.nextInt(2) + (i == 3 ? 1 : 0);
+            int j = 1 + FoxEntity.this.getEntityWorld().random.nextInt(2) + (i == 3 ? 1 : 0);
             ItemStack lv = FoxEntity.this.getEquippedStack(EquipmentSlot.MAINHAND);
             if (lv.isEmpty()) {
                 FoxEntity.this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.SWEET_BERRIES));
                 --j;
             }
             if (j > 0) {
-                Block.dropStack(FoxEntity.this.getWorld(), this.targetPos, new ItemStack(Items.SWEET_BERRIES, j));
+                Block.dropStack(FoxEntity.this.getEntityWorld(), this.targetPos, new ItemStack(Items.SWEET_BERRIES, j));
             }
             FoxEntity.this.playSound(SoundEvents.BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES, 1.0f, 1.0f);
-            FoxEntity.this.getWorld().setBlockState(this.targetPos, (BlockState)state.with(SweetBerryBushBlock.AGE, 1), Block.NOTIFY_LISTENERS);
-            FoxEntity.this.getWorld().emitGameEvent(GameEvent.BLOCK_CHANGE, this.targetPos, GameEvent.Emitter.of(FoxEntity.this));
+            FoxEntity.this.getEntityWorld().setBlockState(this.targetPos, (BlockState)state.with(SweetBerryBushBlock.AGE, 1), Block.NOTIFY_LISTENERS);
+            FoxEntity.this.getEntityWorld().emitGameEvent(GameEvent.BLOCK_CHANGE, this.targetPos, GameEvent.Emitter.of(FoxEntity.this));
         }
 
         @Override
@@ -1262,13 +1262,13 @@ extends AnimalEntity {
             if (FoxEntity.this.getRandom().nextInt(PickupItemGoal.toGoalTicks(10)) != 0) {
                 return false;
             }
-            List<ItemEntity> list = FoxEntity.this.getWorld().getEntitiesByClass(ItemEntity.class, FoxEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), PICKABLE_DROP_FILTER);
+            List<ItemEntity> list = FoxEntity.this.getEntityWorld().getEntitiesByClass(ItemEntity.class, FoxEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), PICKABLE_DROP_FILTER);
             return !list.isEmpty() && FoxEntity.this.getEquippedStack(EquipmentSlot.MAINHAND).isEmpty();
         }
 
         @Override
         public void tick() {
-            List<ItemEntity> list = FoxEntity.this.getWorld().getEntitiesByClass(ItemEntity.class, FoxEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), PICKABLE_DROP_FILTER);
+            List<ItemEntity> list = FoxEntity.this.getEntityWorld().getEntitiesByClass(ItemEntity.class, FoxEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), PICKABLE_DROP_FILTER);
             ItemStack lv = FoxEntity.this.getEquippedStack(EquipmentSlot.MAINHAND);
             if (lv.isEmpty() && !list.isEmpty()) {
                 FoxEntity.this.getNavigation().startMovingTo(list.get(0), 1.2f);
@@ -1277,7 +1277,7 @@ extends AnimalEntity {
 
         @Override
         public void start() {
-            List<ItemEntity> list = FoxEntity.this.getWorld().getEntitiesByClass(ItemEntity.class, FoxEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), PICKABLE_DROP_FILTER);
+            List<ItemEntity> list = FoxEntity.this.getEntityWorld().getEntitiesByClass(ItemEntity.class, FoxEntity.this.getBoundingBox().expand(8.0, 8.0, 8.0), PICKABLE_DROP_FILTER);
             if (!list.isEmpty()) {
                 FoxEntity.this.getNavigation().startMovingTo(list.get(0), 1.2f);
             }
@@ -1370,9 +1370,9 @@ extends AnimalEntity {
             if (this.reciprocalChance > 0 && this.mob.getRandom().nextInt(this.reciprocalChance) != 0) {
                 return false;
             }
-            ServerWorld lv = DefendFriendGoal.castToServerWorld(FoxEntity.this.getWorld());
+            ServerWorld lv = DefendFriendGoal.castToServerWorld(FoxEntity.this.getEntityWorld());
             for (LazyEntityReference<LivingEntity> lv2 : FoxEntity.this.getTrustedEntities().toList()) {
-                LivingEntity lv3 = lv2.resolve(lv, LivingEntity.class);
+                LivingEntity lv3 = lv2.getEntityByClass(lv, LivingEntity.class);
                 if (lv3 == null) continue;
                 this.friend = lv3;
                 this.offender = lv3.getAttacker();
@@ -1416,11 +1416,11 @@ extends AnimalEntity {
 
         protected boolean isAtFavoredLocation() {
             BlockPos lv = BlockPos.ofFloored(FoxEntity.this.getX(), FoxEntity.this.getBoundingBox().maxY, FoxEntity.this.getZ());
-            return !FoxEntity.this.getWorld().isSkyVisible(lv) && FoxEntity.this.getPathfindingFavor(lv) >= 0.0f;
+            return !FoxEntity.this.getEntityWorld().isSkyVisible(lv) && FoxEntity.this.getPathfindingFavor(lv) >= 0.0f;
         }
 
         protected boolean canCalmDown() {
-            return !CalmDownGoal.castToServerWorld(FoxEntity.this.getWorld()).getTargets(LivingEntity.class, this.WORRIABLE_ENTITY_PREDICATE, FoxEntity.this, FoxEntity.this.getBoundingBox().expand(12.0, 6.0, 12.0)).isEmpty();
+            return !CalmDownGoal.castToServerWorld(FoxEntity.this.getEntityWorld()).getTargets(LivingEntity.class, this.WORRIABLE_ENTITY_PREDICATE, FoxEntity.this, FoxEntity.this.getBoundingBox().expand(12.0, 6.0, 12.0)).isEmpty();
         }
     }
 

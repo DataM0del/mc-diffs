@@ -12,7 +12,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.SpriteContents;
 import net.minecraft.client.texture.SpriteDimensions;
-import net.minecraft.resource.metadata.ResourceMetadata;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
@@ -43,7 +42,7 @@ public final class MissingSprite {
 
     public static SpriteContents createSpriteContents() {
         NativeImage lv = MissingSprite.createImage(16, 16);
-        return new SpriteContents(MISSINGNO, new SpriteDimensions(16, 16), lv, ResourceMetadata.NONE);
+        return new SpriteContents(MISSINGNO, new SpriteDimensions(16, 16), lv);
     }
 
     public static Identifier getMissingSpriteId() {

@@ -17,10 +17,9 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.SkullBlock;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.SkullBlockEntityModel;
 import net.minecraft.client.render.block.entity.SkullBlockEntityRenderer;
-import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.model.special.SimpleSpecialModelRenderer;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -43,8 +42,8 @@ implements SimpleSpecialModelRenderer {
     }
 
     @Override
-    public void render(ItemDisplayContext displayContext, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, boolean glint) {
-        SkullBlockEntityRenderer.renderSkull(null, 180.0f, this.animation, matrices, vertexConsumers, light, this.model, this.renderLayer);
+    public void render(ItemDisplayContext displayContext, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, int overlay, boolean glint, int k) {
+        SkullBlockEntityRenderer.render(null, 180.0f, this.animation, matrices, queue, light, this.model, this.renderLayer, k, null);
     }
 
     @Override
@@ -52,7 +51,10 @@ implements SimpleSpecialModelRenderer {
         MatrixStack lv = new MatrixStack();
         lv.translate(0.5f, 0.0f, 0.5f);
         lv.scale(-1.0f, -1.0f, 1.0f);
-        this.model.setHeadRotation(this.animation, 180.0f, 0.0f);
+        SkullBlockEntityModel.SkullModelState lv2 = new SkullBlockEntityModel.SkullModelState();
+        lv2.poweredTicks = this.animation;
+        lv2.yaw = 180.0f;
+        this.model.setAngles(lv2);
         this.model.getRootPart().collectVertices(lv, vertices);
     }
 
@@ -71,8 +73,8 @@ implements SimpleSpecialModelRenderer {
 
         @Override
         @Nullable
-        public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
-            SkullBlockEntityModel lv = SkullBlockEntityRenderer.getModels(entityModels, this.kind);
+        public SpecialModelRenderer<?> bake(SpecialModelRenderer.BakeContext context) {
+            SkullBlockEntityModel lv = SkullBlockEntityRenderer.getModels(context.entityModelSet(), this.kind);
             Identifier lv2 = this.textureOverride.map(id -> id.withPath(texture -> "textures/entity/" + texture + ".png")).orElse(null);
             if (lv == null) {
                 return null;

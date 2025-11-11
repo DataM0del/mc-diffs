@@ -25,7 +25,7 @@ public class DamageUtil {
         float j = MathHelper.clamp(armor - damageAmount / i, armor * 0.2f, 20.0f);
         float k = j / 25.0f;
         ItemStack lv = damageSource.getWeaponStack();
-        if (lv != null && (world = armorWearer.getWorld()) instanceof ServerWorld) {
+        if (lv != null && (world = armorWearer.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             l = MathHelper.clamp(EnchantmentHelper.getArmorEffectiveness(lv2, lv, armorWearer, damageSource, k), 0.0f, 1.0f);
         } else {

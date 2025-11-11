@@ -110,7 +110,7 @@ implements BiomeSupplier {
         int r = 0;
         for (int t = s = bl ? 0 : p; t <= p; t += blockCheckInterval) {
             int u;
-            int n2 = u = SharedConstants.DEBUG_BIOME_SOURCE ? 0 : -t;
+            int n2 = u = SharedConstants.ONLY_GENERATE_HALF_THE_WORLD || SharedConstants.DEBUG_BIOME_SOURCE ? 0 : -t;
             while (u <= t) {
                 boolean bl2 = Math.abs(u) == t;
                 for (int v = -t; v <= t; v += blockCheckInterval) {

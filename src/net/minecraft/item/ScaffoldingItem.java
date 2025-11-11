@@ -36,7 +36,7 @@ extends BlockItem {
             int i = 0;
             BlockPos.Mutable lv6 = lv.mutableCopy().move(lv5);
             while (i < 7) {
-                if (!lv2.isClient && !lv2.isInBuildLimit(lv6)) {
+                if (!lv2.isClient() && !lv2.isInBuildLimit(lv6)) {
                     PlayerEntity lv7 = context.getPlayer();
                     int j = lv2.getTopYInclusive();
                     if (!(lv7 instanceof ServerPlayerEntity) || lv6.getY() <= j) break;

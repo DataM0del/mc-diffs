@@ -7,7 +7,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemSteerable;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -31,14 +30,14 @@ extends Item {
     @Override
     public ActionResult use(World world, PlayerEntity user, Hand hand) {
         ItemStack lv = user.getStackInHand(hand);
-        if (world.isClient) {
+        if (world.isClient()) {
             return ActionResult.PASS;
         }
         Entity lv2 = user.getControllingVehicle();
         if (user.hasVehicle() && lv2 instanceof ItemSteerable) {
             ItemSteerable lv3 = (ItemSteerable)((Object)lv2);
             if (lv2.getType() == this.target && lv3.consumeOnAStickItem()) {
-                EquipmentSlot lv4 = LivingEntity.getSlotForHand(hand);
+                EquipmentSlot lv4 = hand.getEquipmentSlot();
                 ItemStack lv5 = lv.damage(this.damagePerUse, Items.FISHING_ROD, user, lv4);
                 return ActionResult.SUCCESS_SERVER.withNewHandStack(lv5);
             }

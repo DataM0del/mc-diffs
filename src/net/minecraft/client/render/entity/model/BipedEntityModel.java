@@ -22,6 +22,7 @@ import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.BabyModelTransformer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.ModelTransformer;
 import net.minecraft.client.render.entity.model.ModelWithArms;
 import net.minecraft.client.render.entity.model.ModelWithHead;
@@ -35,7 +36,7 @@ import net.minecraft.util.math.MathHelper;
 @Environment(value=EnvType.CLIENT)
 public class BipedEntityModel<T extends BipedEntityRenderState>
 extends EntityModel<T>
-implements ModelWithArms,
+implements ModelWithArms<T>,
 ModelWithHead {
     public static final ModelTransformer BABY_TRANSFORMER = new BabyModelTransformer(true, 16.0f, 0.0f, 2.0f, 2.0f, 24.0f, Set.of("head"));
     public static final float field_32505 = 0.25f;
@@ -83,6 +84,30 @@ ModelWithHead {
         lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(5.0f, 2.0f + pivotOffsetY, 0.0f));
         lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(-1.9f, 12.0f + pivotOffsetY, 0.0f));
         lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(1.9f, 12.0f + pivotOffsetY, 0.0f));
+        return lv;
+    }
+
+    public static EquipmentModelData<ModelData> createEquipmentModelData(Dilation hatDilation, Dilation armorDilation) {
+        return BipedEntityModel.createEquipmentModelData(BipedEntityModel::createEquipmentModelData, hatDilation, armorDilation);
+    }
+
+    protected static EquipmentModelData<ModelData> createEquipmentModelData(Function<Dilation, ModelData> toModelData, Dilation hatDilation, Dilation armorDilation) {
+        ModelData lv = toModelData.apply(armorDilation);
+        lv.getRoot().resetChildrenExcept(Set.of("head"));
+        ModelData lv2 = toModelData.apply(armorDilation);
+        lv2.getRoot().resetChildrenExceptExact(Set.of("body", "left_arm", "right_arm"));
+        ModelData lv3 = toModelData.apply(hatDilation);
+        lv3.getRoot().resetChildrenExceptExact(Set.of("left_leg", "right_leg", "body"));
+        ModelData lv4 = toModelData.apply(armorDilation);
+        lv4.getRoot().resetChildrenExceptExact(Set.of("left_leg", "right_leg"));
+        return new EquipmentModelData<ModelData>(lv, lv2, lv3, lv4);
+    }
+
+    private static ModelData createEquipmentModelData(Dilation dilation) {
+        ModelData lv = BipedEntityModel.getModelData(dilation, 0.0f);
+        ModelPartData lv2 = lv.getRoot();
+        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation.add(-0.1f)), ModelTransform.origin(-1.9f, 12.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation.add(-0.1f)), ModelTransform.origin(1.9f, 12.0f, 0.0f));
         return lv;
     }
 
@@ -341,15 +366,6 @@ ModelWithHead {
         return -65.0f * f + f * f;
     }
 
-    public void copyTransforms(BipedEntityModel<T> model) {
-        model.head.copyTransform(this.head);
-        model.body.copyTransform(this.body);
-        model.rightArm.copyTransform(this.rightArm);
-        model.leftArm.copyTransform(this.leftArm);
-        model.rightLeg.copyTransform(this.rightLeg);
-        model.leftLeg.copyTransform(this.leftLeg);
-    }
-
     public void setVisible(boolean visible) {
         this.head.visible = visible;
         this.hat.visible = visible;
@@ -361,9 +377,9 @@ ModelWithHead {
     }
 
     @Override
-    public void setArmAngle(Arm arm, MatrixStack matrices) {
-        this.root.applyTransform(matrices);
-        this.getArm(arm).applyTransform(matrices);
+    public void setArmAngle(BipedEntityRenderState arg, Arm arg2, MatrixStack arg3) {
+        this.root.applyTransform(arg3);
+        this.getArm(arg2).applyTransform(arg3);
     }
 
     protected ModelPart getArm(Arm arm) {

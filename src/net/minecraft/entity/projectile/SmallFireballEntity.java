@@ -37,7 +37,7 @@ extends AbstractFireballEntity {
     @Override
     protected void onEntityHit(EntityHitResult entityHitResult) {
         super.onEntityHit(entityHitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -57,7 +57,7 @@ extends AbstractFireballEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         super.onBlockHit(blockHitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -65,8 +65,8 @@ extends AbstractFireballEntity {
         Entity lv2 = this.getOwner();
         if (!(lv2 instanceof MobEntity) || lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
             BlockPos lv3 = blockHitResult.getBlockPos().offset(blockHitResult.getSide());
-            if (this.getWorld().isAir(lv3)) {
-                this.getWorld().setBlockState(lv3, AbstractFireBlock.getState(this.getWorld(), lv3));
+            if (this.getEntityWorld().isAir(lv3)) {
+                this.getEntityWorld().setBlockState(lv3, AbstractFireBlock.getState(this.getEntityWorld(), lv3));
             }
         }
     }
@@ -74,7 +74,7 @@ extends AbstractFireballEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.discard();
         }
     }

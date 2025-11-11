@@ -56,11 +56,11 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        this.targetEntity = FleeEntityGoal.getServerWorld(this.mob).getClosestEntity(this.mob.getWorld().getEntitiesByClass(this.classToFleeFrom, this.mob.getBoundingBox().expand(this.fleeDistance, 3.0, this.fleeDistance), arg -> true), this.withinRangePredicate, this.mob, this.mob.getX(), this.mob.getY(), this.mob.getZ());
+        this.targetEntity = FleeEntityGoal.getServerWorld(this.mob).getClosestEntity(this.mob.getEntityWorld().getEntitiesByClass(this.classToFleeFrom, this.mob.getBoundingBox().expand(this.fleeDistance, 3.0, this.fleeDistance), arg -> true), this.withinRangePredicate, this.mob, this.mob.getX(), this.mob.getY(), this.mob.getZ());
         if (this.targetEntity == null) {
             return false;
         }
-        Vec3d lv = NoPenaltyTargeting.findFrom(this.mob, 16, 7, ((Entity)this.targetEntity).getPos());
+        Vec3d lv = NoPenaltyTargeting.findFrom(this.mob, 16, 7, ((Entity)this.targetEntity).getEntityPos());
         if (lv == null) {
             return false;
         }

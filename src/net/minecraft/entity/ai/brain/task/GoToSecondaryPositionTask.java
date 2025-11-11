@@ -22,7 +22,7 @@ public class GoToSecondaryPositionTask {
                 return false;
             }
             GlobalPos lv2 = (GlobalPos)list.get(world.getRandom().nextInt(list.size()));
-            if (lv2 == null || world.getRegistryKey() != lv2.dimension() || !lv.pos().isWithinDistance(entity.getPos(), (double)primaryPositionActivationDistance)) {
+            if (lv2 == null || world.getRegistryKey() != lv2.dimension() || !lv.pos().isWithinDistance(entity.getEntityPos(), (double)primaryPositionActivationDistance)) {
                 return false;
             }
             if (time > mutableLong.getValue()) {

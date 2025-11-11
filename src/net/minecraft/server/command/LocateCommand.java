@@ -113,7 +113,7 @@ public class LocateCommand {
         String string3 = includeY ? String.valueOf(lv.getY()) : "~";
         MutableText lv2 = Texts.bracketed(Text.translatable("chat.coordinates", lv.getX(), string3, lv.getZ())).styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new ClickEvent.SuggestCommand("/tp @s " + lv.getX() + " " + string3 + " " + lv.getZ())).withHoverEvent(new HoverEvent.ShowText(Text.translatable("chat.coordinates.tooltip"))));
         source.sendFeedback(() -> Text.translatable(successMessage, entryString, lv2, i), false);
-        LOGGER.info("Locating element " + entryString + " took " + timeTaken.toMillis() + " ms");
+        LOGGER.info("Locating element {} took {} ms", (Object)entryString, (Object)timeTaken.toMillis());
         return i;
     }
 

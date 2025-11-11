@@ -116,7 +116,6 @@ public class SoundSystem {
             String string = this.options.getSoundDevice().getValue();
             this.soundEngine.init("".equals(string) ? null : string, this.options.getDirectionalAudio().getValue());
             this.listener.init();
-            this.listener.method_72232(this.options.getCategorySoundVolume(SoundCategory.MASTER));
             this.soundLoader.loadStatic(this.preloadedSounds).thenRun(this.preloadedSounds::clear);
             this.started = true;
             LOGGER.info(MARKER, "Sound engine started");
@@ -125,22 +124,11 @@ public class SoundSystem {
         }
     }
 
-    private float method_72233(@Nullable SoundCategory arg) {
-        if (arg == null || arg == SoundCategory.MASTER) {
-            return 1.0f;
-        }
-        return this.options.getCategorySoundVolume(arg);
-    }
-
-    public void updateSoundVolume(SoundCategory arg, float f) {
+    public void updateSoundVolume(SoundCategory category) {
         if (!this.started) {
             return;
         }
-        if (arg == SoundCategory.MASTER) {
-            this.listener.method_72232(f);
-            return;
-        }
-        if (arg == SoundCategory.MUSIC && this.options.getCategorySoundVolume(SoundCategory.MUSIC) > 0.0f) {
+        if ((category == SoundCategory.MASTER || category == SoundCategory.MUSIC) && this.options.getSoundVolume(SoundCategory.MUSIC) > 0.0f) {
             this.musicTracker.tryShowToast();
         }
         this.sources.forEach((source2, sourceManager) -> {
@@ -180,8 +168,7 @@ public class SoundSystem {
 
     public void stopAll() {
         if (this.started) {
-            this.taskQueue.restart();
-            this.sources.values().forEach(source -> source.run(Source::stop));
+            this.taskQueue.stop();
             this.sources.clear();
             this.channel.close();
             this.soundStartTicks.clear();
@@ -189,6 +176,7 @@ public class SoundSystem {
             this.sounds.clear();
             this.soundEndTicks.clear();
             this.soundsToPlayNextTick.clear();
+            this.taskQueue.restart();
         }
     }
 
@@ -336,6 +324,7 @@ public class SoundSystem {
     }
 
     public PlayResult play(SoundInstance sound2) {
+        Sound lv3;
         if (!this.started) {
             return PlayResult.NOT_STARTED;
         }
@@ -348,10 +337,12 @@ public class SoundSystem {
             if (UNKNOWN_SOUNDS.add(lv2)) {
                 LOGGER.warn(MARKER, "Unable to play unknown soundEvent: {}", (Object)lv2);
             }
-            return PlayResult.NOT_STARTED;
+            if (!SharedConstants.SUBTITLES) {
+                return PlayResult.NOT_STARTED;
+            }
+            lv = new WeightedSoundSet(lv2, FOR_THE_DEBUG);
         }
-        Sound lv3 = sound2.getSound();
-        if (lv3 == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
+        if ((lv3 = sound2.getSound()) == SoundManager.INTENTIONALLY_EMPTY_SOUND) {
             return PlayResult.NOT_STARTED;
         }
         if (lv3 == SoundManager.MISSING_SOUND) {
@@ -383,10 +374,6 @@ public class SoundSystem {
             }
         }
         Vec3d lv7 = new Vec3d(sound2.getX(), sound2.getY(), sound2.getZ());
-        if (this.listener.method_72231() <= 0.0f && lv4 != SoundCategory.MUSIC) {
-            LOGGER.debug(MARKER, "Skipped playing soundEvent: {}, master volume was zero", (Object)lv2);
-            return PlayResult.NOT_STARTED;
-        }
         boolean bl3 = SoundSystem.shouldRepeatInstantly(sound2);
         boolean bl4 = lv3.isStreamed();
         CompletableFuture<Channel.SourceManager> completableFuture = this.channel.createSource(lv3.isStreamed() ? SoundEngine.RunMode.STREAMING : SoundEngine.RunMode.STATIC);
@@ -450,7 +437,7 @@ public class SoundSystem {
     }
 
     private float getAdjustedVolume(float volume, SoundCategory category) {
-        return MathHelper.clamp(volume * this.method_72233(category), 0.0f, 1.0f);
+        return MathHelper.clamp(volume, 0.0f, 1.0f) * MathHelper.clamp(this.options.getSoundVolume(category), 0.0f, 1.0f);
     }
 
     public void pauseAllExcept(SoundCategory ... categories) {

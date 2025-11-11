@@ -3,7 +3,6 @@
  */
 package net.minecraft.server.dedicated.command;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -14,6 +13,7 @@ import net.minecraft.command.argument.GameProfileArgumentType;
 import net.minecraft.command.argument.MessageArgumentType;
 import net.minecraft.server.BannedPlayerEntry;
 import net.minecraft.server.BannedPlayerList;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -27,18 +27,18 @@ public class BanCommand {
         dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("ban").requires(CommandManager.requirePermissionLevel(3))).then(((RequiredArgumentBuilder)CommandManager.argument("targets", GameProfileArgumentType.gameProfile()).executes(context -> BanCommand.ban((ServerCommandSource)context.getSource(), GameProfileArgumentType.getProfileArgument(context, "targets"), null))).then(CommandManager.argument("reason", MessageArgumentType.message()).executes(context -> BanCommand.ban((ServerCommandSource)context.getSource(), GameProfileArgumentType.getProfileArgument(context, "targets"), MessageArgumentType.getMessage(context, "reason"))))));
     }
 
-    private static int ban(ServerCommandSource source, Collection<GameProfile> targets, @Nullable Text reason) throws CommandSyntaxException {
+    private static int ban(ServerCommandSource source, Collection<PlayerConfigEntry> targets, @Nullable Text reason) throws CommandSyntaxException {
         BannedPlayerList lv = source.getServer().getPlayerManager().getUserBanList();
         int i = 0;
-        for (GameProfile gameProfile : targets) {
-            if (lv.contains(gameProfile)) continue;
-            BannedPlayerEntry lv2 = new BannedPlayerEntry(gameProfile, null, source.getName(), null, reason == null ? null : reason.getString());
-            lv.add(lv2);
+        for (PlayerConfigEntry lv2 : targets) {
+            if (lv.contains(lv2)) continue;
+            BannedPlayerEntry lv3 = new BannedPlayerEntry(lv2, null, source.getName(), null, reason == null ? null : reason.getString());
+            lv.add(lv3);
             ++i;
-            source.sendFeedback(() -> Text.translatable("commands.ban.success", Text.literal(gameProfile.getName()), lv2.getReason()), true);
-            ServerPlayerEntity lv3 = source.getServer().getPlayerManager().getPlayer(gameProfile.getId());
-            if (lv3 == null) continue;
-            lv3.networkHandler.disconnect(Text.translatable("multiplayer.disconnect.banned"));
+            source.sendFeedback(() -> Text.translatable("commands.ban.success", Text.literal(lv2.name()), lv3.getReasonText()), true);
+            ServerPlayerEntity lv4 = source.getServer().getPlayerManager().getPlayer(lv2.id());
+            if (lv4 == null) continue;
+            lv4.networkHandler.disconnect(Text.translatable("multiplayer.disconnect.banned"));
         }
         if (i == 0) {
             throw ALREADY_BANNED_EXCEPTION.create();

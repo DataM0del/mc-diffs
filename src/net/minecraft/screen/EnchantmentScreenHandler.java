@@ -137,7 +137,7 @@ extends ScreenHandler {
     @Override
     public boolean onButtonClick(PlayerEntity player, int id) {
         if (id < 0 || id >= this.enchantmentPower.length) {
-            Util.logErrorOrPause(String.valueOf(player.getName()) + " pressed invalid button id: " + id);
+            Util.logErrorOrPause(player.getStringifiedName() + " pressed invalid button id: " + id);
             return false;
         }
         ItemStack lv = this.inventory.getStack(0);

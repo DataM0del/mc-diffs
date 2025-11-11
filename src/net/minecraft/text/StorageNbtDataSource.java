@@ -15,7 +15,6 @@ import net.minecraft.util.Identifier;
 public record StorageNbtDataSource(Identifier id) implements NbtDataSource
 {
     public static final MapCodec<StorageNbtDataSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("storage")).forGetter(StorageNbtDataSource::id)).apply((Applicative<StorageNbtDataSource, ?>)instance, StorageNbtDataSource::new));
-    public static final NbtDataSource.Type<StorageNbtDataSource> TYPE = new NbtDataSource.Type<StorageNbtDataSource>(CODEC, "storage");
 
     @Override
     public Stream<NbtCompound> get(ServerCommandSource source) {
@@ -23,9 +22,8 @@ public record StorageNbtDataSource(Identifier id) implements NbtDataSource
         return Stream.of(lv);
     }
 
-    @Override
-    public NbtDataSource.Type<?> getType() {
-        return TYPE;
+    public MapCodec<StorageNbtDataSource> getCodec() {
+        return CODEC;
     }
 
     @Override

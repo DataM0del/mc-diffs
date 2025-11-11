@@ -15,13 +15,15 @@ import net.minecraft.util.math.BlockPos;
 
 public class FurnaceBlockEntity
 extends AbstractFurnaceBlockEntity {
+    private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.furnace");
+
     public FurnaceBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityType.FURNACE, pos, state, RecipeType.SMELTING);
     }
 
     @Override
     protected Text getContainerName() {
-        return Text.translatable("container.furnace");
+        return CONTAINER_NAME_TEXT;
     }
 
     @Override

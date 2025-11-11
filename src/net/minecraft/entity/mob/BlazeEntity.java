@@ -94,12 +94,12 @@ extends HostileEntity {
         if (!this.isOnGround() && this.getVelocity().y < 0.0) {
             this.setVelocity(this.getVelocity().multiply(1.0, 0.6, 1.0));
         }
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             if (this.random.nextInt(24) == 0 && !this.isSilent()) {
-                this.getWorld().playSoundClient(this.getX() + 0.5, this.getY() + 0.5, this.getZ() + 0.5, SoundEvents.ENTITY_BLAZE_BURN, this.getSoundCategory(), 1.0f + this.random.nextFloat(), this.random.nextFloat() * 0.7f + 0.3f, false);
+                this.getEntityWorld().playSoundClient(this.getX() + 0.5, this.getY() + 0.5, this.getZ() + 0.5, SoundEvents.ENTITY_BLAZE_BURN, this.getSoundCategory(), 1.0f + this.random.nextFloat(), this.random.nextFloat() * 0.7f + 0.3f, false);
             }
             for (int i = 0; i < 2; ++i) {
-                this.getWorld().addParticleClient(ParticleTypes.LARGE_SMOKE, this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
+                this.getEntityWorld().addParticleClient(ParticleTypes.LARGE_SMOKE, this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 0.0, 0.0, 0.0);
             }
         }
         super.tickMovement();
@@ -213,13 +213,13 @@ extends HostileEntity {
                     if (this.fireballsFired > 1) {
                         double h = Math.sqrt(Math.sqrt(d)) * 0.5;
                         if (!this.blaze.isSilent()) {
-                            this.blaze.getWorld().syncWorldEvent(null, WorldEvents.BLAZE_SHOOTS, this.blaze.getBlockPos(), 0);
+                            this.blaze.getEntityWorld().syncWorldEvent(null, WorldEvents.BLAZE_SHOOTS, this.blaze.getBlockPos(), 0);
                         }
                         for (int i = 0; i < 1; ++i) {
                             Vec3d lv2 = new Vec3d(this.blaze.getRandom().nextTriangular(e, 2.297 * h), f, this.blaze.getRandom().nextTriangular(g, 2.297 * h));
-                            SmallFireballEntity lv3 = new SmallFireballEntity(this.blaze.getWorld(), this.blaze, lv2.normalize());
+                            SmallFireballEntity lv3 = new SmallFireballEntity(this.blaze.getEntityWorld(), this.blaze, lv2.normalize());
                             lv3.setPosition(lv3.getX(), this.blaze.getBodyY(0.5) + 0.5, lv3.getZ());
-                            this.blaze.getWorld().spawnEntity(lv3);
+                            this.blaze.getEntityWorld().spawnEntity(lv3);
                         }
                     }
                 }

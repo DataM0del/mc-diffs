@@ -30,9 +30,9 @@ extends AbstractCriterion<Conditions> {
     }
 
     public void trigger(ServerPlayerEntity player, Vec3d startPosition, @Nullable Entity cause) {
-        Vec3d lv = player.getPos();
+        Vec3d lv = player.getEntityPos();
         LootContext lv2 = cause != null ? EntityPredicate.createAdvancementEntityLootContext(player, cause) : null;
-        this.trigger(player, conditions -> conditions.matches(player.getWorld(), startPosition, lv, lv2));
+        this.trigger(player, conditions -> conditions.matches(player.getEntityWorld(), startPosition, lv, lv2));
     }
 
     public record Conditions(Optional<LootContextPredicate> player, Optional<LocationPredicate> startPosition, Optional<DistancePredicate> distance, Optional<LootContextPredicate> cause) implements AbstractCriterion.Conditions

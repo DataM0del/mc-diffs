@@ -8,7 +8,9 @@ import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -28,16 +30,17 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.packet.s2c.play.ChunkData;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ChunkLevelType;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.storage.NbtReadView;
+import net.minecraft.structure.StructurePiece;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
+import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
@@ -46,7 +49,6 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.BlockEntityTickInvoker;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkSection;
@@ -54,6 +56,9 @@ import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.chunk.ProtoChunk;
 import net.minecraft.world.chunk.UpgradeData;
 import net.minecraft.world.chunk.light.ChunkLightProvider;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.DebugTrackable;
+import net.minecraft.world.debug.data.StructureDebugData;
 import net.minecraft.world.event.listener.GameEventDispatcher;
 import net.minecraft.world.event.listener.GameEventListener;
 import net.minecraft.world.event.listener.SimpleGameEventDispatcher;
@@ -66,7 +71,8 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class WorldChunk
-extends Chunk {
+extends Chunk
+implements DebugTrackable {
     static final Logger LOGGER = LogUtils.getLogger();
     private static final BlockEntityTickInvoker EMPTY_BLOCK_ENTITY_TICKER = new BlockEntityTickInvoker(){
 
@@ -106,7 +112,7 @@ extends Chunk {
     }
 
     public WorldChunk(World world, ChunkPos pos2, UpgradeData upgradeData, ChunkTickScheduler<Block> blockTickScheduler, ChunkTickScheduler<Fluid> fluidTickScheduler, long inhabitedTime, @Nullable ChunkSection[] sectionArrayInitializer, @Nullable EntityLoader entityLoader, @Nullable BlendingData blendingData) {
-        super(pos2, upgradeData, world, (Registry<Biome>)world.getRegistryManager().getOrThrow(RegistryKeys.BIOME), inhabitedTime, sectionArrayInitializer, blendingData);
+        super(pos2, upgradeData, world, world.getPalettesFactory(), inhabitedTime, sectionArrayInitializer, blendingData);
         this.world = world;
         this.gameEventDispatchers = new Int2ObjectOpenHashMap<GameEventDispatcher>();
         for (Heightmap.Type lv : Heightmap.Type.values()) {
@@ -273,8 +279,8 @@ extends Chunk {
         boolean bl3 = !lv2.isOf(lv3);
         boolean bl4 = (flags & Block.MOVED) != 0;
         boolean bl6 = bl5 = (flags & Block.SKIP_BLOCK_ENTITY_REPLACED_CALLBACK) == 0;
-        if (bl3 && lv2.hasBlockEntity()) {
-            if (!this.world.isClient && bl5 && (lv5 = this.world.getBlockEntity(pos)) != null) {
+        if (bl3 && lv2.hasBlockEntity() && !state.keepBlockEntityWhenReplacedWith(lv2)) {
+            if (!this.world.isClient() && bl5 && (lv5 = this.world.getBlockEntity(pos)) != null) {
                 lv5.onBlockReplaced(pos, lv2);
             }
             this.removeBlockEntity(pos);
@@ -288,7 +294,7 @@ extends Chunk {
         if (!lv.getBlockState(k, l, m).isOf(lv3)) {
             return null;
         }
-        if (!this.world.isClient && (flags & Block.SKIP_BLOCK_ADDED_CALLBACK) == 0) {
+        if (!this.world.isClient() && (flags & Block.SKIP_BLOCK_ADDED_CALLBACK) == 0) {
             state.onBlockAdded(this.world, pos, lv2, bl4);
         }
         if (state.hasBlockEntity()) {
@@ -432,6 +438,7 @@ extends Chunk {
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
                 this.removeGameEventListener(lv, lv2);
+                lv2.getSubscriptionTracker().untrackBlockEntity(pos);
             }
             lv.markRemoved();
         }
@@ -565,6 +572,27 @@ extends Chunk {
     public void removeChunkTickSchedulers(ServerWorld world) {
         ((WorldTickScheduler)world.getBlockTickScheduler()).removeChunkTickScheduler(this.pos);
         ((WorldTickScheduler)world.getFluidTickScheduler()).removeChunkTickScheduler(this.pos);
+    }
+
+    @Override
+    public void registerTracking(ServerWorld world, DebugTrackable.Tracker tracker) {
+        if (!this.getStructureStarts().isEmpty()) {
+            tracker.track(DebugSubscriptionTypes.STRUCTURES, () -> {
+                ArrayList<StructureDebugData> list = new ArrayList<StructureDebugData>();
+                for (StructureStart lv : this.getStructureStarts().values()) {
+                    BlockBox lv2 = lv.getBoundingBox();
+                    List<StructurePiece> list2 = lv.getChildren();
+                    ArrayList<StructureDebugData.Piece> list3 = new ArrayList<StructureDebugData.Piece>(list2.size());
+                    for (int i = 0; i < list2.size(); ++i) {
+                        boolean bl = i == 0;
+                        list3.add(new StructureDebugData.Piece(list2.get(i).getBoundingBox(), bl));
+                    }
+                    list.add(new StructureDebugData(lv2, list3));
+                }
+                return list;
+            });
+        }
+        tracker.track(DebugSubscriptionTypes.RAIDS, () -> world.getRaidManager().getRaidCenters(this.pos));
     }
 
     @Override

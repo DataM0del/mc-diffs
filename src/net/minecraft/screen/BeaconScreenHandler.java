@@ -66,7 +66,7 @@ extends ScreenHandler {
     @Override
     public void onClosed(PlayerEntity player) {
         super.onClosed(player);
-        if (player.getWorld().isClient) {
+        if (player.getEntityWorld().isClient()) {
             return;
         }
         ItemStack lv = this.paymentSlot.takeStack(this.paymentSlot.getMaxItemCount());

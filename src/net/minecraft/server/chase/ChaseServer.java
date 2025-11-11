@@ -125,7 +125,7 @@ public class ChaseServer {
             return null;
         }
         ServerPlayerEntity lv = list.get(0);
-        String string = (String)ChaseCommand.DIMENSIONS.inverse().get(lv.getWorld().getRegistryKey());
+        String string = (String)ChaseCommand.DIMENSIONS.inverse().get(lv.getEntityWorld().getRegistryKey());
         if (string == null) {
             return null;
         }

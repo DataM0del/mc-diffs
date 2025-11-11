@@ -35,6 +35,7 @@ import net.minecraft.network.packet.s2c.login.LoginHelloS2CPacket;
 import net.minecraft.network.packet.s2c.login.LoginSuccessS2CPacket;
 import net.minecraft.network.state.ConfigurationStates;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ConnectedClientData;
 import net.minecraft.server.network.ServerCommonNetworkHandler;
@@ -104,7 +105,7 @@ TickablePacketListener {
     }
 
     private boolean hasPlayerWithId(GameProfile profile) {
-        return this.server.getPlayerManager().getPlayer(profile.getId()) != null;
+        return this.server.getPlayerManager().getPlayer(profile.id()) != null;
     }
 
     @Override
@@ -126,7 +127,7 @@ TickablePacketListener {
         Validate.validState(StringHelper.isValidPlayerName(packet.name()), "Invalid characters in username", new Object[0]);
         this.profileName = packet.name();
         GameProfile gameProfile = this.server.getHostProfile();
-        if (gameProfile != null && this.profileName.equalsIgnoreCase(gameProfile.getName())) {
+        if (gameProfile != null && this.profileName.equalsIgnoreCase(gameProfile.name())) {
             this.startVerify(gameProfile);
             return;
         }
@@ -145,7 +146,7 @@ TickablePacketListener {
 
     private void tickVerify(GameProfile profile) {
         PlayerManager lv = this.server.getPlayerManager();
-        Text lv2 = lv.checkCanJoin(this.connection.getAddress(), profile);
+        Text lv2 = lv.checkCanJoin(this.connection.getAddress(), new PlayerConfigEntry(profile));
         if (lv2 != null) {
             this.disconnect(lv2);
         } else {
@@ -153,7 +154,7 @@ TickablePacketListener {
             if (this.server.getNetworkCompressionThreshold() >= 0 && !this.connection.isLocal()) {
                 this.connection.send(new LoginCompressionS2CPacket(this.server.getNetworkCompressionThreshold()), PacketCallbacks.always(() -> this.connection.setCompressionThreshold(this.server.getNetworkCompressionThreshold(), true)));
             }
-            if (bl = lv.disconnectDuplicateLogins(profile)) {
+            if (bl = lv.disconnectDuplicateLogins(profile.id())) {
                 this.state = State.WAITING_FOR_DUPE_DISCONNECT;
             } else {
                 this.sendSuccessPacket(profile);
@@ -190,10 +191,10 @@ TickablePacketListener {
             public void run() {
                 String string2 = Objects.requireNonNull(ServerLoginNetworkHandler.this.profileName, "Player name not initialized");
                 try {
-                    ProfileResult profileResult = ServerLoginNetworkHandler.this.server.getSessionService().hasJoinedServer(string2, string, this.getClientAddress());
+                    ProfileResult profileResult = ServerLoginNetworkHandler.this.server.getApiServices().sessionService().hasJoinedServer(string2, string, this.getClientAddress());
                     if (profileResult != null) {
                         GameProfile gameProfile = profileResult.profile();
-                        LOGGER.info("UUID of player {} is {}", (Object)gameProfile.getName(), (Object)gameProfile.getId());
+                        LOGGER.info("UUID of player {} is {}", (Object)gameProfile.name(), (Object)gameProfile.id());
                         ServerLoginNetworkHandler.this.startVerify(gameProfile);
                     } else if (ServerLoginNetworkHandler.this.server.isSingleplayer()) {
                         LOGGER.warn("Failed to verify username but will let them in anyway!");

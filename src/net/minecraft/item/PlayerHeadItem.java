@@ -4,7 +4,6 @@
 package net.minecraft.item;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.entity.SkullBlockEntity;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.item.Item;
@@ -22,18 +21,10 @@ extends VerticallyAttachableBlockItem {
     @Override
     public Text getName(ItemStack stack) {
         ProfileComponent lv = stack.get(DataComponentTypes.PROFILE);
-        if (lv != null && lv.name().isPresent()) {
-            return Text.translatable(this.translationKey + ".named", lv.name().get());
+        if (lv != null && lv.getName().isPresent()) {
+            return Text.translatable(this.translationKey + ".named", lv.getName().get());
         }
         return super.getName(stack);
-    }
-
-    @Override
-    public void postProcessComponents(ItemStack stack) {
-        ProfileComponent lv = stack.get(DataComponentTypes.PROFILE);
-        if (lv != null && !lv.isCompleted()) {
-            lv.getFuture().thenAcceptAsync(profile -> stack.set(DataComponentTypes.PROFILE, profile), SkullBlockEntity.EXECUTOR);
-        }
     }
 }
 

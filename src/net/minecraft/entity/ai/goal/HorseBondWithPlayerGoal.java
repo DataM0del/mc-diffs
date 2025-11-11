@@ -70,7 +70,7 @@ extends Goal {
             }
             this.horse.removeAllPassengers();
             this.horse.playAngrySound();
-            this.horse.getWorld().sendEntityStatus(this.horse, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+            this.horse.getEntityWorld().sendEntityStatus(this.horse, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
         }
     }
 }

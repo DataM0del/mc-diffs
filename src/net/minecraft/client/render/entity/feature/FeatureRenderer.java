@@ -9,9 +9,9 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.model.Model;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModel;
@@ -28,22 +28,20 @@ public abstract class FeatureRenderer<S extends EntityRenderState, M extends Ent
         this.context = context;
     }
 
-    protected static <S extends LivingEntityRenderState> void render(EntityModel<S> contextModel, Identifier texture, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, S state, int color) {
+    protected static <S extends LivingEntityRenderState> void render(Model<? super S> arg, Identifier texture, MatrixStack matrices, OrderedRenderCommandQueue arg4, int light, S state, int color, int k) {
         if (!state.invisible) {
-            contextModel.setAngles(state);
-            FeatureRenderer.renderModel(contextModel, texture, matrices, vertexConsumers, light, state, color);
+            FeatureRenderer.renderModel(arg, texture, matrices, arg4, light, state, color, k);
         }
     }
 
-    protected static void renderModel(EntityModel<?> model, Identifier texture, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, LivingEntityRenderState state, int color) {
-        VertexConsumer lv = vertexConsumers.getBuffer(RenderLayer.getEntityCutoutNoCull(texture));
-        model.render(matrices, lv, light, LivingEntityRenderer.getOverlay(state, 0.0f), color);
+    protected static <S extends LivingEntityRenderState> void renderModel(Model<? super S> arg, Identifier arg2, MatrixStack arg3, OrderedRenderCommandQueue arg4, int light, S state, int color, int k) {
+        arg4.getBatchingQueue(k).submitModel(arg, state, arg3, RenderLayer.getEntityCutoutNoCull(arg2), light, LivingEntityRenderer.getOverlay(state, 0.0f), color, null, state.outlineColor, null);
     }
 
     public M getContextModel() {
         return this.context.getModel();
     }
 
-    public abstract void render(MatrixStack var1, VertexConsumerProvider var2, int var3, S var4, float var5, float var6);
+    public abstract void render(MatrixStack var1, OrderedRenderCommandQueue var2, int var3, S var4, float var5, float var6);
 }
 

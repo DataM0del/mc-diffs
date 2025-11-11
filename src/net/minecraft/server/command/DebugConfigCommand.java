@@ -38,7 +38,7 @@ public class DebugConfigCommand {
             PacketListener packetListener = lv.getPacketListener();
             if (!(packetListener instanceof ServerConfigurationNetworkHandler)) continue;
             ServerConfigurationNetworkHandler lv2 = (ServerConfigurationNetworkHandler)packetListener;
-            set.add(lv2.getDebugProfile().getId().toString());
+            set.add(lv2.getDebugProfile().id().toString());
         }
         return set;
     }
@@ -46,7 +46,7 @@ public class DebugConfigCommand {
     private static int executeConfig(ServerCommandSource source, ServerPlayerEntity player) {
         GameProfile gameProfile = player.getGameProfile();
         player.networkHandler.reconfigure();
-        source.sendFeedback(() -> Text.literal("Switched player " + gameProfile.getName() + "(" + String.valueOf(gameProfile.getId()) + ") to config mode"), false);
+        source.sendFeedback(() -> Text.literal("Switched player " + gameProfile.name() + "(" + String.valueOf(gameProfile.id()) + ") to config mode"), false);
         return 1;
     }
 
@@ -55,7 +55,7 @@ public class DebugConfigCommand {
         for (ClientConnection lv : server.getNetworkIo().getConnections()) {
             ServerConfigurationNetworkHandler lv2;
             PacketListener packetListener = lv.getPacketListener();
-            if (!(packetListener instanceof ServerConfigurationNetworkHandler) || !(lv2 = (ServerConfigurationNetworkHandler)packetListener).getDebugProfile().getId().equals(uuid)) continue;
+            if (!(packetListener instanceof ServerConfigurationNetworkHandler) || !(lv2 = (ServerConfigurationNetworkHandler)packetListener).getDebugProfile().id().equals(uuid)) continue;
             return lv2;
         }
         return null;

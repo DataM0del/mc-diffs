@@ -14,7 +14,6 @@ import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GlTimer;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.chunk.ChunkBuilder;
 import net.minecraft.util.profiler.ReadableProfiler;
@@ -43,12 +42,12 @@ implements SamplerSource {
         this.samplers.add(Sampler.create("renderedChunks", SampleType.CHUNK_RENDERING, this.renderer, WorldRenderer::getCompletedChunkCount));
         this.samplers.add(Sampler.create("lastViewDistance", SampleType.CHUNK_RENDERING, this.renderer, WorldRenderer::getViewDistance));
         ChunkBuilder lv = this.renderer.getChunkBuilder();
-        this.samplers.add(Sampler.create("toUpload", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getChunksToUpload));
-        this.samplers.add(Sampler.create("freeBufferCount", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getFreeBufferCount));
-        this.samplers.add(Sampler.create("compileQueueSize", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getScheduledTaskCount));
-        if (GlTimer.getInstance().isPresent()) {
-            this.samplers.add(Sampler.create("gpuUtilization", SampleType.GPU, MinecraftClient.getInstance(), MinecraftClient::getGpuUtilizationPercentage));
+        if (lv != null) {
+            this.samplers.add(Sampler.create("toUpload", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getChunksToUpload));
+            this.samplers.add(Sampler.create("freeBufferCount", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getFreeBufferCount));
+            this.samplers.add(Sampler.create("compileQueueSize", SampleType.CHUNK_RENDERING_DISPATCHING, lv, ChunkBuilder::getScheduledTaskCount));
         }
+        this.samplers.add(Sampler.create("gpuUtilization", SampleType.GPU, MinecraftClient.getInstance(), MinecraftClient::getGpuUtilizationPercentage));
     }
 
     @Override

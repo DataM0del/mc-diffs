@@ -38,7 +38,6 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.InstrumentTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -88,7 +87,7 @@ extends AnimalEntity {
     public ItemStack getGoatHornStack() {
         Random lv = Random.create(this.getUuid().hashCode());
         TagKey<Instrument> lv2 = this.isScreaming() ? InstrumentTags.SCREAMING_GOAT_HORNS : InstrumentTags.REGULAR_GOAT_HORNS;
-        return this.getWorld().getRegistryManager().getOrThrow(RegistryKeys.INSTRUMENT).getRandomEntry(lv2, lv).map(instrument -> GoatHornItem.getStackForInstrument(Items.GOAT_HORN, instrument)).orElseGet(() -> new ItemStack(Items.GOAT_HORN));
+        return this.getEntityWorld().getRegistryManager().getOrThrow(RegistryKeys.INSTRUMENT).getRandomEntry(lv2, lv).map(instrument -> GoatHornItem.getStackForInstrument(Items.GOAT_HORN, instrument)).orElseGet(() -> new ItemStack(Items.GOAT_HORN));
     }
 
     protected Brain.Profile<GoatEntity> createBrainProfile() {
@@ -201,7 +200,7 @@ extends AnimalEntity {
 
     @Override
     protected void playEatSound() {
-        this.getWorld().playSoundFromEntity(null, this, this.isScreaming() ? SoundEvents.ENTITY_GOAT_SCREAMING_EAT : SoundEvents.ENTITY_GOAT_EAT, SoundCategory.NEUTRAL, 1.0f, MathHelper.nextBetween(this.getWorld().random, 0.8f, 1.2f));
+        this.getEntityWorld().playSoundFromEntity(null, this, this.isScreaming() ? SoundEvents.ENTITY_GOAT_SCREAMING_EAT : SoundEvents.ENTITY_GOAT_EAT, SoundCategory.NEUTRAL, 1.0f, MathHelper.nextBetween(this.getEntityWorld().random, 0.8f, 1.2f));
     }
 
     @Override
@@ -236,12 +235,6 @@ extends AnimalEntity {
             this.dataTracker.set(lv2, false);
         }
         return super.initialize(world, difficulty, spawnReason, entityData);
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override
@@ -307,13 +300,13 @@ extends AnimalEntity {
         }
         TrackedData<Boolean> lv = !bl ? RIGHT_HORN : (!bl2 ? LEFT_HORN : (this.random.nextBoolean() ? LEFT_HORN : RIGHT_HORN));
         this.dataTracker.set(lv, false);
-        Vec3d lv2 = this.getPos();
+        Vec3d lv2 = this.getEntityPos();
         ItemStack lv3 = this.getGoatHornStack();
         double d = MathHelper.nextBetween(this.random, -0.2f, 0.2f);
         double e = MathHelper.nextBetween(this.random, 0.3f, 0.7f);
         double f = MathHelper.nextBetween(this.random, -0.2f, 0.2f);
-        ItemEntity lv4 = new ItemEntity(this.getWorld(), lv2.getX(), lv2.getY(), lv2.getZ(), lv3, d, e, f);
-        this.getWorld().spawnEntity(lv4);
+        ItemEntity lv4 = new ItemEntity(this.getEntityWorld(), lv2.getX(), lv2.getY(), lv2.getZ(), lv3, d, e, f);
+        this.getEntityWorld().spawnEntity(lv4);
         return true;
     }
 

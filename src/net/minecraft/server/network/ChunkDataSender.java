@@ -14,11 +14,11 @@ import java.util.function.LongFunction;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkSentS2CPacket;
 import net.minecraft.network.packet.s2c.play.StartChunkSendS2CPacket;
 import net.minecraft.network.packet.s2c.play.UnloadChunkS2CPacket;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerChunkLoadingManager;
@@ -67,7 +67,7 @@ public class ChunkDataSender {
         if (this.chunks.isEmpty()) {
             return;
         }
-        ServerWorld lv = player.getWorld();
+        ServerWorld lv = player.getEntityWorld();
         ServerChunkLoadingManager lv2 = lv.getChunkManager().chunkLoadingManager;
         List<WorldChunk> list = this.makeBatch(lv2, player.getChunkPos());
         if (list.isEmpty()) {
@@ -86,7 +86,10 @@ public class ChunkDataSender {
     private static void sendChunkData(ServerPlayNetworkHandler handler, ServerWorld world, WorldChunk chunk) {
         handler.sendPacket(new ChunkDataS2CPacket(chunk, world.getLightingProvider(), null, null));
         ChunkPos lv = chunk.getPos();
-        DebugInfoSender.sendChunkWatchingChange(world, lv);
+        if (SharedConstants.VERBOSE_SERVER_EVENTS) {
+            LOGGER.debug("SEN {}", (Object)lv);
+        }
+        world.getSubscriptionTracker().sendInitialIfSubscribed(handler.player, chunk.getPos());
     }
 
     /*

@@ -89,7 +89,7 @@ extends BlockEntity {
 
     @Nullable
     public VaultServerData getServerData() {
-        return this.world == null || this.world.isClient ? null : this.serverData;
+        return this.world == null || this.world.isClient() ? null : this.serverData;
     }
 
     public VaultSharedData getSharedData() {
@@ -157,7 +157,7 @@ extends BlockEntity {
 
         private static void spawnConnectedParticlesFor(World world, Vec3d pos, PlayerEntity player) {
             Random lv = world.random;
-            Vec3d lv2 = pos.relativize(player.getPos().add(0.0, player.getHeight() / 2.0f, 0.0));
+            Vec3d lv2 = pos.relativize(player.getEntityPos().add(0.0, player.getHeight() / 2.0f, 0.0));
             int i = MathHelper.nextInt(lv, 2, 5);
             for (int j = 0; j < i; ++j) {
                 Vec3d lv3 = lv2.addRandom(lv, 1.0f);

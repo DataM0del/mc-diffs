@@ -80,7 +80,7 @@ public record PlayerPredicate(NumberRange.IntRange experienceLevel, GameModeList
         }
         if (!this.advancements.isEmpty()) {
             PlayerAdvancementTracker lv5 = lv.getAdvancementTracker();
-            ServerAdvancementLoader serverAdvancementLoader = lv.getServer().getAdvancementLoader();
+            ServerAdvancementLoader serverAdvancementLoader = lv.getEntityWorld().getServer().getAdvancementLoader();
             for (Map.Entry<Identifier, AdvancementPredicate> entry2 : this.advancements.entrySet()) {
                 AdvancementEntry lv7 = serverAdvancementLoader.get(entry2.getKey());
                 if (lv7 != null && entry2.getValue().test(lv5.getProgress(lv7))) continue;
@@ -91,7 +91,7 @@ public record PlayerPredicate(NumberRange.IntRange experienceLevel, GameModeList
             Vec3d lv8 = lv.getEyePos();
             Vec3d vec3d = lv.getRotationVec(1.0f);
             Vec3d lv10 = lv8.add(vec3d.x * 100.0, vec3d.y * 100.0, vec3d.z * 100.0);
-            EntityHitResult lv11 = ProjectileUtil.getEntityCollision(lv.getWorld(), lv, lv8, lv10, new Box(lv8, lv10).expand(1.0), hitEntity -> !hitEntity.isSpectator(), 0.0f);
+            EntityHitResult lv11 = ProjectileUtil.getEntityCollision(lv.getEntityWorld(), lv, lv8, lv10, new Box(lv8, lv10).expand(1.0), hitEntity -> !hitEntity.isSpectator(), 0.0f);
             if (lv11 == null || lv11.getType() != HitResult.Type.ENTITY) {
                 return false;
             }

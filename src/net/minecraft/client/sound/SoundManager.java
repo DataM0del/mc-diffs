@@ -193,8 +193,8 @@ extends SinglePreparationResourceReloader<SoundList> {
         this.soundSystem.resumeAll();
     }
 
-    public void updateSoundVolume(SoundCategory arg, float f) {
-        this.soundSystem.updateSoundVolume(arg, f);
+    public void updateSoundVolume(SoundCategory arg) {
+        this.soundSystem.updateSoundVolume(arg);
     }
 
     public void stop(SoundInstance sound) {

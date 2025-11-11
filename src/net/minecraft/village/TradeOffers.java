@@ -168,7 +168,7 @@ public class TradeOffers {
         public TradeOffer create(Entity entity, Random random) {
             int l;
             ItemStack lv3;
-            Optional<RegistryEntry<Enchantment>> optional = entity.getWorld().getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getRandomEntry(this.possibleEnchantments, random);
+            Optional<RegistryEntry<Enchantment>> optional = entity.getEntityWorld().getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getRandomEntry(this.possibleEnchantments, random);
             if (!optional.isEmpty()) {
                 RegistryEntry<Enchantment> lv = optional.get();
                 Enchantment lv2 = lv.value();
@@ -276,7 +276,7 @@ public class TradeOffers {
         @Override
         public TradeOffer create(Entity entity, Random random) {
             ItemStack lv = this.sell.copy();
-            World lv2 = entity.getWorld();
+            World lv2 = entity.getEntityWorld();
             this.enchantmentProviderKey.ifPresent(key -> EnchantmentHelper.applyEnchantmentProvider(lv, lv2.getRegistryManager(), key, lv2.getLocalDifficulty(entity.getBlockPos()), random));
             return new TradeOffer(new TradedItem(Items.EMERALD, this.price), lv, this.maxUses, this.experience, this.multiplier);
         }
@@ -343,7 +343,7 @@ public class TradeOffers {
         @Nullable
         public TradeOffer create(Entity entity, Random random) {
             ItemStack lv = this.processed.copy();
-            World lv2 = entity.getWorld();
+            World lv2 = entity.getEntityWorld();
             this.enchantmentProviderKey.ifPresent(key -> EnchantmentHelper.applyEnchantmentProvider(lv, lv2.getRegistryManager(), key, lv2.getLocalDifficulty(entity.getBlockPos()), random));
             return new TradeOffer(new TradedItem(Items.EMERALD, this.price), Optional.of(this.toBeProcessed), lv, 0, this.maxUses, this.experience, this.multiplier);
         }
@@ -372,7 +372,7 @@ public class TradeOffers {
         @Override
         public TradeOffer create(Entity entity, Random random) {
             int i = 5 + random.nextInt(15);
-            DynamicRegistryManager lv = entity.getWorld().getRegistryManager();
+            DynamicRegistryManager lv = entity.getEntityWorld().getRegistryManager();
             Optional<RegistryEntryList.Named<Enchantment>> optional = lv.getOrThrow(RegistryKeys.ENCHANTMENT).getOptional(EnchantmentTags.ON_TRADED_EQUIPMENT);
             ItemStack lv2 = EnchantmentHelper.enchant(random, new ItemStack(this.tool.getItem()), i, lv, optional);
             int j = Math.min(this.basePrice + i, 64);
@@ -439,7 +439,7 @@ public class TradeOffers {
         @Override
         public TradeOffer create(Entity entity, Random random) {
             TradedItem lv = new TradedItem(Items.EMERALD, this.price);
-            List list = Registries.POTION.streamEntries().filter(entry -> !((Potion)entry.value()).getEffects().isEmpty() && entity.getWorld().getBrewingRecipeRegistry().isBrewable((RegistryEntry<Potion>)entry)).collect(Collectors.toList());
+            List list = Registries.POTION.streamEntries().filter(entry -> !((Potion)entry.value()).getEffects().isEmpty() && entity.getEntityWorld().getBrewingRecipeRegistry().isBrewable((RegistryEntry<Potion>)entry)).collect(Collectors.toList());
             RegistryEntry lv2 = (RegistryEntry)Util.getRandom(list, random);
             ItemStack lv3 = new ItemStack(this.sell.getItem(), this.sellCount);
             lv3.set(DataComponentTypes.POTION_CONTENTS, new PotionContentsComponent(lv2));
@@ -468,7 +468,7 @@ public class TradeOffers {
         @Override
         @Nullable
         public TradeOffer create(Entity entity, Random random) {
-            World world = entity.getWorld();
+            World world = entity.getEntityWorld();
             if (!(world instanceof ServerWorld)) {
                 return null;
             }

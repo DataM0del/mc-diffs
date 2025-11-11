@@ -8,6 +8,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Lifecycle;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.Bootstrap;
@@ -98,6 +99,10 @@ import net.minecraft.registry.entry.RegistryEntryInfo;
 import net.minecraft.scoreboard.number.NumberFormatType;
 import net.minecraft.scoreboard.number.NumberFormatTypes;
 import net.minecraft.screen.ScreenHandlerType;
+import net.minecraft.server.dedicated.management.IncomingRpcMethod;
+import net.minecraft.server.dedicated.management.IncomingRpcMethods;
+import net.minecraft.server.dedicated.management.OutgoingRpcMethod;
+import net.minecraft.server.dedicated.management.OutgoingRpcMethods;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -124,6 +129,8 @@ import net.minecraft.village.VillagerType;
 import net.minecraft.world.biome.source.BiomeSource;
 import net.minecraft.world.biome.source.BiomeSources;
 import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.world.debug.DebugSubscriptionType;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.event.PositionSourceType;
 import net.minecraft.world.gen.blockpredicate.BlockPredicateType;
@@ -146,7 +153,6 @@ import net.minecraft.world.gen.treedecorator.TreeDecoratorType;
 import net.minecraft.world.gen.trunk.TrunkPlacerType;
 import net.minecraft.world.poi.PointOfInterestType;
 import net.minecraft.world.poi.PointOfInterestTypes;
-import org.apache.commons.lang3.Validate;
 import org.slf4j.Logger;
 
 public class Registries {
@@ -158,6 +164,7 @@ public class Registries {
     public static final DefaultedRegistry<Fluid> FLUID = Registries.createIntrusive(RegistryKeys.FLUID, "empty", registry -> Fluids.EMPTY);
     public static final Registry<StatusEffect> STATUS_EFFECT = Registries.create(RegistryKeys.STATUS_EFFECT, StatusEffects::registerAndGetDefault);
     public static final DefaultedRegistry<Block> BLOCK = Registries.createIntrusive(RegistryKeys.BLOCK, "air", registry -> Blocks.AIR);
+    public static final Registry<DebugSubscriptionType<?>> DEBUG_SUBSCRIPTION = Registries.create(RegistryKeys.DEBUG_SUBSCRIPTION, DebugSubscriptionTypes::registerAndGetDefault);
     public static final DefaultedRegistry<EntityType<?>> ENTITY_TYPE = Registries.createIntrusive(RegistryKeys.ENTITY_TYPE, "pig", registry -> EntityType.PIG);
     public static final DefaultedRegistry<Item> ITEM = Registries.createIntrusive(RegistryKeys.ITEM, "air", registry -> Items.AIR);
     public static final Registry<Potion> POTION = Registries.create(RegistryKeys.POTION, Potions::registerAndGetDefault);
@@ -232,6 +239,8 @@ public class Registries {
     public static final Registry<SlotDisplay.Serializer<?>> SLOT_DISPLAY = Registries.create(RegistryKeys.SLOT_DISPLAY, SlotDisplays::registerAndGetDefault);
     public static final Registry<RecipeBookCategory> RECIPE_BOOK_CATEGORY = Registries.create(RegistryKeys.RECIPE_BOOK_CATEGORY, RecipeBookCategories::registerAndGetDefault);
     public static final Registry<ChunkTicketType> TICKET_TYPE = Registries.create(RegistryKeys.TICKET_TYPE, registry -> ChunkTicketType.UNKNOWN);
+    public static final Registry<IncomingRpcMethod> INCOMING_RPC_METHOD = Registries.create(RegistryKeys.INCOMING_RPC_METHODS, IncomingRpcMethods::registerAndGetDefault);
+    public static final Registry<OutgoingRpcMethod<?, ?>> OUTGOING_RPC_METHOD = Registries.create(RegistryKeys.OUTGOING_RPC_METHODS, registry -> OutgoingRpcMethods.SERVER_STARTED);
     public static final Registry<MapCodec<? extends TestEnvironmentDefinition>> TEST_ENVIRONMENT_DEFINITION_TYPE = Registries.create(RegistryKeys.TEST_ENVIRONMENT_DEFINITION_TYPE, TestEnvironmentDefinition::registerAndGetDefault);
     public static final Registry<MapCodec<? extends TestInstance>> TEST_INSTANCE_TYPE = Registries.create(RegistryKeys.TEST_INSTANCE_TYPE, TestInstance::registerAndGetDefault);
     public static final Registry<MapCodec<? extends SpawnCondition>> SPAWN_CONDITION_TYPE = Registries.create(RegistryKeys.SPAWN_CONDITION_TYPE, SpawnConditions::registerAndGetDefault);
@@ -295,7 +304,7 @@ public class Registries {
             }
             if (registry instanceof DefaultedRegistry) {
                 Identifier lv = ((DefaultedRegistry)registry).getDefaultId();
-                Validate.notNull(registry.get(lv), "Missing default of DefaultedMappedRegistry: " + String.valueOf(lv), new Object[0]);
+                Objects.requireNonNull(registry.get(lv), "Missing default of DefaultedMappedRegistry: " + String.valueOf(lv));
             }
         });
     }

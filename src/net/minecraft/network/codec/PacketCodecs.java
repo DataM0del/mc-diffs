@@ -3,7 +3,7 @@
  */
 package net.minecraft.network.codec;
 
-import com.google.common.collect.Multimap;
+import com.google.common.collect.ImmutableMultimap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntFunction;
@@ -325,9 +324,9 @@ public interface PacketCodecs {
         }
     };
     public static final PacketCodec<ByteBuf, String> STRING = PacketCodecs.string(Short.MAX_VALUE);
-    public static final PacketCodec<ByteBuf, NbtElement> NBT_ELEMENT = PacketCodecs.nbt(() -> NbtSizeTracker.of(0x200000L));
+    public static final PacketCodec<ByteBuf, NbtElement> NBT_ELEMENT = PacketCodecs.nbt(() -> NbtSizeTracker.of(PacketByteBuf.MAX_READ_NBT_SIZE));
     public static final PacketCodec<ByteBuf, NbtElement> UNLIMITED_NBT_ELEMENT = PacketCodecs.nbt(NbtSizeTracker::ofUnlimitedBytes);
-    public static final PacketCodec<ByteBuf, NbtCompound> NBT_COMPOUND = PacketCodecs.nbtCompound(() -> NbtSizeTracker.of(0x200000L));
+    public static final PacketCodec<ByteBuf, NbtCompound> NBT_COMPOUND = PacketCodecs.nbtCompound(() -> NbtSizeTracker.of(PacketByteBuf.MAX_READ_NBT_SIZE));
     public static final PacketCodec<ByteBuf, NbtCompound> UNLIMITED_NBT_COMPOUND = PacketCodecs.nbtCompound(NbtSizeTracker::ofUnlimitedBytes);
     public static final PacketCodec<ByteBuf, Optional<NbtCompound>> OPTIONAL_NBT = new PacketCodec<ByteBuf, Optional<NbtCompound>>(){
 
@@ -426,15 +425,15 @@ public interface PacketCodecs {
         @Override
         public PropertyMap decode(ByteBuf byteBuf) {
             int i = PacketCodecs.readCollectionSize(byteBuf, 16);
-            PropertyMap propertyMap = new PropertyMap();
+            ImmutableMultimap.Builder<String, Property> builder = ImmutableMultimap.builder();
             for (int j = 0; j < i; ++j) {
                 String string = StringEncoding.decode(byteBuf, 64);
                 String string2 = StringEncoding.decode(byteBuf, Short.MAX_VALUE);
                 String string3 = PacketByteBuf.readNullable(byteBuf, bufx -> StringEncoding.decode(bufx, 1024));
                 Property property = new Property(string, string2, string3);
-                propertyMap.put(property.name(), property);
+                builder.put(property.name(), property);
             }
-            return propertyMap;
+            return new PropertyMap(builder.build());
         }
 
         @Override
@@ -457,34 +456,8 @@ public interface PacketCodecs {
             return this.decode((ByteBuf)object);
         }
     };
-    public static final PacketCodec<ByteBuf, GameProfile> GAME_PROFILE = new PacketCodec<ByteBuf, GameProfile>(){
-
-        @Override
-        public GameProfile decode(ByteBuf byteBuf) {
-            UUID uUID = (UUID)Uuids.PACKET_CODEC.decode(byteBuf);
-            String string = StringEncoding.decode(byteBuf, 16);
-            GameProfile gameProfile = new GameProfile(uUID, string);
-            gameProfile.getProperties().putAll((Multimap)PROPERTY_MAP.decode(byteBuf));
-            return gameProfile;
-        }
-
-        @Override
-        public void encode(ByteBuf byteBuf, GameProfile gameProfile) {
-            Uuids.PACKET_CODEC.encode(byteBuf, gameProfile.getId());
-            StringEncoding.encode(byteBuf, gameProfile.getName(), 16);
-            PROPERTY_MAP.encode(byteBuf, gameProfile.getProperties());
-        }
-
-        @Override
-        public /* synthetic */ void encode(Object object, Object object2) {
-            this.encode((ByteBuf)object, (GameProfile)object2);
-        }
-
-        @Override
-        public /* synthetic */ Object decode(Object object) {
-            return this.decode((ByteBuf)object);
-        }
-    };
+    public static final PacketCodec<ByteBuf, String> PLAYER_NAME = PacketCodecs.string(16);
+    public static final PacketCodec<ByteBuf, GameProfile> GAME_PROFILE = PacketCodec.tuple(Uuids.PACKET_CODEC, GameProfile::id, PLAYER_NAME, GameProfile::name, PROPERTY_MAP, GameProfile::properties, GameProfile::new);
     public static final PacketCodec<ByteBuf, Integer> RGB = new PacketCodec<ByteBuf, Integer>(){
 
         @Override
@@ -635,7 +608,7 @@ public interface PacketCodecs {
     }
 
     public static <T> PacketCodec<ByteBuf, T> codec(Codec<T> codec) {
-        return PacketCodecs.codec(codec, () -> NbtSizeTracker.of(0x200000L));
+        return PacketCodecs.codec(codec, () -> NbtSizeTracker.of(PacketByteBuf.MAX_READ_NBT_SIZE));
     }
 
     public static <T, B extends ByteBuf, V> PacketCodec.ResultFunction<B, T, V> fromCodec(final DynamicOps<T> ops, final Codec<V> codec) {
@@ -674,7 +647,7 @@ public interface PacketCodecs {
     }
 
     public static <T> PacketCodec<RegistryByteBuf, T> registryCodec(Codec<T> codec) {
-        return PacketCodecs.registryCodec(codec, () -> NbtSizeTracker.of(0x200000L));
+        return PacketCodecs.registryCodec(codec, () -> NbtSizeTracker.of(PacketByteBuf.MAX_READ_NBT_SIZE));
     }
 
     public static <T> PacketCodec<RegistryByteBuf, T> registryCodec(final Codec<T> codec, Supplier<NbtSizeTracker> sizeTracker) {
@@ -707,7 +680,7 @@ public interface PacketCodecs {
         };
     }
 
-    public static <B extends ByteBuf, V> PacketCodec<B, Optional<V>> optional(final PacketCodec<B, V> codec) {
+    public static <B extends ByteBuf, V> PacketCodec<B, Optional<V>> optional(final PacketCodec<? super B, V> codec) {
         return new PacketCodec<B, Optional<V>>(){
 
             @Override

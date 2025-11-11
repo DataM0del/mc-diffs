@@ -122,23 +122,23 @@ implements RenderPass {
     }
 
     public boolean isScissorEnabled() {
-        return this.scissorState.method_72091();
+        return this.scissorState.isEnabled();
     }
 
     public int getScissorX() {
-        return this.scissorState.method_72092();
+        return this.scissorState.getX();
     }
 
     public int getScissorY() {
-        return this.scissorState.method_72093();
+        return this.scissorState.getY();
     }
 
     public int getScissorWidth() {
-        return this.scissorState.method_72094();
+        return this.scissorState.getWidth();
     }
 
     public int getScissorHeight() {
-        return this.scissorState.method_72095();
+        return this.scissorState.getHeight();
     }
 
     @Override

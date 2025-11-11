@@ -10,8 +10,9 @@ package net.minecraft.client.texture;
 import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.resource.metadata.AnimationResourceMetadata;
@@ -31,13 +32,16 @@ import org.slf4j.Logger;
 public interface SpriteOpener {
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public static SpriteOpener create(Collection<ResourceMetadataSerializer<?>> metadatas) {
+    public static SpriteOpener create(Set<ResourceMetadataSerializer<?>> additionalMetadata) {
         return (id, resource) -> {
             SpriteDimensions lv3;
             NativeImage lv2;
-            ResourceMetadata lv;
+            List<ResourceMetadataSerializer.Value<?>> list;
+            Optional<AnimationResourceMetadata> optional;
             try {
-                lv = resource.getMetadata().copy(metadatas);
+                ResourceMetadata lv = resource.getMetadata();
+                optional = lv.decode(AnimationResourceMetadata.SERIALIZER);
+                list = lv.decode(additionalMetadata);
             } catch (Exception exception) {
                 LOGGER.error("Unable to parse metadata from {}", (Object)id, (Object)exception);
                 return null;
@@ -48,7 +52,6 @@ public interface SpriteOpener {
                 LOGGER.error("Using missing texture, unable to load {}", (Object)id, (Object)iOException);
                 return null;
             }
-            Optional<AnimationResourceMetadata> optional = lv.decode(AnimationResourceMetadata.SERIALIZER);
             if (optional.isPresent()) {
                 lv3 = optional.get().getSize(lv2.getWidth(), lv2.getHeight());
                 if (!MathHelper.isMultipleOf(lv2.getWidth(), lv3.width()) || !MathHelper.isMultipleOf(lv2.getHeight(), lv3.height())) {
@@ -59,7 +62,7 @@ public interface SpriteOpener {
             } else {
                 lv3 = new SpriteDimensions(lv2.getWidth(), lv2.getHeight());
             }
-            return new SpriteContents(id, lv3, lv2, lv);
+            return new SpriteContents(id, lv3, lv2, optional, list);
         };
     }
 

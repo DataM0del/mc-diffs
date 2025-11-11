@@ -37,7 +37,7 @@ extends ServerPlayerInteractionManager {
         long m = l / 24000L + 1L;
         if (!this.sentHelp && this.tick > 20) {
             this.sentHelp = true;
-            this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.field_33328));
+            this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
         }
         boolean bl = this.demoEnded = l > 120500L;
         if (this.demoEnded) {
@@ -46,18 +46,18 @@ extends ServerPlayerInteractionManager {
         if (l % 24000L == 500L) {
             if (m <= 6L) {
                 if (m == 6L) {
-                    this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.field_33332));
+                    this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.DEMO_EXPIRY_NOTICE));
                 } else {
                     this.player.sendMessage(Text.translatable("demo.day." + m));
                 }
             }
         } else if (m == 1L) {
             if (l == 100L) {
-                this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.field_33329));
+                this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.DEMO_MOVEMENT_HELP));
             } else if (l == 175L) {
-                this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.field_33330));
+                this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.DEMO_JUMP_HELP));
             } else if (l == 250L) {
-                this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.field_33331));
+                this.player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.DEMO_MESSAGE_SHOWN, GameStateChangeS2CPacket.DEMO_INVENTORY_HELP));
             }
         } else if (m == 5L && l % 24000L == 22000L) {
             this.player.sendMessage(Text.translatable("demo.day.warning"));

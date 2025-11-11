@@ -12,8 +12,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.DragonEntityModel;
 import net.minecraft.client.render.entity.EndCrystalEntityRenderer;
 import net.minecraft.client.render.entity.EntityRenderer;
@@ -22,6 +21,7 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.EnderDragonEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityHitbox;
 import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
@@ -64,7 +64,7 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
     }
 
     @Override
-    public void render(EnderDragonEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(EnderDragonEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         float f = arg.getLerpedFrame(7).yRot();
         float g = (float)(arg.getLerpedFrame(5).y() - arg.getLerpedFrame(10).y());
@@ -73,96 +73,90 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
         arg2.translate(0.0f, 0.0f, 1.0f);
         arg2.scale(-1.0f, -1.0f, 1.0f);
         arg2.translate(0.0f, -1.501f, 0.0f);
-        this.model.setAngles(arg);
+        int i = OverlayTexture.getUv(0.0f, arg.hurt);
+        if (arg.ticksSinceDeath > 0.0f) {
+            int j = ColorHelper.getWhite(arg.ticksSinceDeath / 200.0f);
+            arg3.getBatchingQueue(0).submitModel(this.model, arg, arg2, RenderLayer.getEntityAlpha(EXPLOSION_TEXTURE), arg.light, OverlayTexture.DEFAULT_UV, j, null, arg.outlineColor, null);
+            arg3.getBatchingQueue(1).submitModel(this.model, arg, arg2, DRAGON_DECAL, arg.light, i, -1, null, arg.outlineColor, null);
+        } else {
+            arg3.getBatchingQueue(0).submitModel(this.model, arg, arg2, DRAGON_CUTOUT, arg.light, i, -1, null, arg.outlineColor, null);
+        }
+        arg3.submitModel(this.model, arg, arg2, DRAGON_EYES, arg.light, OverlayTexture.DEFAULT_UV, arg.outlineColor, null);
         if (arg.ticksSinceDeath > 0.0f) {
             float h = arg.ticksSinceDeath / 200.0f;
-            int j = ColorHelper.withAlpha(MathHelper.floor(h * 255.0f), Colors.WHITE);
-            VertexConsumer lv = arg3.getBuffer(RenderLayer.getEntityAlpha(EXPLOSION_TEXTURE));
-            this.model.render(arg2, lv, i, OverlayTexture.DEFAULT_UV, j);
-            VertexConsumer lv2 = arg3.getBuffer(DRAGON_DECAL);
-            this.model.render(arg2, lv2, i, OverlayTexture.getUv(0.0f, arg.hurt));
-        } else {
-            VertexConsumer lv3 = arg3.getBuffer(DRAGON_CUTOUT);
-            this.model.render(arg2, lv3, i, OverlayTexture.getUv(0.0f, arg.hurt));
-        }
-        VertexConsumer lv3 = arg3.getBuffer(DRAGON_EYES);
-        this.model.render(arg2, lv3, i, OverlayTexture.DEFAULT_UV);
-        if (arg.ticksSinceDeath > 0.0f) {
-            float k = arg.ticksSinceDeath / 200.0f;
             arg2.push();
             arg2.translate(0.0f, -1.0f, -2.0f);
-            EnderDragonEntityRenderer.renderDeathAnimation(arg2, k, arg3.getBuffer(RenderLayer.getDragonRays()));
-            EnderDragonEntityRenderer.renderDeathAnimation(arg2, k, arg3.getBuffer(RenderLayer.getDragonRaysDepth()));
+            EnderDragonEntityRenderer.renderDeathAnimation(arg2, h, arg3, RenderLayer.getDragonRays());
+            EnderDragonEntityRenderer.renderDeathAnimation(arg2, h, arg3, RenderLayer.getDragonRaysDepth());
             arg2.pop();
         }
         arg2.pop();
         if (arg.crystalBeamPos != null) {
-            EnderDragonEntityRenderer.renderCrystalBeam((float)arg.crystalBeamPos.x, (float)arg.crystalBeamPos.y, (float)arg.crystalBeamPos.z, arg.age, arg2, arg3, i);
+            EnderDragonEntityRenderer.renderCrystalBeam((float)arg.crystalBeamPos.x, (float)arg.crystalBeamPos.y, (float)arg.crystalBeamPos.z, arg.age, arg2, arg3, arg.light);
         }
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
-    private static void renderDeathAnimation(MatrixStack matrices, float animationProgress, VertexConsumer vertexCOnsumer) {
-        matrices.push();
-        float g = Math.min(animationProgress > 0.8f ? (animationProgress - 0.8f) / 0.2f : 0.0f, 1.0f);
-        int i = ColorHelper.fromFloats(1.0f - g, 1.0f, 1.0f, 1.0f);
-        int j = 0xFF00FF;
-        Random lv = Random.create(432L);
-        Vector3f vector3f = new Vector3f();
-        Vector3f vector3f2 = new Vector3f();
-        Vector3f vector3f3 = new Vector3f();
-        Vector3f vector3f4 = new Vector3f();
-        Quaternionf quaternionf = new Quaternionf();
-        int k = MathHelper.floor((animationProgress + animationProgress * animationProgress) / 2.0f * 60.0f);
-        for (int l = 0; l < k; ++l) {
-            quaternionf.rotationXYZ(lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2)).rotateXYZ(lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2) + animationProgress * 1.5707964f);
-            matrices.multiply(quaternionf);
-            float h = lv.nextFloat() * 20.0f + 5.0f + g * 10.0f;
-            float m = lv.nextFloat() * 2.0f + 1.0f + g * 2.0f;
-            vector3f2.set(-HALF_SQRT_3 * m, h, -0.5f * m);
-            vector3f3.set(HALF_SQRT_3 * m, h, -0.5f * m);
-            vector3f4.set(0.0f, h, m);
-            MatrixStack.Entry lv2 = matrices.peek();
-            vertexCOnsumer.vertex(lv2, vector3f).color(i);
-            vertexCOnsumer.vertex(lv2, vector3f2).color(0xFF00FF);
-            vertexCOnsumer.vertex(lv2, vector3f3).color(0xFF00FF);
-            vertexCOnsumer.vertex(lv2, vector3f).color(i);
-            vertexCOnsumer.vertex(lv2, vector3f3).color(0xFF00FF);
-            vertexCOnsumer.vertex(lv2, vector3f4).color(0xFF00FF);
-            vertexCOnsumer.vertex(lv2, vector3f).color(i);
-            vertexCOnsumer.vertex(lv2, vector3f4).color(0xFF00FF);
-            vertexCOnsumer.vertex(lv2, vector3f2).color(0xFF00FF);
-        }
-        matrices.pop();
+    private static void renderDeathAnimation(MatrixStack matrices, float animationProgress, OrderedRenderCommandQueue arg22, RenderLayer arg3) {
+        arg22.submitCustom(matrices, arg3, (arg, arg2) -> {
+            float g = Math.min(animationProgress > 0.8f ? (animationProgress - 0.8f) / 0.2f : 0.0f, 1.0f);
+            int i = ColorHelper.fromFloats(1.0f - g, 1.0f, 1.0f, 1.0f);
+            int j = 0xFF00FF;
+            Random lv = Random.create(432L);
+            Vector3f vector3f = new Vector3f();
+            Vector3f vector3f2 = new Vector3f();
+            Vector3f vector3f3 = new Vector3f();
+            Vector3f vector3f4 = new Vector3f();
+            Quaternionf quaternionf = new Quaternionf();
+            int k = MathHelper.floor((animationProgress + animationProgress * animationProgress) / 2.0f * 60.0f);
+            for (int l = 0; l < k; ++l) {
+                quaternionf.rotationXYZ(lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2)).rotateXYZ(lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2), lv.nextFloat() * ((float)Math.PI * 2) + animationProgress * 1.5707964f);
+                arg.rotate(quaternionf);
+                float h = lv.nextFloat() * 20.0f + 5.0f + g * 10.0f;
+                float m = lv.nextFloat() * 2.0f + 1.0f + g * 2.0f;
+                vector3f2.set(-HALF_SQRT_3 * m, h, -0.5f * m);
+                vector3f3.set(HALF_SQRT_3 * m, h, -0.5f * m);
+                vector3f4.set(0.0f, h, m);
+                arg2.vertex(arg, vector3f).color(i);
+                arg2.vertex(arg, vector3f2).color(0xFF00FF);
+                arg2.vertex(arg, vector3f3).color(0xFF00FF);
+                arg2.vertex(arg, vector3f).color(i);
+                arg2.vertex(arg, vector3f3).color(0xFF00FF);
+                arg2.vertex(arg, vector3f4).color(0xFF00FF);
+                arg2.vertex(arg, vector3f).color(i);
+                arg2.vertex(arg, vector3f4).color(0xFF00FF);
+                arg2.vertex(arg, vector3f2).color(0xFF00FF);
+            }
+        });
     }
 
-    public static void renderCrystalBeam(float dx, float dy, float dz, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    public static void renderCrystalBeam(float dx, float dy, float dz, float tickProgress, MatrixStack matrices, OrderedRenderCommandQueue arg22, int light) {
         float k = MathHelper.sqrt(dx * dx + dz * dz);
         float l = MathHelper.sqrt(dx * dx + dy * dy + dz * dz);
         matrices.push();
         matrices.translate(0.0f, 2.0f, 0.0f);
         matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float)(-Math.atan2(dz, dx)) - 1.5707964f));
         matrices.multiply(RotationAxis.POSITIVE_X.rotation((float)(-Math.atan2(k, dy)) - 1.5707964f));
-        VertexConsumer lv = vertexConsumers.getBuffer(CRYSTAL_BEAM_LAYER);
         float m = 0.0f - tickProgress * 0.01f;
         float n = l / 32.0f - tickProgress * 0.01f;
-        int o = 8;
-        float p = 0.0f;
-        float q = 0.75f;
-        float r = 0.0f;
-        MatrixStack.Entry lv2 = matrices.peek();
-        for (int s = 1; s <= 8; ++s) {
-            float t = MathHelper.sin((float)s * ((float)Math.PI * 2) / 8.0f) * 0.75f;
-            float u = MathHelper.cos((float)s * ((float)Math.PI * 2) / 8.0f) * 0.75f;
-            float v = (float)s / 8.0f;
-            lv.vertex(lv2, p * 0.2f, q * 0.2f, 0.0f).color(Colors.BLACK).texture(r, m).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(lv2, 0.0f, -1.0f, 0.0f);
-            lv.vertex(lv2, p, q, l).color(Colors.WHITE).texture(r, n).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(lv2, 0.0f, -1.0f, 0.0f);
-            lv.vertex(lv2, t, u, l).color(Colors.WHITE).texture(v, n).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(lv2, 0.0f, -1.0f, 0.0f);
-            lv.vertex(lv2, t * 0.2f, u * 0.2f, 0.0f).color(Colors.BLACK).texture(v, m).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(lv2, 0.0f, -1.0f, 0.0f);
-            p = t;
-            q = u;
-            r = v;
-        }
+        arg22.submitCustom(matrices, CRYSTAL_BEAM_LAYER, (arg, arg2) -> {
+            int j = 8;
+            float k = 0.0f;
+            float l = 0.75f;
+            float m = 0.0f;
+            for (int n = 1; n <= 8; ++n) {
+                float o = MathHelper.sin((float)n * ((float)Math.PI * 2) / 8.0f) * 0.75f;
+                float p = MathHelper.cos((float)n * ((float)Math.PI * 2) / 8.0f) * 0.75f;
+                float q = (float)n / 8.0f;
+                arg2.vertex(arg, k * 0.2f, l * 0.2f, 0.0f).color(Colors.BLACK).texture(m, m).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(arg, 0.0f, -1.0f, 0.0f);
+                arg2.vertex(arg, k, l, l).color(Colors.WHITE).texture(m, n).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(arg, 0.0f, -1.0f, 0.0f);
+                arg2.vertex(arg, o, p, l).color(Colors.WHITE).texture(q, n).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(arg, 0.0f, -1.0f, 0.0f);
+                arg2.vertex(arg, o * 0.2f, p * 0.2f, 0.0f).color(Colors.BLACK).texture(q, m).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(arg, 0.0f, -1.0f, 0.0f);
+                k = o;
+                l = p;
+                m = q;
+            }
+        });
         matrices.pop();
     }
 
@@ -187,8 +181,8 @@ extends EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> {
         Phase lv3 = arg.getPhaseManager().getCurrent();
         arg2.inLandingOrTakeoffPhase = lv3 == PhaseType.LANDING || lv3 == PhaseType.TAKEOFF;
         arg2.sittingOrHovering = lv3.isSittingOrHovering();
-        BlockPos lv4 = arg.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, EndPortalFeature.offsetOrigin(arg.getFightOrigin()));
-        arg2.squaredDistanceFromOrigin = lv4.getSquaredDistance(arg.getPos());
+        BlockPos lv4 = arg.getEntityWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, EndPortalFeature.offsetOrigin(arg.getFightOrigin()));
+        arg2.squaredDistanceFromOrigin = lv4.getSquaredDistance(arg.getEntityPos());
         arg2.tickProgress = arg.isDead() ? 0.0f : f;
         arg2.frameTracker.copyFrom(arg.frameTracker);
     }

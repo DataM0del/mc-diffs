@@ -31,7 +31,7 @@ implements SpecialSpawner {
     private int startZ;
 
     @Override
-    public void spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
+    public void spawn(ServerWorld world, boolean spawnMonsters) {
         if (world.isDay() || !spawnMonsters) {
             this.state = State.SIEGE_DONE;
             this.spawned = false;

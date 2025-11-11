@@ -31,26 +31,30 @@ public interface StringIdentifiable {
 
     public static <E extends Enum<E>> EnumCodec<E> createCodec(Supplier<E[]> enumValues, Function<String, String> valueNameTransformer) {
         Enum[] enums = (Enum[])enumValues.get();
-        Function function2 = StringIdentifiable.createMapper((StringIdentifiable[])enums, valueNameTransformer);
+        Function<String, Enum> function2 = StringIdentifiable.createMapper(enums, enum_ -> (String)valueNameTransformer.apply(((StringIdentifiable)((Object)enum_)).asString()));
         return new EnumCodec(enums, function2);
     }
 
     public static <T extends StringIdentifiable> Codec<T> createBasicCodec(Supplier<T[]> values) {
         StringIdentifiable[] lvs = (StringIdentifiable[])values.get();
-        Function function = StringIdentifiable.createMapper((StringIdentifiable[])lvs, (T valueName) -> valueName);
+        Function function = StringIdentifiable.createMapper((StringIdentifiable[])lvs);
         ToIntFunction<StringIdentifiable> toIntFunction = Util.lastIndexGetter(Arrays.asList(lvs));
         return new BasicCodec(lvs, function, toIntFunction);
     }
 
-    public static <T extends StringIdentifiable> Function<String, T> createMapper(T[] values, Function<String, String> valueNameTransformer) {
+    public static <T extends StringIdentifiable> Function<String, T> createMapper(T[] values) {
+        return StringIdentifiable.createMapper(values, StringIdentifiable::asString);
+    }
+
+    public static <T> Function<String, T> createMapper(T[] values, Function<T, String> valueNameTransformer) {
         if (values.length > 16) {
-            Map<String, StringIdentifiable> map = Arrays.stream(values).collect(Collectors.toMap(value -> (String)valueNameTransformer.apply(value.asString()), value -> value));
-            return name -> name == null ? null : (StringIdentifiable)map.get(name);
+            Map<String, Object> map = Arrays.stream(values).collect(Collectors.toMap(valueNameTransformer, object -> object));
+            return name -> name == null ? null : map.get(name);
         }
         return name -> {
-            for (StringIdentifiable lv : values) {
-                if (!((String)valueNameTransformer.apply(lv.asString())).equals(name)) continue;
-                return lv;
+            for (Object object : values) {
+                if (!((String)valueNameTransformer.apply(object)).equals(name)) continue;
+                return object;
             }
             return null;
         };

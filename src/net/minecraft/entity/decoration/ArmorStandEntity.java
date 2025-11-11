@@ -182,7 +182,7 @@ extends LivingEntity {
 
     @Override
     protected void tickCramming() {
-        List<Entity> list = this.getWorld().getOtherEntities(this, this.getBoundingBox(), RIDEABLE_MINECART_PREDICATE);
+        List<Entity> list = this.getEntityWorld().getOtherEntities(this, this.getBoundingBox(), RIDEABLE_MINECART_PREDICATE);
         for (Entity lv : list) {
             if (!(this.squaredDistanceTo(lv) <= 0.2)) continue;
             lv.pushAwayFrom(this);
@@ -198,7 +198,7 @@ extends LivingEntity {
         if (player.isSpectator()) {
             return ActionResult.SUCCESS;
         }
-        if (player.getWorld().isClient) {
+        if (player.getEntityWorld().isClient()) {
             return ActionResult.SUCCESS_SERVER;
         }
         EquipmentSlot lv2 = this.getPreferredEquipmentSlot(lv);
@@ -353,9 +353,9 @@ extends LivingEntity {
     @Override
     public void handleStatus(byte status) {
         if (status == EntityStatuses.HIT_ARMOR_STAND) {
-            if (this.getWorld().isClient) {
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMOR_STAND_HIT, this.getSoundCategory(), 0.3f, 1.0f, false);
-                this.lastHitTime = this.getWorld().getTime();
+            if (this.getEntityWorld().isClient()) {
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMOR_STAND_HIT, this.getSoundCategory(), 0.3f, 1.0f, false);
+                this.lastHitTime = this.getEntityWorld().getTime();
             }
         } else {
             super.handleStatus(status);
@@ -372,8 +372,8 @@ extends LivingEntity {
     }
 
     private void spawnBreakParticles() {
-        if (this.getWorld() instanceof ServerWorld) {
-            ((ServerWorld)this.getWorld()).spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.OAK_PLANKS.getDefaultState()), this.getX(), this.getBodyY(0.6666666666666666), this.getZ(), 10, this.getWidth() / 4.0f, this.getHeight() / 4.0f, this.getWidth() / 4.0f, 0.05);
+        if (this.getEntityWorld() instanceof ServerWorld) {
+            ((ServerWorld)this.getEntityWorld()).spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.OAK_PLANKS.getDefaultState()), this.getX(), this.getBodyY(0.6666666666666666), this.getZ(), 10, this.getWidth() / 4.0f, this.getHeight() / 4.0f, this.getWidth() / 4.0f, 0.05);
         }
     }
 
@@ -391,7 +391,7 @@ extends LivingEntity {
     private void breakAndDropItem(ServerWorld world, DamageSource damageSource) {
         ItemStack lv = new ItemStack(Items.ARMOR_STAND);
         lv.set(DataComponentTypes.CUSTOM_NAME, this.getCustomName());
-        Block.dropStack(this.getWorld(), this.getBlockPos(), lv);
+        Block.dropStack(this.getEntityWorld(), this.getBlockPos(), lv);
         this.onBreak(world, damageSource);
     }
 
@@ -401,12 +401,12 @@ extends LivingEntity {
         for (EquipmentSlot lv : EquipmentSlot.VALUES) {
             ItemStack lv2 = this.equipment.put(lv, ItemStack.EMPTY);
             if (lv2.isEmpty()) continue;
-            Block.dropStack(this.getWorld(), this.getBlockPos().up(), lv2);
+            Block.dropStack(this.getEntityWorld(), this.getBlockPos().up(), lv2);
         }
     }
 
     private void playBreakSound() {
-        this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMOR_STAND_BREAK, this.getSoundCategory(), 1.0f, 1.0f);
+        this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMOR_STAND_BREAK, this.getSoundCategory(), 1.0f, 1.0f);
     }
 
     @Override
@@ -576,7 +576,7 @@ extends LivingEntity {
     public boolean handleAttack(Entity attacker) {
         if (!(attacker instanceof PlayerEntity)) return false;
         PlayerEntity lv = (PlayerEntity)attacker;
-        if (this.getWorld().canEntityModifyAt(lv, this.getBlockPos())) return false;
+        if (this.getEntityWorld().canEntityModifyAt(lv, this.getBlockPos())) return false;
         return true;
     }
 
@@ -640,11 +640,11 @@ extends LivingEntity {
     @Override
     public Vec3d getClientCameraPosVec(float tickProgress) {
         if (this.isMarker()) {
-            Box lv = this.getDimensions(false).getBoxAt(this.getPos());
+            Box lv = this.getDimensions(false).getBoxAt(this.getEntityPos());
             BlockPos lv2 = this.getBlockPos();
             int i = Integer.MIN_VALUE;
             for (BlockPos lv3 : BlockPos.iterate(BlockPos.ofFloored(lv.minX, lv.minY, lv.minZ), BlockPos.ofFloored(lv.maxX, lv.maxY, lv.maxZ))) {
-                int j = Math.max(this.getWorld().getLightLevel(LightType.BLOCK, lv3), this.getWorld().getLightLevel(LightType.SKY, lv3));
+                int j = Math.max(this.getEntityWorld().getLightLevel(LightType.BLOCK, lv3), this.getEntityWorld().getLightLevel(LightType.SKY, lv3));
                 if (j == 15) {
                     return Vec3d.ofCenter(lv3);
                 }

@@ -10,7 +10,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
@@ -39,10 +38,14 @@ implements ArgumentType<Integer> {
     public Integer parse(StringReader stringReader) throws CommandSyntaxException {
         String string = stringReader.readUnquotedString();
         return switch (string.length()) {
-            case 3 -> ColorHelper.getArgb(Integer.valueOf(MessageFormat.format("{0}{0}", Character.valueOf(string.charAt(0))), 16), Integer.valueOf(MessageFormat.format("{0}{0}", Character.valueOf(string.charAt(1))), 16), Integer.valueOf(MessageFormat.format("{0}{0}", Character.valueOf(string.charAt(2))), 16));
-            case 6 -> ColorHelper.getArgb(Integer.valueOf(string.substring(0, 2), 16), Integer.valueOf(string.substring(2, 4), 16), Integer.valueOf(string.substring(4, 6), 16));
+            case 3 -> ColorHelper.getArgb(HexColorArgumentType.expand(Integer.parseInt(string, 0, 1, 16)), HexColorArgumentType.expand(Integer.parseInt(string, 1, 2, 16)), HexColorArgumentType.expand(Integer.parseInt(string, 2, 3, 16)));
+            case 6 -> ColorHelper.getArgb(Integer.parseInt(string, 0, 2, 16), Integer.parseInt(string, 2, 4, 16), Integer.parseInt(string, 4, 6, 16));
             default -> throw INVALID_HEX_COLOR_EXCEPTION.createWithContext(stringReader, string);
         };
+    }
+
+    private static int expand(int digit) {
+        return digit * 17;
     }
 
     @Override

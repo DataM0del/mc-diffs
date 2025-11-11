@@ -70,6 +70,7 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldView;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -109,6 +110,11 @@ implements Angerable {
         this.targetSelector.add(2, new RevengeGoal(this, new Class[0]));
         this.targetSelector.add(3, new ActiveTargetGoal<EndermiteEntity>((MobEntity)this, EndermiteEntity.class, true, false));
         this.targetSelector.add(4, new UniversalAngerGoal<EndermanEntity>(this, false));
+    }
+
+    @Override
+    public float getPathfindingFavor(BlockPos pos, WorldView world) {
+        return 0.0f;
     }
 
     public static DefaultAttributeContainer.Builder createEndermanAttributes() {
@@ -171,14 +177,14 @@ implements Angerable {
         if (this.age >= this.lastAngrySoundAge + 400) {
             this.lastAngrySoundAge = this.age;
             if (!this.isSilent()) {
-                this.getWorld().playSoundClient(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ENDERMAN_STARE, this.getSoundCategory(), 2.5f, 1.0f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ENDERMAN_STARE, this.getSoundCategory(), 2.5f, 1.0f, false);
             }
         }
     }
 
     @Override
     public void onTrackedDataSet(TrackedData<?> data) {
-        if (ANGRY.equals(data) && this.isProvoked() && this.getWorld().isClient) {
+        if (ANGRY.equals(data) && this.isProvoked() && this.getEntityWorld().isClient()) {
             this.playAngrySound();
         }
         super.onTrackedDataSet(data);
@@ -198,7 +204,7 @@ implements Angerable {
     protected void readCustomData(ReadView view) {
         super.readCustomData(view);
         this.setCarriedBlock(view.read("carriedBlockState", BlockState.CODEC).filter(arg -> !arg.isAir()).orElse(null));
-        this.readAngerFromData(this.getWorld(), view);
+        this.readAngerFromData(this.getEntityWorld(), view);
     }
 
     boolean isPlayerStaring(PlayerEntity player) {
@@ -210,14 +216,14 @@ implements Angerable {
 
     @Override
     public void tickMovement() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             for (int i = 0; i < 2; ++i) {
-                this.getWorld().addParticleClient(ParticleTypes.PORTAL, this.getParticleX(0.5), this.getRandomBodyY() - 0.25, this.getParticleZ(0.5), (this.random.nextDouble() - 0.5) * 2.0, -this.random.nextDouble(), (this.random.nextDouble() - 0.5) * 2.0);
+                this.getEntityWorld().addParticleClient(ParticleTypes.PORTAL, this.getParticleX(0.5), this.getRandomBodyY() - 0.25, this.getParticleZ(0.5), (this.random.nextDouble() - 0.5) * 2.0, -this.random.nextDouble(), (this.random.nextDouble() - 0.5) * 2.0);
             }
         }
         this.jumping = false;
-        if (!this.getWorld().isClient) {
-            this.tickAngerLogic((ServerWorld)this.getWorld(), true);
+        if (!this.getEntityWorld().isClient()) {
+            this.tickAngerLogic((ServerWorld)this.getEntityWorld(), true);
         }
         super.tickMovement();
     }
@@ -238,7 +244,7 @@ implements Angerable {
     }
 
     protected boolean teleportRandomly() {
-        if (this.getWorld().isClient() || !this.isAlive()) {
+        if (this.getEntityWorld().isClient() || !this.isAlive()) {
             return false;
         }
         double d = this.getX() + (this.random.nextDouble() - 0.5) * 64.0;
@@ -259,21 +265,21 @@ implements Angerable {
 
     private boolean teleportTo(double x, double y, double z) {
         BlockPos.Mutable lv = new BlockPos.Mutable(x, y, z);
-        while (lv.getY() > this.getWorld().getBottomY() && !this.getWorld().getBlockState(lv).blocksMovement()) {
+        while (lv.getY() > this.getEntityWorld().getBottomY() && !this.getEntityWorld().getBlockState(lv).blocksMovement()) {
             lv.move(Direction.DOWN);
         }
-        BlockState lv2 = this.getWorld().getBlockState(lv);
+        BlockState lv2 = this.getEntityWorld().getBlockState(lv);
         boolean bl = lv2.blocksMovement();
         boolean bl2 = lv2.getFluidState().isIn(FluidTags.WATER);
         if (!bl || bl2) {
             return false;
         }
-        Vec3d lv3 = this.getPos();
+        Vec3d lv3 = this.getEntityPos();
         boolean bl3 = this.teleport(x, y, z, true);
         if (bl3) {
-            this.getWorld().emitGameEvent(GameEvent.TELEPORT, lv3, GameEvent.Emitter.of(this));
+            this.getEntityWorld().emitGameEvent(GameEvent.TELEPORT, lv3, GameEvent.Emitter.of(this));
             if (!this.isSilent()) {
-                this.getWorld().playSound(null, this.lastX, this.lastY, this.lastZ, SoundEvents.ENTITY_ENDERMAN_TELEPORT, this.getSoundCategory(), 1.0f, 1.0f);
+                this.getEntityWorld().playSound(null, this.lastX, this.lastY, this.lastZ, SoundEvents.ENTITY_ENDERMAN_TELEPORT, this.getSoundCategory(), 1.0f, 1.0f);
                 this.playSound(SoundEvents.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
             }
         }
@@ -302,7 +308,7 @@ implements Angerable {
         if (lv != null) {
             ItemStack lv2 = new ItemStack(Items.DIAMOND_AXE);
             EnchantmentHelper.applyEnchantmentProvider(lv2, world.getRegistryManager(), EnchantmentProviders.ENDERMAN_LOOT_DROP, world.getLocalDifficulty(this.getBlockPos()), this.getRandom());
-            LootWorldContext.Builder lv3 = new LootWorldContext.Builder((ServerWorld)this.getWorld()).add(LootContextParameters.ORIGIN, this.getPos()).add(LootContextParameters.TOOL, lv2).addOptional(LootContextParameters.THIS_ENTITY, this);
+            LootWorldContext.Builder lv3 = new LootWorldContext.Builder((ServerWorld)this.getEntityWorld()).add(LootContextParameters.ORIGIN, this.getEntityPos()).add(LootContextParameters.TOOL, lv2).addOptional(LootContextParameters.THIS_ENTITY, this);
             List<ItemStack> list = lv.getDroppedStacks(lv3);
             for (ItemStack lv4 : list) {
                 this.dropStack(world, lv4);
@@ -428,7 +434,7 @@ implements Angerable {
         @Override
         public void tick() {
             Random lv = this.enderman.getRandom();
-            World lv2 = this.enderman.getWorld();
+            World lv2 = this.enderman.getEntityWorld();
             int i = MathHelper.floor(this.enderman.getX() - 1.0 + lv.nextDouble() * 2.0);
             int j = MathHelper.floor(this.enderman.getY() + lv.nextDouble() * 2.0);
             int k = MathHelper.floor(this.enderman.getZ() - 1.0 + lv.nextDouble() * 2.0);
@@ -440,7 +446,7 @@ implements Angerable {
             if (lv7 == null) {
                 return;
             }
-            if (this.canPlaceOn(lv2, lv3, lv7 = Block.postProcessState(lv7, this.enderman.getWorld(), lv3), lv4, lv6, lv5)) {
+            if (this.canPlaceOn(lv2, lv3, lv7 = Block.postProcessState(lv7, this.enderman.getEntityWorld(), lv3), lv4, lv6, lv5)) {
                 lv2.setBlockState(lv3, lv7, Block.NOTIFY_ALL);
                 lv2.emitGameEvent(GameEvent.BLOCK_PLACE, lv3, GameEvent.Emitter.of(this.enderman, lv7));
                 this.enderman.setCarriedBlock(null);
@@ -474,7 +480,7 @@ implements Angerable {
         @Override
         public void tick() {
             Random lv = this.enderman.getRandom();
-            World lv2 = this.enderman.getWorld();
+            World lv2 = this.enderman.getEntityWorld();
             int i = MathHelper.floor(this.enderman.getX() - 2.0 + lv.nextDouble() * 4.0);
             int j = MathHelper.floor(this.enderman.getY() + lv.nextDouble() * 3.0);
             int k = MathHelper.floor(this.enderman.getZ() - 2.0 + lv.nextDouble() * 4.0);

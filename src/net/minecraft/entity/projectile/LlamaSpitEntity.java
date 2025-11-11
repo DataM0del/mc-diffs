@@ -51,7 +51,7 @@ extends ProjectileEntity {
         double f = this.getZ() + lv.z;
         this.updateRotation();
         float g = 0.99f;
-        if (this.getWorld().getStatesInBox(this.getBoundingBox()).noneMatch(AbstractBlock.AbstractBlockState::isAir)) {
+        if (this.getEntityWorld().getStatesInBox(this.getBoundingBox()).noneMatch(AbstractBlock.AbstractBlockState::isAir)) {
             this.discard();
             return;
         }
@@ -73,7 +73,7 @@ extends ProjectileEntity {
             LivingEntity lv = (LivingEntity)entity;
             Entity lv2 = entityHitResult.getEntity();
             DamageSource lv3 = this.getDamageSources().spit(this, lv);
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld && lv2.damage(lv4 = (ServerWorld)world, lv3, 1.0f)) {
                 EnchantmentHelper.onTargetDamaged(lv4, lv2, lv3);
             }
@@ -83,7 +83,7 @@ extends ProjectileEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         super.onBlockHit(blockHitResult);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.discard();
         }
     }
@@ -95,14 +95,12 @@ extends ProjectileEntity {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        double d = packet.getVelocityX();
-        double e = packet.getVelocityY();
-        double f = packet.getVelocityZ();
+        Vec3d lv = packet.getVelocity();
         for (int i = 0; i < 7; ++i) {
-            double g = 0.4 + 0.1 * (double)i;
-            this.getWorld().addParticleClient(ParticleTypes.SPIT, this.getX(), this.getY(), this.getZ(), d * g, e, f * g);
+            double d = 0.4 + 0.1 * (double)i;
+            this.getEntityWorld().addParticleClient(ParticleTypes.SPIT, this.getX(), this.getY(), this.getZ(), lv.x * d, lv.y, lv.z * d);
         }
-        this.setVelocity(d, e, f);
+        this.setVelocity(lv);
     }
 }
 

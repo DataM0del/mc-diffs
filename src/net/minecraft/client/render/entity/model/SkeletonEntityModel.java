@@ -65,12 +65,12 @@ extends BipedEntityModel<S> {
     }
 
     @Override
-    public void setArmAngle(Arm arm, MatrixStack matrices) {
-        this.getRootPart().applyTransform(matrices);
-        float f = arm == Arm.RIGHT ? 1.0f : -1.0f;
-        ModelPart lv = this.getArm(arm);
+    public void setArmAngle(SkeletonEntityRenderState arg, Arm arg2, MatrixStack arg3) {
+        this.getRootPart().applyTransform(arg3);
+        float f = arg2 == Arm.RIGHT ? 1.0f : -1.0f;
+        ModelPart lv = this.getArm(arg2);
         lv.originX += f;
-        lv.applyTransform(matrices);
+        lv.applyTransform(arg3);
         lv.originX -= f;
     }
 }

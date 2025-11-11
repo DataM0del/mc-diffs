@@ -13,8 +13,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.equipment.EquipmentRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
@@ -46,26 +45,24 @@ extends FeatureRenderer<WolfEntityRenderState, WolfEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, WolfEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, WolfEntityRenderState arg3, float f, float g) {
         ItemStack lv = arg3.bodyArmor;
         EquippableComponent lv2 = lv.get(DataComponentTypes.EQUIPPABLE);
         if (lv2 == null || lv2.assetId().isEmpty()) {
             return;
         }
         WolfEntityModel lv3 = arg3.baby ? this.babyModel : this.model;
-        lv3.setAngles(arg3);
-        this.equipmentRenderer.render(EquipmentModel.LayerType.WOLF_BODY, lv2.assetId().get(), lv3, lv, arg, arg2, i);
-        this.renderCracks(arg, arg2, i, lv, lv3);
+        this.equipmentRenderer.render(EquipmentModel.LayerType.WOLF_BODY, lv2.assetId().get(), lv3, arg3, lv, arg, arg2, i, arg3.outlineColor);
+        this.renderCracks(arg, arg2, i, lv, lv3, arg3);
     }
 
-    private void renderCracks(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ItemStack stack, Model model) {
+    private void renderCracks(MatrixStack matrices, OrderedRenderCommandQueue arg2, int light, ItemStack stack, Model<WolfEntityRenderState> arg4, WolfEntityRenderState arg5) {
         Cracks.CrackLevel lv = Cracks.WOLF_ARMOR.getCrackLevel(stack);
         if (lv == Cracks.CrackLevel.NONE) {
             return;
         }
         Identifier lv2 = CRACK_TEXTURES.get((Object)lv);
-        VertexConsumer lv3 = vertexConsumers.getBuffer(RenderLayer.createArmorTranslucent(lv2));
-        model.render(matrices, lv3, light, OverlayTexture.DEFAULT_UV);
+        arg2.submitModel(arg4, arg5, matrices, RenderLayer.createArmorTranslucent(lv2), light, OverlayTexture.DEFAULT_UV, arg5.outlineColor, null);
     }
 }
 

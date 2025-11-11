@@ -19,6 +19,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.block.WireOrientation;
@@ -48,15 +49,19 @@ extends IceBlock {
 
     @Override
     protected void scheduledTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        if ((random.nextInt(3) == 0 || this.canMelt(world, pos, 4)) && world.getLightLevel(pos) > 11 - state.get(AGE) - state.getOpacity() && this.increaseAge(state, world, pos)) {
-            BlockPos.Mutable lv = new BlockPos.Mutable();
-            for (Direction lv2 : Direction.values()) {
-                lv.set((Vec3i)pos, lv2);
-                BlockState lv3 = world.getBlockState(lv);
-                if (!lv3.isOf(this) || this.increaseAge(lv3, world, lv)) continue;
-                world.scheduleBlockTick(lv, this, MathHelper.nextInt(random, 20, 40));
+        if (random.nextInt(3) == 0 || this.canMelt(world, pos, 4)) {
+            int i;
+            int n = i = world.getRegistryKey() == World.END ? world.getLightLevel(LightType.BLOCK, pos) : world.getLightLevel(pos);
+            if (i > 11 - state.get(AGE) - state.getOpacity() && this.increaseAge(state, world, pos)) {
+                BlockPos.Mutable lv = new BlockPos.Mutable();
+                for (Direction lv2 : Direction.values()) {
+                    lv.set((Vec3i)pos, lv2);
+                    BlockState lv3 = world.getBlockState(lv);
+                    if (!lv3.isOf(this) || this.increaseAge(lv3, world, lv)) continue;
+                    world.scheduleBlockTick(lv, this, MathHelper.nextInt(random, 20, 40));
+                }
+                return;
             }
-            return;
         }
         world.scheduleBlockTick(pos, this, MathHelper.nextInt(random, 20, 40));
     }

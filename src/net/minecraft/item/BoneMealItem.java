@@ -45,7 +45,7 @@ extends Item {
         BlockPos lv2 = context.getBlockPos();
         BlockPos lv3 = lv2.offset(context.getSide());
         if (BoneMealItem.useOnFertilizable(context.getStack(), lv, lv2)) {
-            if (!lv.isClient) {
+            if (!lv.isClient()) {
                 context.getPlayer().emitGameEvent(GameEvent.ITEM_INTERACT_FINISH);
                 lv.syncWorldEvent(WorldEvents.BONE_MEAL_USED, lv2, 15);
             }
@@ -54,7 +54,7 @@ extends Item {
         BlockState lv4 = lv.getBlockState(lv2);
         boolean bl = lv4.isSideSolidFullSquare(lv, lv2, context.getSide());
         if (bl && BoneMealItem.useOnGround(context.getStack(), lv, lv3, context.getSide())) {
-            if (!lv.isClient) {
+            if (!lv.isClient()) {
                 context.getPlayer().emitGameEvent(GameEvent.ITEM_INTERACT_FINISH);
                 lv.syncWorldEvent(WorldEvents.BONE_MEAL_USED, lv3, 15);
             }

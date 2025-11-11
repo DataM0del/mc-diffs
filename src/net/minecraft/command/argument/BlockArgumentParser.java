@@ -42,7 +42,7 @@ public class BlockArgumentParser {
     public static final Dynamic2CommandExceptionType UNKNOWN_PROPERTY_EXCEPTION = new Dynamic2CommandExceptionType((block, property) -> Text.stringifiedTranslatable("argument.block.property.unknown", block, property));
     public static final Dynamic2CommandExceptionType DUPLICATE_PROPERTY_EXCEPTION = new Dynamic2CommandExceptionType((block, property) -> Text.stringifiedTranslatable("argument.block.property.duplicate", property, block));
     public static final Dynamic3CommandExceptionType INVALID_PROPERTY_EXCEPTION = new Dynamic3CommandExceptionType((block, property, value) -> Text.stringifiedTranslatable("argument.block.property.invalid", block, value, property));
-    public static final Dynamic2CommandExceptionType EMPTY_PROPERTY_EXCEPTION = new Dynamic2CommandExceptionType((block, property) -> Text.stringifiedTranslatable("argument.block.property.novalue", block, property));
+    public static final Dynamic2CommandExceptionType EMPTY_PROPERTY_EXCEPTION = new Dynamic2CommandExceptionType((object, object2) -> Text.stringifiedTranslatable("argument.block.property.novalue", object2, object));
     public static final SimpleCommandExceptionType UNCLOSED_PROPERTIES_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("argument.block.property.unclosed"));
     public static final DynamicCommandExceptionType UNKNOWN_BLOCK_TAG_EXCEPTION = new DynamicCommandExceptionType(tag -> Text.stringifiedTranslatable("arguments.block.tag.unknown", tag));
     private static final char PROPERTIES_OPENING = '[';

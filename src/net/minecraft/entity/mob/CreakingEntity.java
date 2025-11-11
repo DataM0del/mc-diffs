@@ -42,7 +42,6 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.DamageTypeTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -147,7 +146,7 @@ extends HostileEntity {
             return false;
         }
         this.attackAnimationTimer = 15;
-        this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_ATTACK_SOUND);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_ATTACK_SOUND);
         return super.tryAttack(world, target);
     }
 
@@ -167,9 +166,9 @@ extends HostileEntity {
             return false;
         }
         this.invulnerableAnimationTimer = 8;
-        this.getWorld().sendEntityStatus(this, EntityStatuses.INVULNERABLE_CREAKING_HIT);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.INVULNERABLE_CREAKING_HIT);
         this.emitGameEvent(GameEvent.ENTITY_ACTION);
-        BlockEntity blockEntity = this.getWorld().getBlockEntity(lv);
+        BlockEntity blockEntity = this.getEntityWorld().getBlockEntity(lv);
         if (blockEntity instanceof CreakingHeartBlockEntity && (lv4 = (CreakingHeartBlockEntity)blockEntity).isPuppet(this)) {
             if (lv2 != null) {
                 lv4.onPuppetDamage();
@@ -205,7 +204,7 @@ extends HostileEntity {
     protected void mobTick(ServerWorld world) {
         Profiler lv = Profilers.get();
         lv.push("creakingBrain");
-        this.getBrain().tick((ServerWorld)this.getWorld(), this);
+        this.getBrain().tick((ServerWorld)this.getEntityWorld(), this);
         lv.pop();
         CreakingBrain.updateActivities(this);
     }
@@ -218,7 +217,7 @@ extends HostileEntity {
         if (this.attackAnimationTimer > 0) {
             --this.attackAnimationTimer;
         }
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             boolean bl = this.dataTracker.get(UNROOTED);
             boolean bl2 = this.shouldBeUnrooted();
             if (bl2 != bl) {
@@ -238,17 +237,17 @@ extends HostileEntity {
     @Override
     public void tick() {
         BlockPos lv;
-        if (!this.getWorld().isClient && (lv = this.getHomePos()) != null) {
+        if (!this.getEntityWorld().isClient() && (lv = this.getHomePos()) != null) {
             CreakingHeartBlockEntity lv2;
             boolean bl;
-            BlockEntity blockEntity = this.getWorld().getBlockEntity(lv);
+            BlockEntity blockEntity = this.getEntityWorld().getBlockEntity(lv);
             boolean bl2 = bl = blockEntity instanceof CreakingHeartBlockEntity && (lv2 = (CreakingHeartBlockEntity)blockEntity).isPuppet(this);
             if (!bl) {
                 this.setHealth(0.0f);
             }
         }
         super.tick();
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.tickAttackAnimation();
             this.updateCrumblingEyeFlicker();
         }
@@ -258,7 +257,7 @@ extends HostileEntity {
     protected void updatePostDeath() {
         if (this.isTransient() && this.isCrumbling()) {
             ++this.deathTime;
-            if (!this.getWorld().isClient() && this.deathTime > 45 && !this.isRemoved()) {
+            if (!this.getEntityWorld().isClient() && this.deathTime > 45 && !this.isRemoved()) {
                 this.finishCrumbling();
             }
         } else {
@@ -279,7 +278,7 @@ extends HostileEntity {
     }
 
     public void finishCrumbling() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             Box lv2 = this.getBoundingBox();
@@ -433,12 +432,6 @@ extends HostileEntity {
     @Nullable
     public LivingEntity getTarget() {
         return this.getTargetInBrain();
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override

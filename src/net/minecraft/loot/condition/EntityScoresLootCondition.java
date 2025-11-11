@@ -24,9 +24,9 @@ import net.minecraft.scoreboard.ScoreboardObjective;
 import net.minecraft.scoreboard.ServerScoreboard;
 import net.minecraft.util.context.ContextParameter;
 
-public record EntityScoresLootCondition(Map<String, BoundedIntUnaryOperator> scores, LootContext.EntityTarget entity) implements LootCondition
+public record EntityScoresLootCondition(Map<String, BoundedIntUnaryOperator> scores, LootContext.EntityReference entity) implements LootCondition
 {
-    public static final MapCodec<EntityScoresLootCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.unboundedMap(Codec.STRING, BoundedIntUnaryOperator.CODEC).fieldOf("scores")).forGetter(EntityScoresLootCondition::scores), ((MapCodec)LootContext.EntityTarget.CODEC.fieldOf("entity")).forGetter(EntityScoresLootCondition::entity)).apply((Applicative<EntityScoresLootCondition, ?>)instance, EntityScoresLootCondition::new));
+    public static final MapCodec<EntityScoresLootCondition> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.unboundedMap(Codec.STRING, BoundedIntUnaryOperator.CODEC).fieldOf("scores")).forGetter(EntityScoresLootCondition::scores), ((MapCodec)LootContext.EntityReference.CODEC.fieldOf("entity")).forGetter(EntityScoresLootCondition::entity)).apply((Applicative<EntityScoresLootCondition, ?>)instance, EntityScoresLootCondition::new));
 
     @Override
     public LootConditionType getType() {
@@ -64,7 +64,7 @@ public record EntityScoresLootCondition(Map<String, BoundedIntUnaryOperator> sco
         return range.test(context, lv2.getScore());
     }
 
-    public static Builder create(LootContext.EntityTarget target) {
+    public static Builder create(LootContext.EntityReference target) {
         return new Builder(target);
     }
 
@@ -76,9 +76,9 @@ public record EntityScoresLootCondition(Map<String, BoundedIntUnaryOperator> sco
     public static class Builder
     implements LootCondition.Builder {
         private final ImmutableMap.Builder<String, BoundedIntUnaryOperator> scores = ImmutableMap.builder();
-        private final LootContext.EntityTarget target;
+        private final LootContext.EntityReference target;
 
-        public Builder(LootContext.EntityTarget target) {
+        public Builder(LootContext.EntityReference target) {
             this.target = target;
         }
 

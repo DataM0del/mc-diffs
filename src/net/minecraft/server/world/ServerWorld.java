@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -40,6 +41,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.SnowBlock;
+import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.component.type.MapIdComponent;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.entity.Entity;
@@ -73,8 +75,8 @@ import net.minecraft.network.packet.s2c.play.GameStateChangeS2CPacket;
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlaySoundFromEntityS2CPacket;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerSpawnPositionS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket;
+import net.minecraft.particle.BlockParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.minecraft.recipe.RecipeManager;
@@ -84,17 +86,16 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ServerScoreboard;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.WorldGenerationProgressListener;
-import net.minecraft.server.network.DebugInfoSender;
+import net.minecraft.server.debug.SubscriptionTracker;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.network.ServerWaypointHandler;
 import net.minecraft.server.world.BlockEvent;
-import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.server.world.ServerChunkManager;
 import net.minecraft.server.world.ServerEntityManager;
@@ -109,6 +110,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.ProgressListener;
 import net.minecraft.util.TypeFilter;
 import net.minecraft.util.Util;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.crash.ReportType;
@@ -143,14 +145,17 @@ import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.StructureLocator;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldProperties;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.block.OrientationHelper;
 import net.minecraft.world.block.WireOrientation;
+import net.minecraft.world.border.WorldBorder;
 import net.minecraft.world.chunk.BlockEntityTickInvoker;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkManager;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.dimension.DimensionOptions;
 import net.minecraft.world.dimension.DimensionTypes;
 import net.minecraft.world.dimension.PortalForcer;
@@ -167,6 +172,7 @@ import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.level.ServerWorldProperties;
 import net.minecraft.world.level.storage.LevelStorage;
+import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestType;
 import net.minecraft.world.poi.PointOfInterestTypes;
@@ -198,7 +204,6 @@ StructureWorldAccess {
     private final ServerChunkManager chunkManager;
     private final MinecraftServer server;
     private final ServerWorldProperties worldProperties;
-    private int spawnChunkRadius;
     final EntityList entityList = new EntityList();
     private final ServerWaypointHandler waypointHandler;
     private final ServerEntityManager<Entity> entityManager;
@@ -224,8 +229,9 @@ StructureWorldAccess {
     private final StructureLocator structureLocator;
     private final boolean shouldTickTime;
     private final RandomSequencesState randomSequences;
+    final SubscriptionTracker subscriptionTracker = new SubscriptionTracker(this);
 
-    public ServerWorld(MinecraftServer server, Executor workerExecutor, LevelStorage.Session session, ServerWorldProperties properties, RegistryKey<World> worldKey, DimensionOptions dimensionOptions, WorldGenerationProgressListener worldGenerationProgressListener, boolean debugWorld, long seed, List<SpecialSpawner> spawners, boolean shouldTickTime, @Nullable RandomSequencesState randomSequencesState) {
+    public ServerWorld(MinecraftServer server, Executor workerExecutor, LevelStorage.Session session, ServerWorldProperties properties, RegistryKey<World> worldKey, DimensionOptions dimensionOptions, boolean debugWorld, long seed, List<SpecialSpawner> spawners, boolean shouldTickTime, @Nullable RandomSequencesState randomSequenceState) {
         super(properties, worldKey, server.getRegistryManager(), dimensionOptions.dimensionTypeEntry(), false, debugWorld, seed, server.getMaxChainedNeighborUpdates());
         this.shouldTickTime = shouldTickTime;
         this.server = server;
@@ -236,12 +242,11 @@ StructureWorldAccess {
         DataFixer dataFixer = server.getDataFixer();
         EntityChunkDataAccess lv2 = new EntityChunkDataAccess(new ChunkPosKeyedStorage(new StorageKey(session.getDirectoryName(), worldKey, "entities"), session.getWorldDirectory(worldKey).resolve("entities"), dataFixer, bl3, DataFixTypes.ENTITY_CHUNK), this, server);
         this.entityManager = new ServerEntityManager<Entity>(Entity.class, new ServerEntityHandler(), lv2);
-        this.chunkManager = new ServerChunkManager(this, session, dataFixer, server.getStructureTemplateManager(), workerExecutor, lv, server.getPlayerManager().getViewDistance(), server.getPlayerManager().getSimulationDistance(), bl3, worldGenerationProgressListener, this.entityManager::updateTrackingStatus, () -> server.getOverworld().getPersistentStateManager());
+        this.chunkManager = new ServerChunkManager(this, session, dataFixer, server.getStructureTemplateManager(), workerExecutor, lv, server.getPlayerManager().getViewDistance(), server.getPlayerManager().getSimulationDistance(), bl3, this.entityManager::updateTrackingStatus, () -> server.getOverworld().getPersistentStateManager());
         this.chunkManager.getStructurePlacementCalculator().tryCalculate();
         this.portalForcer = new PortalForcer(this);
         this.calculateAmbientDarkness();
         this.initWeatherGradients();
-        this.getWorldBorder().setMaxRadius(server.getMaxWorldBorderRadius());
         this.raidManager = this.getPersistentStateManager().getOrCreate(RaidManager.getPersistentStateType(this.getDimensionEntry()));
         if (!server.isSingleplayer()) {
             properties.setGameMode(server.getDefaultGameMode());
@@ -252,7 +257,7 @@ StructureWorldAccess {
         this.enderDragonFight = this.getRegistryKey() == World.END && this.getDimensionEntry().matchesKey(DimensionTypes.THE_END) ? new EnderDragonFight(this, m, server.getSaveProperties().getDragonFight()) : null;
         this.sleepManager = new SleepManager();
         this.gameEventDispatchManager = new GameEventDispatchManager(this);
-        this.randomSequences = Objects.requireNonNullElseGet(randomSequencesState, () -> this.getPersistentStateManager().getOrCreate(RandomSequencesState.STATE_TYPE));
+        this.randomSequences = Objects.requireNonNullElseGet(randomSequenceState, () -> this.getPersistentStateManager().getOrCreate(RandomSequencesState.STATE_TYPE));
         this.waypointHandler = new ServerWaypointHandler();
     }
 
@@ -280,7 +285,6 @@ StructureWorldAccess {
     }
 
     public void tick(BooleanSupplier shouldKeepTicking) {
-        boolean bl2;
         long l;
         int i;
         Profiler lv = Profilers.get();
@@ -329,11 +333,14 @@ StructureWorldAccess {
         }
         this.inBlockTick = false;
         lv.pop();
-        boolean bl3 = bl2 = !this.players.isEmpty() || !this.getForcedChunks().isEmpty();
+        boolean bl2 = this.chunkManager.shouldResetIdleTimeout();
         if (bl2) {
             this.resetIdleTimeout();
         }
-        if (bl2 || this.idleTimeout++ < 300) {
+        if (bl) {
+            ++this.idleTimeout;
+        }
+        if (this.idleTimeout < 300) {
             lv.push("entities");
             if (this.enderDragonFight != null && bl) {
                 lv.push("dragonFight");
@@ -365,11 +372,20 @@ StructureWorldAccess {
                 this.tickEntity(this::tickEntity, entity);
                 lv.pop();
             });
-            lv.pop();
+            lv.swap("blockEntities");
             this.tickBlockEntities();
+            lv.pop();
         }
         lv.push("entityManagement");
         this.entityManager.tick();
+        lv.pop();
+        lv.push("debugSynchronizers");
+        if (this.subscriptionTracker.isSubscribed(DebugSubscriptionTypes.NEIGHBOR_UPDATES)) {
+            this.neighborUpdater.setNeighborUpdateCallback(pos -> this.subscriptionTracker.sendEventDebugData((BlockPos)pos, DebugSubscriptionTypes.NEIGHBOR_UPDATES, pos));
+        } else {
+            this.neighborUpdater.setNeighborUpdateCallback(null);
+        }
+        this.subscriptionTracker.tick(this.server.getSubscriberTracker());
         lv.pop();
     }
 
@@ -396,9 +412,9 @@ StructureWorldAccess {
         this.worldProperties.setTimeOfDay(timeOfDay);
     }
 
-    public void tickSpawners(boolean spawnMonsters, boolean spawnAnimals) {
+    public void tickSpawners(boolean spawnMonsters) {
         for (SpecialSpawner lv : this.spawners) {
-            lv.spawn(this, spawnMonsters, spawnAnimals);
+            lv.spawn(this, spawnMonsters);
         }
     }
 
@@ -456,7 +472,7 @@ StructureWorldAccess {
             SkeletonHorseEntity lv5;
             boolean bl2;
             LocalDifficulty lv4 = this.getLocalDifficulty(lv3);
-            boolean bl3 = bl2 = this.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING) && this.random.nextDouble() < (double)lv4.getLocalDifficulty() * 0.01 && !this.getBlockState(lv3.down()).isOf(Blocks.LIGHTNING_ROD);
+            boolean bl3 = bl2 = this.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING) && this.random.nextDouble() < (double)lv4.getLocalDifficulty() * 0.01 && !this.getBlockState(lv3.down()).isIn(BlockTags.LIGHTNING_RODS);
             if (bl2 && (lv5 = EntityType.SKELETON_HORSE.create(this, SpawnReason.EVENT)) != null) {
                 lv5.setTrapped(true);
                 lv5.setBreedingAge(0);
@@ -614,9 +630,9 @@ StructureWorldAccess {
         }
         if (bl != this.isRaining()) {
             if (bl) {
-                this.server.getPlayerManager().sendToAll(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.RAIN_STOPPED, GameStateChangeS2CPacket.field_33328));
+                this.server.getPlayerManager().sendToAll(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.RAIN_STOPPED, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
             } else {
-                this.server.getPlayerManager().sendToAll(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.RAIN_STARTED, GameStateChangeS2CPacket.field_33328));
+                this.server.getPlayerManager().sendToAll(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.RAIN_STARTED, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
             }
             this.server.getPlayerManager().sendToAll(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.RAIN_GRADIENT_CHANGED, this.rainGradient));
             this.server.getPlayerManager().sendToAll(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.THUNDER_GRADIENT_CHANGED, this.thunderGradient));
@@ -840,6 +856,7 @@ StructureWorldAccess {
     public void unloadEntities(WorldChunk chunk) {
         chunk.clear();
         chunk.removeChunkTickSchedulers(this);
+        this.subscriptionTracker.untrackChunk(chunk.getPos());
     }
 
     public void removePlayer(ServerPlayerEntity player, Entity.RemovalReason reason) {
@@ -852,7 +869,7 @@ StructureWorldAccess {
             double f;
             double e;
             double d;
-            if (lv == null || lv.getWorld() != this || lv.getId() == entityId || !((d = (double)pos.getX() - lv.getX()) * d + (e = (double)pos.getY() - lv.getY()) * e + (f = (double)pos.getZ() - lv.getZ()) * f < 1024.0)) continue;
+            if (lv == null || lv.getEntityWorld() != this || lv.getId() == entityId || !((d = (double)pos.getX() - lv.getX()) * d + (e = (double)pos.getY() - lv.getY()) * e + (f = (double)pos.getZ() - lv.getZ()) * f < 1024.0)) continue;
             lv.networkHandler.sendPacket(new BlockBreakingProgressS2CPacket(entityId, pos, progress));
         }
     }
@@ -874,16 +891,16 @@ StructureWorldAccess {
         if (this.getGameRules().getBoolean(GameRules.GLOBAL_SOUND_EVENTS)) {
             this.server.getPlayerManager().getPlayerList().forEach(player -> {
                 Vec3d lv2;
-                if (player.getWorld() == this) {
+                if (player.getEntityWorld() == this) {
                     Vec3d lv = Vec3d.ofCenter(pos);
                     if (player.squaredDistanceTo(lv) < (double)MathHelper.square(32)) {
                         lv2 = lv;
                     } else {
-                        Vec3d lv3 = lv.subtract(player.getPos()).normalize();
-                        lv2 = player.getPos().add(lv3.multiply(32.0));
+                        Vec3d lv3 = lv.subtract(player.getEntityPos()).normalize();
+                        lv2 = player.getEntityPos().add(lv3.multiply(32.0));
                     }
                 } else {
-                    lv2 = player.getPos();
+                    lv2 = player.getEntityPos();
                 }
                 player.networkHandler.sendPacket(new WorldEventS2CPacket(eventId, BlockPos.ofFloored(lv2), data, true));
             });
@@ -980,7 +997,7 @@ StructureWorldAccess {
     }
 
     @Override
-    public void createExplosion(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionBehavior behavior, double x, double y, double z, float power, boolean createFire, World.ExplosionSourceType explosionSourceType, ParticleEffect smallParticle, ParticleEffect largeParticle, RegistryEntry<SoundEvent> soundEvent) {
+    public void createExplosion(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionBehavior behavior, double x, double y, double z, float power, boolean createFire, World.ExplosionSourceType explosionSourceType, ParticleEffect smallParticle, ParticleEffect largeParticle, Pool<BlockParticleEffect> blockParticles, RegistryEntry<SoundEvent> soundEvent) {
         Explosion.DestructionType lv = switch (explosionSourceType) {
             default -> throw new MatchException(null, null);
             case World.ExplosionSourceType.NONE -> Explosion.DestructionType.KEEP;
@@ -996,12 +1013,12 @@ StructureWorldAccess {
         };
         Vec3d lv2 = new Vec3d(x, y, z);
         ExplosionImpl lv3 = new ExplosionImpl(this, entity, damageSource, behavior, lv2, power, createFire, lv);
-        lv3.explode();
+        int i = lv3.explode();
         ParticleEffect lv4 = lv3.isSmall() ? smallParticle : largeParticle;
         for (ServerPlayerEntity lv5 : this.players) {
             if (!(lv5.squaredDistanceTo(lv2) < 4096.0)) continue;
             Optional<Vec3d> optional = Optional.ofNullable(lv3.getKnockbackByPlayer().get(lv5));
-            lv5.networkHandler.sendPacket(new ExplosionS2CPacket(lv2, optional, lv4, soundEvent));
+            lv5.networkHandler.sendPacket(new ExplosionS2CPacket(lv2, power, i, optional, lv4, soundEvent, blockParticles));
         }
     }
 
@@ -1079,7 +1096,7 @@ StructureWorldAccess {
     }
 
     private boolean sendToPlayerIfNearby(ServerPlayerEntity player, boolean force, double x, double y, double z, Packet<?> packet) {
-        if (player.getWorld() != this) {
+        if (player.getEntityWorld() != this) {
             return false;
         }
         BlockPos lv = player.getBlockPos();
@@ -1094,6 +1111,27 @@ StructureWorldAccess {
     @Nullable
     public Entity getEntityById(int id) {
         return this.getEntityLookup().get(id);
+    }
+
+    @Override
+    @Nullable
+    public Entity getEntityAnyDimension(UUID uuid) {
+        Entity lv = this.getEntity(uuid);
+        if (lv != null) {
+            return lv;
+        }
+        for (ServerWorld lv2 : this.getServer().getWorlds()) {
+            Entity lv3;
+            if (lv2 == this || (lv3 = lv2.getEntity(uuid)) == null) continue;
+            return lv3;
+        }
+        return null;
+    }
+
+    @Override
+    @Nullable
+    public PlayerEntity getPlayerAnyDimension(UUID uuid) {
+        return this.getServer().getPlayerManager().getPlayer(uuid);
     }
 
     @Deprecated
@@ -1130,6 +1168,11 @@ StructureWorldAccess {
     }
 
     @Override
+    public WorldBorder getWorldBorder() {
+        return this.getPersistentStateManager().getOrCreate(WorldBorder.TYPE);
+    }
+
+    @Override
     public ServerRecipeManager getRecipeManager() {
         return this.server.getRecipeManager();
     }
@@ -1162,21 +1205,14 @@ StructureWorldAccess {
         return this.getServer().getOverworld().getPersistentStateManager().getOrCreate(IdCountsState.STATE_TYPE).createNextMapId();
     }
 
-    public void setSpawnPos(BlockPos pos, float angle) {
-        int i;
-        BlockPos lv = this.properties.getSpawnPos();
-        float g = this.properties.getSpawnAngle();
-        if (!lv.equals(pos) || g != angle) {
-            this.properties.setSpawnPos(pos, angle);
-            this.getServer().getPlayerManager().sendToAll(new PlayerSpawnPositionS2CPacket(pos, angle));
-        }
-        if (this.spawnChunkRadius > 1) {
-            this.getChunkManager().removeTicket(ChunkTicketType.START, new ChunkPos(lv), this.spawnChunkRadius);
-        }
-        if ((i = this.getGameRules().getInt(GameRules.SPAWN_CHUNK_RADIUS) + 1) > 1) {
-            this.getChunkManager().addTicket(ChunkTicketType.START, new ChunkPos(pos), i);
-        }
-        this.spawnChunkRadius = i;
+    @Override
+    public void setSpawnPoint(WorldProperties.SpawnPoint spawnPoint) {
+        this.getServer().setSpawnPoint(spawnPoint);
+    }
+
+    @Override
+    public WorldProperties.SpawnPoint getSpawnPoint() {
+        return this.getServer().getSpawnPoint();
     }
 
     public LongSet getForcedChunks() {
@@ -1205,11 +1241,13 @@ StructureWorldAccess {
         BlockPos lv = pos.toImmutable();
         optional.ifPresent(oldPoiType -> this.getServer().execute(() -> {
             this.getPointOfInterestStorage().remove(lv);
-            DebugInfoSender.sendPoiRemoval(this, lv);
+            this.subscriptionTracker.onPoiRemoved(lv);
         }));
         optional2.ifPresent(newPoiType -> this.getServer().execute(() -> {
-            this.getPointOfInterestStorage().add(lv, (RegistryEntry<PointOfInterestType>)newPoiType);
-            DebugInfoSender.sendPoiAddition(this, lv);
+            PointOfInterest lv = this.getPointOfInterestStorage().add(lv, (RegistryEntry<PointOfInterestType>)newPoiType);
+            if (lv != null) {
+                this.subscriptionTracker.onPoiAdded(lv);
+            }
         }));
     }
 
@@ -1390,10 +1428,8 @@ StructureWorldAccess {
         return this.pathNodeTypeCache;
     }
 
-    public void method_72079(ChunkPos arg2, int i) {
-        List<ChunkPos> list = ChunkPos.stream(arg2, i).toList();
-        this.chunkManager.addTicket(ChunkTicketType.UNKNOWN, arg2, i);
-        list.forEach(arg -> this.getChunk(arg.x, arg.z));
+    public void loadChunks(ChunkPos center, int radius) {
+        List<ChunkPos> list = ChunkPos.stream(center, radius).toList();
         this.server.runTasks(() -> {
             this.entityManager.loadChunks();
             for (ChunkPos lv : list) {
@@ -1402,6 +1438,10 @@ StructureWorldAccess {
             }
             return true;
         });
+    }
+
+    public boolean method_74962() {
+        return this.server.shouldSpawnMonsters();
     }
 
     @Override
@@ -1480,6 +1520,16 @@ StructureWorldAccess {
     @Override
     public int getSeaLevel() {
         return this.chunkManager.getChunkGenerator().getSeaLevel();
+    }
+
+    @Override
+    public void loadBlockEntity(BlockEntity blockEntity) {
+        super.loadBlockEntity(blockEntity);
+        this.subscriptionTracker.trackBlockEntity(blockEntity);
+    }
+
+    public SubscriptionTracker getSubscriptionTracker() {
+        return this.subscriptionTracker;
     }
 
     @Override
@@ -1593,6 +1643,7 @@ StructureWorldAccess {
                 }
             }
             arg.updateEventHandler(EntityGameEventHandler::onEntityRemoval);
+            ServerWorld.this.subscriptionTracker.untrackEntity(arg);
         }
 
         @Override

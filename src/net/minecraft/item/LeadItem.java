@@ -30,7 +30,7 @@ extends Item {
         BlockState lv3 = lv.getBlockState(lv2 = context.getBlockPos());
         if (lv3.isIn(BlockTags.FENCES)) {
             PlayerEntity lv4 = context.getPlayer();
-            if (!lv.isClient && lv4 != null) {
+            if (!lv.isClient() && lv4 != null) {
                 return LeadItem.attachHeldMobsToBlock(lv4, lv, lv2);
             }
         }

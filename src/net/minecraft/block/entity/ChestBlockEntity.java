@@ -3,6 +3,7 @@
  */
 package net.minecraft.block.entity;
 
+import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
@@ -13,6 +14,7 @@ import net.minecraft.block.entity.LidOpenable;
 import net.minecraft.block.entity.LootableContainerBlockEntity;
 import net.minecraft.block.entity.ViewerCountManager;
 import net.minecraft.block.enums.ChestType;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.DoubleInventory;
@@ -23,7 +25,6 @@ import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
@@ -37,17 +38,26 @@ public class ChestBlockEntity
 extends LootableContainerBlockEntity
 implements LidOpenable {
     private static final int VIEWER_COUNT_UPDATE_EVENT_TYPE = 1;
+    private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.chest");
     private DefaultedList<ItemStack> inventory = DefaultedList.ofSize(27, ItemStack.EMPTY);
     private final ViewerCountManager stateManager = new ViewerCountManager(){
 
         @Override
         protected void onContainerOpen(World world, BlockPos pos, BlockState state) {
-            ChestBlockEntity.playSound(world, pos, state, SoundEvents.BLOCK_CHEST_OPEN);
+            Block block = state.getBlock();
+            if (block instanceof ChestBlock) {
+                ChestBlock lv = (ChestBlock)block;
+                ChestBlockEntity.playSound(world, pos, state, lv.getOpenSound());
+            }
         }
 
         @Override
         protected void onContainerClose(World world, BlockPos pos, BlockState state) {
-            ChestBlockEntity.playSound(world, pos, state, SoundEvents.BLOCK_CHEST_CLOSE);
+            Block block = state.getBlock();
+            if (block instanceof ChestBlock) {
+                ChestBlock lv = (ChestBlock)block;
+                ChestBlockEntity.playSound(world, pos, state, lv.getCloseSound());
+            }
         }
 
         @Override
@@ -56,7 +66,7 @@ implements LidOpenable {
         }
 
         @Override
-        protected boolean isPlayerViewing(PlayerEntity player) {
+        public boolean isPlayerViewing(PlayerEntity player) {
             if (player.currentScreenHandler instanceof GenericContainerScreenHandler) {
                 Inventory lv = ((GenericContainerScreenHandler)player.currentScreenHandler).getInventory();
                 return lv == ChestBlockEntity.this || lv instanceof DoubleInventory && ((DoubleInventory)lv).isPart(ChestBlockEntity.this);
@@ -81,7 +91,7 @@ implements LidOpenable {
 
     @Override
     protected Text getContainerName() {
-        return Text.translatable("container.chest");
+        return CONTAINER_NAME_TEXT;
     }
 
     @Override
@@ -131,17 +141,22 @@ implements LidOpenable {
     }
 
     @Override
-    public void onOpen(PlayerEntity player) {
-        if (!this.removed && !player.isSpectator()) {
-            this.stateManager.openContainer(player, this.getWorld(), this.getPos(), this.getCachedState());
+    public void onOpen(ContainerUser user) {
+        if (!this.removed && !user.asLivingEntity().isSpectator()) {
+            this.stateManager.openContainer(user.asLivingEntity(), this.getWorld(), this.getPos(), this.getCachedState(), user.getContainerInteractionRange());
         }
     }
 
     @Override
-    public void onClose(PlayerEntity player) {
-        if (!this.removed && !player.isSpectator()) {
-            this.stateManager.closeContainer(player, this.getWorld(), this.getPos(), this.getCachedState());
+    public void onClose(ContainerUser user) {
+        if (!this.removed && !user.asLivingEntity().isSpectator()) {
+            this.stateManager.closeContainer(user.asLivingEntity(), this.getWorld(), this.getPos(), this.getCachedState());
         }
+    }
+
+    @Override
+    public List<ContainerUser> getViewingUsers() {
+        return this.stateManager.getViewingUsers(this.getWorld(), this.getPos());
     }
 
     @Override

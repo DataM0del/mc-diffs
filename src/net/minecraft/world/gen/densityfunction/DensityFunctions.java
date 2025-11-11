@@ -15,6 +15,7 @@ import net.minecraft.util.math.noise.InterpolatedNoiseSampler;
 import net.minecraft.world.biome.source.util.VanillaTerrainParametersCreator;
 import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.gen.OreVeinSampler;
+import net.minecraft.world.gen.chunk.GenerationShapeConfig;
 import net.minecraft.world.gen.densityfunction.DensityFunction;
 import net.minecraft.world.gen.densityfunction.DensityFunctionTypes;
 import net.minecraft.world.gen.noise.NoiseParametersKeys;
@@ -27,8 +28,15 @@ public class DensityFunctions {
     private static final double field_36616 = 1.5;
     private static final double field_36617 = 1.5625;
     private static final double field_38250 = -0.703125;
+    public static final double field_61474 = 0.390625;
     public static final int field_37691 = 64;
     public static final long field_37692 = 4096L;
+    private static final int WORLD_BOTTOM_Y = -64;
+    private static final int WORLD_TOP_HEIGHT = 320;
+    private static final double WORLD_BOTTOM_OFFSET = 1.5;
+    private static final double WORLD_TOP_OFFSET = -1.5;
+    private static final int BOTTOM_RELATIVE_SLIDE_MAX_Y = 24;
+    private static final double field_61480 = 4.0;
     private static final DensityFunction TEN_FUNCTION = DensityFunctionTypes.constant(10.0);
     private static final DensityFunction ZERO_FUNCTION = DensityFunctionTypes.zero();
     private static final RegistryKey<DensityFunction> ZERO = DensityFunctions.of("zero");
@@ -109,11 +117,15 @@ public class DensityFunctions {
         DensityFunctionTypes.Spline.DensityFunctionWrapper lv4 = new DensityFunctionTypes.Spline.DensityFunctionWrapper(densityFunctionLookup.getOrThrow(RIDGES_FOLDED_OVERWORLD));
         DensityFunction lv5 = DensityFunctions.registerAndGetHolder(densityFunctionRegisterable, offsetKey, DensityFunctions.applyBlending(DensityFunctionTypes.add(DensityFunctionTypes.constant(-0.50375f), DensityFunctionTypes.spline(VanillaTerrainParametersCreator.createOffsetSpline(lv, lv2, lv4, amplified))), DensityFunctionTypes.blendOffset()));
         DensityFunction lv6 = DensityFunctions.registerAndGetHolder(densityFunctionRegisterable, factorKey, DensityFunctions.applyBlending(DensityFunctionTypes.spline(VanillaTerrainParametersCreator.createFactorSpline(lv, lv2, lv3, lv4, amplified)), TEN_FUNCTION));
-        DensityFunction lv7 = DensityFunctions.registerAndGetHolder(densityFunctionRegisterable, depthKey, DensityFunctionTypes.add(DensityFunctionTypes.yClampedGradient(-64, 320, 1.5, -1.5), lv5));
+        DensityFunction lv7 = DensityFunctions.registerAndGetHolder(densityFunctionRegisterable, depthKey, DensityFunctions.applyHeightGradient(lv5));
         DensityFunction lv8 = DensityFunctions.registerAndGetHolder(densityFunctionRegisterable, jaggednessKey, DensityFunctions.applyBlending(DensityFunctionTypes.spline(VanillaTerrainParametersCreator.createJaggednessSpline(lv, lv2, lv3, lv4, amplified)), ZERO_FUNCTION));
         DensityFunction lv9 = DensityFunctionTypes.mul(lv8, jaggedNoise.halfNegative());
         DensityFunction lv10 = DensityFunctions.createInitialDensityFunction(lv6, DensityFunctionTypes.add(lv7, lv9));
         densityFunctionRegisterable.register(slopedCheeseKey, DensityFunctionTypes.add(lv10, DensityFunctions.entryHolder(densityFunctionLookup, BASE_3D_NOISE_OVERWORLD)));
+    }
+
+    private static DensityFunction applyHeightGradient(DensityFunction function) {
+        return DensityFunctionTypes.add(DensityFunctionTypes.yClampedGradient(-64, 320, 1.5, -1.5), function);
     }
 
     private static DensityFunction registerAndGetHolder(Registerable<DensityFunction> densityFunctionRegisterable, RegistryKey<DensityFunction> key, DensityFunction densityFunction) {
@@ -205,6 +217,12 @@ public class DensityFunctions {
         return DensityFunctionTypes.mul(DensityFunctionTypes.interpolated(lv), DensityFunctionTypes.constant(0.64)).squeeze();
     }
 
+    private static DensityFunction estimateUpperBound(DensityFunction density, double bottomDensity, double topDensity, double bottomY, double topY) {
+        double h = (topY - bottomY) / (topDensity - bottomDensity);
+        double i = bottomY - bottomDensity * h;
+        return DensityFunctionTypes.add(DensityFunctionTypes.mul(density, DensityFunctionTypes.constant(h)), DensityFunctionTypes.constant(i));
+    }
+
     protected static NoiseRouter createSurfaceNoiseRouter(RegistryEntryLookup<DensityFunction> densityFunctionLookup, RegistryEntryLookup<DoublePerlinNoiseSampler.NoiseParameters> noiseParametersLookup, boolean largeBiomes, boolean amplified) {
         DensityFunction lv = DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.AQUIFER_BARRIER), 0.5);
         DensityFunction lv2 = DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.AQUIFER_FLUID_LEVEL_FLOODEDNESS), 0.67);
@@ -214,23 +232,24 @@ public class DensityFunctions {
         DensityFunction lv6 = DensityFunctions.entryHolder(densityFunctionLookup, SHIFT_Z);
         DensityFunction lv7 = DensityFunctionTypes.shiftedNoise(lv5, lv6, 0.25, noiseParametersLookup.getOrThrow(largeBiomes ? NoiseParametersKeys.TEMPERATURE_LARGE : NoiseParametersKeys.TEMPERATURE));
         DensityFunction lv8 = DensityFunctionTypes.shiftedNoise(lv5, lv6, 0.25, noiseParametersLookup.getOrThrow(largeBiomes ? NoiseParametersKeys.VEGETATION_LARGE : NoiseParametersKeys.VEGETATION));
-        DensityFunction lv9 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? FACTOR_OVERWORLD_LARGE_BIOME : (amplified ? FACTOR_OVERWORLD_AMPLIFIED : FACTOR_OVERWORLD));
-        DensityFunction lv10 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? DEPTH_OVERWORLD_LARGE_BIOME : (amplified ? DEPTH_OVERWORLD_AMPLIFIED : DEPTH_OVERWORLD));
-        DensityFunction lv11 = DensityFunctions.createInitialDensityFunction(DensityFunctionTypes.cache2d(lv9), lv10);
-        DensityFunction lv12 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? SLOPED_CHEESE_OVERWORLD_LARGE_BIOME : (amplified ? SLOPED_CHEESE_OVERWORLD_AMPLIFIED : SLOPED_CHEESE_OVERWORLD));
-        DensityFunction lv13 = DensityFunctionTypes.min(lv12, DensityFunctionTypes.mul(DensityFunctionTypes.constant(5.0), DensityFunctions.entryHolder(densityFunctionLookup, CAVES_ENTRANCES_OVERWORLD)));
-        DensityFunction lv14 = DensityFunctionTypes.rangeChoice(lv12, -1000000.0, 1.5625, lv13, DensityFunctions.createCavesFunction(densityFunctionLookup, noiseParametersLookup, lv12));
-        DensityFunction lv15 = DensityFunctionTypes.min(DensityFunctions.applyBlendDensity(DensityFunctions.applySurfaceSlides(amplified, lv14)), DensityFunctions.entryHolder(densityFunctionLookup, CAVES_NOODLE_OVERWORLD));
-        DensityFunction lv16 = DensityFunctions.entryHolder(densityFunctionLookup, Y);
+        DensityFunction lv9 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? OFFSET_OVERWORLD_LARGE_BIOME : (amplified ? OFFSET_OVERWORLD_AMPLIFIED : OFFSET_OVERWORLD));
+        DensityFunction lv10 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? FACTOR_OVERWORLD_LARGE_BIOME : (amplified ? FACTOR_OVERWORLD_AMPLIFIED : FACTOR_OVERWORLD));
+        DensityFunction lv11 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? DEPTH_OVERWORLD_LARGE_BIOME : (amplified ? DEPTH_OVERWORLD_AMPLIFIED : DEPTH_OVERWORLD));
+        DensityFunction lv12 = DensityFunctions.findTopSurface(lv9, lv10, amplified);
+        DensityFunction lv13 = DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? SLOPED_CHEESE_OVERWORLD_LARGE_BIOME : (amplified ? SLOPED_CHEESE_OVERWORLD_AMPLIFIED : SLOPED_CHEESE_OVERWORLD));
+        DensityFunction lv14 = DensityFunctionTypes.min(lv13, DensityFunctionTypes.mul(DensityFunctionTypes.constant(5.0), DensityFunctions.entryHolder(densityFunctionLookup, CAVES_ENTRANCES_OVERWORLD)));
+        DensityFunction lv15 = DensityFunctionTypes.rangeChoice(lv13, -1000000.0, 1.5625, lv14, DensityFunctions.createCavesFunction(densityFunctionLookup, noiseParametersLookup, lv13));
+        DensityFunction lv16 = DensityFunctionTypes.min(DensityFunctions.applyBlendDensity(DensityFunctions.applySurfaceSlides(amplified, lv15)), DensityFunctions.entryHolder(densityFunctionLookup, CAVES_NOODLE_OVERWORLD));
+        DensityFunction lv17 = DensityFunctions.entryHolder(densityFunctionLookup, Y);
         int i = Stream.of(OreVeinSampler.VeinType.values()).mapToInt(veinType -> veinType.minY).min().orElse(-DimensionType.MIN_HEIGHT * 2);
         int j = Stream.of(OreVeinSampler.VeinType.values()).mapToInt(veinType -> veinType.maxY).max().orElse(-DimensionType.MIN_HEIGHT * 2);
-        DensityFunction lv17 = DensityFunctions.verticalRangeChoice(lv16, DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_VEININESS), 1.5, 1.5), i, j, 0);
+        DensityFunction lv18 = DensityFunctions.verticalRangeChoice(lv17, DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_VEININESS), 1.5, 1.5), i, j, 0);
         float f = 4.0f;
-        DensityFunction lv18 = DensityFunctions.verticalRangeChoice(lv16, DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_VEIN_A), 4.0, 4.0), i, j, 0).abs();
-        DensityFunction lv19 = DensityFunctions.verticalRangeChoice(lv16, DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_VEIN_B), 4.0, 4.0), i, j, 0).abs();
-        DensityFunction lv20 = DensityFunctionTypes.add(DensityFunctionTypes.constant(-0.08f), DensityFunctionTypes.max(lv18, lv19));
-        DensityFunction lv21 = DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_GAP));
-        return new NoiseRouter(lv, lv2, lv3, lv4, lv7, lv8, DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? CONTINENTS_OVERWORLD_LARGE_BIOME : CONTINENTS_OVERWORLD), DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? EROSION_OVERWORLD_LARGE_BIOME : EROSION_OVERWORLD), lv10, DensityFunctions.entryHolder(densityFunctionLookup, RIDGES_OVERWORLD), DensityFunctions.applySurfaceSlides(amplified, DensityFunctionTypes.add(lv11, DensityFunctionTypes.constant(-0.703125)).clamp(-64.0, 64.0)), lv15, lv17, lv20, lv21);
+        DensityFunction lv19 = DensityFunctions.verticalRangeChoice(lv17, DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_VEIN_A), 4.0, 4.0), i, j, 0).abs();
+        DensityFunction lv20 = DensityFunctions.verticalRangeChoice(lv17, DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_VEIN_B), 4.0, 4.0), i, j, 0).abs();
+        DensityFunction lv21 = DensityFunctionTypes.add(DensityFunctionTypes.constant(-0.08f), DensityFunctionTypes.max(lv19, lv20));
+        DensityFunction lv22 = DensityFunctionTypes.noise(noiseParametersLookup.getOrThrow(NoiseParametersKeys.ORE_GAP));
+        return new NoiseRouter(lv, lv2, lv3, lv4, lv7, lv8, DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? CONTINENTS_OVERWORLD_LARGE_BIOME : CONTINENTS_OVERWORLD), DensityFunctions.entryHolder(densityFunctionLookup, largeBiomes ? EROSION_OVERWORLD_LARGE_BIOME : EROSION_OVERWORLD), lv11, DensityFunctions.entryHolder(densityFunctionLookup, RIDGES_OVERWORLD), lv12, lv16, lv18, lv21, lv22);
     }
 
     private static NoiseRouter createMultiNoiseDependentNoiseRouter(RegistryEntryLookup<DensityFunction> densityFunctionLookup, RegistryEntryLookup<DoublePerlinNoiseSampler.NoiseParameters> noiseParametersLookup, DensityFunction density) {
@@ -273,7 +292,7 @@ public class DensityFunctions {
     protected static NoiseRouter createEndNoiseRouter(RegistryEntryLookup<DensityFunction> densityFunctionLookup) {
         DensityFunction lv = DensityFunctionTypes.cache2d(DensityFunctionTypes.endIslands(0L));
         DensityFunction lv2 = DensityFunctions.applyBlendDensity(DensityFunctions.applyEndSlides(DensityFunctions.entryHolder(densityFunctionLookup, SLOPED_CHEESE_END)));
-        return new NoiseRouter(DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), lv, DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctions.applyEndSlides(DensityFunctionTypes.add(lv, DensityFunctionTypes.constant(-0.703125))), lv2, DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero());
+        return new NoiseRouter(DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), lv, DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), lv2, DensityFunctionTypes.zero(), DensityFunctionTypes.zero(), DensityFunctionTypes.zero());
     }
 
     protected static NoiseRouter createMissingNoiseRouter() {
@@ -288,6 +307,15 @@ public class DensityFunctions {
     private static DensityFunction createInitialDensityFunction(DensityFunction factor, DensityFunction depth) {
         DensityFunction lv = DensityFunctionTypes.mul(depth, factor);
         return DensityFunctionTypes.mul(DensityFunctionTypes.constant(4.0), lv.quarterNegative());
+    }
+
+    private static DensityFunction findTopSurface(DensityFunction offset, DensityFunction factor, boolean amplified) {
+        DensityFunction lv = DensityFunctionTypes.cache2d(factor);
+        DensityFunction lv2 = DensityFunctionTypes.cache2d(offset);
+        DensityFunction lv3 = DensityFunctions.estimateUpperBound(DensityFunctionTypes.add(DensityFunctionTypes.mul(DensityFunctionTypes.constant(0.2734375), lv.invert()), DensityFunctionTypes.mul(DensityFunctionTypes.constant(-1.0), lv2)), 1.5, -1.5, -64.0, 320.0);
+        lv3 = lv3.clamp(-40.0, 320.0);
+        DensityFunction lv4 = DensityFunctionTypes.add(DensityFunctions.applySurfaceSlides(amplified, DensityFunctionTypes.add(DensityFunctions.createInitialDensityFunction(lv, DensityFunctions.applyHeightGradient(lv2)), DensityFunctionTypes.constant(-0.703125)).clamp(-64.0, 64.0)), DensityFunctionTypes.constant(-0.390625));
+        return DensityFunctionTypes.findTopSurface(lv4, lv3, -64, GenerationShapeConfig.SURFACE.verticalCellBlockCount());
     }
 
     private static DensityFunction verticalRangeChoice(DensityFunction y, DensityFunction whenInRange, int minInclusive, int maxInclusive, int whenOutOfRange) {

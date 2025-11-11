@@ -19,7 +19,6 @@ import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
@@ -79,7 +78,7 @@ public class FindPointOfInterestTask {
                     queryResult.remember(GlobalPos.create(world.getRegistryKey(), lv3));
                     entityStatus.ifPresent(status -> world.sendEntityStatus(entity, (byte)status));
                     long2ObjectMap.clear();
-                    DebugInfoSender.sendPointOfInterest(world, lv3);
+                    world.getSubscriptionTracker().onPoiUpdated(lv3);
                 });
             } else {
                 for (Pair<RegistryEntry<PointOfInterestType>, BlockPos> pair2 : set) {

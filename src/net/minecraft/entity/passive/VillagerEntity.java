@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiPredicate;
+import net.minecraft.SharedConstants;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
@@ -66,7 +67,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
@@ -202,14 +202,14 @@ VillagerDataContainer {
         brain.setCoreActivities(ImmutableSet.of(Activity.CORE));
         brain.setDefaultActivity(Activity.IDLE);
         brain.doExclusively(Activity.IDLE);
-        brain.refreshActivities(this.getWorld().getTimeOfDay(), this.getWorld().getTime());
+        brain.refreshActivities(this.getEntityWorld().getTimeOfDay(), this.getEntityWorld().getTime());
     }
 
     @Override
     protected void onGrowUp() {
         super.onGrowUp();
-        if (this.getWorld() instanceof ServerWorld) {
-            this.reinitializeBrain((ServerWorld)this.getWorld());
+        if (this.getEntityWorld() instanceof ServerWorld) {
+            this.reinitializeBrain((ServerWorld)this.getEntityWorld());
         }
     }
 
@@ -272,7 +272,7 @@ VillagerDataContainer {
                 this.sayNo();
                 return ActionResult.SUCCESS;
             }
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 boolean bl = this.getOffers().isEmpty();
                 if (hand == Hand.MAIN_HAND) {
                     if (bl) {
@@ -292,7 +292,7 @@ VillagerDataContainer {
 
     private void sayNo() {
         this.setHeadRollingTimeLeft(40);
-        if (!this.getWorld().isClient()) {
+        if (!this.getEntityWorld().isClient()) {
             this.playSound(SoundEvents.ENTITY_VILLAGER_NO);
         }
     }
@@ -319,7 +319,7 @@ VillagerDataContainer {
     }
 
     private void clearSpecialPrices() {
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         for (TradeOffer lv : this.getOffers()) {
@@ -338,7 +338,7 @@ VillagerDataContainer {
             lv.resetUses();
         }
         this.sendOffersToCustomer();
-        this.lastRestockTime = this.getWorld().getTime();
+        this.lastRestockTime = this.getEntityWorld().getTime();
         ++this.restocksToday;
     }
 
@@ -359,14 +359,14 @@ VillagerDataContainer {
     }
 
     private boolean canRestock() {
-        return this.restocksToday == 0 || this.restocksToday < 2 && this.getWorld().getTime() > this.lastRestockTime + 2400L;
+        return this.restocksToday == 0 || this.restocksToday < 2 && this.getEntityWorld().getTime() > this.lastRestockTime + 2400L;
     }
 
     public boolean shouldRestock() {
         long l = this.lastRestockTime + 12000L;
-        long m = this.getWorld().getTime();
+        long m = this.getEntityWorld().getTime();
         boolean bl = m > l;
-        long n = this.getWorld().getTimeOfDay();
+        long n = this.getEntityWorld().getTimeOfDay();
         if (this.lastRestockCheckTime > 0L) {
             long p = n / 24000L;
             long o = this.lastRestockCheckTime / 24000L;
@@ -452,8 +452,8 @@ VillagerDataContainer {
         this.experience = view.getInt("Xp", 0);
         this.lastRestockTime = view.getLong("LastRestock", 0L);
         this.lastGossipDecayTime = view.getLong("LastGossipDecay", 0L);
-        if (this.getWorld() instanceof ServerWorld) {
-            this.reinitializeBrain((ServerWorld)this.getWorld());
+        if (this.getEntityWorld() instanceof ServerWorld) {
+            this.reinitializeBrain((ServerWorld)this.getEntityWorld());
         }
         this.restocksToday = view.getInt("RestocksToday", 0);
         this.natural = view.getBoolean("AssignProfessionWhenSpawned", false);
@@ -515,16 +515,16 @@ VillagerDataContainer {
             i += 5;
         }
         if (offer.shouldRewardPlayerExperience()) {
-            this.getWorld().spawnEntity(new ExperienceOrbEntity(this.getWorld(), this.getX(), this.getY() + 0.5, this.getZ(), i));
+            this.getEntityWorld().spawnEntity(new ExperienceOrbEntity(this.getEntityWorld(), this.getX(), this.getY() + 0.5, this.getZ(), i));
         }
     }
 
     @Override
     public void setAttacker(@Nullable LivingEntity attacker) {
-        if (attacker != null && this.getWorld() instanceof ServerWorld) {
-            ((ServerWorld)this.getWorld()).handleInteraction(EntityInteraction.VILLAGER_HURT, attacker, this);
+        if (attacker != null && this.getEntityWorld() instanceof ServerWorld) {
+            ((ServerWorld)this.getEntityWorld()).handleInteraction(EntityInteraction.VILLAGER_HURT, attacker, this);
             if (this.isAlive() && attacker instanceof PlayerEntity) {
-                this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_VILLAGER_ANGRY_PARTICLES);
+                this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_VILLAGER_ANGRY_PARTICLES);
             }
         }
         super.setAttacker(attacker);
@@ -549,7 +549,7 @@ VillagerDataContainer {
     }
 
     private void notifyDeath(Entity killer) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -562,10 +562,10 @@ VillagerDataContainer {
     }
 
     public void releaseTicketFor(MemoryModuleType<GlobalPos> pos) {
-        if (!(this.getWorld() instanceof ServerWorld)) {
+        if (!(this.getEntityWorld() instanceof ServerWorld)) {
             return;
         }
-        MinecraftServer minecraftServer = ((ServerWorld)this.getWorld()).getServer();
+        MinecraftServer minecraftServer = ((ServerWorld)this.getEntityWorld()).getServer();
         this.brain.getOptionalRegisteredMemory(pos).ifPresent(posx -> {
             ServerWorld lv = minecraftServer.getWorld(posx.dimension());
             if (lv == null) {
@@ -576,7 +576,7 @@ VillagerDataContainer {
             BiPredicate<VillagerEntity, RegistryEntry<PointOfInterestType>> biPredicate = POINTS_OF_INTEREST.get(pos);
             if (optional.isPresent() && biPredicate.test(this, optional.get())) {
                 lv2.releaseTicket(posx.pos());
-                DebugInfoSender.sendPointOfInterest(lv, posx.pos());
+                lv.getSubscriptionTracker().onPoiUpdated(posx.pos());
             }
         });
     }
@@ -733,7 +733,7 @@ VillagerDataContainer {
         if (lv2 == null) {
             return;
         }
-        Int2ObjectMap<TradeOffers.Factory[]> int2ObjectMap2 = this.getWorld().getEnabledFeatures().contains(FeatureFlags.TRADE_REBALANCE) ? ((int2ObjectMap = TradeOffers.REBALANCED_PROFESSION_TO_LEVELED_TRADE.get(lv2)) != null ? int2ObjectMap : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv2)) : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv2);
+        Int2ObjectMap<TradeOffers.Factory[]> int2ObjectMap2 = this.getEntityWorld().getEnabledFeatures().contains(FeatureFlags.TRADE_REBALANCE) ? ((int2ObjectMap = TradeOffers.REBALANCED_PROFESSION_TO_LEVELED_TRADE.get(lv2)) != null ? int2ObjectMap : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv2)) : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv2);
         if (int2ObjectMap2 == null || int2ObjectMap2.isEmpty()) {
             return;
         }
@@ -743,6 +743,9 @@ VillagerDataContainer {
         }
         TradeOfferList lv3 = this.getOffers();
         this.fillRecipesFromPool(lv3, lvs, 2);
+        if (SharedConstants.UNLOCK_ALL_TRADES && lv.level() < int2ObjectMap2.size()) {
+            this.levelUp();
+        }
     }
 
     public void talkWithVillager(ServerWorld world, VillagerEntity villager, long time) {
@@ -756,7 +759,7 @@ VillagerDataContainer {
     }
 
     private void decayGossip() {
-        long l = this.getWorld().getTime();
+        long l = this.getEntityWorld().getTime();
         if (this.lastGossipDecayTime == 0L) {
             this.lastGossipDecayTime = l;
             return;
@@ -785,7 +788,7 @@ VillagerDataContainer {
     }
 
     public boolean canSummonGolem(long time) {
-        if (!this.hasRecentlySlept(this.getWorld().getTime())) {
+        if (!this.hasRecentlySlept(this.getEntityWorld().getTime())) {
             return false;
         }
         return !this.brain.hasMemoryModule(MemoryModuleType.GOLEM_DETECTED_RECENTLY);
@@ -828,15 +831,9 @@ VillagerDataContainer {
     }
 
     @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-    }
-
-    @Override
     public void sleep(BlockPos pos) {
         super.sleep(pos);
-        this.brain.remember(MemoryModuleType.LAST_SLEPT, this.getWorld().getTime());
+        this.brain.remember(MemoryModuleType.LAST_SLEPT, this.getEntityWorld().getTime());
         this.brain.forget(MemoryModuleType.WALK_TARGET);
         this.brain.forget(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
     }
@@ -844,7 +841,7 @@ VillagerDataContainer {
     @Override
     public void wakeUp() {
         super.wakeUp();
-        this.brain.remember(MemoryModuleType.LAST_WOKEN, this.getWorld().getTime());
+        this.brain.remember(MemoryModuleType.LAST_WOKEN, this.getEntityWorld().getTime());
     }
 
     private boolean hasRecentlySlept(long worldTime) {

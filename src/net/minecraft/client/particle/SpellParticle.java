@@ -11,13 +11,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
+import net.minecraft.particle.EffectParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.util.math.MathHelper;
@@ -25,13 +24,13 @@ import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class SpellParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private static final Random RANDOM = Random.create();
     private final SpriteProvider spriteProvider;
     private float defaultAlpha = 1.0f;
 
     SpellParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-        super(world, x, y, z, 0.5 - RANDOM.nextDouble(), velocityY, 0.5 - RANDOM.nextDouble());
+        super(world, x, y, z, 0.5 - RANDOM.nextDouble(), velocityY, 0.5 - RANDOM.nextDouble(), spriteProvider.getFirst());
         this.velocityMultiplier = 0.96f;
         this.gravityStrength = -0.1f;
         this.ascending = true;
@@ -44,21 +43,21 @@ extends SpriteBillboardParticle {
         this.scale *= 0.75f;
         this.maxAge = (int)(8.0 / (Math.random() * 0.8 + 0.2));
         this.collidesWithWorld = false;
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
         if (this.isInvisible()) {
             this.setAlpha(0.0f);
         }
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_TRANSLUCENT;
     }
 
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
         this.alpha = this.isInvisible() ? 0.0f : MathHelper.lerp(0.05f, this.alpha, this.defaultAlpha);
     }
 
@@ -76,7 +75,7 @@ extends SpriteBillboardParticle {
 
     @Environment(value=EnvType.CLIENT)
     public static class InstantFactory
-    implements ParticleFactory<SimpleParticleType> {
+    implements ParticleFactory<EffectParticleEffect> {
         private final SpriteProvider spriteProvider;
 
         public InstantFactory(SpriteProvider spriteProvider) {
@@ -84,13 +83,11 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
-            return new SpellParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        public Particle createParticle(EffectParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            SpellParticle lv = new SpellParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
+            lv.setColor(arg.getRed(), arg.getGreen(), arg.getBlue());
+            lv.move(arg.getPower());
+            return lv;
         }
     }
 
@@ -104,16 +101,11 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             SpellParticle lv = new SpellParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
-            float j = arg2.random.nextFloat() * 0.5f + 0.35f;
+            float j = arg3.nextFloat() * 0.5f + 0.35f;
             lv.setColor(1.0f * j, 0.0f * j, 1.0f * j);
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -127,16 +119,11 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(TintedParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(TintedParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             SpellParticle lv = new SpellParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
             lv.setColor(arg.getRed(), arg.getGreen(), arg.getBlue());
-            ((Particle)lv).setAlpha(arg.getAlpha());
+            lv.setAlpha(arg.getAlpha());
             return lv;
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((TintedParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 
@@ -150,13 +137,8 @@ extends SpriteBillboardParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             return new SpellParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((SimpleParticleType)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

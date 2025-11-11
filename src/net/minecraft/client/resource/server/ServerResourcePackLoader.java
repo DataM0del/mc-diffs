@@ -44,6 +44,7 @@ import net.minecraft.client.session.Session;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.packet.c2s.common.ResourcePackStatusC2SPacket;
+import net.minecraft.resource.PackVersion;
 import net.minecraft.resource.ResourcePackInfo;
 import net.minecraft.resource.ResourcePackPosition;
 import net.minecraft.resource.ResourcePackProfile;
@@ -219,17 +220,17 @@ implements AutoCloseable {
     private List<ResourcePackProfile> toProfiles(List<ReloadScheduler.PackInfo> packs) {
         ArrayList<ResourcePackProfile> list2 = new ArrayList<ResourcePackProfile>(packs.size());
         for (ReloadScheduler.PackInfo lv : Lists.reverse(packs)) {
-            int i;
+            PackVersion lv4;
             ZipResourcePack.ZipBackedFactory lv3;
             String string = String.format(Locale.ROOT, "server/%08X/%s", this.packIndex++, lv.id());
             Path path = lv.path();
             ResourcePackInfo lv2 = new ResourcePackInfo(string, SERVER_NAME_TEXT, this.packSource, Optional.empty());
-            ResourcePackProfile.Metadata lv4 = ResourcePackProfile.loadMetadata(lv2, lv3 = new ZipResourcePack.ZipBackedFactory(path), i = SharedConstants.getGameVersion().packVersion(ResourceType.CLIENT_RESOURCES));
-            if (lv4 == null) {
+            ResourcePackProfile.Metadata lv5 = ResourcePackProfile.loadMetadata(lv2, lv3 = new ZipResourcePack.ZipBackedFactory(path), lv4 = SharedConstants.getGameVersion().packVersion(ResourceType.CLIENT_RESOURCES), ResourceType.CLIENT_RESOURCES);
+            if (lv5 == null) {
                 LOGGER.warn("Invalid pack metadata in {}, ignoring all", (Object)path);
                 return null;
             }
-            list2.add(new ResourcePackProfile(lv2, lv3, lv4, POSITION));
+            list2.add(new ResourcePackProfile(lv2, lv3, lv5, POSITION));
         }
         return list2;
     }

@@ -28,11 +28,9 @@ import net.minecraft.util.math.MathHelper;
 public class VillagerResemblingModel
 extends EntityModel<VillagerEntityRenderState>
 implements ModelWithHead,
-ModelWithHat {
+ModelWithHat<VillagerEntityRenderState> {
     public static final ModelTransformer BABY_TRANSFORMER = ModelTransformer.scaling(0.5f);
     private final ModelPart head;
-    private final ModelPart hat;
-    private final ModelPart hatRim;
     private final ModelPart rightLeg;
     private final ModelPart leftLeg;
     private final ModelPart arms;
@@ -40,8 +38,6 @@ ModelWithHat {
     public VillagerResemblingModel(ModelPart arg) {
         super(arg);
         this.head = arg.getChild(EntityModelPartNames.HEAD);
-        this.hat = this.head.getChild(EntityModelPartNames.HAT);
-        this.hatRim = this.hat.getChild(EntityModelPartNames.HAT_RIM);
         this.rightLeg = arg.getChild(EntityModelPartNames.RIGHT_LEG);
         this.leftLeg = arg.getChild(EntityModelPartNames.LEFT_LEG);
         this.arms = arg.getChild(EntityModelPartNames.ARMS);
@@ -60,6 +56,12 @@ ModelWithHat {
         lv2.addChild(EntityModelPartNames.ARMS, ModelPartBuilder.create().uv(44, 22).cuboid(-8.0f, -2.0f, -2.0f, 4.0f, 8.0f, 4.0f).uv(44, 22).cuboid(4.0f, -2.0f, -2.0f, 4.0f, 8.0f, 4.0f, true).uv(40, 38).cuboid(-4.0f, 2.0f, -2.0f, 8.0f, 4.0f, 4.0f), ModelTransform.of(0.0f, 3.0f, -1.0f, -0.75f, 0.0f, 0.0f));
         lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 22).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.origin(-2.0f, 12.0f, 0.0f));
         lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 22).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f), ModelTransform.origin(2.0f, 12.0f, 0.0f));
+        return lv;
+    }
+
+    public static ModelData getNoHatModelData() {
+        ModelData lv = VillagerResemblingModel.getModelData();
+        lv.getRoot().resetChildrenParts(EntityModelPartNames.HEAD).resetChildrenParts();
         return lv;
     }
 
@@ -86,16 +88,9 @@ ModelWithHat {
     }
 
     @Override
-    public void setHatVisible(boolean visible) {
-        this.head.visible = visible;
-        this.hat.visible = visible;
-        this.hatRim.visible = visible;
-    }
-
-    @Override
-    public void rotateArms(MatrixStack stack) {
-        this.root.applyTransform(stack);
-        this.arms.applyTransform(stack);
+    public void rotateArms(VillagerEntityRenderState arg, MatrixStack arg2) {
+        this.root.applyTransform(arg2);
+        this.arms.applyTransform(arg2);
     }
 }
 

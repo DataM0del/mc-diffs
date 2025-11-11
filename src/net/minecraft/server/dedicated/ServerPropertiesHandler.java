@@ -20,6 +20,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import net.minecraft.network.encryption.BearerToken;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
@@ -53,19 +54,29 @@ extends AbstractPropertiesHandler<ServerPropertiesHandler> {
     static final Logger LOGGER = LogUtils.getLogger();
     private static final Pattern SHA1_PATTERN = Pattern.compile("^[a-fA-F0-9]{40}$");
     private static final Splitter COMMA_SPLITTER = Splitter.on(',').trimResults();
+    public static final String MANAGEMENT_SERVER_TLS_ENABLED = "management-server-tls-enabled";
+    public static final String MANAGEMENT_SERVER_TLS_KEYSTORE = "management-server-tls-keystore";
+    public static final String MANAGEMENT_SERVER_TLS_KEYSTORE_PASSWORD = "management-server-tls-keystore-password";
     public final boolean onlineMode = this.parseBoolean("online-mode", true);
     public final boolean preventProxyConnections = this.parseBoolean("prevent-proxy-connections", false);
     public final String serverIp = this.getString("server-ip", "");
-    public final boolean pvp = this.parseBoolean("pvp", true);
-    public final boolean allowFlight = this.parseBoolean("allow-flight", false);
-    public final String motd = this.getString("motd", "A Minecraft Server");
+    public final AbstractPropertiesHandler.PropertyAccessor<Boolean> allowFlight = this.booleanAccessor("allow-flight", false);
+    public final AbstractPropertiesHandler.PropertyAccessor<String> motd = this.stringAccessor("motd", "A Minecraft Server");
+    public final boolean enableCodeOfConduct = this.parseBoolean("enable-code-of-conduct", false);
     public final String bugReportLink = this.getString("bug-report-link", "");
-    public final boolean forceGameMode = this.parseBoolean("force-gamemode", false);
-    public final boolean enforceWhitelist = this.parseBoolean("enforce-whitelist", false);
-    public final Difficulty difficulty = this.get("difficulty", ServerPropertiesHandler.combineParser(Difficulty::byId, Difficulty::byName), Difficulty::getName, Difficulty.EASY);
-    public final GameMode gameMode = this.get("gamemode", ServerPropertiesHandler.combineParser(GameMode::byIndex, GameMode::byId), GameMode::getId, GameMode.SURVIVAL);
+    public final AbstractPropertiesHandler.PropertyAccessor<Boolean> forceGameMode = this.booleanAccessor("force-gamemode", false);
+    public final AbstractPropertiesHandler.PropertyAccessor<Boolean> enforceWhitelist = this.booleanAccessor("enforce-whitelist", false);
+    public final AbstractPropertiesHandler.PropertyAccessor<Difficulty> difficulty = this.accessor("difficulty", ServerPropertiesHandler.combineParser(Difficulty::byId, Difficulty::byName), Difficulty::getName, Difficulty.EASY);
+    public final AbstractPropertiesHandler.PropertyAccessor<GameMode> gameMode = this.accessor("gamemode", ServerPropertiesHandler.combineParser(GameMode::byIndex, GameMode::byId), GameMode::getId, GameMode.SURVIVAL);
     public final String levelName = this.getString("level-name", "world");
     public final int serverPort = this.getInt("server-port", 25565);
+    public final boolean managementServerEnabled = this.parseBoolean("management-server-enabled", false);
+    public final String managementServerHost = this.getString("management-server-host", "localhost");
+    public final int managementServerPort = this.getInt("management-server-port", 0);
+    public final String managementServerSecret = this.getString("management-server-secret", BearerToken.generate());
+    public final boolean managementServerTlsEnabled = this.parseBoolean("management-server-tls-enabled", true);
+    public final String managementServerTlsKeystore = this.getString("management-server-tls-keystore", "");
+    public final String managementServerKeystorePassword = this.getString("management-server-tls-keystore-password", "");
     @Nullable
     public final Boolean announcePlayerAchievements = this.getDeprecatedBoolean("announce-player-achievements");
     public final boolean enableQuery = this.parseBoolean("enable-query", false);
@@ -74,19 +85,16 @@ extends AbstractPropertiesHandler<ServerPropertiesHandler> {
     public final int rconPort = this.getInt("rcon.port", 25575);
     public final String rconPassword = this.getString("rcon.password", "");
     public final boolean hardcore = this.parseBoolean("hardcore", false);
-    public final boolean allowNether = this.parseBoolean("allow-nether", true);
-    public final boolean spawnMonsters = this.parseBoolean("spawn-monsters", true);
     public final boolean useNativeTransport = this.parseBoolean("use-native-transport", true);
-    public final boolean enableCommandBlock = this.parseBoolean("enable-command-block", false);
-    public final int spawnProtection = this.getInt("spawn-protection", 16);
-    public final int opPermissionLevel = this.getInt("op-permission-level", 4);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> spawnProtection = this.intAccessor("spawn-protection", 16);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> opPermissionLevel = this.intAccessor("op-permission-level", 4);
     public final int functionPermissionLevel = this.getInt("function-permission-level", 2);
     public final long maxTickTime = this.parseLong("max-tick-time", TimeUnit.MINUTES.toMillis(1L));
     public final int maxChainedNeighborUpdates = this.getInt("max-chained-neighbor-updates", 1000000);
     public final int rateLimit = this.getInt("rate-limit", 0);
-    public final int viewDistance = this.getInt("view-distance", 10);
-    public final int simulationDistance = this.getInt("simulation-distance", 10);
-    public final int maxPlayers = this.getInt("max-players", 20);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> viewDistance = this.intAccessor("view-distance", 10);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> simulationDistance = this.intAccessor("simulation-distance", 10);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> maxPlayers = this.intAccessor("max-players", 20);
     public final int networkCompressionThreshold = this.getInt("network-compression-threshold", 256);
     public final boolean broadcastRconToOps = this.parseBoolean("broadcast-rcon-to-ops", true);
     public final boolean broadcastConsoleToOps = this.parseBoolean("broadcast-console-to-ops", true);
@@ -94,21 +102,22 @@ extends AbstractPropertiesHandler<ServerPropertiesHandler> {
     public final boolean syncChunkWrites = this.parseBoolean("sync-chunk-writes", true);
     public final String regionFileCompression = this.getString("region-file-compression", "deflate");
     public final boolean enableJmxMonitoring = this.parseBoolean("enable-jmx-monitoring", false);
-    public final boolean enableStatus = this.parseBoolean("enable-status", true);
-    public final boolean hideOnlinePlayers = this.parseBoolean("hide-online-players", false);
-    public final int entityBroadcastRangePercentage = this.transformedParseInt("entity-broadcast-range-percentage", percentage -> MathHelper.clamp(percentage, 10, 1000), 100);
+    public final AbstractPropertiesHandler.PropertyAccessor<Boolean> enableStatus = this.booleanAccessor("enable-status", true);
+    public final AbstractPropertiesHandler.PropertyAccessor<Boolean> hideOnlinePlayers = this.booleanAccessor("hide-online-players", false);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> entityBroadcastRangePercentage = this.accessor("entity-broadcast-range-percentage", value -> MathHelper.clamp(Integer.parseInt(value), 10, 1000), 100);
     public final String textFilteringConfig = this.getString("text-filtering-config", "");
     public final int textFilteringVersion = this.getInt("text-filtering-version", 0);
     public final Optional<MinecraftServer.ServerResourcePackProperties> serverResourcePackProperties;
     public final DataPackSettings dataPackSettings;
     public final AbstractPropertiesHandler.PropertyAccessor<Integer> playerIdleTimeout = this.intAccessor("player-idle-timeout", 0);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> statusHeartbeatInterval = this.intAccessor("status-heartbeat-interval", 0);
     public final AbstractPropertiesHandler.PropertyAccessor<Boolean> whiteList = this.booleanAccessor("white-list", false);
     public final boolean enforceSecureProfile = this.parseBoolean("enforce-secure-profile", true);
     public final boolean logIps = this.parseBoolean("log-ips", true);
-    public final int pauseWhenEmptySeconds = this.getInt("pause-when-empty-seconds", 60);
+    public final AbstractPropertiesHandler.PropertyAccessor<Integer> pauseWhenEmptySeconds = this.intAccessor("pause-when-empty-seconds", 60);
     private final WorldGenProperties worldGenProperties;
     public final GeneratorOptions generatorOptions;
-    public boolean acceptsTransfers = this.parseBoolean("accepts-transfers", false);
+    public AbstractPropertiesHandler.PropertyAccessor<Boolean> acceptsTransfers = this.booleanAccessor("accepts-transfers", false);
 
     public ServerPropertiesHandler(Properties properties) {
         super(properties);
@@ -135,7 +144,7 @@ extends AbstractPropertiesHandler<ServerPropertiesHandler> {
         if (!Strings.isNullOrEmpty(prompt)) {
             try {
                 JsonElement jsonElement = StrictJsonParser.parse(prompt);
-                return TextCodecs.CODEC.parse(DynamicRegistryManager.EMPTY.getOps(JsonOps.INSTANCE), jsonElement).resultOrPartial(string2 -> LOGGER.warn("Failed to parse resource pack prompt '{}': {}", (Object)prompt, string2)).orElse(null);
+                return TextCodecs.CODEC.parse(DynamicRegistryManager.EMPTY.getOps(JsonOps.INSTANCE), jsonElement).resultOrPartial(error -> LOGGER.warn("Failed to parse resource pack prompt '{}': {}", (Object)prompt, error)).orElse(null);
             } catch (Exception exception) {
                 LOGGER.warn("Failed to parse resource pack prompt '{}'", (Object)prompt, (Object)exception);
             }

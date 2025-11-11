@@ -94,7 +94,7 @@ extends MultiTickTask<E> {
     public static void playThrowSound(LivingEntity entity, ItemStack stack, Vec3d target) {
         Vec3d lv = new Vec3d(0.2f, 0.3f, 0.2f);
         TargetUtil.give(entity, stack, target, lv, 0.2f);
-        World lv2 = entity.getWorld();
+        World lv2 = entity.getEntityWorld();
         if (lv2.getTime() % 7L == 0L && lv2.random.nextDouble() < 0.9) {
             float f = Util.getRandom(AllayEntity.THROW_SOUND_PITCHES, lv2.getRandom()).floatValue();
             lv2.playSoundFromEntity(null, entity, SoundEvents.ENTITY_ALLAY_ITEM_THROWN, SoundCategory.NEUTRAL, 1.0f, f);

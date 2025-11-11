@@ -50,7 +50,7 @@ public final class EntityPredicates {
             if (!entityx.isPushable()) {
                 return false;
             }
-            if (!(!arg.getWorld().isClient || entityx instanceof PlayerEntity && (lv = (PlayerEntity)entityx).isMainPlayer())) {
+            if (!(!entity.getEntityWorld().isClient() || entityx instanceof PlayerEntity && (lv = (PlayerEntity)entityx).isMainPlayer())) {
                 return false;
             }
             Team lv2 = entityx.getScoreboardTeam();

@@ -176,6 +176,10 @@ public abstract class RecipeGenerator {
         this.createSlabRecipe(category, output, Ingredient.ofItem(input)).criterion(RecipeGenerator.hasItem(input), this.conditionsFromItem(input)).offerTo(this.exporter);
     }
 
+    protected void offerShelfRecipe(ItemConvertible output, ItemConvertible input) {
+        this.createShaped(RecipeCategory.DECORATIONS, output, 6).input(Character.valueOf('#'), input).pattern("###").pattern("   ").pattern("###").group("shelf").criterion(RecipeGenerator.hasItem(input), (AdvancementCriterion)this.conditionsFromItem(input)).offerTo(this.exporter);
+    }
+
     protected CraftingRecipeJsonBuilder createSlabRecipe(RecipeCategory category, ItemConvertible output, Ingredient input) {
         return this.createShaped(category, output, 6).input(Character.valueOf('#'), input).pattern("###");
     }
@@ -193,7 +197,7 @@ public abstract class RecipeGenerator {
     }
 
     protected void offerHangingSignRecipe(ItemConvertible output, ItemConvertible input) {
-        this.createShaped(RecipeCategory.DECORATIONS, output, 6).group("hanging_sign").input(Character.valueOf('#'), input).input(Character.valueOf('X'), Items.CHAIN).pattern("X X").pattern("###").pattern("###").criterion("has_stripped_logs", (AdvancementCriterion)this.conditionsFromItem(input)).offerTo(this.exporter);
+        this.createShaped(RecipeCategory.DECORATIONS, output, 6).group("hanging_sign").input(Character.valueOf('#'), input).input(Character.valueOf('X'), Items.IRON_CHAIN).pattern("X X").pattern("###").pattern("###").criterion("has_stripped_logs", (AdvancementCriterion)this.conditionsFromItem(input)).offerTo(this.exporter);
     }
 
     protected void offerDyeableRecipes(List<Item> dyes, List<Item> dyeables, String group, RecipeCategory category) {

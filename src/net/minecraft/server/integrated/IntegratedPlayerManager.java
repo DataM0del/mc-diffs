@@ -7,7 +7,6 @@
  */
 package net.minecraft.server.integrated;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import java.net.SocketAddress;
 import net.fabricmc.api.EnvType;
@@ -16,6 +15,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.CombinedDynamicRegistries;
 import net.minecraft.registry.ServerDynamicRegistryType;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -34,13 +34,13 @@ extends PlayerManager {
     private NbtCompound userData;
 
     public IntegratedPlayerManager(IntegratedServer server, CombinedDynamicRegistries<ServerDynamicRegistryType> registryManager, PlayerSaveHandler saveHandler) {
-        super(server, registryManager, saveHandler, 8);
+        super(server, registryManager, saveHandler, server.getManagementListener());
         this.setViewDistance(10);
     }
 
     @Override
     protected void savePlayerData(ServerPlayerEntity player) {
-        if (this.getServer().isHost(player.getGameProfile())) {
+        if (this.getServer().isHost(player.getPlayerConfigEntry())) {
             try (ErrorReporter.Logging lv = new ErrorReporter.Logging(player.getErrorReporterContext(), LOGGER);){
                 NbtWriteView lv2 = NbtWriteView.create(lv, player.getRegistryManager());
                 player.writeData(lv2);
@@ -51,11 +51,11 @@ extends PlayerManager {
     }
 
     @Override
-    public Text checkCanJoin(SocketAddress address, GameProfile profile) {
-        if (this.getServer().isHost(profile) && this.getPlayer(profile.getName()) != null) {
+    public Text checkCanJoin(SocketAddress address, PlayerConfigEntry configEntry) {
+        if (this.getServer().isHost(configEntry) && this.getPlayer(configEntry.name()) != null) {
             return Text.translatable("multiplayer.disconnect.name_taken");
         }
-        return super.checkCanJoin(address, profile);
+        return super.checkCanJoin(address, configEntry);
     }
 
     @Override

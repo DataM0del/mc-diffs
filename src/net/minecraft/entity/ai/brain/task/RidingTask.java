@@ -30,7 +30,7 @@ public class RidingTask {
     }
 
     private static boolean canRideTarget(LivingEntity entity, Entity vehicle, int range) {
-        return vehicle.isAlive() && vehicle.isInRange(entity, range) && vehicle.getWorld() == entity.getWorld();
+        return vehicle.isAlive() && vehicle.isInRange(entity, range) && vehicle.getEntityWorld() == entity.getEntityWorld();
     }
 }
 

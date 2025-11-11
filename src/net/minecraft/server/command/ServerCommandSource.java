@@ -111,7 +111,7 @@ CommandSource {
         if (this.entity == entity) {
             return this;
         }
-        return new ServerCommandSource(this.output, this.position, this.rotation, this.world, this.level, entity.getName().getString(), entity.getDisplayName(), this.server, entity, this.silent, this.returnValueConsumer, this.entityAnchor, this.signedArguments, this.messageChainTaskQueue);
+        return new ServerCommandSource(this.output, this.position, this.rotation, this.world, this.level, entity.getStringifiedName(), entity.getDisplayName(), this.server, entity, this.silent, this.returnValueConsumer, this.entityAnchor, this.signedArguments, this.messageChainTaskQueue);
     }
 
     public ServerCommandSource withPosition(Vec3d position) {
@@ -325,7 +325,7 @@ CommandSource {
         MutableText lv = Text.translatable("chat.type.admin", this.getDisplayName(), message).formatted(Formatting.GRAY, Formatting.ITALIC);
         if (this.server.getGameRules().getBoolean(GameRules.SEND_COMMAND_FEEDBACK)) {
             for (ServerPlayerEntity lv2 : this.server.getPlayerManager().getPlayerList()) {
-                if (lv2.getCommandOutput() == this.output || !this.server.getPlayerManager().isOperator(lv2.getGameProfile())) continue;
+                if (lv2.getCommandOutput() == this.output || !this.server.getPlayerManager().isOperator(lv2.getPlayerConfigEntry())) continue;
                 lv2.sendMessage(lv);
             }
         }

@@ -21,7 +21,7 @@ import net.minecraft.nbt.NbtHelper;
 
 public class StructureUpdateEntrypoint {
     public static void main(String[] args) throws IOException {
-        SharedConstants.setGameVersion(MinecraftVersion.CURRENT);
+        SharedConstants.setGameVersion(MinecraftVersion.DEVELOPMENT);
         Bootstrap.initialize();
         for (String string : args) {
             StructureUpdateEntrypoint.update(string);

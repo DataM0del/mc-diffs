@@ -10,7 +10,7 @@ package net.minecraft.client.render.item.property.bool;
 import com.mojang.serialization.MapCodec;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
@@ -25,7 +25,7 @@ public record ExtendedViewProperty() implements BooleanProperty
 
     @Override
     public boolean test(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity entity, int seed, ItemDisplayContext displayContext) {
-        return displayContext == ItemDisplayContext.GUI && Screen.hasShiftDown();
+        return displayContext == ItemDisplayContext.GUI && MinecraftClient.getInstance().isShiftPressed();
     }
 
     public MapCodec<ExtendedViewProperty> getCodec() {

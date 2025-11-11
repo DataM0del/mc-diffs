@@ -51,7 +51,7 @@ implements Portal {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return EndGatewayBlock.validateTicker(type, BlockEntityType.END_GATEWAY, world.isClient ? EndGatewayBlockEntity::clientTick : EndGatewayBlockEntity::serverTick);
+        return EndGatewayBlock.validateTicker(type, BlockEntityType.END_GATEWAY, world.isClient() ? EndGatewayBlockEntity::clientTick : EndGatewayBlockEntity::serverTick);
     }
 
     @Override
@@ -95,7 +95,7 @@ implements Portal {
         if (entity.canUsePortals(false)) {
             EndGatewayBlockEntity lv2;
             BlockEntity lv = world.getBlockEntity(pos);
-            if (!world.isClient && lv instanceof EndGatewayBlockEntity && !(lv2 = (EndGatewayBlockEntity)lv).needsCooldownBeforeTeleporting()) {
+            if (!world.isClient() && lv instanceof EndGatewayBlockEntity && !(lv2 = (EndGatewayBlockEntity)lv).needsCooldownBeforeTeleporting()) {
                 entity.tryUsePortal(this, pos);
                 EndGatewayBlockEntity.startTeleportCooldown(world, pos, state, lv2);
             }

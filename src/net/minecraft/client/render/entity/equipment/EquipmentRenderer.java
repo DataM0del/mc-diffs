@@ -16,11 +16,9 @@ import net.minecraft.client.model.Model;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.equipment.EquipmentModelLoader;
-import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.math.MatrixStack;
@@ -48,30 +46,33 @@ public class EquipmentRenderer {
         this.trimSprites = Util.memoize(key -> armorTrimsAtlas.getSprite(key.getTexture()));
     }
 
-    public void render(EquipmentModel.LayerType layerType, RegistryKey<EquipmentAsset> assetKey, Model model, ItemStack stack, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
-        this.render(layerType, assetKey, model, stack, matrices, vertexConsumers, light, null);
+    public <S> void render(EquipmentModel.LayerType layerType, RegistryKey<EquipmentAsset> assetKey, Model<? super S> model, S object, ItemStack arg4, MatrixStack arg5, OrderedRenderCommandQueue arg6, int i, int j) {
+        this.render(layerType, assetKey, model, object, arg4, arg5, arg6, i, null, j, 1);
     }
 
-    public void render(EquipmentModel.LayerType layerType, RegistryKey<EquipmentAsset> assetKey, Model model, ItemStack stack, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, @Nullable Identifier texture) {
+    public <S> void render(EquipmentModel.LayerType layerType, RegistryKey<EquipmentAsset> assetKey, Model<? super S> arg3, S object, ItemStack arg4, MatrixStack arg5, OrderedRenderCommandQueue arg6, int i, @Nullable Identifier arg7, int j, int k) {
         List<EquipmentModel.Layer> list = this.equipmentModelLoader.get(assetKey).getLayers(layerType);
         if (list.isEmpty()) {
             return;
         }
-        int j = DyedColorComponent.getColor(stack, 0);
-        boolean bl = stack.hasGlint();
+        int l = DyedColorComponent.getColor(arg4, 0);
+        boolean bl = arg4.hasGlint();
+        int m = k;
         for (EquipmentModel.Layer lv : list) {
-            int k = EquipmentRenderer.getDyeColor(lv, j);
-            if (k == 0) continue;
-            Identifier lv2 = lv.usePlayerTexture() && texture != null ? texture : this.layerTextures.apply(new LayerTextureKey(layerType, lv));
-            VertexConsumer lv3 = ItemRenderer.getArmorGlintConsumer(vertexConsumers, RenderLayer.getArmorCutoutNoCull(lv2), bl);
-            model.render(matrices, lv3, light, OverlayTexture.DEFAULT_UV, k);
+            int n = EquipmentRenderer.getDyeColor(lv, l);
+            if (n == 0) continue;
+            Identifier lv2 = lv.usePlayerTexture() && arg7 != null ? arg7 : this.layerTextures.apply(new LayerTextureKey(layerType, lv));
+            arg6.getBatchingQueue(m++).submitModel(arg3, object, arg5, RenderLayer.getArmorCutoutNoCull(lv2), i, OverlayTexture.DEFAULT_UV, n, null, j, null);
+            if (bl) {
+                arg6.getBatchingQueue(m++).submitModel(arg3, object, arg5, RenderLayer.getArmorEntityGlint(), i, OverlayTexture.DEFAULT_UV, n, null, j, null);
+            }
             bl = false;
         }
-        ArmorTrim lv4 = stack.get(DataComponentTypes.TRIM);
-        if (lv4 != null) {
-            Sprite lv5 = this.trimSprites.apply(new TrimSpriteKey(lv4, layerType, assetKey));
-            VertexConsumer lv6 = lv5.getTextureSpecificVertexConsumer(vertexConsumers.getBuffer(TexturedRenderLayers.getArmorTrims(lv4.pattern().value().decal())));
-            model.render(matrices, lv6, light, OverlayTexture.DEFAULT_UV);
+        ArmorTrim lv3 = arg4.get(DataComponentTypes.TRIM);
+        if (lv3 != null) {
+            Sprite lv4 = this.trimSprites.apply(new TrimSpriteKey(lv3, layerType, assetKey));
+            RenderLayer lv5 = TexturedRenderLayers.getArmorTrims(lv3.pattern().value().decal());
+            arg6.getBatchingQueue(m++).submitModel(arg3, object, arg5, lv5, i, OverlayTexture.DEFAULT_UV, -1, lv4, j, null);
         }
     }
 

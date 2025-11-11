@@ -41,6 +41,7 @@ Nameable {
     public static final int SADDLE_SLOT = 42;
     public static final int NOT_FOUND = -1;
     public static final Int2ObjectMap<EquipmentSlot> EQUIPMENT_SLOTS = new Int2ObjectArrayMap<EquipmentSlot>(Map.of(EquipmentSlot.FEET.getOffsetEntitySlotId(36), EquipmentSlot.FEET, EquipmentSlot.LEGS.getOffsetEntitySlotId(36), EquipmentSlot.LEGS, EquipmentSlot.CHEST.getOffsetEntitySlotId(36), EquipmentSlot.CHEST, EquipmentSlot.HEAD.getOffsetEntitySlotId(36), EquipmentSlot.HEAD, 40, EquipmentSlot.OFFHAND, 41, EquipmentSlot.BODY, 42, EquipmentSlot.SADDLE));
+    private static final Text NAME = Text.translatable("container.inventory");
     private final DefaultedList<ItemStack> main = DefaultedList.ofSize(36, ItemStack.EMPTY);
     private int selectedSlot;
     public final PlayerEntity player;
@@ -207,7 +208,7 @@ Nameable {
         for (int i = 0; i < this.main.size(); ++i) {
             ItemStack lv = this.getStack(i);
             if (lv.isEmpty()) continue;
-            lv.inventoryTick(this.player.getWorld(), this.player, i == this.selectedSlot ? EquipmentSlot.MAINHAND : null);
+            lv.inventoryTick(this.player.getEntityWorld(), this.player, i == this.selectedSlot ? EquipmentSlot.MAINHAND : null);
         }
     }
 
@@ -385,7 +386,7 @@ Nameable {
 
     @Override
     public Text getName() {
-        return Text.translatable("container.inventory");
+        return NAME;
     }
 
     public void dropAll() {

@@ -16,7 +16,7 @@ public class NameGenerator {
 
     public static String name(Entity entity) {
         if (entity instanceof PlayerEntity) {
-            return entity.getName().getString();
+            return entity.getStringifiedName();
         }
         Text lv = entity.getCustomName();
         if (lv != null) {

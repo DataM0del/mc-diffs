@@ -7,6 +7,7 @@ import com.mojang.logging.LogUtils;
 import java.util.List;
 import java.util.function.Function;
 import net.minecraft.SharedConstants;
+import net.minecraft.resource.PackVersion;
 import net.minecraft.resource.ResourcePack;
 import net.minecraft.resource.ResourcePackCompatibility;
 import net.minecraft.resource.ResourcePackInfo;
@@ -18,7 +19,6 @@ import net.minecraft.resource.metadata.PackFeatureSetMetadata;
 import net.minecraft.resource.metadata.PackOverlaysMetadata;
 import net.minecraft.resource.metadata.PackResourceMetadata;
 import net.minecraft.text.Text;
-import net.minecraft.util.dynamic.Range;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -31,9 +31,9 @@ public class ResourcePackProfile {
 
     @Nullable
     public static ResourcePackProfile create(ResourcePackInfo info, PackFactory packFactory, ResourceType type, ResourcePackPosition position) {
-        int i = SharedConstants.getGameVersion().packVersion(type);
-        Metadata lv = ResourcePackProfile.loadMetadata(info, packFactory, i);
-        return lv != null ? new ResourcePackProfile(info, packFactory, lv, position) : null;
+        PackVersion lv = SharedConstants.getGameVersion().packVersion(type);
+        Metadata lv2 = ResourcePackProfile.loadMetadata(info, packFactory, lv, type);
+        return lv2 != null ? new ResourcePackProfile(info, packFactory, lv2, position) : null;
     }
 
     public ResourcePackProfile(ResourcePackInfo info, PackFactory packFactory, Metadata metaData, ResourcePackPosition position) {
@@ -49,9 +49,12 @@ public class ResourcePackProfile {
      * Enabled aggressive exception aggregation
      */
     @Nullable
-    public static Metadata loadMetadata(ResourcePackInfo info, PackFactory packFactory, int currentPackFormat) {
+    public static Metadata loadMetadata(ResourcePackInfo info, PackFactory packFactory, PackVersion version, ResourceType type) {
         try (ResourcePack lv = packFactory.open(info);){
-            PackResourceMetadata lv2 = lv.parseMetadata(PackResourceMetadata.SERIALIZER);
+            PackResourceMetadata lv2 = lv.parseMetadata(PackResourceMetadata.getSerializerFor(type));
+            if (lv2 == null) {
+                lv2 = lv.parseMetadata(PackResourceMetadata.DESCRIPTION_SERIALIZER);
+            }
             if (lv2 == null) {
                 LOGGER.warn("Missing metadata in pack {}", (Object)info.id());
                 Metadata metadata = null;
@@ -59,29 +62,15 @@ public class ResourcePackProfile {
             }
             PackFeatureSetMetadata lv3 = lv.parseMetadata(PackFeatureSetMetadata.SERIALIZER);
             FeatureSet lv4 = lv3 != null ? lv3.flags() : FeatureSet.empty();
-            Range<Integer> lv5 = ResourcePackProfile.getSupportedFormats(info.id(), lv2);
-            ResourcePackCompatibility lv6 = ResourcePackCompatibility.from(lv5, currentPackFormat);
-            PackOverlaysMetadata lv7 = lv.parseMetadata(PackOverlaysMetadata.SERIALIZER);
-            List<String> list = lv7 != null ? lv7.getAppliedOverlays(currentPackFormat) : List.of();
-            Metadata metadata = new Metadata(lv2.description(), lv6, lv4, list);
+            ResourcePackCompatibility lv5 = ResourcePackCompatibility.from(lv2.supportedFormats(), version);
+            PackOverlaysMetadata lv6 = lv.parseMetadata(PackOverlaysMetadata.getSerializerFor(type));
+            List<String> list = lv6 != null ? lv6.getAppliedOverlays(version) : List.of();
+            Metadata metadata = new Metadata(lv2.description(), lv5, lv4, list);
             return metadata;
         } catch (Exception exception) {
             LOGGER.warn("Failed to read pack {} metadata", (Object)info.id(), (Object)exception);
             return null;
         }
-    }
-
-    private static Range<Integer> getSupportedFormats(String packId, PackResourceMetadata metadata) {
-        int i = metadata.packFormat();
-        if (metadata.supportedFormats().isEmpty()) {
-            return new Range<Integer>(i);
-        }
-        Range<Integer> lv = metadata.supportedFormats().get();
-        if (!lv.contains(i)) {
-            LOGGER.warn("Pack {} declared support for versions {} but declared main format is {}, defaulting to {}", packId, lv, i, i);
-            return new Range<Integer>(i);
-        }
-        return lv;
     }
 
     public ResourcePackInfo getInfo() {

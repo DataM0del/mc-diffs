@@ -29,7 +29,7 @@ import net.minecraft.util.math.RotationAxis;
 @Environment(value=EnvType.CLIENT)
 public class AllayEntityModel
 extends EntityModel<AllayEntityRenderState>
-implements ModelWithArms {
+implements ModelWithArms<AllayEntityRenderState> {
     private final ModelPart head;
     private final ModelPart body;
     private final ModelPart rightArm;
@@ -109,15 +109,15 @@ implements ModelWithArms {
     }
 
     @Override
-    public void setArmAngle(Arm arm, MatrixStack matrices) {
+    public void setArmAngle(AllayEntityRenderState arg, Arm arg2, MatrixStack arg3) {
         float f = 1.0f;
         float g = 3.0f;
-        this.root.applyTransform(matrices);
-        this.body.applyTransform(matrices);
-        matrices.translate(0.0f, 0.0625f, 0.1875f);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotation(this.rightArm.pitch));
-        matrices.scale(0.7f, 0.7f, 0.7f);
-        matrices.translate(0.0625f, 0.0f, 0.0f);
+        this.root.applyTransform(arg3);
+        this.body.applyTransform(arg3);
+        arg3.translate(0.0f, 0.0625f, 0.1875f);
+        arg3.multiply(RotationAxis.POSITIVE_X.rotation(this.rightArm.pitch));
+        arg3.scale(0.7f, 0.7f, 0.7f);
+        arg3.translate(0.0625f, 0.0f, 0.0f);
     }
 }
 

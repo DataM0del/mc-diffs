@@ -9,17 +9,18 @@ package net.minecraft.client.font;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.font.BakedGlyph;
-import net.minecraft.client.font.Glyph;
-import net.minecraft.client.font.RenderableGlyph;
+import net.minecraft.client.font.BakedGlyphImpl;
+import net.minecraft.client.font.GlyphBaker;
+import net.minecraft.client.font.GlyphMetrics;
+import net.minecraft.client.font.UploadableGlyph;
 import net.minecraft.client.texture.NativeImage;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
-public enum BuiltinEmptyGlyph implements Glyph
+public enum BuiltinEmptyGlyph implements GlyphMetrics
 {
     WHITE(() -> BuiltinEmptyGlyph.createRectImage(5, 8, (x, y) -> -1)),
     MISSING(() -> {
@@ -53,9 +54,9 @@ public enum BuiltinEmptyGlyph implements Glyph
         return this.image.getWidth() + 1;
     }
 
-    @Override
-    public BakedGlyph bake(Function<RenderableGlyph, BakedGlyph> function) {
-        return function.apply(new RenderableGlyph(){
+    @Nullable
+    public BakedGlyphImpl bake(GlyphBaker glyphBaker) {
+        return glyphBaker.bake(this, new UploadableGlyph(){
 
             @Override
             public int getWidth() {

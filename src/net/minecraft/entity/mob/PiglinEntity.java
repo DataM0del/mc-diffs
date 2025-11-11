@@ -34,7 +34,6 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.AbstractPiglinEntity;
-import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.PiglinActivity;
 import net.minecraft.entity.mob.PiglinBrain;
@@ -120,14 +119,7 @@ InventoryOwner {
 
     @Override
     protected void dropEquipment(ServerWorld world, DamageSource source, boolean causedByPlayer) {
-        CreeperEntity lv2;
         super.dropEquipment(world, source, causedByPlayer);
-        Entity lv = source.getAttacker();
-        if (lv instanceof CreeperEntity && (lv2 = (CreeperEntity)lv).shouldDropHead()) {
-            ItemStack lv3 = new ItemStack(Items.PIGLIN_HEAD);
-            lv2.onHeadDropped();
-            this.dropStack(world, lv3);
-        }
         this.inventory.clearToList().forEach(stack -> this.dropStack(world, (ItemStack)stack));
     }
 
@@ -181,11 +173,6 @@ InventoryOwner {
     }
 
     @Override
-    protected boolean isDisallowedInPeaceful() {
-        return false;
-    }
-
-    @Override
     public boolean canImmediatelyDespawn(double distanceSquared) {
         return !this.isPersistent();
     }
@@ -225,7 +212,7 @@ InventoryOwner {
         if (lv.isAccepted()) {
             return lv;
         }
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             return PiglinBrain.playerInteract(lv2, this, player, hand);
@@ -242,7 +229,7 @@ InventoryOwner {
     @Override
     public void setBaby(boolean baby) {
         this.getDataTracker().set(BABY, baby);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             EntityAttributeInstance lv = this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED);
             lv.removeModifier(BABY_SPEED_BOOST.id());
             if (baby) {
@@ -415,11 +402,11 @@ InventoryOwner {
     }
 
     @Override
-    public boolean startRiding(Entity entity, boolean force) {
+    public boolean startRiding(Entity entity, boolean force, boolean emitEvent) {
         if (this.isBaby() && entity.getType() == EntityType.HOGLIN) {
             entity = this.getTopMostPassenger(entity, 3);
         }
-        return super.startRiding(entity, force);
+        return super.startRiding(entity, force, emitEvent);
     }
 
     private Entity getTopMostPassenger(Entity entity, int maxLevel) {
@@ -433,7 +420,7 @@ InventoryOwner {
     @Override
     @Nullable
     protected SoundEvent getAmbientSound() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return null;
         }
         return PiglinBrain.getCurrentActivitySound(this).orElse(null);

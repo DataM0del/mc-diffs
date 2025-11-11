@@ -49,7 +49,7 @@ public class WolfVariants {
         Identifier lv = Identifier.ofVanilla("entity/wolf/" + textureName);
         Identifier lv2 = Identifier.ofVanilla("entity/wolf/" + textureName + "_tame");
         Identifier lv3 = Identifier.ofVanilla("entity/wolf/" + textureName + "_angry");
-        registry.register(key, new WolfVariant(new WolfVariant.WolfAssetInfo(new AssetInfo(lv), new AssetInfo(lv2), new AssetInfo(lv3)), spawnConditions));
+        registry.register(key, new WolfVariant(new WolfVariant.WolfAssetInfo(new AssetInfo.TextureAssetInfo(lv), new AssetInfo.TextureAssetInfo(lv2), new AssetInfo.TextureAssetInfo(lv3)), spawnConditions));
     }
 
     public static void bootstrap(Registerable<WolfVariant> registry) {

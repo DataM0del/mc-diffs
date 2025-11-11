@@ -18,6 +18,7 @@ import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.state.ArmorStandEntityRenderState;
 
 @Environment(value=EnvType.CLIENT)
@@ -27,14 +28,18 @@ extends BipedEntityModel<ArmorStandEntityRenderState> {
         super(arg);
     }
 
-    public static TexturedModelData getTexturedModelData(Dilation dilation) {
+    public static EquipmentModelData<TexturedModelData> getEquipmentModelData(Dilation hatDilation, Dilation armorDilation) {
+        return ArmorStandArmorEntityModel.createEquipmentModelData(ArmorStandArmorEntityModel::getTexturedModelData, hatDilation, armorDilation).map(arg -> TexturedModelData.of(arg, 64, 32));
+    }
+
+    private static ModelData getTexturedModelData(Dilation dilation) {
         ModelData lv = BipedEntityModel.getModelData(dilation, 0.0f);
         ModelPartData lv2 = lv.getRoot();
         ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -8.0f, -4.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.origin(0.0f, 1.0f, 0.0f));
         lv3.addChild(EntityModelPartNames.HAT, ModelPartBuilder.create().uv(32, 0).cuboid(-4.0f, -8.0f, -4.0f, 8.0f, 8.0f, 8.0f, dilation.add(0.5f)), ModelTransform.NONE);
         lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation.add(-0.1f)), ModelTransform.origin(-1.9f, 11.0f, 0.0f));
         lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation.add(-0.1f)), ModelTransform.origin(1.9f, 11.0f, 0.0f));
-        return TexturedModelData.of(lv, 64, 32);
+        return lv;
     }
 
     @Override

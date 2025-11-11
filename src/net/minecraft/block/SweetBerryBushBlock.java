@@ -17,6 +17,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.loot.LootTables;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -64,8 +65,8 @@ implements Fertilizable {
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return switch (state.get(AGE)) {
             case 0 -> SMALL_SHAPE;
-            default -> LARGE_SHAPE;
             case 3 -> VoxelShapes.fullCube();
+            default -> LARGE_SHAPE;
         };
     }
 
@@ -100,7 +101,7 @@ implements Fertilizable {
             }
             return;
         }
-        Vec3d vec3d = lv2 = entity.isControlledByPlayer() ? entity.getMovement() : entity.getLastRenderPos().subtract(entity.getPos());
+        Vec3d vec3d = lv2 = entity.isControlledByPlayer() ? entity.getMovement() : entity.getLastRenderPos().subtract(entity.getEntityPos());
         if (lv2.horizontalLengthSquared() > 0.0) {
             double d = Math.abs(lv2.getX());
             double e = Math.abs(lv2.getZ());
@@ -123,16 +124,15 @@ implements Fertilizable {
 
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        boolean bl;
-        int i = state.get(AGE);
-        boolean bl2 = bl = i == 3;
-        if (i > 1) {
-            int j = 1 + world.random.nextInt(2);
-            SweetBerryBushBlock.dropStack(world, pos, new ItemStack(Items.SWEET_BERRIES, j + (bl ? 1 : 0)));
-            world.playSound(null, pos, SoundEvents.BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES, SoundCategory.BLOCKS, 1.0f, 0.8f + world.random.nextFloat() * 0.4f);
-            BlockState lv = (BlockState)state.with(AGE, 1);
-            world.setBlockState(pos, lv, Block.NOTIFY_LISTENERS);
-            world.emitGameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Emitter.of(player, lv));
+        if (state.get(AGE) > 1) {
+            if (world instanceof ServerWorld) {
+                ServerWorld lv = (ServerWorld)world;
+                Block.generateBlockInteractLoot(lv, LootTables.SWEET_BERRY_BUSH_HARVEST, state, world.getBlockEntity(pos), null, player, (worldx, stack) -> Block.dropStack((World)worldx, pos, stack));
+                lv.playSound(null, pos, SoundEvents.BLOCK_SWEET_BERRY_BUSH_PICK_BERRIES, SoundCategory.BLOCKS, 1.0f, 0.8f + lv.random.nextFloat() * 0.4f);
+                BlockState lv2 = (BlockState)state.with(AGE, 1);
+                lv.setBlockState(pos, lv2, Block.NOTIFY_LISTENERS);
+                lv.emitGameEvent(GameEvent.BLOCK_CHANGE, pos, GameEvent.Emitter.of(player, lv2));
+            }
             return ActionResult.SUCCESS;
         }
         return super.onUse(state, world, pos, player, hit);

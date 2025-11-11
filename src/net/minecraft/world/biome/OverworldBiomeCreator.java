@@ -231,7 +231,7 @@ public class OverworldBiomeCreator {
         DefaultBiomeFeatures.addDefaultOres(lv2);
         DefaultBiomeFeatures.addDefaultDisks(lv2);
         DefaultBiomeFeatures.addMushroomFieldsFeatures(lv2);
-        DefaultBiomeFeatures.addDefaultVegetation(lv2, true);
+        DefaultBiomeFeatures.addDefaultVegetationNearWater(lv2);
         return OverworldBiomeCreator.createBiome(true, 0.9f, 1.0f, lv, lv2, DEFAULT_MUSIC);
     }
 

@@ -23,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 public record EntityNbtDataSource(String rawSelector, @Nullable EntitySelector selector) implements NbtDataSource
 {
     public static final MapCodec<EntityNbtDataSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("entity")).forGetter(EntityNbtDataSource::rawSelector)).apply((Applicative<EntityNbtDataSource, ?>)instance, EntityNbtDataSource::new));
-    public static final NbtDataSource.Type<EntityNbtDataSource> TYPE = new NbtDataSource.Type<EntityNbtDataSource>(CODEC, "entity");
 
     public EntityNbtDataSource(String rawPath) {
         this(rawPath, EntityNbtDataSource.parseSelector(rawPath));
@@ -48,9 +47,8 @@ public record EntityNbtDataSource(String rawSelector, @Nullable EntitySelector s
         return Stream.empty();
     }
 
-    @Override
-    public NbtDataSource.Type<?> getType() {
-        return TYPE;
+    public MapCodec<EntityNbtDataSource> getCodec() {
+        return CODEC;
     }
 
     @Override

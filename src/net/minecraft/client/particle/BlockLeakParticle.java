@@ -9,8 +9,11 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
+import net.minecraft.client.particle.BillboardParticle;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleFactory;
+import net.minecraft.client.particle.SpriteProvider;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
@@ -23,15 +26,16 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.random.Random;
 
 @Environment(value=EnvType.CLIENT)
 public class BlockLeakParticle
-extends SpriteBillboardParticle {
+extends BillboardParticle {
     private final Fluid fluid;
     protected boolean obsidianTear;
 
-    BlockLeakParticle(ClientWorld world, double x, double y, double z, Fluid fluid) {
-        super(world, x, y, z);
+    BlockLeakParticle(ClientWorld world, double x, double y, double z, Fluid fluid, Sprite sprite) {
+        super(world, x, y, z, sprite);
         this.setBoundingBoxSpacing(0.01f, 0.01f);
         this.gravityStrength = 0.06f;
         this.fluid = fluid;
@@ -42,8 +46,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -91,117 +95,407 @@ extends SpriteBillboardParticle {
     protected void updateVelocity() {
     }
 
-    public static SpriteBillboardParticle createDrippingWater(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Dripping lv = new Dripping(world, x, y, z, Fluids.WATER, ParticleTypes.FALLING_WATER);
-        lv.setColor(0.2f, 0.3f, 1.0f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class LandingObsidianTearFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public LandingObsidianTearFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Landing lv = new Landing(arg2, d, e, f, Fluids.EMPTY, this.spriteProvider.getSprite(arg3));
+            lv.obsidianTear = true;
+            lv.maxAge = (int)(28.0 / (Math.random() * 0.8 + 0.2));
+            lv.setColor(0.51171875f, 0.03125f, 0.890625f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingWater(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        ContinuousFalling lv = new ContinuousFalling(world, x, y, z, (Fluid)Fluids.WATER, ParticleTypes.SPLASH);
-        lv.setColor(0.2f, 0.3f, 1.0f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingObsidianTearFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingObsidianTearFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            ContinuousFalling lv = new ContinuousFalling(arg2, d, e, f, Fluids.EMPTY, ParticleTypes.LANDING_OBSIDIAN_TEAR, this.spriteProvider.getSprite(arg3));
+            lv.obsidianTear = true;
+            lv.gravityStrength = 0.01f;
+            lv.setColor(0.51171875f, 0.03125f, 0.890625f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createDrippingLava(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        return new DrippingLava(world, x, y, z, Fluids.LAVA, ParticleTypes.FALLING_LAVA);
+    @Environment(value=EnvType.CLIENT)
+    public static class DrippingObsidianTearFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public DrippingObsidianTearFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Dripping lv = new Dripping(arg2, d, e, f, Fluids.EMPTY, ParticleTypes.FALLING_OBSIDIAN_TEAR, this.spriteProvider.getSprite(arg3));
+            lv.obsidianTear = true;
+            lv.gravityStrength *= 0.01f;
+            lv.maxAge = 100;
+            lv.setColor(0.51171875f, 0.03125f, 0.890625f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingLava(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        ContinuousFalling lv = new ContinuousFalling(world, x, y, z, (Fluid)Fluids.LAVA, ParticleTypes.LANDING_LAVA);
-        lv.setColor(1.0f, 0.2857143f, 0.083333336f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingSporeBlossomFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingSporeBlossomFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            int j = (int)(64.0f / MathHelper.nextBetween(arg2.getRandom(), 0.1f, 0.9f));
+            Falling lv = new Falling(arg2, d, e, f, Fluids.EMPTY, j, this.spriteProvider.getSprite(arg3));
+            lv.gravityStrength = 0.005f;
+            lv.setColor(0.32f, 0.5f, 0.22f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createLandingLava(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Landing lv = new Landing(world, x, y, z, Fluids.LAVA);
-        lv.setColor(1.0f, 0.2857143f, 0.083333336f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingNectarFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingNectarFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Falling lv = new Falling(arg2, d, e, f, Fluids.EMPTY, this.spriteProvider.getSprite(arg3));
+            lv.maxAge = (int)(16.0 / (Math.random() * 0.8 + 0.2));
+            lv.gravityStrength = 0.007f;
+            lv.setColor(0.92f, 0.782f, 0.72f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createDrippingHoney(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Dripping lv = new Dripping(world, x, y, z, Fluids.EMPTY, ParticleTypes.FALLING_HONEY);
-        lv.gravityStrength *= 0.01f;
-        lv.maxAge = 100;
-        lv.setColor(0.622f, 0.508f, 0.082f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingDripstoneLavaFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingDripstoneLavaFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            DripstoneLavaDrip lv = new DripstoneLavaDrip(arg2, d, e, f, (Fluid)Fluids.LAVA, ParticleTypes.LANDING_LAVA, this.spriteProvider.getSprite(arg3));
+            lv.setColor(1.0f, 0.2857143f, 0.083333336f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingHoney(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        FallingHoney lv = new FallingHoney(world, x, y, z, Fluids.EMPTY, ParticleTypes.LANDING_HONEY);
-        lv.gravityStrength = 0.01f;
-        lv.setColor(0.582f, 0.448f, 0.082f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class DrippingDripstoneLavaFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public DrippingDripstoneLavaFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            DrippingLava lv = new DrippingLava(arg2, d, e, f, Fluids.LAVA, ParticleTypes.FALLING_DRIPSTONE_LAVA, this.spriteProvider.getSprite(arg3));
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createLandingHoney(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Landing lv = new Landing(world, x, y, z, Fluids.EMPTY);
-        lv.maxAge = (int)(128.0 / (Math.random() * 0.8 + 0.2));
-        lv.setColor(0.522f, 0.408f, 0.082f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingDripstoneWaterFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingDripstoneWaterFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            DripstoneLavaDrip lv = new DripstoneLavaDrip(arg2, d, e, f, (Fluid)Fluids.WATER, ParticleTypes.SPLASH, this.spriteProvider.getSprite(arg3));
+            lv.setColor(0.2f, 0.3f, 1.0f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createDrippingDripstoneWater(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Dripping lv = new Dripping(world, x, y, z, Fluids.WATER, ParticleTypes.FALLING_DRIPSTONE_WATER);
-        lv.setColor(0.2f, 0.3f, 1.0f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class DrippingDripstoneWaterFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public DrippingDripstoneWaterFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Dripping lv = new Dripping(arg2, d, e, f, Fluids.WATER, ParticleTypes.FALLING_DRIPSTONE_WATER, this.spriteProvider.getSprite(arg3));
+            lv.setColor(0.2f, 0.3f, 1.0f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingDripstoneWater(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        DripstoneLavaDrip lv = new DripstoneLavaDrip(world, x, y, z, (Fluid)Fluids.WATER, ParticleTypes.SPLASH);
-        lv.setColor(0.2f, 0.3f, 1.0f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class LandingHoneyFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public LandingHoneyFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Landing lv = new Landing(arg2, d, e, f, Fluids.EMPTY, this.spriteProvider.getSprite(arg3));
+            lv.maxAge = (int)(128.0 / (Math.random() * 0.8 + 0.2));
+            lv.setColor(0.522f, 0.408f, 0.082f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createDrippingDripstoneLava(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        return new DrippingLava(world, x, y, z, Fluids.LAVA, ParticleTypes.FALLING_DRIPSTONE_LAVA);
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingHoneyFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingHoneyFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            FallingHoney lv = new FallingHoney(arg2, d, e, f, Fluids.EMPTY, ParticleTypes.LANDING_HONEY, this.spriteProvider.getSprite(arg3));
+            lv.gravityStrength = 0.01f;
+            lv.setColor(0.582f, 0.448f, 0.082f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingDripstoneLava(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        DripstoneLavaDrip lv = new DripstoneLavaDrip(world, x, y, z, (Fluid)Fluids.LAVA, ParticleTypes.LANDING_LAVA);
-        lv.setColor(1.0f, 0.2857143f, 0.083333336f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class DrippingHoneyFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public DrippingHoneyFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Dripping lv = new Dripping(arg2, d, e, f, Fluids.EMPTY, ParticleTypes.FALLING_HONEY, this.spriteProvider.getSprite(arg3));
+            lv.gravityStrength *= 0.01f;
+            lv.maxAge = 100;
+            lv.setColor(0.622f, 0.508f, 0.082f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingNectar(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Falling lv = new Falling(world, x, y, z, Fluids.EMPTY);
-        lv.maxAge = (int)(16.0 / (Math.random() * 0.8 + 0.2));
-        lv.gravityStrength = 0.007f;
-        lv.setColor(0.92f, 0.782f, 0.72f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class LandingLavaFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public LandingLavaFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Landing lv = new Landing(arg2, d, e, f, Fluids.LAVA, this.spriteProvider.getSprite(arg3));
+            lv.setColor(1.0f, 0.2857143f, 0.083333336f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingSporeBlossom(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        int j = (int)(64.0f / MathHelper.nextBetween(world.getRandom(), 0.1f, 0.9f));
-        Falling lv = new Falling(world, x, y, z, Fluids.EMPTY, j);
-        lv.gravityStrength = 0.005f;
-        lv.setColor(0.32f, 0.5f, 0.22f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingLavaFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingLavaFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            ContinuousFalling lv = new ContinuousFalling(arg2, d, e, f, (Fluid)Fluids.LAVA, ParticleTypes.LANDING_LAVA, this.spriteProvider.getSprite(arg3));
+            lv.setColor(1.0f, 0.2857143f, 0.083333336f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createDrippingObsidianTear(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Dripping lv = new Dripping(world, x, y, z, Fluids.EMPTY, ParticleTypes.FALLING_OBSIDIAN_TEAR);
-        lv.obsidianTear = true;
-        lv.gravityStrength *= 0.01f;
-        lv.maxAge = 100;
-        lv.setColor(0.51171875f, 0.03125f, 0.890625f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class DrippingLavaFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public DrippingLavaFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            DrippingLava lv = new DrippingLava(arg2, d, e, f, Fluids.LAVA, ParticleTypes.FALLING_LAVA, this.spriteProvider.getSprite(arg3));
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createFallingObsidianTear(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        ContinuousFalling lv = new ContinuousFalling(world, x, y, z, Fluids.EMPTY, ParticleTypes.LANDING_OBSIDIAN_TEAR);
-        lv.obsidianTear = true;
-        lv.gravityStrength = 0.01f;
-        lv.setColor(0.51171875f, 0.03125f, 0.890625f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class FallingWaterFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public FallingWaterFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            ContinuousFalling lv = new ContinuousFalling(arg2, d, e, f, (Fluid)Fluids.WATER, ParticleTypes.SPLASH, this.spriteProvider.getSprite(arg3));
+            lv.setColor(0.2f, 0.3f, 1.0f);
+            return lv;
+        }
     }
 
-    public static SpriteBillboardParticle createLandingObsidianTear(SimpleParticleType type, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-        Landing lv = new Landing(world, x, y, z, Fluids.EMPTY);
-        lv.obsidianTear = true;
-        lv.maxAge = (int)(28.0 / (Math.random() * 0.8 + 0.2));
-        lv.setColor(0.51171875f, 0.03125f, 0.890625f);
-        return lv;
+    @Environment(value=EnvType.CLIENT)
+    public static class DrippingWaterFactory
+    implements ParticleFactory<SimpleParticleType> {
+        private final SpriteProvider spriteProvider;
+
+        public DrippingWaterFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
+            Dripping lv = new Dripping(arg2, d, e, f, Fluids.WATER, ParticleTypes.FALLING_WATER, this.spriteProvider.getSprite(arg3));
+            lv.setColor(0.2f, 0.3f, 1.0f);
+            return lv;
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class Landing
+    extends BlockLeakParticle {
+        Landing(ClientWorld arg, double d, double e, double f, Fluid arg2, Sprite arg3) {
+            super(arg, d, e, f, arg2, arg3);
+            this.maxAge = (int)(16.0 / (Math.random() * 0.8 + 0.2));
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class Falling
+    extends BlockLeakParticle {
+        Falling(ClientWorld arg, double d, double e, double f, Fluid arg2, Sprite arg3) {
+            this(arg, d, e, f, arg2, (int)(64.0 / (Math.random() * 0.8 + 0.2)), arg3);
+        }
+
+        Falling(ClientWorld world, double x, double y, double z, Fluid fluid, int maxAge, Sprite sprite) {
+            super(world, x, y, z, fluid, sprite);
+            this.maxAge = maxAge;
+        }
+
+        @Override
+        protected void updateVelocity() {
+            if (this.onGround) {
+                this.markDead();
+            }
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class DripstoneLavaDrip
+    extends ContinuousFalling {
+        DripstoneLavaDrip(ClientWorld arg, double d, double e, double f, Fluid arg2, ParticleEffect arg3, Sprite arg4) {
+            super(arg, d, e, f, arg2, arg3, arg4);
+        }
+
+        @Override
+        protected void updateVelocity() {
+            if (this.onGround) {
+                this.markDead();
+                this.world.addParticleClient(this.nextParticle, this.x, this.y, this.z, 0.0, 0.0, 0.0);
+                SoundEvent lv = this.getFluid() == Fluids.LAVA ? SoundEvents.BLOCK_POINTED_DRIPSTONE_DRIP_LAVA : SoundEvents.BLOCK_POINTED_DRIPSTONE_DRIP_WATER;
+                float f = MathHelper.nextBetween(this.random, 0.3f, 1.0f);
+                this.world.playSoundClient(this.x, this.y, this.z, lv, SoundCategory.BLOCKS, f, 1.0f, false);
+            }
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class FallingHoney
+    extends ContinuousFalling {
+        FallingHoney(ClientWorld arg, double d, double e, double f, Fluid arg2, ParticleEffect arg3, Sprite arg4) {
+            super(arg, d, e, f, arg2, arg3, arg4);
+        }
+
+        @Override
+        protected void updateVelocity() {
+            if (this.onGround) {
+                this.markDead();
+                this.world.addParticleClient(this.nextParticle, this.x, this.y, this.z, 0.0, 0.0, 0.0);
+                float f = MathHelper.nextBetween(this.random, 0.3f, 1.0f);
+                this.world.playSoundClient(this.x, this.y, this.z, SoundEvents.BLOCK_BEEHIVE_DRIP, SoundCategory.BLOCKS, f, 1.0f, false);
+            }
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class ContinuousFalling
+    extends Falling {
+        protected final ParticleEffect nextParticle;
+
+        ContinuousFalling(ClientWorld world, double x, double y, double z, Fluid fluid, ParticleEffect nextParticle, Sprite sprite) {
+            super(world, x, y, z, fluid, sprite);
+            this.nextParticle = nextParticle;
+        }
+
+        @Override
+        protected void updateVelocity() {
+            if (this.onGround) {
+                this.markDead();
+                this.world.addParticleClient(this.nextParticle, this.x, this.y, this.z, 0.0, 0.0, 0.0);
+            }
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class DrippingLava
+    extends Dripping {
+        DrippingLava(ClientWorld arg, double d, double e, double f, Fluid arg2, ParticleEffect arg3, Sprite arg4) {
+            super(arg, d, e, f, arg2, arg3, arg4);
+        }
+
+        @Override
+        protected void updateAge() {
+            this.red = 1.0f;
+            this.green = 16.0f / (float)(40 - this.maxAge + 16);
+            this.blue = 4.0f / (float)(40 - this.maxAge + 8);
+            super.updateAge();
+        }
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -209,8 +503,8 @@ extends SpriteBillboardParticle {
     extends BlockLeakParticle {
         private final ParticleEffect nextParticle;
 
-        Dripping(ClientWorld world, double x, double y, double z, Fluid fluid, ParticleEffect nextParticle) {
-            super(world, x, y, z, fluid);
+        Dripping(ClientWorld world, double x, double y, double z, Fluid fluid, ParticleEffect nextParticle, Sprite sprite) {
+            super(world, x, y, z, fluid, sprite);
             this.nextParticle = nextParticle;
             this.gravityStrength *= 0.02f;
             this.maxAge = 40;
@@ -229,107 +523,6 @@ extends SpriteBillboardParticle {
             this.velocityX *= 0.02;
             this.velocityY *= 0.02;
             this.velocityZ *= 0.02;
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static class ContinuousFalling
-    extends Falling {
-        protected final ParticleEffect nextParticle;
-
-        ContinuousFalling(ClientWorld world, double x, double y, double z, Fluid fluid, ParticleEffect nextParticle) {
-            super(world, x, y, z, fluid);
-            this.nextParticle = nextParticle;
-        }
-
-        @Override
-        protected void updateVelocity() {
-            if (this.onGround) {
-                this.markDead();
-                this.world.addParticleClient(this.nextParticle, this.x, this.y, this.z, 0.0, 0.0, 0.0);
-            }
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static class DrippingLava
-    extends Dripping {
-        DrippingLava(ClientWorld arg, double d, double e, double f, Fluid arg2, ParticleEffect arg3) {
-            super(arg, d, e, f, arg2, arg3);
-        }
-
-        @Override
-        protected void updateAge() {
-            this.red = 1.0f;
-            this.green = 16.0f / (float)(40 - this.maxAge + 16);
-            this.blue = 4.0f / (float)(40 - this.maxAge + 8);
-            super.updateAge();
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static class Landing
-    extends BlockLeakParticle {
-        Landing(ClientWorld arg, double d, double e, double f, Fluid arg2) {
-            super(arg, d, e, f, arg2);
-            this.maxAge = (int)(16.0 / (Math.random() * 0.8 + 0.2));
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static class FallingHoney
-    extends ContinuousFalling {
-        FallingHoney(ClientWorld arg, double d, double e, double f, Fluid arg2, ParticleEffect arg3) {
-            super(arg, d, e, f, arg2, arg3);
-        }
-
-        @Override
-        protected void updateVelocity() {
-            if (this.onGround) {
-                this.markDead();
-                this.world.addParticleClient(this.nextParticle, this.x, this.y, this.z, 0.0, 0.0, 0.0);
-                float f = MathHelper.nextBetween(this.random, 0.3f, 1.0f);
-                this.world.playSoundClient(this.x, this.y, this.z, SoundEvents.BLOCK_BEEHIVE_DRIP, SoundCategory.BLOCKS, f, 1.0f, false);
-            }
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static class DripstoneLavaDrip
-    extends ContinuousFalling {
-        DripstoneLavaDrip(ClientWorld arg, double d, double e, double f, Fluid arg2, ParticleEffect arg3) {
-            super(arg, d, e, f, arg2, arg3);
-        }
-
-        @Override
-        protected void updateVelocity() {
-            if (this.onGround) {
-                this.markDead();
-                this.world.addParticleClient(this.nextParticle, this.x, this.y, this.z, 0.0, 0.0, 0.0);
-                SoundEvent lv = this.getFluid() == Fluids.LAVA ? SoundEvents.BLOCK_POINTED_DRIPSTONE_DRIP_LAVA : SoundEvents.BLOCK_POINTED_DRIPSTONE_DRIP_WATER;
-                float f = MathHelper.nextBetween(this.random, 0.3f, 1.0f);
-                this.world.playSoundClient(this.x, this.y, this.z, lv, SoundCategory.BLOCKS, f, 1.0f, false);
-            }
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static class Falling
-    extends BlockLeakParticle {
-        Falling(ClientWorld arg, double d, double e, double f, Fluid arg2) {
-            this(arg, d, e, f, arg2, (int)(64.0 / (Math.random() * 0.8 + 0.2)));
-        }
-
-        Falling(ClientWorld world, double x, double y, double z, Fluid fluid, int maxAge) {
-            super(world, x, y, z, fluid);
-            this.maxAge = maxAge;
-        }
-
-        @Override
-        protected void updateVelocity() {
-            if (this.onGround) {
-                this.markDead();
-            }
         }
     }
 }

@@ -61,7 +61,7 @@ extends Item {
             if (!world.isSpaceEmpty(lv7, lv7.getBoundingBox())) {
                 return ActionResult.FAIL;
             }
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 world.spawnEntity(lv7);
                 world.emitGameEvent((Entity)user, GameEvent.ENTITY_PLACE, lv2.getPos());
                 lv.decrementUnlessCreative(1, user);

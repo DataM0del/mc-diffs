@@ -100,7 +100,7 @@ TestInstanceBlockFinder {
         public TestFinder allStructures(CommandContext<ServerCommandSource> context) {
             ServerCommandSource lv = context.getSource();
             BlockPos lv2 = BlockPos.ofFloored(lv.getPosition());
-            return this.build(lv, NOOP_TEST_FUNCTION_FINDER, () -> TestInstanceUtil.findTestInstanceBlocks(lv2, 200, lv.getWorld()));
+            return this.build(lv, NOOP_TEST_FUNCTION_FINDER, () -> TestInstanceUtil.findTestInstanceBlocks(lv2, 250, lv.getWorld()));
         }
 
         public TestFinder targeted(CommandContext<ServerCommandSource> context) {

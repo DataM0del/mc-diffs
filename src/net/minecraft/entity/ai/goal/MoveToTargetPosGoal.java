@@ -54,7 +54,7 @@ extends Goal {
 
     @Override
     public boolean shouldContinue() {
-        return this.tryingTime >= -this.safeWaitingTime && this.tryingTime <= 1200 && this.isTargetPos(this.mob.getWorld(), this.targetPos);
+        return this.tryingTime >= -this.safeWaitingTime && this.tryingTime <= 1200 && this.isTargetPos(this.mob.getEntityWorld(), this.targetPos);
     }
 
     @Override
@@ -84,7 +84,7 @@ extends Goal {
     @Override
     public void tick() {
         BlockPos lv = this.getTargetPos();
-        if (!lv.isWithinDistance(this.mob.getPos(), this.getDesiredDistanceToTarget())) {
+        if (!lv.isWithinDistance(this.mob.getEntityPos(), this.getDesiredDistanceToTarget())) {
             this.reached = false;
             ++this.tryingTime;
             if (this.shouldResetPath()) {
@@ -118,7 +118,7 @@ extends Goal {
                     int n2 = n = m < l && m > -l ? l : 0;
                     while (n <= l) {
                         lv2.set(lv, m, k - 1, n);
-                        if (this.mob.isInPositionTargetRange(lv2) && this.isTargetPos(this.mob.getWorld(), lv2)) {
+                        if (this.mob.isInPositionTargetRange(lv2) && this.isTargetPos(this.mob.getEntityWorld(), lv2)) {
                             this.targetPos = lv2;
                             return true;
                         }

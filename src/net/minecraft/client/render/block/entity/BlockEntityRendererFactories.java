@@ -24,6 +24,7 @@ import net.minecraft.client.render.block.entity.BrushableBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.CampfireBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.ChestBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.ConduitBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.CopperGolemStatueBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.DecoratedPotBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.EnchantingTableBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.EndGatewayBlockEntityRenderer;
@@ -32,6 +33,7 @@ import net.minecraft.client.render.block.entity.HangingSignBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.LecternBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.MobSpawnerBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.PistonBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.ShelfBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.ShulkerBoxBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.SignBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.SkullBlockEntityRenderer;
@@ -39,17 +41,18 @@ import net.minecraft.client.render.block.entity.StructureBlockBlockEntityRendere
 import net.minecraft.client.render.block.entity.TestInstanceBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.TrialSpawnerBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.VaultBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
 import net.minecraft.registry.Registries;
 
 @Environment(value=EnvType.CLIENT)
 public class BlockEntityRendererFactories {
-    private static final Map<BlockEntityType<?>, BlockEntityRendererFactory<?>> FACTORIES = Maps.newHashMap();
+    private static final Map<BlockEntityType<?>, BlockEntityRendererFactory<?, ?>> FACTORIES = Maps.newHashMap();
 
-    private static <T extends BlockEntity> void register(BlockEntityType<? extends T> type, BlockEntityRendererFactory<T> factory) {
+    private static <T extends BlockEntity, S extends BlockEntityRenderState> void register(BlockEntityType<? extends T> type, BlockEntityRendererFactory<T, S> factory) {
         FACTORIES.put(type, factory);
     }
 
-    public static Map<BlockEntityType<?>, BlockEntityRenderer<?>> reload(BlockEntityRendererFactory.Context args) {
+    public static Map<BlockEntityType<?>, BlockEntityRenderer<?, ?>> reload(BlockEntityRendererFactory.Context args) {
         ImmutableMap.Builder builder = ImmutableMap.builder();
         FACTORIES.forEach((type, factory) -> {
             try {
@@ -65,18 +68,18 @@ public class BlockEntityRendererFactories {
         BlockEntityRendererFactories.register(BlockEntityType.SIGN, SignBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.HANGING_SIGN, HangingSignBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.MOB_SPAWNER, MobSpawnerBlockEntityRenderer::new);
-        BlockEntityRendererFactories.register(BlockEntityType.PISTON, PistonBlockEntityRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityType.PISTON, context -> new PistonBlockEntityRenderer());
         BlockEntityRendererFactories.register(BlockEntityType.CHEST, ChestBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.ENDER_CHEST, ChestBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.TRAPPED_CHEST, ChestBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.ENCHANTING_TABLE, EnchantingTableBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.LECTERN, LecternBlockEntityRenderer::new);
-        BlockEntityRendererFactories.register(BlockEntityType.END_PORTAL, EndPortalBlockEntityRenderer::new);
-        BlockEntityRendererFactories.register(BlockEntityType.END_GATEWAY, EndGatewayBlockEntityRenderer::new);
-        BlockEntityRendererFactories.register(BlockEntityType.BEACON, BeaconBlockEntityRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityType.END_PORTAL, context -> new EndPortalBlockEntityRenderer());
+        BlockEntityRendererFactories.register(BlockEntityType.END_GATEWAY, context -> new EndGatewayBlockEntityRenderer());
+        BlockEntityRendererFactories.register(BlockEntityType.BEACON, context -> new BeaconBlockEntityRenderer());
         BlockEntityRendererFactories.register(BlockEntityType.SKULL, SkullBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.BANNER, BannerBlockEntityRenderer::new);
-        BlockEntityRendererFactories.register(BlockEntityType.STRUCTURE_BLOCK, StructureBlockBlockEntityRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityType.STRUCTURE_BLOCK, context -> new StructureBlockBlockEntityRenderer());
         BlockEntityRendererFactories.register(BlockEntityType.TEST_INSTANCE_BLOCK, TestInstanceBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.SHULKER_BOX, ShulkerBoxBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.BED, BedBlockEntityRenderer::new);
@@ -87,6 +90,8 @@ public class BlockEntityRendererFactories {
         BlockEntityRendererFactories.register(BlockEntityType.DECORATED_POT, DecoratedPotBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.TRIAL_SPAWNER, TrialSpawnerBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.VAULT, VaultBlockEntityRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityType.COPPER_GOLEM_STATUE, CopperGolemStatueBlockEntityRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityType.SHELF, ShelfBlockEntityRenderer::new);
     }
 }
 

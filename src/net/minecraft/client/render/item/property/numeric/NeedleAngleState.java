@@ -10,9 +10,8 @@ package net.minecraft.client.render.item.property.numeric;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -25,24 +24,25 @@ public abstract class NeedleAngleState {
         this.wobble = wobble;
     }
 
-    public float getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public float getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable HeldItemContext pos, int seed) {
         World world2;
-        Entity lv;
-        Entity entity = lv = user != null ? user : stack.getHolder();
-        if (lv == null) {
+        if (pos == null) {
+            pos = stack.getHolder();
+        }
+        if (pos == null) {
             return 0.0f;
         }
-        if (world == null && (world2 = lv.getWorld()) instanceof ClientWorld) {
-            ClientWorld lv2;
-            world = lv2 = (ClientWorld)world2;
+        if (world == null && pos != null && (world2 = pos.getEntityWorld()) instanceof ClientWorld) {
+            ClientWorld lv;
+            world = lv = (ClientWorld)world2;
         }
         if (world == null) {
             return 0.0f;
         }
-        return this.getAngle(stack, world, seed, lv);
+        return this.getAngle(stack, world, seed, pos);
     }
 
-    protected abstract float getAngle(ItemStack var1, ClientWorld var2, int var3, Entity var4);
+    protected abstract float getAngle(ItemStack var1, ClientWorld var2, int var3, @Nullable HeldItemContext var4);
 
     protected boolean hasWobble() {
         return this.wobble;

@@ -22,10 +22,10 @@ import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.render.model.ResolvableModel;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.world.DataCache;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.ContextSwapper;
+import net.minecraft.util.HeldItemContext;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -42,9 +42,9 @@ implements ItemModel {
     }
 
     @Override
-    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable HeldItemContext heldItemContext, int seed) {
         state.addModelKey(this);
-        (this.property.test(stack, world, user, seed, displayContext) ? this.onTrue : this.onFalse).update(state, stack, resolver, displayContext, world, user, seed);
+        (this.property.test(stack, world, heldItemContext == null ? null : heldItemContext.getEntity(), seed, displayContext) ? this.onTrue : this.onFalse).update(state, stack, resolver, displayContext, world, heldItemContext, seed);
     }
 
     @Environment(value=EnvType.CLIENT)

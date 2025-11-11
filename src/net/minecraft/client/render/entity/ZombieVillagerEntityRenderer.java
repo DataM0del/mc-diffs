@@ -15,6 +15,7 @@ import net.minecraft.client.render.entity.VillagerEntityRenderer;
 import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
 import net.minecraft.client.render.entity.feature.VillagerClothingFeatureRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.ZombieVillagerEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
@@ -29,8 +30,8 @@ extends BipedEntityRenderer<ZombieVillagerEntity, ZombieVillagerRenderState, Zom
 
     public ZombieVillagerEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER)), new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_BABY)), 0.5f, VillagerEntityRenderer.HEAD_TRANSFORMATION);
-        this.addFeature(new ArmorFeatureRenderer(this, new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_INNER_ARMOR)), new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_OUTER_ARMOR)), new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_BABY_INNER_ARMOR)), new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_BABY_OUTER_ARMOR)), arg.getEquipmentRenderer()));
-        this.addFeature(new VillagerClothingFeatureRenderer<ZombieVillagerRenderState, ZombieVillagerEntityModel<ZombieVillagerRenderState>>(this, arg.getResourceManager(), "zombie_villager"));
+        this.addFeature(new ArmorFeatureRenderer<ZombieVillagerRenderState, ZombieVillagerEntityModel<ZombieVillagerRenderState>, ZombieVillagerEntityModel>(this, EquipmentModelData.mapToEntityModel(EntityModelLayers.ZOMBIE_VILLAGER_EQUIPMENT, arg.getEntityModels(), ZombieVillagerEntityModel::new), EquipmentModelData.mapToEntityModel(EntityModelLayers.ZOMBIE_VILLAGER_BABY_EQUIPMENT, arg.getEntityModels(), ZombieVillagerEntityModel::new), arg.getEquipmentRenderer()));
+        this.addFeature(new VillagerClothingFeatureRenderer(this, arg.getResourceManager(), "zombie_villager", new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_NO_HAT)), new ZombieVillagerEntityModel(arg.getPart(EntityModelLayers.ZOMBIE_VILLAGER_BABY_NO_HAT))));
     }
 
     @Override

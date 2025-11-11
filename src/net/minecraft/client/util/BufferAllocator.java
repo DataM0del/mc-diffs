@@ -29,19 +29,19 @@ implements AutoCloseable {
     private static final int CLOSED = -1;
     long pointer;
     private long size;
-    private final long field_61053;
+    private final long maxSize;
     private long offset;
     private long lastOffset;
     private int refCount;
     private int clearCount;
 
-    public BufferAllocator(int i, long l) {
-        this.size = i;
-        this.field_61053 = l;
-        this.pointer = ALLOCATOR.malloc(i);
-        MEMORY_POOL.malloc(this.pointer, i);
+    public BufferAllocator(int size, long maxSize) {
+        this.size = size;
+        this.maxSize = maxSize;
+        this.pointer = ALLOCATOR.malloc(size);
+        MEMORY_POOL.malloc(this.pointer, size);
         if (this.pointer == 0L) {
-            throw new OutOfMemoryError("Failed to allocate " + i + " bytes");
+            throw new OutOfMemoryError("Failed to allocate " + size + " bytes");
         }
     }
 
@@ -49,8 +49,8 @@ implements AutoCloseable {
         this(size, 0xFFFFFFFFL);
     }
 
-    public static BufferAllocator method_72201(int i) {
-        return new BufferAllocator(i, i);
+    public static BufferAllocator fixedSized(int size) {
+        return new BufferAllocator(size, size);
     }
 
     public long allocate(int size) {
@@ -61,26 +61,26 @@ implements AutoCloseable {
         return Math.addExact(this.pointer, l);
     }
 
-    private void growIfNecessary(long l) {
-        if (l > this.size) {
-            if (l > this.field_61053) {
-                throw new IllegalArgumentException("Maximum capacity of ByteBufferBuilder (" + this.field_61053 + ") exceeded, required " + l);
+    private void growIfNecessary(long newSize) {
+        if (newSize > this.size) {
+            if (newSize > this.maxSize) {
+                throw new IllegalArgumentException("Maximum capacity of ByteBufferBuilder (" + this.maxSize + ") exceeded, required " + newSize);
             }
             long m = Math.min(this.size, 0x200000L);
-            long n = MathHelper.clamp(this.size + m, l, this.field_61053);
+            long n = MathHelper.clamp(this.size + m, newSize, this.maxSize);
             this.grow(n);
         }
     }
 
-    private void grow(long l) {
+    private void grow(long newSize) {
         MEMORY_POOL.free(this.pointer);
-        this.pointer = ALLOCATOR.realloc(this.pointer, l);
-        MEMORY_POOL.malloc(this.pointer, (int)Math.min(l, Integer.MAX_VALUE));
-        LOGGER.debug("Needed to grow BufferBuilder buffer: Old size {} bytes, new size {} bytes.", (Object)this.size, (Object)l);
+        this.pointer = ALLOCATOR.realloc(this.pointer, newSize);
+        MEMORY_POOL.malloc(this.pointer, (int)Math.min(newSize, Integer.MAX_VALUE));
+        LOGGER.debug("Needed to grow BufferBuilder buffer: Old size {} bytes, new size {} bytes.", (Object)this.size, (Object)newSize);
         if (this.pointer == 0L) {
-            throw new OutOfMemoryError("Failed to resize buffer from " + this.size + " bytes to " + l + " bytes");
+            throw new OutOfMemoryError("Failed to resize buffer from " + this.size + " bytes to " + newSize + " bytes");
         }
-        this.size = l;
+        this.size = newSize;
     }
 
     @Nullable
@@ -158,10 +158,10 @@ implements AutoCloseable {
         private final int clearCount;
         private boolean closed;
 
-        CloseableBuffer(long l, int i, int j) {
-            this.offset = l;
-            this.size = i;
-            this.clearCount = j;
+        CloseableBuffer(long offset, int size, int clearCount) {
+            this.offset = offset;
+            this.size = size;
+            this.clearCount = clearCount;
         }
 
         public ByteBuffer getBuffer() {

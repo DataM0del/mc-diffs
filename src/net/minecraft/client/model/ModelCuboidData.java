@@ -16,13 +16,14 @@ import net.minecraft.client.util.math.Vector2f;
 import net.minecraft.util.math.Direction;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 @Environment(value=EnvType.CLIENT)
 public final class ModelCuboidData {
     @Nullable
     private final String name;
-    private final Vector3f offset;
-    private final Vector3f dimensions;
+    private final Vector3fc offset;
+    private final Vector3fc dimensions;
     private final Dilation extraSize;
     private final boolean mirror;
     private final Vector2f textureUV;

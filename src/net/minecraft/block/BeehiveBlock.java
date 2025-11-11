@@ -31,10 +31,10 @@ import net.minecraft.entity.passive.BeeEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.WitherSkullEntity;
 import net.minecraft.entity.vehicle.TntMinecartEntity;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.loot.LootTables;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.particle.ParticleTypes;
@@ -76,7 +76,6 @@ extends BlockWithEntity {
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
     public static final IntProperty HONEY_LEVEL = Properties.HONEY_LEVEL;
     public static final int FULL_HONEY_LEVEL = 5;
-    private static final int DROPPED_HONEYCOMB_COUNT = 3;
 
     public MapCodec<BeehiveBlock> getCodec() {
         return CODEC;
@@ -93,14 +92,14 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return state.get(HONEY_LEVEL);
     }
 
     @Override
     public void afterBreak(World world, PlayerEntity player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, ItemStack tool) {
         super.afterBreak(world, player, pos, state, blockEntity, tool);
-        if (!world.isClient && blockEntity instanceof BeehiveBlockEntity) {
+        if (!world.isClient() && blockEntity instanceof BeehiveBlockEntity) {
             BeehiveBlockEntity lv = (BeehiveBlockEntity)blockEntity;
             if (!EnchantmentHelper.hasAnyEnchantmentsIn(tool, EnchantmentTags.PREVENTS_BEE_SPAWNS_WHEN_MINING)) {
                 lv.angerBees(player, state, BeehiveBlockEntity.BeeState.EMERGENCY);
@@ -133,20 +132,26 @@ extends BlockWithEntity {
         }
     }
 
-    public static void dropHoneycomb(World world, BlockPos pos) {
-        BeehiveBlock.dropStack(world, pos, new ItemStack(Items.HONEYCOMB, 3));
+    public static void dropHoneycomb(ServerWorld world, ItemStack tool, BlockState state, @Nullable BlockEntity blockEntity, @Nullable Entity interactingEntity, BlockPos pos) {
+        BeehiveBlock.generateBlockInteractLoot(world, LootTables.BEEHIVE_HARVEST, state, blockEntity, tool, interactingEntity, (worldx, stack) -> BeehiveBlock.dropStack((World)worldx, pos, stack));
     }
 
+    /*
+     * Unable to fully structure code
+     */
     @Override
     protected ActionResult onUseWithItem(ItemStack stack, BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        int i = state.get(HONEY_LEVEL);
-        boolean bl = false;
-        if (i >= 5) {
-            Item lv = stack.getItem();
+        block11: {
+            i = state.get(BeehiveBlock.HONEY_LEVEL);
+            bl = false;
+            if (i < 5) break block11;
+            lv = stack.getItem();
+            if (!(world instanceof ServerWorld)) ** GOTO lbl-1000
+            lv2 = (ServerWorld)world;
             if (stack.isOf(Items.SHEARS)) {
-                world.playSound((Entity)player, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_BEEHIVE_SHEAR, SoundCategory.BLOCKS, 1.0f, 1.0f);
-                BeehiveBlock.dropHoneycomb(world, pos);
-                stack.damage(1, (LivingEntity)player, LivingEntity.getSlotForHand(hand));
+                BeehiveBlock.dropHoneycomb(lv2, stack, state, world.getBlockEntity(pos), player, pos);
+                world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BLOCK_BEEHIVE_SHEAR, SoundCategory.BLOCKS, 1.0f, 1.0f);
+                stack.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
                 bl = true;
                 world.emitGameEvent((Entity)player, GameEvent.SHEAR, pos);
             } else if (stack.isOf(Items.GLASS_BOTTLE)) {
@@ -258,7 +263,7 @@ extends BlockWithEntity {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return world.isClient ? null : BeehiveBlock.validateTicker(type, BlockEntityType.BEEHIVE, BeehiveBlockEntity::serverTick);
+        return world.isClient() ? null : BeehiveBlock.validateTicker(type, BlockEntityType.BEEHIVE, BeehiveBlockEntity::serverTick);
     }
 
     @Override

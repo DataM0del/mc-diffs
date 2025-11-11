@@ -36,7 +36,6 @@ import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -103,7 +102,7 @@ Hoglin {
         }
         LivingEntity lv = (LivingEntity)target;
         this.movementCooldownTicks = 10;
-        this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_ATTACK_SOUND);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_ATTACK_SOUND);
         this.playSound(SoundEvents.ENTITY_HOGLIN_ATTACK);
         HoglinBrain.onAttacking(this, lv);
         return Hoglin.tryAttack(world, this, lv);
@@ -284,7 +283,7 @@ Hoglin {
     }
 
     public boolean canConvert() {
-        return !this.getWorld().getDimension().piglinSafe() && !this.isImmuneToZombification() && !this.isAiDisabled();
+        return !this.getEntityWorld().getDimension().piglinSafe() && !this.isImmuneToZombification() && !this.isAiDisabled();
     }
 
     private void setCannotBeHunted(boolean cannotBeHunted) {
@@ -317,7 +316,7 @@ Hoglin {
 
     @Override
     protected SoundEvent getAmbientSound() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return null;
         }
         return HoglinBrain.getSoundEvent(this).orElse(null);
@@ -346,12 +345,6 @@ Hoglin {
     @Override
     protected void playStepSound(BlockPos pos, BlockState state) {
         this.playSound(SoundEvents.ENTITY_HOGLIN_STEP, 0.15f, 1.0f);
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     @Override

@@ -24,8 +24,8 @@ import net.minecraft.util.Util;
 public class DemoScreen
 extends Screen {
     private static final Identifier DEMO_BG = Identifier.ofVanilla("textures/gui/demo_background.png");
-    private static final int field_52797 = 256;
-    private static final int field_52798 = 256;
+    private static final int DEMO_BG_WIDTH = 256;
+    private static final int DEMO_BG_HEIGHT = 256;
     private MultilineText movementText = MultilineText.EMPTY;
     private MultilineText fullWrappedText = MultilineText.EMPTY;
 
@@ -63,8 +63,8 @@ extends Screen {
         int k = (this.width - 248) / 2 + 10;
         int l = (this.height - 166) / 2 + 8;
         context.drawText(this.textRenderer, this.title, k, l, -14737633, false);
-        l = this.movementText.draw(context, k, l + 12, 12, -11579569);
-        this.fullWrappedText.draw(context, k, l + 20, this.textRenderer.fontHeight, -14737633);
+        l = this.movementText.draw(context, MultilineText.Alignment.LEFT, k, l + 12, 12, false, -11579569);
+        this.fullWrappedText.draw(context, MultilineText.Alignment.LEFT, k, l + 20, this.textRenderer.fontHeight, false, -14737633);
     }
 }
 

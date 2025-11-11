@@ -7,7 +7,6 @@
  */
 package net.minecraft.client.gl;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -16,7 +15,6 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.TextureFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -28,8 +26,6 @@ public abstract class Framebuffer {
     private static int index = 0;
     public int textureWidth;
     public int textureHeight;
-    public int viewportWidth;
-    public int viewportHeight;
     protected final String name;
     public final boolean useDepthAttachment;
     @Nullable
@@ -91,8 +87,6 @@ public abstract class Framebuffer {
         if (width <= 0 || width > k || height <= 0 || height > k) {
             throw new IllegalArgumentException("Window " + width + "x" + height + " size out of bounds (max. size: " + k + ")");
         }
-        this.viewportWidth = width;
-        this.viewportHeight = height;
         this.textureWidth = width;
         this.textureHeight = height;
         if (this.useDepthAttachment) {
@@ -130,16 +124,11 @@ public abstract class Framebuffer {
 
     public void drawBlit(GpuTextureView texture) {
         RenderSystem.assertOnRenderThread();
-        RenderSystem.ShapeIndexBuffer lv = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
-        GpuBuffer gpuBuffer = lv.getIndexBuffer(6);
-        GpuBuffer gpuBuffer2 = RenderSystem.getQuadVertexBuffer();
         try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Blit render target", texture, OptionalInt.empty());){
             renderPass.setPipeline(RenderPipelines.ENTITY_OUTLINE_BLIT);
             RenderSystem.bindDefaultUniforms(renderPass);
-            renderPass.setVertexBuffer(0, gpuBuffer2);
-            renderPass.setIndexBuffer(gpuBuffer, lv.getIndexType());
             renderPass.bindSampler("InSampler", this.colorAttachmentView);
-            renderPass.drawIndexed(0, 0, 6, 1);
+            renderPass.draw(0, 3);
         }
     }
 

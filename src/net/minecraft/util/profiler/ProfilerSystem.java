@@ -118,7 +118,7 @@ implements ReadableProfiler {
         }
         long l = Util.getMeasuringTimeNano();
         long m = this.timeList.removeLong(this.timeList.size() - 1);
-        this.path.remove(this.path.size() - 1);
+        this.path.removeLast();
         long n = l - m;
         LocatedInfo lv = this.getCurrentInfo();
         lv.totalTime += n;
@@ -128,7 +128,7 @@ implements ReadableProfiler {
         if (n > TIMEOUT_NANOSECONDS && !this.timeoutDisabled.getAsBoolean()) {
             LOGGER.warn("Something's taking too long! '{}' took aprox {} ms", LogUtils.defer(() -> ProfileResult.getHumanReadableName(this.fullPath)), LogUtils.defer(() -> (double)n / 1000000.0));
         }
-        this.fullPath = this.path.isEmpty() ? "" : this.path.get(this.path.size() - 1);
+        this.fullPath = this.path.isEmpty() ? "" : this.path.getLast();
         this.currentInfo = null;
     }
 

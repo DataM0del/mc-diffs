@@ -137,7 +137,7 @@ public class DamageSource {
             return this.position;
         }
         if (this.source != null) {
-            return this.source.getPos();
+            return this.source.getEntityPos();
         }
         return null;
     }

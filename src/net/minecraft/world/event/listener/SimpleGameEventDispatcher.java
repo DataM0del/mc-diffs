@@ -9,12 +9,17 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.entity.Entity;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.debug.DebugSubscriptionTypes;
+import net.minecraft.world.debug.data.GameEventListenerDebugData;
+import net.minecraft.world.event.BlockPositionSource;
+import net.minecraft.world.event.EntityPositionSource;
 import net.minecraft.world.event.GameEvent;
+import net.minecraft.world.event.PositionSource;
 import net.minecraft.world.event.listener.GameEventDispatcher;
 import net.minecraft.world.event.listener.GameEventListener;
 
@@ -46,7 +51,23 @@ implements GameEventDispatcher {
         } else {
             this.listeners.add(listener);
         }
-        DebugInfoSender.sendGameEventListener(this.world, listener);
+        SimpleGameEventDispatcher.sendDebugData(this.world, listener);
+    }
+
+    private static void sendDebugData(ServerWorld world, GameEventListener listener) {
+        EntityPositionSource lv4;
+        Entity lv5;
+        if (!world.getSubscriptionTracker().isSubscribed(DebugSubscriptionTypes.GAME_EVENT_LISTENERS)) {
+            return;
+        }
+        GameEventListenerDebugData lv = new GameEventListenerDebugData(listener.getRange());
+        PositionSource lv2 = listener.getPositionSource();
+        if (lv2 instanceof BlockPositionSource) {
+            BlockPositionSource lv3 = (BlockPositionSource)lv2;
+            world.getSubscriptionTracker().sendBlockDebugData(lv3.pos(), DebugSubscriptionTypes.GAME_EVENT_LISTENERS, lv);
+        } else if (lv2 instanceof EntityPositionSource && (lv5 = world.getEntity((lv4 = (EntityPositionSource)lv2).getUuid())) != null) {
+            world.getSubscriptionTracker().sendEntityDebugData(lv5, DebugSubscriptionTypes.GAME_EVENT_LISTENERS, lv);
+        }
     }
 
     @Override

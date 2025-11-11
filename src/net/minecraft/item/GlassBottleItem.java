@@ -43,7 +43,7 @@ extends Item {
             AreaEffectCloudEntity lv2 = list.get(0);
             lv2.setRadius(lv2.getRadius() - 0.5f);
             world.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.ITEM_BOTTLE_FILL_DRAGONBREATH, SoundCategory.NEUTRAL, 1.0f, 1.0f);
-            world.emitGameEvent((Entity)user, GameEvent.FLUID_PICKUP, user.getPos());
+            world.emitGameEvent((Entity)user, GameEvent.FLUID_PICKUP, user.getEntityPos());
             if (user instanceof ServerPlayerEntity) {
                 ServerPlayerEntity lv3 = (ServerPlayerEntity)user;
                 Criteria.PLAYER_INTERACTED_WITH_ENTITY.trigger(lv3, lv, lv2);

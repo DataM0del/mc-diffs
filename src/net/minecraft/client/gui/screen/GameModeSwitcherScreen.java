@@ -18,6 +18,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.NarratorManager;
@@ -29,7 +30,6 @@ import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class GameModeSwitcherScreen
@@ -69,6 +69,7 @@ extends Screen {
     @Override
     protected void init() {
         super.init();
+        this.gameModeButtons.clear();
         this.gameMode = this.currentGameMode;
         for (int i = 0; i < GameModeSelection.VALUES.length; ++i) {
             GameModeSelection lv = GameModeSelection.VALUES[i];
@@ -109,7 +110,7 @@ extends Screen {
     }
 
     private static void apply(MinecraftClient client, GameModeSelection gameModeSelection) {
-        if (client.interactionManager == null || client.player == null) {
+        if (!client.canSwitchGameMode()) {
             return;
         }
         GameModeSelection lv = GameModeSelection.of(client.interactionManager.getCurrentGameMode());
@@ -119,7 +120,7 @@ extends Screen {
     }
 
     private boolean checkForClose() {
-        if (!InputUtil.isKeyPressed(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_F3)) {
+        if (!InputUtil.isKeyPressed(this.client.getWindow(), InputUtil.GLFW_KEY_F3)) {
             this.apply();
             this.client.setScreen(null);
             return true;
@@ -128,13 +129,13 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_F4) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.key() == InputUtil.GLFW_KEY_F4) {
             this.mouseUsedForSelection = false;
             this.gameMode = this.gameMode.next();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override

@@ -70,8 +70,8 @@ extends GuardianEntity {
         super.mobTick(world);
         if ((this.age + this.getId()) % 1200 == 0) {
             StatusEffectInstance lv = new StatusEffectInstance(StatusEffects.MINING_FATIGUE, 6000, 2);
-            List<ServerPlayerEntity> list = StatusEffectUtil.addEffectToPlayersWithinDistance(world, this, this.getPos(), 50.0, lv, 1200);
-            list.forEach(player -> player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.ELDER_GUARDIAN_EFFECT, this.isSilent() ? GameStateChangeS2CPacket.field_33328 : 1.0f)));
+            List<ServerPlayerEntity> list = StatusEffectUtil.addEffectToPlayersWithinDistance(world, this, this.getEntityPos(), 50.0, lv, 1200);
+            list.forEach(player -> player.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.ELDER_GUARDIAN_EFFECT, this.isSilent() ? (float)GameStateChangeS2CPacket.DEMO_OPEN_SCREEN : 1.0f)));
         }
         if (!this.hasPositionTarget()) {
             this.setPositionTarget(this.getBlockPos(), 16);

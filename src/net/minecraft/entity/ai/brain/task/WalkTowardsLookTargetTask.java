@@ -21,7 +21,7 @@ public class WalkTowardsLookTargetTask {
                 return false;
             }
             LookTarget lv = (LookTarget)optional.get();
-            if (entity.getPos().isInRange(lv.getPos(), searchRange)) {
+            if (entity.getEntityPos().isInRange(lv.getPos(), searchRange)) {
                 return false;
             }
             LookTarget lv2 = (LookTarget)optional.get();

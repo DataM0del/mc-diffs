@@ -21,6 +21,7 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.PressableWidget;
+import net.minecraft.client.input.AbstractInput;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
@@ -87,8 +88,6 @@ extends HandledScreen<BeaconScreenHandler> {
         int i;
         super.init();
         this.buttons.clear();
-        this.addButton(new DoneButtonWidget(this.x + 164, this.y + 107));
-        this.addButton(new CancelButtonWidget(this.x + 190, this.y + 107));
         for (i = 0; i <= 2; ++i) {
             j = BeaconBlockEntity.EFFECTS_BY_LEVEL.get(i).size();
             k = j * 22 + (j - 1) * 2;
@@ -112,6 +111,8 @@ extends HandledScreen<BeaconScreenHandler> {
         LevelTwoEffectButtonWidget lv4 = new LevelTwoEffectButtonWidget(this.x + 167 + (j - 1) * 24 - k / 2, this.y + 47, lv3);
         lv4.visible = false;
         this.addButton(lv4);
+        this.addButton(new DoneButtonWidget(this.x + 164, this.y + 107));
+        this.addButton(new CancelButtonWidget(this.x + 190, this.y + 107));
     }
 
     @Override
@@ -155,42 +156,6 @@ extends HandledScreen<BeaconScreenHandler> {
     }
 
     @Environment(value=EnvType.CLIENT)
-    class DoneButtonWidget
-    extends IconButtonWidget {
-        public DoneButtonWidget(int x, int y) {
-            super(x, y, CONFIRM_TEXTURE, ScreenTexts.DONE);
-        }
-
-        @Override
-        public void onPress() {
-            BeaconScreen.this.client.getNetworkHandler().sendPacket(new UpdateBeaconC2SPacket(Optional.ofNullable(BeaconScreen.this.primaryEffect), Optional.ofNullable(BeaconScreen.this.secondaryEffect)));
-            ((BeaconScreen)BeaconScreen.this).client.player.closeHandledScreen();
-        }
-
-        @Override
-        public void tick(int level) {
-            this.active = ((BeaconScreenHandler)BeaconScreen.this.handler).hasPayment() && BeaconScreen.this.primaryEffect != null;
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    class CancelButtonWidget
-    extends IconButtonWidget {
-        public CancelButtonWidget(int x, int y) {
-            super(x, y, CANCEL_TEXTURE, ScreenTexts.CANCEL);
-        }
-
-        @Override
-        public void onPress() {
-            ((BeaconScreen)BeaconScreen.this).client.player.closeHandledScreen();
-        }
-
-        @Override
-        public void tick(int level) {
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
     class EffectButtonWidget
     extends BaseButtonWidget {
         private final boolean primary;
@@ -216,7 +181,7 @@ extends HandledScreen<BeaconScreenHandler> {
         }
 
         @Override
-        public void onPress() {
+        public void onPress(AbstractInput input) {
             if (this.isDisabled()) {
                 return;
             }
@@ -270,13 +235,50 @@ extends HandledScreen<BeaconScreenHandler> {
     }
 
     @Environment(value=EnvType.CLIENT)
+    class DoneButtonWidget
+    extends IconButtonWidget {
+        public DoneButtonWidget(int x, int y) {
+            super(x, y, CONFIRM_TEXTURE, ScreenTexts.DONE);
+        }
+
+        @Override
+        public void onPress(AbstractInput input) {
+            BeaconScreen.this.client.getNetworkHandler().sendPacket(new UpdateBeaconC2SPacket(Optional.ofNullable(BeaconScreen.this.primaryEffect), Optional.ofNullable(BeaconScreen.this.secondaryEffect)));
+            ((BeaconScreen)BeaconScreen.this).client.player.closeHandledScreen();
+        }
+
+        @Override
+        public void tick(int level) {
+            this.active = ((BeaconScreenHandler)BeaconScreen.this.handler).hasPayment() && BeaconScreen.this.primaryEffect != null;
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    class CancelButtonWidget
+    extends IconButtonWidget {
+        public CancelButtonWidget(int x, int y) {
+            super(x, y, CANCEL_TEXTURE, ScreenTexts.CANCEL);
+        }
+
+        @Override
+        public void onPress(AbstractInput input) {
+            ((BeaconScreen)BeaconScreen.this).client.player.closeHandledScreen();
+        }
+
+        @Override
+        public void tick(int level) {
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
     static abstract class IconButtonWidget
     extends BaseButtonWidget {
         private final Identifier texture;
 
-        protected IconButtonWidget(int x, int y, Identifier texture, Text message) {
+        protected IconButtonWidget(int x, int y, Identifier arg, Text message) {
             super(x, y, message);
-            this.texture = texture;
+            this.setTooltip(Tooltip.of(message));
+            this.texture = arg;
         }
 
         @Override

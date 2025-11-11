@@ -91,7 +91,7 @@ extends SquidEntity {
         if (i > 0) {
             this.setDarkTicksRemaining(i - 1);
         }
-        this.getWorld().addParticleClient(ParticleTypes.GLOW, this.getParticleX(0.6), this.getRandomBodyY(), this.getParticleZ(0.6), 0.0, 0.0, 0.0);
+        this.getEntityWorld().addParticleClient(ParticleTypes.GLOW, this.getParticleX(0.6), this.getRandomBodyY(), this.getParticleZ(0.6), 0.0, 0.0, 0.0);
     }
 
     @Override

@@ -17,26 +17,31 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
-import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
+import net.minecraft.client.render.block.entity.state.BlockEntityRenderState;
+import net.minecraft.client.render.block.entity.state.ConduitBlockEntityRenderState;
+import net.minecraft.client.render.command.ModelCommandRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.SpriteMapper;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class ConduitBlockEntityRenderer
-implements BlockEntityRenderer<ConduitBlockEntity> {
+implements BlockEntityRenderer<ConduitBlockEntity, ConduitBlockEntityRenderState> {
     public static final SpriteMapper SPRITE_MAPPER = new SpriteMapper(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, "entity/conduit");
     public static final SpriteIdentifier BASE_TEXTURE = SPRITE_MAPPER.mapVanilla("base");
     public static final SpriteIdentifier CAGE_TEXTURE = SPRITE_MAPPER.mapVanilla("cage");
@@ -44,14 +49,14 @@ implements BlockEntityRenderer<ConduitBlockEntity> {
     public static final SpriteIdentifier WIND_VERTICAL_TEXTURE = SPRITE_MAPPER.mapVanilla("wind_vertical");
     public static final SpriteIdentifier OPEN_EYE_TEXTURE = SPRITE_MAPPER.mapVanilla("open_eye");
     public static final SpriteIdentifier CLOSED_EYE_TEXTURE = SPRITE_MAPPER.mapVanilla("closed_eye");
+    private final SpriteHolder materials;
     private final ModelPart conduitEye;
     private final ModelPart conduitWind;
     private final ModelPart conduitShell;
     private final ModelPart conduit;
-    private final BlockEntityRenderDispatcher dispatcher;
 
     public ConduitBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
-        this.dispatcher = ctx.getRenderDispatcher();
+        this.materials = ctx.spriteHolder();
         this.conduitEye = ctx.getLayerModelPart(EntityModelLayers.CONDUIT_EYE);
         this.conduitWind = ctx.getLayerModelPart(EntityModelLayers.CONDUIT_WIND);
         this.conduitShell = ctx.getLayerModelPart(EntityModelLayers.CONDUIT_SHELL);
@@ -87,54 +92,72 @@ implements BlockEntityRenderer<ConduitBlockEntity> {
     }
 
     @Override
-    public void render(ConduitBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
-        float g = (float)arg.ticks + f;
-        if (!arg.isActive()) {
-            float h = arg.getRotation(0.0f);
-            VertexConsumer lv = BASE_TEXTURE.getVertexConsumer(arg3, RenderLayer::getEntitySolid);
+    public ConduitBlockEntityRenderState createRenderState() {
+        return new ConduitBlockEntityRenderState();
+    }
+
+    @Override
+    public void updateRenderState(ConduitBlockEntity arg, ConduitBlockEntityRenderState arg2, float f, Vec3d arg3, @Nullable ModelCommandRenderer.CrumblingOverlayCommand arg4) {
+        BlockEntityRenderer.super.updateRenderState(arg, arg2, f, arg3, arg4);
+        arg2.active = arg.isActive();
+        arg2.rotation = arg.getRotation(arg.isActive() ? f : 0.0f);
+        arg2.ticks = (float)arg.ticks + f;
+        arg2.rotationPhase = arg.ticks / 66 % 3;
+        arg2.eyeOpen = arg.isEyeOpen();
+    }
+
+    @Override
+    public void render(ConduitBlockEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
+        if (!arg.active) {
             arg2.push();
             arg2.translate(0.5f, 0.5f, 0.5f);
-            arg2.multiply(new Quaternionf().rotationY(h * ((float)Math.PI / 180)));
-            this.conduitShell.render(arg2, lv, i, j);
+            arg2.multiply(new Quaternionf().rotationY(arg.rotation * ((float)Math.PI / 180)));
+            arg3.submitModelPart(this.conduitShell, arg2, BASE_TEXTURE.getRenderLayer(RenderLayer::getEntitySolid), arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, this.materials.getSprite(BASE_TEXTURE), -1, arg.crumblingOverlay);
             arg2.pop();
             return;
         }
-        float h = arg.getRotation(f) * 57.295776f;
-        float k = MathHelper.sin(g * 0.1f) / 2.0f + 0.5f;
-        k = k * k + k;
+        float f = arg.rotation * 57.295776f;
+        float g = MathHelper.sin(arg.ticks * 0.1f) / 2.0f + 0.5f;
+        g = g * g + g;
         arg2.push();
-        arg2.translate(0.5f, 0.3f + k * 0.2f, 0.5f);
+        arg2.translate(0.5f, 0.3f + g * 0.2f, 0.5f);
         Vector3f vector3f = new Vector3f(0.5f, 1.0f, 0.5f).normalize();
-        arg2.multiply(new Quaternionf().rotationAxis(h * ((float)Math.PI / 180), vector3f));
-        this.conduit.render(arg2, CAGE_TEXTURE.getVertexConsumer(arg3, RenderLayer::getEntityCutoutNoCull), i, j);
+        arg2.multiply(new Quaternionf().rotationAxis(f * ((float)Math.PI / 180), vector3f));
+        arg3.submitModelPart(this.conduit, arg2, CAGE_TEXTURE.getRenderLayer(RenderLayer::getEntityCutoutNoCull), arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, this.materials.getSprite(CAGE_TEXTURE), -1, arg.crumblingOverlay);
         arg2.pop();
-        int l = arg.ticks / 66 % 3;
         arg2.push();
         arg2.translate(0.5f, 0.5f, 0.5f);
-        if (l == 1) {
+        if (arg.rotationPhase == 1) {
             arg2.multiply(new Quaternionf().rotationX(1.5707964f));
-        } else if (l == 2) {
+        } else if (arg.rotationPhase == 2) {
             arg2.multiply(new Quaternionf().rotationZ(1.5707964f));
         }
-        VertexConsumer lv2 = (l == 1 ? WIND_VERTICAL_TEXTURE : WIND_TEXTURE).getVertexConsumer(arg3, RenderLayer::getEntityCutoutNoCull);
-        this.conduitWind.render(arg2, lv2, i, j);
+        SpriteIdentifier lv = arg.rotationPhase == 1 ? WIND_VERTICAL_TEXTURE : WIND_TEXTURE;
+        RenderLayer lv2 = lv.getRenderLayer(RenderLayer::getEntityCutoutNoCull);
+        Sprite lv3 = this.materials.getSprite(lv);
+        arg3.submitModelPart(this.conduitWind, arg2, lv2, arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, lv3);
         arg2.pop();
         arg2.push();
         arg2.translate(0.5f, 0.5f, 0.5f);
         arg2.scale(0.875f, 0.875f, 0.875f);
         arg2.multiply(new Quaternionf().rotationXYZ((float)Math.PI, 0.0f, (float)Math.PI));
-        this.conduitWind.render(arg2, lv2, i, j);
+        arg3.submitModelPart(this.conduitWind, arg2, lv2, arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, lv3);
         arg2.pop();
-        Camera lv3 = this.dispatcher.camera;
         arg2.push();
-        arg2.translate(0.5f, 0.3f + k * 0.2f, 0.5f);
+        arg2.translate(0.5f, 0.3f + g * 0.2f, 0.5f);
         arg2.scale(0.5f, 0.5f, 0.5f);
-        float m = -lv3.getYaw();
-        arg2.multiply(new Quaternionf().rotationYXZ(m * ((float)Math.PI / 180), lv3.getPitch() * ((float)Math.PI / 180), (float)Math.PI));
-        float n = 1.3333334f;
+        arg2.multiply(arg4.orientation);
+        arg2.multiply(new Quaternionf().rotationZ((float)Math.PI).rotateY((float)Math.PI));
+        float h = 1.3333334f;
         arg2.scale(1.3333334f, 1.3333334f, 1.3333334f);
-        this.conduitEye.render(arg2, (arg.isEyeOpen() ? OPEN_EYE_TEXTURE : CLOSED_EYE_TEXTURE).getVertexConsumer(arg3, RenderLayer::getEntityCutoutNoCull), i, j);
+        SpriteIdentifier lv4 = arg.eyeOpen ? OPEN_EYE_TEXTURE : CLOSED_EYE_TEXTURE;
+        arg3.submitModelPart(this.conduitEye, arg2, lv4.getRenderLayer(RenderLayer::getEntityCutoutNoCull), arg.lightmapCoordinates, OverlayTexture.DEFAULT_UV, this.materials.getSprite(lv4));
         arg2.pop();
+    }
+
+    @Override
+    public /* synthetic */ BlockEntityRenderState createRenderState() {
+        return this.createRenderState();
     }
 }
 

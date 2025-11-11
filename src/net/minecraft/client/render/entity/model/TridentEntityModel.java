@@ -18,10 +18,11 @@ import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Unit;
 
 @Environment(value=EnvType.CLIENT)
 public class TridentEntityModel
-extends Model {
+extends Model<Unit> {
     public static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/trident.png");
 
     public TridentEntityModel(ModelPart root) {

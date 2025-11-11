@@ -160,7 +160,7 @@ public final class Biome {
 
     public boolean canSetSnow(WorldView world, BlockPos pos) {
         BlockState lv;
-        if (this.doesNotSnow(pos, world.getSeaLevel())) {
+        if (this.getPrecipitation(pos, world.getSeaLevel()) != Precipitation.SNOW) {
             return false;
         }
         return world.isInHeightLimit(pos.getY()) && world.getLightLevel(LightType.BLOCK, pos) < 10 && ((lv = world.getBlockState(pos)).isAir() || lv.isOf(Blocks.SNOW)) && Blocks.SNOW.getDefaultState().canPlaceAt(world, pos);

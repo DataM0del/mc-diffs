@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.IllagerEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
@@ -33,7 +33,7 @@ extends IllagerEntityRenderer<VindicatorEntity, IllagerEntityRenderState> {
         this.addFeature(new HeldItemFeatureRenderer<IllagerEntityRenderState, IllagerEntityModel<IllagerEntityRenderState>>(this, (FeatureRendererContext)this){
 
             @Override
-            public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, IllagerEntityRenderState arg3, float f, float g) {
+            public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, IllagerEntityRenderState arg3, float f, float g) {
                 if (arg3.attacking) {
                     super.render(arg, arg2, i, arg3, f, g);
                 }

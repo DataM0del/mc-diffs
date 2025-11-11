@@ -16,11 +16,11 @@ public class NavigationConditions {
     }
 
     public static boolean isPositionTargetInRange(PathAwareEntity entity, int extraDistance) {
-        return entity.hasPositionTarget() && entity.getPositionTarget().isWithinDistance(entity.getPos(), (double)(entity.getPositionTargetRange() + extraDistance + 1));
+        return entity.hasPositionTarget() && entity.getPositionTarget().isWithinDistance(entity.getEntityPos(), (double)(entity.getPositionTargetRange() + extraDistance + 1));
     }
 
     public static boolean isHeightInvalid(BlockPos pos, PathAwareEntity entity) {
-        return entity.getWorld().isOutOfHeightLimit(pos.getY());
+        return entity.getEntityWorld().isOutOfHeightLimit(pos.getY());
     }
 
     public static boolean isPositionTargetOutOfWalkRange(boolean posTargetInRange, PathAwareEntity entity, BlockPos pos) {
@@ -32,7 +32,7 @@ public class NavigationConditions {
     }
 
     public static boolean isWaterAt(PathAwareEntity entity, BlockPos pos) {
-        return entity.getWorld().getFluidState(pos).isIn(FluidTags.WATER);
+        return entity.getEntityWorld().getFluidState(pos).isIn(FluidTags.WATER);
     }
 
     public static boolean hasPathfindingPenalty(PathAwareEntity entity, BlockPos pos) {
@@ -40,7 +40,7 @@ public class NavigationConditions {
     }
 
     public static boolean isSolidAt(PathAwareEntity entity, BlockPos pos) {
-        return entity.getWorld().getBlockState(pos).isSolid();
+        return entity.getEntityWorld().getBlockState(pos).isSolid();
     }
 }
 

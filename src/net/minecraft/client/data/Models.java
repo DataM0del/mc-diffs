@@ -120,6 +120,13 @@ public class Models {
     public static final Model TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_LEFT = Models.block("template_chiseled_bookshelf_slot_bottom_left", "_slot_bottom_left", TextureKey.TEXTURE);
     public static final Model TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_MID = Models.block("template_chiseled_bookshelf_slot_bottom_mid", "_slot_bottom_mid", TextureKey.TEXTURE);
     public static final Model TEMPLATE_CHISELED_BOOKSHELF_SLOT_BOTTOM_RIGHT = Models.block("template_chiseled_bookshelf_slot_bottom_right", "_slot_bottom_right", TextureKey.TEXTURE);
+    public static final Model TEMPLATE_SHELF_BODY = Models.block("template_shelf_body", TextureKey.ALL, TextureKey.PARTICLE);
+    public static final Model TEMPLATE_SHELF_INVENTORY = Models.block("template_shelf_inventory", "_inventory", TextureKey.ALL, TextureKey.PARTICLE);
+    public static final Model TEMPLATE_SHELF_UNPOWERED = Models.block("template_shelf_unpowered", "_unpowered", TextureKey.ALL, TextureKey.PARTICLE);
+    public static final Model TEMPLATE_SHELF_UNCONNECTED = Models.block("template_shelf_unconnected", "_unconnected", TextureKey.ALL, TextureKey.PARTICLE);
+    public static final Model TEMPLATE_SHELF_LEFT = Models.block("template_shelf_left", "_left", TextureKey.ALL, TextureKey.PARTICLE);
+    public static final Model TEMPLATE_SHELF_CENTER = Models.block("template_shelf_center", "_center", TextureKey.ALL, TextureKey.PARTICLE);
+    public static final Model TEMPLATE_SHELF_RIGHT = Models.block("template_shelf_right", "_right", TextureKey.ALL, TextureKey.PARTICLE);
     public static final Model TEMPLATE_ANVIL = Models.block("template_anvil", TextureKey.TOP);
     public static final Model[] STEM_GROWTH_STAGES = (Model[])IntStream.range(0, 8).mapToObj(stage -> Models.block("stem_growth" + stage, "_stage" + stage, TextureKey.STEM)).toArray(Model[]::new);
     public static final Model STEM_FRUIT = Models.block("stem_fruit", TextureKey.STEM, TextureKey.UPPERSTEM);
@@ -133,6 +140,13 @@ public class Models {
     public static final Model TEMPLATE_CAMPFIRE = Models.block("template_campfire", TextureKey.FIRE, TextureKey.LIT_LOG);
     public static final Model TEMPLATE_LANTERN = Models.block("template_lantern", TextureKey.LANTERN);
     public static final Model TEMPLATE_HANGING_LANTERN = Models.block("template_hanging_lantern", "_hanging", TextureKey.LANTERN);
+    public static final Model TEMPLATE_CHAIN = Models.block("template_chain", TextureKey.TEXTURE);
+    public static final Model TEMPLATE_BARS_CAP = Models.block("template_bars_cap", "_cap", TextureKey.BARS, TextureKey.EDGE);
+    public static final Model TEMPLATE_BARS_CAP_ALT = Models.block("template_bars_cap_alt", "_cap_alt", TextureKey.BARS, TextureKey.EDGE);
+    public static final Model TEMPLATE_BARS_POST = Models.block("template_bars_post", "_post", TextureKey.BARS, TextureKey.EDGE);
+    public static final Model TEMPLATE_BARS_POST_ENDS = Models.block("template_bars_post_ends", "_post_ends", TextureKey.BARS, TextureKey.EDGE);
+    public static final Model TEMPLATE_BARS_SIDE = Models.block("template_bars_side", "_side", TextureKey.BARS, TextureKey.EDGE);
+    public static final Model TEMPLATE_BARS_SIDE_ALT = Models.block("template_bars_side_alt", "_side_alt", TextureKey.BARS, TextureKey.EDGE);
     public static final Model TEMPLATE_TORCH = Models.block("template_torch", TextureKey.TORCH);
     public static final Model TEMPLATE_TORCH_UNLIT = Models.block("template_torch_unlit", TextureKey.TORCH);
     public static final Model TEMPLATE_TORCH_WALL = Models.block("template_torch_wall", TextureKey.TORCH);
@@ -177,6 +191,7 @@ public class Models {
     public static final Model TEMPLATE_SCULK_SHRIEKER = Models.block("template_sculk_shrieker", TextureKey.BOTTOM, TextureKey.SIDE, TextureKey.TOP, TextureKey.PARTICLE, TextureKey.INNER_TOP);
     public static final Model TEMPLATE_VAULT = Models.block("template_vault", TextureKey.TOP, TextureKey.BOTTOM, TextureKey.SIDE, TextureKey.FRONT);
     public static final Model HANDHELD_MACE = Models.item("handheld_mace", TextureKey.LAYER0);
+    public static final Model TEMPLATE_LIGHTNING_ROD = Models.block("template_lightning_rod", TextureKey.TEXTURE);
 
     private static Model make(TextureKey ... requiredTextureKeys) {
         return new Model(Optional.empty(), Optional.empty(), requiredTextureKeys);

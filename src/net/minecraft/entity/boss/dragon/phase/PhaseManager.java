@@ -30,10 +30,10 @@ public class PhaseManager {
             this.current.endPhase();
         }
         this.current = this.create(type);
-        if (!this.dragon.getWorld().isClient) {
+        if (!this.dragon.getEntityWorld().isClient()) {
             this.dragon.getDataTracker().set(EnderDragonEntity.PHASE_TYPE, type.getTypeId());
         }
-        LOGGER.debug("Dragon is now in phase {} on the {}", (Object)type, (Object)(this.dragon.getWorld().isClient ? "client" : "server"));
+        LOGGER.debug("Dragon is now in phase {} on the {}", (Object)type, (Object)(this.dragon.getEntityWorld().isClient() ? "client" : "server"));
         this.current.beginPhase();
     }
 

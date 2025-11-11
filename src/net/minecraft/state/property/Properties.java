@@ -3,6 +3,7 @@
  */
 package net.minecraft.state.property;
 
+import net.minecraft.block.CopperGolemStatueBlock;
 import net.minecraft.block.enums.Attachment;
 import net.minecraft.block.enums.BambooLeaves;
 import net.minecraft.block.enums.BedPart;
@@ -18,6 +19,7 @@ import net.minecraft.block.enums.Orientation;
 import net.minecraft.block.enums.PistonType;
 import net.minecraft.block.enums.RailShape;
 import net.minecraft.block.enums.SculkSensorPhase;
+import net.minecraft.block.enums.SideChainPart;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.block.enums.StairShape;
 import net.minecraft.block.enums.StructureBlockMode;
@@ -96,6 +98,7 @@ public class Properties {
     public static final EnumProperty<WireConnection> WEST_WIRE_CONNECTION = EnumProperty.of("west", WireConnection.class);
     public static final EnumProperty<DoubleBlockHalf> DOUBLE_BLOCK_HALF = EnumProperty.of("half", DoubleBlockHalf.class);
     public static final EnumProperty<BlockHalf> BLOCK_HALF = EnumProperty.of("half", BlockHalf.class);
+    public static final EnumProperty<SideChainPart> SIDE_CHAIN = EnumProperty.of("side_chain", SideChainPart.class);
     public static final EnumProperty<RailShape> RAIL_SHAPE = EnumProperty.of("shape", RailShape.class);
     public static final EnumProperty<RailShape> STRAIGHT_RAIL_SHAPE = EnumProperty.of("shape", RailShape.class, shape -> shape != RailShape.NORTH_EAST && shape != RailShape.NORTH_WEST && shape != RailShape.SOUTH_EAST && shape != RailShape.SOUTH_WEST);
     public static final int AGE_1_MAX = 1;
@@ -173,5 +176,6 @@ public class Properties {
     public static final BooleanProperty OMINOUS = BooleanProperty.of("ominous");
     public static final EnumProperty<TestBlockMode> TEST_BLOCK_MODE = EnumProperty.of("mode", TestBlockMode.class);
     public static final BooleanProperty MAP = BooleanProperty.of("map");
+    public static final EnumProperty<CopperGolemStatueBlock.Pose> COPPER_GOLEM_POSE = EnumProperty.of("copper_golem_pose", CopperGolemStatueBlock.Pose.class);
 }
 

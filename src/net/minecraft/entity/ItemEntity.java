@@ -58,11 +58,10 @@ implements Ownable {
     private LazyEntityReference<Entity> thrower;
     @Nullable
     private UUID owner;
-    public final float uniqueOffset;
+    public final float uniqueOffset = this.random.nextFloat() * (float)Math.PI * 2.0f;
 
     public ItemEntity(EntityType<? extends ItemEntity> arg, World arg2) {
         super(arg, arg2);
-        this.uniqueOffset = this.random.nextFloat() * (float)Math.PI * 2.0f;
         this.setYaw(this.random.nextFloat() * 360.0f);
     }
 
@@ -77,14 +76,6 @@ implements Ownable {
         this.setStack(stack);
     }
 
-    private ItemEntity(ItemEntity entity) {
-        super(entity.getType(), entity.getWorld());
-        this.setStack(entity.getStack().copy());
-        this.copyPositionAndRotation(entity);
-        this.itemAge = entity.itemAge;
-        this.uniqueOffset = entity.uniqueOffset;
-    }
-
     @Override
     public boolean occludeVibrationSignals() {
         return this.getStack().isIn(ItemTags.DAMPENS_VIBRATIONS);
@@ -93,7 +84,7 @@ implements Ownable {
     @Override
     @Nullable
     public Entity getOwner() {
-        return LazyEntityReference.resolve(this.thrower, this.getWorld(), Entity.class);
+        return LazyEntityReference.getEntity(this.thrower, this.getEntityWorld());
     }
 
     @Override
@@ -143,10 +134,10 @@ implements Ownable {
         } else {
             this.applyGravity();
         }
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.noClip = false;
         } else {
-            boolean bl = this.noClip = !this.getWorld().isSpaceEmpty(this, this.getBoundingBox().contract(1.0E-7));
+            boolean bl = this.noClip = !this.getEntityWorld().isSpaceEmpty(this, this.getBoundingBox().contract(1.0E-7));
             if (this.noClip) {
                 this.pushOutOfBlocks(this.getX(), (this.getBoundingBox().minY + this.getBoundingBox().maxY) / 2.0, this.getZ());
             }
@@ -156,7 +147,7 @@ implements Ownable {
             this.tickBlockCollision();
             float f = 0.98f;
             if (this.isOnGround()) {
-                f = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.98f;
+                f = this.getEntityWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.98f;
             }
             this.setVelocity(this.getVelocity().multiply(f, 0.98, f));
             if (this.isOnGround()) {
@@ -168,17 +159,17 @@ implements Ownable {
         }
         boolean bl = MathHelper.floor(this.lastX) != MathHelper.floor(this.getX()) || MathHelper.floor(this.lastY) != MathHelper.floor(this.getY()) || MathHelper.floor(this.lastZ) != MathHelper.floor(this.getZ());
         int n = i = bl ? 2 : 40;
-        if (this.age % i == 0 && !this.getWorld().isClient && this.canMerge()) {
+        if (this.age % i == 0 && !this.getEntityWorld().isClient() && this.canMerge()) {
             this.tryMerge();
         }
         if (this.itemAge != Short.MIN_VALUE) {
             ++this.itemAge;
         }
         this.velocityDirty |= this.updateWaterState();
-        if (!this.getWorld().isClient && (d = this.getVelocity().subtract(lv).lengthSquared()) > 0.01) {
+        if (!this.getEntityWorld().isClient() && (d = this.getVelocity().subtract(lv).lengthSquared()) > 0.01) {
             this.velocityDirty = true;
         }
-        if (!this.getWorld().isClient && this.itemAge >= 6000) {
+        if (!this.getEntityWorld().isClient() && this.itemAge >= 6000) {
             this.discard();
         }
     }
@@ -205,7 +196,7 @@ implements Ownable {
         if (!this.canMerge()) {
             return;
         }
-        List<ItemEntity> list = this.getWorld().getEntitiesByClass(ItemEntity.class, this.getBoundingBox().expand(0.5, 0.0, 0.5), otherItemEntity -> otherItemEntity != this && otherItemEntity.canMerge());
+        List<ItemEntity> list = this.getEntityWorld().getEntitiesByClass(ItemEntity.class, this.getBoundingBox().expand(0.5, 0.0, 0.5), otherItemEntity -> otherItemEntity != this && otherItemEntity.canMerge());
         for (ItemEntity lv : list) {
             if (!lv.canMerge()) continue;
             this.tryMerge(lv);
@@ -337,7 +328,7 @@ implements Ownable {
 
     @Override
     public void onPlayerCollision(PlayerEntity player) {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         ItemStack lv = this.getStack();
@@ -372,7 +363,7 @@ implements Ownable {
     @Nullable
     public Entity teleportTo(TeleportTarget teleportTarget) {
         Entity lv = super.teleportTo(teleportTarget);
-        if (!this.getWorld().isClient && lv instanceof ItemEntity) {
+        if (!this.getEntityWorld().isClient() && lv instanceof ItemEntity) {
             ItemEntity lv2 = (ItemEntity)lv;
             lv2.tryMerge();
         }
@@ -400,7 +391,7 @@ implements Ownable {
     }
 
     public void setThrower(Entity thrower) {
-        this.thrower = new LazyEntityReference<Entity>(thrower);
+        this.thrower = LazyEntityReference.of(thrower);
     }
 
     public int getItemAge() {
@@ -442,10 +433,6 @@ implements Ownable {
 
     public static float getRotation(float f, float g) {
         return f / 20.0f + g;
-    }
-
-    public ItemEntity copy() {
-        return new ItemEntity(this);
     }
 
     @Override

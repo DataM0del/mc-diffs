@@ -43,7 +43,7 @@ extends PathAwareEntity {
     protected void tickWaterBreathingAir(ServerWorld world, int air) {
         if (this.isAlive() && !this.isTouchingWater()) {
             this.setAir(air - 1);
-            if (this.getAir() == -20) {
+            if (this.shouldDrown()) {
                 this.setAir(0);
                 this.damage(world, this.getDamageSources().drown(), 2.0f);
             }
@@ -56,7 +56,7 @@ extends PathAwareEntity {
     public void baseTick() {
         int i = this.getAir();
         super.baseTick();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.tickWaterBreathingAir(lv, i);

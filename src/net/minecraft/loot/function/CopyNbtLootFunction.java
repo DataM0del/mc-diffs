@@ -80,7 +80,7 @@ extends ConditionalLootFunction {
         return new Builder(source);
     }
 
-    public static Builder builder(LootContext.EntityTarget target) {
+    public static Builder builder(LootContext.EntityReference target) {
         return new Builder(ContextLootNbtProvider.fromTarget(target));
     }
 

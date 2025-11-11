@@ -15,7 +15,7 @@ import net.minecraft.client.particle.ParticleFactory;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleEffect;
+import net.minecraft.util.math.random.Random;
 import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
@@ -40,13 +40,8 @@ extends AbstractDustParticle<DustParticleEffect> {
         }
 
         @Override
-        public Particle createParticle(DustParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+        public Particle createParticle(DustParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i, Random arg3) {
             return new RedDustParticle(arg2, d, e, f, g, h, i, arg, this.spriteProvider);
-        }
-
-        @Override
-        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
-            return this.createParticle((DustParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
         }
     }
 }

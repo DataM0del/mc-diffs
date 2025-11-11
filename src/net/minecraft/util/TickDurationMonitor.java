@@ -6,6 +6,7 @@ package net.minecraft.util;
 import com.mojang.logging.LogUtils;
 import java.io.File;
 import java.util.function.LongSupplier;
+import net.minecraft.SharedConstants;
 import net.minecraft.util.Util;
 import net.minecraft.util.profiler.DummyProfiler;
 import net.minecraft.util.profiler.ProfileResult;
@@ -50,6 +51,9 @@ public class TickDurationMonitor {
 
     @Nullable
     public static TickDurationMonitor create(String name) {
+        if (SharedConstants.MONITOR_TICK_TIMES) {
+            return new TickDurationMonitor(Util.nanoTimeSupplier, name, SharedConstants.field_22251);
+        }
         return null;
     }
 

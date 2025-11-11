@@ -10,8 +10,6 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.GameProfileRepository;
-import com.mojang.authlib.minecraft.MinecraftSessionService;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.jtracy.DiscontinuousFrame;
 import com.mojang.jtracy.TracyClient;
@@ -66,14 +64,15 @@ import net.minecraft.entity.boss.BossBarManager;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.FuelRegistry;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.network.PacketApplyBatcher;
 import net.minecraft.network.QueryableServer;
 import net.minecraft.network.encryption.NetworkEncryptionException;
 import net.minecraft.network.encryption.NetworkEncryptionUtils;
-import net.minecraft.network.encryption.SignatureVerifier;
 import net.minecraft.network.message.MessageDecorator;
 import net.minecraft.network.message.MessageType;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.s2c.play.DifficultyS2CPacket;
+import net.minecraft.network.packet.s2c.play.PlayerSpawnPositionS2CPacket;
 import net.minecraft.network.packet.s2c.play.WorldTimeUpdateS2CPacket;
 import net.minecraft.obfuscate.DontObfuscate;
 import net.minecraft.recipe.BrewingRecipeRegistry;
@@ -102,6 +101,7 @@ import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.scoreboard.ServerScoreboard;
 import net.minecraft.server.DataPackContents;
 import net.minecraft.server.OperatorEntry;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.SaveLoader;
 import net.minecraft.server.ServerAdvancementLoader;
@@ -111,11 +111,11 @@ import net.minecraft.server.ServerNetworkIo;
 import net.minecraft.server.ServerTask;
 import net.minecraft.server.ServerTickManager;
 import net.minecraft.server.Whitelist;
-import net.minecraft.server.WorldGenerationProgressListener;
-import net.minecraft.server.WorldGenerationProgressListenerFactory;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.server.debug.SubscriberTracker;
+import net.minecraft.server.dedicated.management.listener.CompositeManagementListener;
 import net.minecraft.server.filter.TextStream;
 import net.minecraft.server.function.CommandFunctionManager;
 import net.minecraft.server.network.DemoServerPlayerInteractionManager;
@@ -124,6 +124,7 @@ import net.minecraft.server.network.ServerPlayerInteractionManager;
 import net.minecraft.server.network.SpawnLocating;
 import net.minecraft.server.world.ChunkErrorHandler;
 import net.minecraft.server.world.ChunkTicketManager;
+import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.server.world.ServerChunkManager;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureTemplateManager;
@@ -135,7 +136,6 @@ import net.minecraft.util.ModStatus;
 import net.minecraft.util.SystemDetails;
 import net.minecraft.util.TickDurationMonitor;
 import net.minecraft.util.TimeHelper;
-import net.minecraft.util.UserCache;
 import net.minecraft.util.Util;
 import net.minecraft.util.WinNativeModuleUtil;
 import net.minecraft.util.WorldSavePath;
@@ -147,6 +147,7 @@ import net.minecraft.util.crash.SuppressedExceptionsTracker;
 import net.minecraft.util.function.Finishable;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.GlobalPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
@@ -165,8 +166,8 @@ import net.minecraft.util.profiler.Recorder;
 import net.minecraft.util.profiler.ServerSamplerSource;
 import net.minecraft.util.profiler.ServerTickType;
 import net.minecraft.util.profiler.log.DebugSampleLog;
-import net.minecraft.util.profiler.log.DebugSampleType;
 import net.minecraft.util.profiling.jfr.FlightProfiler;
+import net.minecraft.util.profiling.jfr.InstanceType;
 import net.minecraft.util.thread.ReentrantThreadExecutor;
 import net.minecraft.village.ZombieSiegeManager;
 import net.minecraft.world.Difficulty;
@@ -181,7 +182,10 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldProperties;
 import net.minecraft.world.biome.source.BiomeAccess;
 import net.minecraft.world.border.WorldBorder;
-import net.minecraft.world.border.WorldBorderListener;
+import net.minecraft.world.chunk.ChunkLoadMap;
+import net.minecraft.world.chunk.ChunkLoadProgress;
+import net.minecraft.world.chunk.ChunkLoadingCounter;
+import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.dimension.DimensionOptions;
 import net.minecraft.world.gen.GeneratorOptions;
 import net.minecraft.world.gen.feature.ConfiguredFeature;
@@ -201,8 +205,8 @@ import org.slf4j.Logger;
 public abstract class MinecraftServer
 extends ReentrantThreadExecutor<ServerTask>
 implements QueryableServer,
-ChunkErrorHandler,
-CommandOutput {
+CommandOutput,
+ChunkErrorHandler {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final String VANILLA = "vanilla";
     private static final float field_33212 = 0.8f;
@@ -214,13 +218,13 @@ CommandOutput {
     private static final long PLAYER_SAMPLE_UPDATE_INTERVAL_NANOS = 5L * TimeHelper.SECOND_IN_NANOS;
     private static final long PREPARE_START_REGION_TICK_DELAY_NANOS = 10L * TimeHelper.MILLI_IN_NANOS;
     private static final int field_33218 = 12;
-    private static final int field_48466 = 5;
+    public static final int field_48466 = 5;
     private static final int field_33220 = 6000;
     private static final int field_47149 = 100;
     private static final int field_33221 = 3;
     public static final int MAX_WORLD_BORDER_RADIUS = 29999984;
     public static final LevelInfo DEMO_LEVEL_INFO = new LevelInfo("Demo World", GameMode.SURVIVAL, false, Difficulty.NORMAL, false, new GameRules(FeatureFlags.DEFAULT_ENABLED_FEATURES), DataConfiguration.SAFE_MODE);
-    public static final GameProfile ANONYMOUS_PLAYER_PROFILE = new GameProfile(Util.NIL_UUID, "Anonymous Player");
+    public static final PlayerConfigEntry ANONYMOUS_PLAYER_PROFILE = new PlayerConfigEntry(Util.NIL_UUID, "Anonymous Player");
     protected final LevelStorage.Session session;
     protected final PlayerSaveHandler saveHandler;
     private final List<Runnable> serverGuiTickables = Lists.newArrayList();
@@ -232,7 +236,7 @@ CommandOutput {
     private DebugStart debugStart;
     private boolean needsDebugSetup;
     private final ServerNetworkIo networkIo;
-    private final WorldGenerationProgressListenerFactory worldGenerationProgressListenerFactory;
+    private final ChunkLoadProgress chunkLoadProgress;
     @Nullable
     private ServerMetadata metadata;
     @Nullable
@@ -251,8 +255,6 @@ CommandOutput {
     protected final Proxy proxy;
     private boolean onlineMode;
     private boolean preventProxyConnections;
-    private boolean pvpEnabled;
-    private boolean flightEnabled;
     @Nullable
     private String motd;
     private int playerIdleTimeout;
@@ -266,6 +268,7 @@ CommandOutput {
     private volatile boolean loading;
     private long lastOverloadWarningNanos;
     protected final ApiServices apiServices;
+    private final CompositeManagementListener managementListener;
     private long lastPlayerSampleUpdate;
     private final Thread serverThread;
     private long lastFullTickLogTime = Util.getMeasuringTimeNano();
@@ -282,6 +285,7 @@ CommandOutput {
     private final BossBarManager bossBarManager = new BossBarManager();
     private final CommandFunctionManager commandFunctionManager;
     private boolean enforceWhitelist;
+    private boolean useAllowlist;
     private float averageTickTime;
     private final Executor workerExecutor;
     @Nullable
@@ -289,7 +293,9 @@ CommandOutput {
     private ResourceManagerHolder resourceManagerHolder;
     private final StructureTemplateManager structureTemplateManager;
     private final ServerTickManager tickManager;
+    private final SubscriberTracker subscriberTracker = new SubscriberTracker(this);
     protected final SaveProperties saveProperties;
+    private WorldProperties.SpawnPoint spawnPoint = WorldProperties.SpawnPoint.DEFAULT;
     private final BrewingRecipeRegistry brewingRecipeRegistry;
     private FuelRegistry fuelRegistry;
     private int idleTickCount;
@@ -297,6 +303,7 @@ CommandOutput {
     private static final AtomicReference<RuntimeException> WORLD_GEN_EXCEPTION = new AtomicReference();
     private final SuppressedExceptionsTracker suppressedExceptionsTracker = new SuppressedExceptionsTracker();
     private final DiscontinuousFrame discontinuousFrame;
+    private final PacketApplyBatcher packetApplyBatcher;
 
     public static <S extends MinecraftServer> S startServer(Function<Thread, S> serverFactory) {
         AtomicReference<MinecraftServer> atomicReference = new AtomicReference<MinecraftServer>();
@@ -311,7 +318,7 @@ CommandOutput {
         return (S)minecraftServer;
     }
 
-    public MinecraftServer(Thread serverThread, LevelStorage.Session session, ResourcePackManager dataPackManager, SaveLoader saveLoader, Proxy proxy, DataFixer dataFixer, ApiServices apiServices, WorldGenerationProgressListenerFactory worldGenerationProgressListenerFactory) {
+    public MinecraftServer(Thread serverThread, LevelStorage.Session session, ResourcePackManager dataPackManager, SaveLoader saveLoader, Proxy proxy, DataFixer dataFixer, ApiServices apiServices, ChunkLoadProgress chunkLoadProgress) {
         super("Server");
         this.combinedDynamicRegistries = saveLoader.combinedDynamicRegistries();
         this.saveProperties = saveLoader.saveProperties();
@@ -322,12 +329,9 @@ CommandOutput {
         this.dataPackManager = dataPackManager;
         this.resourceManagerHolder = new ResourceManagerHolder(saveLoader.resourceManager(), saveLoader.dataPackContents());
         this.apiServices = apiServices;
-        if (apiServices.userCache() != null) {
-            apiServices.userCache().setExecutor(this);
-        }
         this.networkIo = new ServerNetworkIo(this);
         this.tickManager = new ServerTickManager(this);
-        this.worldGenerationProgressListenerFactory = worldGenerationProgressListenerFactory;
+        this.chunkLoadProgress = chunkLoadProgress;
         this.session = session;
         this.saveHandler = session.createSaveHandler();
         this.dataFixer = dataFixer;
@@ -340,6 +344,8 @@ CommandOutput {
         this.resourceManagerHolder.dataPackContents.getRecipeManager().initialize(this.saveProperties.getEnabledFeatures());
         this.fuelRegistry = FuelRegistry.createDefault(this.combinedDynamicRegistries.getCombinedRegistryManager(), this.saveProperties.getEnabledFeatures());
         this.discontinuousFrame = TracyClient.createDiscontinuousFrame("Server Tick");
+        this.managementListener = new CompositeManagementListener();
+        this.packetApplyBatcher = new PacketApplyBatcher(serverThread);
     }
 
     private void initScoreboard(PersistentStateManager persistentStateManager) {
@@ -348,17 +354,44 @@ CommandOutput {
 
     protected abstract boolean setupServer() throws IOException;
 
+    public ChunkLoadMap createChunkLoadMap(final int radius) {
+        return new ChunkLoadMap(){
+            @Nullable
+            private ServerChunkLoadingManager chunkLoadingManager;
+            private int spawnChunkX;
+            private int spawnChunkZ;
+
+            @Override
+            public void initSpawnPos(RegistryKey<World> world, ChunkPos spawnPos) {
+                ServerWorld lv = MinecraftServer.this.getWorld(world);
+                this.chunkLoadingManager = lv != null ? lv.getChunkManager().chunkLoadingManager : null;
+                this.spawnChunkX = spawnPos.x;
+                this.spawnChunkZ = spawnPos.z;
+            }
+
+            @Override
+            @Nullable
+            public ChunkStatus getStatus(int x, int z) {
+                if (this.chunkLoadingManager == null) {
+                    return null;
+                }
+                return this.chunkLoadingManager.getStatus(ChunkPos.toLong(x + this.spawnChunkX - radius, z + this.spawnChunkZ - radius));
+            }
+
+            @Override
+            public int getRadius() {
+                return radius;
+            }
+        };
+    }
+
     protected void loadWorld() {
-        if (!FlightProfiler.INSTANCE.isProfiling()) {
-            // empty if block
-        }
-        boolean bl = false;
+        boolean bl = !FlightProfiler.INSTANCE.isProfiling() && SharedConstants.JFR_PROFILING_ENABLE_LEVEL_LOADING && FlightProfiler.INSTANCE.start(InstanceType.get(this));
         Finishable lv = FlightProfiler.INSTANCE.startWorldLoadProfiling();
         this.saveProperties.addServerBrand(this.getServerModName(), this.getModStatus().isModded());
-        WorldGenerationProgressListener lv2 = this.worldGenerationProgressListenerFactory.create(this.saveProperties.getGameRules().getInt(GameRules.SPAWN_CHUNK_RADIUS));
-        this.createWorlds(lv2);
+        this.createWorlds();
         this.updateDifficulty();
-        this.prepareStartRegion(lv2);
+        this.prepareStartRegion();
         if (lv != null) {
             lv.finish(true);
         }
@@ -374,7 +407,7 @@ CommandOutput {
     protected void updateDifficulty() {
     }
 
-    protected void createWorlds(WorldGenerationProgressListener worldGenerationProgressListener) {
+    protected void createWorlds() {
         ServerWorldProperties lv = this.saveProperties.getMainWorldProperties();
         boolean bl = this.saveProperties.isDebugWorld();
         RegistryWrapper.Impl lv2 = this.combinedDynamicRegistries.getCombinedRegistryManager().getOrThrow(RegistryKeys.DIMENSION);
@@ -383,60 +416,85 @@ CommandOutput {
         long m = BiomeAccess.hashSeed(l);
         ImmutableList<SpecialSpawner> list = ImmutableList.of(new PhantomSpawner(), new PatrolSpawner(), new CatSpawner(), new ZombieSiegeManager(), new WanderingTraderManager(lv));
         DimensionOptions lv4 = lv2.get(DimensionOptions.OVERWORLD);
-        ServerWorld lv5 = new ServerWorld(this, this.workerExecutor, this.session, lv, World.OVERWORLD, lv4, worldGenerationProgressListener, bl, m, list, true, null);
+        ServerWorld lv5 = new ServerWorld(this, this.workerExecutor, this.session, lv, World.OVERWORLD, lv4, bl, m, list, true, null);
         this.worlds.put(World.OVERWORLD, lv5);
         PersistentStateManager lv6 = lv5.getPersistentStateManager();
         this.initScoreboard(lv6);
         this.dataCommandStorage = new DataCommandStorage(lv6);
-        WorldBorder lv7 = lv5.getWorldBorder();
         if (!lv.isInitialized()) {
             try {
-                MinecraftServer.setupSpawn(lv5, lv, lv3.hasBonusChest(), bl);
+                MinecraftServer.setupSpawn(lv5, lv, lv3.hasBonusChest(), bl, this.chunkLoadProgress);
                 lv.setInitialized(true);
                 if (bl) {
                     this.setToDebugWorldProperties(this.saveProperties);
                 }
             } catch (Throwable throwable) {
-                CrashReport lv8 = CrashReport.create(throwable, "Exception initializing level");
+                CrashReport lv7 = CrashReport.create(throwable, "Exception initializing level");
                 try {
-                    lv5.addDetailsToCrashReport(lv8);
+                    lv5.addDetailsToCrashReport(lv7);
                 } catch (Throwable throwable2) {
                     // empty catch block
                 }
-                throw new CrashException(lv8);
+                throw new CrashException(lv7);
             }
             lv.setInitialized(true);
         }
-        this.getPlayerManager().setMainWorld(lv5);
+        GlobalPos lv8 = this.getSpawnPos();
+        this.chunkLoadProgress.initSpawnPos(lv8.dimension(), new ChunkPos(lv8.pos()));
         if (this.saveProperties.getCustomBossEvents() != null) {
             this.getBossBarManager().readNbt(this.saveProperties.getCustomBossEvents(), this.getRegistryManager());
         }
         RandomSequencesState lv9 = lv5.getRandomSequences();
+        boolean bl2 = false;
         for (Map.Entry entry : lv2.getEntrySet()) {
+            ServerWorld lv13;
             RegistryKey lv10 = entry.getKey();
-            if (lv10 == DimensionOptions.OVERWORLD) continue;
-            RegistryKey<World> lv11 = RegistryKey.of(RegistryKeys.WORLD, lv10.getValue());
-            UnmodifiableLevelProperties lv12 = new UnmodifiableLevelProperties(this.saveProperties, lv);
-            ServerWorld lv13 = new ServerWorld(this, this.workerExecutor, this.session, lv12, lv11, (DimensionOptions)entry.getValue(), worldGenerationProgressListener, bl, m, ImmutableList.of(), false, lv9);
-            lv7.addListener(new WorldBorderListener.WorldBorderSyncer(lv13.getWorldBorder()));
-            this.worlds.put(lv11, lv13);
+            if (lv10 != DimensionOptions.OVERWORLD) {
+                RegistryKey<World> lv11 = RegistryKey.of(RegistryKeys.WORLD, lv10.getValue());
+                UnmodifiableLevelProperties lv12 = new UnmodifiableLevelProperties(this.saveProperties, lv);
+                lv13 = new ServerWorld(this, this.workerExecutor, this.session, lv12, lv11, (DimensionOptions)entry.getValue(), bl, m, ImmutableList.of(), false, lv9);
+                this.worlds.put(lv11, lv13);
+            } else {
+                lv13 = lv5;
+            }
+            Optional<WorldBorder.Properties> optional = lv.getWorldBorder();
+            if (optional.isPresent()) {
+                WorldBorder.Properties lv14 = optional.get();
+                PersistentStateManager lv15 = lv13.getPersistentStateManager();
+                if (lv15.get(WorldBorder.TYPE) == null) {
+                    double d = lv13.getDimension().coordinateScale();
+                    WorldBorder.Properties lv16 = new WorldBorder.Properties(lv14.centerX() / d, lv14.centerZ() / d, lv14.damagePerBlock(), lv14.safeZone(), lv14.warningBlocks(), lv14.warningTime(), lv14.size(), lv14.lerpTime(), lv14.lerpTarget());
+                    lv15.set(WorldBorder.TYPE, lv16.toWorldBorder());
+                }
+                bl2 = true;
+            }
+            lv13.getWorldBorder().setMaxRadius(this.getMaxWorldBorderRadius());
+            this.getPlayerManager().setMainWorld(lv13);
         }
-        lv7.load(lv.getWorldBorder());
+        if (bl2) {
+            lv.setWorldBorder(Optional.empty());
+        }
     }
 
-    private static void setupSpawn(ServerWorld world, ServerWorldProperties worldProperties, boolean bonusChest, boolean debugWorld) {
+    private static void setupSpawn(ServerWorld world, ServerWorldProperties worldProperties, boolean bonusChest, boolean debugWorld, ChunkLoadProgress loadProgress) {
+        if (SharedConstants.ONLY_GENERATE_HALF_THE_WORLD && SharedConstants.WORLD_RECREATE) {
+            worldProperties.setSpawnPoint(WorldProperties.SpawnPoint.create(world.getRegistryKey(), new BlockPos(0, 64, -100), 0.0f, 0.0f));
+            return;
+        }
         if (debugWorld) {
-            worldProperties.setSpawnPos(BlockPos.ORIGIN.up(80), 0.0f);
+            worldProperties.setSpawnPoint(WorldProperties.SpawnPoint.create(world.getRegistryKey(), BlockPos.ORIGIN.up(80), 0.0f, 0.0f));
             return;
         }
         ServerChunkManager lv = world.getChunkManager();
         ChunkPos lv2 = new ChunkPos(lv.getNoiseConfig().getMultiNoiseSampler().findBestSpawnPosition());
+        loadProgress.init(ChunkLoadProgress.Stage.PREPARE_GLOBAL_SPAWN, 0);
+        loadProgress.initSpawnPos(world.getRegistryKey(), lv2);
         int i = lv.getChunkGenerator().getSpawnHeight(world);
         if (i < world.getBottomY()) {
             BlockPos lv3 = lv2.getStartPos();
             i = world.getTopY(Heightmap.Type.WORLD_SURFACE, lv3.getX() + 8, lv3.getZ() + 8);
         }
-        worldProperties.setSpawnPos(lv2.getStartPos().add(8, i, 8), 0.0f);
+        worldProperties.setSpawnPoint(WorldProperties.SpawnPoint.create(world.getRegistryKey(), lv2.getStartPos().add(8, i, 8), 0.0f, 0.0f));
         int j = 0;
         int k = 0;
         int l = 0;
@@ -444,7 +502,7 @@ CommandOutput {
         for (int n = 0; n < MathHelper.square(11); ++n) {
             BlockPos lv4;
             if (j >= -5 && j <= 5 && k >= -5 && k <= 5 && (lv4 = SpawnLocating.findServerSpawnPoint(world, new ChunkPos(lv2.x + j, lv2.z + k))) != null) {
-                worldProperties.setSpawnPos(lv4, 0.0f);
+                worldProperties.setSpawnPoint(WorldProperties.SpawnPoint.create(world.getRegistryKey(), lv4, 0.0f, 0.0f));
                 break;
             }
             if (j == k || j < 0 && j == -k || j > 0 && j == 1 - k) {
@@ -456,8 +514,9 @@ CommandOutput {
             k += m;
         }
         if (bonusChest) {
-            world.getRegistryManager().getOptional(RegistryKeys.CONFIGURED_FEATURE).flatMap(featureRegistry -> featureRegistry.getOptional(MiscConfiguredFeatures.BONUS_CHEST)).ifPresent(feature -> ((ConfiguredFeature)feature.value()).generate(world, lv.getChunkGenerator(), arg.random, worldProperties.getSpawnPos()));
+            world.getRegistryManager().getOptional(RegistryKeys.CONFIGURED_FEATURE).flatMap(featureRegistry -> featureRegistry.getOptional(MiscConfiguredFeatures.BONUS_CHEST)).ifPresent(feature -> ((ConfiguredFeature)feature.value()).generate(world, lv.getChunkGenerator(), arg.random, worldProperties.getSpawnPoint().getPos()));
         }
+        loadProgress.finish(ChunkLoadProgress.Stage.PREPARE_GLOBAL_SPAWN);
     }
 
     private void setToDebugWorldProperties(SaveProperties properties) {
@@ -471,32 +530,29 @@ CommandOutput {
         lv.setGameMode(GameMode.SPECTATOR);
     }
 
-    private void prepareStartRegion(WorldGenerationProgressListener worldGenerationProgressListener) {
-        int j;
-        ServerWorld lv = this.getOverworld();
-        LOGGER.info("Preparing start region for dimension {}", (Object)lv.getRegistryKey().getValue());
-        BlockPos lv2 = lv.getSpawnPos();
-        worldGenerationProgressListener.start(new ChunkPos(lv2));
-        ServerChunkManager lv3 = lv.getChunkManager();
-        this.tickStartTimeNanos = Util.getMeasuringTimeNano();
-        lv.setSpawnPos(lv2, lv.getSpawnAngle());
-        int i = this.getGameRules().getInt(GameRules.SPAWN_CHUNK_RADIUS);
-        int n = j = i > 0 ? MathHelper.square(WorldGenerationProgressListener.getStartRegionSize(i)) : 0;
-        while (lv3.getTotalChunksLoadedCount() < j) {
+    private void prepareStartRegion() {
+        ChunkLoadingCounter lv = new ChunkLoadingCounter();
+        for (ServerWorld lv2 : this.worlds.values()) {
+            lv.load(lv2, () -> {
+                ChunkTicketManager lv = lv2.getPersistentStateManager().get(ChunkTicketManager.STATE_TYPE);
+                if (lv != null) {
+                    lv.promoteToRealTickets();
+                }
+            });
+        }
+        this.chunkLoadProgress.init(ChunkLoadProgress.Stage.LOAD_INITIAL_CHUNKS, lv.getTotalChunks());
+        do {
+            this.chunkLoadProgress.progress(ChunkLoadProgress.Stage.LOAD_INITIAL_CHUNKS, lv.getFullChunks(), lv.getTotalChunks());
             this.tickStartTimeNanos = Util.getMeasuringTimeNano() + PREPARE_START_REGION_TICK_DELAY_NANOS;
             this.runTasksTillTickEnd();
-        }
-        this.tickStartTimeNanos = Util.getMeasuringTimeNano() + PREPARE_START_REGION_TICK_DELAY_NANOS;
-        this.runTasksTillTickEnd();
-        for (ServerWorld lv4 : this.worlds.values()) {
-            ChunkTicketManager lv5 = lv4.getPersistentStateManager().get(ChunkTicketManager.STATE_TYPE);
-            if (lv5 == null) continue;
-            lv5.promoteToRealTickets();
-        }
-        this.tickStartTimeNanos = Util.getMeasuringTimeNano() + PREPARE_START_REGION_TICK_DELAY_NANOS;
-        this.runTasksTillTickEnd();
-        worldGenerationProgressListener.stop();
+        } while (lv.getNonFullChunks() > 0);
+        this.chunkLoadProgress.finish(ChunkLoadProgress.Stage.LOAD_INITIAL_CHUNKS);
         this.updateMobSpawnOptions();
+        this.refreshSpawnPoint();
+    }
+
+    public GlobalPos getSpawnPos() {
+        return this.saveProperties.getMainWorldProperties().getSpawnPoint().globalPos();
     }
 
     public GameMode getDefaultGameMode() {
@@ -519,17 +575,14 @@ CommandOutput {
             if (!suppressLogs) {
                 LOGGER.info("Saving chunks for level '{}'/{}", (Object)lv, (Object)lv.getRegistryKey().getValue());
             }
-            lv.save(null, flush, lv.savingDisabled && !force);
+            lv.save(null, flush, SharedConstants.DONT_SAVE_WORLD || lv.savingDisabled && !force);
             bl4 = true;
         }
-        ServerWorld lv2 = this.getOverworld();
-        ServerWorldProperties lv3 = this.saveProperties.getMainWorldProperties();
-        lv3.setWorldBorder(lv2.getWorldBorder().write());
         this.saveProperties.setCustomBossEvents(this.getBossBarManager().toNbt(this.getRegistryManager()));
         this.session.backupLevelDataFile(this.getRegistryManager(), this.saveProperties, this.getPlayerManager().getUserData());
         if (flush) {
-            for (ServerWorld lv4 : this.getWorlds()) {
-                LOGGER.info("ThreadedAnvilChunkStorage ({}): All chunks are saved", (Object)lv4.getChunkManager().chunkLoadingManager.getSaveDir());
+            for (ServerWorld lv : this.getWorlds()) {
+                LOGGER.info("ThreadedAnvilChunkStorage ({}): All chunks are saved", (Object)lv.getChunkManager().chunkLoadingManager.getSaveDir());
             }
             LOGGER.info("ThreadedAnvilChunkStorage: All dimensions are saved");
         }
@@ -556,6 +609,7 @@ CommandOutput {
     }
 
     public void shutdown() {
+        this.packetApplyBatcher.close();
         if (this.recorder.isActive()) {
             this.forceStopRecorder();
         }
@@ -698,9 +752,6 @@ CommandOutput {
             } catch (Throwable throwable) {
                 LOGGER.error("Exception stopping the server", throwable);
             } finally {
-                if (this.apiServices.userCache() != null) {
-                    this.apiServices.userCache().clearExecutor();
-                }
                 this.exit();
             }
         }
@@ -769,7 +820,15 @@ CommandOutput {
         super.runTasks(() -> MinecraftServer.checkWorldGenException() && stopCondition.getAsBoolean());
     }
 
+    public CompositeManagementListener getManagementListener() {
+        return this.managementListener;
+    }
+
     protected void runTasksTillTickEnd() {
+        Profiler lv = Profilers.get();
+        lv.push("scheduledPacketProcessing");
+        this.packetApplyBatcher.apply();
+        lv.pop();
         this.runTasks();
         this.waitingForNextTick = true;
         try {
@@ -811,7 +870,7 @@ CommandOutput {
         if (super.runTask()) {
             return true;
         }
-        if (this.tickManager.isSprinting() || this.shouldKeepTicking()) {
+        if (this.tickManager.isSprinting() || this.isExecutionInProgress() || this.shouldKeepTicking()) {
             for (ServerWorld lv : this.getWorlds()) {
                 if (!lv.getChunkManager().executeQueuedTasks()) continue;
                 return true;
@@ -939,7 +998,7 @@ CommandOutput {
 
     private ServerMetadata createMetadata() {
         ServerMetadata.Players lv = this.createMetadataPlayers();
-        return new ServerMetadata(Text.of(this.motd), Optional.of(lv), Optional.of(ServerMetadata.Version.create()), Optional.ofNullable(this.favicon), this.shouldEnforceSecureProfile());
+        return new ServerMetadata(Text.of(this.getServerMotd()), Optional.of(lv), Optional.of(ServerMetadata.Version.create()), Optional.ofNullable(this.favicon), this.shouldEnforceSecureProfile());
     }
 
     private ServerMetadata.Players createMetadataPlayers() {
@@ -949,11 +1008,11 @@ CommandOutput {
             return new ServerMetadata.Players(i, list.size(), List.of());
         }
         int j = Math.min(list.size(), 12);
-        ObjectArrayList<GameProfile> objectArrayList = new ObjectArrayList<GameProfile>(j);
+        ObjectArrayList<PlayerConfigEntry> objectArrayList = new ObjectArrayList<PlayerConfigEntry>(j);
         int k = MathHelper.nextInt(this.random, 0, list.size() - j);
         for (int l = 0; l < j; ++l) {
             ServerPlayerEntity lv = list.get(k + l);
-            objectArrayList.add(lv.allowsServerListing() ? lv.getGameProfile() : ANONYMOUS_PLAYER_PROFILE);
+            objectArrayList.add(lv.allowsServerListing() ? lv.getPlayerConfigEntry() : ANONYMOUS_PLAYER_PROFILE);
         }
         Util.shuffle(objectArrayList, this.random);
         return new ServerMetadata.Players(i, list.size(), objectArrayList);
@@ -965,6 +1024,7 @@ CommandOutput {
         lv.push("commandFunctions");
         this.getCommandFunctionManager().tick();
         lv.swap("levels");
+        this.refreshSpawnPoint();
         for (ServerWorld lv2 : this.getWorlds()) {
             lv.push(() -> String.valueOf(lv2) + " " + String.valueOf(lv2.getRegistryKey().getValue()));
             if (this.ticks % 20 == 0) {
@@ -987,7 +1047,10 @@ CommandOutput {
         this.tickNetworkIo();
         lv.swap("players");
         this.playerManager.updatePlayerLatency();
+        lv.swap("debugSubscribers");
+        this.subscriberTracker.tick();
         if (this.tickManager.shouldTick()) {
+            lv.swap("gameTests");
             TestManager.INSTANCE.tick();
         }
         lv.swap("server gui refresh");
@@ -1000,6 +1063,12 @@ CommandOutput {
             lv4.networkHandler.enableFlush();
         }
         lv.pop();
+    }
+
+    private void refreshSpawnPoint() {
+        WorldProperties.SpawnPoint lv = this.saveProperties.getMainWorldProperties().getSpawnPoint();
+        ServerWorld lv2 = this.getSpawnWorld();
+        this.spawnPoint = lv2.ensureWithinBorder(lv);
     }
 
     public void tickNetworkIo() {
@@ -1019,7 +1088,10 @@ CommandOutput {
         lv.pop();
     }
 
-    public boolean isWorldAllowed(World world) {
+    public boolean isEnterableWithPortal(World world) {
+        if (world.getRegistryKey() == World.NETHER) {
+            return this.getGameRules().getBoolean(GameRules.ALLOW_ENTERING_NETHER_USING_PORTALS);
+        }
         return true;
     }
 
@@ -1064,11 +1136,6 @@ CommandOutput {
     @Override
     public int getCurrentPlayerCount() {
         return this.playerManager.getCurrentPlayerCount();
-    }
-
-    @Override
-    public int getMaxPlayerCount() {
-        return this.playerManager.getMaxPlayerCount();
     }
 
     public String[] getPlayerNames() {
@@ -1155,9 +1222,9 @@ CommandOutput {
         return initialDistance;
     }
 
-    private void updateMobSpawnOptions() {
+    public void updateMobSpawnOptions() {
         for (ServerWorld lv : this.getWorlds()) {
-            lv.setMobSpawnOptions(this.isMonsterSpawningEnabled());
+            lv.setMobSpawnOptions(this.shouldSpawnMonsters());
         }
     }
 
@@ -1167,12 +1234,12 @@ CommandOutput {
     }
 
     private void sendDifficulty(ServerPlayerEntity player) {
-        WorldProperties lv = player.getWorld().getLevelProperties();
+        WorldProperties lv = player.getEntityWorld().getLevelProperties();
         player.networkHandler.sendPacket(new DifficultyS2CPacket(lv.getDifficulty(), lv.isDifficultyLocked()));
     }
 
-    public boolean isMonsterSpawningEnabled() {
-        return this.saveProperties.getDifficulty() != Difficulty.PEACEFUL;
+    public boolean shouldSpawnMonsters() {
+        return this.saveProperties.getDifficulty() != Difficulty.PEACEFUL && this.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING) && this.getGameRules().getBoolean(GameRules.SPAWN_MONSTERS);
     }
 
     public boolean isDemo() {
@@ -1181,6 +1248,10 @@ CommandOutput {
 
     public void setDemo(boolean demo) {
         this.demo = demo;
+    }
+
+    public Map<String, String> getCodeOfConductLanguages() {
+        return Map.of();
     }
 
     public Optional<ServerResourcePackProperties> getResourcePackProperties() {
@@ -1214,22 +1285,20 @@ CommandOutput {
     public abstract boolean isUsingNativeTransport();
 
     public boolean isPvpEnabled() {
-        return this.pvpEnabled;
-    }
-
-    public void setPvpEnabled(boolean pvpEnabled) {
-        this.pvpEnabled = pvpEnabled;
+        return this.getGameRules().getBoolean(GameRules.PVP);
     }
 
     public boolean isFlightEnabled() {
-        return this.flightEnabled;
+        return true;
     }
 
-    public void setFlightEnabled(boolean flightEnabled) {
-        this.flightEnabled = flightEnabled;
+    public boolean areCommandBlocksEnabled() {
+        return this.getGameRules().getBoolean(GameRules.COMMAND_BLOCKS_ENABLED);
     }
 
-    public abstract boolean areCommandBlocksEnabled();
+    public boolean areSpawnerBlocksEnabled() {
+        return this.getGameRules().getBoolean(GameRules.SPAWNER_BLOCKS_ENABLED);
+    }
 
     @Override
     public String getServerMotd() {
@@ -1258,6 +1327,18 @@ CommandOutput {
         this.saveProperties.setGameMode(gameMode);
     }
 
+    public int changeGameModeGlobally(@Nullable GameMode arg) {
+        if (arg == null) {
+            return 0;
+        }
+        int i = 0;
+        for (ServerPlayerEntity lv : this.getPlayerManager().getPlayerList()) {
+            if (!lv.changeGameMode(arg)) continue;
+            ++i;
+        }
+        return i;
+    }
+
     public ServerNetworkIo getNetworkIo() {
         return this.networkIo;
     }
@@ -1276,10 +1357,6 @@ CommandOutput {
 
     public int getTicks() {
         return this.ticks;
-    }
-
-    public int getSpawnProtectionRadius() {
-        return 16;
     }
 
     public boolean isSpawnProtected(ServerWorld world, BlockPos pos, PlayerEntity player) {
@@ -1306,22 +1383,8 @@ CommandOutput {
         this.playerIdleTimeout = playerIdleTimeout;
     }
 
-    public MinecraftSessionService getSessionService() {
-        return this.apiServices.sessionService();
-    }
-
-    @Nullable
-    public SignatureVerifier getServicesSignatureVerifier() {
-        return this.apiServices.serviceSignatureVerifier();
-    }
-
-    public GameProfileRepository getGameProfileRepo() {
-        return this.apiServices.profileRepository();
-    }
-
-    @Nullable
-    public UserCache getUserCache() {
-        return this.apiServices.userCache();
+    public ApiServices getApiServices() {
+        return this.apiServices;
     }
 
     @Nullable
@@ -1369,13 +1432,6 @@ CommandOutput {
 
     public DataFixer getDataFixer() {
         return this.dataFixer;
-    }
-
-    public int getSpawnRadius(@Nullable ServerWorld world) {
-        if (world != null) {
-            return world.getGameRules().getInt(GameRules.SPAWN_RADIUS);
-        }
-        return 10;
     }
 
     public ServerAdvancementLoader getAdvancementLoader() {
@@ -1492,15 +1548,15 @@ CommandOutput {
         return new DataPackSettings(list, list2);
     }
 
-    public void kickNonWhitelistedPlayers(ServerCommandSource source) {
-        if (!this.isEnforceWhitelist()) {
+    public void kickNonWhitelistedPlayers() {
+        if (!this.isEnforceWhitelist() || !this.getUseAllowlist()) {
             return;
         }
-        PlayerManager lv = source.getServer().getPlayerManager();
+        PlayerManager lv = this.getPlayerManager();
         Whitelist lv2 = lv.getWhitelist();
         ArrayList<ServerPlayerEntity> list = Lists.newArrayList(lv.getPlayerList());
         for (ServerPlayerEntity lv3 : list) {
-            if (lv2.isAllowed(lv3.getGameProfile())) continue;
+            if (lv2.isAllowed(lv3.getPlayerConfigEntry())) continue;
             lv3.networkHandler.disconnect(Text.translatable("multiplayer.disconnect.not_whitelisted"));
         }
     }
@@ -1514,8 +1570,29 @@ CommandOutput {
     }
 
     public ServerCommandSource getCommandSource() {
-        ServerWorld lv = this.getOverworld();
-        return new ServerCommandSource(this, lv == null ? Vec3d.ZERO : Vec3d.of(lv.getSpawnPos()), Vec2f.ZERO, lv, 4, "Server", Text.literal("Server"), this, null);
+        ServerWorld lv = this.getSpawnWorld();
+        return new ServerCommandSource(this, lv == null ? Vec3d.ZERO : Vec3d.of(this.getSpawnPoint().getPos()), Vec2f.ZERO, lv, 4, "Server", Text.literal("Server"), this, null);
+    }
+
+    public ServerWorld getSpawnWorld() {
+        WorldProperties.SpawnPoint lv = this.getSaveProperties().getMainWorldProperties().getSpawnPoint();
+        RegistryKey<World> lv2 = lv.getDimension();
+        ServerWorld lv3 = this.getWorld(lv2);
+        return lv3 != null ? lv3 : this.getOverworld();
+    }
+
+    public void setSpawnPoint(WorldProperties.SpawnPoint spawnPoint) {
+        ServerWorldProperties lv = this.saveProperties.getMainWorldProperties();
+        WorldProperties.SpawnPoint lv2 = lv.getSpawnPoint();
+        if (!lv2.equals(spawnPoint)) {
+            lv.setSpawnPoint(spawnPoint);
+            this.getPlayerManager().sendToAll(new PlayerSpawnPositionS2CPacket(spawnPoint));
+            this.refreshSpawnPoint();
+        }
+    }
+
+    public WorldProperties.SpawnPoint getSpawnPoint() {
+        return this.spawnPoint;
     }
 
     @Override
@@ -1562,6 +1639,14 @@ CommandOutput {
         this.enforceWhitelist = enforceWhitelist;
     }
 
+    public boolean getUseAllowlist() {
+        return this.useAllowlist;
+    }
+
+    public void setUseAllowlist(boolean useAllowlist) {
+        this.useAllowlist = useAllowlist;
+    }
+
     public float getAverageTickTime() {
         return this.averageTickTime;
     }
@@ -1578,13 +1663,13 @@ CommandOutput {
         return this.tickTimes;
     }
 
-    public int getPermissionLevel(GameProfile profile) {
-        if (this.getPlayerManager().isOperator(profile)) {
-            OperatorEntry lv = (OperatorEntry)this.getPlayerManager().getOpList().get(profile);
+    public int getPermissionLevel(PlayerConfigEntry player) {
+        if (this.getPlayerManager().isOperator(player)) {
+            OperatorEntry lv = (OperatorEntry)this.getPlayerManager().getOpList().get(player);
             if (lv != null) {
                 return lv.getPermissionLevel();
             }
-            if (this.isHost(profile)) {
+            if (this.isHost(player)) {
                 return 4;
             }
             if (this.isSingleplayer()) {
@@ -1595,7 +1680,7 @@ CommandOutput {
         return 0;
     }
 
-    public abstract boolean isHost(GameProfile var1);
+    public abstract boolean isHost(PlayerConfigEntry var1);
 
     public void dumpProperties(Path file) throws IOException {
     }
@@ -1827,11 +1912,34 @@ CommandOutput {
         return true;
     }
 
-    public void subscribeToDebugSample(ServerPlayerEntity player, DebugSampleType type) {
-    }
-
     public void handleCustomClickAction(Identifier id, Optional<NbtElement> payload) {
         LOGGER.debug("Received custom click action {} with payload {}", (Object)id, (Object)payload.orElse(null));
+    }
+
+    public ChunkLoadProgress getChunkLoadProgress() {
+        return this.chunkLoadProgress;
+    }
+
+    public boolean setAutosave(boolean bl) {
+        boolean bl2 = false;
+        for (ServerWorld lv : this.getWorlds()) {
+            if (lv == null || lv.savingDisabled != bl) continue;
+            lv.savingDisabled = !bl;
+            bl2 = true;
+        }
+        return bl2;
+    }
+
+    public boolean getAutosave() {
+        for (ServerWorld lv : this.getWorlds()) {
+            if (lv == null || lv.savingDisabled) continue;
+            return true;
+        }
+        return false;
+    }
+
+    public void onGameRuleUpdated(String untypedGameRuleKey, GameRules.Rule<?> rule) {
+        this.getManagementListener().onGameRuleUpdated(untypedGameRuleKey, rule);
     }
 
     public boolean acceptsTransfers() {
@@ -1896,6 +2004,14 @@ CommandOutput {
 
     protected int getPauseWhenEmptySeconds() {
         return 0;
+    }
+
+    public PacketApplyBatcher getPacketApplyBatcher() {
+        return this.packetApplyBatcher;
+    }
+
+    public SubscriberTracker getSubscriberTracker() {
+        return this.subscriberTracker;
     }
 
     @Override

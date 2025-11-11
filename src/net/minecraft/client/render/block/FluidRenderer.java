@@ -14,13 +14,13 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LeavesBlock;
 import net.minecraft.block.TranslucentBlock;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.color.world.BiomeColors;
-import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.render.block.BlockModels;
 import net.minecraft.client.render.model.ModelBaker;
 import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.registry.tag.FluidTags;
@@ -39,12 +39,12 @@ public class FluidRenderer {
     private final Sprite[] waterSprites = new Sprite[2];
     private Sprite waterOverlaySprite;
 
-    protected void onResourceReload() {
-        this.lavaSprites[0] = MinecraftClient.getInstance().getBakedModelManager().getBlockModels().getModel(Blocks.LAVA.getDefaultState()).particleSprite();
-        this.lavaSprites[1] = ModelBaker.LAVA_FLOW.getSprite();
-        this.waterSprites[0] = MinecraftClient.getInstance().getBakedModelManager().getBlockModels().getModel(Blocks.WATER.getDefaultState()).particleSprite();
-        this.waterSprites[1] = ModelBaker.WATER_FLOW.getSprite();
-        this.waterOverlaySprite = ModelBaker.WATER_OVERLAY.getSprite();
+    protected void onResourceReload(BlockModels arg, SpriteHolder arg2) {
+        this.lavaSprites[0] = arg.getModel(Blocks.LAVA.getDefaultState()).particleSprite();
+        this.lavaSprites[1] = arg2.getSprite(ModelBaker.LAVA_FLOW);
+        this.waterSprites[0] = arg.getModel(Blocks.WATER.getDefaultState()).particleSprite();
+        this.waterSprites[1] = arg2.getSprite(ModelBaker.WATER_FLOW);
+        this.waterOverlaySprite = arg2.getSprite(ModelBaker.WATER_OVERLAY);
     }
 
     private static boolean isSameFluid(FluidState a, FluidState b) {
@@ -346,10 +346,10 @@ public class FluidRenderer {
     private int getLight(BlockRenderView world, BlockPos pos) {
         int i = WorldRenderer.getLightmapCoordinates(world, pos);
         int j = WorldRenderer.getLightmapCoordinates(world, pos.up());
-        int k = i & (LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE | 0xF);
-        int l = j & (LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE | 0xF);
-        int m = i >> 16 & (LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE | 0xF);
-        int n = j >> 16 & (LightmapTextureManager.MAX_BLOCK_LIGHT_COORDINATE | 0xF);
+        int k = i & 0xFF;
+        int l = j & 0xFF;
+        int m = i >> 16 & 0xFF;
+        int n = j >> 16 & 0xFF;
         return (k > l ? k : l) | (m > n ? m : n) << 16;
     }
 }

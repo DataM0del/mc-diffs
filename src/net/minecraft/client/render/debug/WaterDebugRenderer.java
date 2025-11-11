@@ -10,6 +10,7 @@ package net.minecraft.client.render.debug;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.debug.DebugRenderer;
 import net.minecraft.client.util.math.MatrixStack;
@@ -19,6 +20,7 @@ import net.minecraft.util.Colors;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
+import net.minecraft.world.debug.DebugDataStore;
 
 @Environment(value=EnvType.CLIENT)
 public class WaterDebugRenderer
@@ -30,10 +32,10 @@ implements DebugRenderer.Renderer {
     }
 
     @Override
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ) {
+    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, double cameraX, double cameraY, double cameraZ, DebugDataStore store, Frustum frustum) {
         FluidState lv4;
         BlockPos lv = this.client.player.getBlockPos();
-        World lv2 = this.client.player.getWorld();
+        World lv2 = this.client.player.getEntityWorld();
         for (BlockPos lv3 : BlockPos.iterate(lv.add(-10, -10, -10), lv.add(10, 10, 10))) {
             lv4 = lv2.getFluidState(lv3);
             if (!lv4.isIn(FluidTags.WATER)) continue;

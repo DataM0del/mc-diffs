@@ -29,7 +29,7 @@ public record SyncedClientOptions(String language, int viewDistance, ChatVisibil
     }
 
     public static SyncedClientOptions createDefault() {
-        return new SyncedClientOptions("en_us", 2, ChatVisibility.FULL, true, 0, PlayerEntity.DEFAULT_MAIN_ARM, false, false, ParticlesMode.ALL);
+        return new SyncedClientOptions("en_us", 2, ChatVisibility.FULL, true, 0, PlayerEntity.MAIN_ARM, false, false, ParticlesMode.ALL);
     }
 }
 

@@ -294,7 +294,7 @@ extends Item {
         BlockState lv = context.getWorld().getBlockState(context.getBlockPos());
         if (lv.isIn(BlockTags.BANNERS)) {
             MapState lv2;
-            if (!context.getWorld().isClient && (lv2 = FilledMapItem.getMapState(context.getStack(), context.getWorld())) != null && !lv2.addBanner(context.getWorld(), context.getBlockPos())) {
+            if (!context.getWorld().isClient() && (lv2 = FilledMapItem.getMapState(context.getStack(), context.getWorld())) != null && !lv2.addBanner(context.getWorld(), context.getBlockPos())) {
                 return ActionResult.FAIL;
             }
             return ActionResult.SUCCESS;

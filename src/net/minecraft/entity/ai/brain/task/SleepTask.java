@@ -47,7 +47,7 @@ extends MultiTickTask<LivingEntity> {
             return false;
         }
         BlockState lv3 = world.getBlockState(lv2.pos());
-        return lv2.pos().isWithinDistance(entity.getPos(), 2.0) && lv3.isIn(BlockTags.BEDS) && lv3.get(BedBlock.OCCUPIED) == false;
+        return lv2.pos().isWithinDistance(entity.getEntityPos(), 2.0) && lv3.isIn(BlockTags.BEDS) && lv3.get(BedBlock.OCCUPIED) == false;
     }
 
     @Override
@@ -57,7 +57,7 @@ extends MultiTickTask<LivingEntity> {
             return false;
         }
         BlockPos lv = optional.get().pos();
-        return entity.getBrain().hasActivity(Activity.REST) && entity.getY() > (double)lv.getY() + 0.4 && lv.isWithinDistance(entity.getPos(), 1.14);
+        return entity.getBrain().hasActivity(Activity.REST) && entity.getY() > (double)lv.getY() + 0.4 && lv.isWithinDistance(entity.getEntityPos(), 1.14);
     }
 
     @Override

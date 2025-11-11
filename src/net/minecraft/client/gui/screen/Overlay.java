@@ -17,5 +17,8 @@ implements Drawable {
     public boolean pausesGame() {
         return true;
     }
+
+    public void tick() {
+    }
 }
 

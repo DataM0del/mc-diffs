@@ -3,10 +3,12 @@
  */
 package net.minecraft.inventory;
 
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.entity.ContainerUser;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -43,10 +45,14 @@ Iterable<ItemStack> {
 
     public boolean canPlayerUse(PlayerEntity var1);
 
-    default public void onOpen(PlayerEntity player) {
+    default public void onOpen(ContainerUser user) {
     }
 
-    default public void onClose(PlayerEntity player) {
+    default public void onClose(ContainerUser user) {
+    }
+
+    default public List<ContainerUser> getViewingUsers() {
+        return List.of();
     }
 
     default public boolean isValid(int slot, ItemStack stack) {

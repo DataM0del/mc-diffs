@@ -64,7 +64,7 @@ public class TextureUtil {
         for (int k = 0; k <= scales; ++k) {
             j += texture.getFormat().pixelSize() * texture.getWidth(k) * texture.getHeight(k);
         }
-        GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Texture output buffer", 9, j);
+        GpuBuffer gpuBuffer = RenderSystem.getDevice().createBuffer(() -> "Texture output buffer", GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, j);
         CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
         Runnable runnable = () -> {
             try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(gpuBuffer, true, false);){

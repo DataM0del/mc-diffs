@@ -43,6 +43,7 @@ public class ServerInfo {
     @Nullable
     private byte[] favicon;
     private ServerType serverType;
+    private int acceptedCodeOfConduct;
     private Status status = Status.INITIAL;
 
     public ServerInfo(String name, String address, ServerType serverType) {
@@ -57,6 +58,9 @@ public class ServerInfo {
         lv.putString("ip", this.address);
         lv.putNullable("icon", Codecs.BASE_64, this.favicon);
         lv.copyFromCodec(ResourcePackPolicy.CODEC, this.resourcePackPolicy);
+        if (this.acceptedCodeOfConduct != 0) {
+            lv.putInt("acceptedCodeOfConduct", this.acceptedCodeOfConduct);
+        }
         return lv;
     }
 
@@ -72,6 +76,7 @@ public class ServerInfo {
         ServerInfo lv = new ServerInfo(root.getString("name", ""), root.getString("ip", ""), ServerType.OTHER);
         lv.setFavicon(root.get("icon", Codecs.BASE_64).orElse(null));
         lv.setResourcePackPolicy(root.decode(ResourcePackPolicy.CODEC).orElse(ResourcePackPolicy.PROMPT));
+        lv.acceptedCodeOfConduct = root.getInt("acceptedCodeOfConduct", 0);
         return lv;
     }
 
@@ -94,6 +99,18 @@ public class ServerInfo {
 
     public ServerType getServerType() {
         return this.serverType;
+    }
+
+    public boolean hasAcceptedCodeOfConduct(String codeOfConductText) {
+        return this.acceptedCodeOfConduct == codeOfConductText.hashCode();
+    }
+
+    public void setAcceptedCodeOfConduct(String codeOfConductText) {
+        this.acceptedCodeOfConduct = codeOfConductText.hashCode();
+    }
+
+    public void resetAcceptedCodeOfConduct() {
+        this.acceptedCodeOfConduct = 0;
     }
 
     public void copyFrom(ServerInfo serverInfo) {
@@ -141,7 +158,7 @@ public class ServerInfo {
         private final Text name;
 
         private ResourcePackPolicy(String name) {
-            this.name = Text.translatable("addServer.resourcePack." + name);
+            this.name = Text.translatable("manageServer.resourcePack." + name);
         }
 
         public Text getName() {

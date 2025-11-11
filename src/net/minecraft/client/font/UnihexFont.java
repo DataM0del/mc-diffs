@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.IntBuffer;
 import java.util.List;
-import java.util.function.Function;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import net.fabricmc.api.EnvType;
@@ -35,7 +34,8 @@ import net.minecraft.client.font.FontLoader;
 import net.minecraft.client.font.FontType;
 import net.minecraft.client.font.Glyph;
 import net.minecraft.client.font.GlyphContainer;
-import net.minecraft.client.font.RenderableGlyph;
+import net.minecraft.client.font.GlyphMetrics;
+import net.minecraft.client.font.UploadableGlyph;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.FixedBufferInputStream;
@@ -309,23 +309,29 @@ implements Font {
         }
 
         @Override
-        public float getAdvance() {
-            return this.width() / 2 + 1;
+        public GlyphMetrics getMetrics() {
+            return new GlyphMetrics(){
+
+                @Override
+                public float getAdvance() {
+                    return this.width() / 2 + 1;
+                }
+
+                @Override
+                public float getShadowOffset() {
+                    return 0.5f;
+                }
+
+                @Override
+                public float getBoldOffset() {
+                    return 0.5f;
+                }
+            };
         }
 
         @Override
-        public float getShadowOffset() {
-            return 0.5f;
-        }
-
-        @Override
-        public float getBoldOffset() {
-            return 0.5f;
-        }
-
-        @Override
-        public BakedGlyph bake(Function<RenderableGlyph, BakedGlyph> function) {
-            return function.apply(new RenderableGlyph(){
+        public BakedGlyph bake(Glyph.AbstractGlyphBaker baker) {
+            return baker.bake(this.getMetrics(), new UploadableGlyph(){
 
                 @Override
                 public float getOversample() {
@@ -347,7 +353,7 @@ implements Font {
                     IntBuffer intBuffer = MemoryUtil.memAllocInt(this.width() * 16);
                     UnihexFont.addGlyphPixels(intBuffer, contents, left, right);
                     intBuffer.rewind();
-                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, intBuffer, NativeImage.Format.RGBA, 0, 0, x, y, this.width(), 16);
+                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, MemoryUtil.memByteBuffer(intBuffer), NativeImage.Format.RGBA, 0, 0, x, y, this.width(), 16);
                     MemoryUtil.memFree(intBuffer);
                 }
 

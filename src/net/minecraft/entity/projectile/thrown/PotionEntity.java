@@ -54,7 +54,7 @@ extends ThrownItemEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         super.onBlockHit(blockHitResult);
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         ItemStack lv = this.getStack();
@@ -74,7 +74,7 @@ extends ThrownItemEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -93,7 +93,7 @@ extends ThrownItemEntity {
 
     private void explodeWaterPotion(ServerWorld world) {
         Box lv = this.getBoundingBox().expand(4.0, 2.0, 4.0);
-        List<LivingEntity> list = this.getWorld().getEntitiesByClass(LivingEntity.class, lv, AFFECTED_BY_WATER);
+        List<LivingEntity> list = this.getEntityWorld().getEntitiesByClass(LivingEntity.class, lv, AFFECTED_BY_WATER);
         for (LivingEntity lv2 : list) {
             double d = this.squaredDistanceTo(lv2);
             if (!(d < 16.0)) continue;
@@ -103,7 +103,7 @@ extends ThrownItemEntity {
             if (!lv2.isOnFire() || !lv2.isAlive()) continue;
             lv2.extinguishWithSound();
         }
-        List<AxolotlEntity> list2 = this.getWorld().getNonSpectatingEntities(AxolotlEntity.class, lv);
+        List<AxolotlEntity> list2 = this.getEntityWorld().getNonSpectatingEntities(AxolotlEntity.class, lv);
         for (AxolotlEntity lv3 : list2) {
             lv3.hydrateFromPotion();
         }
@@ -112,22 +112,22 @@ extends ThrownItemEntity {
     protected abstract void spawnAreaEffectCloud(ServerWorld var1, ItemStack var2, HitResult var3);
 
     private void extinguishFire(BlockPos pos) {
-        BlockState lv = this.getWorld().getBlockState(pos);
+        BlockState lv = this.getEntityWorld().getBlockState(pos);
         if (lv.isIn(BlockTags.FIRE)) {
-            this.getWorld().breakBlock(pos, false, this);
+            this.getEntityWorld().breakBlock(pos, false, this);
         } else if (AbstractCandleBlock.isLitCandle(lv)) {
-            AbstractCandleBlock.extinguish(null, lv, this.getWorld(), pos);
+            AbstractCandleBlock.extinguish(null, lv, this.getEntityWorld(), pos);
         } else if (CampfireBlock.isLitCampfire(lv)) {
-            this.getWorld().syncWorldEvent(null, WorldEvents.FIRE_EXTINGUISHED, pos, 0);
-            CampfireBlock.extinguish(this.getOwner(), this.getWorld(), pos, lv);
-            this.getWorld().setBlockState(pos, (BlockState)lv.with(CampfireBlock.LIT, false));
+            this.getEntityWorld().syncWorldEvent(null, WorldEvents.FIRE_EXTINGUISHED, pos, 0);
+            CampfireBlock.extinguish(this.getOwner(), this.getEntityWorld(), pos, lv);
+            this.getEntityWorld().setBlockState(pos, (BlockState)lv.with(CampfireBlock.LIT, false));
         }
     }
 
     @Override
     public DoubleDoubleImmutablePair getKnockback(LivingEntity target, DamageSource source) {
-        double d = target.getPos().x - this.getPos().x;
-        double e = target.getPos().z - this.getPos().z;
+        double d = target.getEntityPos().x - this.getEntityPos().x;
+        double e = target.getEntityPos().z - this.getEntityPos().z;
         return DoubleDoubleImmutablePair.of(d, e);
     }
 }

@@ -7,7 +7,6 @@
  */
 package net.minecraft.client.gui.hud.spectator;
 
-import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -23,7 +22,7 @@ import net.minecraft.client.gui.hud.spectator.SpectatorMenuCommand;
 import net.minecraft.client.gui.hud.spectator.SpectatorMenuCommandGroup;
 import net.minecraft.client.gui.hud.spectator.TeleportSpectatorMenu;
 import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.text.Text;
@@ -103,9 +102,8 @@ SpectatorMenuCommand {
             if (list.isEmpty()) {
                 return Optional.empty();
             }
-            GameProfile gameProfile = ((PlayerListEntry)list.get(Random.create().nextInt(list.size()))).getProfile();
-            Supplier<SkinTextures> supplier = client.getSkinProvider().getSkinTexturesSupplier(gameProfile);
-            return Optional.of(new TeleportToSpecificTeamCommand(team, list, supplier));
+            PlayerListEntry lv2 = (PlayerListEntry)list.get(Random.create().nextInt(list.size()));
+            return Optional.of(new TeleportToSpecificTeamCommand(team, list, lv2::getSkinTextures));
         }
 
         @Override

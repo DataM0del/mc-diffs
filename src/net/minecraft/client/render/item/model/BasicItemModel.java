@@ -31,11 +31,11 @@ import net.minecraft.client.render.model.ModelSettings;
 import net.minecraft.client.render.model.ModelTextures;
 import net.minecraft.client.render.model.ResolvableModel;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -56,7 +56,7 @@ implements ItemModel {
         this.vector = Suppliers.memoize(() -> BasicItemModel.bakeQuads(this.quads));
         boolean bl = false;
         for (BakedQuad lv : quads) {
-            if (!lv.sprite().isAnimated()) continue;
+            if (!lv.sprite().getContents().isAnimated()) continue;
             bl = true;
             break;
         }
@@ -72,7 +72,7 @@ implements ItemModel {
     }
 
     @Override
-    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable HeldItemContext heldItemContext, int seed) {
         state.addModelKey(this);
         ItemRenderState.LayerRenderState lv = state.newLayer();
         if (stack.hasGlint()) {
@@ -85,7 +85,7 @@ implements ItemModel {
         int[] is = lv.initTints(j);
         for (int k = 0; k < j; ++k) {
             int l;
-            is[k] = l = this.tints.get(k).getTint(stack, world, user);
+            is[k] = l = this.tints.get(k).getTint(stack, world, heldItemContext == null ? null : heldItemContext.getEntity());
             state.addModelKey(l);
         }
         lv.setVertices(this.vector);

@@ -27,7 +27,7 @@ public abstract class ChunkLightProvider<M extends ChunkToNibbleArrayMap<M>, S e
 implements ChunkLightingView {
     public static final int field_44729 = 15;
     protected static final int field_44730 = 1;
-    protected static final long field_44731 = class_8531.packWithAllDirectionsSet(1);
+    protected static final long field_44731 = PackedInfo.packWithAllDirectionsSet(1);
     private static final int field_44732 = 512;
     protected static final Direction[] DIRECTIONS = Direction.values();
     protected final ChunkProvider chunkProvider;
@@ -144,7 +144,7 @@ implements ChunkLightingView {
     public int doLightUpdates() {
         LongIterator longIterator = this.blockPositionsToCheck.iterator();
         while (longIterator.hasNext()) {
-            this.method_51529(longIterator.nextLong());
+            this.checkForLightUpdate(longIterator.nextLong());
         }
         this.blockPositionsToCheck.clear();
         this.blockPositionsToCheck.trim(512);
@@ -162,13 +162,13 @@ implements ChunkLightingView {
             long l = this.field_44735.dequeueLong();
             long m = this.field_44735.dequeueLong();
             int j = ((LightStorage)this.lightStorage).get(l);
-            int k = class_8531.getLightLevel(m);
-            if (class_8531.method_51582(m) && j < k) {
+            int k = PackedInfo.getLightLevel(m);
+            if (PackedInfo.forceSet(m) && j < k) {
                 ((LightStorage)this.lightStorage).set(l, k);
                 j = k;
             }
             if (j == k) {
-                this.method_51531(l, m, j);
+                this.propagateLightIncrease(l, m, j);
             }
             ++i;
         }
@@ -180,18 +180,18 @@ implements ChunkLightingView {
         while (!this.field_44734.isEmpty()) {
             long l = this.field_44734.dequeueLong();
             long m = this.field_44734.dequeueLong();
-            this.method_51530(l, m);
+            this.propagateLightDecrease(l, m);
             ++i;
         }
         return i;
     }
 
-    protected void method_51565(long blockPos, long flags) {
+    protected void queueLightDecrease(long blockPos, long flags) {
         this.field_44734.enqueue(blockPos);
         this.field_44734.enqueue(flags);
     }
 
-    protected void method_51566(long blockPos, long flags) {
+    protected void queueLightIncrease(long blockPos, long flags) {
         this.field_44735.enqueue(blockPos);
         this.field_44735.enqueue(flags);
     }
@@ -220,71 +220,71 @@ implements ChunkLightingView {
         return ((LightStorage)this.lightStorage).getStatus(sectionPos);
     }
 
-    protected abstract void method_51529(long var1);
+    protected abstract void checkForLightUpdate(long var1);
 
-    protected abstract void method_51531(long var1, long var3, int var5);
+    protected abstract void propagateLightIncrease(long var1, long var3, int var5);
 
-    protected abstract void method_51530(long var1, long var3);
+    protected abstract void propagateLightDecrease(long var1, long var3);
 
-    public static class class_8531 {
+    public static class PackedInfo {
         private static final int DIRECTION_BIT_OFFSET = 4;
         private static final int field_44738 = 6;
-        private static final long field_44739 = 15L;
+        private static final long LIGHT_LEVEL_MASK = 15L;
         private static final long DIRECTION_BIT_MASK = 1008L;
-        private static final long field_44741 = 1024L;
-        private static final long field_44742 = 2048L;
+        private static final long TRIVIAL_FLAG = 1024L;
+        private static final long FORCE_SET_FLAG = 2048L;
 
         public static long packWithOneDirectionCleared(int lightLevel, Direction direction) {
-            long l = class_8531.clearDirectionBit(1008L, direction);
-            return class_8531.withLightLevel(l, lightLevel);
+            long l = PackedInfo.clearDirectionBit(1008L, direction);
+            return PackedInfo.withLightLevel(l, lightLevel);
         }
 
         public static long packWithAllDirectionsSet(int lightLevel) {
-            return class_8531.withLightLevel(1008L, lightLevel);
+            return PackedInfo.withLightLevel(1008L, lightLevel);
         }
 
-        public static long method_51573(int lightLevel, boolean trivial) {
+        public static long packWithForce(int lightLevel, boolean trivial) {
             long l = 1008L;
             l |= 0x800L;
             if (trivial) {
                 l |= 0x400L;
             }
-            return class_8531.withLightLevel(l, lightLevel);
+            return PackedInfo.withLightLevel(l, lightLevel);
         }
 
         public static long packWithOneDirectionCleared(int lightLevel, boolean trivial, Direction direction) {
-            long l = class_8531.clearDirectionBit(1008L, direction);
+            long l = PackedInfo.clearDirectionBit(1008L, direction);
             if (trivial) {
                 l |= 0x400L;
             }
-            return class_8531.withLightLevel(l, lightLevel);
+            return PackedInfo.withLightLevel(l, lightLevel);
         }
 
-        public static long method_51579(int lightLevel, boolean trivial, Direction direction) {
+        public static long packWithRepropagate(int lightLevel, boolean trivial, Direction direction) {
             long l = 0L;
             if (trivial) {
                 l |= 0x400L;
             }
-            l = class_8531.setDirectionBit(l, direction);
-            return class_8531.withLightLevel(l, lightLevel);
+            l = PackedInfo.setDirectionBit(l, direction);
+            return PackedInfo.withLightLevel(l, lightLevel);
         }
 
-        public static long method_51578(boolean down, boolean north, boolean south, boolean west, boolean east) {
-            long l = class_8531.withLightLevel(0L, 15);
+        public static long packSkyLightPropagation(boolean down, boolean north, boolean south, boolean west, boolean east) {
+            long l = PackedInfo.withLightLevel(0L, 15);
             if (down) {
-                l = class_8531.setDirectionBit(l, Direction.DOWN);
+                l = PackedInfo.setDirectionBit(l, Direction.DOWN);
             }
             if (north) {
-                l = class_8531.setDirectionBit(l, Direction.NORTH);
+                l = PackedInfo.setDirectionBit(l, Direction.NORTH);
             }
             if (south) {
-                l = class_8531.setDirectionBit(l, Direction.SOUTH);
+                l = PackedInfo.setDirectionBit(l, Direction.SOUTH);
             }
             if (west) {
-                l = class_8531.setDirectionBit(l, Direction.WEST);
+                l = PackedInfo.setDirectionBit(l, Direction.WEST);
             }
             if (east) {
-                l = class_8531.setDirectionBit(l, Direction.EAST);
+                l = PackedInfo.setDirectionBit(l, Direction.EAST);
             }
             return l;
         }
@@ -297,7 +297,7 @@ implements ChunkLightingView {
             return (packed & 0x400L) != 0L;
         }
 
-        public static boolean method_51582(long packed) {
+        public static boolean forceSet(long packed) {
             return (packed & 0x800L) != 0L;
         }
 

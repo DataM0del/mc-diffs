@@ -20,17 +20,13 @@ extends LivingEntityRenderState {
     public float headAngle;
     public boolean sheared;
     public DyeColor color = DyeColor.WHITE;
-    public int id;
+    public boolean rainbow;
 
     public int getRgbColor() {
-        if (this.isJeb()) {
+        if (this.rainbow) {
             return ColorLerper.lerpColor(ColorLerper.Type.SHEEP, this.age);
         }
         return ColorLerper.Type.SHEEP.getArgb(this.color);
-    }
-
-    public boolean isJeb() {
-        return this.customName != null && "jeb_".equals(this.customName.getString());
     }
 }
 

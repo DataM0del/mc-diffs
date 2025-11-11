@@ -45,6 +45,7 @@ public class EntitySelector {
     private final boolean includesNonPlayers;
     private final boolean localWorldOnly;
     private final List<Predicate<Entity>> predicates;
+    @Nullable
     private final NumberRange.DoubleRange distance;
     private final Function<Vec3d, Vec3d> positionOffset;
     @Nullable
@@ -58,7 +59,7 @@ public class EntitySelector {
     private final TypeFilter<Entity, ?> entityFilter;
     private final boolean usesAt;
 
-    public EntitySelector(int count, boolean includesNonPlayers, boolean localWorldOnly, List<Predicate<Entity>> predicates, NumberRange.DoubleRange distance, Function<Vec3d, Vec3d> positionOffset, @Nullable Box box, BiConsumer<Vec3d, List<? extends Entity>> sorter, boolean senderOnly, @Nullable String playerName, @Nullable UUID uuid, @Nullable EntityType<?> type, boolean usesAt) {
+    public EntitySelector(int count, boolean includesNonPlayers, boolean localWorldOnly, List<Predicate<Entity>> predicates, @Nullable NumberRange.DoubleRange distance, Function<Vec3d, Vec3d> positionOffset, @Nullable Box box, BiConsumer<Vec3d, List<? extends Entity>> sorter, boolean senderOnly, @Nullable String playerName, @Nullable UUID uuid, @Nullable EntityType<?> type, boolean usesAt) {
         this.limit = count;
         this.includesNonPlayers = includesNonPlayers;
         this.localWorldOnly = localWorldOnly;
@@ -232,7 +233,7 @@ public class EntitySelector {
         boolean bl3;
         boolean bl2;
         boolean bl = enabledFeatures != null;
-        int i = (bl ? 1 : 0) + ((bl2 = box != null) ? 1 : 0) + ((bl3 = !this.distance.isDummy()) ? 1 : 0);
+        int i = (bl ? 1 : 0) + ((bl2 = box != null) ? 1 : 0) + ((bl3 = this.distance != null) ? 1 : 0);
         if (i == 0) {
             list = this.predicates;
         } else {

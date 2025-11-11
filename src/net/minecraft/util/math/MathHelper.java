@@ -94,6 +94,11 @@ public class MathHelper {
         return value > (double)i ? i + 1 : i;
     }
 
+    public static long ceilLong(double value) {
+        long l = (long)value;
+        return value > (double)l ? l + 1L : l;
+    }
+
     public static int clamp(int value, int min, int max) {
         return java.lang.Math.min(java.lang.Math.max(value, min), max);
     }
@@ -137,13 +142,7 @@ public class MathHelper {
     }
 
     public static double absMax(double a, double b) {
-        if (a < 0.0) {
-            a = -a;
-        }
-        if (b < 0.0) {
-            b = -b;
-        }
-        return java.lang.Math.max(a, b);
+        return java.lang.Math.max(java.lang.Math.abs(a), java.lang.Math.abs(b));
     }
 
     public static int floorDiv(int dividend, int divisor) {
@@ -683,27 +682,25 @@ public class MathHelper {
 
     public static IntStream stream(int seed, int lowerBound, int upperBound, int steps) {
         if (lowerBound > upperBound) {
-            throw new IllegalArgumentException(String.format(Locale.ROOT, "upperbound %d expected to be > lowerBound %d", upperBound, lowerBound));
+            throw new IllegalArgumentException(String.format(Locale.ROOT, "upperBound %d expected to be > lowerBound %d", upperBound, lowerBound));
         }
         if (steps < 1) {
-            throw new IllegalArgumentException(String.format(Locale.ROOT, "steps expected to be >= 1, was %d", steps));
+            throw new IllegalArgumentException(String.format(Locale.ROOT, "step size expected to be >= 1, was %d", steps));
         }
-        if (seed < lowerBound || seed > upperBound) {
-            return IntStream.empty();
-        }
-        return IntStream.iterate(seed, i2 -> {
-            int m = java.lang.Math.abs(seed - i2);
-            return seed - m >= lowerBound || seed + m <= upperBound;
+        int m = MathHelper.clamp(seed, lowerBound, upperBound);
+        return IntStream.iterate(m, i2 -> {
+            int m = java.lang.Math.abs(m - i2);
+            return m - m >= lowerBound || m + m <= upperBound;
         }, i2 -> {
             int o;
             boolean bl2;
-            boolean bl = i2 <= seed;
-            int n = java.lang.Math.abs(seed - i2);
-            boolean bl3 = bl2 = seed + n + steps <= upperBound;
-            if (!(bl && bl2 || (o = seed - n - (bl ? steps : 0)) < lowerBound)) {
+            boolean bl = i2 <= m;
+            int n = java.lang.Math.abs(m - i2);
+            boolean bl3 = bl2 = m + n + steps <= upperBound;
+            if (!(bl && bl2 || (o = m - n - (bl ? steps : 0)) < lowerBound)) {
                 return o;
             }
-            return seed + n + steps;
+            return m + n + steps;
         });
     }
 

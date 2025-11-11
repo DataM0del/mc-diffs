@@ -21,7 +21,6 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.BakedGlyph;
@@ -30,7 +29,8 @@ import net.minecraft.client.font.FontLoader;
 import net.minecraft.client.font.FontType;
 import net.minecraft.client.font.Glyph;
 import net.minecraft.client.font.GlyphContainer;
-import net.minecraft.client.font.RenderableGlyph;
+import net.minecraft.client.font.GlyphMetrics;
+import net.minecraft.client.font.UploadableGlyph;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
@@ -69,13 +69,13 @@ implements Font {
     record BitmapFontGlyph(float scaleFactor, NativeImage image, int x, int y, int width, int height, int advance, int ascent) implements Glyph
     {
         @Override
-        public float getAdvance() {
-            return this.advance;
+        public GlyphMetrics getMetrics() {
+            return GlyphMetrics.empty(this.advance);
         }
 
         @Override
-        public BakedGlyph bake(Function<RenderableGlyph, BakedGlyph> function) {
-            return function.apply(new RenderableGlyph(){
+        public BakedGlyph bake(Glyph.AbstractGlyphBaker baker) {
+            return baker.bake(this.getMetrics(), new UploadableGlyph(){
 
                 @Override
                 public float getOversample() {

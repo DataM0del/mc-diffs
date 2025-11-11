@@ -9,7 +9,6 @@ package net.minecraft.client.realms.gui.screen;
 
 import com.google.common.collect.Lists;
 import com.google.common.util.concurrent.RateLimiter;
-import com.mojang.authlib.yggdrasil.ProfileResult;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,6 +27,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.PlayerSkinDrawer;
@@ -56,7 +56,7 @@ import net.minecraft.client.gui.widget.SimplePositioningWidget;
 import net.minecraft.client.gui.widget.TextIconButtonWidget;
 import net.minecraft.client.gui.widget.TexturedButtonWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
-import net.minecraft.client.input.KeyCodes;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.realms.Ping;
 import net.minecraft.client.realms.RealmsAvailability;
 import net.minecraft.client.realms.RealmsClient;
@@ -82,6 +82,8 @@ import net.minecraft.client.realms.util.RealmsPersistence;
 import net.minecraft.client.realms.util.RealmsServerFilterer;
 import net.minecraft.client.realms.util.RealmsUtil;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.client.texture.PlayerSkinCache;
+import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.MutableText;
@@ -91,7 +93,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Urls;
 import net.minecraft.util.Util;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.GameMode;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
@@ -140,8 +141,6 @@ extends RealmsScreen {
     private static final int field_45212 = 11;
     private static final int field_46670 = 40;
     private static final int field_46671 = 20;
-    private static final int field_46215 = 216;
-    private static final int field_46216 = 36;
     private static final boolean GAME_ON_SNAPSHOT;
     private static boolean showingSnapshotRealms;
     private final CompletableFuture<RealmsAvailability.Info> availabilityInfo = RealmsAvailability.check();
@@ -163,7 +162,6 @@ extends RealmsScreen {
     private volatile boolean trialAvailable;
     @Nullable
     private volatile String newsLink;
-    long lastPlayButtonClickTime;
     final List<RealmsNotification> notifications = new ArrayList<RealmsNotification>();
     private ButtonWidget purchaseButton;
     private NotificationButtonWidget inviteButton;
@@ -183,7 +181,7 @@ extends RealmsScreen {
         this.serverFilterer = new RealmsServerFilterer(this.client);
         this.realmSelectionList = new RealmSelectionList();
         MutableText lv = Text.translatable("mco.invites.title");
-        this.inviteButton = new NotificationButtonWidget(lv, INVITE_ICON_TEXTURE, button -> this.client.setScreen(new RealmsPendingInvitesScreen(this, lv)));
+        this.inviteButton = new NotificationButtonWidget(lv, INVITE_ICON_TEXTURE, button -> this.client.setScreen(new RealmsPendingInvitesScreen(this, lv)), null);
         MutableText lv2 = Text.translatable("mco.news");
         this.newsButton = new NotificationButtonWidget(lv2, NEWS_ICON_TEXTURE, button -> {
             String string = this.newsLink;
@@ -197,8 +195,7 @@ extends RealmsScreen {
                 RealmsPersistence.writeFile(lv);
                 this.newsButton.setNotificationCount(0);
             }
-        });
-        this.newsButton.setTooltip(Tooltip.of(lv2));
+        }, lv2);
         this.playButton = ButtonWidget.builder(PLAY_TEXT, button -> RealmsMainScreen.play(this.getSelectedServer(), this)).width(100).build();
         this.configureButton = ButtonWidget.builder(CONFIGURE_TEXT, button -> this.configureClicked(this.getSelectedServer())).width(100).build();
         this.renewButton = ButtonWidget.builder(EXPIRED_RENEW_TEXT, button -> this.onRenew(this.getSelectedServer())).width(100).build();
@@ -320,7 +317,7 @@ extends RealmsScreen {
         DirectionalLayoutWidget lv = DirectionalLayoutWidget.vertical().spacing(8);
         lv.getMainPositioner().alignHorizontalCenter();
         lv.add(IconWidget.create(130, 64, NO_REALMS_TEXTURE, 130, 64));
-        NarratedMultilineTextWidget lv2 = new NarratedMultilineTextWidget(308, NO_REALMS_TEXT, this.textRenderer, false, true, 4);
+        NarratedMultilineTextWidget lv2 = new NarratedMultilineTextWidget(308, NO_REALMS_TEXT, this.textRenderer, false, NarratedMultilineTextWidget.BackgroundRendering.NEVER, 4);
         lv.add(lv2);
         return lv;
     }
@@ -453,7 +450,7 @@ extends RealmsScreen {
     }
 
     private void refresh() {
-        this.realmSelectionList.refresh(this, this.getSelectedServer());
+        this.realmSelectionList.refresh(this);
         this.updateLoadStatus();
         this.refreshButtons();
     }
@@ -485,8 +482,13 @@ extends RealmsScreen {
     private void onRenew(@Nullable RealmsServer realmsServer) {
         if (realmsServer != null) {
             String string = Urls.getExtendJavaRealmsUrl(realmsServer.remoteSubscriptionId, this.client.getSession().getUuidOrNull(), realmsServer.expiredTrial);
-            this.client.keyboard.setClipboard(string);
-            Util.getOperatingSystem().open(string);
+            this.client.setScreen(new ConfirmLinkScreen(bl -> {
+                if (bl) {
+                    Util.getOperatingSystem().open(string);
+                } else {
+                    this.client.setScreen(this);
+                }
+            }, string, true));
         }
     }
 
@@ -691,19 +693,31 @@ extends RealmsScreen {
             return 300;
         }
 
-        void refresh(RealmsMainScreen mainScreen, @Nullable RealmsServer selectedServer) {
+        void refresh(RealmsMainScreen mainScreen) {
+            Entry lv = (Entry)this.getSelectedOrNull();
             this.clearEntries();
-            for (RealmsNotification lv : RealmsMainScreen.this.notifications) {
-                if (!(lv instanceof RealmsNotification.VisitUrl)) continue;
-                RealmsNotification.VisitUrl lv2 = (RealmsNotification.VisitUrl)lv;
-                this.addVisitEntries(lv2, mainScreen);
-                RealmsMainScreen.this.markAsSeen(List.of(lv));
+            for (RealmsNotification lv2 : RealmsMainScreen.this.notifications) {
+                if (!(lv2 instanceof RealmsNotification.VisitUrl)) continue;
+                RealmsNotification.VisitUrl lv3 = (RealmsNotification.VisitUrl)lv2;
+                this.addVisitEntries(lv3, mainScreen, lv);
+                RealmsMainScreen.this.markAsSeen(List.of(lv2));
                 break;
             }
-            this.addServerEntries(selectedServer);
+            this.addServerEntries(lv);
         }
 
-        private void addServerEntries(@Nullable RealmsServer selectedServer) {
+        private void addVisitEntries(RealmsNotification.VisitUrl url, RealmsMainScreen mainScreen, @Nullable Entry selectedEntry) {
+            VisitUrlNotification lv3;
+            Text lv = url.getDefaultMessage();
+            int i = RealmsMainScreen.this.textRenderer.getWrappedLinesHeight(lv, VisitUrlNotification.getTextWidth(this.getRowWidth()));
+            VisitUrlNotification lv2 = new VisitUrlNotification(mainScreen, i, lv, url);
+            this.addEntry(lv2, 38 + i);
+            if (selectedEntry instanceof VisitUrlNotification && (lv3 = (VisitUrlNotification)selectedEntry).getMessage().equals(lv)) {
+                this.setSelected(lv2);
+            }
+        }
+
+        private void addServerEntries(@Nullable Entry selectedEntry) {
             for (RealmsServer lv : RealmsMainScreen.this.availableSnapshotServers) {
                 this.addEntry(new SnapshotEntry(lv));
             }
@@ -716,20 +730,11 @@ extends RealmsScreen {
                     lv2 = new RealmSelectionListEntry(lv);
                 }
                 this.addEntry(lv2);
-                if (selectedServer == null || selectedServer.id != lv.id) continue;
+                if (!(selectedEntry instanceof RealmSelectionListEntry)) continue;
+                RealmSelectionListEntry lv3 = (RealmSelectionListEntry)selectedEntry;
+                if (lv3.server.id != lv.id) continue;
                 this.setSelected(lv2);
             }
-        }
-
-        private void addVisitEntries(RealmsNotification.VisitUrl url, RealmsMainScreen mainScreen) {
-            Text lv = url.getDefaultMessage();
-            int i = RealmsMainScreen.this.textRenderer.getWrappedLinesHeight(lv, 216);
-            int j = MathHelper.ceilDiv(i + 7, 36) - 1;
-            this.addEntry(new VisitUrlNotification(lv, j + 2, url));
-            for (int k = 0; k < j; ++k) {
-                this.addEntry(new EmptyEntry(RealmsMainScreen.this));
-            }
-            this.addEntry(new VisitButtonEntry(url.createButton(mainScreen)));
         }
     }
 
@@ -742,8 +747,8 @@ extends RealmsScreen {
         private static final int TEXTURE_SIZE = 14;
         private int notificationCount;
 
-        public NotificationButtonWidget(Text message, Identifier texture, ButtonWidget.PressAction onPress) {
-            super(20, 20, message, 14, 14, texture, onPress, null);
+        public NotificationButtonWidget(Text message, Identifier texture, ButtonWidget.PressAction onPress, @Nullable Text tooltip) {
+            super(20, 20, message, 14, 14, new ButtonTextures(texture), onPress, tooltip, null);
         }
 
         int getNotificationCount() {
@@ -785,8 +790,9 @@ extends RealmsScreen {
     extends Entry {
         private static final Text ONLINE_PLAYERS_TEXT = Text.translatable("mco.onlinePlayers");
         private static final int field_52120 = 9;
+        private static final int field_62084 = 3;
         private static final int field_32054 = 36;
-        private final RealmsServer server;
+        final RealmsServer server;
         private final TooltipState tooltip;
 
         public RealmSelectionListEntry(RealmsServer server) {
@@ -801,35 +807,44 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
             if (this.server.state == RealmsServer.State.UNINITIALIZED) {
-                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, NEW_REALM_ICON_TEXTURE, x - 5, y + entryHeight / 2 - 10, 40, 20);
-                int p = y + entryHeight / 2 - ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight / 2;
-                context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, UNINITIALIZED_TEXT, x + 40 - 2, p, RealmsScreen.GREEN);
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, NEW_REALM_ICON_TEXTURE, this.getContentX() - 5, this.getContentMiddleY() - 10, 40, 20);
+                int k = this.getContentMiddleY() - ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight / 2;
+                context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, UNINITIALIZED_TEXT, this.getContentX() + 40 - 2, k, RealmsScreen.GREEN);
                 return;
             }
-            RealmsUtil.drawPlayerHead(context, x, y, 32, this.server.ownerUUID);
-            this.drawServerNameAndVersion(context, y, x, entryWidth, -1, this.server);
-            this.drawDescription(context, y, x, entryWidth, this.server);
-            this.drawOwnerOrExpiredText(context, y, x, this.server);
-            this.renderStatusIcon(this.server, context, x + entryWidth, y, mouseX, mouseY);
-            boolean bl2 = this.drawPlayers(context, y, x, entryWidth, entryHeight, mouseX, mouseY, tickProgress);
+            RealmsUtil.drawPlayerHead(context, this.getContentX(), this.getContentY(), 32, this.server.ownerUUID);
+            this.drawServerNameAndVersion(context, this.getContentY(), this.getContentX(), this.getContentWidth(), -1, this.server);
+            this.drawDescription(context, this.getContentY(), this.getContentX(), this.getContentWidth(), this.server);
+            this.drawOwnerOrExpiredText(context, this.getContentY(), this.getContentX(), this.server);
+            this.renderStatusIcon(this.server, context, this.getContentRightEnd(), this.getContentY(), mouseX, mouseY);
+            boolean bl2 = this.drawPlayers(context, this.getContentY(), this.getContentX(), this.getContentWidth(), this.getContentHeight(), mouseX, mouseY, deltaTicks);
             if (!bl2) {
-                this.tooltip.render(context, mouseX, mouseY, hovered, this.isFocused(), new ScreenRect(x, y, entryWidth, entryHeight));
+                this.tooltip.render(context, mouseX, mouseY, hovered, this.isFocused(), new ScreenRect(this.getContentX(), this.getContentY(), this.getContentWidth(), this.getContentHeight()));
             }
         }
 
-        private boolean drawPlayers(DrawContext context, int top, int left, int width, int height, int mouseX, int mouseY, float tickProgress) {
-            List<ProfileResult> list = RealmsMainScreen.this.onlinePlayers.get(this.server.id);
-            if (!list.isEmpty()) {
-                int o = left + width - 21;
-                int p = top + height - 9 - 2;
-                int q = o;
-                for (int r = 0; r < list.size(); ++r) {
-                    PlayerSkinDrawer.draw(context, MinecraftClient.getInstance().getSkinProvider().getSkinTextures(list.get(r).profile()), q -= 9 + (r == 0 ? 0 : 3), p, 9);
+        private boolean drawPlayers(DrawContext arg, int top, int left, int width, int height, int mouseX, int mouseY, float tickProgress) {
+            List<ProfileComponent> list = RealmsMainScreen.this.onlinePlayers.get(this.server.id);
+            int o = list.size();
+            if (o > 0) {
+                int p = left + width - 21;
+                int q = top + height - 9 - 2;
+                int r = 9 * o + 3 * (o - 1);
+                int s = p - r;
+                ArrayList<PlayerSkinCache.Entry> list2 = mouseX >= s && mouseX <= p && mouseY >= q && mouseY <= q + 9 ? new ArrayList<PlayerSkinCache.Entry>(o) : null;
+                PlayerSkinCache lv = RealmsMainScreen.this.client.getPlayerSkinCache();
+                for (int t = 0; t < list.size(); ++t) {
+                    ProfileComponent lv2 = list.get(t);
+                    PlayerSkinCache.Entry lv3 = lv.get(lv2);
+                    int u = s + 12 * t;
+                    PlayerSkinDrawer.draw(arg, lv3.getTextures(), u, q, 9);
+                    if (list2 == null) continue;
+                    list2.add(lv3);
                 }
-                if (mouseX >= q && mouseX <= o && mouseY >= p && mouseY <= p + 9) {
-                    context.drawTooltip(RealmsMainScreen.this.textRenderer, List.of(ONLINE_PLAYERS_TEXT), Optional.of(new ProfilesTooltipComponent.ProfilesData(list)), mouseX, mouseY);
+                if (list2 != null) {
+                    arg.drawTooltip(RealmsMainScreen.this.textRenderer, List.of(ONLINE_PLAYERS_TEXT), Optional.of(new ProfilesTooltipComponent.ProfilesData(list2)), mouseX, mouseY);
                     return true;
                 }
             }
@@ -848,21 +863,18 @@ extends RealmsScreen {
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(Click click, boolean doubled) {
             if (this.server.state == RealmsServer.State.UNINITIALIZED) {
                 this.createRealm();
-            } else if (this.server.shouldAllowPlay()) {
-                if (Util.getMeasuringTimeMs() - RealmsMainScreen.this.lastPlayButtonClickTime < 250L && this.isFocused()) {
-                    this.play();
-                }
-                RealmsMainScreen.this.lastPlayButtonClickTime = Util.getMeasuringTimeMs();
+            } else if (this.server.shouldAllowPlay() && doubled && this.isFocused()) {
+                this.play();
             }
             return true;
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (KeyCodes.isToggle(keyCode)) {
+        public boolean keyPressed(KeyInput input) {
+            if (input.isEnterOrSpace()) {
                 if (this.server.state == RealmsServer.State.UNINITIALIZED) {
                     this.createRealm();
                     return true;
@@ -872,7 +884,7 @@ extends RealmsScreen {
                     return true;
                 }
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            return super.keyPressed(input);
         }
 
         @Override
@@ -1048,13 +1060,13 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            this.renderStatusIcon(this.server, context, x + entryWidth, y, mouseX, mouseY);
-            RealmsUtil.drawPlayerHead(context, x, y, 32, this.server.ownerUUID);
-            this.drawServerNameAndVersion(context, y, x, entryWidth, -8355712, this.server);
-            this.drawDescription(context, y, x, entryWidth, this.server);
-            this.drawOwnerOrExpiredText(context, y, x, this.server);
-            this.tooltip.render(context, mouseX, mouseY, hovered, this.isFocused(), new ScreenRect(x, y, entryWidth, entryHeight));
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            this.renderStatusIcon(this.server, context, this.getContentRightEnd(), this.getContentY(), mouseX, mouseY);
+            RealmsUtil.drawPlayerHead(context, this.getContentX(), this.getContentY(), 32, this.server.ownerUUID);
+            this.drawServerNameAndVersion(context, this.getContentY(), this.getContentX(), this.getContentWidth(), -8355712, this.server);
+            this.drawDescription(context, this.getContentY(), this.getContentX(), this.getContentWidth(), this.server);
+            this.drawOwnerOrExpiredText(context, this.getContentY(), this.getContentX(), this.server);
+            this.tooltip.render(context, mouseX, mouseY, hovered, this.isFocused(), new ScreenRect(this.getContentX(), this.getContentY(), this.getContentWidth(), this.getContentHeight()));
         }
 
         @Override
@@ -1077,27 +1089,27 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, NEW_REALM_ICON_TEXTURE, x - 5, y + entryHeight / 2 - 10, 40, 20);
-            int p = y + entryHeight / 2 - ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight / 2;
-            context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, START_TEXT, x + 40 - 2, p - 5, RealmsScreen.GREEN);
-            context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, Text.translatable("mco.snapshot.description", Objects.requireNonNullElse(this.server.name, "unknown server")), x + 40 - 2, p + 5, Colors.GRAY);
-            this.tooltip.render(context, mouseX, mouseY, hovered, this.isFocused(), new ScreenRect(x, y, entryWidth, entryHeight));
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, NEW_REALM_ICON_TEXTURE, this.getContentX() - 5, this.getContentMiddleY() - 10, 40, 20);
+            int k = this.getContentMiddleY() - ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight / 2;
+            context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, START_TEXT, this.getContentX() + 40 - 2, k - 5, RealmsScreen.GREEN);
+            context.drawTextWithShadow(RealmsMainScreen.this.textRenderer, Text.translatable("mco.snapshot.description", Objects.requireNonNullElse(this.server.name, "unknown server")), this.getContentX() + 40 - 2, k + 5, Colors.GRAY);
+            this.tooltip.render(context, mouseX, mouseY, hovered, this.isFocused(), new ScreenRect(this.getContentX(), this.getContentY(), this.getContentWidth(), this.getContentHeight()));
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        public boolean mouseClicked(Click click, boolean doubled) {
             this.showPopup();
             return true;
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (KeyCodes.isToggle(keyCode)) {
+        public boolean keyPressed(KeyInput input) {
+            if (input.isEnterOrSpace()) {
                 this.showPopup();
                 return false;
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            return super.keyPressed(input);
         }
 
         private void showPopup() {
@@ -1112,137 +1124,89 @@ extends RealmsScreen {
     }
 
     @Environment(value=EnvType.CLIENT)
-    class VisitButtonEntry
-    extends Entry {
-        private final ButtonWidget button;
-
-        public VisitButtonEntry(ButtonWidget button) {
-            this.button = button;
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            this.button.mouseClicked(mouseX, mouseY, button);
-            return super.mouseClicked(mouseX, mouseY, button);
-        }
-
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (this.button.keyPressed(keyCode, scanCode, modifiers)) {
-                return true;
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
-
-        @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            this.button.setPosition(RealmsMainScreen.this.width / 2 - 75, y + 4);
-            this.button.render(context, mouseX, mouseY, tickProgress);
-        }
-
-        @Override
-        public void setFocused(boolean focused) {
-            super.setFocused(focused);
-            this.button.setFocused(focused);
-        }
-
-        @Override
-        public Text getNarration() {
-            return this.button.getMessage();
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    class EmptyEntry
-    extends Entry {
-        EmptyEntry(RealmsMainScreen arg) {
-        }
-
-        @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-        }
-
-        @Override
-        public Text getNarration() {
-            return Text.empty();
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
     class VisitUrlNotification
     extends Entry {
         private static final int field_43002 = 40;
-        private static final int field_43004 = -12303292;
+        public static final int field_62554 = 7;
+        public static final int field_62082 = 38;
         private final Text message;
-        private final int lines;
         private final List<ClickableWidget> gridChildren = new ArrayList<ClickableWidget>();
         @Nullable
         private final CrossButton dismissButton;
         private final MultilineTextWidget textWidget;
         private final GridWidget grid;
         private final SimplePositioningWidget textGrid;
+        private final ButtonWidget urlButton;
         private int width = -1;
 
-        public VisitUrlNotification(Text message, int lines, RealmsNotification notification) {
+        public VisitUrlNotification(RealmsMainScreen parent, int lines, Text message, RealmsNotification.VisitUrl url) {
             this.message = message;
-            this.lines = lines;
             this.grid = new GridWidget();
-            int j = 7;
             this.grid.add(IconWidget.create(20, 20, INFO_ICON_TEXTURE), 0, 0, this.grid.copyPositioner().margin(7, 7, 0, 0));
             this.grid.add(EmptyWidget.ofWidth(40), 0, 0);
-            this.textGrid = this.grid.add(new SimplePositioningWidget(0, ((RealmsMainScreen)RealmsMainScreen.this).textRenderer.fontHeight * 3 * (lines - 1)), 0, 1, this.grid.copyPositioner().marginTop(7));
+            this.textGrid = this.grid.add(new SimplePositioningWidget(0, lines), 0, 1, this.grid.copyPositioner().marginTop(7));
             this.textWidget = this.textGrid.add(new MultilineTextWidget(message, RealmsMainScreen.this.textRenderer).setCentered(true), this.textGrid.copyPositioner().alignHorizontalCenter().alignTop());
             this.grid.add(EmptyWidget.ofWidth(40), 0, 2);
-            this.dismissButton = notification.isDismissable() ? this.grid.add(new CrossButton(button -> RealmsMainScreen.this.dismissNotification(notification.getUuid()), Text.translatable("mco.notification.dismiss")), 0, 2, this.grid.copyPositioner().alignRight().margin(0, 7, 7, 0)) : null;
+            this.dismissButton = url.isDismissable() ? this.grid.add(new CrossButton(button -> RealmsMainScreen.this.dismissNotification(url.getUuid()), Text.translatable("mco.notification.dismiss")), 0, 2, this.grid.copyPositioner().alignRight().margin(0, 7, 7, 0)) : null;
+            this.urlButton = this.grid.add(url.createButton(parent), 1, 1, this.grid.copyPositioner().alignHorizontalCenter().margin(4));
             this.grid.forEachChild(this.gridChildren::add);
         }
 
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (this.dismissButton != null && this.dismissButton.keyPressed(keyCode, scanCode, modifiers)) {
+        public boolean keyPressed(KeyInput input) {
+            if (this.dismissButton != null && this.dismissButton.keyPressed(input)) {
                 return true;
             }
-            return super.keyPressed(keyCode, scanCode, modifiers);
+            if (this.urlButton.keyPressed(input)) {
+                return true;
+            }
+            return super.keyPressed(input);
         }
 
-        private void setWidth(int width) {
-            if (this.width != width) {
-                this.updateWidth(width);
-                this.width = width;
+        private void setWidth() {
+            int i = this.getContentWidth();
+            if (this.width != i) {
+                this.updateWidth(i);
+                this.width = i;
             }
         }
 
         private void updateWidth(int width) {
-            int j = width - 80;
+            int j = VisitUrlNotification.getTextWidth(width);
             this.textGrid.setMinWidth(j);
             this.textWidget.setMaxWidth(j);
             this.grid.refreshPositions();
         }
 
-        @Override
-        public void drawBorder(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            super.drawBorder(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, tickProgress);
-            context.drawBorder(x - 2, y - 2, entryWidth, 36 * this.lines - 2, -12303292);
+        public static int getTextWidth(int width) {
+            return width - 80;
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            this.grid.setPosition(x, y);
-            this.setWidth(entryWidth - 4);
-            this.gridChildren.forEach(child -> child.render(context, mouseX, mouseY, tickProgress));
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            this.grid.setPosition(this.getContentX(), this.getContentY());
+            this.setWidth();
+            this.gridChildren.forEach(child -> child.render(context, mouseX, mouseY, deltaTicks));
         }
 
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (this.dismissButton != null) {
-                this.dismissButton.mouseClicked(mouseX, mouseY, button);
+        public boolean mouseClicked(Click click, boolean doubled) {
+            if (this.dismissButton != null && this.dismissButton.mouseClicked(click, doubled)) {
+                return true;
             }
-            return super.mouseClicked(mouseX, mouseY, button);
+            if (this.urlButton.mouseClicked(click, doubled)) {
+                return true;
+            }
+            return super.mouseClicked(click, doubled);
+        }
+
+        public Text getMessage() {
+            return this.message;
         }
 
         @Override
         public Text getNarration() {
-            return this.message;
+            return this.getMessage();
         }
     }
 }

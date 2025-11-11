@@ -12,11 +12,12 @@ import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.HorizontalFacingBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.entity.BlockEntity;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.LecternBlockEntity;
 import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.ai.pathing.NavigationType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
@@ -80,12 +81,12 @@ extends BlockWithEntity {
 
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
-        NbtComponent lv4;
+        TypedEntityData<BlockEntityType<?>> lv4;
         World lv = ctx.getWorld();
         ItemStack lv2 = ctx.getStack();
         PlayerEntity lv3 = ctx.getPlayer();
         boolean bl = false;
-        if (!lv.isClient && lv3 != null && lv3.isCreativeLevelTwoOp() && (lv4 = lv2.getOrDefault(DataComponentTypes.BLOCK_ENTITY_DATA, NbtComponent.DEFAULT)).contains("Book")) {
+        if (!lv.isClient() && lv3 != null && lv3.isCreativeLevelTwoOp() && (lv4 = lv2.get(DataComponentTypes.BLOCK_ENTITY_DATA)) != null && lv4.contains("Book")) {
             bl = true;
         }
         return (BlockState)((BlockState)this.getDefaultState().with(FACING, ctx.getHorizontalPlayerFacing().getOpposite())).with(HAS_BOOK, bl);
@@ -123,7 +124,7 @@ extends BlockWithEntity {
 
     public static boolean putBookIfAbsent(@Nullable LivingEntity user, World world, BlockPos pos, BlockState state, ItemStack stack) {
         if (!state.get(HAS_BOOK).booleanValue()) {
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 LecternBlock.putBook(user, world, pos, state, stack);
             }
             return true;
@@ -197,7 +198,7 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         BlockEntity lv;
         if (state.get(HAS_BOOK).booleanValue() && (lv = world.getBlockEntity(pos)) instanceof LecternBlockEntity) {
             return ((LecternBlockEntity)lv).getComparatorOutput();
@@ -222,7 +223,7 @@ extends BlockWithEntity {
     @Override
     protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
         if (state.get(HAS_BOOK).booleanValue()) {
-            if (!world.isClient) {
+            if (!world.isClient()) {
                 this.openScreen(world, pos, player);
             }
             return ActionResult.SUCCESS;

@@ -22,15 +22,16 @@ import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.TexturedRenderLayers;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.AbstractSignBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Unit;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 
@@ -39,14 +40,14 @@ public class SignBlockEntityRenderer
 extends AbstractSignBlockEntityRenderer {
     public static final float SCALE = 0.6666667f;
     private static final Vec3d TEXT_OFFSET = new Vec3d(0.0, 0.3333333432674408, 0.046666666865348816);
-    private final Map<WoodType, SignModelPair> typeToModelPair = WoodType.stream().collect(ImmutableMap.toImmutableMap(signType -> signType, signType -> new SignModelPair(SignBlockEntityRenderer.createSignModel(ctx.getLoadedEntityModels(), signType, true), SignBlockEntityRenderer.createSignModel(ctx.getLoadedEntityModels(), signType, false))));
+    private final Map<WoodType, SignModelPair> typeToModelPair = WoodType.stream().collect(ImmutableMap.toImmutableMap(signType -> signType, signType -> new SignModelPair(SignBlockEntityRenderer.createSignModel(ctx.loadedEntityModels(), signType, true), SignBlockEntityRenderer.createSignModel(ctx.loadedEntityModels(), signType, false))));
 
     public SignBlockEntityRenderer(BlockEntityRendererFactory.Context ctx) {
         super(ctx);
     }
 
     @Override
-    protected Model getModel(BlockState state, WoodType woodType) {
+    protected Model.SinglePartModel getModel(BlockState state, WoodType woodType) {
         SignModelPair lv = this.typeToModelPair.get(woodType);
         return state.getBlock() instanceof SignBlock ? lv.standing() : lv.wall();
     }
@@ -84,11 +85,10 @@ extends AbstractSignBlockEntityRenderer {
         return TEXT_OFFSET;
     }
 
-    public static void renderAsItem(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Model model, SpriteIdentifier texture) {
+    public static void renderAsItem(SpriteHolder spriteHolder, MatrixStack matrices, OrderedRenderCommandQueue queue, int light, int overlay, Model.SinglePartModel model, SpriteIdentifier texture) {
         matrices.push();
         SignBlockEntityRenderer.setTransformsForItem(matrices);
-        VertexConsumer lv = texture.getVertexConsumer(vertexConsumers, model::getLayer);
-        model.render(matrices, lv, light, overlay);
+        queue.submitModel(model, Unit.INSTANCE, matrices, texture.getRenderLayer(model::getLayer), light, overlay, -1, spriteHolder.getSprite(texture), 0, null);
         matrices.pop();
     }
 
@@ -97,7 +97,7 @@ extends AbstractSignBlockEntityRenderer {
         matrices.scale(0.6666667f, -0.6666667f, -0.6666667f);
     }
 
-    public static Model createSignModel(LoadedEntityModels models, WoodType type, boolean standing) {
+    public static Model.SinglePartModel createSignModel(LoadedEntityModels models, WoodType type, boolean standing) {
         EntityModelLayer lv = standing ? EntityModelLayers.createStandingSign(type) : EntityModelLayers.createWallSign(type);
         return new Model.SinglePartModel(models.getModelPart(lv), RenderLayer::getEntityCutoutNoCull);
     }
@@ -113,7 +113,7 @@ extends AbstractSignBlockEntityRenderer {
     }
 
     @Environment(value=EnvType.CLIENT)
-    record SignModelPair(Model standing, Model wall) {
+    record SignModelPair(Model.SinglePartModel standing, Model.SinglePartModel wall) {
     }
 }
 

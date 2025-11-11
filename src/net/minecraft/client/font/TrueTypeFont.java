@@ -14,15 +14,16 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.Locale;
-import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.font.BakedGlyph;
+import net.minecraft.client.font.EmptyGlyph;
 import net.minecraft.client.font.Font;
 import net.minecraft.client.font.FreeTypeUtil;
 import net.minecraft.client.font.Glyph;
 import net.minecraft.client.font.GlyphContainer;
-import net.minecraft.client.font.RenderableGlyph;
+import net.minecraft.client.font.GlyphMetrics;
+import net.minecraft.client.font.UploadableGlyph;
 import net.minecraft.client.texture.NativeImage;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
@@ -109,7 +110,7 @@ implements Font {
         int n = fT_Bitmap.width();
         int o = fT_Bitmap.rows();
         if (n <= 0 || o <= 0) {
-            return () -> f / this.oversample;
+            return new EmptyGlyph(f / this.oversample);
         }
         return new TtfGlyph(l, m, n, o, f, index);
     }
@@ -160,26 +161,26 @@ implements Font {
         final int height;
         final float bearingX;
         final float ascent;
-        private final float advance;
+        private final GlyphMetrics metrics;
         final int glyphIndex;
 
         TtfGlyph(float bearingX, float ascent, int width, int height, float advance, int glyphIndex) {
             this.width = width;
             this.height = height;
-            this.advance = advance / TrueTypeFont.this.oversample;
+            this.metrics = GlyphMetrics.empty(advance / TrueTypeFont.this.oversample);
             this.bearingX = bearingX / TrueTypeFont.this.oversample;
             this.ascent = ascent / TrueTypeFont.this.oversample;
             this.glyphIndex = glyphIndex;
         }
 
         @Override
-        public float getAdvance() {
-            return this.advance;
+        public GlyphMetrics getMetrics() {
+            return this.metrics;
         }
 
         @Override
-        public BakedGlyph bake(Function<RenderableGlyph, BakedGlyph> function) {
-            return function.apply(new RenderableGlyph(){
+        public BakedGlyph bake(Glyph.AbstractGlyphBaker baker) {
+            return baker.bake(this.metrics, new UploadableGlyph(){
 
                 @Override
                 public int getWidth() {

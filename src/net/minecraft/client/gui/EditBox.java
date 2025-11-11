@@ -16,8 +16,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.CursorMovement;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Style;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.MathHelper;
@@ -188,29 +188,36 @@ public class EditBox {
         this.moveCursor(CursorMovement.ABSOLUTE, lv.beginIndex + k);
     }
 
-    public boolean handleSpecialKey(int keyCode) {
-        this.selecting = Screen.hasShiftDown();
-        if (Screen.isSelectAll(keyCode)) {
+    public void selectWord() {
+        Substring lv = this.getPreviousWordAtCursor();
+        this.moveCursor(CursorMovement.ABSOLUTE, lv.beginIndex);
+        this.setSelecting(true);
+        this.moveCursor(CursorMovement.ABSOLUTE, lv.endIndex);
+    }
+
+    public boolean handleSpecialKey(KeyInput key) {
+        this.selecting = key.hasShift();
+        if (key.isSelectAll()) {
             this.cursor = this.text.length();
             this.selectionEnd = 0;
             return true;
         }
-        if (Screen.isCopy(keyCode)) {
+        if (key.isCopy()) {
             MinecraftClient.getInstance().keyboard.setClipboard(this.getSelectedText());
             return true;
         }
-        if (Screen.isPaste(keyCode)) {
+        if (key.isPaste()) {
             this.replaceSelection(MinecraftClient.getInstance().keyboard.getClipboard());
             return true;
         }
-        if (Screen.isCut(keyCode)) {
+        if (key.isCut()) {
             MinecraftClient.getInstance().keyboard.setClipboard(this.getSelectedText());
             this.replaceSelection("");
             return true;
         }
-        switch (keyCode) {
+        switch (key.key()) {
             case 263: {
-                if (Screen.hasControlDown()) {
+                if (key.hasCtrl()) {
                     Substring lv = this.getPreviousWordAtCursor();
                     this.moveCursor(CursorMovement.ABSOLUTE, lv.beginIndex);
                 } else {
@@ -219,7 +226,7 @@ public class EditBox {
                 return true;
             }
             case 262: {
-                if (Screen.hasControlDown()) {
+                if (key.hasCtrl()) {
                     Substring lv = this.getNextWordAtCursor();
                     this.moveCursor(CursorMovement.ABSOLUTE, lv.beginIndex);
                 } else {
@@ -228,13 +235,13 @@ public class EditBox {
                 return true;
             }
             case 265: {
-                if (!Screen.hasControlDown()) {
+                if (!key.hasCtrl()) {
                     this.moveCursorLine(-1);
                 }
                 return true;
             }
             case 264: {
-                if (!Screen.hasControlDown()) {
+                if (!key.hasCtrl()) {
                     this.moveCursorLine(1);
                 }
                 return true;
@@ -248,7 +255,7 @@ public class EditBox {
                 return true;
             }
             case 268: {
-                if (Screen.hasControlDown()) {
+                if (key.hasCtrl()) {
                     this.moveCursor(CursorMovement.ABSOLUTE, 0);
                 } else {
                     this.moveCursor(CursorMovement.ABSOLUTE, this.getCurrentLine().beginIndex);
@@ -256,7 +263,7 @@ public class EditBox {
                 return true;
             }
             case 269: {
-                if (Screen.hasControlDown()) {
+                if (key.hasCtrl()) {
                     this.moveCursor(CursorMovement.END, 0);
                 } else {
                     this.moveCursor(CursorMovement.ABSOLUTE, this.getCurrentLine().endIndex);
@@ -264,7 +271,7 @@ public class EditBox {
                 return true;
             }
             case 259: {
-                if (Screen.hasControlDown()) {
+                if (key.hasCtrl()) {
                     Substring lv = this.getPreviousWordAtCursor();
                     this.delete(lv.beginIndex - this.cursor);
                 } else {
@@ -273,7 +280,7 @@ public class EditBox {
                 return true;
             }
             case 261: {
-                if (Screen.hasControlDown()) {
+                if (key.hasCtrl()) {
                     Substring lv = this.getNextWordAtCursor();
                     this.delete(lv.beginIndex - this.cursor);
                 } else {

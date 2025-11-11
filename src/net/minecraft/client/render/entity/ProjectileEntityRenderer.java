@@ -11,13 +11,13 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.ArrowEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.ProjectileEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
@@ -35,15 +35,13 @@ extends EntityRenderer<T, S> {
     }
 
     @Override
-    public void render(S arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(S arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(((ProjectileEntityRenderState)arg).yaw - 90.0f));
         arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(((ProjectileEntityRenderState)arg).pitch));
-        VertexConsumer lv = arg3.getBuffer(RenderLayer.getEntityCutout(this.getTexture(arg)));
-        this.model.setAngles((ProjectileEntityRenderState)arg);
-        this.model.render(arg2, lv, i, OverlayTexture.DEFAULT_UV);
+        arg3.submitModel(this.model, arg, arg2, RenderLayer.getEntityCutout(this.getTexture(arg)), ((ProjectileEntityRenderState)arg).light, OverlayTexture.DEFAULT_UV, ((ProjectileEntityRenderState)arg).outlineColor, null);
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     protected abstract Identifier getTexture(S var1);

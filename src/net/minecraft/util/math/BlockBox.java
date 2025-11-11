@@ -6,12 +6,14 @@ package net.minecraft.util.math;
 import com.google.common.base.MoreObjects;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.Iterator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
@@ -23,6 +25,7 @@ import org.slf4j.Logger;
 public class BlockBox {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final Codec<BlockBox> CODEC = Codec.INT_STREAM.comapFlatMap(values -> Util.decodeFixedLengthArray(values, 6).map(array -> new BlockBox(array[0], array[1], array[2], array[3], array[4], array[5])), box -> IntStream.of(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)).stable();
+    public static final PacketCodec<ByteBuf, BlockBox> PACKET_CODEC = PacketCodec.tuple(BlockPos.PACKET_CODEC, box -> new BlockPos(box.minX, box.minY, box.minZ), BlockPos.PACKET_CODEC, box -> new BlockPos(box.maxX, box.maxY, box.maxZ), (min, max) -> new BlockBox(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ()));
     private int minX;
     private int minY;
     private int minZ;
@@ -122,6 +125,10 @@ public class BlockBox {
         this.maxY = Math.max(this.maxY, box.maxY);
         this.maxZ = Math.max(this.maxZ, box.maxZ);
         return this;
+    }
+
+    public static BlockBox createEncompassing(BlockBox box1, BlockBox box2) {
+        return new BlockBox(Math.min(box1.minX, box2.minX), Math.min(box1.minY, box2.minY), Math.min(box1.minZ, box2.minZ), Math.max(box1.maxX, box2.maxX), Math.max(box1.maxY, box2.maxY), Math.max(box1.maxZ, box2.maxZ));
     }
 
     @Deprecated

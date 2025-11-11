@@ -29,7 +29,7 @@ extends AbstractCriterion<Conditions> {
     }
 
     public void trigger(ServerPlayerEntity player, BlockPos pos, ItemStack stack) {
-        ServerWorld lv = player.getWorld();
+        ServerWorld lv = player.getEntityWorld();
         BlockState lv2 = lv.getBlockState(pos);
         LootWorldContext lv3 = new LootWorldContext.Builder(lv).add(LootContextParameters.ORIGIN, pos.toCenterPos()).add(LootContextParameters.THIS_ENTITY, player).add(LootContextParameters.BLOCK_STATE, lv2).add(LootContextParameters.TOOL, stack).build(LootContextTypes.ADVANCEMENT_LOCATION);
         LootContext lv4 = new LootContext.Builder(lv3).build(Optional.empty());

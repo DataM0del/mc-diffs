@@ -31,8 +31,8 @@ extends AgeableMobEntityRenderer<VillagerEntity, VillagerEntityRenderState, Vill
 
     public VillagerEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new VillagerResemblingModel(arg.getPart(EntityModelLayers.VILLAGER)), new VillagerResemblingModel(arg.getPart(EntityModelLayers.VILLAGER_BABY)), 0.5f);
-        this.addFeature(new HeadFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this, arg.getEntityModels(), HEAD_TRANSFORMATION));
-        this.addFeature(new VillagerClothingFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this, arg.getResourceManager(), "villager"));
+        this.addFeature(new HeadFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this, arg.getEntityModels(), arg.getPlayerSkinCache(), HEAD_TRANSFORMATION));
+        this.addFeature(new VillagerClothingFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this, arg.getResourceManager(), "villager", new VillagerResemblingModel(arg.getPart(EntityModelLayers.VILLAGER_NO_HAT)), new VillagerResemblingModel(arg.getPart(EntityModelLayers.VILLAGER_BABY_NO_HAT))));
         this.addFeature(new VillagerHeldItemFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this));
     }
 

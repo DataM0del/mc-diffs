@@ -482,6 +482,15 @@ public final class NbtHelper {
         return nbt;
     }
 
+    public static Dynamic<NbtElement> putDataVersion(Dynamic<NbtElement> dynamic) {
+        int i = SharedConstants.getGameVersion().dataVersion().id();
+        return NbtHelper.putDataVersion(dynamic, i);
+    }
+
+    public static Dynamic<NbtElement> putDataVersion(Dynamic<NbtElement> dynamic, int dataVersion) {
+        return dynamic.set("DataVersion", dynamic.createInt(dataVersion));
+    }
+
     public static void writeDataVersion(WriteView view) {
         int i = SharedConstants.getGameVersion().dataVersion().id();
         NbtHelper.writeDataVersion(view, i);

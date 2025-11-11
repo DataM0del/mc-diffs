@@ -9,6 +9,6 @@ import org.jetbrains.annotations.Nullable;
 
 public interface EntityQueriable<IdentifiedType extends UniquelyIdentifiable> {
     @Nullable
-    public IdentifiedType getEntity(UUID var1);
+    public IdentifiedType lookup(UUID var1);
 }
 

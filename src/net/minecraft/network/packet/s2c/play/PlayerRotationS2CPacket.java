@@ -11,9 +11,9 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 
-public record PlayerRotationS2CPacket(float yRot, float xRot) implements Packet<ClientPlayPacketListener>
+public record PlayerRotationS2CPacket(float yaw, boolean relativeYaw, float pitch, boolean relativePitch) implements Packet<ClientPlayPacketListener>
 {
-    public static final PacketCodec<PacketByteBuf, PlayerRotationS2CPacket> CODEC = PacketCodec.tuple(PacketCodecs.FLOAT, PlayerRotationS2CPacket::yRot, PacketCodecs.FLOAT, PlayerRotationS2CPacket::xRot, PlayerRotationS2CPacket::new);
+    public static final PacketCodec<PacketByteBuf, PlayerRotationS2CPacket> CODEC = PacketCodec.tuple(PacketCodecs.FLOAT, PlayerRotationS2CPacket::yaw, PacketCodecs.BOOLEAN, PlayerRotationS2CPacket::relativeYaw, PacketCodecs.FLOAT, PlayerRotationS2CPacket::pitch, PacketCodecs.BOOLEAN, PlayerRotationS2CPacket::relativePitch, PlayerRotationS2CPacket::new);
 
     @Override
     public PacketType<PlayerRotationS2CPacket> getPacketType() {

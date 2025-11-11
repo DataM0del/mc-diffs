@@ -74,7 +74,7 @@ implements OperatorBlock {
         if (!player.isCreativeLevelTwoOp()) {
             return ActionResult.PASS;
         }
-        if (world.isClient) {
+        if (world.isClient()) {
             player.openTestBlockScreen(lv2);
         }
         return ActionResult.SUCCESS;

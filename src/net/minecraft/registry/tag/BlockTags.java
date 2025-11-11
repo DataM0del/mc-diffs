@@ -22,6 +22,7 @@ public final class BlockTags {
     public static final TagKey<Block> WOODEN_FENCES = BlockTags.of("wooden_fences");
     public static final TagKey<Block> FENCE_GATES = BlockTags.of("fence_gates");
     public static final TagKey<Block> WOODEN_PRESSURE_PLATES = BlockTags.of("wooden_pressure_plates");
+    public static final TagKey<Block> WOODEN_SHELVES = BlockTags.of("wooden_shelves");
     public static final TagKey<Block> DOORS = BlockTags.of("doors");
     public static final TagKey<Block> SAPLINGS = BlockTags.of("saplings");
     public static final TagKey<Block> BAMBOO_BLOCKS = BlockTags.of("bamboo_blocks");
@@ -68,6 +69,13 @@ public final class BlockTags {
     public static final TagKey<Block> TERRACOTTA = BlockTags.of("terracotta");
     public static final TagKey<Block> COMPLETES_FIND_TREE_TUTORIAL = BlockTags.of("completes_find_tree_tutorial");
     public static final TagKey<Block> SHULKER_BOXES = BlockTags.of("shulker_boxes");
+    public static final TagKey<Block> COPPER_CHESTS = BlockTags.of("copper_chests");
+    public static final TagKey<Block> LIGHTNING_RODS = BlockTags.of("lightning_rods");
+    public static final TagKey<Block> COPPER = BlockTags.of("copper");
+    public static final TagKey<Block> CHAINS = BlockTags.of("chains");
+    public static final TagKey<Block> COPPER_GOLEM_STATUES = BlockTags.of("copper_golem_statues");
+    public static final TagKey<Block> LANTERNS = BlockTags.of("lanterns");
+    public static final TagKey<Block> BARS = BlockTags.of("bars");
     public static final TagKey<Block> CEILING_HANGING_SIGNS = BlockTags.of("ceiling_hanging_signs");
     public static final TagKey<Block> STANDING_SIGNS = BlockTags.of("standing_signs");
     public static final TagKey<Block> BEE_ATTRACTIVE = BlockTags.of("bee_attractive");
@@ -155,6 +163,7 @@ public final class BlockTags {
     public static final TagKey<Block> INCORRECT_FOR_NETHERITE_TOOL = BlockTags.of("incorrect_for_netherite_tool");
     public static final TagKey<Block> INCORRECT_FOR_DIAMOND_TOOL = BlockTags.of("incorrect_for_diamond_tool");
     public static final TagKey<Block> INCORRECT_FOR_IRON_TOOL = BlockTags.of("incorrect_for_iron_tool");
+    public static final TagKey<Block> INCORRECT_FOR_COPPER_TOOL = BlockTags.of("incorrect_for_copper_tool");
     public static final TagKey<Block> INCORRECT_FOR_STONE_TOOL = BlockTags.of("incorrect_for_stone_tool");
     public static final TagKey<Block> INCORRECT_FOR_GOLD_TOOL = BlockTags.of("incorrect_for_gold_tool");
     public static final TagKey<Block> INCORRECT_FOR_WOODEN_TOOL = BlockTags.of("incorrect_for_wooden_tool");

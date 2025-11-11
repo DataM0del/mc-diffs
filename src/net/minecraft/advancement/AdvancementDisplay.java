@@ -17,12 +17,12 @@ import net.minecraft.text.TextCodecs;
 import net.minecraft.util.AssetInfo;
 
 public class AdvancementDisplay {
-    public static final Codec<AdvancementDisplay> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)ItemStack.VALIDATED_CODEC.fieldOf("icon")).forGetter(AdvancementDisplay::getIcon), ((MapCodec)TextCodecs.CODEC.fieldOf("title")).forGetter(AdvancementDisplay::getTitle), ((MapCodec)TextCodecs.CODEC.fieldOf("description")).forGetter(AdvancementDisplay::getDescription), AssetInfo.CODEC.optionalFieldOf("background").forGetter(AdvancementDisplay::getBackground), AdvancementFrame.CODEC.optionalFieldOf("frame", AdvancementFrame.TASK).forGetter(AdvancementDisplay::getFrame), Codec.BOOL.optionalFieldOf("show_toast", true).forGetter(AdvancementDisplay::shouldShowToast), Codec.BOOL.optionalFieldOf("announce_to_chat", true).forGetter(AdvancementDisplay::shouldAnnounceToChat), Codec.BOOL.optionalFieldOf("hidden", false).forGetter(AdvancementDisplay::isHidden)).apply((Applicative<AdvancementDisplay, ?>)instance, AdvancementDisplay::new));
+    public static final Codec<AdvancementDisplay> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)ItemStack.VALIDATED_CODEC.fieldOf("icon")).forGetter(AdvancementDisplay::getIcon), ((MapCodec)TextCodecs.CODEC.fieldOf("title")).forGetter(AdvancementDisplay::getTitle), ((MapCodec)TextCodecs.CODEC.fieldOf("description")).forGetter(AdvancementDisplay::getDescription), AssetInfo.TextureAssetInfo.CODEC.optionalFieldOf("background").forGetter(AdvancementDisplay::getBackground), AdvancementFrame.CODEC.optionalFieldOf("frame", AdvancementFrame.TASK).forGetter(AdvancementDisplay::getFrame), Codec.BOOL.optionalFieldOf("show_toast", true).forGetter(AdvancementDisplay::shouldShowToast), Codec.BOOL.optionalFieldOf("announce_to_chat", true).forGetter(AdvancementDisplay::shouldAnnounceToChat), Codec.BOOL.optionalFieldOf("hidden", false).forGetter(AdvancementDisplay::isHidden)).apply((Applicative<AdvancementDisplay, ?>)instance, AdvancementDisplay::new));
     public static final PacketCodec<RegistryByteBuf, AdvancementDisplay> PACKET_CODEC = PacketCodec.of(AdvancementDisplay::toPacket, AdvancementDisplay::fromPacket);
     private final Text title;
     private final Text description;
     private final ItemStack icon;
-    private final Optional<AssetInfo> background;
+    private final Optional<AssetInfo.TextureAssetInfo> background;
     private final AdvancementFrame frame;
     private final boolean showToast;
     private final boolean announceToChat;
@@ -30,7 +30,7 @@ public class AdvancementDisplay {
     private float x;
     private float y;
 
-    public AdvancementDisplay(ItemStack icon, Text title, Text description, Optional<AssetInfo> background, AdvancementFrame frame, boolean showToast, boolean announceToChat, boolean hidden) {
+    public AdvancementDisplay(ItemStack icon, Text title, Text description, Optional<AssetInfo.TextureAssetInfo> background, AdvancementFrame frame, boolean showToast, boolean announceToChat, boolean hidden) {
         this.title = title;
         this.description = description;
         this.icon = icon;
@@ -58,7 +58,7 @@ public class AdvancementDisplay {
         return this.icon;
     }
 
-    public Optional<AssetInfo> getBackground() {
+    public Optional<AssetInfo.TextureAssetInfo> getBackground() {
         return this.background;
     }
 
@@ -113,7 +113,7 @@ public class AdvancementDisplay {
         ItemStack lv3 = (ItemStack)ItemStack.PACKET_CODEC.decode(buf);
         AdvancementFrame lv4 = buf.readEnumConstant(AdvancementFrame.class);
         int i = buf.readInt();
-        Optional<AssetInfo> optional = (i & 1) != 0 ? Optional.of(new AssetInfo(buf.readIdentifier())) : Optional.empty();
+        Optional<AssetInfo.TextureAssetInfo> optional = (i & 1) != 0 ? Optional.of(new AssetInfo.TextureAssetInfo(buf.readIdentifier())) : Optional.empty();
         boolean bl = (i & 2) != 0;
         boolean bl2 = (i & 4) != 0;
         AdvancementDisplay lv5 = new AdvancementDisplay(lv3, lv, lv2, optional, lv4, bl, false, bl2);

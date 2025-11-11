@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 public class SpectateCommand {
     private static final SimpleCommandExceptionType SPECTATE_SELF_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.spectate.self"));
     private static final DynamicCommandExceptionType NOT_SPECTATOR_EXCEPTION = new DynamicCommandExceptionType(playerName -> Text.stringifiedTranslatable("commands.spectate.not_spectator", playerName));
+    private static final DynamicCommandExceptionType CANNOT_SPECTATE_EXCEPTION = new DynamicCommandExceptionType(entityName -> Text.stringifiedTranslatable("commands.spectate.cannot_spectate", entityName));
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("spectate").requires(CommandManager.requirePermissionLevel(2))).executes(context -> SpectateCommand.execute((ServerCommandSource)context.getSource(), null, ((ServerCommandSource)context.getSource()).getPlayerOrThrow()))).then(((RequiredArgumentBuilder)CommandManager.argument("target", EntityArgumentType.entity()).executes(context -> SpectateCommand.execute((ServerCommandSource)context.getSource(), EntityArgumentType.getEntity(context, "target"), ((ServerCommandSource)context.getSource()).getPlayerOrThrow()))).then(CommandManager.argument("player", EntityArgumentType.player()).executes(context -> SpectateCommand.execute((ServerCommandSource)context.getSource(), EntityArgumentType.getEntity(context, "target"), EntityArgumentType.getPlayer(context, "player"))))));
@@ -31,6 +32,9 @@ public class SpectateCommand {
         }
         if (!player.isSpectator()) {
             throw NOT_SPECTATOR_EXCEPTION.create(player.getDisplayName());
+        }
+        if (entity != null && entity.getType().getMaxTrackDistance() == 0) {
+            throw CANNOT_SPECTATE_EXCEPTION.create(entity.getDisplayName());
         }
         player.setCameraEntity(entity);
         if (entity != null) {

@@ -97,7 +97,7 @@ implements Waterloggable {
             return ActionResult.PASS;
         }
         DecoratedPotBlockEntity lv = (DecoratedPotBlockEntity)blockEntity;
-        if (world.isClient) {
+        if (world.isClient()) {
             return ActionResult.SUCCESS;
         }
         ItemStack lv2 = lv.getStack();
@@ -232,7 +232,7 @@ implements Waterloggable {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return ScreenHandler.calculateComparatorOutput(world.getBlockEntity(pos));
     }
 

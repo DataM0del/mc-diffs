@@ -3,6 +3,7 @@
  */
 package net.minecraft.server;
 
+import java.util.Locale;
 import net.minecraft.network.packet.s2c.play.TickStepS2CPacket;
 import net.minecraft.network.packet.s2c.play.UpdateTickRateS2CPacket;
 import net.minecraft.server.MinecraftServer;
@@ -82,7 +83,7 @@ extends TickManager {
         long l = this.scheduledSprintTicks - this.sprintTicks;
         double d = Math.max(1.0, (double)this.sprintTime) / (double)TimeHelper.MILLI_IN_NANOS;
         int i = (int)((double)(TimeHelper.SECOND_IN_MILLIS * l) / d);
-        String string = String.format("%.2f", l == 0L ? (double)this.getMillisPerTick() : d / (double)l);
+        String string = String.format(Locale.ROOT, "%.2f", l == 0L ? (double)this.getMillisPerTick() : d / (double)l);
         this.scheduledSprintTicks = 0L;
         this.sprintTime = 0L;
         this.server.getCommandSource().sendFeedback(() -> Text.translatable("commands.tick.sprint.report", i, string), true);

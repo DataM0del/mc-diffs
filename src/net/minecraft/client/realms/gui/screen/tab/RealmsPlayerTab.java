@@ -16,6 +16,7 @@ import java.util.concurrent.Executor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ScreenRect;
@@ -24,6 +25,7 @@ import net.minecraft.client.gui.tab.GridScreenTab;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.GridWidget;
+import net.minecraft.client.gui.widget.NarratedMultilineTextWidget;
 import net.minecraft.client.gui.widget.Positioner;
 import net.minecraft.client.gui.widget.TextIconButtonWidget;
 import net.minecraft.client.realms.dto.Ops;
@@ -52,18 +54,20 @@ implements RealmsUpdatableTab {
     private static final int field_49462 = 8;
     final RealmsConfigureWorldScreen screen;
     final MinecraftClient client;
+    final TextRenderer textRenderer;
     RealmsServer serverData;
-    private final InvitedObjectSelectionList playerList;
+    final InvitedObjectSelectionList playerList;
 
-    RealmsPlayerTab(RealmsConfigureWorldScreen screen, MinecraftClient client, RealmsServer server) {
+    RealmsPlayerTab(RealmsConfigureWorldScreen screen, MinecraftClient client, RealmsServer serverData) {
         super(TITLE);
         this.screen = screen;
         this.client = client;
-        this.serverData = server;
+        this.textRenderer = screen.getTextRenderer();
+        this.serverData = serverData;
         GridWidget.Adder lv = this.grid.setSpacing(8).createAdder(1);
         this.playerList = lv.add(new InvitedObjectSelectionList(screen.width, this.getPlayerListHeight()), Positioner.create().alignTop().alignHorizontalCenter());
-        lv.add(ButtonWidget.builder(Text.translatable("mco.configure.world.buttons.invite"), button -> client.setScreen(new RealmsInviteScreen(screen, server))).build(), Positioner.create().alignBottom().alignHorizontalCenter());
-        this.update(server);
+        lv.add(ButtonWidget.builder(Text.translatable("mco.configure.world.buttons.invite"), button -> client.setScreen(new RealmsInviteScreen(screen, serverData))).build(), Positioner.create().alignBottom().alignHorizontalCenter());
+        this.update(serverData);
     }
 
     public int getPlayerListHeight() {
@@ -72,36 +76,37 @@ implements RealmsUpdatableTab {
 
     @Override
     public void refreshGrid(ScreenRect tabArea) {
-        this.playerList.setDimensions(this.screen.width, this.getPlayerListHeight());
+        this.playerList.position(this.screen.width, this.getPlayerListHeight(), this.screen.layout.getHeaderHeight());
         super.refreshGrid(tabArea);
     }
 
     @Override
     public void update(RealmsServer server) {
         this.serverData = server;
-        this.playerList.children().clear();
-        for (PlayerInfo lv : server.players) {
-            this.playerList.children().add(new InvitedObjectSelectionListEntry(lv));
-        }
+        this.playerList.refreshEntries(server);
     }
 
     @Environment(value=EnvType.CLIENT)
     class InvitedObjectSelectionList
-    extends ElementListWidget<InvitedObjectSelectionListEntry> {
+    extends ElementListWidget<PlayerTabEntry> {
         private static final int field_49472 = 36;
 
         public InvitedObjectSelectionList(int width, int height) {
-            MinecraftClient minecraftClient = MinecraftClient.getInstance();
-            int n = RealmsPlayerTab.this.screen.getHeaderHeight();
-            Objects.requireNonNull(RealmsPlayerTab.this.screen.getTextRenderer());
-            super(minecraftClient, width, height, n, 36, (int)(9.0f * 1.5f));
+            super(MinecraftClient.getInstance(), width, height, RealmsPlayerTab.this.screen.getHeaderHeight(), 36);
         }
 
-        @Override
-        protected void renderHeader(DrawContext context, int x, int y) {
-            String string = RealmsPlayerTab.this.serverData.players != null ? Integer.toString(RealmsPlayerTab.this.serverData.players.size()) : "0";
-            MutableText lv = Text.translatable("mco.configure.world.invited.number", string).formatted(Formatting.UNDERLINE);
-            context.drawTextWithShadow(RealmsPlayerTab.this.screen.getTextRenderer(), lv, x + this.getRowWidth() / 2 - RealmsPlayerTab.this.screen.getTextRenderer().getWidth(lv) / 2, y, Colors.WHITE);
+        void refreshEntries(RealmsServer serverData) {
+            this.clearEntries();
+            this.addEntries(serverData);
+        }
+
+        private void addEntries(RealmsServer serverData) {
+            HeaderEntry headerEntry = new HeaderEntry(RealmsPlayerTab.this.textRenderer);
+            Objects.requireNonNull(RealmsPlayerTab.this.textRenderer);
+            this.addEntry(headerEntry, (int)(9.0f * 1.5f));
+            for (InvitedObjectSelectionListEntry lv : serverData.players.stream().map(arg -> new InvitedObjectSelectionListEntry((PlayerInfo)arg)).toList()) {
+                this.addEntry(lv);
+            }
         }
 
         @Override
@@ -119,8 +124,44 @@ implements RealmsUpdatableTab {
     }
 
     @Environment(value=EnvType.CLIENT)
+    class HeaderEntry
+    extends PlayerTabEntry {
+        private final TextRenderer textRenderer;
+        private String invitedPlayerCount = "";
+        private final NarratedMultilineTextWidget textWidget;
+
+        public HeaderEntry(TextRenderer textRenderer) {
+            this.textRenderer = textRenderer;
+            this.textWidget = new NarratedMultilineTextWidget(RealmsPlayerTab.this.playerList.getRowWidth(), Text.translatable("mco.configure.world.invited.number", "").formatted(Formatting.UNDERLINE), textRenderer, false, NarratedMultilineTextWidget.BackgroundRendering.ON_FOCUS, 4);
+        }
+
+        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            String string;
+            String string2 = string = RealmsPlayerTab.this.serverData.players != null ? Integer.toString(RealmsPlayerTab.this.serverData.players.size()) : "0";
+            if (!string.equals(this.invitedPlayerCount)) {
+                this.invitedPlayerCount = string;
+                MutableText lv = Text.translatable("mco.configure.world.invited.number", string);
+                this.textWidget.setMessage(lv.formatted(Formatting.UNDERLINE));
+            }
+            this.textWidget.setPosition(this.getX() + this.getWidth() / 2 - this.textRenderer.getWidth(this.textWidget.getMessage()) / 2, this.getY() + this.getHeight() / 2 - this.textRenderer.fontHeight / 2);
+            this.textWidget.render(context, mouseX, mouseY, deltaTicks);
+        }
+
+        @Override
+        public List<? extends Selectable> selectableChildren() {
+            return List.of(this.textWidget);
+        }
+
+        @Override
+        public List<? extends Element> children() {
+            return List.of(this.textWidget);
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
     class InvitedObjectSelectionListEntry
-    extends ElementListWidget.Entry<InvitedObjectSelectionListEntry> {
+    extends PlayerTabEntry {
         protected static final int field_60252 = 32;
         private static final Text NORMAL_TOOLTIP_TEXT = Text.translatable("mco.configure.world.invites.normal.tooltip");
         private static final Text OPS_TOOLTIP_TEXT = Text.translatable("mco.configure.world.invites.ops.tooltip");
@@ -146,8 +187,8 @@ implements RealmsUpdatableTab {
 
         private void op(int index) {
             UUID uUID = RealmsPlayerTab.this.serverData.players.get(index).getUuid();
-            RealmsUtil.method_72217(arg -> arg.op(RealmsPlayerTab.this.serverData.id, uUID), arg -> LOGGER.error("Couldn't op the user", (Throwable)arg)).thenAcceptAsync(arg -> {
-                this.setOps((Ops)arg);
+            RealmsUtil.runAsync(client -> client.op(RealmsPlayerTab.this.serverData.id, uUID), error -> LOGGER.error("Couldn't op the user", (Throwable)error)).thenAcceptAsync(ops -> {
+                this.setOps((Ops)ops);
                 this.refreshOpButtonsVisibility();
                 this.setFocused(this.deopButton);
             }, (Executor)RealmsPlayerTab.this.client);
@@ -155,8 +196,8 @@ implements RealmsUpdatableTab {
 
         private void deop(int index) {
             UUID uUID = RealmsPlayerTab.this.serverData.players.get(index).getUuid();
-            RealmsUtil.method_72217(arg -> arg.deop(RealmsPlayerTab.this.serverData.id, uUID), arg -> LOGGER.error("Couldn't deop the user", (Throwable)arg)).thenAcceptAsync(arg -> {
-                this.setOps((Ops)arg);
+            RealmsUtil.runAsync(client -> client.deop(RealmsPlayerTab.this.serverData.id, uUID), error -> LOGGER.error("Couldn't deop the user", (Throwable)error)).thenAcceptAsync(ops -> {
+                this.setOps((Ops)ops);
                 this.refreshOpButtonsVisibility();
                 this.setFocused(this.opButton);
             }, (Executor)RealmsPlayerTab.this.client);
@@ -167,7 +208,7 @@ implements RealmsUpdatableTab {
                 PlayerInfo lv = RealmsPlayerTab.this.serverData.players.get(index);
                 RealmsConfirmScreen lv2 = new RealmsConfirmScreen(confirmed -> {
                     if (confirmed) {
-                        RealmsUtil.method_72216(arg2 -> arg2.uninvite(RealmsPlayerTab.this.serverData.id, lv.getUuid()), arg -> LOGGER.error("Couldn't uninvite user", (Throwable)arg));
+                        RealmsUtil.runAsync(client -> client.uninvite(RealmsPlayerTab.this.serverData.id, lv.getUuid()), error -> LOGGER.error("Couldn't uninvite user", (Throwable)error));
                         RealmsPlayerTab.this.serverData.players.remove(index);
                         RealmsPlayerTab.this.update(RealmsPlayerTab.this.serverData);
                     }
@@ -206,21 +247,28 @@ implements RealmsUpdatableTab {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            int p = !this.playerInfo.isAccepted() ? -6250336 : (this.playerInfo.isOnline() ? -16711936 : Colors.WHITE);
-            int q = y + entryHeight / 2 - 16;
-            RealmsUtil.drawPlayerHead(context, x, q, 32, this.playerInfo.getUuid());
-            int r = y + entryHeight / 2 - RealmsPlayerTab.this.screen.getTextRenderer().fontHeight / 2;
-            context.drawTextWithShadow(RealmsPlayerTab.this.screen.getTextRenderer(), this.playerInfo.getName(), x + 8 + 32, r, p);
-            int s = y + entryHeight / 2 - 10;
-            int t = x + entryWidth - this.uninviteButton.getWidth();
-            this.uninviteButton.setPosition(t, s);
-            this.uninviteButton.render(context, mouseX, mouseY, tickProgress);
-            int u = t - this.getOpButton().getWidth() - 8;
-            this.opButton.setPosition(u, s);
-            this.opButton.render(context, mouseX, mouseY, tickProgress);
-            this.deopButton.setPosition(u, s);
-            this.deopButton.render(context, mouseX, mouseY, tickProgress);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            int k = !this.playerInfo.isAccepted() ? -6250336 : (this.playerInfo.isOnline() ? -16711936 : Colors.WHITE);
+            int l = this.getContentMiddleY() - 16;
+            RealmsUtil.drawPlayerHead(context, this.getContentX(), l, 32, this.playerInfo.getUuid());
+            int m = this.getContentMiddleY() - RealmsPlayerTab.this.textRenderer.fontHeight / 2;
+            context.drawTextWithShadow(RealmsPlayerTab.this.textRenderer, this.playerInfo.getName(), this.getContentX() + 8 + 32, m, k);
+            int n = this.getContentMiddleY() - 10;
+            int o = this.getContentRightEnd() - this.uninviteButton.getWidth();
+            this.uninviteButton.setPosition(o, n);
+            this.uninviteButton.render(context, mouseX, mouseY, deltaTicks);
+            int p = o - this.getOpButton().getWidth() - 8;
+            this.opButton.setPosition(p, n);
+            this.opButton.render(context, mouseX, mouseY, deltaTicks);
+            this.deopButton.setPosition(p, n);
+            this.deopButton.render(context, mouseX, mouseY, deltaTicks);
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static abstract class PlayerTabEntry
+    extends ElementListWidget.Entry<PlayerTabEntry> {
+        PlayerTabEntry() {
         }
     }
 }

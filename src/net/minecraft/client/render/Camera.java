@@ -56,7 +56,6 @@ implements TrackedWaypoint.YawProvider {
     private float cameraY;
     private float lastCameraY;
     private float lastTickProgress;
-    public static final float field_32133 = 0.083333336f;
 
     public void update(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickProgress) {
         ExperimentalMinecartController lv2;
@@ -68,7 +67,7 @@ implements TrackedWaypoint.YawProvider {
         this.thirdPerson = thirdPerson;
         this.lastTickProgress = tickProgress;
         if (focusedEntity.hasVehicle() && (object = focusedEntity.getVehicle()) instanceof MinecartEntity && (object = (lv = (MinecartEntity)object).getController()) instanceof ExperimentalMinecartController && (lv2 = (ExperimentalMinecartController)object).hasCurrentLerpSteps()) {
-            Vec3d lv3 = lv.getPassengerRidingPos(focusedEntity).subtract(lv.getPos()).subtract(focusedEntity.getVehicleAttachmentPos(lv)).add(new Vec3d(0.0, MathHelper.lerp(tickProgress, this.lastCameraY, this.cameraY), 0.0));
+            Vec3d lv3 = lv.getPassengerRidingPos(focusedEntity).subtract(lv.getEntityPos()).subtract(focusedEntity.getVehicleAttachmentPos(lv)).add(new Vec3d(0.0, MathHelper.lerp(tickProgress, this.lastCameraY, this.cameraY), 0.0));
             this.setRotation(focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress));
             this.setPos(lv2.getLerpedPosition(tickProgress).add(lv3));
         } else {

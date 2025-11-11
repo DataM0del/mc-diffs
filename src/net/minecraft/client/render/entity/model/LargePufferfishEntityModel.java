@@ -53,10 +53,10 @@ extends EntityModel<EntityRenderState> {
     }
 
     @Override
-    public void setAngles(EntityRenderState state) {
-        super.setAngles(state);
-        this.rightBlueFin.roll = -0.2f + 0.4f * MathHelper.sin(state.age * 0.2f);
-        this.leftBlueFin.roll = 0.2f - 0.4f * MathHelper.sin(state.age * 0.2f);
+    public void setAngles(EntityRenderState arg) {
+        super.setAngles(arg);
+        this.rightBlueFin.roll = -0.2f + 0.4f * MathHelper.sin(arg.age * 0.2f);
+        this.leftBlueFin.roll = 0.2f - 0.4f * MathHelper.sin(arg.age * 0.2f);
     }
 }
 

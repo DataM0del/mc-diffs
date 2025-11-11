@@ -13,8 +13,8 @@ import net.minecraft.client.render.entity.BipedEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
 import net.minecraft.client.render.entity.feature.HeadFeatureRenderer;
-import net.minecraft.client.render.entity.model.ArmorEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.PiglinEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
@@ -31,9 +31,9 @@ extends BipedEntityRenderer<AbstractPiglinEntity, PiglinEntityRenderState, Pigli
     private static final Identifier PIGLIN_BRUTE_TEXTURE = Identifier.ofVanilla("textures/entity/piglin/piglin_brute.png");
     public static final HeadFeatureRenderer.HeadTransformation HEAD_TRANSFORMATION = new HeadFeatureRenderer.HeadTransformation(0.0f, 0.0f, 1.0019531f);
 
-    public PiglinEntityRenderer(EntityRendererFactory.Context ctx, EntityModelLayer mainLayer, EntityModelLayer babyMainLayer, EntityModelLayer armorInnerLayer, EntityModelLayer armorOuterLayer, EntityModelLayer babyArmorInnerLayer, EntityModelLayer babyArmorOuterLayer) {
+    public PiglinEntityRenderer(EntityRendererFactory.Context ctx, EntityModelLayer mainLayer, EntityModelLayer babyMainLayer, EquipmentModelData<EntityModelLayer> arg4, EquipmentModelData<EntityModelLayer> arg5) {
         super(ctx, new PiglinEntityModel(ctx.getPart(mainLayer)), new PiglinEntityModel(ctx.getPart(babyMainLayer)), 0.5f, HEAD_TRANSFORMATION);
-        this.addFeature(new ArmorFeatureRenderer(this, new ArmorEntityModel(ctx.getPart(armorInnerLayer)), new ArmorEntityModel(ctx.getPart(armorOuterLayer)), new ArmorEntityModel(ctx.getPart(babyArmorInnerLayer)), new ArmorEntityModel(ctx.getPart(babyArmorOuterLayer)), ctx.getEquipmentRenderer()));
+        this.addFeature(new ArmorFeatureRenderer<PiglinEntityRenderState, PiglinEntityModel, PiglinEntityModel>(this, EquipmentModelData.mapToEntityModel(arg4, ctx.getEntityModels(), PiglinEntityModel::new), EquipmentModelData.mapToEntityModel(arg5, ctx.getEntityModels(), PiglinEntityModel::new), ctx.getEquipmentRenderer()));
     }
 
     @Override

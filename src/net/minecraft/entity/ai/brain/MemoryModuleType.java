@@ -4,6 +4,8 @@
 package net.minecraft.entity.ai.brain;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.collect.Lists;
+import com.google.common.collect.Sets;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +89,9 @@ public class MemoryModuleType<U> {
     public static final MemoryModuleType<Unit> IS_PREGNANT = MemoryModuleType.register("is_pregnant", Unit.CODEC);
     public static final MemoryModuleType<Boolean> IS_PANICKING = MemoryModuleType.register("is_panicking", Codec.BOOL);
     public static final MemoryModuleType<List<UUID>> UNREACHABLE_TONGUE_TARGETS = MemoryModuleType.register("unreachable_tongue_targets");
+    public static final MemoryModuleType<Set<GlobalPos>> VISITED_BLOCK_POSITIONS = MemoryModuleType.register("visited_block_positions", GlobalPos.CODEC.listOf().xmap(Sets::newHashSet, Lists::newArrayList));
+    public static final MemoryModuleType<Set<GlobalPos>> UNREACHABLE_TRANSPORT_BLOCK_POSITIONS = MemoryModuleType.register("unreachable_transport_block_positions", GlobalPos.CODEC.listOf().xmap(Sets::newHashSet, Lists::newArrayList));
+    public static final MemoryModuleType<Integer> TRANSPORT_ITEMS_COOLDOWN_TICKS = MemoryModuleType.register("transport_items_cooldown_ticks");
     public static final MemoryModuleType<UUID> ANGRY_AT = MemoryModuleType.register("angry_at", Uuids.INT_STREAM_CODEC);
     public static final MemoryModuleType<Boolean> UNIVERSAL_ANGER = MemoryModuleType.register("universal_anger", Codec.BOOL);
     public static final MemoryModuleType<Boolean> ADMIRING_ITEM = MemoryModuleType.register("admiring_item", Codec.BOOL);

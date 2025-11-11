@@ -33,6 +33,8 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
+import net.minecraft.data.DataWriter;
+import net.minecraft.data.dev.NbtProvider;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
@@ -254,7 +256,7 @@ public class StructureTemplateManager {
             return false;
         }
         StructureTemplate lv = optional.get();
-        Path path = this.getTemplatePath(id, NBT_FILE_EXTENSION);
+        Path path = this.getTemplatePath(id, SharedConstants.SAVE_STRUCTURES_AS_SNBT ? SNBT_FILE_EXTENSION : NBT_FILE_EXTENSION);
         Path path2 = path.getParent();
         if (path2 == null) {
             return false;
@@ -266,6 +268,13 @@ public class StructureTemplateManager {
             return false;
         }
         NbtCompound lv2 = lv.writeNbt(new NbtCompound());
+        if (SharedConstants.SAVE_STRUCTURES_AS_SNBT) {
+            try {
+                NbtProvider.writeTo(DataWriter.UNCACHED, path, NbtHelper.toNbtProviderString(lv2));
+            } catch (Throwable throwable) {
+                return false;
+            }
+        }
         try (FileOutputStream outputStream = new FileOutputStream(path.toFile());){
             NbtIo.writeCompressed(lv2, outputStream);
         } catch (Throwable throwable) {

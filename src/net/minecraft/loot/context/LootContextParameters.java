@@ -14,6 +14,8 @@ import net.minecraft.util.math.Vec3d;
 
 public class LootContextParameters {
     public static final ContextParameter<Entity> THIS_ENTITY = ContextParameter.of("this_entity");
+    public static final ContextParameter<Entity> INTERACTING_ENTITY = ContextParameter.of("interacting_entity");
+    public static final ContextParameter<Entity> TARGET_ENTITY = ContextParameter.of("target_entity");
     public static final ContextParameter<PlayerEntity> LAST_DAMAGE_PLAYER = ContextParameter.of("last_damage_player");
     public static final ContextParameter<DamageSource> DAMAGE_SOURCE = ContextParameter.of("damage_source");
     public static final ContextParameter<Entity> ATTACKING_ENTITY = ContextParameter.of("attacking_entity");

@@ -60,7 +60,7 @@ extends ProjectileEntity {
         this.setOwner(owner);
         Vec3d lv = owner.getBoundingBox().getCenter();
         this.refreshPositionAndAngles(lv.x, lv.y, lv.z, this.getYaw(), this.getPitch());
-        this.target = new LazyEntityReference<Entity>(target);
+        this.target = LazyEntityReference.of(target);
         this.direction = Direction.UP;
         this.changeTargetDirection(axis, target);
     }
@@ -120,33 +120,33 @@ extends ProjectileEntity {
         double f = (double)lv.getY() + d;
         double g = (double)lv.getZ() + 0.5;
         Direction lv2 = null;
-        if (!lv.isWithinDistance(this.getPos(), 2.0)) {
+        if (!lv.isWithinDistance(this.getEntityPos(), 2.0)) {
             BlockPos lv3 = this.getBlockPos();
             ArrayList<Direction> list = Lists.newArrayList();
             if (axis != Direction.Axis.X) {
-                if (lv3.getX() < lv.getX() && this.getWorld().isAir(lv3.east())) {
+                if (lv3.getX() < lv.getX() && this.getEntityWorld().isAir(lv3.east())) {
                     list.add(Direction.EAST);
-                } else if (lv3.getX() > lv.getX() && this.getWorld().isAir(lv3.west())) {
+                } else if (lv3.getX() > lv.getX() && this.getEntityWorld().isAir(lv3.west())) {
                     list.add(Direction.WEST);
                 }
             }
             if (axis != Direction.Axis.Y) {
-                if (lv3.getY() < lv.getY() && this.getWorld().isAir(lv3.up())) {
+                if (lv3.getY() < lv.getY() && this.getEntityWorld().isAir(lv3.up())) {
                     list.add(Direction.UP);
-                } else if (lv3.getY() > lv.getY() && this.getWorld().isAir(lv3.down())) {
+                } else if (lv3.getY() > lv.getY() && this.getEntityWorld().isAir(lv3.down())) {
                     list.add(Direction.DOWN);
                 }
             }
             if (axis != Direction.Axis.Z) {
-                if (lv3.getZ() < lv.getZ() && this.getWorld().isAir(lv3.south())) {
+                if (lv3.getZ() < lv.getZ() && this.getEntityWorld().isAir(lv3.south())) {
                     list.add(Direction.SOUTH);
-                } else if (lv3.getZ() > lv.getZ() && this.getWorld().isAir(lv3.north())) {
+                } else if (lv3.getZ() > lv.getZ() && this.getEntityWorld().isAir(lv3.north())) {
                     list.add(Direction.NORTH);
                 }
             }
             lv2 = Direction.random(this.random);
             if (list.isEmpty()) {
-                for (int i = 5; !this.getWorld().isAir(lv3.offset(lv2)) && i > 0; --i) {
+                for (int i = 5; !this.getEntityWorld().isAir(lv3.offset(lv2)) && i > 0; --i) {
                     lv2 = Direction.random(this.random);
                 }
             } else {
@@ -176,7 +176,7 @@ extends ProjectileEntity {
 
     @Override
     public void checkDespawn() {
-        if (this.getWorld().getDifficulty() == Difficulty.PEACEFUL) {
+        if (this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL) {
             this.discard();
         }
     }
@@ -190,9 +190,9 @@ extends ProjectileEntity {
     public void tick() {
         Vec3d lv3;
         super.tick();
-        Entity lv = !this.getWorld().isClient() ? LazyEntityReference.resolve(this.target, this.getWorld(), Entity.class) : null;
+        Entity lv = !this.getEntityWorld().isClient() ? LazyEntityReference.getEntity(this.target, this.getEntityWorld()) : null;
         HitResult lv2 = null;
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (lv == null) {
                 this.target = null;
             }
@@ -208,7 +208,7 @@ extends ProjectileEntity {
             lv2 = ProjectileUtil.getCollision(this, this::canHit);
         }
         lv3 = this.getVelocity();
-        this.setPosition(this.getPos().add(lv3));
+        this.setPosition(this.getEntityPos().add(lv3));
         this.tickBlockCollision();
         if (this.portalManager != null && this.portalManager.isInPortal()) {
             this.tickPortalTeleportation();
@@ -217,8 +217,8 @@ extends ProjectileEntity {
             this.hitOrDeflect(lv2);
         }
         ProjectileUtil.setRotationFromVelocity(this, 0.5f);
-        if (this.getWorld().isClient) {
-            this.getWorld().addParticleClient(ParticleTypes.END_ROD, this.getX() - lv3.x, this.getY() - lv3.y + 0.15, this.getZ() - lv3.z, 0.0, 0.0, 0.0);
+        if (this.getEntityWorld().isClient()) {
+            this.getEntityWorld().addParticleClient(ParticleTypes.END_ROD, this.getX() - lv3.x, this.getY() - lv3.y + 0.15, this.getZ() - lv3.z, 0.0, 0.0, 0.0);
         } else if (lv != null) {
             if (this.stepCount > 0) {
                 --this.stepCount;
@@ -229,7 +229,7 @@ extends ProjectileEntity {
             if (this.direction != null) {
                 BlockPos lv4 = this.getBlockPos();
                 Direction.Axis lv5 = this.direction.getAxis();
-                if (this.getWorld().isTopSolid(lv4.offset(this.direction), this)) {
+                if (this.getEntityWorld().isTopSolid(lv4.offset(this.direction), this)) {
                     this.changeTargetDirection(lv5, lv);
                 } else {
                     BlockPos lv6 = lv.getBlockPos();
@@ -275,7 +275,7 @@ extends ProjectileEntity {
         DamageSource lv4 = this.getDamageSources().mobProjectile(this, lv3);
         boolean bl = lv.sidedDamage(lv4, 4.0f);
         if (bl) {
-            World world = this.getWorld();
+            World world = this.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv5 = (ServerWorld)world;
                 EnchantmentHelper.onTargetDamaged(lv5, lv, lv4);
@@ -290,13 +290,13 @@ extends ProjectileEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         super.onBlockHit(blockHitResult);
-        ((ServerWorld)this.getWorld()).spawnParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY(), this.getZ(), 2, 0.2, 0.2, 0.2, 0.0);
+        ((ServerWorld)this.getEntityWorld()).spawnParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY(), this.getZ(), 2, 0.2, 0.2, 0.2, 0.0);
         this.playSound(SoundEvents.ENTITY_SHULKER_BULLET_HIT, 1.0f, 1.0f);
     }
 
     private void destroy() {
         this.discard();
-        this.getWorld().emitGameEvent(GameEvent.ENTITY_DAMAGE, this.getPos(), GameEvent.Emitter.of(this));
+        this.getEntityWorld().emitGameEvent(GameEvent.ENTITY_DAMAGE, this.getEntityPos(), GameEvent.Emitter.of(this));
     }
 
     @Override
@@ -326,10 +326,7 @@ extends ProjectileEntity {
     @Override
     public void onSpawnPacket(EntitySpawnS2CPacket packet) {
         super.onSpawnPacket(packet);
-        double d = packet.getVelocityX();
-        double e = packet.getVelocityY();
-        double f = packet.getVelocityZ();
-        this.setVelocity(d, e, f);
+        this.setVelocity(packet.getVelocity());
     }
 }
 

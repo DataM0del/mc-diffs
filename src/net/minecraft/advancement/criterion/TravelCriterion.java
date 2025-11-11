@@ -26,8 +26,8 @@ extends AbstractCriterion<Conditions> {
     }
 
     public void trigger(ServerPlayerEntity player, Vec3d startPos) {
-        Vec3d lv = player.getPos();
-        this.trigger(player, (T conditions) -> conditions.matches(player.getWorld(), startPos, lv));
+        Vec3d lv = player.getEntityPos();
+        this.trigger(player, (T conditions) -> conditions.matches(player.getEntityWorld(), startPos, lv));
     }
 
     public record Conditions(Optional<LootContextPredicate> player, Optional<LocationPredicate> startPosition, Optional<DistancePredicate> distance) implements AbstractCriterion.Conditions

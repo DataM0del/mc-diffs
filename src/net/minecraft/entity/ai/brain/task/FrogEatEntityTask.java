@@ -65,7 +65,7 @@ extends MultiTickTask<FrogEntity> {
         LivingEntity lv = arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.ATTACK_TARGET).get();
         TargetUtil.lookAt(arg2, lv);
         arg2.setFrogTarget(lv);
-        arg2.getBrain().remember(MemoryModuleType.WALK_TARGET, new WalkTarget(lv.getPos(), 2.0f, 0));
+        arg2.getBrain().remember(MemoryModuleType.WALK_TARGET, new WalkTarget(lv.getEntityPos(), 2.0f, 0));
         this.moveToTargetTick = 10;
         this.phase = Phase.MOVE_TO_TARGET;
     }
@@ -98,14 +98,14 @@ extends MultiTickTask<FrogEntity> {
                 if (lv.distanceTo(arg2) < 1.75f) {
                     arg.playSoundFromEntity(null, arg2, this.tongueSound, SoundCategory.NEUTRAL, 2.0f, 1.0f);
                     arg2.setPose(EntityPose.USING_TONGUE);
-                    lv.setVelocity(lv.getPos().relativize(arg2.getPos()).normalize().multiply(0.75));
-                    this.targetPos = lv.getPos();
+                    lv.setVelocity(lv.getEntityPos().relativize(arg2.getEntityPos()).normalize().multiply(0.75));
+                    this.targetPos = lv.getEntityPos();
                     this.eatTick = 0;
                     this.phase = Phase.CATCH_ANIMATION;
                     break;
                 }
                 if (this.moveToTargetTick <= 0) {
-                    arg2.getBrain().remember(MemoryModuleType.WALK_TARGET, new WalkTarget(lv.getPos(), 2.0f, 0));
+                    arg2.getBrain().remember(MemoryModuleType.WALK_TARGET, new WalkTarget(lv.getEntityPos(), 2.0f, 0));
                     this.moveToTargetTick = 10;
                     break;
                 }

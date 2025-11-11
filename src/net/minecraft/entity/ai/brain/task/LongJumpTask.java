@@ -64,7 +64,7 @@ extends MultiTickTask<E> {
 
     public static <E extends MobEntity> boolean shouldJumpTo(E entity, BlockPos pos) {
         BlockPos lv2;
-        World lv = entity.getWorld();
+        World lv = entity.getEntityWorld();
         return lv.getBlockState(lv2 = pos.down()).isOpaqueFullCube() && entity.getPathfindingPenalty(LandPathNodeMaker.getLandNodeType(entity, pos)) == 0.0f;
     }
 
@@ -91,7 +91,7 @@ extends MultiTickTask<E> {
     @Override
     protected boolean shouldKeepRunning(ServerWorld arg, MobEntity arg2, long l) {
         boolean bl;
-        boolean bl2 = bl = this.startPos.isPresent() && this.startPos.get().equals(arg2.getPos()) && this.targetSearchTime > 0 && !arg2.isTouchingWater() && (this.currentTarget != null || !this.potentialTargets.isEmpty());
+        boolean bl2 = bl = this.startPos.isPresent() && this.startPos.get().equals(arg2.getEntityPos()) && this.targetSearchTime > 0 && !arg2.isTouchingWater() && (this.currentTarget != null || !this.potentialTargets.isEmpty());
         if (!bl && arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.LONG_JUMP_MID_JUMP).isEmpty()) {
             arg2.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, this.cooldownRange.get(arg.random) / 2);
             arg2.getBrain().forget(MemoryModuleType.LOOK_TARGET);
@@ -103,7 +103,7 @@ extends MultiTickTask<E> {
     protected void run(ServerWorld arg, E arg2, long l) {
         this.currentTarget = null;
         this.targetSearchTime = 20;
-        this.startPos = Optional.of(((Entity)arg2).getPos());
+        this.startPos = Optional.of(((Entity)arg2).getEntityPos());
         BlockPos lv = ((Entity)arg2).getBlockPos();
         int i = lv.getX();
         int j = lv.getY();

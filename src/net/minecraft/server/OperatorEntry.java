@@ -4,24 +4,22 @@
 package net.minecraft.server;
 
 import com.google.gson.JsonObject;
-import com.mojang.authlib.GameProfile;
-import java.util.UUID;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.ServerConfigEntry;
-import org.jetbrains.annotations.Nullable;
 
 public class OperatorEntry
-extends ServerConfigEntry<GameProfile> {
+extends ServerConfigEntry<PlayerConfigEntry> {
     private final int permissionLevel;
     private final boolean bypassPlayerLimit;
 
-    public OperatorEntry(GameProfile profile, int permissionLevel, boolean bypassPlayerLimit) {
-        super(profile);
+    public OperatorEntry(PlayerConfigEntry player, int permissionLevel, boolean bypassPlayerLimit) {
+        super(player);
         this.permissionLevel = permissionLevel;
         this.bypassPlayerLimit = bypassPlayerLimit;
     }
 
     public OperatorEntry(JsonObject json) {
-        super(OperatorEntry.getProfileFromJson(json));
+        super(PlayerConfigEntry.read(json));
         this.permissionLevel = json.has("level") ? json.get("level").getAsInt() : 0;
         this.bypassPlayerLimit = json.has("bypassesPlayerLimit") && json.get("bypassesPlayerLimit").getAsBoolean();
     }
@@ -39,25 +37,9 @@ extends ServerConfigEntry<GameProfile> {
         if (this.getKey() == null) {
             return;
         }
-        json.addProperty("uuid", ((GameProfile)this.getKey()).getId().toString());
-        json.addProperty("name", ((GameProfile)this.getKey()).getName());
+        ((PlayerConfigEntry)this.getKey()).write(json);
         json.addProperty("level", this.permissionLevel);
         json.addProperty("bypassesPlayerLimit", this.bypassPlayerLimit);
-    }
-
-    @Nullable
-    private static GameProfile getProfileFromJson(JsonObject json) {
-        UUID uUID;
-        if (!json.has("uuid") || !json.has("name")) {
-            return null;
-        }
-        String string = json.get("uuid").getAsString();
-        try {
-            uUID = UUID.fromString(string);
-        } catch (Throwable throwable) {
-            return null;
-        }
-        return new GameProfile(uUID, json.get("name").getAsString());
     }
 }
 

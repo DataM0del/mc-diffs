@@ -17,7 +17,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.dialog.DialogBodyHandlers;
 import net.minecraft.client.gui.screen.dialog.DialogControls;
@@ -129,7 +128,7 @@ extends Screen {
     }
 
     private ButtonWidget createWarningButton() {
-        TexturedButtonWidget lv = new TexturedButtonWidget(0, 0, 20, 20, WARNING_BUTTON_TEXTURES, button -> this.client.setScreen(WarningScreen.create(this.client, this)), Text.translatable("menu.custom_screen_info.button_narration"));
+        TexturedButtonWidget lv = new TexturedButtonWidget(0, 0, 20, 20, WARNING_BUTTON_TEXTURES, button -> this.client.setScreen(WarningScreen.create(this.client, this.networkAccess, this)), Text.translatable("menu.custom_screen_info.button_narration"));
         lv.setTooltip(Tooltip.of(Text.translatable("menu.custom_screen_info.tooltip")));
         return lv;
     }
@@ -246,19 +245,19 @@ extends Screen {
     extends ConfirmScreen {
         private final MutableObject<Screen> dialogScreen;
 
-        public static Screen create(MinecraftClient client, Screen arg2) {
-            return new WarningScreen(client, new MutableObject<Screen>(arg2));
+        public static Screen create(MinecraftClient client, DialogNetworkAccess dialogNetworkAccess, Screen dialogScreen) {
+            return new WarningScreen(client, dialogNetworkAccess, new MutableObject<Screen>(dialogScreen));
         }
 
-        private WarningScreen(MinecraftClient client, MutableObject<Screen> mutableObject) {
-            super(bl -> {
-                if (bl) {
-                    GameMenuScreen.disconnect(client, CUSTOM_SCREEN_REJECTED_DISCONNECT_TEXT);
+        private WarningScreen(MinecraftClient client, DialogNetworkAccess dialogNetworkAccess, MutableObject<Screen> dialogScreen) {
+            super(disconnect -> {
+                if (disconnect) {
+                    dialogNetworkAccess.disconnect(CUSTOM_SCREEN_REJECTED_DISCONNECT_TEXT);
                 } else {
-                    client.setScreen((Screen)mutableObject.getValue());
+                    client.setScreen((Screen)dialogScreen.getValue());
                 }
             }, Text.translatable("menu.custom_screen_info.title"), Text.translatable("menu.custom_screen_info.contents"), ScreenTexts.returnToMenuOrDisconnect(client.isInSingleplayer()), ScreenTexts.BACK);
-            this.dialogScreen = mutableObject;
+            this.dialogScreen = dialogScreen;
         }
 
         @Nullable
@@ -266,8 +265,8 @@ extends Screen {
             return this.dialogScreen.getValue();
         }
 
-        public void setDialogScreen(@Nullable Screen arg) {
-            this.dialogScreen.setValue(arg);
+        public void setDialogScreen(@Nullable Screen screen) {
+            this.dialogScreen.setValue(screen);
         }
     }
 }

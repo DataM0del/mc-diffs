@@ -98,7 +98,7 @@ extends MultiTickTask<VillagerEntity> {
 
     @Override
     protected void keepRunning(ServerWorld arg, VillagerEntity arg2, long l) {
-        if (this.currentTarget != null && !this.currentTarget.isWithinDistance(arg2.getPos(), 1.0)) {
+        if (this.currentTarget != null && !this.currentTarget.isWithinDistance(arg2.getEntityPos(), 1.0)) {
             return;
         }
         if (this.currentTarget != null && l > this.nextResponseTime) {

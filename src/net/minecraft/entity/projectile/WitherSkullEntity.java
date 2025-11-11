@@ -65,7 +65,7 @@ extends ExplosiveProjectileEntity {
         boolean bl;
         LivingEntity lv4;
         super.onEntityHit(entityHitResult);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -89,9 +89,9 @@ extends ExplosiveProjectileEntity {
         if (bl && lv2 instanceof LivingEntity) {
             lv4 = (LivingEntity)lv2;
             int i = 0;
-            if (this.getWorld().getDifficulty() == Difficulty.NORMAL) {
+            if (this.getEntityWorld().getDifficulty() == Difficulty.NORMAL) {
                 i = 10;
-            } else if (this.getWorld().getDifficulty() == Difficulty.HARD) {
+            } else if (this.getEntityWorld().getDifficulty() == Difficulty.HARD) {
                 i = 40;
             }
             if (i > 0) {
@@ -103,8 +103,8 @@ extends ExplosiveProjectileEntity {
     @Override
     protected void onCollision(HitResult hitResult) {
         super.onCollision(hitResult);
-        if (!this.getWorld().isClient) {
-            this.getWorld().createExplosion((Entity)this, this.getX(), this.getY(), this.getZ(), 1.0f, false, World.ExplosionSourceType.MOB);
+        if (!this.getEntityWorld().isClient()) {
+            this.getEntityWorld().createExplosion((Entity)this, this.getX(), this.getY(), this.getZ(), 1.0f, false, World.ExplosionSourceType.MOB);
             this.discard();
         }
     }

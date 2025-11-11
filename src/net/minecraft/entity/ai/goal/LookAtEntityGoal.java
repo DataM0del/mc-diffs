@@ -60,7 +60,7 @@ extends Goal {
             this.target = this.mob.getTarget();
         }
         ServerWorld lv = LookAtEntityGoal.getServerWorld(this.mob);
-        this.target = this.targetType == PlayerEntity.class ? lv.getClosestPlayer(this.targetPredicate, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ()) : lv.getClosestEntity(this.mob.getWorld().getEntitiesByClass(this.targetType, this.mob.getBoundingBox().expand(this.range, 3.0, this.range), arg -> true), this.targetPredicate, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
+        this.target = this.targetType == PlayerEntity.class ? lv.getClosestPlayer(this.targetPredicate, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ()) : lv.getClosestEntity(this.mob.getEntityWorld().getEntitiesByClass(this.targetType, this.mob.getBoundingBox().expand(this.range, 3.0, this.range), arg -> true), this.targetPredicate, this.mob, this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
         return this.target != null;
     }
 

@@ -71,8 +71,8 @@ extends AbstractTextFilterer {
         }
         AbstractTextFilterer.MessageEncoder lv = (profile, message) -> {
             JsonObject jsonObject = new JsonObject();
-            jsonObject.addProperty("userId", profile.getId().toString());
-            jsonObject.addProperty("userDisplayName", profile.getName());
+            jsonObject.addProperty("userId", profile.id().toString());
+            jsonObject.addProperty("userDisplayName", profile.name());
             jsonObject.addProperty("server", string4);
             jsonObject.addProperty("room", string7);
             jsonObject.addProperty("area", "JavaChatRealms");

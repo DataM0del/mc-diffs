@@ -29,7 +29,7 @@ extends MobEntityRenderer<WanderingTraderEntity, VillagerEntityRenderState, Vill
 
     public WanderingTraderEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new VillagerResemblingModel(arg.getPart(EntityModelLayers.WANDERING_TRADER)), 0.5f);
-        this.addFeature(new HeadFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this, arg.getEntityModels()));
+        this.addFeature(new HeadFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this, arg.getEntityModels(), arg.getPlayerSkinCache()));
         this.addFeature(new VillagerHeldItemFeatureRenderer<VillagerEntityRenderState, VillagerResemblingModel>(this));
     }
 

@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import net.minecraft.SharedConstants;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BannerPattern;
@@ -44,6 +45,7 @@ import net.minecraft.item.Items;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -180,7 +182,7 @@ public class Raid {
     private Predicate<ServerPlayerEntity> isInRaidDistance() {
         return player -> {
             BlockPos lv = player.getBlockPos();
-            return player.isAlive() && player.getWorld().getRaidAt(lv) == this;
+            return player.isAlive() && player.getEntityWorld().getRaidAt(lv) == this;
         };
     }
 
@@ -298,6 +300,9 @@ public class Raid {
                     this.bar.setName(EVENT_TEXT);
                 }
             }
+            if (SharedConstants.RAIDS) {
+                this.bar.setName(EVENT_TEXT.copy().append(" wave: ").append("" + this.wavesSpawned).append(ScreenTexts.SPACE).append("Raiders alive: ").append("" + this.getRaiderCount()).append(ScreenTexts.SPACE).append("" + this.getCurrentRaiderHealth()).append(" / ").append("" + this.totalHealth).append(" Is bonus? ").append("" + (this.hasExtraWave() && this.hasSpawnedExtraWave())).append(" Status: ").append(this.status.asString()));
+            }
             bl2 = false;
             int j = 0;
             while (this.canSpawnRaiders()) {
@@ -397,7 +402,7 @@ public class Raid {
             Set<RaiderEntity> set2 = iterator.next();
             for (RaiderEntity lv : set2) {
                 BlockPos lv2 = lv.getBlockPos();
-                if (lv.isRemoved() || lv.getWorld().getRegistryKey() != world.getRegistryKey() || this.center.getSquaredDistance(lv2) >= 12544.0) {
+                if (lv.isRemoved() || lv.getEntityWorld().getRegistryKey() != world.getRegistryKey() || this.center.getSquaredDistance(lv2) >= 12544.0) {
                     set.add(lv);
                     continue;
                 }
@@ -425,7 +430,7 @@ public class Raid {
         Collection<ServerPlayerEntity> collection = this.bar.getPlayers();
         long l = this.random.nextLong();
         for (ServerPlayerEntity lv : world.getPlayers()) {
-            Vec3d lv2 = lv.getPos();
+            Vec3d lv2 = lv.getEntityPos();
             Vec3d lv3 = Vec3d.ofCenter(pos);
             double d = Math.sqrt((lv3.x - lv2.x) * (lv3.x - lv2.x) + (lv3.z - lv2.z) * (lv3.z - lv2.z));
             double e = lv2.x + 13.0 / d * (lv3.x - lv2.x);
@@ -463,7 +468,7 @@ public class Raid {
                 if (lv4 == null) continue;
                 this.addRaider(world, i, lv4, pos, false);
                 lv4.refreshPositionAndAngles(pos, 0.0f, 0.0f);
-                lv4.startRiding(lv3);
+                lv4.startRiding(lv3, false, false);
             }
         }
         this.preCalculatedRaidersSpawnLocation = Optional.empty();

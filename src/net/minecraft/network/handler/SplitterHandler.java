@@ -51,6 +51,9 @@ extends ByteToMessageDecoder {
             return;
         }
         int i = VarInts.read(this.reusableBuf);
+        if (i == 0) {
+            throw new CorruptedFrameException("Frame length cannot be zero");
+        }
         if (buf.readableBytes() < i) {
             buf.resetReaderIndex();
             return;

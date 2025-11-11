@@ -25,7 +25,6 @@ import net.minecraft.advancement.criterion.CriterionProgress;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.EntitySelector;
 import net.minecraft.command.EntitySelectorReader;
-import net.minecraft.command.FloatRangeArgument;
 import net.minecraft.entity.EntityType;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.condition.LootCondition;
@@ -55,8 +54,8 @@ import net.minecraft.storage.NbtWriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.GameMode;
+import net.minecraft.world.World;
 import org.slf4j.Logger;
 
 public class EntitySelectorOptions {
@@ -92,28 +91,28 @@ public class EntitySelectorOptions {
             } else {
                 reader.setSelectsName(true);
             }
-            reader.addPredicate(entity -> entity.getName().getString().equals(string) != bl);
+            reader.addPredicate(entity -> entity.getStringifiedName().equals(string) != bl);
         }, reader -> !reader.selectsName(), Text.translatable("argument.entity.options.name.description"));
         EntitySelectorOptions.putOption("distance", reader -> {
             int i = reader.getReader().getCursor();
             NumberRange.DoubleRange lv = NumberRange.DoubleRange.parse(reader.getReader());
-            if (lv.min().isPresent() && lv.min().get() < 0.0 || lv.max().isPresent() && lv.max().get() < 0.0) {
+            if (lv.getMin().isPresent() && (Double)lv.getMin().get() < 0.0 || lv.getMax().isPresent() && (Double)lv.getMax().get() < 0.0) {
                 reader.getReader().setCursor(i);
                 throw NEGATIVE_DISTANCE_EXCEPTION.createWithContext(reader.getReader());
             }
             reader.setDistance(lv);
             reader.setLocalWorldOnly();
-        }, reader -> reader.getDistance().isDummy(), Text.translatable("argument.entity.options.distance.description"));
+        }, reader -> reader.getDistance() == null, Text.translatable("argument.entity.options.distance.description"));
         EntitySelectorOptions.putOption("level", reader -> {
             int i = reader.getReader().getCursor();
             NumberRange.IntRange lv = NumberRange.IntRange.parse(reader.getReader());
-            if (lv.min().isPresent() && lv.min().get() < 0 || lv.max().isPresent() && lv.max().get() < 0) {
+            if (lv.getMin().isPresent() && (Integer)lv.getMin().get() < 0 || lv.getMax().isPresent() && (Integer)lv.getMax().get() < 0) {
                 reader.getReader().setCursor(i);
                 throw NEGATIVE_LEVEL_EXCEPTION.createWithContext(reader.getReader());
             }
             reader.setLevelRange(lv);
             reader.setIncludesNonPlayers(false);
-        }, reader -> reader.getLevelRange().isDummy(), Text.translatable("argument.entity.options.level.description"));
+        }, reader -> reader.getLevelRange() == null, Text.translatable("argument.entity.options.level.description"));
         EntitySelectorOptions.putOption("x", reader -> {
             reader.setLocalWorldOnly();
             reader.setX(reader.getReader().readDouble());
@@ -138,8 +137,8 @@ public class EntitySelectorOptions {
             reader.setLocalWorldOnly();
             reader.setDz(reader.getReader().readDouble());
         }, reader -> reader.getDz() == null, Text.translatable("argument.entity.options.dz.description"));
-        EntitySelectorOptions.putOption("x_rotation", reader -> reader.setPitchRange(FloatRangeArgument.parse(reader.getReader(), true, MathHelper::wrapDegrees)), reader -> reader.getPitchRange() == FloatRangeArgument.ANY, Text.translatable("argument.entity.options.x_rotation.description"));
-        EntitySelectorOptions.putOption("y_rotation", reader -> reader.setYawRange(FloatRangeArgument.parse(reader.getReader(), true, MathHelper::wrapDegrees)), reader -> reader.getYawRange() == FloatRangeArgument.ANY, Text.translatable("argument.entity.options.y_rotation.description"));
+        EntitySelectorOptions.putOption("x_rotation", reader -> reader.setPitchRange(NumberRange.AngleRange.parse(reader.getReader())), reader -> reader.getPitchRange() == null, Text.translatable("argument.entity.options.x_rotation.description"));
+        EntitySelectorOptions.putOption("y_rotation", reader -> reader.setYawRange(NumberRange.AngleRange.parse(reader.getReader())), reader -> reader.getYawRange() == null, Text.translatable("argument.entity.options.y_rotation.description"));
         EntitySelectorOptions.putOption("limit", reader -> {
             int i = reader.getReader().getCursor();
             int j = reader.getReader().readInt();
@@ -314,7 +313,7 @@ public class EntitySelectorOptions {
             stringReader.expect('}');
             if (!map.isEmpty()) {
                 reader.addPredicate(entity -> {
-                    ServerScoreboard lv = entity.getServer().getScoreboard();
+                    ServerScoreboard lv = entity.getEntityWorld().getServer().getScoreboard();
                     for (Map.Entry entry : map.entrySet()) {
                         ScoreboardObjective lv2 = lv.getNullableObjective((String)entry.getKey());
                         if (lv2 == null) {
@@ -387,7 +386,7 @@ public class EntitySelectorOptions {
                     }
                     ServerPlayerEntity lv = (ServerPlayerEntity)entity;
                     PlayerAdvancementTracker lv2 = lv.getAdvancementTracker();
-                    ServerAdvancementLoader lv3 = lv.getServer().getAdvancementLoader();
+                    ServerAdvancementLoader lv3 = lv.getEntityWorld().getServer().getAdvancementLoader();
                     for (Map.Entry entry : map.entrySet()) {
                         AdvancementEntry lv4 = lv3.get((Identifier)entry.getKey());
                         if (lv4 != null && ((Predicate)entry.getValue()).test(lv2.getProgress(lv4))) continue;
@@ -403,18 +402,19 @@ public class EntitySelectorOptions {
             boolean bl = reader.readNegationCharacter();
             RegistryKey<LootCondition> lv = RegistryKey.of(RegistryKeys.PREDICATE, Identifier.fromCommandInput(reader.getReader()));
             reader.addPredicate(entity -> {
-                if (!(entity.getWorld() instanceof ServerWorld)) {
+                World lv = entity.getEntityWorld();
+                if (!(lv instanceof ServerWorld)) {
                     return false;
                 }
-                ServerWorld lv = (ServerWorld)entity.getWorld();
-                Optional<LootCondition> optional = lv.getServer().getReloadableRegistries().createRegistryLookup().getOptionalEntry(lv).map(RegistryEntry::value);
+                ServerWorld lv2 = (ServerWorld)lv;
+                Optional<LootCondition> optional = lv2.getServer().getReloadableRegistries().createRegistryLookup().getOptionalEntry(lv).map(RegistryEntry::value);
                 if (optional.isEmpty()) {
                     return false;
                 }
-                LootWorldContext lv2 = new LootWorldContext.Builder(lv).add(LootContextParameters.THIS_ENTITY, entity).add(LootContextParameters.ORIGIN, entity.getPos()).build(LootContextTypes.SELECTOR);
-                LootContext lv3 = new LootContext.Builder(lv2).build(Optional.empty());
-                lv3.markActive(LootContext.predicate(optional.get()));
-                return bl ^ optional.get().test(lv3);
+                LootWorldContext lv3 = new LootWorldContext.Builder(lv2).add(LootContextParameters.THIS_ENTITY, entity).add(LootContextParameters.ORIGIN, entity.getEntityPos()).build(LootContextTypes.SELECTOR);
+                LootContext lv4 = new LootContext.Builder(lv3).build(Optional.empty());
+                lv4.markActive(LootContext.predicate(optional.get()));
+                return bl ^ optional.get().test(lv4);
             });
         }, reader -> true, Text.translatable("argument.entity.options.predicate.description"));
     }
@@ -442,6 +442,7 @@ public class EntitySelectorOptions {
     record SelectorOption(SelectorHandler handler, Predicate<EntitySelectorReader> condition, Text description) {
     }
 
+    @FunctionalInterface
     public static interface SelectorHandler {
         public void handle(EntitySelectorReader var1) throws CommandSyntaxException;
     }

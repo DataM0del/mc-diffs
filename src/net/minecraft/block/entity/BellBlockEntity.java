@@ -106,9 +106,9 @@ extends BlockEntity {
             Box lv2 = new Box(lv).expand(48.0);
             this.hearingEntities = this.world.getNonSpectatingEntities(LivingEntity.class, lv2);
         }
-        if (!this.world.isClient) {
+        if (!this.world.isClient()) {
             for (LivingEntity lv3 : this.hearingEntities) {
-                if (!lv3.isAlive() || lv3.isRemoved() || !lv.isWithinDistance(lv3.getPos(), 32.0)) continue;
+                if (!lv3.isAlive() || lv3.isRemoved() || !lv.isWithinDistance(lv3.getEntityPos(), 32.0)) continue;
                 lv3.getBrain().remember(MemoryModuleType.HEARD_BELL_TIME, this.world.getTime());
             }
         }
@@ -116,7 +116,7 @@ extends BlockEntity {
 
     private static boolean raidersHearBell(BlockPos pos, List<LivingEntity> hearingEntities) {
         for (LivingEntity lv : hearingEntities) {
-            if (!lv.isAlive() || lv.isRemoved() || !pos.isWithinDistance(lv.getPos(), 32.0) || !lv.getType().isIn(EntityTypeTags.RAIDERS)) continue;
+            if (!lv.isAlive() || lv.isRemoved() || !pos.isWithinDistance(lv.getEntityPos(), 32.0) || !lv.getType().isIn(EntityTypeTags.RAIDERS)) continue;
             return true;
         }
         return false;
@@ -128,7 +128,7 @@ extends BlockEntity {
 
     private static void applyParticlesToRaiders(World world, BlockPos pos, List<LivingEntity> hearingEntities) {
         MutableInt mutableInt = new MutableInt(16700985);
-        int i = (int)hearingEntities.stream().filter(entity -> pos.isWithinDistance(entity.getPos(), 48.0)).count();
+        int i = (int)hearingEntities.stream().filter(entity -> pos.isWithinDistance(entity.getEntityPos(), 48.0)).count();
         hearingEntities.stream().filter(entity -> BellBlockEntity.isRaiderEntity(pos, entity)).forEach(entity -> {
             float f = 1.0f;
             double d = Math.sqrt((entity.getX() - (double)pos.getX()) * (entity.getX() - (double)pos.getX()) + (entity.getZ() - (double)pos.getZ()) * (entity.getZ() - (double)pos.getZ()));
@@ -143,7 +143,7 @@ extends BlockEntity {
     }
 
     private static boolean isRaiderEntity(BlockPos pos, LivingEntity entity) {
-        return entity.isAlive() && !entity.isRemoved() && pos.isWithinDistance(entity.getPos(), 48.0) && entity.getType().isIn(EntityTypeTags.RAIDERS);
+        return entity.isAlive() && !entity.isRemoved() && pos.isWithinDistance(entity.getEntityPos(), 48.0) && entity.getType().isIn(EntityTypeTags.RAIDERS);
     }
 
     private static void applyGlowToEntity(LivingEntity entity) {

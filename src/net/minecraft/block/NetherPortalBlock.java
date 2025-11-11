@@ -74,7 +74,7 @@ implements Portal {
 
     @Override
     protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) {
-        if (world.getDimension().natural() && world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING) && random.nextInt(2000) < world.getDifficulty().getId() && world.shouldTickBlockAt(pos)) {
+        if (world.getDimension().natural() && world.method_74962() && random.nextInt(2000) < world.getDifficulty().getId() && world.shouldTickBlockAt(pos)) {
             ZombifiedPiglinEntity lv;
             while (world.getBlockState(pos).isOf(this)) {
                 pos = pos.down();
@@ -143,7 +143,7 @@ implements Portal {
             lv3 = BlockLocating.getLargestRectangle(lv, lv2.get(Properties.HORIZONTAL_AXIS), 21, Direction.Axis.Y, 21, posx -> world.getBlockState((BlockPos)posx) == lv2);
             lv4 = TeleportTarget.SEND_TRAVEL_THROUGH_PORTAL_PACKET.then(entity -> entity.addPortalChunkTicketAt(lv));
         } else {
-            Direction.Axis lv5 = entity2.getWorld().getBlockState(pos).getOrEmpty(AXIS).orElse(Direction.Axis.X);
+            Direction.Axis lv5 = entity2.getEntityWorld().getBlockState(pos).getOrEmpty(AXIS).orElse(Direction.Axis.X);
             Optional<BlockLocating.Rectangle> optional2 = world.getPortalForcer().createPortal(scaledPos, lv5);
             if (optional2.isEmpty()) {
                 LOGGER.error("Unable to create a portal, likely target out of worldborder");
@@ -158,10 +158,10 @@ implements Portal {
     private static TeleportTarget getExitPortalTarget(Entity entity, BlockPos pos, BlockLocating.Rectangle exitPortalRectangle, ServerWorld world, TeleportTarget.PostDimensionTransition postDimensionTransition) {
         Vec3d lv4;
         Direction.Axis lv2;
-        BlockState lv = entity.getWorld().getBlockState(pos);
+        BlockState lv = entity.getEntityWorld().getBlockState(pos);
         if (lv.contains(Properties.HORIZONTAL_AXIS)) {
             lv2 = lv.get(Properties.HORIZONTAL_AXIS);
-            BlockLocating.Rectangle lv3 = BlockLocating.getLargestRectangle(pos, lv2, 21, Direction.Axis.Y, 21, posx -> entity.getWorld().getBlockState((BlockPos)posx) == lv);
+            BlockLocating.Rectangle lv3 = BlockLocating.getLargestRectangle(pos, lv2, 21, Direction.Axis.Y, 21, posx -> entity.getEntityWorld().getBlockState((BlockPos)posx) == lv);
             lv4 = entity.positionInPortal(lv2, lv3);
         } else {
             lv2 = Direction.Axis.X;

@@ -3,7 +3,9 @@
  */
 package net.minecraft.block;
 
+import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.floats.Float2FloatFunction;
 import java.util.List;
 import java.util.Map;
@@ -34,10 +36,12 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.inventory.DoubleInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.registry.Registries;
 import net.minecraft.screen.GenericContainerScreenHandler;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.stat.Stat;
 import net.minecraft.stat.Stats;
 import net.minecraft.state.StateManager;
@@ -67,13 +71,15 @@ import org.jetbrains.annotations.Nullable;
 public class ChestBlock
 extends AbstractChestBlock<ChestBlockEntity>
 implements Waterloggable {
-    public static final MapCodec<ChestBlock> CODEC = ChestBlock.createCodec(settings -> new ChestBlock(() -> BlockEntityType.CHEST, (AbstractBlock.Settings)settings));
+    public static final MapCodec<ChestBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Registries.SOUND_EVENT.getCodec().fieldOf("open_sound")).forGetter(ChestBlock::getOpenSound), ((MapCodec)Registries.SOUND_EVENT.getCodec().fieldOf("close_sound")).forGetter(ChestBlock::getCloseSound), ChestBlock.createSettingsCodec()).apply((Applicative<ChestBlock, ?>)instance, (openSound, closeSound, settings) -> new ChestBlock(() -> BlockEntityType.CHEST, (SoundEvent)openSound, (SoundEvent)closeSound, (AbstractBlock.Settings)settings)));
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
     public static final EnumProperty<ChestType> CHEST_TYPE = Properties.CHEST_TYPE;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final int field_31057 = 1;
     private static final VoxelShape SINGLE_SHAPE = Block.createColumnShape(14.0, 0.0, 14.0);
     private static final Map<Direction, VoxelShape> DOUBLE_SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(14.0, 0.0, 14.0, 0.0, 15.0));
+    private final SoundEvent openSound;
+    private final SoundEvent closeSound;
     private static final DoubleBlockProperties.PropertyRetriever<ChestBlockEntity, Optional<Inventory>> INVENTORY_RETRIEVER = new DoubleBlockProperties.PropertyRetriever<ChestBlockEntity, Optional<Inventory>>(){
 
         @Override
@@ -148,8 +154,10 @@ implements Waterloggable {
         return CODEC;
     }
 
-    protected ChestBlock(Supplier<BlockEntityType<? extends ChestBlockEntity>> blockEntityTypeSupplier, AbstractBlock.Settings settings) {
+    protected ChestBlock(Supplier<BlockEntityType<? extends ChestBlockEntity>> blockEntityTypeSupplier, SoundEvent openSound, SoundEvent closeSound, AbstractBlock.Settings settings) {
         super(settings, blockEntityTypeSupplier);
+        this.openSound = openSound;
+        this.closeSound = closeSound;
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(FACING, Direction.NORTH)).with(CHEST_TYPE, ChestType.SINGLE)).with(WATERLOGGED, false));
     }
 
@@ -169,7 +177,7 @@ implements Waterloggable {
         if (state.get(WATERLOGGED).booleanValue()) {
             tickView.scheduleFluidTick(pos, Fluids.WATER, Fluids.WATER.getTickRate(world));
         }
-        if (neighborState.isOf(this) && direction.getAxis().isHorizontal()) {
+        if (this.canMergeWith(neighborState) && direction.getAxis().isHorizontal()) {
             ChestType lv = neighborState.get(CHEST_TYPE);
             if (state.get(CHEST_TYPE) == ChestType.SINGLE && lv != ChestType.SINGLE && state.get(FACING) == neighborState.get(FACING) && ChestBlock.getFacing(neighborState) == direction.getOpposite()) {
                 return (BlockState)state.with(CHEST_TYPE, lv.getOpposite());
@@ -178,6 +186,10 @@ implements Waterloggable {
             return (BlockState)state.with(CHEST_TYPE, ChestType.SINGLE);
         }
         return super.getStateForNeighborUpdate(state, world, tickView, pos, direction, neighborPos, neighborState, random);
+    }
+
+    public boolean canMergeWith(BlockState state) {
+        return state.isOf(this);
     }
 
     @Override
@@ -194,6 +206,11 @@ implements Waterloggable {
         return state.get(CHEST_TYPE) == ChestType.LEFT ? lv.rotateYClockwise() : lv.rotateYCounterclockwise();
     }
 
+    public static BlockPos getPosInFrontOf(BlockPos pos, BlockState state) {
+        Direction lv = ChestBlock.getFacing(state);
+        return pos.offset(lv);
+    }
+
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
         Direction lv5;
@@ -202,18 +219,24 @@ implements Waterloggable {
         FluidState lv3 = ctx.getWorld().getFluidState(ctx.getBlockPos());
         boolean bl = ctx.shouldCancelInteraction();
         Direction lv4 = ctx.getSide();
-        if (lv4.getAxis().isHorizontal() && bl && (lv5 = this.getNeighborChestDirection(ctx, lv4.getOpposite())) != null && lv5.getAxis() != lv4.getAxis()) {
+        if (lv4.getAxis().isHorizontal() && bl && (lv5 = this.getNeighborChestDirection(ctx.getWorld(), ctx.getBlockPos(), lv4.getOpposite())) != null && lv5.getAxis() != lv4.getAxis()) {
             lv2 = lv5;
             ChestType chestType = lv = lv2.rotateYCounterclockwise() == lv4.getOpposite() ? ChestType.RIGHT : ChestType.LEFT;
         }
         if (lv == ChestType.SINGLE && !bl) {
-            if (lv2 == this.getNeighborChestDirection(ctx, lv2.rotateYClockwise())) {
-                lv = ChestType.LEFT;
-            } else if (lv2 == this.getNeighborChestDirection(ctx, lv2.rotateYCounterclockwise())) {
-                lv = ChestType.RIGHT;
-            }
+            lv = this.getChestType(ctx.getWorld(), ctx.getBlockPos(), lv2);
         }
         return (BlockState)((BlockState)((BlockState)this.getDefaultState().with(FACING, lv2)).with(CHEST_TYPE, lv)).with(WATERLOGGED, lv3.getFluid() == Fluids.WATER);
+    }
+
+    protected ChestType getChestType(World world, BlockPos pos, Direction facing) {
+        if (facing == this.getNeighborChestDirection(world, pos, facing.rotateYClockwise())) {
+            return ChestType.LEFT;
+        }
+        if (facing == this.getNeighborChestDirection(world, pos, facing.rotateYCounterclockwise())) {
+            return ChestType.RIGHT;
+        }
+        return ChestType.SINGLE;
     }
 
     @Override
@@ -225,9 +248,9 @@ implements Waterloggable {
     }
 
     @Nullable
-    private Direction getNeighborChestDirection(ItemPlacementContext ctx, Direction dir) {
-        BlockState lv = ctx.getWorld().getBlockState(ctx.getBlockPos().offset(dir));
-        return lv.isOf(this) && lv.get(CHEST_TYPE) == ChestType.SINGLE ? lv.get(FACING) : null;
+    private Direction getNeighborChestDirection(World world, BlockPos pos, Direction neighborOffset) {
+        BlockState lv = world.getBlockState(pos.offset(neighborOffset));
+        return this.canMergeWith(lv) && lv.get(CHEST_TYPE) == ChestType.SINGLE ? lv.get(FACING) : null;
     }
 
     @Override
@@ -307,7 +330,7 @@ implements Waterloggable {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return world.isClient ? ChestBlock.validateTicker(type, this.getExpectedEntityType(), ChestBlockEntity::clientTick) : null;
+        return world.isClient() ? ChestBlock.validateTicker(type, this.getExpectedEntityType(), ChestBlockEntity::clientTick) : null;
     }
 
     public static boolean isChestBlocked(WorldAccess world, BlockPos pos) {
@@ -336,7 +359,7 @@ implements Waterloggable {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         return ScreenHandler.calculateComparatorOutput(ChestBlock.getInventory(this, state, world, pos, false));
     }
 
@@ -366,6 +389,14 @@ implements Waterloggable {
         if (lv instanceof ChestBlockEntity) {
             ((ChestBlockEntity)lv).onScheduledTick();
         }
+    }
+
+    public SoundEvent getOpenSound() {
+        return this.openSound;
+    }
+
+    public SoundEvent getCloseSound() {
+        return this.closeSound;
     }
 }
 

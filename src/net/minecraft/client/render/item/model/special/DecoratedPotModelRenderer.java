@@ -13,9 +13,8 @@ import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.Sherds;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.block.entity.DecoratedPotBlockEntityRenderer;
-import net.minecraft.client.render.entity.model.LoadedEntityModels;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
@@ -40,8 +39,8 @@ implements SpecialModelRenderer<Sherds> {
     }
 
     @Override
-    public void render(@Nullable Sherds arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
-        this.blockEntityRenderer.renderAsItem(arg3, arg4, i, j, Objects.requireNonNullElse(arg, Sherds.DEFAULT));
+    public void render(@Nullable Sherds arg, ItemDisplayContext arg2, MatrixStack arg3, OrderedRenderCommandQueue arg4, int i, int j, boolean bl, int k) {
+        this.blockEntityRenderer.render(arg3, arg4, i, j, Objects.requireNonNullElse(arg, Sherds.DEFAULT), k);
     }
 
     @Override
@@ -65,8 +64,8 @@ implements SpecialModelRenderer<Sherds> {
         }
 
         @Override
-        public SpecialModelRenderer<?> bake(LoadedEntityModels entityModels) {
-            return new DecoratedPotModelRenderer(new DecoratedPotBlockEntityRenderer(entityModels));
+        public SpecialModelRenderer<?> bake(SpecialModelRenderer.BakeContext context) {
+            return new DecoratedPotModelRenderer(new DecoratedPotBlockEntityRenderer(context));
         }
     }
 }

@@ -8,6 +8,7 @@
 package net.minecraft.client.gui.render.state;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -15,15 +16,19 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.ScreenRect;
+import net.minecraft.client.gui.render.state.ColoredQuadGuiElementRenderState;
 import net.minecraft.client.gui.render.state.GuiElementRenderState;
 import net.minecraft.client.gui.render.state.ItemGuiElementRenderState;
 import net.minecraft.client.gui.render.state.SimpleGuiElementRenderState;
 import net.minecraft.client.gui.render.state.TextGuiElementRenderState;
 import net.minecraft.client.gui.render.state.TexturedQuadGuiElementRenderState;
 import net.minecraft.client.gui.render.state.special.SpecialGuiElementRenderState;
-import org.apache.commons.lang3.mutable.MutableInt;
+import net.minecraft.client.texture.TextureSetup;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix3x2f;
 
 @Environment(value=EnvType.CLIENT)
 public class GuiRenderState {
@@ -56,13 +61,6 @@ public class GuiRenderState {
             this.currentLayer.up = new Layer(this.currentLayer);
         }
         this.currentLayer = this.currentLayer.up;
-    }
-
-    public void goDownLayer() {
-        if (this.currentLayer.down == null) {
-            this.currentLayer.down = new Layer(this.currentLayer);
-        }
-        this.currentLayer = this.currentLayer.down;
     }
 
     public void addItem(ItemGuiElementRenderState state) {
@@ -99,6 +97,11 @@ public class GuiRenderState {
     }
 
     private void onElementAdded(@Nullable ScreenRect bounds) {
+        if (!SharedConstants.RENDER_UI_LAYERING_RECTANGLES || bounds == null) {
+            return;
+        }
+        this.goUpLayer();
+        this.currentLayer.addSimpleElement(new ColoredQuadGuiElementRenderState(RenderPipelines.GUI, TextureSetup.empty(), new Matrix3x2f(), 0, 0, 10000, 10000, 0x774444FF, 0x774444FF, bounds));
     }
 
     private boolean findAndGoToLayerToAdd(GuiElementRenderState state) {
@@ -156,21 +159,19 @@ public class GuiRenderState {
         return this.itemModelKeys;
     }
 
-    public void forEachSimpleElement(SimpleElementStateConsumer simpleElementStateConsumer, LayerFilter filter) {
-        MutableInt mutableInt = new MutableInt(0);
+    public void forEachSimpleElement(Consumer<SimpleGuiElementRenderState> consumer, LayerFilter filter) {
         this.forEachLayer(layer -> {
             if (layer.simpleElementRenderStates == null && layer.preparedTextElementRenderStates == null) {
                 return;
             }
-            int i = mutableInt.incrementAndGet();
             if (layer.simpleElementRenderStates != null) {
                 for (SimpleGuiElementRenderState lv : layer.simpleElementRenderStates) {
-                    simpleElementStateConsumer.accept(lv, i);
+                    consumer.accept(lv);
                 }
             }
             if (layer.preparedTextElementRenderStates != null) {
                 for (SimpleGuiElementRenderState lv : layer.preparedTextElementRenderStates) {
-                    simpleElementStateConsumer.accept(lv, i);
+                    consumer.accept(lv);
                 }
             }
         }, filter);
@@ -218,6 +219,9 @@ public class GuiRenderState {
     public void sortSimpleElements(Comparator<SimpleGuiElementRenderState> simpleElementStateComparator) {
         this.forEachLayer(layer -> {
             if (layer.simpleElementRenderStates != null) {
+                if (SharedConstants.SHUFFLE_UI_RENDERING_ORDER) {
+                    Collections.shuffle(layer.simpleElementRenderStates);
+                }
                 layer.simpleElementRenderStates.sort(simpleElementStateComparator);
             }
         }, LayerFilter.ALL);
@@ -238,9 +242,6 @@ public class GuiRenderState {
     }
 
     private void traverseLayers(Layer layer, Consumer<Layer> layerConsumer) {
-        if (layer.down != null) {
-            this.traverseLayers(layer.down, layerConsumer);
-        }
         layerConsumer.accept(layer);
         if (layer.up != null) {
             this.traverseLayers(layer.up, layerConsumer);
@@ -260,8 +261,6 @@ public class GuiRenderState {
         public final Layer parent;
         @Nullable
         public Layer up;
-        @Nullable
-        public Layer down;
         @Nullable
         public List<SimpleGuiElementRenderState> simpleElementRenderStates;
         @Nullable
@@ -311,11 +310,6 @@ public class GuiRenderState {
             }
             this.preparedTextElementRenderStates.add(state);
         }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    public static interface SimpleElementStateConsumer {
-        public void accept(SimpleGuiElementRenderState var1, int var2);
     }
 
     @Environment(value=EnvType.CLIENT)

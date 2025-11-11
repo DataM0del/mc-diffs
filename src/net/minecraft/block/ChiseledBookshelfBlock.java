@@ -5,13 +5,13 @@ package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
 import java.util.List;
-import java.util.Optional;
 import java.util.OptionalInt;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.BlockWithEntity;
 import net.minecraft.block.HorizontalFacingBlock;
+import net.minecraft.block.InteractibleSlotContainer;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.ChiseledBookshelfBlockEntity;
 import net.minecraft.entity.Entity;
@@ -27,6 +27,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
+import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.state.property.Property;
 import net.minecraft.util.ActionResult;
@@ -37,26 +38,42 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec2f;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
 public class ChiseledBookshelfBlock
-extends BlockWithEntity {
+extends BlockWithEntity
+implements InteractibleSlotContainer {
     public static final MapCodec<ChiseledBookshelfBlock> CODEC = ChiseledBookshelfBlock.createCodec(ChiseledBookshelfBlock::new);
+    public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
+    public static final BooleanProperty SLOT_0_OCCUPIED = Properties.SLOT_0_OCCUPIED;
+    public static final BooleanProperty SLOT_1_OCCUPIED = Properties.SLOT_1_OCCUPIED;
+    public static final BooleanProperty SLOT_2_OCCUPIED = Properties.SLOT_2_OCCUPIED;
+    public static final BooleanProperty SLOT_3_OCCUPIED = Properties.SLOT_3_OCCUPIED;
+    public static final BooleanProperty SLOT_4_OCCUPIED = Properties.SLOT_4_OCCUPIED;
+    public static final BooleanProperty SLOT_5_OCCUPIED = Properties.SLOT_5_OCCUPIED;
     private static final int MAX_BOOK_COUNT = 6;
-    public static final int BOOK_HEIGHT = 3;
-    public static final List<BooleanProperty> SLOT_OCCUPIED_PROPERTIES = List.of(Properties.SLOT_0_OCCUPIED, Properties.SLOT_1_OCCUPIED, Properties.SLOT_2_OCCUPIED, Properties.SLOT_3_OCCUPIED, Properties.SLOT_4_OCCUPIED, Properties.SLOT_5_OCCUPIED);
+    private static final int BOOK_HEIGHT = 3;
+    public static final List<BooleanProperty> SLOT_OCCUPIED_PROPERTIES = List.of(SLOT_0_OCCUPIED, SLOT_1_OCCUPIED, SLOT_2_OCCUPIED, SLOT_3_OCCUPIED, SLOT_4_OCCUPIED, SLOT_5_OCCUPIED);
 
     public MapCodec<ChiseledBookshelfBlock> getCodec() {
         return CODEC;
     }
 
+    @Override
+    public int getRows() {
+        return 2;
+    }
+
+    @Override
+    public int getColumns() {
+        return 3;
+    }
+
     public ChiseledBookshelfBlock(AbstractBlock.Settings arg) {
         super(arg);
-        BlockState lv = (BlockState)((BlockState)this.stateManager.getDefaultState()).with(HorizontalFacingBlock.FACING, Direction.NORTH);
+        BlockState lv = (BlockState)((BlockState)this.stateManager.getDefaultState()).with(FACING, Direction.NORTH);
         for (BooleanProperty lv2 : SLOT_OCCUPIED_PROPERTIES) {
             lv = (BlockState)lv.with(lv2, false);
         }
@@ -73,7 +90,7 @@ extends BlockWithEntity {
         if (!stack.isIn(ItemTags.BOOKSHELF_BOOKS)) {
             return ActionResult.PASS_TO_DEFAULT_BLOCK_ACTION;
         }
-        OptionalInt optionalInt = this.getSlotForHitPos(hit, state);
+        OptionalInt optionalInt = this.getHitSlot(hit, state.get(FACING));
         if (optionalInt.isEmpty()) {
             return ActionResult.PASS;
         }
@@ -91,7 +108,7 @@ extends BlockWithEntity {
             return ActionResult.PASS;
         }
         ChiseledBookshelfBlockEntity lv = (ChiseledBookshelfBlockEntity)blockEntity;
-        OptionalInt optionalInt = this.getSlotForHitPos(hit, state);
+        OptionalInt optionalInt = this.getHitSlot(hit, state.get(FACING));
         if (optionalInt.isEmpty()) {
             return ActionResult.PASS;
         }
@@ -102,49 +119,8 @@ extends BlockWithEntity {
         return ActionResult.SUCCESS;
     }
 
-    private OptionalInt getSlotForHitPos(BlockHitResult hit, BlockState state) {
-        return ChiseledBookshelfBlock.getHitPos(hit, state.get(HorizontalFacingBlock.FACING)).map(hitPos -> {
-            int i = hitPos.y >= 0.5f ? 0 : 1;
-            int j = ChiseledBookshelfBlock.getColumn(hitPos.x);
-            return OptionalInt.of(j + i * 3);
-        }).orElseGet(OptionalInt::empty);
-    }
-
-    private static Optional<Vec2f> getHitPos(BlockHitResult hit, Direction facing) {
-        Direction lv = hit.getSide();
-        if (facing != lv) {
-            return Optional.empty();
-        }
-        BlockPos lv2 = hit.getBlockPos().offset(lv);
-        Vec3d lv3 = hit.getPos().subtract(lv2.getX(), lv2.getY(), lv2.getZ());
-        double d = lv3.getX();
-        double e = lv3.getY();
-        double f = lv3.getZ();
-        return switch (lv) {
-            default -> throw new MatchException(null, null);
-            case Direction.NORTH -> Optional.of(new Vec2f((float)(1.0 - d), (float)e));
-            case Direction.SOUTH -> Optional.of(new Vec2f((float)d, (float)e));
-            case Direction.WEST -> Optional.of(new Vec2f((float)f, (float)e));
-            case Direction.EAST -> Optional.of(new Vec2f((float)(1.0 - f), (float)e));
-            case Direction.DOWN, Direction.UP -> Optional.empty();
-        };
-    }
-
-    private static int getColumn(float x) {
-        float g = 0.0625f;
-        float h = 0.375f;
-        if (x < 0.375f) {
-            return 0;
-        }
-        float i = 0.6875f;
-        if (x < 0.6875f) {
-            return 1;
-        }
-        return 2;
-    }
-
     private static void tryAddBook(World world, BlockPos pos, PlayerEntity player, ChiseledBookshelfBlockEntity blockEntity, ItemStack stack, int slot) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         player.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
@@ -154,7 +130,7 @@ extends BlockWithEntity {
     }
 
     private static void tryRemoveBook(World world, BlockPos pos, PlayerEntity player, ChiseledBookshelfBlockEntity blockEntity, int slot) {
-        if (world.isClient) {
+        if (world.isClient()) {
             return;
         }
         ItemStack lv = blockEntity.removeStack(slot, 1);
@@ -174,7 +150,7 @@ extends BlockWithEntity {
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(HorizontalFacingBlock.FACING);
+        builder.add(FACING);
         SLOT_OCCUPIED_PROPERTIES.forEach(property -> builder.add((Property<?>)property));
     }
 
@@ -185,17 +161,17 @@ extends BlockWithEntity {
 
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
-        return (BlockState)this.getDefaultState().with(HorizontalFacingBlock.FACING, ctx.getHorizontalPlayerFacing().getOpposite());
+        return (BlockState)this.getDefaultState().with(FACING, ctx.getHorizontalPlayerFacing().getOpposite());
     }
 
     @Override
     public BlockState rotate(BlockState state, BlockRotation rotation) {
-        return (BlockState)state.with(HorizontalFacingBlock.FACING, rotation.rotate(state.get(HorizontalFacingBlock.FACING)));
+        return (BlockState)state.with(FACING, rotation.rotate(state.get(FACING)));
     }
 
     @Override
     public BlockState mirror(BlockState state, BlockMirror mirror) {
-        return state.rotate(mirror.getRotation(state.get(HorizontalFacingBlock.FACING)));
+        return state.rotate(mirror.getRotation(state.get(FACING)));
     }
 
     @Override
@@ -204,7 +180,7 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected int getComparatorOutput(BlockState state, World world, BlockPos pos) {
+    protected int getComparatorOutput(BlockState state, World world, BlockPos pos, Direction direction) {
         if (world.isClient()) {
             return 0;
         }

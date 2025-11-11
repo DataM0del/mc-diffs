@@ -9,13 +9,13 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.block.BlockRenderManager;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.TntMinecartEntityRenderer;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.TntEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.TntEntity;
 import net.minecraft.util.math.MathHelper;
@@ -24,16 +24,13 @@ import net.minecraft.util.math.RotationAxis;
 @Environment(value=EnvType.CLIENT)
 public class TntEntityRenderer
 extends EntityRenderer<TntEntity, TntEntityRenderState> {
-    private final BlockRenderManager blockRenderManager;
-
     public TntEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg);
         this.shadowRadius = 0.5f;
-        this.blockRenderManager = arg.getBlockRenderManager();
     }
 
     @Override
-    public void render(TntEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(TntEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         arg2.push();
         arg2.translate(0.0f, 0.5f, 0.0f);
         float f = arg.fuse;
@@ -49,10 +46,10 @@ extends EntityRenderer<TntEntity, TntEntityRenderState> {
         arg2.translate(-0.5f, -0.5f, 0.5f);
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
         if (arg.blockState != null) {
-            TntMinecartEntityRenderer.renderFlashingBlock(this.blockRenderManager, arg.blockState, arg2, arg3, i, (int)f / 5 % 2 == 0);
+            TntMinecartEntityRenderer.renderFlashingBlock(arg.blockState, arg2, arg3, arg.light, (int)f / 5 % 2 == 0, arg.outlineColor);
         }
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
     @Override

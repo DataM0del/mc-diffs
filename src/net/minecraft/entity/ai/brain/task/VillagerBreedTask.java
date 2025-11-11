@@ -17,7 +17,6 @@ import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
@@ -80,7 +79,7 @@ extends MultiTickTask<VillagerEntity> {
                 this.setChildHome(world, optional2.get(), optional.get());
             } else {
                 world.getPointOfInterestStorage().releaseTicket(optional.get());
-                DebugInfoSender.sendPointOfInterest(world, optional.get());
+                world.getSubscriptionTracker().onPoiUpdated(optional.get());
             }
         }
     }

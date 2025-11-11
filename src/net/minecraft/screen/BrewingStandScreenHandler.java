@@ -53,7 +53,7 @@ extends ScreenHandler {
         BrewingStandScreenHandler.checkDataCount(propertyDelegate, 2);
         this.inventory = inventory;
         this.propertyDelegate = propertyDelegate;
-        BrewingRecipeRegistry lv = playerInventory.player.getWorld().getBrewingRecipeRegistry();
+        BrewingRecipeRegistry lv = playerInventory.player.getEntityWorld().getBrewingRecipeRegistry();
         this.addSlot(new PotionSlot(inventory, 0, 56, 51));
         this.addSlot(new PotionSlot(inventory, 1, 79, 58));
         this.addSlot(new PotionSlot(inventory, 2, 102, 51));

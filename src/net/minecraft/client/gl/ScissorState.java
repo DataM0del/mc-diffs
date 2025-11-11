@@ -30,23 +30,23 @@ public class ScissorState {
         this.enabled = false;
     }
 
-    public boolean method_72091() {
+    public boolean isEnabled() {
         return this.enabled;
     }
 
-    public int method_72092() {
+    public int getX() {
         return this.x;
     }
 
-    public int method_72093() {
+    public int getY() {
         return this.y;
     }
 
-    public int method_72094() {
+    public int getWidth() {
         return this.width;
     }
 
-    public int method_72095() {
+    public int getHeight() {
         return this.height;
     }
 }

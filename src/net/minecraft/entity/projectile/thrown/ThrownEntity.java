@@ -51,7 +51,7 @@ extends ProjectileEntity {
         this.applyGravity();
         this.applyDrag();
         HitResult lv = ProjectileUtil.getCollision(this, this::canHit);
-        Vec3d lv2 = lv.getType() != HitResult.Type.MISS ? lv.getPos() : this.getPos().add(this.getVelocity());
+        Vec3d lv2 = lv.getType() != HitResult.Type.MISS ? lv.getPos() : this.getEntityPos().add(this.getVelocity());
         this.setPosition(lv2);
         this.updateRotation();
         this.tickBlockCollision();
@@ -64,11 +64,11 @@ extends ProjectileEntity {
     private void applyDrag() {
         float g;
         Vec3d lv = this.getVelocity();
-        Vec3d lv2 = this.getPos();
+        Vec3d lv2 = this.getEntityPos();
         if (this.isTouchingWater()) {
             for (int i = 0; i < 4; ++i) {
                 float f = 0.25f;
-                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
+                this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
             }
             g = 0.8f;
         } else {
@@ -80,9 +80,9 @@ extends ProjectileEntity {
     private void tickInitialBubbleColumnCollision() {
         if (this.firstUpdate) {
             for (BlockPos lv : BlockPos.iterate(this.getBoundingBox())) {
-                BlockState lv2 = this.getWorld().getBlockState(lv);
+                BlockState lv2 = this.getEntityWorld().getBlockState(lv);
                 if (!lv2.isOf(Blocks.BUBBLE_COLUMN)) continue;
-                lv2.onEntityCollision(this.getWorld(), lv, this, EntityCollisionHandler.DUMMY);
+                lv2.onEntityCollision(this.getEntityWorld(), lv, this, EntityCollisionHandler.DUMMY);
             }
         }
     }

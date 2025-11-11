@@ -18,9 +18,9 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.datafixers.util.Pair;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
@@ -67,7 +67,7 @@ implements AutoCloseable {
                 for (UniformValue lv2 : list2) {
                     lv2.write(std140Builder);
                 }
-                this.uniformBuffers.put(entry.getKey(), RenderSystem.getDevice().createBuffer(() -> this.id + " / " + (String)entry.getKey(), 128, std140Builder.get()));
+                this.uniformBuffers.put(entry.getKey(), RenderSystem.getDevice().createBuffer(() -> this.id + " / " + (String)entry.getKey(), GpuBuffer.USAGE_UNIFORM, std140Builder.get()));
             } finally {
                 if (memoryStack == null) continue;
                 memoryStack.close();
@@ -76,7 +76,7 @@ implements AutoCloseable {
         this.samplerInfoBuffer = new MappableRingBuffer(() -> this.id + " SamplerInfo", 130, (samplers.size() + 1) * SIZE);
     }
 
-    public void render(FrameGraphBuilder builder, Map<Identifier, Handle<Framebuffer>> handles, GpuBufferSlice gpuBufferSlice) {
+    public void render(FrameGraphBuilder builder, Map<Identifier, Handle<Framebuffer>> handles, GpuBufferSlice slice) {
         FramePass lv = builder.createPass(this.id);
         for (Sampler lv2 : this.samplers) {
             lv2.preRender(lv, handles);
@@ -88,37 +88,32 @@ implements AutoCloseable {
         lv.setRenderer(() -> {
             Framebuffer lv = (Framebuffer)lv3.get();
             RenderSystem.backupProjectionMatrix();
-            RenderSystem.setProjectionMatrix(gpuBufferSlice, ProjectionType.ORTHOGRAPHIC);
+            RenderSystem.setProjectionMatrix(slice, ProjectionType.ORTHOGRAPHIC);
             CommandEncoder commandEncoder = RenderSystem.getDevice().createCommandEncoder();
             List<Pair> list = this.samplers.stream().map(sampler -> Pair.of(sampler.samplerName(), sampler.getTexture(handles))).toList();
             try (GpuBuffer.MappedView mappedView = commandEncoder.mapBuffer(this.samplerInfoBuffer.getBlocking(), false, true);){
-                Std140Builder std140Builder = Std140Builder.intoBuffer(mappedView.data());
-                std140Builder.putVec2(lv.textureWidth, lv.textureHeight);
+                Iterator<Pair> std140Builder = Std140Builder.intoBuffer(mappedView.data());
+                ((Std140Builder)((Object)std140Builder)).putVec2(lv.textureWidth, lv.textureHeight);
                 for (Pair pair : list) {
-                    std140Builder.putVec2(((GpuTextureView)pair.getSecond()).getWidth(0), ((GpuTextureView)pair.getSecond()).getHeight(0));
+                    ((Std140Builder)((Object)std140Builder)).putVec2(((GpuTextureView)pair.getSecond()).getWidth(0), ((GpuTextureView)pair.getSecond()).getHeight(0));
                 }
             }
-            GpuBuffer gpuBuffer = RenderSystem.getQuadVertexBuffer();
-            RenderSystem.ShapeIndexBuffer lv2 = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
-            GpuBuffer gpuBuffer2 = lv2.getIndexBuffer(6);
             try (RenderPass renderPass = commandEncoder.createRenderPass(() -> "Post pass " + this.id, lv.getColorAttachmentView(), OptionalInt.empty(), lv.useDepthAttachment ? lv.getDepthAttachmentView() : null, OptionalDouble.empty());){
                 renderPass.setPipeline(this.pipeline);
                 RenderSystem.bindDefaultUniforms(renderPass);
                 renderPass.setUniform("SamplerInfo", this.samplerInfoBuffer.getBlocking());
-                for (Map.Entry<String, GpuBuffer> entry : this.uniformBuffers.entrySet()) {
-                    renderPass.setUniform(entry.getKey(), entry.getValue());
+                for (Map.Entry entry : this.uniformBuffers.entrySet()) {
+                    renderPass.setUniform((String)entry.getKey(), (GpuBuffer)entry.getValue());
                 }
-                renderPass.setVertexBuffer(0, gpuBuffer);
-                renderPass.setIndexBuffer(gpuBuffer2, lv2.getIndexType());
-                for (Pair pair2 : list) {
-                    renderPass.bindSampler((String)pair2.getFirst() + "Sampler", (GpuTextureView)pair2.getSecond());
+                for (Pair pair : list) {
+                    renderPass.bindSampler((String)pair.getFirst() + "Sampler", (GpuTextureView)pair.getSecond());
                 }
-                renderPass.drawIndexed(0, 0, 6, 1);
+                renderPass.draw(0, 3);
             }
             this.samplerInfoBuffer.rotate();
             RenderSystem.restoreProjectionMatrix();
-            for (Sampler lv3 : this.samplers) {
-                lv3.postRender(handles);
+            for (Sampler lv2 : this.samplers) {
+                lv2.postRender(handles);
             }
         });
     }

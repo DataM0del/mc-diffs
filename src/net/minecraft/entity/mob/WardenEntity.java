@@ -52,7 +52,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.GameEventTags;
 import net.minecraft.registry.tag.TagKey;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
@@ -150,7 +149,7 @@ implements Vibrations {
 
     @Override
     public boolean canSpawn(WorldView world) {
-        return super.canSpawn(world) && world.isSpaceEmpty(this, this.getType().getDimensions().getBoxAt(this.getPos()));
+        return super.canSpawn(world) && world.isSpaceEmpty(this, this.getType().getDimensions().getBoxAt(this.getEntityPos()));
     }
 
     @Override
@@ -247,7 +246,7 @@ implements Vibrations {
 
     @Override
     public void tick() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             Vibrations.Ticker.tick(lv, this.vibrationListenerData, this.vibrationCallback);
@@ -256,11 +255,11 @@ implements Vibrations {
             }
         }
         super.tick();
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             if (this.age % this.getHeartRate() == 0) {
                 this.heartbeatCooldown = 10;
                 if (!this.isSilent()) {
-                    this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WARDEN_HEARTBEAT, this.getSoundCategory(), 5.0f, this.getSoundPitch(), false);
+                    this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WARDEN_HEARTBEAT, this.getSoundCategory(), 5.0f, this.getSoundPitch(), false);
                 }
             }
             this.lastTendrilAlpha = this.tendrilAlpha;
@@ -291,7 +290,7 @@ implements Vibrations {
         lv.pop();
         super.mobTick(world);
         if ((this.age + this.getId()) % 120 == 0) {
-            WardenEntity.addDarknessToClosePlayers(world, this.getPos(), this, 20);
+            WardenEntity.addDarknessToClosePlayers(world, this.getEntityPos(), this, 20);
         }
         if (this.age % 20 == 0) {
             this.angerManager.tick(world, this::isValidTarget);
@@ -336,7 +335,7 @@ implements Vibrations {
                     double d = this.getX() + (double)MathHelper.nextBetween(lv, -0.7f, 0.7f);
                     double e = this.getY();
                     double f = this.getZ() + (double)MathHelper.nextBetween(lv, -0.7f, 0.7f);
-                    this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), d, e, f, 0.0, 0.0, 0.0);
+                    this.getEntityWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), d, e, f, 0.0, 0.0, 0.0);
                 }
             }
         }
@@ -381,14 +380,8 @@ implements Vibrations {
     }
 
     @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
-    }
-
-    @Override
     public void updateEventHandler(BiConsumer<EntityGameEventHandler<?>, ServerWorld> callback) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             callback.accept(this.gameEventHandler, lv);
@@ -403,14 +396,14 @@ implements Vibrations {
     public boolean isValidTarget(@Nullable Entity entity) {
         if (!(entity instanceof LivingEntity)) return false;
         LivingEntity lv = (LivingEntity)entity;
-        if (this.getWorld() != entity.getWorld()) return false;
+        if (this.getEntityWorld() != entity.getEntityWorld()) return false;
         if (!EntityPredicates.EXCEPT_CREATIVE_OR_SPECTATOR.test(entity)) return false;
         if (this.isTeammate(entity)) return false;
         if (lv.getType() == EntityType.ARMOR_STAND) return false;
         if (lv.getType() == EntityType.WARDEN) return false;
         if (lv.isInvulnerable()) return false;
         if (lv.isDead()) return false;
-        if (!this.getWorld().getWorldBorder().contains(lv.getBoundingBox())) return false;
+        if (!this.getEntityWorld().getWorldBorder().contains(lv.getBoundingBox())) return false;
         return true;
     }
 

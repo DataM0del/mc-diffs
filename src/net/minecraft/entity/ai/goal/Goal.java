@@ -57,7 +57,7 @@ public abstract class Goal {
     }
 
     protected static ServerWorld getServerWorld(Entity entity) {
-        return (ServerWorld)entity.getWorld();
+        return (ServerWorld)entity.getEntityWorld();
     }
 
     protected static ServerWorld castToServerWorld(World world) {

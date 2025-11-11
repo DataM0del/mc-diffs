@@ -7,7 +7,6 @@
  */
 package net.minecraft.client.realms.util;
 
-import com.mojang.authlib.yggdrasil.ProfileResult;
 import com.mojang.logging.LogUtils;
 import java.util.Date;
 import java.util.UUID;
@@ -22,8 +21,8 @@ import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.realms.RealmsClient;
 import net.minecraft.client.realms.exception.RealmsServiceException;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.client.texture.PlayerSkinCache;
+import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
@@ -31,7 +30,7 @@ import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class RealmsUtil {
-    private static final Logger field_61054 = LogUtils.getLogger();
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final Text NOW_TEXT = Text.translatable("mco.util.time.now");
     private static final int SECONDS_PER_MINUTE = 60;
     private static final int SECONDS_PER_HOUR = 3600;
@@ -62,54 +61,52 @@ public class RealmsUtil {
     }
 
     public static void drawPlayerHead(DrawContext context, int x, int y, int size, UUID playerUuid) {
-        MinecraftClient lv = MinecraftClient.getInstance();
-        ProfileResult profileResult = lv.getSessionService().fetchProfile(playerUuid, false);
-        SkinTextures lv2 = profileResult != null ? lv.getSkinProvider().getSkinTextures(profileResult.profile()) : DefaultSkinHelper.getSkinTextures(playerUuid);
-        PlayerSkinDrawer.draw(context, lv2, x, y, size);
+        PlayerSkinCache.Entry lv = MinecraftClient.getInstance().getPlayerSkinCache().get(ProfileComponent.ofDynamic(playerUuid));
+        PlayerSkinDrawer.draw(context, lv.getTextures(), x, y, size);
     }
 
-    public static <T> CompletableFuture<T> method_72217(class_11539<T> arg, @Nullable Consumer<RealmsServiceException> consumer) {
+    public static <T> CompletableFuture<T> runAsync(RealmsSupplier<T> supplier, @Nullable Consumer<RealmsServiceException> errorCallback) {
         return CompletableFuture.supplyAsync(() -> {
             RealmsClient lv = RealmsClient.create();
             try {
-                return arg.apply(lv);
+                return supplier.apply(lv);
             } catch (Throwable throwable) {
                 if (throwable instanceof RealmsServiceException) {
                     RealmsServiceException lv2 = (RealmsServiceException)throwable;
-                    if (consumer != null) {
-                        consumer.accept(lv2);
+                    if (errorCallback != null) {
+                        errorCallback.accept(lv2);
                     }
                 } else {
-                    field_61054.error("Unhandled exception", throwable);
+                    LOGGER.error("Unhandled exception", throwable);
                 }
                 throw new RuntimeException(throwable);
             }
         }, Util.getDownloadWorkerExecutor());
     }
 
-    public static CompletableFuture<Void> method_72216(class_11538 arg, @Nullable Consumer<RealmsServiceException> consumer) {
-        return RealmsUtil.method_72217(arg, consumer);
+    public static CompletableFuture<Void> runAsync(RealmsRunnable runnable, @Nullable Consumer<RealmsServiceException> errorCallback) {
+        return RealmsUtil.runAsync(runnable, errorCallback);
     }
 
-    public static Consumer<RealmsServiceException> method_72220(Function<RealmsServiceException, Screen> function) {
+    public static Consumer<RealmsServiceException> openingScreen(Function<RealmsServiceException, Screen> screenCreator) {
         MinecraftClient lv = MinecraftClient.getInstance();
-        return arg2 -> lv.execute(() -> lv.setScreen((Screen)function.apply((RealmsServiceException)arg2)));
+        return error -> lv.execute(() -> lv.setScreen((Screen)screenCreator.apply((RealmsServiceException)error)));
     }
 
-    public static Consumer<RealmsServiceException> method_72221(Function<RealmsServiceException, Screen> function, String string) {
-        return RealmsUtil.method_72220(function).andThen(arg -> field_61054.error(string, (Throwable)arg));
+    public static Consumer<RealmsServiceException> openingScreenAndLogging(Function<RealmsServiceException, Screen> screenCreator, String errorPrefix) {
+        return RealmsUtil.openingScreen(screenCreator).andThen(error -> LOGGER.error(errorPrefix, (Throwable)error));
     }
 
     @FunctionalInterface
     @Environment(value=EnvType.CLIENT)
-    public static interface class_11539<T> {
+    public static interface RealmsSupplier<T> {
         public T apply(RealmsClient var1) throws RealmsServiceException;
     }
 
     @FunctionalInterface
     @Environment(value=EnvType.CLIENT)
-    public static interface class_11538
-    extends class_11539<Void> {
+    public static interface RealmsRunnable
+    extends RealmsSupplier<Void> {
         public void accept(RealmsClient var1) throws RealmsServiceException;
 
         @Override

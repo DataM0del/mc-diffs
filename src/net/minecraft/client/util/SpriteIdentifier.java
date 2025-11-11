@@ -12,12 +12,11 @@ import java.util.Objects;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,10 +41,6 @@ public class SpriteIdentifier {
         return this.texture;
     }
 
-    public Sprite getSprite() {
-        return MinecraftClient.getInstance().getSpriteAtlas(this.getAtlasId()).apply(this.getTextureId());
-    }
-
     public RenderLayer getRenderLayer(Function<Identifier, RenderLayer> layerFactory) {
         if (this.layer == null) {
             this.layer = layerFactory.apply(this.atlas);
@@ -53,12 +48,12 @@ public class SpriteIdentifier {
         return this.layer;
     }
 
-    public VertexConsumer getVertexConsumer(VertexConsumerProvider vertexConsumers, Function<Identifier, RenderLayer> layerFactory) {
-        return this.getSprite().getTextureSpecificVertexConsumer(vertexConsumers.getBuffer(this.getRenderLayer(layerFactory)));
+    public VertexConsumer getVertexConsumer(SpriteHolder arg, VertexConsumerProvider arg2, Function<Identifier, RenderLayer> function) {
+        return arg.getSprite(this).getTextureSpecificVertexConsumer(arg2.getBuffer(this.getRenderLayer(function)));
     }
 
-    public VertexConsumer getVertexConsumer(VertexConsumerProvider vertexConsumers, Function<Identifier, RenderLayer> layerFactory, boolean solid, boolean glint) {
-        return this.getSprite().getTextureSpecificVertexConsumer(ItemRenderer.getItemGlintConsumer(vertexConsumers, this.getRenderLayer(layerFactory), solid, glint));
+    public VertexConsumer getVertexConsumer(SpriteHolder arg, VertexConsumerProvider arg2, Function<Identifier, RenderLayer> function, boolean bl, boolean bl2) {
+        return arg.getSprite(this).getTextureSpecificVertexConsumer(ItemRenderer.getItemGlintConsumer(arg2, this.getRenderLayer(function), bl, bl2));
     }
 
     public boolean equals(Object o) {

@@ -20,8 +20,9 @@ public class TypeReferences {
     public static final DSL.TypeReference SAVED_DATA_IDCOUNTS = TypeReferences.create("saved_data/idcounts");
     public static final DSL.TypeReference SAVED_DATA_RAIDS = TypeReferences.create("saved_data/raids");
     public static final DSL.TypeReference SAVED_DATA_RANDOM_SEQUENCES = TypeReferences.create("saved_data/random_sequences");
-    public static final DSL.TypeReference SAVED_DATA_STRUCTURE_FEATURE_INDICES = TypeReferences.create("saved_data/structure_feature_indices");
     public static final DSL.TypeReference SAVED_DATA_SCOREBOARD = TypeReferences.create("saved_data/scoreboard");
+    public static final DSL.TypeReference SAVED_DATA_STRUCTURE_FEATURE_INDICES = TypeReferences.create("saved_data/structure_feature_indices");
+    public static final DSL.TypeReference WORLD_BORDER_SAVED_DATA = TypeReferences.create("saved_data/world_border");
     public static final DSL.TypeReference ADVANCEMENTS = TypeReferences.create("advancements");
     public static final DSL.TypeReference POI_CHUNK = TypeReferences.create("poi_chunk");
     public static final DSL.TypeReference ENTITY_CHUNK = TypeReferences.create("entity_chunk");

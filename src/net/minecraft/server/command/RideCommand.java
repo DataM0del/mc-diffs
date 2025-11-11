@@ -41,10 +41,10 @@ public class RideCommand {
         if (rider.streamSelfAndPassengers().anyMatch(passenger -> passenger == vehicle)) {
             throw RIDE_LOOP_EXCEPTION.create();
         }
-        if (rider.getWorld() != vehicle.getWorld()) {
+        if (rider.getEntityWorld() != vehicle.getEntityWorld()) {
             throw WRONG_DIMENSION_EXCEPTION.create();
         }
-        if (!rider.startRiding(vehicle, true)) {
+        if (!rider.startRiding(vehicle, true, true)) {
             throw GENERIC_FAILURE_EXCEPTION.create(rider.getDisplayName(), vehicle.getDisplayName());
         }
         source.sendFeedback(() -> Text.translatable("commands.ride.mount.success", rider.getDisplayName(), vehicle.getDisplayName()), true);

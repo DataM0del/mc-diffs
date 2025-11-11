@@ -70,7 +70,7 @@ extends PersistentProjectileEntity {
         byte i = this.dataTracker.get(LOYALTY);
         if (i > 0 && (this.dealtDamage || this.isNoClip()) && lv != null) {
             if (!this.isOwnerAlive()) {
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (world instanceof ServerWorld) {
                     ServerWorld lv2 = (ServerWorld)world;
                     if (this.pickupType == PersistentProjectileEntity.PickupPermission.ALLOWED) {
@@ -79,12 +79,12 @@ extends PersistentProjectileEntity {
                 }
                 this.discard();
             } else {
-                if (!(lv instanceof PlayerEntity) && this.getPos().distanceTo(lv.getEyePos()) < (double)lv.getWidth() + 1.0) {
+                if (!(lv instanceof PlayerEntity) && this.getEntityPos().distanceTo(lv.getEyePos()) < (double)lv.getWidth() + 1.0) {
                     this.discard();
                     return;
                 }
                 this.setNoClip(true);
-                Vec3d lv3 = lv.getEyePos().subtract(this.getPos());
+                Vec3d lv3 = lv.getEyePos().subtract(this.getEntityPos());
                 this.setPos(this.getX(), this.getY() + lv3.y * 0.015 * (double)i, this.getZ());
                 double d = 0.05 * (double)i;
                 this.setVelocity(this.getVelocity().multiply(0.95).add(lv3.normalize().multiply(d)));
@@ -125,7 +125,7 @@ extends PersistentProjectileEntity {
         float f = 8.0f;
         Entity lv2 = this.getOwner();
         DamageSource lv3 = this.getDamageSources().trident(this, lv2 == null ? this : lv2);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             lv4 = (ServerWorld)world;
             f = EnchantmentHelper.getDamage(lv4, this.getWeaponStack(), lv, lv3, f);
@@ -135,7 +135,7 @@ extends PersistentProjectileEntity {
             if (lv.getType() == EntityType.ENDERMAN) {
                 return;
             }
-            world = this.getWorld();
+            world = this.getEntityWorld();
             if (world instanceof ServerWorld) {
                 lv4 = (ServerWorld)world;
                 EnchantmentHelper.onTargetDamaged(lv4, lv, lv3, this.getWeaponStack(), item -> this.kill(lv4));
@@ -146,7 +146,7 @@ extends PersistentProjectileEntity {
                 this.onHit(lv5);
             }
         }
-        this.deflect(ProjectileDeflection.SIMPLE, lv, this.getOwner(), false);
+        this.deflect(ProjectileDeflection.SIMPLE, lv, this.owner, false);
         this.setVelocity(this.getVelocity().multiply(0.02, 0.2, 0.02));
         this.playSound(SoundEvents.ITEM_TRIDENT_HIT, 1.0f, 1.0f);
     }
@@ -200,7 +200,7 @@ extends PersistentProjectileEntity {
     }
 
     private byte getLoyalty(ItemStack stack) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             return (byte)MathHelper.clamp(EnchantmentHelper.getTridentReturnAcceleration(lv, stack, this), 0, 127);

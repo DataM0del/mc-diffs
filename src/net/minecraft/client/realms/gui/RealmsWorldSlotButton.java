@@ -85,11 +85,16 @@ extends ButtonWidget {
         this.setMessage(lv2);
     }
 
-    static Action getAction(RealmsServer server, boolean active, boolean minigame) {
-        if (!(minigame || active && server.expired)) {
+    static Action getAction(boolean bl, boolean active, boolean bl3) {
+        if (!(bl || active && bl3)) {
             return Action.SWITCH_SLOT;
         }
         return Action.NOTHING;
+    }
+
+    @Override
+    public boolean isInteractable() {
+        return this.state.action != Action.NOTHING && super.isInteractable();
     }
 
     @Override
@@ -100,7 +105,7 @@ extends ButtonWidget {
         int l = this.getY();
         boolean bl = this.isSelected();
         Identifier lv = this.state.minigame ? RealmsTextureManager.getTextureId(String.valueOf(this.state.imageId), this.state.image) : (this.state.empty ? EMPTY_FRAME : (this.state.image != null && this.state.imageId != -1L ? RealmsTextureManager.getTextureId(String.valueOf(this.state.imageId), this.state.image) : (this.slotIndex == 1 ? PANORAMA_0 : (this.slotIndex == 2 ? PANORAMA_2 : (this.slotIndex == 3 ? PANORAMA_3 : EMPTY_FRAME)))));
-        int m = -1;
+        int m = Colors.WHITE;
         if (!this.state.active) {
             m = ColorHelper.fromFloats(1.0f, 0.56f, 0.56f, 0.56f);
         }
@@ -160,7 +165,7 @@ extends ButtonWidget {
                 this.hardcore = lv.isHardcore();
                 this.active = server.activeSlot == slot && !server.isMinigame();
             }
-            this.action = RealmsWorldSlotButton.getAction(server, this.minigame, this.active);
+            this.action = RealmsWorldSlotButton.getAction(this.active, this.empty, server.expired);
         }
     }
 

@@ -15,12 +15,11 @@ import java.io.IOException;
 import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.feature.VillagerResourceMetadata;
 import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.client.render.entity.model.ModelWithHat;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.VillagerDataRenderState;
 import net.minecraft.client.texture.MissingSprite;
@@ -49,15 +48,19 @@ extends FeatureRenderer<S, M> {
     private final Object2ObjectMap<RegistryKey<VillagerProfession>, VillagerResourceMetadata.HatType> professionToHat = new Object2ObjectOpenHashMap<RegistryKey<VillagerProfession>, VillagerResourceMetadata.HatType>();
     private final ResourceManager resourceManager;
     private final String entityType;
+    private final M field_61809;
+    private final M field_61810;
 
-    public VillagerClothingFeatureRenderer(FeatureRendererContext<S, M> context, ResourceManager resourceManager, String entityType) {
+    public VillagerClothingFeatureRenderer(FeatureRendererContext<S, M> context, ResourceManager resourceManager, String entityType, M arg3, M arg4) {
         super(context);
         this.resourceManager = resourceManager;
         this.entityType = entityType;
+        this.field_61809 = arg3;
+        this.field_61810 = arg4;
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, S arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, S arg3, float f, float g) {
         if (((LivingEntityRenderState)arg3).invisible) {
             return;
         }
@@ -70,16 +73,16 @@ extends FeatureRenderer<S, M> {
         VillagerResourceMetadata.HatType lv4 = this.getHatType(this.villagerTypeToHat, "type", lv2);
         VillagerResourceMetadata.HatType lv5 = this.getHatType(this.professionToHat, "profession", lv3);
         Object lv6 = this.getContextModel();
-        ((ModelWithHat)lv6).setHatVisible(lv5 == VillagerResourceMetadata.HatType.NONE || lv5 == VillagerResourceMetadata.HatType.PARTIAL && lv4 != VillagerResourceMetadata.HatType.FULL);
         Identifier lv7 = this.getTexture("type", lv2);
-        VillagerClothingFeatureRenderer.renderModel(lv6, lv7, arg, arg2, i, arg3, -1);
-        ((ModelWithHat)lv6).setHatVisible(true);
+        boolean bl = lv5 == VillagerResourceMetadata.HatType.NONE || lv5 == VillagerResourceMetadata.HatType.PARTIAL && lv4 != VillagerResourceMetadata.HatType.FULL;
+        M lv8 = ((LivingEntityRenderState)arg3).baby ? this.field_61810 : this.field_61809;
+        VillagerClothingFeatureRenderer.renderModel(bl ? lv6 : lv8, lv7, arg, arg2, i, arg3, -1, 1);
         if (!lv3.matchesKey(VillagerProfession.NONE) && !((LivingEntityRenderState)arg3).baby) {
-            Identifier lv8 = this.getTexture("profession", lv3);
-            VillagerClothingFeatureRenderer.renderModel(lv6, lv8, arg, arg2, i, arg3, -1);
+            Identifier lv9 = this.getTexture("profession", lv3);
+            VillagerClothingFeatureRenderer.renderModel(lv6, lv9, arg, arg2, i, arg3, -1, 2);
             if (!lv3.matchesKey(VillagerProfession.NITWIT)) {
-                Identifier lv9 = this.getTexture("profession_level", (Identifier)LEVEL_TO_ID.get(MathHelper.clamp(lv.level(), 1, LEVEL_TO_ID.size())));
-                VillagerClothingFeatureRenderer.renderModel(lv6, lv9, arg, arg2, i, arg3, -1);
+                Identifier lv10 = this.getTexture("profession_level", (Identifier)LEVEL_TO_ID.get(MathHelper.clamp(lv.level(), 1, LEVEL_TO_ID.size())));
+                VillagerClothingFeatureRenderer.renderModel(lv6, lv10, arg, arg2, i, arg3, -1, 3);
             }
         }
     }

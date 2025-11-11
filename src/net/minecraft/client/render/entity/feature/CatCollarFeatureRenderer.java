@@ -9,7 +9,7 @@ package net.minecraft.client.render.entity.feature;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.CatEntityModel;
@@ -34,14 +34,14 @@ extends FeatureRenderer<CatEntityRenderState, CatEntityModel> {
     }
 
     @Override
-    public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, CatEntityRenderState arg3, float f, float g) {
+    public void render(MatrixStack arg, OrderedRenderCommandQueue arg2, int i, CatEntityRenderState arg3, float f, float g) {
         DyeColor lv = arg3.collarColor;
         if (lv == null) {
             return;
         }
         int j = lv.getEntityColor();
         CatEntityModel lv2 = arg3.baby ? this.babyModel : this.model;
-        CatCollarFeatureRenderer.render(lv2, SKIN, arg, arg2, i, arg3, j);
+        CatCollarFeatureRenderer.render(lv2, SKIN, arg, arg2, i, arg3, j, 1);
     }
 }
 

@@ -21,7 +21,6 @@ import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.NetworkUtils;
 import net.minecraft.world.GameMode;
 import org.jetbrains.annotations.Nullable;
@@ -71,7 +70,7 @@ extends Screen {
         this.portField = new TextFieldWidget(this.textRenderer, this.width / 2 - 75, 160, 150, 20, Text.translatable("lanServer.port"));
         this.portField.setChangedListener(portText -> {
             Text lv = this.updatePort((String)portText);
-            this.portField.setPlaceholder(Text.literal("" + this.port).formatted(Formatting.DARK_GRAY));
+            this.portField.setPlaceholder(Text.literal("" + this.port));
             if (lv == null) {
                 this.portField.setEditableColor(-2039584);
                 this.portField.setTooltip(null);
@@ -82,7 +81,7 @@ extends Screen {
                 arg.active = false;
             }
         });
-        this.portField.setPlaceholder(Text.literal("" + this.port).formatted(Formatting.DARK_GRAY));
+        this.portField.setPlaceholder(Text.literal("" + this.port));
         this.addDrawableChild(this.portField);
         this.addDrawableChild(lv2);
         this.addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> this.close()).dimensions(this.width / 2 + 5, this.height - 28, 150, 20).build());

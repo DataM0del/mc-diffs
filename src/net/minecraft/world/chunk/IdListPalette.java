@@ -3,7 +3,6 @@
  */
 package net.minecraft.world.chunk;
 
-import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.util.collection.IndexedIterable;
@@ -19,12 +18,8 @@ implements Palette<T> {
         this.idList = idList;
     }
 
-    public static <A> Palette<A> create(int bits, IndexedIterable<A> idList, PaletteResizeListener<A> listener, List<A> list) {
-        return new IdListPalette<A>(idList);
-    }
-
     @Override
-    public int index(T object) {
+    public int index(T object, PaletteResizeListener<T> listener) {
         int i = this.idList.getRawId(object);
         return i == -1 ? 0 : i;
     }
@@ -44,15 +39,15 @@ implements Palette<T> {
     }
 
     @Override
-    public void readPacket(PacketByteBuf buf) {
+    public void readPacket(PacketByteBuf buf, IndexedIterable<T> idList) {
     }
 
     @Override
-    public void writePacket(PacketByteBuf buf) {
+    public void writePacket(PacketByteBuf buf, IndexedIterable<T> idList) {
     }
 
     @Override
-    public int getPacketSize() {
+    public int getPacketSize(IndexedIterable<T> idList) {
         return 0;
     }
 
@@ -62,7 +57,7 @@ implements Palette<T> {
     }
 
     @Override
-    public Palette<T> copy(PaletteResizeListener<T> resizeListener) {
+    public Palette<T> copy() {
         return this;
     }
 }

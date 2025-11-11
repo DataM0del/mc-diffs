@@ -57,7 +57,7 @@ implements AutoCloseable {
         try (MemoryStack memoryStack = MemoryStack.stackPush();){
             ByteBuffer byteBuffer = memoryStack.malloc(FOG_UBO_SIZE);
             this.applyFog(byteBuffer, 0, new Vector4f(0.0f), Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE);
-            this.emptyBuffer = gpuDevice.createBuffer(() -> "Empty fog", 128, byteBuffer.flip());
+            this.emptyBuffer = gpuDevice.createBuffer(() -> "Empty fog", GpuBuffer.USAGE_UNIFORM, byteBuffer.flip());
         }
         RenderSystem.setShaderFog(this.getFogBuffer(FogType.NONE));
     }

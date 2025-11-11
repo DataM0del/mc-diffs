@@ -28,7 +28,7 @@ extends AbstractSkeletonEntityRenderer<BoggedEntity, BoggedEntityRenderState> {
     private static final Identifier OVERLAY_TEXTURE = Identifier.ofVanilla("textures/entity/skeleton/bogged_overlay.png");
 
     public BoggedEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, EntityModelLayers.BOGGED_INNER_ARMOR, EntityModelLayers.BOGGED_OUTER_ARMOR, new BoggedEntityModel(arg.getPart(EntityModelLayers.BOGGED)));
+        super(arg, EntityModelLayers.BOGGED_EQUIPMENT, new BoggedEntityModel(arg.getPart(EntityModelLayers.BOGGED)));
         this.addFeature(new SkeletonOverlayFeatureRenderer<BoggedEntityRenderState, SkeletonEntityModel<BoggedEntityRenderState>>(this, arg.getEntityModels(), EntityModelLayers.BOGGED_OUTER, OVERLAY_TEXTURE));
     }
 

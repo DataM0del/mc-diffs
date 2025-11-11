@@ -13,6 +13,7 @@ import net.minecraft.sound.SoundEvents;
 
 public interface ArmorMaterials {
     public static final ArmorMaterial LEATHER = new ArmorMaterial(5, ArmorMaterials.createDefenseMap(1, 2, 3, 1, 3), 15, SoundEvents.ITEM_ARMOR_EQUIP_LEATHER, 0.0f, 0.0f, ItemTags.REPAIRS_LEATHER_ARMOR, EquipmentAssetKeys.LEATHER);
+    public static final ArmorMaterial COPPER = new ArmorMaterial(11, ArmorMaterials.createDefenseMap(1, 3, 4, 2, 4), 8, SoundEvents.ITEM_ARMOR_EQUIP_COPPER, 0.0f, 0.0f, ItemTags.REPAIRS_COPPER_ARMOR, EquipmentAssetKeys.COPPER);
     public static final ArmorMaterial CHAIN = new ArmorMaterial(15, ArmorMaterials.createDefenseMap(1, 4, 5, 2, 4), 12, SoundEvents.ITEM_ARMOR_EQUIP_CHAIN, 0.0f, 0.0f, ItemTags.REPAIRS_CHAIN_ARMOR, EquipmentAssetKeys.CHAINMAIL);
     public static final ArmorMaterial IRON = new ArmorMaterial(15, ArmorMaterials.createDefenseMap(2, 5, 6, 2, 5), 9, SoundEvents.ITEM_ARMOR_EQUIP_IRON, 0.0f, 0.0f, ItemTags.REPAIRS_IRON_ARMOR, EquipmentAssetKeys.IRON);
     public static final ArmorMaterial GOLD = new ArmorMaterial(7, ArmorMaterials.createDefenseMap(1, 3, 5, 2, 7), 25, SoundEvents.ITEM_ARMOR_EQUIP_GOLD, 0.0f, 0.0f, ItemTags.REPAIRS_GOLD_ARMOR, EquipmentAssetKeys.GOLD);

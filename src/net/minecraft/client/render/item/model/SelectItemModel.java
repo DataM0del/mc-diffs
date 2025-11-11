@@ -26,10 +26,10 @@ import net.minecraft.client.render.item.property.select.SelectProperty;
 import net.minecraft.client.render.model.ResolvableModel;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.world.DataCache;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.ContextSwapper;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.dynamic.Codecs;
 import org.jetbrains.annotations.Nullable;
 
@@ -45,12 +45,12 @@ implements ItemModel {
     }
 
     @Override
-    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable HeldItemContext heldItemContext, int seed) {
         state.addModelKey(this);
-        T object = this.property.getValue(stack, world, user, seed, displayContext);
+        T object = this.property.getValue(stack, world, heldItemContext == null ? null : heldItemContext.getEntity(), seed, displayContext);
         ItemModel lv = this.selector.get(object, world);
         if (lv != null) {
-            lv.update(state, stack, resolver, displayContext, world, user, seed);
+            lv.update(state, stack, resolver, displayContext, world, heldItemContext, seed);
         }
     }
 

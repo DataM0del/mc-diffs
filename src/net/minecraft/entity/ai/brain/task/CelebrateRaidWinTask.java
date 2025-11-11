@@ -61,7 +61,7 @@ extends MultiTickTask<VillagerEntity> {
             DyeColor lv2 = Util.getRandom(DyeColor.values(), lv);
             int i = lv.nextInt(3);
             ItemStack lv3 = this.createFirework(lv2, i);
-            ProjectileEntity.spawn(new FireworkRocketEntity(arg2.getWorld(), arg2, arg2.getX(), arg2.getEyeY(), arg2.getZ(), lv3), arg, lv3);
+            ProjectileEntity.spawn(new FireworkRocketEntity(arg2.getEntityWorld(), arg2, arg2.getX(), arg2.getEyeY(), arg2.getZ(), lv3), arg, lv3);
         }
     }
 

@@ -12,11 +12,12 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ExperienceOrbEntityRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.util.Identifier;
@@ -41,33 +42,33 @@ extends EntityRenderer<ExperienceOrbEntity, ExperienceOrbEntityRenderState> {
     }
 
     @Override
-    public void render(ExperienceOrbEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
-        arg2.push();
-        int j = arg.size;
-        float f = (float)(j % 4 * 16 + 0) / 64.0f;
-        float g = (float)(j % 4 * 16 + 16) / 64.0f;
-        float h = (float)(j / 4 * 16 + 0) / 64.0f;
-        float k = (float)(j / 4 * 16 + 16) / 64.0f;
-        float l = 1.0f;
-        float m = 0.5f;
-        float n = 0.25f;
-        float o = 255.0f;
-        float p = arg.age / 2.0f;
-        int q = (int)((MathHelper.sin(p + 0.0f) + 1.0f) * 0.5f * 255.0f);
-        int r = 255;
-        int s = (int)((MathHelper.sin(p + 4.1887903f) + 1.0f) * 0.1f * 255.0f);
-        arg2.translate(0.0f, 0.1f, 0.0f);
-        arg2.multiply(this.dispatcher.getRotation());
-        float t = 0.3f;
-        arg2.scale(0.3f, 0.3f, 0.3f);
-        VertexConsumer lv = arg3.getBuffer(LAYER);
-        MatrixStack.Entry lv2 = arg2.peek();
-        ExperienceOrbEntityRenderer.vertex(lv, lv2, -0.5f, -0.25f, q, 255, s, f, k, i);
-        ExperienceOrbEntityRenderer.vertex(lv, lv2, 0.5f, -0.25f, q, 255, s, g, k, i);
-        ExperienceOrbEntityRenderer.vertex(lv, lv2, 0.5f, 0.75f, q, 255, s, g, h, i);
-        ExperienceOrbEntityRenderer.vertex(lv, lv2, -0.5f, 0.75f, q, 255, s, f, h, i);
-        arg2.pop();
-        super.render(arg, arg2, arg3, i);
+    public void render(ExperienceOrbEntityRenderState arg, MatrixStack arg22, OrderedRenderCommandQueue arg32, CameraRenderState arg4) {
+        arg22.push();
+        int i = arg.size;
+        float f = (float)(i % 4 * 16 + 0) / 64.0f;
+        float g = (float)(i % 4 * 16 + 16) / 64.0f;
+        float h = (float)(i / 4 * 16 + 0) / 64.0f;
+        float j = (float)(i / 4 * 16 + 16) / 64.0f;
+        float k = 1.0f;
+        float l = 0.5f;
+        float m = 0.25f;
+        float n = 255.0f;
+        float o = arg.age / 2.0f;
+        int p = (int)((MathHelper.sin(o + 0.0f) + 1.0f) * 0.5f * 255.0f);
+        int q = 255;
+        int r = (int)((MathHelper.sin(o + 4.1887903f) + 1.0f) * 0.1f * 255.0f);
+        arg22.translate(0.0f, 0.1f, 0.0f);
+        arg22.multiply(arg4.orientation);
+        float s = 0.3f;
+        arg22.scale(0.3f, 0.3f, 0.3f);
+        arg32.submitCustom(arg22, LAYER, (arg2, arg3) -> {
+            ExperienceOrbEntityRenderer.vertex(arg3, arg2, -0.5f, -0.25f, p, 255, r, f, j, arg.light);
+            ExperienceOrbEntityRenderer.vertex(arg3, arg2, 0.5f, -0.25f, p, 255, r, g, j, arg.light);
+            ExperienceOrbEntityRenderer.vertex(arg3, arg2, 0.5f, 0.75f, p, 255, r, g, h, arg.light);
+            ExperienceOrbEntityRenderer.vertex(arg3, arg2, -0.5f, 0.75f, p, 255, r, f, h, arg.light);
+        });
+        arg22.pop();
+        super.render(arg, arg22, arg32, arg4);
     }
 
     private static void vertex(VertexConsumer vertexConsumer, MatrixStack.Entry matrix, float x, float y, int red, int green, int blue, float u, float v, int light) {

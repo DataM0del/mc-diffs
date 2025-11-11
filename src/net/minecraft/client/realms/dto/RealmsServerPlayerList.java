@@ -12,8 +12,6 @@ import com.google.common.collect.Lists;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.authlib.minecraft.MinecraftSessionService;
-import com.mojang.authlib.yggdrasil.ProfileResult;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +22,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.realms.dto.ValueObject;
 import net.minecraft.client.realms.util.JsonUtils;
+import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.LenientJsonParser;
 import org.slf4j.Logger;
@@ -32,7 +31,7 @@ import org.slf4j.Logger;
 public class RealmsServerPlayerList
 extends ValueObject {
     private static final Logger LOGGER = LogUtils.getLogger();
-    public Map<Long, List<ProfileResult>> serverIdToPlayers = Map.of();
+    public Map<Long, List<ProfileComponent>> serverIdToPlayers = Map.of();
 
     public static RealmsServerPlayerList parse(String json) {
         RealmsServerPlayerList lv = new RealmsServerPlayerList();
@@ -56,25 +55,18 @@ extends ValueObject {
         return lv;
     }
 
-    private static List<ProfileResult> parsePlayers(JsonArray jsonArray) {
-        ArrayList<ProfileResult> list = new ArrayList<ProfileResult>(jsonArray.size());
-        MinecraftSessionService minecraftSessionService = MinecraftClient.getInstance().getSessionService();
+    private static List<ProfileComponent> parsePlayers(JsonArray jsonArray) {
+        ArrayList<ProfileComponent> list = new ArrayList<ProfileComponent>(jsonArray.size());
         for (JsonElement jsonElement : jsonArray) {
             UUID uUID;
             if (!jsonElement.isJsonObject() || (uUID = JsonUtils.getUuidOr("playerId", jsonElement.getAsJsonObject(), null)) == null || MinecraftClient.getInstance().uuidEquals(uUID)) continue;
-            try {
-                ProfileResult profileResult = minecraftSessionService.fetchProfile(uUID, false);
-                if (profileResult == null) continue;
-                list.add(profileResult);
-            } catch (Exception exception) {
-                LOGGER.error("Could not get name for {}", (Object)uUID, (Object)exception);
-            }
+            list.add(ProfileComponent.ofDynamic(uUID));
         }
         return list;
     }
 
-    public List<ProfileResult> get(long serverId) {
-        List<ProfileResult> list = this.serverIdToPlayers.get(serverId);
+    public List<ProfileComponent> get(long serverId) {
+        List<ProfileComponent> list = this.serverIdToPlayers.get(serverId);
         if (list != null) {
             return list;
         }

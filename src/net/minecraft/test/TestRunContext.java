@@ -11,8 +11,8 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import net.minecraft.block.entity.TestInstanceBlockEntity;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.BatchListener;
 import net.minecraft.test.Batches;
@@ -20,6 +20,7 @@ import net.minecraft.test.GameTestBatch;
 import net.minecraft.test.GameTestState;
 import net.minecraft.test.StructureTestListener;
 import net.minecraft.test.TestEnvironmentDefinition;
+import net.minecraft.test.TestInstanceUtil;
 import net.minecraft.test.TestListener;
 import net.minecraft.test.TestManager;
 import net.minecraft.test.TestSet;
@@ -45,8 +46,9 @@ public class TestRunContext {
     private final TestStructureSpawner reuseSpawner;
     private final TestStructureSpawner initialSpawner;
     final boolean stopAfterFailure;
+    private final boolean clearBetweenBatches;
 
-    protected TestRunContext(Batcher batcher, Collection<GameTestBatch> batches, ServerWorld world, TestManager manager, TestStructureSpawner reuseSpawner, TestStructureSpawner initialSpawner, boolean stopAfterFailure) {
+    protected TestRunContext(Batcher batcher, Collection<GameTestBatch> batches, ServerWorld world, TestManager manager, TestStructureSpawner reuseSpawner, TestStructureSpawner initialSpawner, boolean stopAfterFailure, boolean clearBetweenBatches) {
         this.world = world;
         this.manager = manager;
         this.batcher = batcher;
@@ -54,6 +56,7 @@ public class TestRunContext {
         this.initialSpawner = initialSpawner;
         this.batches = ImmutableList.copyOf(batches);
         this.stopAfterFailure = stopAfterFailure;
+        this.clearBetweenBatches = clearBetweenBatches;
         this.states = this.batches.stream().flatMap(batch -> batch.states().stream()).collect(Util.toArrayList());
         manager.setRunContext(this);
         this.states.forEach(state -> state.addListener(new StructureTestListener()));
@@ -86,27 +89,35 @@ public class TestRunContext {
     }
 
     void runBatch(final int batchIndex) {
+        GameTestBatch lv;
         if (batchIndex >= this.batches.size()) {
             this.clearEnvironment();
             this.onFinish();
             return;
         }
-        final GameTestBatch lv = (GameTestBatch)this.batches.get(batchIndex);
+        if (batchIndex > 0 && this.clearBetweenBatches) {
+            lv = (GameTestBatch)this.batches.get(batchIndex - 1);
+            lv.states().forEach(state -> {
+                TestInstanceBlockEntity lv = state.getTestInstanceBlockEntity();
+                TestInstanceUtil.clearArea(lv.getBlockBox(), this.world);
+                this.world.breakBlock(lv.getPos(), false);
+            });
+        }
+        lv = (GameTestBatch)this.batches.get(batchIndex);
         this.reuseSpawner.onBatch(this.world);
         this.initialSpawner.onBatch(this.world);
         Collection<GameTestState> collection = this.prepareStructures(lv.states());
         LOGGER.info("Running test environment '{}' batch {} ({} tests)...", lv.environment().getIdAsString(), lv.index(), collection.size());
-        if (this.environment != lv.environment()) {
-            this.clearEnvironment();
-            this.environment = lv.environment();
-            this.environment.value().setup(this.world);
-        }
+        this.clearEnvironment();
+        this.environment = lv.environment();
+        this.environment.value().setup(this.world);
         this.batchListeners.forEach(listener -> listener.onStarted(lv));
         final TestSet lv2 = new TestSet();
         collection.forEach(lv2::add);
         lv2.addListener(new TestListener(){
 
-            private void onFinished() {
+            private void onFinished(GameTestState state) {
+                state.getTestInstanceBlockEntity().clearBarriers();
                 if (lv2.isDone()) {
                     TestRunContext.this.batchListeners.forEach(listener -> listener.onFinished(lv));
                     LongArraySet longSet = new LongArraySet(TestRunContext.this.world.getForcedChunks());
@@ -121,7 +132,7 @@ public class TestRunContext {
 
             @Override
             public void onPassed(GameTestState test, TestRunContext context) {
-                this.onFinished();
+                this.onFinished(test);
             }
 
             @Override
@@ -131,8 +142,9 @@ public class TestRunContext {
                     LongArraySet longSet = new LongArraySet(TestRunContext.this.world.getForcedChunks());
                     longSet.forEach(chunkPos -> TestRunContext.this.world.setChunkForced(ChunkPos.getPackedX(chunkPos), ChunkPos.getPackedZ(chunkPos), false));
                     TestManager.INSTANCE.clear();
+                    test.getTestInstanceBlockEntity().clearBarriers();
                 } else {
-                    this.onFinished();
+                    this.onFinished(test);
                 }
             }
 
@@ -178,10 +190,6 @@ public class TestRunContext {
         return this.reuseSpawner.spawnStructure(oldState);
     }
 
-    public static void clearDebugMarkers(ServerWorld world) {
-        DebugInfoSender.clearGameTestMarkers(world);
-    }
-
     public static interface Batcher {
         public Collection<GameTestBatch> batch(Collection<GameTestState> var1);
     }
@@ -204,6 +212,7 @@ public class TestRunContext {
         private TestStructureSpawner initialSpawner = TestStructureSpawner.NOOP;
         private final Collection<GameTestBatch> batches;
         private boolean stopAfterFailure = false;
+        private boolean clearBetweenBatches = false;
 
         private Builder(Collection<GameTestBatch> batches, ServerWorld world) {
             this.batches = batches;
@@ -218,8 +227,13 @@ public class TestRunContext {
             return Builder.of(Batches.defaultBatcher().batch(states), world);
         }
 
-        public Builder stopAfterFailure(boolean stopAfterFailure) {
-            this.stopAfterFailure = stopAfterFailure;
+        public Builder stopAfterFailure() {
+            this.stopAfterFailure = true;
+            return this;
+        }
+
+        public Builder clearBetweenBatches() {
+            this.clearBetweenBatches = true;
             return this;
         }
 
@@ -239,7 +253,7 @@ public class TestRunContext {
         }
 
         public TestRunContext build() {
-            return new TestRunContext(this.batcher, this.batches, this.world, this.manager, this.reuseSpawner, this.initialSpawner, this.stopAfterFailure);
+            return new TestRunContext(this.batcher, this.batches, this.world, this.manager, this.reuseSpawner, this.initialSpawner, this.stopAfterFailure, this.clearBetweenBatches);
         }
     }
 }

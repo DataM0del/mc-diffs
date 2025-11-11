@@ -11,15 +11,17 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
 public class DefaultSkinHelper {
-    private static final SkinTextures[] SKINS = new SkinTextures[]{DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/alex.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/ari.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/efe.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/kai.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/makena.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/noor.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/steve.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/sunny.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/slim/zuri.png", SkinTextures.Model.SLIM), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/alex.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/ari.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/efe.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/kai.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/makena.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/noor.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/steve.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/sunny.png", SkinTextures.Model.WIDE), DefaultSkinHelper.createSkinTextures("textures/entity/player/wide/zuri.png", SkinTextures.Model.WIDE)};
+    private static final SkinTextures[] SKINS = new SkinTextures[]{DefaultSkinHelper.createSkinTextures("entity/player/slim/alex", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/ari", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/efe", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/kai", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/makena", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/noor", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/steve", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/sunny", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/slim/zuri", PlayerSkinType.SLIM), DefaultSkinHelper.createSkinTextures("entity/player/wide/alex", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/ari", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/efe", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/kai", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/makena", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/noor", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/steve", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/sunny", PlayerSkinType.WIDE), DefaultSkinHelper.createSkinTextures("entity/player/wide/zuri", PlayerSkinType.WIDE)};
 
     public static Identifier getTexture() {
-        return DefaultSkinHelper.getSteve().texture();
+        return DefaultSkinHelper.getSteve().body().texturePath();
     }
 
     public static SkinTextures getSteve() {
@@ -31,11 +33,11 @@ public class DefaultSkinHelper {
     }
 
     public static SkinTextures getSkinTextures(GameProfile profile) {
-        return DefaultSkinHelper.getSkinTextures(profile.getId());
+        return DefaultSkinHelper.getSkinTextures(profile.id());
     }
 
-    private static SkinTextures createSkinTextures(String texture, SkinTextures.Model model) {
-        return new SkinTextures(Identifier.ofVanilla(texture), null, null, null, model, true);
+    private static SkinTextures createSkinTextures(String texture, PlayerSkinType type) {
+        return new SkinTextures(new AssetInfo.TextureAssetInfo(Identifier.ofVanilla(texture)), null, null, type, true);
     }
 }
 

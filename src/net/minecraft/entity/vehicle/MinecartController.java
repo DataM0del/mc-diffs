@@ -23,14 +23,14 @@ public abstract class MinecartController {
         return null;
     }
 
-    public void setLerpTargetVelocity(double x, double y, double z) {
-        this.setVelocity(x, y, z);
+    public void setLerpTargetVelocity(Vec3d arg) {
+        this.setVelocity(arg);
     }
 
     public abstract void tick();
 
     public World getWorld() {
-        return this.minecart.getWorld();
+        return this.minecart.getEntityWorld();
     }
 
     public abstract void moveOnRail(ServerWorld var1);
@@ -52,7 +52,7 @@ public abstract class MinecartController {
     }
 
     public Vec3d getPos() {
-        return this.minecart.getPos();
+        return this.minecart.getEntityPos();
     }
 
     public double getX() {

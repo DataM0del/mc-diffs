@@ -42,8 +42,6 @@ extends Framebuffer {
         this.colorAttachment.setAddressMode(AddressMode.CLAMP_TO_EDGE);
         this.colorAttachment.setTextureFilter(FilterMode.NEAREST, false);
         this.colorAttachment.setAddressMode(AddressMode.CLAMP_TO_EDGE);
-        this.viewportWidth = lv.width;
-        this.viewportHeight = lv.height;
         this.textureWidth = lv.width;
         this.textureHeight = lv.height;
     }

@@ -21,7 +21,7 @@ import net.minecraft.util.collection.Weighted;
 @Environment(value=EnvType.CLIENT)
 public record WeightedVariant(Pool<ModelVariant> variants) {
     public WeightedVariant {
-        if (arg.isEmpty()) {
+        if (variants.isEmpty()) {
             throw new IllegalArgumentException("Variant list must contain at least one element");
         }
     }

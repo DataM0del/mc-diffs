@@ -12,7 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.AbstractBoatEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.BoatEntityModel;
@@ -22,11 +22,12 @@ import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.BoatEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Unit;
 
 @Environment(value=EnvType.CLIENT)
 public class BoatEntityRenderer
 extends AbstractBoatEntityRenderer {
-    private final Model waterMaskModel;
+    private final Model.SinglePartModel waterMaskModel;
     private final Identifier texture;
     private final EntityModel<BoatEntityRenderState> model;
 
@@ -48,9 +49,9 @@ extends AbstractBoatEntityRenderer {
     }
 
     @Override
-    protected void renderWaterMask(BoatEntityRenderState state, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    protected void renderWaterMask(BoatEntityRenderState state, MatrixStack matrices, OrderedRenderCommandQueue arg3, int light) {
         if (!state.submergedInWater) {
-            this.waterMaskModel.render(matrices, vertexConsumers.getBuffer(this.waterMaskModel.getLayer(this.texture)), light, OverlayTexture.DEFAULT_UV);
+            arg3.submitModel(this.waterMaskModel, Unit.INSTANCE, matrices, this.waterMaskModel.getLayer(this.texture), light, OverlayTexture.DEFAULT_UV, state.outlineColor, null);
         }
     }
 }

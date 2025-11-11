@@ -50,10 +50,10 @@ extends Item {
         if (predicate.test(context)) {
             PlayerEntity lv3 = context.getPlayer();
             lv.playSound((Entity)lv3, lv2, SoundEvents.ITEM_HOE_TILL, SoundCategory.BLOCKS, 1.0f, 1.0f);
-            if (!lv.isClient) {
+            if (!lv.isClient()) {
                 consumer.accept(context);
                 if (lv3 != null) {
-                    context.getStack().damage(1, (LivingEntity)lv3, LivingEntity.getSlotForHand(context.getHand()));
+                    context.getStack().damage(1, (LivingEntity)lv3, context.getHand().getEquipmentSlot());
                 }
             }
             return ActionResult.SUCCESS;

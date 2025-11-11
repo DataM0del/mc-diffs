@@ -146,13 +146,13 @@ public class ExecuteCommand {
         })))).then(CommandManager.literal("at").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("targets", EntityArgumentType.entities()).fork(literalCommandNode, context -> {
             ArrayList<ServerCommandSource> list = Lists.newArrayList();
             for (Entity entity : EntityArgumentType.getOptionalEntities(context, "targets")) {
-                list.add(((ServerCommandSource)context.getSource()).withWorld((ServerWorld)entity.getWorld()).withPosition(entity.getPos()).withRotation(entity.getRotationClient()));
+                list.add(((ServerCommandSource)context.getSource()).withWorld((ServerWorld)entity.getEntityWorld()).withPosition(entity.getEntityPos()).withRotation(entity.getRotationClient()));
             }
             return list;
         })))).then(((LiteralArgumentBuilder)CommandManager.literal("store").then(ExecuteCommand.addStoreArguments(literalCommandNode, CommandManager.literal("result"), true))).then(ExecuteCommand.addStoreArguments(literalCommandNode, CommandManager.literal("success"), false)))).then(((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("positioned").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("pos", Vec3ArgumentType.vec3()).redirect(literalCommandNode, context -> ((ServerCommandSource)context.getSource()).withPosition(Vec3ArgumentType.getVec3(context, "pos")).withEntityAnchor(EntityAnchorArgumentType.EntityAnchor.FEET)))).then(CommandManager.literal("as").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("targets", EntityArgumentType.entities()).fork(literalCommandNode, context -> {
             ArrayList<ServerCommandSource> list = Lists.newArrayList();
             for (Entity entity : EntityArgumentType.getOptionalEntities(context, "targets")) {
-                list.add(((ServerCommandSource)context.getSource()).withPosition(entity.getPos()));
+                list.add(((ServerCommandSource)context.getSource()).withPosition(entity.getEntityPos()));
             }
             return list;
         })))).then(CommandManager.literal("over").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("heightmap", HeightmapArgumentType.heightmap()).redirect(literalCommandNode, context -> {

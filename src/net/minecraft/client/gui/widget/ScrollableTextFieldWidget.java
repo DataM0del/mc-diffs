@@ -10,13 +10,14 @@ package net.minecraft.client.gui.widget;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.widget.ScrollableWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class ScrollableTextFieldWidget
@@ -38,16 +39,15 @@ extends ScrollableWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean bl = this.checkScrollbarDragged(mouseX, mouseY, button);
-        return super.mouseClicked(mouseX, mouseY, button) || bl;
+    public boolean mouseClicked(Click click, boolean doubled) {
+        boolean bl2 = this.checkScrollbarDragged(click);
+        return super.mouseClicked(click, doubled) || bl2;
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        boolean bl2;
-        boolean bl = keyCode == GLFW.GLFW_KEY_UP;
-        boolean bl3 = bl2 = keyCode == GLFW.GLFW_KEY_DOWN;
+    public boolean keyPressed(KeyInput input) {
+        boolean bl = input.isUp();
+        boolean bl2 = input.isDown();
         if (bl || bl2) {
             double d = this.getScrollY();
             this.setScrollY(this.getScrollY() + (double)(bl ? -1 : 1) * this.getDeltaYPerScroll());
@@ -55,7 +55,7 @@ extends ScrollableWidget {
                 return true;
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
@@ -72,7 +72,7 @@ extends ScrollableWidget {
         this.renderContents(context, mouseX, mouseY, deltaTicks);
         context.getMatrices().popMatrix();
         context.disableScissor();
-        this.drawScrollbar(context);
+        this.drawScrollbar(context, mouseX, mouseY);
         if (this.hasOverlay) {
             this.renderOverlay(context);
         }
@@ -90,8 +90,8 @@ extends ScrollableWidget {
     }
 
     @Override
-    public boolean isMouseOver(double mouseX, double mouseY) {
-        return this.active && this.visible && mouseX >= (double)this.getX() && mouseY >= (double)this.getY() && mouseX < (double)(this.getRight() + 6) && mouseY < (double)this.getBottom();
+    public boolean isMouseOver(double d, double e) {
+        return this.active && this.visible && d >= (double)this.getX() && e >= (double)this.getY() && d < (double)(this.getRight() + 6) && e < (double)this.getBottom();
     }
 
     @Override
@@ -109,7 +109,7 @@ extends ScrollableWidget {
     }
 
     protected void draw(DrawContext context, int x, int y, int width, int height) {
-        Identifier lv = TEXTURES.get(this.isNarratable(), this.isFocused());
+        Identifier lv = TEXTURES.get(this.isInteractable(), this.isFocused());
         context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, lv, x, y, width, height);
     }
 

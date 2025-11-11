@@ -61,11 +61,11 @@ extends EntityModel<EntityRenderState> {
     }
 
     @Override
-    public void setAngles(EntityRenderState state) {
-        super.setAngles(state);
+    public void setAngles(EntityRenderState arg) {
+        super.setAngles(arg);
         for (int i = 0; i < this.body.length; ++i) {
-            this.body[i].yaw = MathHelper.cos(state.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.05f * (float)(1 + Math.abs(i - 2));
-            this.body[i].originX = MathHelper.sin(state.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.2f * (float)Math.abs(i - 2);
+            this.body[i].yaw = MathHelper.cos(arg.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.05f * (float)(1 + Math.abs(i - 2));
+            this.body[i].originX = MathHelper.sin(arg.age * 0.9f + (float)i * 0.15f * (float)Math.PI) * (float)Math.PI * 0.2f * (float)Math.abs(i - 2);
         }
         this.scales[0].yaw = this.body[2].yaw;
         this.scales[1].yaw = this.body[4].yaw;

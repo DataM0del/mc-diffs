@@ -23,10 +23,10 @@ import net.minecraft.util.context.ContextParameter;
 
 public class FillPlayerHeadLootFunction
 extends ConditionalLootFunction {
-    public static final MapCodec<FillPlayerHeadLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> FillPlayerHeadLootFunction.addConditionsField(instance).and(((MapCodec)LootContext.EntityTarget.CODEC.fieldOf("entity")).forGetter(function -> function.entity)).apply((Applicative<FillPlayerHeadLootFunction, ?>)instance, FillPlayerHeadLootFunction::new));
-    private final LootContext.EntityTarget entity;
+    public static final MapCodec<FillPlayerHeadLootFunction> CODEC = RecordCodecBuilder.mapCodec(instance -> FillPlayerHeadLootFunction.addConditionsField(instance).and(((MapCodec)LootContext.EntityReference.CODEC.fieldOf("entity")).forGetter(function -> function.entity)).apply((Applicative<FillPlayerHeadLootFunction, ?>)instance, FillPlayerHeadLootFunction::new));
+    private final LootContext.EntityReference entity;
 
-    public FillPlayerHeadLootFunction(List<LootCondition> conditions, LootContext.EntityTarget entity) {
+    public FillPlayerHeadLootFunction(List<LootCondition> conditions, LootContext.EntityReference entity) {
         super(conditions);
         this.entity = entity;
     }
@@ -45,12 +45,12 @@ extends ConditionalLootFunction {
         Entity entity;
         if (stack.isOf(Items.PLAYER_HEAD) && (entity = context.get(this.entity.getParameter())) instanceof PlayerEntity) {
             PlayerEntity lv = (PlayerEntity)entity;
-            stack.set(DataComponentTypes.PROFILE, new ProfileComponent(lv.getGameProfile()));
+            stack.set(DataComponentTypes.PROFILE, ProfileComponent.ofStatic(lv.getGameProfile()));
         }
         return stack;
     }
 
-    public static ConditionalLootFunction.Builder<?> builder(LootContext.EntityTarget target) {
+    public static ConditionalLootFunction.Builder<?> builder(LootContext.EntityReference target) {
         return FillPlayerHeadLootFunction.builder((List<LootCondition> conditions) -> new FillPlayerHeadLootFunction((List<LootCondition>)conditions, target));
     }
 }

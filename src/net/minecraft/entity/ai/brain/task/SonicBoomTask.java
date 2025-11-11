@@ -54,13 +54,13 @@ extends MultiTickTask<WardenEntity> {
 
     @Override
     protected void keepRunning(ServerWorld arg, WardenEntity arg2, long l) {
-        arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.ATTACK_TARGET).ifPresent(target -> arg2.getLookControl().lookAt(target.getPos()));
+        arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.ATTACK_TARGET).ifPresent(target -> arg2.getLookControl().lookAt(target.getEntityPos()));
         if (arg2.getBrain().hasMemoryModule(MemoryModuleType.SONIC_BOOM_SOUND_DELAY) || arg2.getBrain().hasMemoryModule(MemoryModuleType.SONIC_BOOM_SOUND_COOLDOWN)) {
             return;
         }
         arg2.getBrain().remember(MemoryModuleType.SONIC_BOOM_SOUND_COOLDOWN, Unit.INSTANCE, RUN_TIME - SOUND_DELAY);
         arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.ATTACK_TARGET).filter(arg2::isValidTarget).filter(target -> arg2.isInRange((Entity)target, 15.0, 20.0)).ifPresent(target -> {
-            Vec3d lv = arg2.getPos().add(arg2.getAttachments().getPoint(EntityAttachmentType.WARDEN_CHEST, 0, arg2.getYaw()));
+            Vec3d lv = arg2.getEntityPos().add(arg2.getAttachments().getPoint(EntityAttachmentType.WARDEN_CHEST, 0, arg2.getYaw()));
             Vec3d lv2 = target.getEyePos().subtract(lv);
             Vec3d lv3 = lv2.normalize();
             int i = MathHelper.floor(lv2.length()) + 7;

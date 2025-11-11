@@ -98,7 +98,7 @@ public class MatrixStack {
             this.canSkipNormalization = false;
         }
 
-        void copy(Entry entry) {
+        public void copy(Entry entry) {
             this.positionMatrix.set(entry.positionMatrix);
             this.normalMatrix.set(entry.normalMatrix);
             this.canSkipNormalization = entry.canSkipNormalization;

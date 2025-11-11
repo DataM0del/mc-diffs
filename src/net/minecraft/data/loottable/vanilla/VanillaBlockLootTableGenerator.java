@@ -41,6 +41,7 @@ import net.minecraft.loot.condition.MatchToolLootCondition;
 import net.minecraft.loot.condition.RandomChanceLootCondition;
 import net.minecraft.loot.condition.TableBonusLootCondition;
 import net.minecraft.loot.context.LootContext;
+import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.entry.AlternativeEntry;
 import net.minecraft.loot.entry.DynamicEntry;
 import net.minecraft.loot.entry.ItemEntry;
@@ -262,6 +263,7 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.POLISHED_BASALT);
         this.addDrop(Blocks.SMOOTH_BASALT);
         this.addDrop(Blocks.SOUL_TORCH);
+        this.addDrop(Blocks.COPPER_TORCH);
         this.addDrop(Blocks.CARVED_PUMPKIN);
         this.addDrop(Blocks.JACK_O_LANTERN);
         this.addDrop(Blocks.REPEATER);
@@ -288,6 +290,7 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.CRACKED_STONE_BRICKS);
         this.addDrop(Blocks.CHISELED_STONE_BRICKS);
         this.addDrop(Blocks.IRON_BARS);
+        Blocks.COPPER_BARS.forEach(arg2 -> this.addDrop((Block)arg2));
         this.addDrop(Blocks.OAK_FENCE_GATE);
         this.addDrop(Blocks.MANGROVE_FENCE_GATE);
         this.addDrop(Blocks.BAMBOO_FENCE_GATE);
@@ -323,12 +326,6 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.MANGROVE_BUTTON);
         this.addDrop(Blocks.CHERRY_BUTTON);
         this.addDrop(Blocks.BAMBOO_BUTTON);
-        this.addDrop(Blocks.SKELETON_SKULL);
-        this.addDrop(Blocks.WITHER_SKELETON_SKULL);
-        this.addDrop(Blocks.ZOMBIE_HEAD);
-        this.addDrop(Blocks.CREEPER_HEAD);
-        this.addDrop(Blocks.DRAGON_HEAD);
-        this.addDrop(Blocks.PIGLIN_HEAD);
         this.addDrop(Blocks.ANVIL);
         this.addDrop(Blocks.CHIPPED_ANVIL);
         this.addDrop(Blocks.DAMAGED_ANVIL);
@@ -555,7 +552,8 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.CHISELED_NETHER_BRICKS);
         this.addDrop(Blocks.CRACKED_NETHER_BRICKS);
         this.addDrop(Blocks.QUARTZ_BRICKS);
-        this.addDrop(Blocks.CHAIN);
+        this.addDrop(Blocks.IRON_CHAIN);
+        Blocks.COPPER_CHAINS.forEach(arg2 -> this.addDrop((Block)arg2));
         this.addDrop(Blocks.WARPED_ROOTS);
         this.addDrop(Blocks.CRIMSON_ROOTS);
         this.addDrop(Blocks.MUD_BRICKS);
@@ -597,6 +595,13 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.WEATHERED_CUT_COPPER_STAIRS);
         this.addDrop(Blocks.OXIDIZED_CUT_COPPER_STAIRS);
         this.addDrop(Blocks.LIGHTNING_ROD);
+        this.addDrop(Blocks.EXPOSED_LIGHTNING_ROD);
+        this.addDrop(Blocks.WEATHERED_LIGHTNING_ROD);
+        this.addDrop(Blocks.OXIDIZED_LIGHTNING_ROD);
+        this.addDrop(Blocks.WAXED_LIGHTNING_ROD);
+        this.addDrop(Blocks.WAXED_EXPOSED_LIGHTNING_ROD);
+        this.addDrop(Blocks.WAXED_WEATHERED_LIGHTNING_ROD);
+        this.addDrop(Blocks.WAXED_OXIDIZED_LIGHTNING_ROD);
         this.addDrop(Blocks.POINTED_DRIPSTONE);
         this.addDrop(Blocks.DRIPSTONE_BLOCK);
         this.addDrop(Blocks.SPORE_BLOSSOM);
@@ -675,6 +680,14 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.WAXED_EXPOSED_COPPER_BULB);
         this.addDrop(Blocks.WAXED_WEATHERED_COPPER_BULB);
         this.addDrop(Blocks.WAXED_OXIDIZED_COPPER_BULB);
+        this.addDrop(Blocks.COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.EXPOSED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.WEATHERED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.OXIDIZED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.WAXED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.WAXED_EXPOSED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.WAXED_WEATHERED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
+        this.addDrop(Blocks.WAXED_OXIDIZED_COPPER_GOLEM_STATUE, (Block block) -> this.copperGolemStatueDrops((Block)block));
         this.addDrop(Blocks.HEAVY_CORE);
         this.addDrop(Blocks.FIREFLY_BUSH);
         this.addDrop(Blocks.CACTUS_FLOWER);
@@ -867,24 +880,45 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.BEACON, (Block block) -> this.nameableContainerDrops((Block)block));
         this.addDrop(Blocks.BREWING_STAND, (Block block) -> this.nameableContainerDrops((Block)block));
         this.addDrop(Blocks.CHEST, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.DISPENSER, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.DROPPER, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.ENCHANTING_TABLE, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.FURNACE, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.HOPPER, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.TRAPPED_CHEST, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.SMOKER, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.BLAST_FURNACE, (Block block) -> this.nameableContainerDrops((Block)block));
-        this.addDrop(Blocks.BARREL, (Block block) -> this.nameableContainerDrops((Block)block));
+        this.addDrop(Blocks.COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.EXPOSED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.WEATHERED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.OXIDIZED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.WAXED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.WAXED_EXPOSED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.WAXED_WEATHERED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.WAXED_OXIDIZED_COPPER_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.DISPENSER, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.DROPPER, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.ENCHANTING_TABLE, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.FURNACE, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.HOPPER, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.TRAPPED_CHEST, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.SMOKER, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.BLAST_FURNACE, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
+        this.addDrop(Blocks.BARREL, (Block arg2) -> this.nameableContainerDrops((Block)arg2));
         this.addDrop(Blocks.CARTOGRAPHY_TABLE);
         this.addDrop(Blocks.FLETCHING_TABLE);
         this.addDrop(Blocks.GRINDSTONE);
         this.addDrop(Blocks.LECTERN);
         this.addDrop(Blocks.SMITHING_TABLE);
         this.addDrop(Blocks.STONECUTTER);
+        this.addDrop(Blocks.ACACIA_SHELF);
+        this.addDrop(Blocks.BAMBOO_SHELF);
+        this.addDrop(Blocks.BIRCH_SHELF);
+        this.addDrop(Blocks.CHERRY_SHELF);
+        this.addDrop(Blocks.CRIMSON_SHELF);
+        this.addDrop(Blocks.DARK_OAK_SHELF);
+        this.addDrop(Blocks.JUNGLE_SHELF);
+        this.addDrop(Blocks.MANGROVE_SHELF);
+        this.addDrop(Blocks.OAK_SHELF);
+        this.addDrop(Blocks.PALE_OAK_SHELF);
+        this.addDrop(Blocks.SPRUCE_SHELF);
+        this.addDrop(Blocks.WARPED_SHELF);
         this.addDrop(Blocks.BELL, this::drops);
         this.addDrop(Blocks.LANTERN, this::drops);
         this.addDrop(Blocks.SOUL_LANTERN, this::drops);
+        Blocks.COPPER_LANTERNS.forEach(arg -> this.addDrop((Block)arg, this::drops));
         this.addDrop(Blocks.SHULKER_BOX, (Block block) -> this.shulkerBoxDrops((Block)block));
         this.addDrop(Blocks.BLACK_SHULKER_BOX, (Block block) -> this.shulkerBoxDrops((Block)block));
         this.addDrop(Blocks.BLUE_SHULKER_BOX, (Block block) -> this.shulkerBoxDrops((Block)block));
@@ -918,7 +952,13 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.RED_BANNER, (Block block) -> this.bannerDrops((Block)block));
         this.addDrop(Blocks.WHITE_BANNER, (Block block) -> this.bannerDrops((Block)block));
         this.addDrop(Blocks.YELLOW_BANNER, (Block block) -> this.bannerDrops((Block)block));
-        this.addDrop(Blocks.PLAYER_HEAD, (Block block) -> LootTable.builder().pool(this.addSurvivesExplosionCondition((ItemConvertible)block, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(block).apply(CopyComponentsLootFunction.builder(CopyComponentsLootFunction.Source.BLOCK_ENTITY).include(DataComponentTypes.PROFILE).include(DataComponentTypes.NOTE_BLOCK_SOUND).include(DataComponentTypes.CUSTOM_NAME)))))));
+        this.addDrop(Blocks.PLAYER_HEAD, (Block block) -> LootTable.builder().pool(this.addSurvivesExplosionCondition((ItemConvertible)block, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(block).apply(CopyComponentsLootFunction.blockEntity(LootContextParameters.BLOCK_ENTITY).include(DataComponentTypes.PROFILE).include(DataComponentTypes.NOTE_BLOCK_SOUND).include(DataComponentTypes.CUSTOM_NAME)))))));
+        this.addDrop(Blocks.SKELETON_SKULL, this::skullDrops);
+        this.addDrop(Blocks.WITHER_SKELETON_SKULL, this::skullDrops);
+        this.addDrop(Blocks.ZOMBIE_HEAD, this::skullDrops);
+        this.addDrop(Blocks.CREEPER_HEAD, this::skullDrops);
+        this.addDrop(Blocks.PIGLIN_HEAD, this::skullDrops);
+        this.addDrop(Blocks.DRAGON_HEAD, this::skullDrops);
         this.addDrop(Blocks.BEE_NEST, (Block block) -> this.beeNestDrops((Block)block));
         this.addDrop(Blocks.BEEHIVE, (Block block) -> this.beehiveDrops((Block)block));
         this.addDrop(Blocks.OAK_LEAVES, (Block block) -> this.oakLeavesDrops((Block)block, Blocks.OAK_SAPLING, SAPLING_DROP_CHANCE));
@@ -986,7 +1026,7 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.ATTACHED_MELON_STEM, (Block block) -> this.attachedCropStemDrops((Block)block, Items.MELON_SEEDS));
         this.addDrop(Blocks.PUMPKIN_STEM, (Block block) -> this.cropStemDrops((Block)block, Items.PUMPKIN_SEEDS));
         this.addDrop(Blocks.ATTACHED_PUMPKIN_STEM, (Block block) -> this.attachedCropStemDrops((Block)block, Items.PUMPKIN_SEEDS));
-        this.addDrop(Blocks.CHORUS_FLOWER, (Block block) -> LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((LeafEntry.Builder)this.addSurvivesExplosionCondition((ItemConvertible)block, ItemEntry.builder(block))).conditionally(EntityPropertiesLootCondition.create(LootContext.EntityTarget.THIS)))));
+        this.addDrop(Blocks.CHORUS_FLOWER, (Block block) -> LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((LeafEntry.Builder)this.addSurvivesExplosionCondition((ItemConvertible)block, ItemEntry.builder(block))).conditionally(EntityPropertiesLootCondition.create(LootContext.EntityReference.THIS)))));
         this.addDrop(Blocks.FERN, (Block block) -> this.shortPlantDrops((Block)block));
         this.addDrop(Blocks.SHORT_GRASS, (Block block) -> this.shortPlantDrops((Block)block));
         this.addDrop(Blocks.GLOWSTONE, (Block block) -> this.dropsWithSilkTouch((Block)block, (LootPoolEntry.Builder)this.applyExplosionDecay((ItemConvertible)block, ((LeafEntry.Builder)((LeafEntry.Builder)ItemEntry.builder(Items.GLOWSTONE_DUST).apply(SetCountLootFunction.builder(UniformLootNumberProvider.create(2.0f, 4.0f)))).apply(ApplyBonusLootFunction.uniformBonusCount(((RegistryWrapper.Impl)lv).getOrThrow(Enchantments.FORTUNE)))).apply(LimitCountLootFunction.builder(BoundedIntUnaryOperator.create(1, 4))))));
@@ -996,7 +1036,7 @@ extends BlockLootTableGenerator {
         this.addDrop(Blocks.SEA_LANTERN, (Block block) -> this.dropsWithSilkTouch((Block)block, (LootPoolEntry.Builder)this.applyExplosionDecay((ItemConvertible)block, ((LeafEntry.Builder)((LeafEntry.Builder)ItemEntry.builder(Items.PRISMARINE_CRYSTALS).apply(SetCountLootFunction.builder(UniformLootNumberProvider.create(2.0f, 3.0f)))).apply(ApplyBonusLootFunction.uniformBonusCount(((RegistryWrapper.Impl)lv).getOrThrow(Enchantments.FORTUNE)))).apply(LimitCountLootFunction.builder(BoundedIntUnaryOperator.create(1, 5))))));
         this.addDrop(Blocks.CREAKING_HEART, (Block block) -> this.dropsWithSilkTouch((Block)block, (LootPoolEntry.Builder)this.applyExplosionDecay((ItemConvertible)block, ((LeafEntry.Builder)((LeafEntry.Builder)ItemEntry.builder(Items.RESIN_CLUMP).apply(SetCountLootFunction.builder(UniformLootNumberProvider.create(1.0f, 3.0f)))).apply(ApplyBonusLootFunction.uniformBonusCount(((RegistryWrapper.Impl)lv).getOrThrow(Enchantments.FORTUNE)))).apply(LimitCountLootFunction.builder(BoundedIntUnaryOperator.createMax(9))))));
         this.addDrop(Blocks.NETHER_WART, (Block block) -> LootTable.builder().pool(this.applyExplosionDecay((ItemConvertible)block, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((Object)((LeafEntry.Builder)ItemEntry.builder(Items.NETHER_WART).apply((LootFunction.Builder)((Object)SetCountLootFunction.builder(UniformLootNumberProvider.create(2.0f, 4.0f)).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(NetherWartBlock.AGE, 3)))))).apply((LootFunction.Builder)((Object)ApplyBonusLootFunction.uniformBonusCount(((RegistryWrapper.Impl)lv).getOrThrow(Enchantments.FORTUNE)).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(NetherWartBlock.AGE, 3))))))))));
-        this.addDrop(Blocks.SNOW, (Block block) -> LootTable.builder().pool(LootPool.builder().conditionally(EntityPropertiesLootCondition.create(LootContext.EntityTarget.THIS)).with(AlternativeEntry.builder(new LootPoolEntry.Builder[]{AlternativeEntry.builder(SnowBlock.LAYERS.getValues(), layers -> ((LeafEntry.Builder)ItemEntry.builder(Items.SNOWBALL).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(SnowBlock.LAYERS, layers.intValue())))).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(layers.intValue())))).conditionally(this.createWithoutSilkTouchCondition()), AlternativeEntry.builder(SnowBlock.LAYERS.getValues(), layers -> layers == 8 ? ItemEntry.builder(Blocks.SNOW_BLOCK) : ((LootPoolEntry.Builder)((Object)ItemEntry.builder(Blocks.SNOW).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(layers.intValue()))))).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(SnowBlock.LAYERS, layers.intValue()))))}))));
+        this.addDrop(Blocks.SNOW, (Block block) -> LootTable.builder().pool(LootPool.builder().conditionally(EntityPropertiesLootCondition.create(LootContext.EntityReference.THIS)).with(AlternativeEntry.builder(new LootPoolEntry.Builder[]{AlternativeEntry.builder(SnowBlock.LAYERS.getValues(), layers -> ((LeafEntry.Builder)ItemEntry.builder(Items.SNOWBALL).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(SnowBlock.LAYERS, layers.intValue())))).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(layers.intValue())))).conditionally(this.createWithoutSilkTouchCondition()), AlternativeEntry.builder(SnowBlock.LAYERS.getValues(), layers -> layers == 8 ? ItemEntry.builder(Blocks.SNOW_BLOCK) : ((LootPoolEntry.Builder)((Object)ItemEntry.builder(Blocks.SNOW).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(layers.intValue()))))).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(SnowBlock.LAYERS, layers.intValue()))))}))));
         this.addDrop(Blocks.GRAVEL, (Block block) -> this.dropsWithSilkTouch((Block)block, this.addSurvivesExplosionCondition((ItemConvertible)block, ((LeafEntry.Builder)ItemEntry.builder(Items.FLINT).conditionally(TableBonusLootCondition.builder(((RegistryWrapper.Impl)lv).getOrThrow(Enchantments.FORTUNE), 0.1f, 0.14285715f, 0.25f, 1.0f))).alternatively(ItemEntry.builder(block)))));
         this.addDrop(Blocks.CAMPFIRE, (Block block) -> this.dropsWithSilkTouch((Block)block, (LootPoolEntry.Builder)this.addSurvivesExplosionCondition((ItemConvertible)block, ItemEntry.builder(Items.CHARCOAL).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(2.0f))))));
         this.addDrop(Blocks.GILDED_BLACKSTONE, (Block block) -> this.dropsWithSilkTouch((Block)block, this.addSurvivesExplosionCondition((ItemConvertible)block, ((LeafEntry.Builder)((LootPoolEntry.Builder)((Object)ItemEntry.builder(Items.GOLD_NUGGET).apply(SetCountLootFunction.builder(UniformLootNumberProvider.create(2.0f, 5.0f))))).conditionally(TableBonusLootCondition.builder(((RegistryWrapper.Impl)lv).getOrThrow(Enchantments.FORTUNE), 0.1f, 0.14285715f, 0.25f, 1.0f))).alternatively(ItemEntry.builder(block)))));
@@ -1107,7 +1147,7 @@ extends BlockLootTableGenerator {
     }
 
     private LootTable.Builder decoratedPotDrops(Block block) {
-        return LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(((LeafEntry.Builder)DynamicEntry.builder(DecoratedPotBlock.SHERDS_DYNAMIC_DROP_ID).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(DecoratedPotBlock.CRACKED, true)))).alternatively((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(block).apply(CopyComponentsLootFunction.builder(CopyComponentsLootFunction.Source.BLOCK_ENTITY).include(DataComponentTypes.POT_DECORATIONS))))));
+        return LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with(((LeafEntry.Builder)DynamicEntry.builder(DecoratedPotBlock.SHERDS_DYNAMIC_DROP_ID).conditionally(BlockStatePropertyLootCondition.builder(block).properties(StatePredicate.Builder.create().exactMatch(DecoratedPotBlock.CRACKED, true)))).alternatively((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(block).apply(CopyComponentsLootFunction.blockEntity(LootContextParameters.BLOCK_ENTITY).include(DataComponentTypes.POT_DECORATIONS))))));
     }
 
     private LootTable.Builder pitcherCropDrops() {
@@ -1119,6 +1159,10 @@ extends BlockLootTableGenerator {
             }
             return ((LeafEntry.Builder)((LeafEntry.Builder)ItemEntry.builder(Items.PITCHER_POD).conditionally(lv2)).conditionally(lv)).apply(SetCountLootFunction.builder(ConstantLootNumberProvider.create(1.0f)));
         }))));
+    }
+
+    private LootTable.Builder skullDrops(Block skull) {
+        return LootTable.builder().pool(this.addSurvivesExplosionCondition(skull, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(skull).apply(CopyComponentsLootFunction.blockEntity(LootContextParameters.BLOCK_ENTITY).include(DataComponentTypes.CUSTOM_NAME))))));
     }
 }
 

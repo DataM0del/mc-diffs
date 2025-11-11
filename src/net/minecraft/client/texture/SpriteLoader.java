@@ -8,7 +8,6 @@
 package net.minecraft.client.texture;
 
 import com.mojang.logging.LogUtils;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -21,7 +20,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.resource.metadata.AnimationResourceMetadata;
 import net.minecraft.client.texture.MissingSprite;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
@@ -40,11 +38,11 @@ import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.profiler.ScopedProfiler;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class SpriteLoader {
-    public static final Set<ResourceMetadataSerializer<?>> METADATA_SERIALIZERS = Set.of(AnimationResourceMetadata.SERIALIZER);
     private static final Logger LOGGER = LogUtils.getLogger();
     private final Identifier id;
     private final int maxTextureSize;
@@ -62,7 +60,7 @@ public class SpriteLoader {
         return new SpriteLoader(atlasTexture.getId(), atlasTexture.getMaxTextureSize(), atlasTexture.getWidth(), atlasTexture.getHeight());
     }
 
-    public StitchResult stitch(List<SpriteContents> sprites, int mipLevel, Executor executor) {
+    private StitchResult stitch(List<SpriteContents> sprites, int mipLevel, Executor executor) {
         try (ScopedProfiler lv = Profilers.get().scoped(() -> "stitch " + String.valueOf(this.id));){
             int m;
             int j = this.maxTextureSize;
@@ -105,17 +103,13 @@ public class SpriteLoader {
         }
     }
 
-    public static CompletableFuture<List<SpriteContents>> loadAll(SpriteOpener opener, List<Function<SpriteOpener, SpriteContents>> sources, Executor executor) {
+    private static CompletableFuture<List<SpriteContents>> loadAll(SpriteOpener opener, List<Function<SpriteOpener, SpriteContents>> sources, Executor executor) {
         List<CompletableFuture> list2 = sources.stream().map(sprite -> CompletableFuture.supplyAsync(() -> (SpriteContents)sprite.apply(opener), executor)).toList();
         return Util.combineSafe(list2).thenApply(sprites -> sprites.stream().filter(Objects::nonNull).toList());
     }
 
-    public CompletableFuture<StitchResult> load(ResourceManager resourceManager, Identifier path, int mipLevel, Executor executor) {
-        return this.load(resourceManager, path, mipLevel, executor, METADATA_SERIALIZERS);
-    }
-
-    public CompletableFuture<StitchResult> load(ResourceManager resourceManager, Identifier path, int mipLevel, Executor executor, Collection<ResourceMetadataSerializer<?>> metadatas) {
-        SpriteOpener lv = SpriteOpener.create(metadatas);
+    public CompletableFuture<StitchResult> load(ResourceManager resourceManager, Identifier path, int mipLevel, Executor executor, Set<ResourceMetadataSerializer<?>> additionalMetadata) {
+        SpriteOpener lv = SpriteOpener.create(additionalMetadata);
         return ((CompletableFuture)CompletableFuture.supplyAsync(() -> AtlasLoader.of(resourceManager, path).loadSources(resourceManager), executor).thenCompose(sources -> SpriteLoader.loadAll(lv, sources, executor))).thenApply(sprites -> this.stitch((List<SpriteContents>)sprites, mipLevel, executor));
     }
 
@@ -126,9 +120,10 @@ public class SpriteLoader {
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record StitchResult(int width, int height, int mipLevel, Sprite missing, Map<Identifier, Sprite> regions, CompletableFuture<Void> readyForUpload) {
-        public CompletableFuture<StitchResult> whenComplete() {
-            return this.readyForUpload.thenApply(void_ -> this);
+    public record StitchResult(int width, int height, int mipLevel, Sprite missing, Map<Identifier, Sprite> sprites, CompletableFuture<Void> readyForUpload) {
+        @Nullable
+        public Sprite getSprite(Identifier id) {
+            return this.sprites.get(id);
         }
     }
 }

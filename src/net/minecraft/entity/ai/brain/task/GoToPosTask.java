@@ -16,7 +16,7 @@ public class GoToPosTask {
         MutableLong mutableLong = new MutableLong(0L);
         return TaskTriggerer.task(context -> context.group(context.queryMemoryOptional(MemoryModuleType.WALK_TARGET), context.queryMemoryValue(posModule)).apply(context, (walkTarget, pos) -> (world, entity, time) -> {
             GlobalPos lv = (GlobalPos)context.getValue(pos);
-            if (world.getRegistryKey() != lv.dimension() || !lv.pos().isWithinDistance(entity.getPos(), (double)maxDistance)) {
+            if (world.getRegistryKey() != lv.dimension() || !lv.pos().isWithinDistance(entity.getEntityPos(), (double)maxDistance)) {
                 return false;
             }
             if (time <= mutableLong.getValue()) {

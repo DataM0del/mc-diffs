@@ -22,6 +22,7 @@ import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ChunkHolder;
 import net.minecraft.server.world.ChunkLevelType;
@@ -83,8 +84,8 @@ public abstract class ChunkLevelManager {
         this.nearbyChunkTicketUpdater.updateLevels();
         int i = Integer.MAX_VALUE - this.ticketDistanceLevelPropagator.update(Integer.MAX_VALUE);
         boolean bl2 = bl = i != 0;
-        if (bl) {
-            // empty if block
+        if (bl && SharedConstants.VERBOSE_SERVER_EVENTS) {
+            LOGGER.debug("DMU {}", (Object)i);
         }
         if (!this.chunkHoldersWithPendingUpdates.isEmpty()) {
             for (ChunkHolder lv : this.chunkHoldersWithPendingUpdates) {

@@ -157,31 +157,31 @@ public record NbtString(String value) implements NbtPrimitive
         builder.append((char)c);
     }
 
-    public static String method_72226(String string) {
+    public static String escapeUnquoted(String value) {
         StringBuilder stringBuilder = new StringBuilder();
-        NbtString.method_72225(string, stringBuilder);
+        NbtString.appendEscapedWithoutQuoting(value, stringBuilder);
         return stringBuilder.toString();
     }
 
-    public static void method_72225(String string, StringBuilder stringBuilder) {
-        block3: for (int i = 0; i < string.length(); ++i) {
-            char c = string.charAt(i);
+    public static void appendEscapedWithoutQuoting(String value, StringBuilder builder) {
+        block3: for (int i = 0; i < value.length(); ++i) {
+            char c = value.charAt(i);
             switch (c) {
                 case '\"': 
                 case '\'': 
                 case '\\': {
-                    stringBuilder.append('\\');
-                    stringBuilder.append(c);
+                    builder.append('\\');
+                    builder.append(c);
                     continue block3;
                 }
                 default: {
                     String string2 = SnbtParsing.escapeSpecialChar(c);
                     if (string2 != null) {
-                        stringBuilder.append('\\');
-                        stringBuilder.append(string2);
+                        builder.append('\\');
+                        builder.append(string2);
                         continue block3;
                     }
-                    stringBuilder.append(c);
+                    builder.append(c);
                 }
             }
         }

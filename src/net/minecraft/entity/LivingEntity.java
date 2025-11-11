@@ -30,6 +30,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.advancement.criterion.Criteria;
@@ -298,6 +299,12 @@ ServerWaypoint {
         this.brain = this.deserializeBrain(BRAIN);
     }
 
+    @Override
+    @Nullable
+    public LivingEntity getEntity() {
+        return this;
+    }
+
     @Contract(pure=true)
     protected EntityEquipment createEquipment() {
         return new EntityEquipment();
@@ -345,7 +352,7 @@ ServerWaypoint {
         if (!this.isTouchingWater()) {
             this.checkWaterState();
         }
-        if ((world = this.getWorld()) instanceof ServerWorld) {
+        if ((world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (onGround && this.fallDistance > 0.0) {
                 this.applyMovementEffects(lv, landedPosition);
@@ -396,17 +403,14 @@ ServerWaypoint {
         if (this.firstUpdate) {
             this.getSleepingPosition().ifPresent(this::setPositionInBed);
         }
-        if ((world2 = this.getWorld()) instanceof ServerWorld) {
+        if ((world2 = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world2;
             EnchantmentHelper.onTick(lv, this);
         }
         super.baseTick();
         Profiler lv2 = Profilers.get();
         lv2.push("livingEntityBaseTick");
-        if (this.isFireImmune() || this.getWorld().isClient) {
-            this.extinguish();
-        }
-        if (this.isAlive() && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.isAlive() && (world = this.getEntityWorld()) instanceof ServerWorld) {
             double e;
             double d;
             ServerWorld lv3 = (ServerWorld)world;
@@ -421,7 +425,7 @@ ServerWaypoint {
                 boolean bl3 = bl2 = !this.canBreatheInWater() && !StatusEffectUtil.hasWaterBreathing(this) && (!bl || !((PlayerEntity)this).getAbilities().invulnerable);
                 if (bl2) {
                     this.setAir(this.getNextAirUnderwater(this.getAir()));
-                    if (this.getAir() == -20) {
+                    if (this.shouldDrown()) {
                         this.setAir(0);
                         lv3.sendEntityStatus(this, EntityStatuses.ADD_BUBBLE_PARTICLES);
                         this.damage(lv3, this.getDamageSources().drown(), 2.0f);
@@ -447,7 +451,7 @@ ServerWaypoint {
         if (this.timeUntilRegen > 0 && !(this instanceof ServerPlayerEntity)) {
             --this.timeUntilRegen;
         }
-        if (this.isDead() && this.getWorld().shouldUpdatePostDeath(this)) {
+        if (this.isDead() && this.getEntityWorld().shouldUpdatePostDeath(this)) {
             this.updatePostDeath();
         }
         if (this.playerHitTimer > 0) {
@@ -471,6 +475,10 @@ ServerWaypoint {
         this.lastYaw = this.getYaw();
         this.lastPitch = this.getPitch();
         lv2.pop();
+    }
+
+    protected boolean shouldDrown() {
+        return this.getAir() <= -20;
     }
 
     @Override
@@ -534,8 +542,8 @@ ServerWaypoint {
 
     protected void updatePostDeath() {
         ++this.deathTime;
-        if (this.deathTime >= 20 && !this.getWorld().isClient() && !this.isRemoved()) {
-            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_DEATH_PARTICLES);
+        if (this.deathTime >= 20 && !this.getEntityWorld().isClient() && !this.isRemoved()) {
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.ADD_DEATH_PARTICLES);
             this.remove(Entity.RemovalReason.KILLED);
         }
     }
@@ -544,8 +552,8 @@ ServerWaypoint {
         return !this.isBaby();
     }
 
-    protected boolean shouldDropLoot() {
-        return !this.isBaby();
+    protected boolean shouldDropLoot(ServerWorld world) {
+        return !this.isBaby() && world.getGameRules().getBoolean(GameRules.DO_MOB_LOOT);
     }
 
     protected int getNextAirUnderwater(int air) {
@@ -575,12 +583,12 @@ ServerWaypoint {
 
     @Nullable
     public LivingEntity getAttacker() {
-        return LazyEntityReference.resolve(this.attackerReference, this.getWorld(), LivingEntity.class);
+        return LazyEntityReference.getLivingEntity(this.attackerReference, this.getEntityWorld());
     }
 
     @Nullable
     public PlayerEntity getAttackingPlayer() {
-        return LazyEntityReference.resolve(this.attackingPlayer, this.getWorld(), PlayerEntity.class);
+        return LazyEntityReference.getPlayerEntity(this.attackingPlayer, this.getEntityWorld());
     }
 
     @Override
@@ -593,11 +601,11 @@ ServerWaypoint {
     }
 
     public void setAttacking(PlayerEntity attackingPlayer, int playerHitTimer) {
-        this.setAttacking(new LazyEntityReference<PlayerEntity>(attackingPlayer), playerHitTimer);
+        this.setAttacking(LazyEntityReference.of(attackingPlayer), playerHitTimer);
     }
 
     public void setAttacking(UUID attackingPlayer, int playerHitTimer) {
-        this.setAttacking(new LazyEntityReference<PlayerEntity>(attackingPlayer), playerHitTimer);
+        this.setAttacking(LazyEntityReference.ofUUID(attackingPlayer), playerHitTimer);
     }
 
     private void setAttacking(LazyEntityReference<PlayerEntity> attackingPlayer, int playerHitTimer) {
@@ -606,7 +614,7 @@ ServerWaypoint {
     }
 
     public void setAttacker(@Nullable LivingEntity attacker) {
-        this.attackerReference = attacker != null ? new LazyEntityReference<LivingEntity>(attacker) : null;
+        this.attackerReference = LazyEntityReference.of(attacker);
         this.lastAttackedTime = this.age;
     }
 
@@ -645,7 +653,7 @@ ServerWaypoint {
     }
 
     public void onEquipStack(EquipmentSlot slot, ItemStack oldStack, ItemStack newStack) {
-        if (this.getWorld().isClient() || this.isSpectator()) {
+        if (this.getEntityWorld().isClient() || this.isSpectator()) {
             return;
         }
         if (ItemStack.areItemsAndComponentsEqual(oldStack, newStack) || this.firstUpdate) {
@@ -653,7 +661,7 @@ ServerWaypoint {
         }
         EquippableComponent lv = newStack.get(DataComponentTypes.EQUIPPABLE);
         if (!this.isSilent() && lv != null && slot == lv.slot()) {
-            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), this.getEquipSound(slot, newStack, lv), this.getSoundCategory(), 1.0f, 1.0f, this.random.nextLong());
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), this.getEquipSound(slot, newStack, lv), this.getSoundCategory(), 1.0f, 1.0f, this.random.nextLong());
         }
         if (this.isArmorSlot(slot)) {
             this.emitGameEvent(lv != null ? GameEvent.EQUIP : GameEvent.UNEQUIP);
@@ -667,7 +675,7 @@ ServerWaypoint {
     @Override
     public void remove(Entity.RemovalReason reason) {
         World world;
-        if ((reason == Entity.RemovalReason.KILLED || reason == Entity.RemovalReason.DISCARDED) && (world = this.getWorld()) instanceof ServerWorld) {
+        if ((reason == Entity.RemovalReason.KILLED || reason == Entity.RemovalReason.DISCARDED) && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             this.onRemoval(lv, reason);
         }
@@ -678,7 +686,7 @@ ServerWaypoint {
     @Override
     public void onRemove(Entity.RemovalReason reason) {
         super.onRemove(reason);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             lv.getWaypointHandler().onUntrack(this);
@@ -728,13 +736,13 @@ ServerWaypoint {
         if (stack.isEmpty()) {
             return null;
         }
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             this.swingHand(Hand.MAIN_HAND);
             return null;
         }
         ItemEntity lv = this.createItemEntity(stack, dropAtSelf, retainOwnership);
         if (lv != null) {
-            this.getWorld().spawnEntity(lv);
+            this.getEntityWorld().spawnEntity(lv);
         }
         return lv;
     }
@@ -742,7 +750,7 @@ ServerWaypoint {
     @Override
     protected void readCustomData(ReadView view) {
         this.setAbsorptionAmountUnclamped(view.getFloat("AbsorptionAmount", 0.0f));
-        if (this.getWorld() != null && !this.getWorld().isClient) {
+        if (this.getEntityWorld() != null && !this.getEntityWorld().isClient()) {
             view.read(ATTRIBUTES_KEY, EntityAttributeInstance.Packed.LIST_CODEC).ifPresent(this.getAttributes()::unpack);
         }
         List list = view.read(ACTIVE_EFFECTS_KEY, StatusEffectInstance.CODEC.listOf()).orElse(List.of());
@@ -756,7 +764,7 @@ ServerWaypoint {
         this.lastAttackedTime = view.getInt(HURT_BY_TIMESTAMP_KEY, 0);
         view.getOptionalString("Team").ifPresent(team -> {
             boolean bl;
-            Scoreboard lv = this.getWorld().getScoreboard();
+            Scoreboard lv = this.getEntityWorld().getScoreboard();
             Team lv2 = lv.getTeam((String)team);
             boolean bl2 = bl = lv2 != null && lv.addScoreHolderToTeam(this.getUuidAsString(), lv2);
             if (!bl) {
@@ -783,7 +791,7 @@ ServerWaypoint {
     }
 
     protected void tickStatusEffects() {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             Iterator<Object> iterator = this.activeStatusEffects.keySet().iterator();
@@ -818,7 +826,7 @@ ServerWaypoint {
                 int i = this.isInvisible() ? 15 : 4;
                 int n = j = bl ? 5 : 1;
                 if (this.random.nextInt(i * j) == 0) {
-                    this.getWorld().addParticleClient(Util.getRandom(list, this.random), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 1.0, 1.0, 1.0);
+                    this.getEntityWorld().addParticleClient(Util.getRandom(list, this.random), this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), 1.0, 1.0, 1.0);
                 }
             }
         }
@@ -870,7 +878,7 @@ ServerWaypoint {
     }
 
     public boolean canTarget(LivingEntity target) {
-        if (target instanceof PlayerEntity && this.getWorld().getDifficulty() == Difficulty.PEACEFUL) {
+        if (target instanceof PlayerEntity && this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL) {
             return false;
         }
         return target.canTakeDamage();
@@ -897,7 +905,7 @@ ServerWaypoint {
     }
 
     public boolean clearStatusEffects() {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return false;
         }
         if (this.activeStatusEffects.isEmpty()) {
@@ -1002,7 +1010,7 @@ ServerWaypoint {
     }
 
     protected void onStatusEffectApplied(StatusEffectInstance effect, @Nullable Entity source) {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.effectsChanged = true;
             effect.getEffectType().value().onApplied(this.getAttributes(), effect.getAmplifier());
             this.sendEffectToControllingPlayer(effect);
@@ -1018,7 +1026,7 @@ ServerWaypoint {
     }
 
     protected void onStatusEffectUpgraded(StatusEffectInstance effect, boolean reapplyEffect, @Nullable Entity source) {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         this.effectsChanged = true;
@@ -1032,7 +1040,7 @@ ServerWaypoint {
     }
 
     protected void onStatusEffectsRemoved(Collection<StatusEffectInstance> effects) {
-        if (this.getWorld().isClient) {
+        if (this.getEntityWorld().isClient()) {
             return;
         }
         this.effectsChanged = true;
@@ -1069,7 +1077,7 @@ ServerWaypoint {
             }
         } else if (attribute.matches(EntityAttributes.SCALE)) {
             this.calculateDimensions();
-        } else if (attribute.matches(EntityAttributes.WAYPOINT_TRANSMIT_RANGE) && (world = this.getWorld()) instanceof ServerWorld) {
+        } else if (attribute.matches(EntityAttributes.WAYPOINT_TRANSMIT_RANGE) && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             ServerWaypointHandler lv2 = lv.getWaypointHandler();
             if (this.attributes.getValue(attribute) > 0.0) {
@@ -1121,6 +1129,7 @@ ServerWaypoint {
             amount = 0.0f;
         }
         float g = amount;
+        ItemStack lv = this.getActiveItem();
         float h = this.getDamageBlockedAmount(world, source, amount);
         amount -= h;
         boolean bl2 = bl = h > 0.0f;
@@ -1151,9 +1160,9 @@ ServerWaypoint {
         this.becomeAngry(source);
         this.setAttackingPlayer(source);
         if (bl22) {
-            BlocksAttacksComponent lv = this.getActiveItem().get(DataComponentTypes.BLOCKS_ATTACKS);
-            if (bl && lv != null) {
-                lv.playBlockSound(world, this);
+            BlocksAttacksComponent lv2 = lv.get(DataComponentTypes.BLOCKS_ATTACKS);
+            if (bl && lv2 != null) {
+                lv2.playBlockSound(world, this);
             } else {
                 world.sendEntityDamage(this, source);
             }
@@ -1165,8 +1174,8 @@ ServerWaypoint {
                 double e = 0.0;
                 Entity entity2 = source.getSource();
                 if (entity2 instanceof ProjectileEntity) {
-                    ProjectileEntity lv2 = (ProjectileEntity)entity2;
-                    DoubleDoubleImmutablePair doubleDoubleImmutablePair = lv2.getKnockback(this, source);
+                    ProjectileEntity lv3 = (ProjectileEntity)entity2;
+                    DoubleDoubleImmutablePair doubleDoubleImmutablePair = lv3.getKnockback(this, source);
                     d = -doubleDoubleImmutablePair.leftDouble();
                     e = -doubleDoubleImmutablePair.rightDouble();
                 } else if (source.getPosition() != null) {
@@ -1194,21 +1203,21 @@ ServerWaypoint {
         boolean bl4 = bl3 = !bl || amount > 0.0f;
         if (bl3) {
             this.lastDamageSource = source;
-            this.lastDamageTime = this.getWorld().getTime();
-            for (StatusEffectInstance lv3 : this.getStatusEffects()) {
-                lv3.onEntityDamage(world, this, source, amount);
+            this.lastDamageTime = this.getEntityWorld().getTime();
+            for (StatusEffectInstance lv4 : this.getStatusEffects()) {
+                lv4.onEntityDamage(world, this, source, amount);
             }
         }
         if ((entity = this) instanceof ServerPlayerEntity) {
-            ServerPlayerEntity lv4 = (ServerPlayerEntity)entity;
-            Criteria.ENTITY_HURT_PLAYER.trigger(lv4, source, g, amount, bl);
+            ServerPlayerEntity lv5 = (ServerPlayerEntity)entity;
+            Criteria.ENTITY_HURT_PLAYER.trigger(lv5, source, g, amount, bl);
             if (h > 0.0f && h < 3.4028235E37f) {
-                lv4.increaseStat(Stats.DAMAGE_BLOCKED_BY_SHIELD, Math.round(h * 10.0f));
+                lv5.increaseStat(Stats.DAMAGE_BLOCKED_BY_SHIELD, Math.round(h * 10.0f));
             }
         }
         if ((entity = source.getAttacker()) instanceof ServerPlayerEntity) {
-            ServerPlayerEntity lv4 = (ServerPlayerEntity)entity;
-            Criteria.PLAYER_HURT_ENTITY.trigger(lv4, this, source, g, amount, bl);
+            ServerPlayerEntity lv5 = (ServerPlayerEntity)entity;
+            Criteria.PLAYER_HURT_ENTITY.trigger(lv5, this, source, g, amount, bl);
         }
         return bl3;
     }
@@ -1241,15 +1250,15 @@ ServerWaypoint {
         Vec3d lv4 = source.getPosition();
         if (lv4 != null) {
             Vec3d lv5 = this.getRotationVector(0.0f, this.getHeadYaw());
-            Vec3d lv6 = lv4.subtract(this.getPos());
+            Vec3d lv6 = lv4.subtract(this.getEntityPos());
             lv6 = new Vec3d(lv6.x, 0.0, lv6.z).normalize();
             d = Math.acos(lv6.dotProduct(lv5));
         } else {
             d = 3.1415927410125732;
         }
         float g = lv2.getDamageReductionAmount(source, amount, d);
-        lv2.onShieldHit(this.getWorld(), lv, this, this.getActiveHand(), g);
-        if (!source.isIn(DamageTypeTags.IS_PROJECTILE) && (lv7 = source.getSource()) instanceof LivingEntity) {
+        lv2.onShieldHit(this.getEntityWorld(), lv, this, this.getActiveHand(), g);
+        if (g > 0.0f && !source.isIn(DamageTypeTags.IS_PROJECTILE) && (lv7 = source.getSource()) instanceof LivingEntity) {
             LivingEntity lv8 = (LivingEntity)lv7;
             this.takeShieldHit(world, lv8);
         }
@@ -1259,7 +1268,7 @@ ServerWaypoint {
     private void playThornsSound(DamageSource damageSource) {
         if (damageSource.isOf(DamageTypes.THORNS)) {
             SoundCategory lv = this instanceof PlayerEntity ? SoundCategory.PLAYERS : SoundCategory.HOSTILE;
-            this.getWorld().playSound(null, this.getPos().x, this.getPos().y, this.getPos().z, SoundEvents.ENCHANT_THORNS_HIT, lv);
+            this.getEntityWorld().playSound(null, this.getEntityPos().x, this.getEntityPos().y, this.getEntityPos().z, SoundEvents.ENCHANT_THORNS_HIT, lv);
         }
     }
 
@@ -1288,7 +1297,7 @@ ServerWaypoint {
                 this.playerHitTimer = 0;
             }
         }
-        return LazyEntityReference.resolve(this.attackingPlayer, this.getWorld(), PlayerEntity.class);
+        return LazyEntityReference.getPlayerEntity(this.attackingPlayer, this.getEntityWorld());
     }
 
     protected void takeShieldHit(ServerWorld world, LivingEntity attacker) {
@@ -1323,14 +1332,14 @@ ServerWaypoint {
             }
             this.setHealth(1.0f);
             lv2.applyDeathEffects(lv, this);
-            this.getWorld().sendEntityStatus(this, EntityStatuses.USE_TOTEM_OF_UNDYING);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.USE_TOTEM_OF_UNDYING);
         }
         return lv2 != null;
     }
 
     @Nullable
     public DamageSource getRecentDamageSource() {
-        if (this.getWorld().getTime() - this.lastDamageTime > 40L) {
+        if (this.getEntityWorld().getTime() - this.lastDamageTime > 40L) {
             this.lastDamageSource = null;
         }
         return this.lastDamageSource;
@@ -1350,7 +1359,7 @@ ServerWaypoint {
         if (!stack.isEmpty()) {
             RegistryEntry<SoundEvent> lv = stack.get(DataComponentTypes.BREAK_SOUND);
             if (lv != null && !this.isSilent()) {
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), lv.value(), this.getSoundCategory(), 0.8f, 0.8f + this.getWorld().random.nextFloat() * 0.4f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), lv.value(), this.getSoundCategory(), 0.8f, 0.8f + this.getEntityWorld().random.nextFloat() * 0.4f, false);
             }
             this.spawnItemParticles(stack, 5);
         }
@@ -1368,26 +1377,26 @@ ServerWaypoint {
         if (this.isSleeping()) {
             this.wakeUp();
         }
-        if (!this.getWorld().isClient && this.hasCustomName()) {
+        if (!this.getEntityWorld().isClient() && this.hasCustomName()) {
             LOGGER.info("Named entity {} died: {}", (Object)this, (Object)this.getDamageTracker().getDeathMessage().getString());
         }
         this.dead = true;
         this.getDamageTracker().update();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv3 = (ServerWorld)world;
-            if (lv == null || lv.onKilledOther(lv3, this)) {
+            if (lv == null || lv.onKilledOther(lv3, this, damageSource)) {
                 this.emitGameEvent(GameEvent.ENTITY_DIE);
                 this.drop(lv3, damageSource);
                 this.onKilledBy(lv2);
             }
-            this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
+            this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
         }
         this.setPose(EntityPose.DYING);
     }
 
     protected void onKilledBy(@Nullable LivingEntity adversary) {
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
@@ -1397,14 +1406,14 @@ ServerWaypoint {
             if (lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 BlockPos lv2 = this.getBlockPos();
                 BlockState lv3 = Blocks.WITHER_ROSE.getDefaultState();
-                if (this.getWorld().getBlockState(lv2).isAir() && lv3.canPlaceAt(this.getWorld(), lv2)) {
-                    this.getWorld().setBlockState(lv2, lv3, Block.NOTIFY_ALL);
+                if (this.getEntityWorld().getBlockState(lv2).isAir() && lv3.canPlaceAt(this.getEntityWorld(), lv2)) {
+                    this.getEntityWorld().setBlockState(lv2, lv3, Block.NOTIFY_ALL);
                     bl = true;
                 }
             }
             if (!bl) {
-                ItemEntity lv4 = new ItemEntity(this.getWorld(), this.getX(), this.getY(), this.getZ(), new ItemStack(Items.WITHER_ROSE));
-                this.getWorld().spawnEntity(lv4);
+                ItemEntity lv4 = new ItemEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ(), new ItemStack(Items.WITHER_ROSE));
+                this.getEntityWorld().spawnEntity(lv4);
             }
         }
     }
@@ -1412,7 +1421,7 @@ ServerWaypoint {
     protected void drop(ServerWorld world, DamageSource damageSource) {
         boolean bl;
         boolean bl2 = bl = this.playerHitTimer > 0;
-        if (this.shouldDropLoot() && world.getGameRules().getBoolean(GameRules.DO_MOB_LOOT)) {
+        if (this.shouldDropLoot(world)) {
             this.dropLoot(world, damageSource, bl);
             this.dropEquipment(world, damageSource, bl);
         }
@@ -1425,7 +1434,7 @@ ServerWaypoint {
 
     protected void dropExperience(ServerWorld world, @Nullable Entity attacker) {
         if (!this.isExperienceDroppingDisabled() && (this.shouldAlwaysDropExperience() || this.playerHitTimer > 0 && this.shouldDropExperience() && world.getGameRules().getBoolean(GameRules.DO_MOB_LOOT))) {
-            ExperienceOrbEntity.spawn(world, this.getPos(), this.getExperienceToDrop(world, attacker));
+            ExperienceOrbEntity.spawn(world, this.getEntityPos(), this.getExperienceToDrop(world, attacker));
         }
     }
 
@@ -1438,7 +1447,7 @@ ServerWaypoint {
 
     protected float getAttackKnockbackAgainst(Entity target, DamageSource damageSource) {
         float f = (float)this.getAttributeValue(EntityAttributes.ATTACK_KNOCKBACK);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             return EnchantmentHelper.modifyKnockback(lv, this.getWeaponStack(), target, damageSource, f);
@@ -1451,22 +1460,34 @@ ServerWaypoint {
         if (optional.isEmpty()) {
             return;
         }
-        LootTable lv = world.getServer().getReloadableRegistries().getLootTable(optional.get());
-        LootWorldContext.Builder lv2 = new LootWorldContext.Builder(world).add(LootContextParameters.THIS_ENTITY, this).add(LootContextParameters.ORIGIN, this.getPos()).add(LootContextParameters.DAMAGE_SOURCE, damageSource).addOptional(LootContextParameters.ATTACKING_ENTITY, damageSource.getAttacker()).addOptional(LootContextParameters.DIRECT_ATTACKING_ENTITY, damageSource.getSource());
+        this.dropLoot(world, damageSource, causedByPlayer, optional.get());
+    }
+
+    public void dropLoot(ServerWorld world, DamageSource damageSource, boolean causedByPlayer, RegistryKey<LootTable> lootTableKey) {
+        this.generateLoot(world, damageSource, causedByPlayer, lootTableKey, stack -> this.dropStack(world, (ItemStack)stack));
+    }
+
+    public void generateLoot(ServerWorld world, DamageSource damageSource, boolean causedByPlayer, RegistryKey<LootTable> lootTableKey, Consumer<ItemStack> lootConsumer) {
+        LootTable lv = world.getServer().getReloadableRegistries().getLootTable(lootTableKey);
+        LootWorldContext.Builder lv2 = new LootWorldContext.Builder(world).add(LootContextParameters.THIS_ENTITY, this).add(LootContextParameters.ORIGIN, this.getEntityPos()).add(LootContextParameters.DAMAGE_SOURCE, damageSource).addOptional(LootContextParameters.ATTACKING_ENTITY, damageSource.getAttacker()).addOptional(LootContextParameters.DIRECT_ATTACKING_ENTITY, damageSource.getSource());
         PlayerEntity lv3 = this.getAttackingPlayer();
         if (causedByPlayer && lv3 != null) {
             lv2 = lv2.add(LootContextParameters.LAST_DAMAGE_PLAYER, lv3).luck(lv3.getLuck());
         }
         LootWorldContext lv4 = lv2.build(LootContextTypes.ENTITY);
-        lv.generateLoot(lv4, this.getLootTableSeed(), stack -> this.dropStack(world, (ItemStack)stack));
+        lv.generateLoot(lv4, this.getLootTableSeed(), lootConsumer);
+    }
+
+    public boolean forEachBrushedItem(ServerWorld world, RegistryKey<LootTable> lootTableKey, @Nullable Entity interactingEntity, ItemStack tool, BiConsumer<ServerWorld, ItemStack> lootConsumer) {
+        return this.forEachGeneratedItem(world, lootTableKey, parameterSetBuilder -> parameterSetBuilder.add(LootContextParameters.TARGET_ENTITY, this).addOptional(LootContextParameters.INTERACTING_ENTITY, interactingEntity).add(LootContextParameters.TOOL, tool).build(LootContextTypes.ENTITY_INTERACT), lootConsumer);
     }
 
     public boolean forEachGiftedItem(ServerWorld world, RegistryKey<LootTable> lootTableKey, BiConsumer<ServerWorld, ItemStack> lootConsumer) {
-        return this.forEachGeneratedItem(world, lootTableKey, parameterSetBuilder -> parameterSetBuilder.add(LootContextParameters.ORIGIN, this.getPos()).add(LootContextParameters.THIS_ENTITY, this).build(LootContextTypes.GIFT), lootConsumer);
+        return this.forEachGeneratedItem(world, lootTableKey, parameterSetBuilder -> parameterSetBuilder.add(LootContextParameters.ORIGIN, this.getEntityPos()).add(LootContextParameters.THIS_ENTITY, this).build(LootContextTypes.GIFT), lootConsumer);
     }
 
     protected void forEachShearedItem(ServerWorld world, RegistryKey<LootTable> lootTableKey, ItemStack tool, BiConsumer<ServerWorld, ItemStack> lootConsumer) {
-        this.forEachGeneratedItem(world, lootTableKey, parameterSetBuilder -> parameterSetBuilder.add(LootContextParameters.ORIGIN, this.getPos()).add(LootContextParameters.THIS_ENTITY, this).add(LootContextParameters.TOOL, tool).build(LootContextTypes.SHEARING), lootConsumer);
+        this.forEachGeneratedItem(world, lootTableKey, parameterSetBuilder -> parameterSetBuilder.add(LootContextParameters.ORIGIN, this.getEntityPos()).add(LootContextParameters.THIS_ENTITY, this).add(LootContextParameters.TOOL, tool).build(LootContextTypes.SHEARING), lootConsumer);
     }
 
     protected boolean forEachGeneratedItem(ServerWorld world, RegistryKey<LootTable> lootTableKey, Function<LootWorldContext.Builder, LootWorldContext> lootContextParametersFactory, BiConsumer<ServerWorld, ItemStack> lootConsumer) {
@@ -1564,7 +1585,7 @@ ServerWaypoint {
 
     private boolean canEnterTrapdoor(BlockPos pos, BlockState state) {
         if (state.get(TrapdoorBlock.OPEN).booleanValue()) {
-            BlockState lv = this.getWorld().getBlockState(pos.down());
+            BlockState lv = this.getEntityWorld().getBlockState(pos.down());
             return lv.isOf(Blocks.LADDER) && lv.get(LadderBlock.FACING) == state.get(TrapdoorBlock.FACING);
         }
         return false;
@@ -1630,7 +1651,7 @@ ServerWaypoint {
         int i = MathHelper.floor(this.getX());
         int j = MathHelper.floor(this.getY() - (double)0.2f);
         int k = MathHelper.floor(this.getZ());
-        BlockState lv = this.getWorld().getBlockState(new BlockPos(i, j, k));
+        BlockState lv = this.getEntityWorld().getBlockState(new BlockPos(i, j, k));
         if (!lv.isAir()) {
             BlockSoundGroup lv2 = lv.getSoundGroup();
             this.playSound(lv2.getFallSound(), lv2.getVolume() * 0.5f, lv2.getPitch() * 0.75f);
@@ -1696,7 +1717,7 @@ ServerWaypoint {
         if (source.isIn(DamageTypeTags.BYPASSES_ENCHANTMENTS)) {
             return amount;
         }
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             l = EnchantmentHelper.getProtectionAmount(lv, this, source);
@@ -1739,10 +1760,10 @@ ServerWaypoint {
     @Nullable
     public LivingEntity getPrimeAdversary() {
         if (this.attackingPlayer != null) {
-            return this.attackingPlayer.resolve(this.getWorld(), PlayerEntity.class);
+            return this.attackingPlayer.getEntityByClass(this.getEntityWorld(), PlayerEntity.class);
         }
         if (this.attackerReference != null) {
-            return this.attackerReference.resolve(this.getWorld(), LivingEntity.class);
+            return this.attackerReference.getEntityByClass(this.getEntityWorld(), LivingEntity.class);
         }
         return null;
     }
@@ -1790,9 +1811,9 @@ ServerWaypoint {
             this.handSwingTicks = -1;
             this.handSwinging = true;
             this.preferredHand = hand;
-            if (this.getWorld() instanceof ServerWorld) {
+            if (this.getEntityWorld() instanceof ServerWorld) {
                 EntityAnimationS2CPacket lv = new EntityAnimationS2CPacket(this, hand == Hand.MAIN_HAND ? EntityAnimationS2CPacket.SWING_MAIN_HAND : EntityAnimationS2CPacket.SWING_OFF_HAND);
-                ServerChunkManager lv2 = ((ServerWorld)this.getWorld()).getChunkManager();
+                ServerChunkManager lv2 = ((ServerWorld)this.getEntityWorld()).getChunkManager();
                 if (fromServerPlayer) {
                     lv2.sendToNearbyPlayers(this, lv);
                 } else {
@@ -1812,7 +1833,7 @@ ServerWaypoint {
             this.playSound(lv, this.getSoundVolume(), (this.random.nextFloat() - this.random.nextFloat()) * 0.2f + 1.0f);
         }
         this.lastDamageSource = damageSource;
-        this.lastDamageTime = this.getWorld().getTime();
+        this.lastDamageTime = this.getEntityWorld().getTime();
     }
 
     @Override
@@ -1838,7 +1859,7 @@ ServerWaypoint {
                     double e = MathHelper.lerp(d, this.lastX, this.getX()) + (this.random.nextDouble() - 0.5) * (double)this.getWidth() * 2.0;
                     double k = MathHelper.lerp(d, this.lastY, this.getY()) + this.random.nextDouble() * (double)this.getHeight();
                     double l = MathHelper.lerp(d, this.lastZ, this.getZ()) + (this.random.nextDouble() - 0.5) * (double)this.getWidth() * 2.0;
-                    this.getWorld().addParticleClient(ParticleTypes.PORTAL, e, k, l, f, g, h);
+                    this.getEntityWorld().addParticleClient(ParticleTypes.PORTAL, e, k, l, f, g, h);
                 }
                 break;
             }
@@ -1902,7 +1923,7 @@ ServerWaypoint {
             double e = this.random.nextGaussian() * 0.02;
             double f = this.random.nextGaussian() * 0.02;
             double g = 10.0;
-            this.getWorld().addParticleClient(ParticleTypes.POOF, this.getParticleX(1.0) - d * 10.0, this.getRandomBodyY() - e * 10.0, this.getParticleZ(1.0) - f * 10.0, d, e, f);
+            this.getEntityWorld().addParticleClient(ParticleTypes.POOF, this.getParticleX(1.0) - d * 10.0, this.getRandomBodyY() - e * 10.0, this.getParticleZ(1.0) - f * 10.0, d, e, f);
         }
     }
 
@@ -1912,7 +1933,7 @@ ServerWaypoint {
             double d = this.random.nextTriangular(0.0, 1.0);
             double e = this.random.nextTriangular(0.0, 1.0);
             double f = this.random.nextTriangular(0.0, 1.0);
-            this.getWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + d, this.getY() + e, this.getZ() + f, lv.x, lv.y, lv.z);
+            this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, this.getX() + d, this.getY() + e, this.getZ() + f, lv.x, lv.y, lv.z);
         }
     }
 
@@ -2069,8 +2090,8 @@ ServerWaypoint {
     private void onDismounted(Entity vehicle) {
         Vec3d lv;
         if (this.isRemoved()) {
-            lv = this.getPos();
-        } else if (vehicle.isRemoved() || this.getWorld().getBlockState(vehicle.getBlockPos()).isIn(BlockTags.PORTALS)) {
+            lv = this.getEntityPos();
+        } else if (vehicle.isRemoved() || this.getEntityWorld().getBlockState(vehicle.getBlockPos()).isIn(BlockTags.PORTALS)) {
             boolean bl;
             double d = Math.max(this.getY(), vehicle.getY());
             lv = new Vec3d(this.getX(), d, this.getZ());
@@ -2079,7 +2100,7 @@ ServerWaypoint {
                 double e = (double)this.getHeight() / 2.0;
                 Vec3d lv2 = lv.add(0.0, e, 0.0);
                 VoxelShape lv3 = VoxelShapes.cuboid(Box.of(lv2, this.getWidth(), this.getHeight(), this.getWidth()));
-                lv = this.getWorld().findClosestCollision(this, lv3, lv2, this.getWidth(), this.getHeight(), this.getWidth()).map(pos -> pos.add(0.0, -e, 0.0)).orElse(lv);
+                lv = this.getEntityWorld().findClosestCollision(this, lv3, lv2, this.getWidth(), this.getHeight(), this.getWidth()).map(pos -> pos.add(0.0, -e, 0.0)).orElse(lv);
             }
         } else {
             lv = vehicle.updatePassengerForDismount(this);
@@ -2150,7 +2171,7 @@ ServerWaypoint {
     }
 
     public void travel(Vec3d movementInput) {
-        FluidState lv = this.getWorld().getFluidState(this.getBlockPos());
+        FluidState lv = this.getEntityWorld().getFluidState(this.getBlockPos());
         if ((this.isTouchingWater() || this.isInLava()) && this.shouldSwimInFluids() && !this.canWalkOnFluid(lv)) {
             this.travelInFluid(movementInput);
         } else if (this.isGliding()) {
@@ -2182,12 +2203,12 @@ ServerWaypoint {
 
     private void travelMidAir(Vec3d movementInput) {
         BlockPos lv = this.getVelocityAffectingPos();
-        float f = this.isOnGround() ? this.getWorld().getBlockState(lv).getBlock().getSlipperiness() : 1.0f;
+        float f = this.isOnGround() ? this.getEntityWorld().getBlockState(lv).getBlock().getSlipperiness() : 1.0f;
         float g = f * 0.91f;
         Vec3d lv2 = this.applyMovementInput(movementInput, f);
         double d = lv2.y;
         StatusEffectInstance lv3 = this.getStatusEffect(StatusEffects.LEVITATION);
-        d = lv3 != null ? (d += (0.05 * (double)(lv3.getAmplifier() + 1) - lv2.y) * 0.2) : (!this.getWorld().isClient || this.getWorld().isChunkLoaded(lv) ? (d -= this.getEffectiveGravity()) : (this.getY() > (double)this.getWorld().getBottomY() ? -0.1 : 0.0));
+        d = lv3 != null ? (d += (0.05 * (double)(lv3.getAmplifier() + 1) - lv2.y) * 0.2) : (!this.getEntityWorld().isClient() || this.getEntityWorld().isChunkLoaded(lv) ? (d -= this.getEffectiveGravity()) : (this.getY() > (double)this.getEntityWorld().getBottomY() ? -0.1 : 0.0));
         if (this.hasNoDrag()) {
             this.setVelocity(lv2.x, d, lv2.z);
         } else {
@@ -2252,7 +2273,7 @@ ServerWaypoint {
         double d = lv.horizontalLength();
         this.setVelocity(this.calcGlidingVelocity(lv));
         this.move(MovementType.SELF, this.getVelocity());
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             double e = this.getVelocity().horizontalLength();
             this.checkGlidingCollision(d, e);
         }
@@ -2394,7 +2415,7 @@ ServerWaypoint {
         super.tick();
         this.tickActiveItemStack();
         this.updateLeaningPitch();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             int j;
             int i = this.getStuckArrowCount();
             if (i > 0) {
@@ -2419,7 +2440,7 @@ ServerWaypoint {
             if (this.age % 20 == 0) {
                 this.getDamageTracker().update();
             }
-            if (this.isSleeping() && !this.isSleepingInBed()) {
+            if (!(!this.isSleeping() || this.isInteractable() && this.isSleepingInBed())) {
                 this.wakeUp();
             }
         }
@@ -2513,7 +2534,7 @@ ServerWaypoint {
                         lv.addTemporaryModifier((EntityAttributeModifier)modifier);
                     }
                 });
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (!(world instanceof ServerWorld)) continue;
                 ServerWorld lv6 = (ServerWorld)world;
                 EnchantmentHelper.applyLocationBasedEffects(lv6, lv3, this, lv5);
@@ -2530,7 +2551,7 @@ ServerWaypoint {
         ItemStack lv = equipmentChanges.get(EquipmentSlot.MAINHAND);
         ItemStack lv2 = equipmentChanges.get(EquipmentSlot.OFFHAND);
         if (lv != null && lv2 != null && ItemStack.areEqual(lv, this.lastEquipmentStacks.get(EquipmentSlot.OFFHAND)) && ItemStack.areEqual(lv2, this.lastEquipmentStacks.get(EquipmentSlot.MAINHAND))) {
-            ((ServerWorld)this.getWorld()).getChunkManager().sendToOtherNearbyPlayers(this, new EntityStatusS2CPacket(this, EntityStatuses.SWAP_HANDS));
+            ((ServerWorld)this.getEntityWorld()).getChunkManager().sendToOtherNearbyPlayers(this, new EntityStatusS2CPacket(this, EntityStatuses.SWAP_HANDS));
             equipmentChanges.remove(EquipmentSlot.MAINHAND);
             equipmentChanges.remove(EquipmentSlot.OFFHAND);
             this.lastEquipmentStacks.put(EquipmentSlot.MAINHAND, lv.copy());
@@ -2545,7 +2566,7 @@ ServerWaypoint {
             list.add(Pair.of(slot, lv));
             this.lastEquipmentStacks.put((EquipmentSlot)slot, lv);
         });
-        ((ServerWorld)this.getWorld()).getChunkManager().sendToOtherNearbyPlayers(this, new EntityEquipmentUpdateS2CPacket(this.getId(), list));
+        ((ServerWorld)this.getEntityWorld()).getChunkManager().sendToOtherNearbyPlayers(this, new EntityEquipmentUpdateS2CPacket(this.getId(), list));
     }
 
     protected void turnHead(float bodyRotation) {
@@ -2607,7 +2628,7 @@ ServerWaypoint {
             this.jumping = false;
             this.sidewaysSpeed = 0.0f;
             this.forwardSpeed = 0.0f;
-        } else if (this.canActVoluntarily() && !this.getWorld().isClient) {
+        } else if (this.canActVoluntarily() && !this.getEntityWorld().isClient()) {
             lv2.push("newAi");
             this.tickNewAi();
             lv2.pop();
@@ -2646,14 +2667,14 @@ ServerWaypoint {
         } else if (this.canMoveVoluntarily() && this.canActVoluntarily()) {
             this.travel(lv4);
         }
-        if (!this.getWorld().isClient() || this.isLogicalSideForUpdatingMovement()) {
+        if (!this.getEntityWorld().isClient() || this.isLogicalSideForUpdatingMovement()) {
             this.tickBlockCollision();
         }
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             this.updateLimbs(this instanceof Flutterer);
         }
         lv2.pop();
-        var12_13 = this.getWorld();
+        var12_13 = this.getEntityWorld();
         if (var12_13 instanceof ServerWorld) {
             lv6 = (ServerWorld)var12_13;
             lv2.push("freezing");
@@ -2674,7 +2695,7 @@ ServerWaypoint {
         }
         this.tickCramming();
         lv2.pop();
-        var12_13 = this.getWorld();
+        var12_13 = this.getEntityWorld();
         if (var12_13 instanceof ServerWorld) {
             lv6 = (ServerWorld)var12_13;
             if (this.hurtByWater() && this.isTouchingWaterOrRain()) {
@@ -2698,7 +2719,7 @@ ServerWaypoint {
 
     protected void tickGliding() {
         this.limitFallDistance();
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             if (!this.canGlide()) {
                 this.setFlag(Entity.GLIDING_FLAG_INDEX, false);
                 return;
@@ -2733,11 +2754,11 @@ ServerWaypoint {
     protected void tickCramming() {
         ServerWorld lv;
         int i;
-        List<Entity> list = this.getWorld().getCrammedEntities(this, this.getBoundingBox());
+        List<Entity> list = this.getEntityWorld().getCrammedEntities(this, this.getBoundingBox());
         if (list.isEmpty()) {
             return;
         }
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld && (i = (lv = (ServerWorld)world).getGameRules().getInt(GameRules.MAX_ENTITY_CRAMMING)) > 0 && list.size() > i - 1 && this.random.nextInt(4) == 0) {
             int j = 0;
             for (Entity lv2 : list) {
@@ -2755,7 +2776,7 @@ ServerWaypoint {
 
     protected void tickRiptide(Box a, Box b) {
         Box lv = a.union(b);
-        List<Entity> list = this.getWorld().getOtherEntities(this, lv);
+        List<Entity> list = this.getEntityWorld().getOtherEntities(this, lv);
         if (!list.isEmpty()) {
             for (Entity lv2 : list) {
                 if (!(lv2 instanceof LivingEntity)) continue;
@@ -2767,7 +2788,7 @@ ServerWaypoint {
         } else if (this.horizontalCollision) {
             this.riptideTicks = 0;
         }
-        if (!this.getWorld().isClient && this.riptideTicks <= 0) {
+        if (!this.getEntityWorld().isClient() && this.riptideTicks <= 0) {
             this.setLivingFlag(USING_RIPTIDE_FLAG, false);
             this.riptideAttackDamage = 0.0f;
             this.riptideStack = null;
@@ -2789,7 +2810,7 @@ ServerWaypoint {
     public void stopRiding() {
         Entity lv = this.getVehicle();
         super.stopRiding();
-        if (lv != null && lv != this.getVehicle() && !this.getWorld().isClient) {
+        if (lv != null && lv != this.getVehicle() && !this.getEntityWorld().isClient()) {
             this.onDismounted(lv);
         }
     }
@@ -2823,8 +2844,8 @@ ServerWaypoint {
     }
 
     public void sendPickup(Entity item, int count) {
-        if (!item.isRemoved() && !this.getWorld().isClient && (item instanceof ItemEntity || item instanceof PersistentProjectileEntity || item instanceof ExperienceOrbEntity)) {
-            ((ServerWorld)this.getWorld()).getChunkManager().sendToOtherNearbyPlayers(item, new ItemPickupAnimationS2CPacket(item.getId(), this.getId(), count));
+        if (!item.isRemoved() && !this.getEntityWorld().isClient() && (item instanceof ItemEntity || item instanceof PersistentProjectileEntity || item instanceof ExperienceOrbEntity)) {
+            ((ServerWorld)this.getEntityWorld()).getChunkManager().sendToOtherNearbyPlayers(item, new ItemPickupAnimationS2CPacket(item.getId(), this.getId(), count));
         }
     }
 
@@ -2833,7 +2854,7 @@ ServerWaypoint {
     }
 
     public boolean canSee(Entity entity, RaycastContext.ShapeType shapeType, RaycastContext.FluidHandling fluidHandling, double entityY) {
-        if (entity.getWorld() != this.getWorld()) {
+        if (entity.getEntityWorld() != this.getEntityWorld()) {
             return false;
         }
         Vec3d lv = new Vec3d(this.getX(), this.getEyeY(), this.getZ());
@@ -2841,7 +2862,7 @@ ServerWaypoint {
         if (lv2.distanceTo(lv) > 128.0) {
             return false;
         }
-        return this.getWorld().raycast(new RaycastContext(lv, lv2, shapeType, fluidHandling, this)).getType() == HitResult.Type.MISS;
+        return this.getEntityWorld().raycast(new RaycastContext(lv, lv2, shapeType, fluidHandling, this)).getType() == HitResult.Type.MISS;
     }
 
     @Override
@@ -2943,7 +2964,7 @@ ServerWaypoint {
             return null;
         }
         double d = this.getEyeY() - (double)0.3f;
-        ItemEntity lv = new ItemEntity(this.getWorld(), this.getX(), d, this.getZ(), stack);
+        ItemEntity lv = new ItemEntity(this.getEntityWorld(), this.getX(), d, this.getZ(), stack);
         lv.setPickupDelay(40);
         if (retainOwnership) {
             lv.setThrower(this);
@@ -2966,8 +2987,8 @@ ServerWaypoint {
     }
 
     protected void tickItemStackUsage(ItemStack stack) {
-        stack.usageTick(this.getWorld(), this, this.getItemUseTimeLeft());
-        if (--this.itemUseTimeLeft == 0 && !this.getWorld().isClient && !stack.isUsedOnRelease()) {
+        stack.usageTick(this.getEntityWorld(), this, this.getItemUseTimeLeft());
+        if (--this.itemUseTimeLeft == 0 && !this.getEntityWorld().isClient() && !stack.isUsedOnRelease()) {
             this.consumeItem();
         }
     }
@@ -2990,7 +3011,7 @@ ServerWaypoint {
         }
         this.activeItemStack = lv;
         this.itemUseTimeLeft = lv.getMaxUseTime(this);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.setLivingFlag(USING_ITEM_FLAG, true);
             this.setLivingFlag(OFF_HAND_ACTIVE_FLAG, hand == Hand.OFF_HAND);
             this.emitGameEvent(GameEvent.ITEM_INTERACT_START);
@@ -3001,10 +3022,10 @@ ServerWaypoint {
     public void onTrackedDataSet(TrackedData<?> data) {
         super.onTrackedDataSet(data);
         if (SLEEPING_POSITION.equals(data)) {
-            if (this.getWorld().isClient) {
+            if (this.getEntityWorld().isClient()) {
                 this.getSleepingPosition().ifPresent(this::setPositionInBed);
             }
-        } else if (LIVING_FLAGS.equals(data) && this.getWorld().isClient) {
+        } else if (LIVING_FLAGS.equals(data) && this.getEntityWorld().isClient()) {
             if (this.isUsingItem() && this.activeItemStack.isEmpty()) {
                 this.activeItemStack = this.getStackInHand(this.getActiveHand());
                 if (!this.activeItemStack.isEmpty()) {
@@ -3039,12 +3060,12 @@ ServerWaypoint {
             lv2 = lv2.rotateX(-this.getPitch() * ((float)Math.PI / 180));
             lv2 = lv2.rotateY(-this.getYaw() * ((float)Math.PI / 180));
             lv2 = lv2.add(this.getX(), this.getEyeY(), this.getZ());
-            this.getWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, stack), lv2.x, lv2.y, lv2.z, lv.x, lv.y + 0.05, lv.z);
+            this.getEntityWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, stack), lv2.x, lv2.y, lv2.z, lv.x, lv.y + 0.05, lv.z);
         }
     }
 
     protected void consumeItem() {
-        if (this.getWorld().isClient && !this.isUsingItem()) {
+        if (this.getEntityWorld().isClient() && !this.isUsingItem()) {
             return;
         }
         Hand lv = this.getActiveHand();
@@ -3053,7 +3074,7 @@ ServerWaypoint {
             return;
         }
         if (!this.activeItemStack.isEmpty() && this.isUsingItem()) {
-            ItemStack lv2 = this.activeItemStack.finishUsing(this.getWorld(), this);
+            ItemStack lv2 = this.activeItemStack.finishUsing(this.getEntityWorld(), this);
             if (lv2 != this.activeItemStack) {
                 this.setStackInHand(lv, lv2);
             }
@@ -3083,7 +3104,7 @@ ServerWaypoint {
         ItemStack lv = this.getStackInHand(this.getActiveHand());
         if (!this.activeItemStack.isEmpty() && ItemStack.areItemsEqual(lv, this.activeItemStack)) {
             this.activeItemStack = lv;
-            this.activeItemStack.onStoppedUsing(this.getWorld(), this, this.getItemUseTimeLeft());
+            this.activeItemStack.onStoppedUsing(this.getEntityWorld(), this, this.getItemUseTimeLeft());
             if (this.activeItemStack.isUsedOnRelease()) {
                 this.tickActiveItemStack();
             }
@@ -3092,7 +3113,7 @@ ServerWaypoint {
     }
 
     public void clearActiveItem() {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             boolean bl = this.isUsingItem();
             this.setLivingFlag(USING_ITEM_FLAG, false);
             if (bl) {
@@ -3145,7 +3166,7 @@ ServerWaypoint {
         double j = y;
         boolean bl2 = false;
         BlockPos lv = BlockPos.ofFloored(x, j, z);
-        World lv2 = this.getWorld();
+        World lv2 = this.getEntityWorld();
         if (lv2.isChunkLoaded(lv)) {
             boolean bl3 = false;
             while (!bl3 && lv.getY() > lv2.getBottomY()) {
@@ -3213,8 +3234,8 @@ ServerWaypoint {
     }
 
     protected boolean wouldNotSuffocateInPose(EntityPose pose) {
-        Box lv = this.getDimensions(pose).getBoxAt(this.getPos());
-        return this.getWorld().isBlockSpaceEmpty(this, lv);
+        Box lv = this.getDimensions(pose).getBoxAt(this.getEntityPos());
+        return this.getEntityWorld().isBlockSpaceEmpty(this, lv);
     }
 
     @Override
@@ -3243,8 +3264,8 @@ ServerWaypoint {
         if (this.hasVehicle()) {
             this.stopRiding();
         }
-        if ((lv = this.getWorld().getBlockState(pos)).getBlock() instanceof BedBlock) {
-            this.getWorld().setBlockState(pos, (BlockState)lv.with(BedBlock.OCCUPIED, true), Block.NOTIFY_ALL);
+        if ((lv = this.getEntityWorld().getBlockState(pos)).getBlock() instanceof BedBlock) {
+            this.getEntityWorld().setBlockState(pos, (BlockState)lv.with(BedBlock.OCCUPIED, true), Block.NOTIFY_ALL);
         }
         this.setPose(EntityPose.SLEEPING);
         this.setPositionInBed(pos);
@@ -3258,16 +3279,16 @@ ServerWaypoint {
     }
 
     private boolean isSleepingInBed() {
-        return this.getSleepingPosition().map(pos -> this.getWorld().getBlockState((BlockPos)pos).getBlock() instanceof BedBlock).orElse(false);
+        return this.getSleepingPosition().map(pos -> this.getEntityWorld().getBlockState((BlockPos)pos).getBlock() instanceof BedBlock).orElse(false);
     }
 
     public void wakeUp() {
-        this.getSleepingPosition().filter(this.getWorld()::isChunkLoaded).ifPresent(pos -> {
-            BlockState lv = this.getWorld().getBlockState((BlockPos)pos);
+        this.getSleepingPosition().filter(this.getEntityWorld()::isChunkLoaded).ifPresent(pos -> {
+            BlockState lv = this.getEntityWorld().getBlockState((BlockPos)pos);
             if (lv.getBlock() instanceof BedBlock) {
                 Direction lv2 = (Direction)lv.get(BedBlock.FACING);
-                this.getWorld().setBlockState((BlockPos)pos, (BlockState)lv.with(BedBlock.OCCUPIED, false), Block.NOTIFY_ALL);
-                Vec3d lv3 = BedBlock.findWakeUpPosition(this.getType(), (CollisionView)this.getWorld(), pos, lv2, this.getYaw()).orElseGet(() -> {
+                this.getEntityWorld().setBlockState((BlockPos)pos, (BlockState)lv.with(BedBlock.OCCUPIED, false), Block.NOTIFY_ALL);
+                Vec3d lv3 = BedBlock.findWakeUpPosition(this.getType(), (CollisionView)this.getEntityWorld(), pos, lv2, this.getYaw()).orElseGet(() -> {
                     BlockPos lv = pos.up();
                     return new Vec3d((double)lv.getX() + 0.5, (double)lv.getY() + 0.1, (double)lv.getZ() + 0.5);
                 });
@@ -3278,7 +3299,7 @@ ServerWaypoint {
                 this.setPitch(0.0f);
             }
         });
-        Vec3d lv = this.getPos();
+        Vec3d lv = this.getEntityPos();
         this.setPose(EntityPose.STANDING);
         this.setPosition(lv.x, lv.y, lv.z);
         this.clearSleepingPosition();
@@ -3287,7 +3308,7 @@ ServerWaypoint {
     @Nullable
     public Direction getSleepingDirection() {
         BlockPos lv = this.getSleepingPosition().orElse(null);
-        return lv != null ? BedBlock.getDirection(this.getWorld(), lv) : null;
+        return lv != null ? BedBlock.getDirection(this.getEntityWorld(), lv) : null;
     }
 
     @Override
@@ -3314,7 +3335,7 @@ ServerWaypoint {
     }
 
     public void sendEquipmentBreakStatus(Item item, EquipmentSlot slot) {
-        this.getWorld().sendEntityStatus(this, LivingEntity.getEquipmentBreakStatus(slot));
+        this.getEntityWorld().sendEntityStatus(this, LivingEntity.getEquipmentBreakStatus(slot));
         this.onEquipmentRemoved(this.getEquippedStack(slot), slot, this.attributes);
     }
 
@@ -3326,10 +3347,6 @@ ServerWaypoint {
             }
         });
         EnchantmentHelper.removeLocationBasedEffects(removedEquipment, this, slot);
-    }
-
-    public static EquipmentSlot getSlotForHand(Hand hand) {
-        return hand == Hand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
     }
 
     public final boolean canEquipFromDispenser(ItemStack stack) {
@@ -3426,7 +3443,7 @@ ServerWaypoint {
 
     @Override
     public boolean isGlowing() {
-        return !this.getWorld().isClient() && this.hasStatusEffect(StatusEffects.GLOWING) || super.isGlowing();
+        return !this.getEntityWorld().isClient() && this.hasStatusEffect(StatusEffects.GLOWING) || super.isGlowing();
     }
 
     @Override
@@ -3449,7 +3466,7 @@ ServerWaypoint {
         this.setId(packet.getEntityId());
         this.setUuid(packet.getUuid());
         this.updatePositionAndAngles(d, e, f, g, h);
-        this.setVelocity(packet.getVelocityX(), packet.getVelocityY(), packet.getVelocityZ());
+        this.setVelocity(packet.getVelocity());
     }
 
     public float getWeaponDisableBlockingForSeconds() {
@@ -3465,7 +3482,7 @@ ServerWaypoint {
 
     @Override
     public Vec3d getPassengerRidingPos(Entity passenger) {
-        return this.getPos().add(this.getPassengerAttachmentPos(passenger, this.getDimensions(this.getPose()), this.getScale() * this.getScaleFactor()));
+        return this.getEntityPos().add(this.getPassengerAttachmentPos(passenger, this.getDimensions(this.getPose()), this.getScale() * this.getScaleFactor()));
     }
 
     protected void lerpHeadYaw(int headTrackingIncrements, double serverHeadYaw) {

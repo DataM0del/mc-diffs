@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
 public interface VehicleInventory
 extends Inventory,
 NamedScreenHandlerFactory {
-    public Vec3d getPos();
+    public Vec3d getEntityPos();
 
     public Box getBoundingBox();
 
@@ -53,7 +53,7 @@ NamedScreenHandlerFactory {
 
     public void resetInventory();
 
-    public World getWorld();
+    public World getEntityWorld();
 
     public boolean isRemoved();
 
@@ -100,14 +100,14 @@ NamedScreenHandlerFactory {
     }
 
     default public void generateInventoryLoot(@Nullable PlayerEntity player) {
-        MinecraftServer minecraftServer = this.getWorld().getServer();
+        MinecraftServer minecraftServer = this.getEntityWorld().getServer();
         if (this.getLootTable() != null && minecraftServer != null) {
             LootTable lv = minecraftServer.getReloadableRegistries().getLootTable(this.getLootTable());
             if (player != null) {
                 Criteria.PLAYER_GENERATES_CONTAINER_LOOT.trigger((ServerPlayerEntity)player, this.getLootTable());
             }
             this.setLootTable(null);
-            LootWorldContext.Builder lv2 = new LootWorldContext.Builder((ServerWorld)this.getWorld()).add(LootContextParameters.ORIGIN, this.getPos());
+            LootWorldContext.Builder lv2 = new LootWorldContext.Builder((ServerWorld)this.getEntityWorld()).add(LootContextParameters.ORIGIN, this.getEntityPos());
             if (player != null) {
                 lv2.luck(player.getLuck()).add(LootContextParameters.THIS_ENTITY, player);
             }

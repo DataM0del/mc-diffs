@@ -43,7 +43,7 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        List<MobEntity> list = this.mob.getWorld().getEntitiesByClass(MobEntity.class, this.mob.getBoundingBox().expand(this.maxDistance), this.targetPredicate);
+        List<MobEntity> list = this.mob.getEntityWorld().getEntitiesByClass(MobEntity.class, this.mob.getBoundingBox().expand(this.maxDistance), this.targetPredicate);
         if (!list.isEmpty()) {
             for (MobEntity lv : list) {
                 if (lv.isInvisible()) continue;

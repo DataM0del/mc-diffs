@@ -3,7 +3,6 @@
  */
 package net.minecraft.server.dedicated.command;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -12,6 +11,8 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import java.util.Collection;
 import net.minecraft.command.CommandSource;
 import net.minecraft.command.argument.GameProfileArgumentType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.Whitelist;
 import net.minecraft.server.WhitelistEntry;
@@ -28,25 +29,25 @@ public class WhitelistCommand {
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher) {
         dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("whitelist").requires(CommandManager.requirePermissionLevel(3))).then(CommandManager.literal("on").executes(context -> WhitelistCommand.executeOn((ServerCommandSource)context.getSource())))).then(CommandManager.literal("off").executes(context -> WhitelistCommand.executeOff((ServerCommandSource)context.getSource())))).then(CommandManager.literal("list").executes(context -> WhitelistCommand.executeList((ServerCommandSource)context.getSource())))).then(CommandManager.literal("add").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("targets", GameProfileArgumentType.gameProfile()).suggests((context, builder) -> {
             PlayerManager lv = ((ServerCommandSource)context.getSource()).getServer().getPlayerManager();
-            return CommandSource.suggestMatching(lv.getPlayerList().stream().filter(player -> !lv.getWhitelist().isAllowed(player.getGameProfile())).map(player -> player.getGameProfile().getName()), builder);
+            return CommandSource.suggestMatching(lv.getPlayerList().stream().map(PlayerEntity::getPlayerConfigEntry).filter(arg2 -> !lv.getWhitelist().isAllowed((PlayerConfigEntry)arg2)).map(PlayerConfigEntry::name), builder);
         }).executes(context -> WhitelistCommand.executeAdd((ServerCommandSource)context.getSource(), GameProfileArgumentType.getProfileArgument(context, "targets")))))).then(CommandManager.literal("remove").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("targets", GameProfileArgumentType.gameProfile()).suggests((context, builder) -> CommandSource.suggestMatching(((ServerCommandSource)context.getSource()).getServer().getPlayerManager().getWhitelistedNames(), builder)).executes(context -> WhitelistCommand.executeRemove((ServerCommandSource)context.getSource(), GameProfileArgumentType.getProfileArgument(context, "targets")))))).then(CommandManager.literal("reload").executes(context -> WhitelistCommand.executeReload((ServerCommandSource)context.getSource()))));
     }
 
     private static int executeReload(ServerCommandSource source) {
         source.getServer().getPlayerManager().reloadWhitelist();
         source.sendFeedback(() -> Text.translatable("commands.whitelist.reloaded"), true);
-        source.getServer().kickNonWhitelistedPlayers(source);
+        source.getServer().kickNonWhitelistedPlayers();
         return 1;
     }
 
-    private static int executeAdd(ServerCommandSource source, Collection<GameProfile> targets) throws CommandSyntaxException {
+    private static int executeAdd(ServerCommandSource source, Collection<PlayerConfigEntry> targets) throws CommandSyntaxException {
         Whitelist lv = source.getServer().getPlayerManager().getWhitelist();
         int i = 0;
-        for (GameProfile gameProfile : targets) {
-            if (lv.isAllowed(gameProfile)) continue;
-            WhitelistEntry lv2 = new WhitelistEntry(gameProfile);
-            lv.add(lv2);
-            source.sendFeedback(() -> Text.translatable("commands.whitelist.add.success", Text.literal(gameProfile.getName())), true);
+        for (PlayerConfigEntry lv2 : targets) {
+            if (lv.isAllowed(lv2)) continue;
+            WhitelistEntry lv3 = new WhitelistEntry(lv2);
+            lv.add(lv3);
+            source.sendFeedback(() -> Text.translatable("commands.whitelist.add.success", Text.literal(lv2.name())), true);
             ++i;
         }
         if (i == 0) {
@@ -55,40 +56,38 @@ public class WhitelistCommand {
         return i;
     }
 
-    private static int executeRemove(ServerCommandSource source, Collection<GameProfile> targets) throws CommandSyntaxException {
+    private static int executeRemove(ServerCommandSource source, Collection<PlayerConfigEntry> targets) throws CommandSyntaxException {
         Whitelist lv = source.getServer().getPlayerManager().getWhitelist();
         int i = 0;
-        for (GameProfile gameProfile : targets) {
-            if (!lv.isAllowed(gameProfile)) continue;
-            WhitelistEntry lv2 = new WhitelistEntry(gameProfile);
-            lv.remove(lv2);
-            source.sendFeedback(() -> Text.translatable("commands.whitelist.remove.success", Text.literal(gameProfile.getName())), true);
+        for (PlayerConfigEntry lv2 : targets) {
+            if (!lv.isAllowed(lv2)) continue;
+            WhitelistEntry lv3 = new WhitelistEntry(lv2);
+            lv.remove(lv3);
+            source.sendFeedback(() -> Text.translatable("commands.whitelist.remove.success", Text.literal(lv2.name())), true);
             ++i;
         }
         if (i == 0) {
             throw REMOVE_FAILED_EXCEPTION.create();
         }
-        source.getServer().kickNonWhitelistedPlayers(source);
+        source.getServer().kickNonWhitelistedPlayers();
         return i;
     }
 
     private static int executeOn(ServerCommandSource source) throws CommandSyntaxException {
-        PlayerManager lv = source.getServer().getPlayerManager();
-        if (lv.isWhitelistEnabled()) {
+        if (source.getServer().getUseAllowlist()) {
             throw ALREADY_ON_EXCEPTION.create();
         }
-        lv.setWhitelistEnabled(true);
+        source.getServer().setUseAllowlist(true);
         source.sendFeedback(() -> Text.translatable("commands.whitelist.enabled"), true);
-        source.getServer().kickNonWhitelistedPlayers(source);
+        source.getServer().kickNonWhitelistedPlayers();
         return 1;
     }
 
     private static int executeOff(ServerCommandSource source) throws CommandSyntaxException {
-        PlayerManager lv = source.getServer().getPlayerManager();
-        if (!lv.isWhitelistEnabled()) {
+        if (!source.getServer().getUseAllowlist()) {
             throw ALREADY_OFF_EXCEPTION.create();
         }
-        lv.setWhitelistEnabled(false);
+        source.getServer().setUseAllowlist(false);
         source.sendFeedback(() -> Text.translatable("commands.whitelist.disabled"), true);
         return 1;
     }

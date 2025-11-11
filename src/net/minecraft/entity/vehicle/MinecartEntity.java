@@ -27,9 +27,9 @@ extends AbstractMinecartEntity {
 
     @Override
     public ActionResult interact(PlayerEntity player, Hand hand) {
-        if (!player.shouldCancelInteraction() && !this.hasPassengers() && (this.getWorld().isClient || player.startRiding(this))) {
+        if (!player.shouldCancelInteraction() && !this.hasPassengers() && (this.getEntityWorld().isClient() || player.startRiding(this))) {
             this.field_52519 = this.field_52518;
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 return player.startRiding(this) ? ActionResult.CONSUME : ActionResult.PASS;
             }
             return ActionResult.SUCCESS;
@@ -70,10 +70,10 @@ extends AbstractMinecartEntity {
     @Override
     public void tick() {
         double d = this.getYaw();
-        Vec3d lv = this.getPos();
+        Vec3d lv = this.getEntityPos();
         super.tick();
         double e = ((double)this.getYaw() - d) % 360.0;
-        if (this.getWorld().isClient && lv.distanceTo(this.getPos()) > 0.01) {
+        if (this.getEntityWorld().isClient() && lv.distanceTo(this.getEntityPos()) > 0.01) {
             this.field_52518 += (float)e;
             this.field_52518 %= 360.0f;
         }
@@ -83,7 +83,7 @@ extends AbstractMinecartEntity {
     protected void updatePassengerPosition(Entity passenger, Entity.PositionUpdater positionUpdater) {
         PlayerEntity lv;
         super.updatePassengerPosition(passenger, positionUpdater);
-        if (this.getWorld().isClient && passenger instanceof PlayerEntity && (lv = (PlayerEntity)passenger).shouldRotateWithMinecart() && MinecartEntity.areMinecartImprovementsEnabled(this.getWorld())) {
+        if (this.getEntityWorld().isClient() && passenger instanceof PlayerEntity && (lv = (PlayerEntity)passenger).shouldRotateWithMinecart() && MinecartEntity.areMinecartImprovementsEnabled(this.getEntityWorld())) {
             float f = (float)MathHelper.lerpAngleDegrees(0.5, (double)this.field_52519, (double)this.field_52518);
             lv.setYaw(lv.getYaw() - (f - this.field_52519));
             this.field_52519 = f;

@@ -117,8 +117,8 @@ extends WrapperWidget {
         return widget;
     }
 
-    public <T extends Widget> T add(T widget, int row, int column, int occupiedBelow, int occupiedAbove, Consumer<Positioner> callback) {
-        return this.add(widget, row, column, occupiedBelow, occupiedAbove, Util.make(this.copyPositioner(), callback));
+    public <T extends Widget> T add(T widget, int row, int column, int occupiedRows, int occupiedColumns, Consumer<Positioner> callback) {
+        return this.add(widget, row, column, occupiedRows, occupiedColumns, Util.make(this.copyPositioner(), callback));
     }
 
     public GridWidget setColumnSpacing(int columnSpacing) {

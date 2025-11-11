@@ -68,8 +68,8 @@ implements LayoutWidget {
     }
 
     @Override
-    public void setX(int x) {
-        this.container.setX(x);
+    public void setX(int i) {
+        this.container.setX(i);
     }
 
     @Override
@@ -127,7 +127,7 @@ implements LayoutWidget {
                 lv.render(context, mouseX, mouseY, deltaTicks);
             }
             context.disableScissor();
-            this.drawScrollbar(context);
+            this.drawScrollbar(context, mouseX, mouseY);
         }
 
         @Override
@@ -157,9 +157,9 @@ implements LayoutWidget {
         }
 
         @Override
-        public void setX(int x) {
-            super.setX(x);
-            ScrollableLayoutWidget.this.layout.setX(x + 10);
+        public void setX(int i) {
+            super.setX(i);
+            ScrollableLayoutWidget.this.layout.setX(i + 10);
         }
 
         @Override

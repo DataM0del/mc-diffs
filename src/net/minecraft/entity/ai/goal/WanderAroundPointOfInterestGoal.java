@@ -25,7 +25,7 @@ extends WanderAroundGoal {
     @Override
     public boolean canStart() {
         BlockPos lv2;
-        ServerWorld lv = (ServerWorld)this.mob.getWorld();
+        ServerWorld lv = (ServerWorld)this.mob.getEntityWorld();
         if (lv.isNearOccupiedPointOfInterest(lv2 = this.mob.getBlockPos())) {
             return false;
         }
@@ -37,7 +37,7 @@ extends WanderAroundGoal {
     protected Vec3d getWanderTarget() {
         BlockPos lv2;
         ChunkSectionPos lv3;
-        ServerWorld lv = (ServerWorld)this.mob.getWorld();
+        ServerWorld lv = (ServerWorld)this.mob.getEntityWorld();
         ChunkSectionPos lv4 = TargetUtil.getPosClosestToOccupiedPointOfInterest(lv, lv3 = ChunkSectionPos.from(lv2 = this.mob.getBlockPos()), 2);
         if (lv4 != lv3) {
             return NoPenaltyTargeting.findTo(this.mob, 10, 7, Vec3d.ofBottomCenter(lv4.getCenterPos()), 1.5707963705062866);

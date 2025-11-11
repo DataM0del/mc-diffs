@@ -19,7 +19,6 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
@@ -51,8 +50,7 @@ extends Item {
         if (context.getSide() != Direction.DOWN && lv6.isIn(BlockTags.CONVERTABLE_TO_MUD) && lv5.matches(Potions.WATER)) {
             lv.playSound(null, lv2, SoundEvents.ENTITY_GENERIC_SPLASH, SoundCategory.BLOCKS, 1.0f, 1.0f);
             lv3.setStackInHand(context.getHand(), ItemUsage.exchangeStack(lv4, lv3, new ItemStack(Items.GLASS_BOTTLE)));
-            lv3.incrementStat(Stats.USED.getOrCreateStat(lv4.getItem()));
-            if (!lv.isClient) {
+            if (!lv.isClient()) {
                 ServerWorld lv7 = (ServerWorld)lv;
                 for (int i = 0; i < 5; ++i) {
                     lv7.spawnParticles(ParticleTypes.SPLASH, (double)lv2.getX() + lv.random.nextDouble(), lv2.getY() + 1, (double)lv2.getZ() + lv.random.nextDouble(), 1, 0.0, 0.0, 0.0, 1.0);

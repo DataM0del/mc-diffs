@@ -30,6 +30,7 @@ import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.resource.server.ServerResourcePackManager;
 import net.minecraft.client.session.report.ReporterEnvironment;
 import net.minecraft.client.util.NarratorManager;
+import net.minecraft.client.world.ClientChunkLoadProgress;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.packet.c2s.login.LoginHelloC2SPacket;
@@ -127,7 +128,7 @@ extends Screen {
                         ConnectScreen.this.connection = lv;
                         client.getServerResourcePackProvider().init(lv, 1.toAcceptanceStatus(info.getResourcePackPolicy()));
                     }
-                    ConnectScreen.this.connection.connect(inetSocketAddress.getHostName(), inetSocketAddress.getPort(), LoginStates.C2S, LoginStates.S2C, new ClientLoginNetworkHandler(ConnectScreen.this.connection, client, info, ConnectScreen.this.parent, false, null, ConnectScreen.this::setStatus, cookieStorage), cookieStorage != null);
+                    ConnectScreen.this.connection.connect(inetSocketAddress.getHostName(), inetSocketAddress.getPort(), LoginStates.C2S, LoginStates.S2C, new ClientLoginNetworkHandler(ConnectScreen.this.connection, client, info, ConnectScreen.this.parent, false, null, ConnectScreen.this::setStatus, new ClientChunkLoadProgress(), cookieStorage), cookieStorage != null);
                     ConnectScreen.this.connection.send(new LoginHelloC2SPacket(client.getSession().getUsername(), client.getSession().getUuidOrNull()));
                 } catch (Exception exception) {
                     Exception exception2;

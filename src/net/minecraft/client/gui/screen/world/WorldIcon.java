@@ -82,6 +82,10 @@ implements AutoCloseable {
         this.closed = true;
     }
 
+    public boolean isClosed() {
+        return this.closed;
+    }
+
     private void assertOpen() {
         if (this.closed) {
             throw new IllegalStateException("Icon already closed");

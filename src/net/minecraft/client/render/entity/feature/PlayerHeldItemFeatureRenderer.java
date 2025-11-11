@@ -12,7 +12,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.feature.HeadFeatureRenderer;
 import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
@@ -36,20 +36,20 @@ extends HeldItemFeatureRenderer<S, M> {
     }
 
     @Override
-    protected void renderItem(S arg, ItemRenderState arg2, Arm arg3, MatrixStack arg4, VertexConsumerProvider arg5, int i) {
+    protected void renderItem(S arg, ItemRenderState arg2, Arm arg3, MatrixStack arg4, OrderedRenderCommandQueue arg5, int i) {
         Hand lv;
         if (arg2.isEmpty()) {
             return;
         }
         Hand hand = lv = arg3 == ((PlayerEntityRenderState)arg).mainArm ? Hand.MAIN_HAND : Hand.OFF_HAND;
         if (((PlayerEntityRenderState)arg).isUsingItem && ((PlayerEntityRenderState)arg).activeHand == lv && ((PlayerEntityRenderState)arg).handSwingProgress < 1.0E-5f && !((PlayerEntityRenderState)arg).spyglassState.isEmpty()) {
-            this.renderSpyglass(((PlayerEntityRenderState)arg).spyglassState, arg3, arg4, arg5, i);
+            this.renderSpyglass(arg, arg3, arg4, arg5, i);
         } else {
             super.renderItem(arg, arg2, arg3, arg4, arg5, i);
         }
     }
 
-    private void renderSpyglass(ItemRenderState spyglassState, Arm arm, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    private void renderSpyglass(S arg, Arm arm, MatrixStack matrices, OrderedRenderCommandQueue arg4, int light) {
         matrices.push();
         ((Model)this.getContextModel()).getRootPart().applyTransform(matrices);
         ModelPart lv = ((ModelWithHead)this.getContextModel()).getHead();
@@ -60,7 +60,7 @@ extends HeldItemFeatureRenderer<S, M> {
         HeadFeatureRenderer.translate(matrices, HeadFeatureRenderer.HeadTransformation.DEFAULT);
         boolean bl = arm == Arm.LEFT;
         matrices.translate((bl ? -2.5f : 2.5f) / 16.0f, -0.0625f, 0.0f);
-        spyglassState.render(matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV);
+        ((PlayerEntityRenderState)arg).spyglassState.render(matrices, arg4, light, OverlayTexture.DEFAULT_UV, ((PlayerEntityRenderState)arg).outlineColor);
         matrices.pop();
     }
 }

@@ -23,7 +23,6 @@ import org.jetbrains.annotations.Nullable;
 public record BlockNbtDataSource(String rawPos, @Nullable PosArgument pos) implements NbtDataSource
 {
     public static final MapCodec<BlockNbtDataSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("block")).forGetter(BlockNbtDataSource::rawPos)).apply((Applicative<BlockNbtDataSource, ?>)instance, BlockNbtDataSource::new));
-    public static final NbtDataSource.Type<BlockNbtDataSource> TYPE = new NbtDataSource.Type<BlockNbtDataSource>(CODEC, "block");
 
     public BlockNbtDataSource(String rawPath) {
         this(rawPath, BlockNbtDataSource.parsePos(rawPath));
@@ -49,9 +48,8 @@ public record BlockNbtDataSource(String rawPos, @Nullable PosArgument pos) imple
         return Stream.empty();
     }
 
-    @Override
-    public NbtDataSource.Type<?> getType() {
-        return TYPE;
+    public MapCodec<BlockNbtDataSource> getCodec() {
+        return CODEC;
     }
 
     @Override

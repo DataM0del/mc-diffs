@@ -27,10 +27,11 @@ import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gl.ScissorState;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.RenderPhase;
-import net.minecraft.client.render.block.entity.EndPortalBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.AbstractEndPortalBlockEntityRenderer;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 @Environment(value=EnvType.CLIENT)
@@ -134,8 +135,8 @@ extends RenderPhase {
     private static final RenderLayer DRAGON_RAYS = RenderLayer.of("dragon_rays", 1536, false, false, RenderPipelines.RENDERTYPE_LIGHTNING_DRAGON_RAYS, MultiPhaseParameters.builder().build(false));
     private static final RenderLayer DRAGON_RAYS_DEPTH = RenderLayer.of("dragon_rays_depth", 1536, false, false, RenderPipelines.POSITION_DRAGON_RAYS_DEPTH, MultiPhaseParameters.builder().build(false));
     private static final RenderLayer TRIPWIRE = RenderLayer.of("tripwire", 1536, true, true, RenderPipelines.TRIPWIRE, MultiPhaseParameters.builder().lightmap(ENABLE_LIGHTMAP).texture(MIPMAP_BLOCK_ATLAS_TEXTURE).target(WEATHER_TARGET).build(true));
-    private static final RenderLayer END_PORTAL = RenderLayer.of("end_portal", 1536, false, false, RenderPipelines.END_PORTAL, MultiPhaseParameters.builder().texture(RenderPhase.Textures.create().add(EndPortalBlockEntityRenderer.SKY_TEXTURE, false).add(EndPortalBlockEntityRenderer.PORTAL_TEXTURE, false).build()).build(false));
-    private static final RenderLayer END_GATEWAY = RenderLayer.of("end_gateway", 1536, false, false, RenderPipelines.END_GATEWAY, MultiPhaseParameters.builder().texture(RenderPhase.Textures.create().add(EndPortalBlockEntityRenderer.SKY_TEXTURE, false).add(EndPortalBlockEntityRenderer.PORTAL_TEXTURE, false).build()).build(false));
+    private static final RenderLayer END_PORTAL = RenderLayer.of("end_portal", 1536, false, false, RenderPipelines.END_PORTAL, MultiPhaseParameters.builder().texture(RenderPhase.Textures.create().add(AbstractEndPortalBlockEntityRenderer.SKY_TEXTURE, false).add(AbstractEndPortalBlockEntityRenderer.PORTAL_TEXTURE, false).build()).build(false));
+    private static final RenderLayer END_GATEWAY = RenderLayer.of("end_gateway", 1536, false, false, RenderPipelines.END_GATEWAY, MultiPhaseParameters.builder().texture(RenderPhase.Textures.create().add(AbstractEndPortalBlockEntityRenderer.SKY_TEXTURE, false).add(AbstractEndPortalBlockEntityRenderer.PORTAL_TEXTURE, false).build()).build(false));
     public static final MultiPhase LINES = RenderLayer.of("lines", 1536, RenderPipelines.LINES, MultiPhaseParameters.builder().lineWidth(new RenderPhase.LineWidth(OptionalDouble.empty())).layering(VIEW_OFFSET_Z_LAYERING).target(ITEM_ENTITY_TARGET).build(false));
     public static final MultiPhase SECONDARY_BLOCK_OUTLINE = RenderLayer.of("secondary_block_outline", 1536, RenderPipelines.SECOND_BLOCK_OUTLINE, MultiPhaseParameters.builder().lineWidth(new RenderPhase.LineWidth(OptionalDouble.of(7.0))).layering(VIEW_OFFSET_Z_LAYERING).target(ITEM_ENTITY_TARGET).build(false));
     public static final MultiPhase LINE_STRIP = RenderLayer.of("line_strip", 1536, RenderPipelines.LINE_STRIP, MultiPhaseParameters.builder().lineWidth(new RenderPhase.LineWidth(OptionalDouble.empty())).layering(VIEW_OFFSET_Z_LAYERING).target(ITEM_ENTITY_TARGET).build(false));
@@ -145,12 +146,8 @@ extends RenderPhase {
     private static final MultiPhase DEBUG_TRIANGLE_FAN = RenderLayer.of("debug_triangle_fan", 1536, false, true, RenderPipelines.DEBUG_TRIANGLE_FAN, MultiPhaseParameters.builder().build(false));
     private static final MultiPhase DEBUG_STRUCTURE_QUADS = RenderLayer.of("debug_structure_quads", 1536, false, true, RenderPipelines.DEBUG_STRUCTURE_QUADS, MultiPhaseParameters.builder().build(false));
     private static final MultiPhase DEBUG_SECTION_QUADS = RenderLayer.of("debug_section_quads", 1536, false, true, RenderPipelines.DEBUG_SECTION_QUADS, MultiPhaseParameters.builder().layering(VIEW_OFFSET_Z_LAYERING).build(false));
-    private static final Function<Identifier, RenderLayer> OPAQUE_PARTICLE = Util.memoize(texture -> RenderLayer.of("opaque_particle", 1536, false, false, RenderPipelines.OPAQUE_PARTICLE, MultiPhaseParameters.builder().texture(new RenderPhase.Texture((Identifier)texture, false)).lightmap(ENABLE_LIGHTMAP).build(false)));
-    private static final Function<Identifier, RenderLayer> TRANSLUCENT_PARTICLE = Util.memoize(texture -> RenderLayer.of("translucent_particle", 1536, false, false, RenderPipelines.TRANSLUCENT_PARTICLE, MultiPhaseParameters.builder().texture(new RenderPhase.Texture((Identifier)texture, false)).target(PARTICLES_TARGET).lightmap(ENABLE_LIGHTMAP).build(false)));
     private static final Function<Identifier, RenderLayer> WEATHER_ALL_MASK = RenderLayer.createWeather(RenderPipelines.WEATHER_DEPTH);
     private static final Function<Identifier, RenderLayer> WEATHER_COLOR_MASK = RenderLayer.createWeather(RenderPipelines.WEATHER_NO_DEPTH);
-    private static final RenderLayer SUNRISE_SUNSET = RenderLayer.of("sunrise_sunset", 1536, false, false, RenderPipelines.POSITION_COLOR_SUNRISE_SUNSET, MultiPhaseParameters.builder().build(false));
-    private static final Function<Identifier, RenderLayer> CELESTIAL = Util.memoize(texture -> RenderLayer.of("celestial", 1536, false, false, RenderPipelines.POSITION_TEX_COLOR_CELESTIAL, MultiPhaseParameters.builder().texture(new RenderPhase.Texture((Identifier)texture, false)).build(false)));
     private static final Function<Identifier, RenderLayer> BLOCK_SCREEN_EFFECT = Util.memoize(texture -> RenderLayer.of("block_screen_effect", 1536, false, false, RenderPipelines.BLOCK_SCREEN_EFFECT, MultiPhaseParameters.builder().texture(new RenderPhase.Texture((Identifier)texture, false)).build(false)));
     private static final Function<Identifier, RenderLayer> FIRE_SCREEN_EFFECT = Util.memoize(texture -> RenderLayer.of("fire_screen_effect", 1536, false, false, RenderPipelines.FIRE_SCREEN_EFFECT, MultiPhaseParameters.builder().texture(new RenderPhase.Texture((Identifier)texture, false)).build(false)));
     private final int expectedBufferSize;
@@ -398,28 +395,12 @@ extends RenderPhase {
         return DEBUG_SECTION_QUADS;
     }
 
-    public static RenderLayer getOpaqueParticle(Identifier texture) {
-        return OPAQUE_PARTICLE.apply(texture);
-    }
-
-    public static RenderLayer getTranslucentParticle(Identifier texture) {
-        return TRANSLUCENT_PARTICLE.apply(texture);
-    }
-
     private static Function<Identifier, RenderLayer> createWeather(RenderPipeline pipeline) {
         return Util.memoize(texture -> RenderLayer.of("weather", 1536, false, false, pipeline, MultiPhaseParameters.builder().texture(new RenderPhase.Texture((Identifier)texture, false)).target(WEATHER_TARGET).lightmap(ENABLE_LIGHTMAP).build(false)));
     }
 
     public static RenderLayer getWeather(Identifier texture, boolean allMask) {
         return (allMask ? WEATHER_ALL_MASK : WEATHER_COLOR_MASK).apply(texture);
-    }
-
-    public static RenderLayer getSunriseSunset() {
-        return SUNRISE_SUNSET;
-    }
-
-    public static RenderLayer getCelestial(Identifier texture) {
-        return CELESTIAL.apply(texture);
     }
 
     public static RenderLayer getBlockScreenEffect(Identifier texture) {
@@ -462,6 +443,8 @@ extends RenderPhase {
     public boolean isOutline() {
         return false;
     }
+
+    public abstract RenderPipeline getRenderPipeline();
 
     public boolean hasCrumbling() {
         return this.hasCrumbling;
@@ -593,9 +576,14 @@ extends RenderPhase {
         }
 
         @Override
+        public RenderPipeline getRenderPipeline() {
+            return this.pipeline;
+        }
+
+        @Override
         public void draw(BuiltBuffer buffer) {
             this.startDrawing();
-            GpuBufferSlice gpuBufferSlice = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), new Vector4f(1.0f, 1.0f, 1.0f, 1.0f), RenderSystem.getModelOffset(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
+            GpuBufferSlice gpuBufferSlice = RenderSystem.getDynamicUniforms().write(RenderSystem.getModelViewMatrix(), new Vector4f(1.0f, 1.0f, 1.0f, 1.0f), new Vector3f(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
             try (BuiltBuffer builtBuffer = buffer;){
                 GpuTextureView gpuTextureView;
                 VertexFormat.IndexType lv2;
@@ -615,8 +603,8 @@ extends RenderPhase {
                 try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Immediate draw for " + this.getName(), gpuTextureView, OptionalInt.empty(), gpuTextureView22, OptionalDouble.empty());){
                     renderPass.setPipeline(this.pipeline);
                     ScissorState lv4 = RenderSystem.getScissorStateForRenderTypeDraws();
-                    if (lv4.method_72091()) {
-                        renderPass.enableScissor(lv4.method_72092(), lv4.method_72093(), lv4.method_72094(), lv4.method_72095());
+                    if (lv4.isEnabled()) {
+                        renderPass.enableScissor(lv4.getX(), lv4.getY(), lv4.getWidth(), lv4.getHeight());
                     }
                     RenderSystem.bindDefaultUniforms(renderPass);
                     renderPass.setUniform("DynamicTransforms", gpuBufferSlice);

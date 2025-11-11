@@ -15,7 +15,7 @@ public abstract class ServerConfigEntry<T> {
     }
 
     @Nullable
-    T getKey() {
+    public T getKey() {
         return this.key;
     }
 

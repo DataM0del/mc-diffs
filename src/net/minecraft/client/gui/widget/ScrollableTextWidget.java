@@ -45,6 +45,12 @@ extends ScrollableTextFieldWidget {
         return this.wrapped.getHeight();
     }
 
+    public void updateHeight() {
+        if (!this.textOverflows()) {
+            this.setHeight(this.getContentsHeight() + this.getPadding());
+        }
+    }
+
     @Override
     protected double getDeltaYPerScroll() {
         return this.textRenderer.fontHeight;

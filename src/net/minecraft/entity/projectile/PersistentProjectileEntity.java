@@ -143,10 +143,10 @@ extends ProjectileEntity {
     }
 
     @Override
-    public void setVelocityClient(double x, double y, double z) {
-        super.setVelocityClient(x, y, z);
+    public void setVelocityClient(Vec3d clientVelocity) {
+        super.setVelocityClient(clientVelocity);
         this.life = 0;
-        if (this.isInGround() && MathHelper.squaredMagnitude(x, y, z) > 0.0) {
+        if (this.isInGround() && clientVelocity.lengthSquared() > 0.0) {
             this.setInGround(false);
         }
     }
@@ -165,9 +165,9 @@ extends ProjectileEntity {
         boolean bl = !this.isNoClip();
         Vec3d lv = this.getVelocity();
         BlockPos lv2 = this.getBlockPos();
-        BlockState lv3 = this.getWorld().getBlockState(lv2);
-        if (!lv3.isAir() && bl && !(lv4 = lv3.getCollisionShape(this.getWorld(), lv2)).isEmpty()) {
-            Vec3d lv5 = this.getPos();
+        BlockState lv3 = this.getEntityWorld().getBlockState(lv2);
+        if (!lv3.isAir() && bl && !(lv4 = lv3.getCollisionShape(this.getEntityWorld(), lv2)).isEmpty()) {
+            Vec3d lv5 = this.getEntityPos();
             for (Box lv6 : lv4.getBoundingBoxes()) {
                 if (!lv6.offset(lv2).contains(lv5)) continue;
                 this.setVelocity(Vec3d.ZERO);
@@ -182,7 +182,7 @@ extends ProjectileEntity {
             this.extinguish();
         }
         if (this.isInGround() && bl) {
-            if (!this.getWorld().isClient()) {
+            if (!this.getEntityWorld().isClient()) {
                 if (this.inBlockState != lv3 && this.shouldFall()) {
                     this.fall();
                 } else {
@@ -193,28 +193,29 @@ extends ProjectileEntity {
             if (this.isAlive()) {
                 this.tickBlockCollision();
             }
-            if (!this.getWorld().isClient) {
+            if (!this.getEntityWorld().isClient()) {
                 this.setOnFire(this.getFireTicks() > 0);
             }
             return;
         }
         this.inGroundTime = 0;
-        Vec3d lv7 = this.getPos();
+        Vec3d lv7 = this.getEntityPos();
         if (this.isTouchingWater()) {
             this.applyDrag(this.getDragInWater());
             this.spawnBubbleParticles(lv7);
         }
         if (this.isCritical()) {
             for (int i = 0; i < 4; ++i) {
-                this.getWorld().addParticleClient(ParticleTypes.CRIT, lv7.x + lv.x * (double)i / 4.0, lv7.y + lv.y * (double)i / 4.0, lv7.z + lv.z * (double)i / 4.0, -lv.x, -lv.y + 0.2, -lv.z);
+                this.getEntityWorld().addParticleClient(ParticleTypes.CRIT, lv7.x + lv.x * (double)i / 4.0, lv7.y + lv.y * (double)i / 4.0, lv7.z + lv.z * (double)i / 4.0, -lv.x, -lv.y + 0.2, -lv.z);
             }
         }
         float f = !bl ? (float)(MathHelper.atan2(-lv.x, -lv.z) * 57.2957763671875) : (float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875);
         float g = (float)(MathHelper.atan2(lv.y, lv.horizontalLength()) * 57.2957763671875);
         this.setPitch(PersistentProjectileEntity.updateRotation(this.getPitch(), g));
         this.setYaw(PersistentProjectileEntity.updateRotation(this.getYaw(), f));
+        this.tickLeftOwner();
         if (bl) {
-            BlockHitResult lv8 = this.getWorld().getCollisionsIncludingWorldBorder(new RaycastContext(lv7, lv7.add(lv), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
+            BlockHitResult lv8 = this.getEntityWorld().getCollisionsIncludingWorldBorder(new RaycastContext(lv7, lv7.add(lv), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, this));
             this.applyCollision(lv8);
         } else {
             this.setPosition(lv7.add(lv));
@@ -231,7 +232,7 @@ extends ProjectileEntity {
 
     private void applyCollision(BlockHitResult blockHitResult) {
         while (this.isAlive()) {
-            Vec3d lv = this.getPos();
+            Vec3d lv = this.getEntityPos();
             EntityHitResult lv2 = this.getEntityCollision(lv, blockHitResult.getPos());
             Vec3d lv3 = ((HitResult)Objects.requireNonNullElse(lv2, blockHitResult)).getPos();
             this.setPosition(lv3);
@@ -262,7 +263,7 @@ extends ProjectileEntity {
         Vec3d lv = this.getVelocity();
         for (int i = 0; i < 4; ++i) {
             float f = 0.25f;
-            this.getWorld().addParticleClient(ParticleTypes.BUBBLE, pos.x - lv.x * 0.25, pos.y - lv.y * 0.25, pos.z - lv.z * 0.25, lv.x, lv.y, lv.z);
+            this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, pos.x - lv.x * 0.25, pos.y - lv.y * 0.25, pos.z - lv.z * 0.25, lv.x, lv.y, lv.z);
         }
     }
 
@@ -272,7 +273,7 @@ extends ProjectileEntity {
     }
 
     private boolean shouldFall() {
-        return this.isInGround() && this.getWorld().isSpaceEmpty(new Box(this.getPos(), this.getPos()).expand(0.06));
+        return this.isInGround() && this.getEntityWorld().isSpaceEmpty(new Box(this.getEntityPos(), this.getEntityPos()).expand(0.06));
     }
 
     private void fall() {
@@ -357,7 +358,7 @@ extends ProjectileEntity {
         double d = this.damage;
         Entity lv2 = this.getOwner();
         DamageSource lv3 = this.getDamageSources().arrow(this, lv2 != null ? lv2 : this);
-        if (this.getWeaponStack() != null && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.getWeaponStack() != null && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv4 = (ServerWorld)world;
             d = EnchantmentHelper.getDamage(lv4, this.getWeaponStack(), lv, lv3, (float)d);
         }
@@ -396,11 +397,11 @@ extends ProjectileEntity {
             if (lv instanceof LivingEntity) {
                 ServerPlayerEntity lv8;
                 LivingEntity lv6 = (LivingEntity)lv;
-                if (!this.getWorld().isClient && this.getPierceLevel() <= 0) {
+                if (!this.getEntityWorld().isClient() && this.getPierceLevel() <= 0) {
                     lv6.setStuckArrowCount(lv6.getStuckArrowCount() + 1);
                 }
                 this.knockback(lv6, lv3);
-                World world2 = this.getWorld();
+                World world2 = this.getEntityWorld();
                 if (world2 instanceof ServerWorld) {
                     ServerWorld lv7 = (ServerWorld)world2;
                     EnchantmentHelper.onTargetDamaged(lv7, lv6, lv3, this.getWeaponStack());
@@ -409,13 +410,13 @@ extends ProjectileEntity {
                 if (lv6 instanceof PlayerEntity && lv2 instanceof ServerPlayerEntity) {
                     lv8 = (ServerPlayerEntity)lv2;
                     if (!this.isSilent() && lv6 != lv8) {
-                        lv8.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.PROJECTILE_HIT_PLAYER, GameStateChangeS2CPacket.field_33328));
+                        lv8.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.PROJECTILE_HIT_PLAYER, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
                     }
                 }
                 if (!lv.isAlive() && this.piercingKilledEntities != null) {
                     this.piercingKilledEntities.add(lv6);
                 }
-                if (!this.getWorld().isClient && lv2 instanceof ServerPlayerEntity) {
+                if (!this.getEntityWorld().isClient() && lv2 instanceof ServerPlayerEntity) {
                     lv8 = (ServerPlayerEntity)lv2;
                     if (this.piercingKilledEntities != null) {
                         Criteria.KILLED_BY_ARROW.trigger(lv8, this.piercingKilledEntities, this.weapon);
@@ -430,9 +431,9 @@ extends ProjectileEntity {
             }
         } else {
             lv.setFireTicks(j);
-            this.deflect(ProjectileDeflection.SIMPLE, lv, this.getOwner(), false);
+            this.deflect(ProjectileDeflection.SIMPLE, lv, this.owner, false);
             this.setVelocity(this.getVelocity().multiply(0.2));
-            World world3 = this.getWorld();
+            World world3 = this.getEntityWorld();
             if (world3 instanceof ServerWorld) {
                 ServerWorld lv9 = (ServerWorld)world3;
                 if (this.getVelocity().lengthSquared() < 1.0E-7) {
@@ -448,7 +449,7 @@ extends ProjectileEntity {
     protected void knockback(LivingEntity target, DamageSource source) {
         float f;
         World world;
-        if (this.weapon != null && (world = this.getWorld()) instanceof ServerWorld) {
+        if (this.weapon != null && (world = this.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             f = EnchantmentHelper.modifyKnockback(lv, this.weapon, target, source, 0.0f);
         } else {
@@ -466,10 +467,10 @@ extends ProjectileEntity {
 
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
-        this.inBlockState = this.getWorld().getBlockState(blockHitResult.getBlockPos());
+        this.inBlockState = this.getEntityWorld().getBlockState(blockHitResult.getBlockPos());
         super.onBlockHit(blockHitResult);
         ItemStack lv = this.getWeaponStack();
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
             if (lv != null) {
@@ -479,7 +480,7 @@ extends ProjectileEntity {
         Vec3d lv3 = this.getVelocity();
         Vec3d lv4 = new Vec3d(Math.signum(lv3.x), Math.signum(lv3.y), Math.signum(lv3.z));
         Vec3d lv5 = lv4.multiply(0.05f);
-        this.setPosition(this.getPos().subtract(lv5));
+        this.setPosition(this.getEntityPos().subtract(lv5));
         this.setVelocity(Vec3d.ZERO);
         this.playSound(this.getSound(), 1.0f, 1.2f / (this.random.nextFloat() * 0.2f + 0.9f));
         this.setInGround(true);
@@ -500,6 +501,7 @@ extends ProjectileEntity {
     }
 
     @Override
+    @Nullable
     public ItemStack getWeaponStack() {
         return this.weapon;
     }
@@ -517,7 +519,7 @@ extends ProjectileEntity {
 
     @Nullable
     protected EntityHitResult getEntityCollision(Vec3d currentPosition, Vec3d nextPosition) {
-        return ProjectileUtil.getEntityCollision(this.getWorld(), this, currentPosition, nextPosition, this.getBoundingBox().stretch(this.getVelocity()).expand(1.0), this::canHit);
+        return ProjectileUtil.getEntityCollision(this.getEntityWorld(), this, currentPosition, nextPosition, this.getBoundingBox().stretch(this.getVelocity()).expand(1.0), this::canHit);
     }
 
     @Override
@@ -596,7 +598,7 @@ extends ProjectileEntity {
 
     @Override
     public void onPlayerCollision(PlayerEntity player) {
-        if (this.getWorld().isClient || !this.isInGround() && !this.isNoClip() || this.shake > 0) {
+        if (this.getEntityWorld().isClient() || !this.isInGround() && !this.isNoClip() || this.shake > 0) {
             return;
         }
         if (this.tryPickup(player)) {
@@ -669,7 +671,7 @@ extends ProjectileEntity {
     }
 
     public void applyDamageModifier(float damageModifier) {
-        this.setDamage((double)(damageModifier * 2.0f) + this.random.nextTriangular((double)this.getWorld().getDifficulty().getId() * 0.11, 0.57425));
+        this.setDamage((double)(damageModifier * 2.0f) + this.random.nextTriangular((double)this.getEntityWorld().getDifficulty().getId() * 0.11, 0.57425));
     }
 
     protected float getDragInWater() {
@@ -682,7 +684,7 @@ extends ProjectileEntity {
     }
 
     public boolean isNoClip() {
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             return this.noClip;
         }
         return (this.dataTracker.get(PROJECTILE_FLAGS) & 2) != 0;

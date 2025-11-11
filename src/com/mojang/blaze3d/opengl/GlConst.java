@@ -305,10 +305,10 @@ public class GlConst {
     public static int bufferUsageToGlFlag(int usage) {
         int j = 0;
         if ((usage & GpuBuffer.USAGE_MAP_READ) != 0) {
-            j |= GL30.GL_MAP_READ_BIT | ARBBufferStorage.GL_MAP_PERSISTENT_BIT;
+            j |= ARBBufferStorage.GL_MAP_PERSISTENT_BIT | GL30.GL_MAP_READ_BIT;
         }
         if ((usage & GpuBuffer.USAGE_MAP_WRITE) != 0) {
-            j |= GL30.GL_MAP_WRITE_BIT | ARBBufferStorage.GL_MAP_PERSISTENT_BIT;
+            j |= ARBBufferStorage.GL_MAP_PERSISTENT_BIT | GL30.GL_MAP_WRITE_BIT;
         }
         if ((usage & GpuBuffer.USAGE_COPY_DST) != 0) {
             j |= ARBBufferStorage.GL_DYNAMIC_STORAGE_BIT;

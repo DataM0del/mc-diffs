@@ -18,7 +18,7 @@ import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
 public abstract class EntityModel<T extends EntityRenderState>
-extends Model {
+extends Model<T> {
     public static final float field_52908 = -1.501f;
 
     protected EntityModel(ModelPart root) {
@@ -27,10 +27,6 @@ extends Model {
 
     protected EntityModel(ModelPart arg, Function<Identifier, RenderLayer> function) {
         super(arg, function);
-    }
-
-    public void setAngles(T state) {
-        this.resetTransforms();
     }
 }
 

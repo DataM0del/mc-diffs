@@ -10,7 +10,9 @@ package net.minecraft.client.gui.widget;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -39,25 +41,25 @@ extends ClickableWidget {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
         if (this.scrollbarDragged) {
-            if (mouseY < (double)this.getY()) {
+            if (click.y() < (double)this.getY()) {
                 this.setScrollY(0.0);
-            } else if (mouseY > (double)this.getBottom()) {
+            } else if (click.y() > (double)this.getBottom()) {
                 this.setScrollY(this.getMaxScrollY());
             } else {
-                double h = Math.max(1, this.getMaxScrollY());
-                int j = this.getScrollbarThumbHeight();
-                double k = Math.max(1.0, h / (double)(this.height - j));
-                this.setScrollY(this.getScrollY() + deltaY * k);
+                double f = Math.max(1, this.getMaxScrollY());
+                int i = this.getScrollbarThumbHeight();
+                double g = Math.max(1.0, f / (double)(this.height - i));
+                this.setScrollY(this.getScrollY() + offsetY * g);
             }
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+        return super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override
-    public void onRelease(double mouseX, double mouseY) {
+    public void onRelease(Click click) {
         this.scrollbarDragged = false;
     }
 
@@ -69,9 +71,13 @@ extends ClickableWidget {
         this.scrollY = MathHelper.clamp(scrollY, 0.0, (double)this.getMaxScrollY());
     }
 
-    public boolean checkScrollbarDragged(double mouseX, double mouseY, int button) {
-        this.scrollbarDragged = this.overflows() && this.isValidClickButton(button) && mouseX >= (double)this.getScrollbarX() && mouseX <= (double)(this.getScrollbarX() + 6) && mouseY >= (double)this.getY() && mouseY < (double)this.getBottom();
+    public boolean checkScrollbarDragged(Click click) {
+        this.scrollbarDragged = this.overflows() && this.isValidClickButton(click.buttonInfo()) && this.isInScrollbar(click.x(), click.y());
         return this.scrollbarDragged;
+    }
+
+    protected boolean isInScrollbar(double mouseX, double mouseY) {
+        return mouseX >= (double)this.getScrollbarX() && mouseX <= (double)(this.getScrollbarX() + 6) && mouseY >= (double)this.getY() && mouseY < (double)this.getBottom();
     }
 
     public void refreshScroll() {
@@ -98,13 +104,16 @@ extends ClickableWidget {
         return Math.max(this.getY(), (int)this.scrollY * (this.height - this.getScrollbarThumbHeight()) / this.getMaxScrollY() + this.getY());
     }
 
-    protected void drawScrollbar(DrawContext context) {
+    protected void drawScrollbar(DrawContext context, int mouseX, int mouseY) {
         if (this.overflows()) {
-            int i = this.getScrollbarX();
-            int j = this.getScrollbarThumbHeight();
-            int k = this.getScrollbarThumbY();
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SCROLLER_BACKGROUND_TEXTURE, i, this.getY(), 6, this.getHeight());
-            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SCROLLER_TEXTURE, i, k, 6, j);
+            int k = this.getScrollbarX();
+            int l = this.getScrollbarThumbHeight();
+            int m = this.getScrollbarThumbY();
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SCROLLER_BACKGROUND_TEXTURE, k, this.getY(), 6, this.getHeight());
+            context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, SCROLLER_TEXTURE, k, m, 6, l);
+            if (this.isInScrollbar(mouseX, mouseY)) {
+                context.setCursor(this.scrollbarDragged ? StandardCursors.RESIZE_NS : StandardCursors.POINTING_HAND);
+            }
         }
     }
 

@@ -15,8 +15,7 @@ import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.item.ItemRenderer;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.json.Transformation;
@@ -113,9 +112,9 @@ public class ItemRenderState {
         }
     }
 
-    public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
-        for (int k = 0; k < this.layerCount; ++k) {
-            this.layers[k].render(matrices, vertexConsumers, light, overlay);
+    public void render(MatrixStack matrices, OrderedRenderCommandQueue arg2, int light, int overlay, int k) {
+        for (int l = 0; l < this.layerCount; ++l) {
+            this.layers[l].render(matrices, arg2, light, overlay, k);
         }
     }
 
@@ -215,13 +214,13 @@ public class ItemRenderState {
             return this.tints;
         }
 
-        void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+        void render(MatrixStack matrices, OrderedRenderCommandQueue arg2, int light, int overlay, int k) {
             matrices.push();
             this.transform.apply(ItemRenderState.this.displayContext.isLeftHand(), matrices.peek());
             if (this.specialModelType != null) {
-                this.specialModelType.render(this.data, ItemRenderState.this.displayContext, matrices, vertexConsumers, light, overlay, this.glint != Glint.NONE);
+                this.specialModelType.render(this.data, ItemRenderState.this.displayContext, matrices, arg2, light, overlay, this.glint != Glint.NONE, k);
             } else if (this.renderLayer != null) {
-                ItemRenderer.renderItem(ItemRenderState.this.displayContext, matrices, vertexConsumers, light, overlay, this.tints, this.quads, this.renderLayer, this.glint);
+                arg2.submitItem(matrices, ItemRenderState.this.displayContext, light, overlay, k, this.tints, this.quads, this.renderLayer, this.glint);
             }
             matrices.pop();
         }

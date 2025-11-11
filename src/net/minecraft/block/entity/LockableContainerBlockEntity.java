@@ -90,6 +90,10 @@ Nameable {
         return false;
     }
 
+    public boolean isLocked() {
+        return !this.lock.equals(ContainerLock.EMPTY);
+    }
+
     protected abstract DefaultedList<ItemStack> getHeldStacks();
 
     protected abstract void setHeldStacks(DefaultedList<ItemStack> var1);
@@ -162,7 +166,7 @@ Nameable {
     protected void addComponents(ComponentMap.Builder builder) {
         super.addComponents(builder);
         builder.add(DataComponentTypes.CUSTOM_NAME, this.customName);
-        if (!this.lock.equals(ContainerLock.EMPTY)) {
+        if (this.isLocked()) {
             builder.add(DataComponentTypes.LOCK, this.lock);
         }
         builder.add(DataComponentTypes.CONTAINER, ContainerComponent.fromStacks(this.getHeldStacks()));

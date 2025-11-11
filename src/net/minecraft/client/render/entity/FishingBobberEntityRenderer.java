@@ -14,11 +14,12 @@ import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.FishingBobberEntityState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -47,29 +48,32 @@ extends EntityRenderer<FishingBobberEntity, FishingBobberEntityState> {
     }
 
     @Override
-    public void render(FishingBobberEntityState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
-        arg2.push();
-        arg2.push();
-        arg2.scale(0.5f, 0.5f, 0.5f);
-        arg2.multiply(this.dispatcher.getRotation());
-        MatrixStack.Entry lv = arg2.peek();
-        VertexConsumer lv2 = arg3.getBuffer(LAYER);
-        FishingBobberEntityRenderer.vertex(lv2, lv, i, 0.0f, 0, 0, 1);
-        FishingBobberEntityRenderer.vertex(lv2, lv, i, 1.0f, 0, 1, 1);
-        FishingBobberEntityRenderer.vertex(lv2, lv, i, 1.0f, 1, 1, 0);
-        FishingBobberEntityRenderer.vertex(lv2, lv, i, 0.0f, 1, 0, 0);
-        arg2.pop();
-        float f = (float)arg.pos.x;
-        float g = (float)arg.pos.y;
-        float h = (float)arg.pos.z;
-        VertexConsumer lv3 = arg3.getBuffer(RenderLayer.getLineStrip());
-        MatrixStack.Entry lv4 = arg2.peek();
-        int j = 16;
-        for (int k = 0; k <= 16; ++k) {
-            FishingBobberEntityRenderer.renderFishingLine(f, g, h, lv3, lv4, FishingBobberEntityRenderer.percentage(k, 16), FishingBobberEntityRenderer.percentage(k + 1, 16));
-        }
-        arg2.pop();
-        super.render(arg, arg2, arg3, i);
+    public void render(FishingBobberEntityState arg4, MatrixStack arg22, OrderedRenderCommandQueue arg32, CameraRenderState arg42) {
+        arg22.push();
+        arg22.push();
+        arg22.scale(0.5f, 0.5f, 0.5f);
+        arg22.multiply(arg42.orientation);
+        arg32.submitCustom(arg22, LAYER, (arg2, arg3) -> {
+            FishingBobberEntityRenderer.vertex(arg3, arg2, arg.light, 0.0f, 0, 0, 1);
+            FishingBobberEntityRenderer.vertex(arg3, arg2, arg.light, 1.0f, 0, 1, 1);
+            FishingBobberEntityRenderer.vertex(arg3, arg2, arg.light, 1.0f, 1, 1, 0);
+            FishingBobberEntityRenderer.vertex(arg3, arg2, arg.light, 0.0f, 1, 0, 0);
+        });
+        arg22.pop();
+        float f = (float)arg4.pos.x;
+        float g = (float)arg4.pos.y;
+        float h = (float)arg4.pos.z;
+        arg32.submitCustom(arg22, RenderLayer.getLines(), (arg, arg2) -> {
+            int i = 16;
+            for (int j = 0; j < 16; ++j) {
+                float k = FishingBobberEntityRenderer.percentage(j, 16);
+                float l = FishingBobberEntityRenderer.percentage(j + 1, 16);
+                FishingBobberEntityRenderer.renderFishingLine(f, g, h, arg2, arg, k, l);
+                FishingBobberEntityRenderer.renderFishingLine(f, g, h, arg2, arg, l, k);
+            }
+        });
+        arg22.pop();
+        super.render(arg4, arg22, arg32, arg42);
     }
 
     public static Arm getArmHoldingRod(PlayerEntity player) {

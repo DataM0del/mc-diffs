@@ -37,6 +37,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.PacketCallbacks;
@@ -124,6 +125,9 @@ public class ServerNetworkIo {
                     ServerNetworkIo.this.connections.add(lv);
                     ChannelPipeline channelPipeline = channel.pipeline();
                     ClientConnection.addLocalValidator(channelPipeline, NetworkSide.SERVERBOUND);
+                    if (SharedConstants.FAKE_LATENCY_MS > 0) {
+                        channelPipeline.addLast("latency", (ChannelHandler)new DelayingChannelInboundHandler(SharedConstants.FAKE_LATENCY_MS, SharedConstants.FAKE_JITTER_MS));
+                    }
                     lv.addFlowControlHandler(channelPipeline);
                 }
             }).group(DEFAULT_CHANNEL.get()).localAddress(LocalAddress.ANY)).bind().syncUninterruptibly();

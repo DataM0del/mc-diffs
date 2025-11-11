@@ -166,7 +166,7 @@ implements RangedAttackMob {
     }
 
     public void updateAttackType() {
-        if (this.getWorld() == null || this.getWorld().isClient) {
+        if (this.getEntityWorld() == null || this.getEntityWorld().isClient()) {
             return;
         }
         this.goalSelector.remove(this.meleeAttackGoal);
@@ -174,7 +174,7 @@ implements RangedAttackMob {
         ItemStack lv = this.getStackInHand(ProjectileUtil.getHandPossiblyHolding(this, Items.BOW));
         if (lv.isOf(Items.BOW)) {
             int i = this.getHardAttackInterval();
-            if (this.getWorld().getDifficulty() != Difficulty.HARD) {
+            if (this.getEntityWorld().getDifficulty() != Difficulty.HARD) {
                 i = this.getRegularAttackInterval();
             }
             this.bowAttackGoal.setAttackInterval(i);
@@ -201,7 +201,7 @@ implements RangedAttackMob {
         double e = target.getBodyY(0.3333333333333333) - lv3.getY();
         double g = target.getZ() - this.getZ();
         double h = Math.sqrt(d * d + g * g);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv4 = (ServerWorld)world;
             ProjectileEntity.spawnWithVelocity(lv3, lv4, lv2, d, e + h * (double)0.2f, g, 1.6f, 14 - lv4.getDifficulty().getId() * 4);
@@ -232,7 +232,7 @@ implements RangedAttackMob {
     @Override
     public void onEquipStack(EquipmentSlot slot, ItemStack oldStack, ItemStack newStack) {
         super.onEquipStack(slot, oldStack, newStack);
-        if (!this.getWorld().isClient) {
+        if (!this.getEntityWorld().isClient()) {
             this.updateAttackType();
         }
     }

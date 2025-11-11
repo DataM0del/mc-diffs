@@ -9,19 +9,18 @@ package net.minecraft.client.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.particle.SpriteBillboardParticle;
+import net.minecraft.client.particle.BillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.MathHelper;
 
 @Environment(value=EnvType.CLIENT)
-public class AscendingParticle
-extends SpriteBillboardParticle {
+public abstract class AscendingParticle
+extends BillboardParticle {
     private final SpriteProvider spriteProvider;
 
     protected AscendingParticle(ClientWorld world, double x, double y, double z, float randomVelocityXMultiplier, float randomVelocityYMultiplier, float randomVelocityZMultiplier, double velocityX, double velocityY, double velocityZ, float scaleMultiplier, SpriteProvider spriteProvider, float colorMultiplier, int baseMaxAge, float gravityStrength, boolean collidesWithWorld) {
-        super(world, x, y, z, 0.0, 0.0, 0.0);
+        super(world, x, y, z, 0.0, 0.0, 0.0, spriteProvider.getFirst());
         float q;
         this.velocityMultiplier = 0.96f;
         this.gravityStrength = gravityStrength;
@@ -33,19 +32,19 @@ extends SpriteBillboardParticle {
         this.velocityX += velocityX;
         this.velocityY += velocityY;
         this.velocityZ += velocityZ;
-        this.red = q = world.random.nextFloat() * colorMultiplier;
+        this.red = q = this.random.nextFloat() * colorMultiplier;
         this.green = q;
         this.blue = q;
         this.scale *= 0.75f * scaleMultiplier;
-        this.maxAge = (int)((double)baseMaxAge / ((double)world.random.nextFloat() * 0.8 + 0.2) * (double)scaleMultiplier);
+        this.maxAge = (int)((double)baseMaxAge / ((double)this.random.nextFloat() * 0.8 + 0.2) * (double)scaleMultiplier);
         this.maxAge = Math.max(this.maxAge, 1);
-        this.setSpriteForAge(spriteProvider);
+        this.updateSprite(spriteProvider);
         this.collidesWithWorld = collidesWithWorld;
     }
 
     @Override
-    public ParticleTextureSheet getType() {
-        return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+    public BillboardParticle.RenderType getRenderType() {
+        return BillboardParticle.RenderType.PARTICLE_ATLAS_OPAQUE;
     }
 
     @Override
@@ -56,7 +55,7 @@ extends SpriteBillboardParticle {
     @Override
     public void tick() {
         super.tick();
-        this.setSpriteForAge(this.spriteProvider);
+        this.updateSprite(this.spriteProvider);
     }
 }
 

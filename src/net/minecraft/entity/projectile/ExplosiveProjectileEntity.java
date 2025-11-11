@@ -70,12 +70,12 @@ extends ProjectileEntity {
     public void tick() {
         Entity lv = this.getOwner();
         this.applyDrag();
-        if (!this.getWorld().isClient && (lv != null && lv.isRemoved() || !this.getWorld().isChunkLoaded(this.getBlockPos()))) {
+        if (!this.getEntityWorld().isClient() && (lv != null && lv.isRemoved() || !this.getEntityWorld().isChunkLoaded(this.getBlockPos()))) {
             this.discard();
             return;
         }
         HitResult lv2 = ProjectileUtil.getCollision((Entity)this, this::canHit, this.getRaycastShapeType());
-        Vec3d lv3 = lv2.getType() != HitResult.Type.MISS ? lv2.getPos() : this.getPos().add(this.getVelocity());
+        Vec3d lv3 = lv2.getType() != HitResult.Type.MISS ? lv2.getPos() : this.getEntityPos().add(this.getVelocity());
         ProjectileUtil.setRotationFromVelocity(this, 0.2f);
         this.setPosition(lv3);
         this.tickBlockCollision();
@@ -92,11 +92,11 @@ extends ProjectileEntity {
     private void applyDrag() {
         float g;
         Vec3d lv = this.getVelocity();
-        Vec3d lv2 = this.getPos();
+        Vec3d lv2 = this.getEntityPos();
         if (this.isTouchingWater()) {
             for (int i = 0; i < 4; ++i) {
                 float f = 0.25f;
-                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
+                this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
             }
             g = this.getDragInWater();
         } else {
@@ -107,9 +107,9 @@ extends ProjectileEntity {
 
     private void addParticles() {
         ParticleEffect lv = this.getParticleType();
-        Vec3d lv2 = this.getPos();
+        Vec3d lv2 = this.getEntityPos();
         if (lv != null) {
-            this.getWorld().addParticleClient(lv, lv2.x, lv2.y + 0.5, lv2.z, 0.0, 0.0, 0.0);
+            this.getEntityWorld().addParticleClient(lv, lv2.x, lv2.y + 0.5, lv2.z, 0.0, 0.0, 0.0);
         }
     }
 
@@ -163,9 +163,9 @@ extends ProjectileEntity {
     }
 
     @Override
-    protected void onDeflected(@Nullable Entity deflector, boolean fromAttack) {
-        super.onDeflected(deflector, fromAttack);
-        this.accelerationPower = fromAttack ? 0.1 : (this.accelerationPower *= 0.5);
+    protected void onDeflected(boolean bl) {
+        super.onDeflected(bl);
+        this.accelerationPower = bl ? 0.1 : (this.accelerationPower *= 0.5);
     }
 }
 

@@ -49,6 +49,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.ChatHud;
 import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.input.SystemKeycodes;
 import net.minecraft.client.option.AttackIndicator;
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GraphicsMode;
@@ -63,6 +64,7 @@ import net.minecraft.client.resource.VideoWarningManager;
 import net.minecraft.client.sound.MusicTracker;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundManager;
+import net.minecraft.client.sound.SoundPreviewer;
 import net.minecraft.client.sound.SoundSystem;
 import net.minecraft.client.tutorial.TutorialStep;
 import net.minecraft.client.util.InputUtil;
@@ -91,7 +93,6 @@ import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import org.apache.commons.lang3.ArrayUtils;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -99,9 +100,7 @@ public class GameOptions {
     static final Logger LOGGER = LogUtils.getLogger();
     static final Gson GSON = new Gson();
     private static final TypeToken<List<String>> STRING_LIST_TYPE = new TypeToken<List<String>>(){};
-    public static final int field_32149 = 2;
     public static final int field_32150 = 4;
-    public static final int field_32152 = 8;
     public static final int field_32153 = 12;
     public static final int field_32154 = 16;
     public static final int field_32155 = 32;
@@ -200,7 +199,7 @@ public class GameOptions {
     });
     private static final Text HIGH_CONTRAST_BLOCK_OUTLINE_TOOLTIP = Text.translatable("options.accessibility.high_contrast_block_outline.tooltip");
     private final SimpleOption<Boolean> highContrastBlockOutline = SimpleOption.ofBoolean("options.accessibility.high_contrast_block_outline", SimpleOption.constantTooltip(HIGH_CONTRAST_BLOCK_OUTLINE_TOOLTIP), false);
-    private final SimpleOption<Boolean> narratorHotkey = SimpleOption.ofBoolean("options.accessibility.narrator_hotkey", SimpleOption.constantTooltip(MinecraftClient.IS_SYSTEM_MAC ? Text.translatable("options.accessibility.narrator_hotkey.mac.tooltip") : Text.translatable("options.accessibility.narrator_hotkey.tooltip")), true);
+    private final SimpleOption<Boolean> narratorHotkey = SimpleOption.ofBoolean("options.accessibility.narrator_hotkey", SimpleOption.constantTooltip(SystemKeycodes.IS_MAC_OS ? Text.translatable("options.accessibility.narrator_hotkey.mac.tooltip") : Text.translatable("options.accessibility.narrator_hotkey.tooltip")), true);
     @Nullable
     public String fullscreenResolution;
     public boolean hideServerAddress;
@@ -248,6 +247,13 @@ public class GameOptions {
             lv.setRawMouseMotion((boolean)value);
         }
     });
+    private static final Text ALLOW_CURSOR_CHANGES_TOOLTIP = Text.translatable("options.allowCursorChanges.tooltip");
+    private final SimpleOption<Boolean> allowCursorChanges = SimpleOption.ofBoolean("options.allowCursorChanges", SimpleOption.constantTooltip(ALLOW_CURSOR_CHANGES_TOOLTIP), true, value -> {
+        Window lv = MinecraftClient.getInstance().getWindow();
+        if (lv != null) {
+            lv.setAllowCursorChanges((boolean)value);
+        }
+    });
     public int glDebugVerbosity = 1;
     private final SimpleOption<Boolean> autoJump = SimpleOption.ofBoolean("options.autoJump", false);
     private static final Text ROTATE_WITH_MINECART_TOOLTIP = Text.translatable("options.rotateWithMinecart.tooltip");
@@ -265,15 +271,17 @@ public class GameOptions {
     private final SimpleOption<Boolean> entityShadows = SimpleOption.ofBoolean("options.entityShadows", true);
     private final SimpleOption<Boolean> forceUnicodeFont = SimpleOption.ofBoolean("options.forceUnicodeFont", false, value -> GameOptions.onFontOptionsChanged());
     private final SimpleOption<Boolean> japaneseGlyphVariants = SimpleOption.ofBoolean("options.japaneseGlyphVariants", SimpleOption.constantTooltip(Text.translatable("options.japaneseGlyphVariants.tooltip")), GameOptions.shouldUseJapaneseGlyphsByDefault(), value -> GameOptions.onFontOptionsChanged());
-    private final SimpleOption<Boolean> invertYMouse = SimpleOption.ofBoolean("options.invertMouse", false);
+    private final SimpleOption<Boolean> invertMouseX = SimpleOption.ofBoolean("options.invertMouseX", false);
+    private final SimpleOption<Boolean> invertMouseY = SimpleOption.ofBoolean("options.invertMouseY", false);
     private final SimpleOption<Boolean> discreteMouseScroll = SimpleOption.ofBoolean("options.discrete_mouse_scroll", false);
     private static final Text REALMS_NOTIFICATIONS_TOOLTIP = Text.translatable("options.realmsNotifications.tooltip");
     private final SimpleOption<Boolean> realmsNotifications = SimpleOption.ofBoolean("options.realmsNotifications", SimpleOption.constantTooltip(REALMS_NOTIFICATIONS_TOOLTIP), true);
     private static final Text ALLOW_SERVER_LISTING_TOOLTIP = Text.translatable("options.allowServerListing.tooltip");
     private final SimpleOption<Boolean> allowServerListing = SimpleOption.ofBoolean("options.allowServerListing", SimpleOption.constantTooltip(ALLOW_SERVER_LISTING_TOOLTIP), true, value -> {});
-    private final SimpleOption<Boolean> reducedDebugInfo = SimpleOption.ofBoolean("options.reducedDebugInfo", false);
+    private final SimpleOption<Boolean> reducedDebugInfo = SimpleOption.ofBoolean("options.reducedDebugInfo", SimpleOption.emptyTooltip(), false, value -> MinecraftClient.getInstance().debugHudEntryList.updateVisibleEntries());
     private final Map<SoundCategory, SimpleOption<Double>> soundVolumeLevels = Util.mapEnum(SoundCategory.class, category -> this.createSoundVolumeOption("soundCategory." + category.getName(), (SoundCategory)((Object)category)));
-    private final SimpleOption<Boolean> showSubtitles = SimpleOption.ofBoolean("options.showSubtitles", false);
+    private static final Text SHOW_SUBTITLES_TOOLTIP = Text.translatable("options.showSubtitles.tooltip");
+    private final SimpleOption<Boolean> showSubtitles = SimpleOption.ofBoolean("options.showSubtitles", SimpleOption.constantTooltip(SHOW_SUBTITLES_TOOLTIP), false);
     private static final Text DIRECTIONAL_AUDIO_ON_TOOLTIP = Text.translatable("options.directionalAudio.on.tooltip");
     private static final Text DIRECTIONAL_AUDIO_OFF_TOOLTIP = Text.translatable("options.directionalAudio.off.tooltip");
     private final SimpleOption<Boolean> directionalAudio = SimpleOption.ofBoolean("options.directionalAudio", value -> value != false ? Tooltip.of(DIRECTIONAL_AUDIO_ON_TOOLTIP) : Tooltip.of(DIRECTIONAL_AUDIO_OFF_TOOLTIP), false, value -> {
@@ -295,40 +303,52 @@ public class GameOptions {
     private static final Text HOLD_KEY_TEXT = Text.translatable("options.key.hold");
     private final SimpleOption<Boolean> sneakToggled = new SimpleOption<Boolean>("key.sneak", SimpleOption.emptyTooltip(), (optionText, value) -> value != false ? TOGGLE_KEY_TEXT : HOLD_KEY_TEXT, SimpleOption.BOOLEAN, false, value -> {});
     private final SimpleOption<Boolean> sprintToggled = new SimpleOption<Boolean>("key.sprint", SimpleOption.emptyTooltip(), (optionText, value) -> value != false ? TOGGLE_KEY_TEXT : HOLD_KEY_TEXT, SimpleOption.BOOLEAN, false, value -> {});
+    private final SimpleOption<Boolean> attackToggled = new SimpleOption<Boolean>("key.attack", SimpleOption.emptyTooltip(), (optionText, value) -> value != false ? TOGGLE_KEY_TEXT : HOLD_KEY_TEXT, SimpleOption.BOOLEAN, false, value -> {});
+    private final SimpleOption<Boolean> useToggled = new SimpleOption<Boolean>("key.use", SimpleOption.emptyTooltip(), (optionText, value) -> value != false ? TOGGLE_KEY_TEXT : HOLD_KEY_TEXT, SimpleOption.BOOLEAN, false, value -> {});
+    private static final Text SPRINT_WINDOW_TOOLTIP = Text.translatable("options.sprintWindow.tooltip");
+    private final SimpleOption<Integer> sprintWindow = new SimpleOption<Integer>("options.sprintWindow", SimpleOption.constantTooltip(SPRINT_WINDOW_TOOLTIP), (optionText, value) -> {
+        if (value == 0) {
+            return GameOptions.getGenericValueText(optionText, Text.translatable("options.off"));
+        }
+        return GameOptions.getGenericValueText(optionText, Text.translatable("options.value", value));
+    }, new SimpleOption.ValidatingIntSliderCallbacks(0, 10), 7, value -> {});
     public boolean skipMultiplayerWarning;
     private static final Text HIDE_MATCHED_NAMES_TOOLTIP = Text.translatable("options.hideMatchedNames.tooltip");
     private final SimpleOption<Boolean> hideMatchedNames = SimpleOption.ofBoolean("options.hideMatchedNames", SimpleOption.constantTooltip(HIDE_MATCHED_NAMES_TOOLTIP), true);
     private final SimpleOption<Boolean> showAutosaveIndicator = SimpleOption.ofBoolean("options.autosaveIndicator", true);
     private static final Text ONLY_SHOW_SECURE_CHAT_TOOLTIP = Text.translatable("options.onlyShowSecureChat.tooltip");
     private final SimpleOption<Boolean> onlyShowSecureChat = SimpleOption.ofBoolean("options.onlyShowSecureChat", SimpleOption.constantTooltip(ONLY_SHOW_SECURE_CHAT_TOOLTIP), false);
-    public final KeyBinding forwardKey = new KeyBinding("key.forward", GLFW.GLFW_KEY_W, KeyBinding.MOVEMENT_CATEGORY);
-    public final KeyBinding leftKey = new KeyBinding("key.left", GLFW.GLFW_KEY_A, KeyBinding.MOVEMENT_CATEGORY);
-    public final KeyBinding backKey = new KeyBinding("key.back", GLFW.GLFW_KEY_S, KeyBinding.MOVEMENT_CATEGORY);
-    public final KeyBinding rightKey = new KeyBinding("key.right", GLFW.GLFW_KEY_D, KeyBinding.MOVEMENT_CATEGORY);
-    public final KeyBinding jumpKey = new KeyBinding("key.jump", GLFW.GLFW_KEY_SPACE, KeyBinding.MOVEMENT_CATEGORY);
-    public final KeyBinding sneakKey = new StickyKeyBinding("key.sneak", GLFW.GLFW_KEY_LEFT_SHIFT, KeyBinding.MOVEMENT_CATEGORY, this.sneakToggled::getValue);
-    public final KeyBinding sprintKey = new StickyKeyBinding("key.sprint", GLFW.GLFW_KEY_LEFT_CONTROL, KeyBinding.MOVEMENT_CATEGORY, this.sprintToggled::getValue);
-    public final KeyBinding inventoryKey = new KeyBinding("key.inventory", GLFW.GLFW_KEY_E, KeyBinding.INVENTORY_CATEGORY);
-    public final KeyBinding swapHandsKey = new KeyBinding("key.swapOffhand", GLFW.GLFW_KEY_F, KeyBinding.INVENTORY_CATEGORY);
-    public final KeyBinding dropKey = new KeyBinding("key.drop", GLFW.GLFW_KEY_Q, KeyBinding.INVENTORY_CATEGORY);
-    public final KeyBinding useKey = new KeyBinding("key.use", InputUtil.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_RIGHT, KeyBinding.GAMEPLAY_CATEGORY);
-    public final KeyBinding attackKey = new KeyBinding("key.attack", InputUtil.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, KeyBinding.GAMEPLAY_CATEGORY);
-    public final KeyBinding pickItemKey = new KeyBinding("key.pickItem", InputUtil.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, KeyBinding.GAMEPLAY_CATEGORY);
-    public final KeyBinding chatKey = new KeyBinding("key.chat", GLFW.GLFW_KEY_T, KeyBinding.MULTIPLAYER_CATEGORY);
-    public final KeyBinding playerListKey = new KeyBinding("key.playerlist", GLFW.GLFW_KEY_TAB, KeyBinding.MULTIPLAYER_CATEGORY);
-    public final KeyBinding commandKey = new KeyBinding("key.command", GLFW.GLFW_KEY_SLASH, KeyBinding.MULTIPLAYER_CATEGORY);
-    public final KeyBinding socialInteractionsKey = new KeyBinding("key.socialInteractions", GLFW.GLFW_KEY_P, KeyBinding.MULTIPLAYER_CATEGORY);
-    public final KeyBinding screenshotKey = new KeyBinding("key.screenshot", GLFW.GLFW_KEY_F2, KeyBinding.MISC_CATEGORY);
-    public final KeyBinding togglePerspectiveKey = new KeyBinding("key.togglePerspective", GLFW.GLFW_KEY_F5, KeyBinding.MISC_CATEGORY);
-    public final KeyBinding smoothCameraKey = new KeyBinding("key.smoothCamera", InputUtil.UNKNOWN_KEY.getCode(), KeyBinding.MISC_CATEGORY);
-    public final KeyBinding fullscreenKey = new KeyBinding("key.fullscreen", GLFW.GLFW_KEY_F11, KeyBinding.MISC_CATEGORY);
-    public final KeyBinding spectatorOutlinesKey = new KeyBinding("key.spectatorOutlines", InputUtil.UNKNOWN_KEY.getCode(), KeyBinding.MISC_CATEGORY);
-    public final KeyBinding advancementsKey = new KeyBinding("key.advancements", GLFW.GLFW_KEY_L, KeyBinding.MISC_CATEGORY);
-    public final KeyBinding quickActionsKey = new KeyBinding("key.quickActions", GLFW.GLFW_KEY_G, KeyBinding.MISC_CATEGORY);
-    public final KeyBinding[] hotbarKeys = new KeyBinding[]{new KeyBinding("key.hotbar.1", GLFW.GLFW_KEY_1, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.2", GLFW.GLFW_KEY_2, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.3", GLFW.GLFW_KEY_3, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.4", GLFW.GLFW_KEY_4, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.5", GLFW.GLFW_KEY_5, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.6", GLFW.GLFW_KEY_6, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.7", GLFW.GLFW_KEY_7, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.8", GLFW.GLFW_KEY_8, KeyBinding.INVENTORY_CATEGORY), new KeyBinding("key.hotbar.9", GLFW.GLFW_KEY_9, KeyBinding.INVENTORY_CATEGORY)};
-    public final KeyBinding saveToolbarActivatorKey = new KeyBinding("key.saveToolbarActivator", GLFW.GLFW_KEY_C, KeyBinding.CREATIVE_CATEGORY);
-    public final KeyBinding loadToolbarActivatorKey = new KeyBinding("key.loadToolbarActivator", GLFW.GLFW_KEY_X, KeyBinding.CREATIVE_CATEGORY);
-    public final KeyBinding[] allKeys = ArrayUtils.addAll(new KeyBinding[]{this.attackKey, this.useKey, this.forwardKey, this.leftKey, this.backKey, this.rightKey, this.jumpKey, this.sneakKey, this.sprintKey, this.dropKey, this.inventoryKey, this.chatKey, this.playerListKey, this.pickItemKey, this.commandKey, this.socialInteractionsKey, this.screenshotKey, this.togglePerspectiveKey, this.smoothCameraKey, this.fullscreenKey, this.spectatorOutlinesKey, this.swapHandsKey, this.saveToolbarActivatorKey, this.loadToolbarActivatorKey, this.advancementsKey, this.quickActionsKey}, this.hotbarKeys);
+    private static final Text CHAT_DRAFTS_TOOLTIP = Text.translatable("options.chat.drafts.tooltip");
+    private final SimpleOption<Boolean> chatDrafts = SimpleOption.ofBoolean("options.chat.drafts", SimpleOption.constantTooltip(CHAT_DRAFTS_TOOLTIP), false);
+    public final KeyBinding forwardKey = new KeyBinding("key.forward", 87, KeyBinding.Category.MOVEMENT);
+    public final KeyBinding leftKey = new KeyBinding("key.left", 65, KeyBinding.Category.MOVEMENT);
+    public final KeyBinding backKey = new KeyBinding("key.back", 83, KeyBinding.Category.MOVEMENT);
+    public final KeyBinding rightKey = new KeyBinding("key.right", 68, KeyBinding.Category.MOVEMENT);
+    public final KeyBinding jumpKey = new KeyBinding("key.jump", 32, KeyBinding.Category.MOVEMENT);
+    public final KeyBinding sneakKey = new StickyKeyBinding("key.sneak", 340, KeyBinding.Category.MOVEMENT, this.sneakToggled::getValue, true);
+    public final KeyBinding sprintKey = new StickyKeyBinding("key.sprint", 341, KeyBinding.Category.MOVEMENT, this.sprintToggled::getValue, true);
+    public final KeyBinding inventoryKey = new KeyBinding("key.inventory", 69, KeyBinding.Category.INVENTORY);
+    public final KeyBinding swapHandsKey = new KeyBinding("key.swapOffhand", 70, KeyBinding.Category.INVENTORY);
+    public final KeyBinding dropKey = new KeyBinding("key.drop", 81, KeyBinding.Category.INVENTORY);
+    public final KeyBinding useKey = new StickyKeyBinding("key.use", InputUtil.Type.MOUSE, 1, KeyBinding.Category.GAMEPLAY, this.useToggled::getValue, false);
+    public final KeyBinding attackKey = new StickyKeyBinding("key.attack", InputUtil.Type.MOUSE, 0, KeyBinding.Category.GAMEPLAY, this.attackToggled::getValue, true);
+    public final KeyBinding pickItemKey = new KeyBinding("key.pickItem", InputUtil.Type.MOUSE, 2, KeyBinding.Category.GAMEPLAY);
+    public final KeyBinding chatKey = new KeyBinding("key.chat", 84, KeyBinding.Category.MULTIPLAYER);
+    public final KeyBinding playerListKey = new KeyBinding("key.playerlist", 258, KeyBinding.Category.MULTIPLAYER);
+    public final KeyBinding commandKey = new KeyBinding("key.command", 47, KeyBinding.Category.MULTIPLAYER);
+    public final KeyBinding socialInteractionsKey = new KeyBinding("key.socialInteractions", 80, KeyBinding.Category.MULTIPLAYER);
+    public final KeyBinding screenshotKey = new KeyBinding("key.screenshot", 291, KeyBinding.Category.MISC);
+    public final KeyBinding togglePerspectiveKey = new KeyBinding("key.togglePerspective", 294, KeyBinding.Category.MISC);
+    public final KeyBinding smoothCameraKey = new KeyBinding("key.smoothCamera", InputUtil.UNKNOWN_KEY.getCode(), KeyBinding.Category.MISC);
+    public final KeyBinding fullscreenKey = new KeyBinding("key.fullscreen", 300, KeyBinding.Category.MISC);
+    public final KeyBinding advancementsKey = new KeyBinding("key.advancements", 76, KeyBinding.Category.MISC);
+    public final KeyBinding quickActionsKey = new KeyBinding("key.quickActions", 71, KeyBinding.Category.MISC);
+    public final KeyBinding[] hotbarKeys = new KeyBinding[]{new KeyBinding("key.hotbar.1", 49, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.2", 50, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.3", 51, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.4", 52, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.5", 53, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.6", 54, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.7", 55, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.8", 56, KeyBinding.Category.INVENTORY), new KeyBinding("key.hotbar.9", 57, KeyBinding.Category.INVENTORY)};
+    public final KeyBinding saveToolbarActivatorKey = new KeyBinding("key.saveToolbarActivator", 67, KeyBinding.Category.CREATIVE);
+    public final KeyBinding loadToolbarActivatorKey = new KeyBinding("key.loadToolbarActivator", 88, KeyBinding.Category.CREATIVE);
+    public final KeyBinding spectatorOutlinesKey = new KeyBinding("key.spectatorOutlines", InputUtil.UNKNOWN_KEY.getCode(), KeyBinding.Category.SPECTATOR);
+    public final KeyBinding spectatorHotbarKey = new KeyBinding("key.spectatorHotbar", InputUtil.Type.MOUSE, 2, KeyBinding.Category.SPECTATOR);
+    public final KeyBinding[] allKeys = ArrayUtils.addAll(new KeyBinding[]{this.attackKey, this.useKey, this.forwardKey, this.leftKey, this.backKey, this.rightKey, this.jumpKey, this.sneakKey, this.sprintKey, this.dropKey, this.inventoryKey, this.chatKey, this.playerListKey, this.pickItemKey, this.commandKey, this.socialInteractionsKey, this.screenshotKey, this.togglePerspectiveKey, this.smoothCameraKey, this.fullscreenKey, this.spectatorOutlinesKey, this.spectatorHotbarKey, this.swapHandsKey, this.saveToolbarActivatorKey, this.loadToolbarActivatorKey, this.advancementsKey, this.quickActionsKey}, this.hotbarKeys);
     protected MinecraftClient client;
     private final File optionsFile;
     public boolean hudHidden;
@@ -376,7 +396,7 @@ public class GameOptions {
         }
         return GameOptions.getGenericValueText(optionText, i);
     }, SimpleOption.DoubleSliderCallbacks.INSTANCE, 0.5, value -> {});
-    public static final int field_43405 = 0;
+    public static final int GUI_SCALE_AUTO = 0;
     private static final int MAX_SERIALIZABLE_GUI_SCALE = 0x7FFFFFFE;
     private final SimpleOption<Integer> guiScale = new SimpleOption<Integer>("options.guiScale", SimpleOption.emptyTooltip(), (optionText, value) -> value == 0 ? Text.translatable("options.guiScale.auto") : Text.literal(Integer.toString(value)), new SimpleOption.MaxSuppliableIntCallbacks(0, () -> {
         MinecraftClient lv = MinecraftClient.getInstance();
@@ -594,6 +614,10 @@ public class GameOptions {
         return this.rawMouseInput;
     }
 
+    public SimpleOption<Boolean> getAllowCursorChanges() {
+        return this.allowCursorChanges;
+    }
+
     public SimpleOption<Boolean> getAutoJump() {
         return this.autoJump;
     }
@@ -650,8 +674,12 @@ public class GameOptions {
         return this.japaneseGlyphVariants;
     }
 
-    public SimpleOption<Boolean> getInvertYMouse() {
-        return this.invertYMouse;
+    public SimpleOption<Boolean> getInvertMouseX() {
+        return this.invertMouseX;
+    }
+
+    public SimpleOption<Boolean> getInvertMouseY() {
+        return this.invertMouseY;
     }
 
     public SimpleOption<Boolean> getDiscreteMouseScroll() {
@@ -686,7 +714,14 @@ public class GameOptions {
     }
 
     private SimpleOption<Double> createSoundVolumeOption(String key, SoundCategory category) {
-        return new SimpleOption<Double>(key, SimpleOption.emptyTooltip(), GameOptions::getPercentValueOrOffText, SimpleOption.DoubleSliderCallbacks.INSTANCE, 1.0, value -> MinecraftClient.getInstance().getSoundManager().updateSoundVolume(category, value.floatValue()));
+        return new SimpleOption<Double>(key, SimpleOption.emptyTooltip(), GameOptions::getPercentValueOrOffText, SimpleOption.DoubleSliderCallbacks.INSTANCE, 1.0, value -> {
+            MinecraftClient lv = MinecraftClient.getInstance();
+            SoundManager lv2 = lv.getSoundManager();
+            lv2.updateSoundVolume(category);
+            if (lv.world == null) {
+                SoundPreviewer.preview(lv2, category, value.floatValue());
+            }
+        });
     }
 
     public SimpleOption<Boolean> getShowSubtitles() {
@@ -721,6 +756,18 @@ public class GameOptions {
         return this.sprintToggled;
     }
 
+    public SimpleOption<Boolean> getAttackToggled() {
+        return this.attackToggled;
+    }
+
+    public SimpleOption<Boolean> getUseToggled() {
+        return this.useToggled;
+    }
+
+    public SimpleOption<Integer> getSprintWindow() {
+        return this.sprintWindow;
+    }
+
     public SimpleOption<Boolean> getHideMatchedNames() {
         return this.hideMatchedNames;
     }
@@ -731,6 +778,10 @@ public class GameOptions {
 
     public SimpleOption<Boolean> getOnlyShowSecureChat() {
         return this.onlyShowSecureChat;
+    }
+
+    public SimpleOption<Boolean> getChatDrafts() {
+        return this.chatDrafts;
     }
 
     public SimpleOption<Integer> getFov() {
@@ -803,7 +854,7 @@ public class GameOptions {
         this.optionsFile = new File(optionsFile, "options.txt");
         boolean bl = Runtime.getRuntime().maxMemory() >= 1000000000L;
         this.viewDistance = new SimpleOption<Integer>("options.renderDistance", SimpleOption.emptyTooltip(), (optionText, value) -> GameOptions.getGenericValueText(optionText, Text.translatable("options.chunks", value)), new SimpleOption.ValidatingIntSliderCallbacks(2, bl ? 32 : 16, false), 12, value -> MinecraftClient.getInstance().worldRenderer.scheduleTerrainUpdate());
-        this.simulationDistance = new SimpleOption<Integer>("options.simulationDistance", SimpleOption.emptyTooltip(), (optionText, value) -> GameOptions.getGenericValueText(optionText, Text.translatable("options.chunks", value)), new SimpleOption.ValidatingIntSliderCallbacks(5, bl ? 32 : 16, false), 12, value -> {});
+        this.simulationDistance = new SimpleOption<Integer>("options.simulationDistance", SimpleOption.emptyTooltip(), (optionText, value) -> GameOptions.getGenericValueText(optionText, Text.translatable("options.chunks", value)), new SimpleOption.ValidatingIntSliderCallbacks(SharedConstants.ALLOW_LOW_SIM_DISTANCE ? 2 : 5, bl ? 32 : 16, false), 12, value -> {});
         this.syncChunkWrites = Util.getOperatingSystem() == Util.OperatingSystem.WINDOWS;
         this.load();
     }
@@ -862,7 +913,8 @@ public class GameOptions {
         visitor.accept("chatLinks", this.chatLinks);
         visitor.accept("chatLinksPrompt", this.chatLinksPrompt);
         visitor.accept("discrete_mouse_scroll", this.discreteMouseScroll);
-        visitor.accept("invertYMouse", this.invertYMouse);
+        visitor.accept("invertXMouse", this.invertMouseX);
+        visitor.accept("invertYMouse", this.invertMouseY);
         visitor.accept("realmsNotifications", this.realmsNotifications);
         visitor.accept("showSubtitles", this.showSubtitles);
         visitor.accept("directionalAudio", this.directionalAudio);
@@ -870,6 +922,9 @@ public class GameOptions {
         visitor.accept("bobView", this.bobView);
         visitor.accept("toggleCrouch", this.sneakToggled);
         visitor.accept("toggleSprint", this.sprintToggled);
+        visitor.accept("toggleAttack", this.attackToggled);
+        visitor.accept("toggleUse", this.useToggled);
+        visitor.accept("sprintWindow", this.sprintWindow);
         visitor.accept("darkMojangStudiosBackground", this.monochromeLogo);
         visitor.accept("hideLightningFlashes", this.hideLightningFlashes);
         visitor.accept("hideSplashTexts", this.hideSplashTexts);
@@ -904,6 +959,7 @@ public class GameOptions {
         this.tutorialStep = visitor.visitObject("tutorialStep", this.tutorialStep, TutorialStep::byName, TutorialStep::getName);
         visitor.accept("mouseWheelSensitivity", this.mouseWheelSensitivity);
         visitor.accept("rawMouseInput", this.rawMouseInput);
+        visitor.accept("allowCursorChanges", this.allowCursorChanges);
         this.glDebugVerbosity = visitor.visitInt("glDebugVerbosity", this.glDebugVerbosity);
         this.skipMultiplayerWarning = visitor.visitBoolean("skipMultiplayerWarning", this.skipMultiplayerWarning);
         visitor.accept("hideMatchedNames", this.hideMatchedNames);
@@ -912,6 +968,7 @@ public class GameOptions {
         visitor.accept("showAutosaveIndicator", this.showAutosaveIndicator);
         visitor.accept("allowServerListing", this.allowServerListing);
         visitor.accept("onlyShowSecureChat", this.onlyShowSecureChat);
+        visitor.accept("saveChatDrafts", this.chatDrafts);
         visitor.accept("panoramaScrollSpeed", this.panoramaSpeed);
         visitor.accept("telemetryOptInExtra", this.telemetryOptInExtra);
         this.onboardAccessibility = visitor.visitBoolean("onboardAccessibility", this.onboardAccessibility);
@@ -922,14 +979,14 @@ public class GameOptions {
         for (KeyBinding keyBinding : this.allKeys) {
             String string2;
             String string = keyBinding.getBoundKeyTranslationKey();
-            if (string.equals(string2 = visitor.visitString("key_" + keyBinding.getTranslationKey(), string))) continue;
+            if (string.equals(string2 = visitor.visitString("key_" + keyBinding.getId(), string))) continue;
             keyBinding.setBoundKey(InputUtil.fromTranslationKey(string2));
         }
         for (SoundCategory soundCategory : SoundCategory.values()) {
             visitor.accept("soundCategory_" + soundCategory.getName(), this.soundVolumeLevels.get((Object)soundCategory));
         }
         for (PlayerModelPart playerModelPart : PlayerModelPart.values()) {
-            boolean bl = this.enabledPlayerModelParts.contains((Object)playerModelPart);
+            boolean bl = this.enabledPlayerModelParts.contains(playerModelPart);
             boolean bl2 = visitor.visitBoolean("modelPart_" + playerModelPart.getName(), bl);
             if (bl2 == bl) continue;
             this.setPlayerModelPart(playerModelPart, bl2);
@@ -1076,7 +1133,7 @@ public class GameOptions {
 
                 @Override
                 public <T> void accept(String key, SimpleOption<T> option) {
-                    option.getCodec().encodeStart(JsonOps.INSTANCE, (JsonElement)option.getValue()).ifError(error -> LOGGER.error("Error saving option " + String.valueOf(option) + ": " + String.valueOf(error))).ifSuccess(json -> {
+                    option.getCodec().encodeStart(JsonOps.INSTANCE, (JsonElement)option.getValue()).ifError(error -> LOGGER.error("Error saving option {}: {}", (Object)option, (Object)error.message())).ifSuccess(json -> {
                         this.print(key);
                         printWriter.println(GSON.toJson((JsonElement)json));
                     });
@@ -1157,12 +1214,12 @@ public class GameOptions {
         if (enabled) {
             this.enabledPlayerModelParts.add(part);
         } else {
-            this.enabledPlayerModelParts.remove((Object)part);
+            this.enabledPlayerModelParts.remove(part);
         }
     }
 
     public boolean isPlayerModelPartEnabled(PlayerModelPart part) {
-        return this.enabledPlayerModelParts.contains((Object)part);
+        return this.enabledPlayerModelParts.contains(part);
     }
 
     public CloudRenderMode getCloudRenderModeValue() {

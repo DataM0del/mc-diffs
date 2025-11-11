@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.minecraft.advancement.PlayerAdvancementTracker;
 import net.minecraft.advancement.criterion.Criteria;
@@ -45,7 +46,7 @@ import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.dialog.type.Dialog;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityPose;
+import net.minecraft.entity.EntityPosition;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -65,12 +66,13 @@ import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.AbstractHorseEntity;
 import net.minecraft.entity.passive.HappyGhastEntity;
+import net.minecraft.entity.passive.ParrotEntity;
 import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.entity.passive.StriderEntity;
+import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.entity.player.PlayerPosition;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
@@ -80,6 +82,7 @@ import net.minecraft.item.FilledMapItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.map.MapState;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.PacketCallbacks;
 import net.minecraft.network.encryption.PublicPlayerSession;
 import net.minecraft.network.message.ChatVisibility;
@@ -137,6 +140,7 @@ import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.scoreboard.ScoreAccess;
 import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.scoreboard.ScoreboardCriterion;
+import net.minecraft.scoreboard.ServerScoreboard;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.screen.HorseScreenHandler;
 import net.minecraft.screen.NamedScreenHandlerFactory;
@@ -167,12 +171,14 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.stat.ServerStatHandler;
 import net.minecraft.stat.Stat;
 import net.minecraft.stat.Stats;
+import net.minecraft.storage.NbtReadView;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Arm;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
@@ -191,8 +197,8 @@ import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.village.TradeOfferList;
@@ -204,6 +210,7 @@ import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldProperties;
 import net.minecraft.world.biome.source.BiomeAccess;
+import net.minecraft.world.debug.DebugSubscriptionType;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -277,6 +284,9 @@ extends PlayerEntity {
     private Vec3d movement = Vec3d.ZERO;
     private PlayerInput playerInput = PlayerInput.DEFAULT;
     private final Set<EnderPearlEntity> enderPearls = new HashSet<EnderPearlEntity>();
+    private long shoulderMountTime;
+    private NbtCompound leftShoulderNbt = new NbtCompound();
+    private NbtCompound rightShoulderNbt = new NbtCompound();
     private final ScreenHandlerSyncHandler screenHandlerSyncHandler = new ScreenHandlerSyncHandler(){
         private final LoadingCache<Component<?>, Integer> componentHashCache = CacheBuilder.newBuilder().maximumSize(256L).build(new CacheLoader<Component<?>, Integer>(){
             private final DynamicOps<HashCode> hashOps;
@@ -352,7 +362,7 @@ extends PlayerEntity {
 
         @Override
         public boolean shouldReceiveFeedback() {
-            return ServerPlayerEntity.this.getWorld().getGameRules().getBoolean(GameRules.SEND_COMMAND_FEEDBACK);
+            return ServerPlayerEntity.this.getEntityWorld().getGameRules().getBoolean(GameRules.SEND_COMMAND_FEEDBACK);
         }
 
         @Override
@@ -370,15 +380,17 @@ extends PlayerEntity {
             ServerPlayerEntity.this.sendMessage(message);
         }
     };
+    private Set<DebugSubscriptionType<?>> subscribedTypes = Set.of();
     private int screenHandlerSyncId;
     public boolean notInAnyWorld;
 
     public ServerPlayerEntity(MinecraftServer server, ServerWorld world, GameProfile profile, SyncedClientOptions clientOptions) {
         super(world, profile);
+        this.server = server;
         this.textStream = server.createFilterer(this);
         this.interactionManager = server.getPlayerInteractionManager(this);
+        this.interactionManager.setGameMode(this.getServerGameMode(null), null);
         this.recipeBook = new ServerRecipeBook((key, adder) -> server.getRecipeManager().forEachRecipeDisplay(key, adder));
-        this.server = server;
         this.statHandler = server.getPlayerManager().createStatHandler(this);
         this.advancementTracker = server.getPlayerManager().getAdvancementTracker(this);
         this.setClientOptions(clientOptions);
@@ -387,61 +399,9 @@ extends PlayerEntity {
 
     @Override
     public BlockPos getWorldSpawnPos(ServerWorld world, BlockPos basePos) {
-        Box lv = this.getDimensions(EntityPose.STANDING).getBoxAt(Vec3d.ZERO);
-        BlockPos lv2 = basePos;
-        if (world.getDimension().hasSkyLight() && world.getServer().getSaveProperties().getGameMode() != GameMode.ADVENTURE) {
-            long l;
-            long m;
-            int i = Math.max(0, this.server.getSpawnRadius(world));
-            int j = MathHelper.floor(world.getWorldBorder().getDistanceInsideBorder(basePos.getX(), basePos.getZ()));
-            if (j < i) {
-                i = j;
-            }
-            if (j <= 1) {
-                i = 1;
-            }
-            int k = (m = (l = (long)(i * 2 + 1)) * l) > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int)m;
-            int n = this.calculateSpawnOffsetMultiplier(k);
-            int o = Random.create().nextInt(k);
-            for (int p = 0; p < k; ++p) {
-                int q = (o + n * p) % k;
-                int r = q % (i * 2 + 1);
-                int s = q / (i * 2 + 1);
-                int t = basePos.getX() + r - i;
-                int u = basePos.getZ() + s - i;
-                try {
-                    lv2 = SpawnLocating.findOverworldSpawn(world, t, u);
-                    if (lv2 == null || !this.canSpawnIn(world, lv.offset(lv2.toBottomCenterPos()))) continue;
-                    return lv2;
-                } catch (Exception exception) {
-                    int v = p;
-                    int w = i;
-                    CrashReport lv3 = CrashReport.create(exception, "Searching for spawn");
-                    CrashReportSection lv4 = lv3.addElement("Spawn Lookup");
-                    lv4.add("Origin", basePos::toString);
-                    lv4.add("Radius", () -> Integer.toString(w));
-                    lv4.add("Candidate", () -> "[" + t + "," + u + "]");
-                    lv4.add("Progress", () -> v + " out of " + k);
-                    throw new CrashException(lv3);
-                }
-            }
-            lv2 = basePos;
-        }
-        while (!this.canSpawnIn(world, lv.offset(lv2.toBottomCenterPos())) && lv2.getY() < world.getTopYInclusive()) {
-            lv2 = lv2.up();
-        }
-        while (this.canSpawnIn(world, lv.offset(lv2.down().toBottomCenterPos())) && lv2.getY() > world.getBottomY() + 1) {
-            lv2 = lv2.down();
-        }
-        return lv2;
-    }
-
-    private boolean canSpawnIn(ServerWorld world, Box box) {
-        return world.isSpaceEmpty(this, box, true);
-    }
-
-    private int calculateSpawnOffsetMultiplier(int horizontalSpawnArea) {
-        return horizontalSpawnArea <= 16 ? horizontalSpawnArea - 1 : 17;
+        CompletableFuture<Vec3d> completableFuture = SpawnLocating.locateSpawnPos(world, basePos);
+        this.server.runTasks(completableFuture::isDone);
+        return BlockPos.ofFloored(completableFuture.join());
     }
 
     @Override
@@ -450,13 +410,16 @@ extends PlayerEntity {
         this.sculkShriekerWarningManager = view.read("warden_spawn_tracker", SculkShriekerWarningManager.CODEC).orElseGet(SculkShriekerWarningManager::new);
         this.enteredNetherPos = view.read("entered_nether_pos", Vec3d.CODEC).orElse(null);
         this.seenCredits = view.getBoolean("seenCredits", false);
-        view.read("recipeBook", ServerRecipeBook.Packed.CODEC).ifPresent(arg -> this.recipeBook.unpack((ServerRecipeBook.Packed)arg, recipeKey -> this.server.getRecipeManager().get((RegistryKey<Recipe<?>>)recipeKey).isPresent()));
+        view.read("recipeBook", ServerRecipeBook.Packed.CODEC).ifPresent(recipeBook -> this.recipeBook.unpack((ServerRecipeBook.Packed)recipeBook, recipeKey -> this.server.getRecipeManager().get((RegistryKey<Recipe<?>>)recipeKey).isPresent()));
         if (this.isSleeping()) {
             this.wakeUp();
         }
         this.respawn = view.read("respawn", Respawn.CODEC).orElse(null);
         this.spawnExtraParticlesOnFall = view.getBoolean("spawn_extra_particles_on_fall", false);
         this.startRaidPos = view.read("raid_omen_position", BlockPos.CODEC).orElse(null);
+        this.interactionManager.setGameMode(this.getServerGameMode(ServerPlayerEntity.gameModeFromData(view, "playerGameType")), ServerPlayerEntity.gameModeFromData(view, "previousPlayerGameType"));
+        this.setLeftShoulderNbt(view.read("ShoulderEntityLeft", NbtCompound.CODEC).orElseGet(NbtCompound::new));
+        this.setRightShoulderNbt(view.read("ShoulderEntityRight", NbtCompound.CODEC).orElseGet(NbtCompound::new));
     }
 
     @Override
@@ -468,11 +431,17 @@ extends PlayerEntity {
         view.putNullable("entered_nether_pos", Vec3d.CODEC, this.enteredNetherPos);
         this.writeRootVehicle(view);
         view.put("recipeBook", ServerRecipeBook.Packed.CODEC, this.recipeBook.pack());
-        view.putString(DIMENSION_KEY, this.getWorld().getRegistryKey().getValue().toString());
+        view.putString(DIMENSION_KEY, this.getEntityWorld().getRegistryKey().getValue().toString());
         view.putNullable("respawn", Respawn.CODEC, this.respawn);
         view.putBoolean("spawn_extra_particles_on_fall", this.spawnExtraParticlesOnFall);
         view.putNullable("raid_omen_position", BlockPos.CODEC, this.startRaidPos);
         this.writeEnderPearls(view);
+        if (!this.getLeftShoulderNbt().isEmpty()) {
+            view.put("ShoulderEntityLeft", NbtCompound.CODEC, this.getLeftShoulderNbt());
+        }
+        if (!this.getRightShoulderNbt().isEmpty()) {
+            view.put("ShoulderEntityRight", NbtCompound.CODEC, this.getRightShoulderNbt());
+        }
     }
 
     private void writeRootVehicle(WriteView view) {
@@ -490,7 +459,7 @@ extends PlayerEntity {
         if (optional.isEmpty()) {
             return;
         }
-        ServerWorld lv = this.getWorld();
+        ServerWorld lv = this.getEntityWorld();
         Entity lv2 = EntityType.loadEntityWithPassengers(optional.get().getReadView("Entity"), (World)lv, SpawnReason.LOAD, entity -> {
             if (!lv.tryLoadEntity((Entity)entity)) {
                 return null;
@@ -502,11 +471,11 @@ extends PlayerEntity {
         }
         UUID uUID = optional.get().read("Attach", Uuids.INT_STREAM_CODEC).orElse(null);
         if (lv2.getUuid().equals(uUID)) {
-            this.startRiding(lv2, true);
+            this.startRiding(lv2, true, false);
         } else {
             for (Entity lv3 : lv2.getPassengersDeep()) {
                 if (!lv3.getUuid().equals(uUID)) continue;
-                this.startRiding(lv3, true);
+                this.startRiding(lv3, true, false);
                 break;
             }
         }
@@ -529,7 +498,7 @@ extends PlayerEntity {
                 }
                 WriteView lv3 = lv.add();
                 lv2.saveData(lv3);
-                lv3.put(ENDER_PEARLS_DIMENSION_KEY, World.CODEC, lv2.getWorld().getRegistryKey());
+                lv3.put(ENDER_PEARLS_DIMENSION_KEY, World.CODEC, lv2.getEntityWorld().getRegistryKey());
             }
         }
     }
@@ -543,7 +512,7 @@ extends PlayerEntity {
         if (optional.isEmpty()) {
             return;
         }
-        ServerWorld lv = this.getWorld().getServer().getWorld(optional.get());
+        ServerWorld lv = this.getEntityWorld().getServer().getWorld(optional.get());
         if (lv != null) {
             Entity lv2 = EntityType.loadEntityWithPassengers(view, (World)lv, SpawnReason.LOAD, enderPearl -> {
                 if (!lv.tryLoadEntity((Entity)enderPearl)) {
@@ -633,7 +602,7 @@ extends PlayerEntity {
         if ((lv = this.getCameraEntity()) != this) {
             if (lv.isAlive()) {
                 this.updatePositionAndAngles(lv.getX(), lv.getY(), lv.getZ(), lv.getYaw(), lv.getPitch());
-                this.getWorld().getChunkManager().updatePosition(this);
+                this.getEntityWorld().getChunkManager().updatePosition(this);
                 if (this.shouldDismount()) {
                     this.setCameraEntity(this);
                 }
@@ -682,6 +651,22 @@ extends PlayerEntity {
         try {
             if (!this.isSpectator() || !this.isRegionUnloaded()) {
                 super.tick();
+                if (!this.currentScreenHandler.canUse(this)) {
+                    this.closeHandledScreen();
+                    this.currentScreenHandler = this.playerScreenHandler;
+                }
+                this.hungerManager.update(this);
+                this.incrementStat(Stats.PLAY_TIME);
+                this.incrementStat(Stats.TOTAL_WORLD_TIME);
+                if (this.isAlive()) {
+                    this.incrementStat(Stats.TIME_SINCE_DEATH);
+                }
+                if (this.isSneaky()) {
+                    this.incrementStat(Stats.SNEAK_TIME);
+                }
+                if (!this.isSleeping()) {
+                    this.incrementStat(Stats.TIME_SINCE_REST);
+                }
             }
             for (int i = 0; i < this.getInventory().size(); ++i) {
                 ItemStack lv = this.getInventory().getStack(i);
@@ -736,7 +721,7 @@ extends PlayerEntity {
     private void sendMapPacket(ItemStack stack) {
         Packet<?> lv3;
         MapIdComponent lv = stack.get(DataComponentTypes.MAP_ID);
-        MapState lv2 = FilledMapItem.getMapState(lv, (World)this.getWorld());
+        MapState lv2 = FilledMapItem.getMapState(lv, (World)this.getEntityWorld());
         if (lv2 != null && (lv3 = lv2.getPlayerMarkerPacket(lv, this)) != null) {
             this.networkHandler.sendPacket(lv3);
         }
@@ -744,7 +729,7 @@ extends PlayerEntity {
 
     @Override
     protected void tickHunger() {
-        if (this.getWorld().getDifficulty() == Difficulty.PEACEFUL && this.getWorld().getGameRules().getBoolean(GameRules.NATURAL_REGENERATION)) {
+        if (this.getEntityWorld().getDifficulty() == Difficulty.PEACEFUL && this.getEntityWorld().getGameRules().getBoolean(GameRules.NATURAL_REGENERATION)) {
             if (this.age % 20 == 0) {
                 float f;
                 if (this.getHealth() < this.getMaxHealth()) {
@@ -761,6 +746,71 @@ extends PlayerEntity {
     }
 
     @Override
+    public void handleShoulderEntities() {
+        this.playShoulderEntitySound(this.getLeftShoulderNbt());
+        this.playShoulderEntitySound(this.getRightShoulderNbt());
+        if (this.fallDistance > 0.5 || this.isTouchingWater() || this.getAbilities().flying || this.isSleeping() || this.inPowderSnow) {
+            this.dropShoulderEntities();
+        }
+    }
+
+    private void playShoulderEntitySound(NbtCompound nbt) {
+        EntityType lv;
+        if (nbt.isEmpty() || nbt.getBoolean("Silent", false)) {
+            return;
+        }
+        if (this.random.nextInt(200) == 0 && (lv = (EntityType)nbt.get("id", EntityType.CODEC).orElse(null)) == EntityType.PARROT && !ParrotEntity.imitateNearbyMob(this.getEntityWorld(), this)) {
+            this.getEntityWorld().playSound(null, this.getX(), this.getY(), this.getZ(), ParrotEntity.getRandomSound(this.getEntityWorld(), this.random), this.getSoundCategory(), 1.0f, ParrotEntity.getSoundPitch(this.random));
+        }
+    }
+
+    public boolean mountOntoShoulder(NbtCompound shoulderNbt) {
+        if (this.hasVehicle() || !this.isOnGround() || this.isTouchingWater() || this.inPowderSnow) {
+            return false;
+        }
+        if (this.getLeftShoulderNbt().isEmpty()) {
+            this.setLeftShoulderNbt(shoulderNbt);
+            this.shoulderMountTime = this.getEntityWorld().getTime();
+            return true;
+        }
+        if (this.getRightShoulderNbt().isEmpty()) {
+            this.setRightShoulderNbt(shoulderNbt);
+            this.shoulderMountTime = this.getEntityWorld().getTime();
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void dropShoulderEntities() {
+        if (this.shoulderMountTime + 20L < this.getEntityWorld().getTime()) {
+            this.spawnShoulderEntity(this.getLeftShoulderNbt());
+            this.setLeftShoulderNbt(new NbtCompound());
+            this.spawnShoulderEntity(this.getRightShoulderNbt());
+            this.setRightShoulderNbt(new NbtCompound());
+        }
+    }
+
+    private void spawnShoulderEntity(NbtCompound nbt) {
+        ServerWorld serverWorld = this.getEntityWorld();
+        if (serverWorld instanceof ServerWorld) {
+            ServerWorld lv = serverWorld;
+            if (!nbt.isEmpty()) {
+                try (ErrorReporter.Logging lv2 = new ErrorReporter.Logging(this.getErrorReporterContext(), LOGGER);){
+                    EntityType.getEntityFromData(NbtReadView.create(lv2.makeChild(() -> ".shoulder"), lv.getRegistryManager(), nbt), lv, SpawnReason.LOAD).ifPresent(entity -> {
+                        if (entity instanceof TameableEntity) {
+                            TameableEntity lv = (TameableEntity)entity;
+                            lv.setOwner(this);
+                        }
+                        entity.setPosition(this.getX(), this.getY() + (double)0.7f, this.getZ());
+                        lv.tryLoadEntity((Entity)entity);
+                    });
+                }
+            }
+        }
+    }
+
+    @Override
     public void onLanding() {
         if (this.getHealth() > 0.0f && this.fallStartPos != null) {
             Criteria.FALL_FROM_HEIGHT.trigger(this, this.fallStartPos);
@@ -771,7 +821,7 @@ extends PlayerEntity {
 
     public void tickFallStartPos() {
         if (this.fallDistance > 0.0 && this.fallStartPos == null) {
-            this.fallStartPos = this.getPos();
+            this.fallStartPos = this.getEntityPos();
             if (this.currentExplosionImpactPos != null && this.currentExplosionImpactPos.y <= this.fallStartPos.y) {
                 Criteria.FALL_AFTER_EXPLOSION.trigger(this, this.currentExplosionImpactPos, this.explodedBy);
             }
@@ -781,7 +831,7 @@ extends PlayerEntity {
     public void tickVehicleInLavaRiding() {
         if (this.getVehicle() != null && this.getVehicle().isInLava()) {
             if (this.vehicleInLavaRidingPos == null) {
-                this.vehicleInLavaRidingPos = this.getPos();
+                this.vehicleInLavaRidingPos = this.getEntityPos();
             } else {
                 Criteria.RIDE_ENTITY_IN_LAVA.trigger(this, this.vehicleInLavaRidingPos);
             }
@@ -792,13 +842,13 @@ extends PlayerEntity {
     }
 
     private void updateScores(ScoreboardCriterion criterion, int score) {
-        this.getScoreboard().forEachScore(criterion, this, innerScore -> innerScore.setScore(score));
+        this.getEntityWorld().getScoreboard().forEachScore(criterion, this, innerScore -> innerScore.setScore(score));
     }
 
     @Override
     public void onDeath(DamageSource damageSource) {
         this.emitGameEvent(GameEvent.ENTITY_DIE);
-        boolean bl = this.getWorld().getGameRules().getBoolean(GameRules.SHOW_DEATH_MESSAGES);
+        boolean bl = this.getEntityWorld().getGameRules().getBoolean(GameRules.SHOW_DEATH_MESSAGES);
         if (bl) {
             Text lv = this.getDamageTracker().getDeathMessage();
             this.networkHandler.send(new DeathMessageS2CPacket(this.getId(), lv), PacketCallbacks.of(() -> {
@@ -820,20 +870,20 @@ extends PlayerEntity {
             this.networkHandler.sendPacket(new DeathMessageS2CPacket(this.getId(), ScreenTexts.EMPTY));
         }
         this.dropShoulderEntities();
-        if (this.getWorld().getGameRules().getBoolean(GameRules.FORGIVE_DEAD_PLAYERS)) {
+        if (this.getEntityWorld().getGameRules().getBoolean(GameRules.FORGIVE_DEAD_PLAYERS)) {
             this.forgiveMobAnger();
         }
         if (!this.isSpectator()) {
-            this.drop(this.getWorld(), damageSource);
+            this.drop(this.getEntityWorld(), damageSource);
         }
-        this.getScoreboard().forEachScore(ScoreboardCriterion.DEATH_COUNT, this, ScoreAccess::incrementScore);
+        this.getEntityWorld().getScoreboard().forEachScore(ScoreboardCriterion.DEATH_COUNT, this, ScoreAccess::incrementScore);
         LivingEntity lv3 = this.getPrimeAdversary();
         if (lv3 != null) {
             this.incrementStat(Stats.KILLED_BY.getOrCreateStat(lv3.getType()));
             lv3.updateKilledAdvancementCriterion(this, damageSource);
             this.onKilledBy(lv3);
         }
-        this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
         this.incrementStat(Stats.DEATHS);
         this.resetStat(Stats.CUSTOM.getOrCreateStat(Stats.TIME_SINCE_DEATH));
         this.resetStat(Stats.CUSTOM.getOrCreateStat(Stats.TIME_SINCE_REST));
@@ -841,13 +891,13 @@ extends PlayerEntity {
         this.setFrozenTicks(0);
         this.setOnFire(false);
         this.getDamageTracker().update();
-        this.setLastDeathPos(Optional.of(GlobalPos.create(this.getWorld().getRegistryKey(), this.getBlockPos())));
+        this.setLastDeathPos(Optional.of(GlobalPos.create(this.getEntityWorld().getRegistryKey(), this.getBlockPos())));
         this.setLoaded(false);
     }
 
     private void forgiveMobAnger() {
         Box lv = new Box(this.getBlockPos()).expand(32.0, 10.0, 32.0);
-        this.getWorld().getEntitiesByClass(MobEntity.class, lv, EntityPredicates.EXCEPT_SPECTATOR).stream().filter(entity -> entity instanceof Angerable).forEach(entity -> ((Angerable)((Object)entity)).forgive(this.getWorld(), this));
+        this.getEntityWorld().getEntitiesByClass(MobEntity.class, lv, EntityPredicates.EXCEPT_SPECTATOR).stream().filter(entity -> entity instanceof Angerable).forEach(entity -> ((Angerable)((Object)entity)).forgive(this.getEntityWorld(), this));
     }
 
     @Override
@@ -856,10 +906,11 @@ extends PlayerEntity {
             return;
         }
         super.updateKilledAdvancementCriterion(entityKilled, damageSource);
-        this.getScoreboard().forEachScore(ScoreboardCriterion.TOTAL_KILL_COUNT, this, ScoreAccess::incrementScore);
+        ServerScoreboard lv = this.getEntityWorld().getScoreboard();
+        lv.forEachScore(ScoreboardCriterion.TOTAL_KILL_COUNT, this, ScoreAccess::incrementScore);
         if (entityKilled instanceof PlayerEntity) {
             this.incrementStat(Stats.PLAYER_KILLS);
-            this.getScoreboard().forEachScore(ScoreboardCriterion.PLAYER_KILL_COUNT, this, ScoreAccess::incrementScore);
+            lv.forEachScore(ScoreboardCriterion.PLAYER_KILL_COUNT, this, ScoreAccess::incrementScore);
         } else {
             this.incrementStat(Stats.MOB_KILLS);
         }
@@ -870,9 +921,10 @@ extends PlayerEntity {
 
     private void updateScoreboardScore(ScoreHolder targetScoreHolder, ScoreHolder aboutScoreHolder, ScoreboardCriterion[] criterions) {
         int i;
-        Team lv = this.getScoreboard().getScoreHolderTeam(aboutScoreHolder.getNameForScoreboard());
-        if (lv != null && (i = lv.getColor().getColorIndex()) >= 0 && i < criterions.length) {
-            this.getScoreboard().forEachScore(criterions[i], targetScoreHolder, ScoreAccess::incrementScore);
+        ServerScoreboard lv = this.getEntityWorld().getScoreboard();
+        Team lv2 = lv.getScoreHolderTeam(aboutScoreHolder.getNameForScoreboard());
+        if (lv2 != null && (i = lv2.getColor().getColorIndex()) >= 0 && i < criterions.length) {
+            lv.forEachScore(criterions[i], targetScoreHolder, ScoreAccess::incrementScore);
         }
     }
 
@@ -914,11 +966,11 @@ extends PlayerEntity {
             Optional<RespawnPos> optional = ServerPlayerEntity.findRespawnPosition(lv2, lv, alive);
             if (optional.isPresent()) {
                 RespawnPos lv3 = optional.get();
-                return new TeleportTarget(lv2, lv3.pos(), Vec3d.ZERO, lv3.yaw(), 0.0f, postDimensionTransition);
+                return new TeleportTarget(lv2, lv3.pos(), Vec3d.ZERO, lv3.yaw(), lv3.pitch(), postDimensionTransition);
             }
-            return TeleportTarget.missingSpawnBlock(this.server.getOverworld(), this, postDimensionTransition);
+            return TeleportTarget.missingSpawnBlock(this, postDimensionTransition);
         }
-        return new TeleportTarget(this.server.getOverworld(), this, postDimensionTransition);
+        return TeleportTarget.noRespawnPointSet(this, postDimensionTransition);
     }
 
     public boolean canReceiveWaypoints() {
@@ -928,7 +980,7 @@ extends PlayerEntity {
     @Override
     protected void updateAttribute(RegistryEntry<EntityAttribute> attribute) {
         if (attribute.matches(EntityAttributes.WAYPOINT_RECEIVE_RANGE)) {
-            ServerWaypointHandler lv = this.getWorld().getWaypointHandler();
+            ServerWaypointHandler lv = this.getEntityWorld().getWaypointHandler();
             if (this.getAttributes().getValue(attribute) > 0.0) {
                 lv.addPlayer(this);
             } else {
@@ -939,39 +991,41 @@ extends PlayerEntity {
     }
 
     private static Optional<RespawnPos> findRespawnPosition(ServerWorld world, Respawn respawn, boolean bl) {
-        BlockPos lv = respawn.pos;
-        float f = respawn.angle;
+        WorldProperties.SpawnPoint lv = respawn.respawnData;
+        BlockPos lv2 = lv.getPos();
+        float f = lv.yaw();
+        float g = lv.pitch();
         boolean bl2 = respawn.forced;
-        BlockState lv2 = world.getBlockState(lv);
-        Block lv3 = lv2.getBlock();
-        if (lv3 instanceof RespawnAnchorBlock && (bl2 || lv2.get(RespawnAnchorBlock.CHARGES) > 0) && RespawnAnchorBlock.isNether(world)) {
-            Optional<Vec3d> optional = RespawnAnchorBlock.findRespawnPosition(EntityType.PLAYER, world, lv);
+        BlockState lv3 = world.getBlockState(lv2);
+        Block lv4 = lv3.getBlock();
+        if (lv4 instanceof RespawnAnchorBlock && (bl2 || lv3.get(RespawnAnchorBlock.CHARGES) > 0) && RespawnAnchorBlock.isNether(world)) {
+            Optional<Vec3d> optional = RespawnAnchorBlock.findRespawnPosition(EntityType.PLAYER, world, lv2);
             if (!bl2 && bl && optional.isPresent()) {
-                world.setBlockState(lv, (BlockState)lv2.with(RespawnAnchorBlock.CHARGES, lv2.get(RespawnAnchorBlock.CHARGES) - 1), Block.NOTIFY_ALL);
+                world.setBlockState(lv2, (BlockState)lv3.with(RespawnAnchorBlock.CHARGES, lv3.get(RespawnAnchorBlock.CHARGES) - 1), Block.NOTIFY_ALL);
             }
-            return optional.map(respawnPos -> RespawnPos.fromCurrentPos(respawnPos, lv));
+            return optional.map(respawnPos -> RespawnPos.fromCurrentPos(respawnPos, lv2, 0.0f));
         }
-        if (lv3 instanceof BedBlock && BedBlock.isBedWorking(world)) {
-            return BedBlock.findWakeUpPosition(EntityType.PLAYER, (CollisionView)world, lv, (Direction)lv2.get(BedBlock.FACING), f).map(respawnPos -> RespawnPos.fromCurrentPos(respawnPos, lv));
+        if (lv4 instanceof BedBlock && BedBlock.isBedWorking(world)) {
+            return BedBlock.findWakeUpPosition(EntityType.PLAYER, (CollisionView)world, lv2, (Direction)lv3.get(BedBlock.FACING), f).map(respawnPos -> RespawnPos.fromCurrentPos(respawnPos, lv2, 0.0f));
         }
         if (!bl2) {
             return Optional.empty();
         }
-        boolean bl3 = lv3.canMobSpawnInside(lv2);
-        BlockState lv4 = world.getBlockState(lv.up());
-        boolean bl4 = lv4.getBlock().canMobSpawnInside(lv4);
+        boolean bl3 = lv4.canMobSpawnInside(lv3);
+        BlockState lv5 = world.getBlockState(lv2.up());
+        boolean bl4 = lv5.getBlock().canMobSpawnInside(lv5);
         if (bl3 && bl4) {
-            return Optional.of(new RespawnPos(new Vec3d((double)lv.getX() + 0.5, (double)lv.getY() + 0.1, (double)lv.getZ() + 0.5), f));
+            return Optional.of(new RespawnPos(new Vec3d((double)lv2.getX() + 0.5, (double)lv2.getY() + 0.1, (double)lv2.getZ() + 0.5), f, g));
         }
         return Optional.empty();
     }
 
     public void detachForDimensionChange() {
         this.detach();
-        this.getWorld().removePlayer(this, Entity.RemovalReason.CHANGED_DIMENSION);
+        this.getEntityWorld().removePlayer(this, Entity.RemovalReason.CHANGED_DIMENSION);
         if (!this.notInAnyWorld) {
             this.notInAnyWorld = true;
-            this.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.GAME_WON, GameStateChangeS2CPacket.field_33328));
+            this.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.GAME_WON, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
             this.seenCredits = true;
         }
     }
@@ -983,16 +1037,16 @@ extends PlayerEntity {
             return null;
         }
         if (arg.missingRespawnBlock()) {
-            this.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.NO_RESPAWN_BLOCK, GameStateChangeS2CPacket.field_33328));
+            this.networkHandler.sendPacket(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.NO_RESPAWN_BLOCK, GameStateChangeS2CPacket.DEMO_OPEN_SCREEN));
         }
         ServerWorld lv = arg.world();
-        ServerWorld lv2 = this.getWorld();
+        ServerWorld lv2 = this.getEntityWorld();
         RegistryKey<World> lv3 = lv2.getRegistryKey();
         if (!arg.asPassenger()) {
             this.dismountVehicle();
         }
         if (lv.getRegistryKey() == lv3) {
-            this.networkHandler.requestTeleport(PlayerPosition.fromTeleportTarget(arg), arg.relatives());
+            this.networkHandler.requestTeleport(EntityPosition.fromTeleportTarget(arg), arg.relatives());
             this.networkHandler.syncWithPlayerPosition();
             arg.postTeleportTransition().onTransition(this);
             return this;
@@ -1008,12 +1062,12 @@ extends PlayerEntity {
         Profiler lv6 = Profilers.get();
         lv6.push("moving");
         if (lv3 == World.OVERWORLD && lv.getRegistryKey() == World.NETHER) {
-            this.enteredNetherPos = this.getPos();
+            this.enteredNetherPos = this.getEntityPos();
         }
         lv6.pop();
         lv6.push("placing");
         this.setServerWorld(lv);
-        this.networkHandler.requestTeleport(PlayerPosition.fromTeleportTarget(arg), arg.relatives());
+        this.networkHandler.requestTeleport(EntityPosition.fromTeleportTarget(arg), arg.relatives());
         this.networkHandler.syncWithPlayerPosition();
         lv.onDimensionChanged(this);
         lv6.pop();
@@ -1032,13 +1086,14 @@ extends PlayerEntity {
     }
 
     @Override
-    public void rotate(float yaw, float pitch) {
-        this.networkHandler.sendPacket(new PlayerRotationS2CPacket(yaw, pitch));
+    public void rotate(float yaw, boolean relativeYaw, float pitch, boolean relativePitch) {
+        super.rotate(yaw, relativeYaw, pitch, relativePitch);
+        this.networkHandler.sendPacket(new PlayerRotationS2CPacket(yaw, relativeYaw, pitch, relativePitch));
     }
 
     private void worldChanged(ServerWorld origin) {
         RegistryKey<World> lv = origin.getRegistryKey();
-        RegistryKey<World> lv2 = this.getWorld().getRegistryKey();
+        RegistryKey<World> lv2 = this.getEntityWorld().getRegistryKey();
         Criteria.CHANGED_DIMENSION.trigger(this, lv, lv2);
         if (lv == World.NETHER && lv2 == World.OVERWORLD && this.enteredNetherPos != null) {
             Criteria.NETHER_TRAVEL.trigger(this, this.enteredNetherPos);
@@ -1067,11 +1122,11 @@ extends PlayerEntity {
 
     @Override
     public Either<PlayerEntity.SleepFailureReason, Unit> trySleep(BlockPos pos) {
-        Direction lv = this.getWorld().getBlockState(pos).get(HorizontalFacingBlock.FACING);
+        Direction lv = this.getEntityWorld().getBlockState(pos).get(HorizontalFacingBlock.FACING);
         if (this.isSleeping() || !this.isAlive()) {
             return Either.left(PlayerEntity.SleepFailureReason.OTHER_PROBLEM);
         }
-        if (!this.getWorld().getDimension().natural()) {
+        if (!this.getEntityWorld().getDimension().natural()) {
             return Either.left(PlayerEntity.SleepFailureReason.NOT_POSSIBLE_HERE);
         }
         if (!this.isBedWithinRange(pos, lv)) {
@@ -1080,15 +1135,15 @@ extends PlayerEntity {
         if (this.isBedObstructed(pos, lv)) {
             return Either.left(PlayerEntity.SleepFailureReason.OBSTRUCTED);
         }
-        this.setSpawnPoint(new Respawn(this.getWorld().getRegistryKey(), pos, this.getYaw(), false), true);
-        if (this.getWorld().isDay()) {
+        this.setSpawnPoint(new Respawn(WorldProperties.SpawnPoint.create(this.getEntityWorld().getRegistryKey(), pos, this.getYaw(), this.getPitch()), false), true);
+        if (this.getEntityWorld().isDay()) {
             return Either.left(PlayerEntity.SleepFailureReason.NOT_POSSIBLE_NOW);
         }
         if (!this.isCreative()) {
             double d = 8.0;
             double e = 5.0;
             Vec3d lv2 = Vec3d.ofBottomCenter(pos);
-            List<HostileEntity> list = this.getWorld().getEntitiesByClass(HostileEntity.class, new Box(lv2.getX() - 8.0, lv2.getY() - 5.0, lv2.getZ() - 8.0, lv2.getX() + 8.0, lv2.getY() + 5.0, lv2.getZ() + 8.0), entity -> entity.isAngryAt(this.getWorld(), this));
+            List<HostileEntity> list = this.getEntityWorld().getEntitiesByClass(HostileEntity.class, new Box(lv2.getX() - 8.0, lv2.getY() - 5.0, lv2.getZ() - 8.0, lv2.getX() + 8.0, lv2.getY() + 5.0, lv2.getZ() + 8.0), entity -> entity.isAngryAt(this.getEntityWorld(), this));
             if (!list.isEmpty()) {
                 return Either.left(PlayerEntity.SleepFailureReason.NOT_SAFE);
             }
@@ -1097,10 +1152,10 @@ extends PlayerEntity {
             this.incrementStat(Stats.SLEEP_IN_BED);
             Criteria.SLEPT_IN_BED.trigger(this);
         });
-        if (!this.getWorld().isSleepingEnabled()) {
+        if (!this.getEntityWorld().isSleepingEnabled()) {
             this.sendMessage(Text.translatable("sleep.not_possible"), true);
         }
-        this.getWorld().updateSleepingPlayers();
+        this.getEntityWorld().updateSleepingPlayers();
         return either;
     }
 
@@ -1127,7 +1182,7 @@ extends PlayerEntity {
     @Override
     public void wakeUp(boolean skipSleepTimer, boolean updateSleepingPlayers) {
         if (this.isSleeping()) {
-            this.getWorld().getChunkManager().sendToNearbyPlayers(this, new EntityAnimationS2CPacket(this, EntityAnimationS2CPacket.WAKE_UP));
+            this.getEntityWorld().getChunkManager().sendToNearbyPlayers(this, new EntityAnimationS2CPacket(this, EntityAnimationS2CPacket.WAKE_UP));
         }
         super.wakeUp(skipSleepTimer, updateSleepingPlayers);
         if (this.networkHandler != null) {
@@ -1152,7 +1207,7 @@ extends PlayerEntity {
         if (this.spawnExtraParticlesOnFall && onGround && this.fallDistance > 0.0) {
             Vec3d lv = landedPosition.toCenterPos().add(0.0, 0.5, 0.0);
             int i = (int)MathHelper.clamp(50.0 * this.fallDistance, 0.0, 200.0);
-            this.getWorld().spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, state), lv.x, lv.y, lv.z, i, 0.3f, 0.3f, 0.3f, 0.15f);
+            this.getEntityWorld().spawnParticles(new BlockStateParticleEffect(ParticleTypes.BLOCK, state), lv.x, lv.y, lv.z, i, 0.3f, 0.3f, 0.3f, 0.15f);
             this.spawnExtraParticlesOnFall = false;
         }
         super.fall(heightDifference, onGround, state, landedPosition);
@@ -1161,21 +1216,21 @@ extends PlayerEntity {
     @Override
     public void onExplodedBy(@Nullable Entity entity) {
         super.onExplodedBy(entity);
-        this.currentExplosionImpactPos = this.getPos();
+        this.currentExplosionImpactPos = this.getEntityPos();
         this.explodedBy = entity;
         this.setIgnoreFallDamageFromCurrentExplosion(entity != null && entity.getType() == EntityType.WIND_CHARGE);
     }
 
     @Override
     protected void tickCramming() {
-        if (this.getWorld().getTickManager().shouldTick()) {
+        if (this.getEntityWorld().getTickManager().shouldTick()) {
             super.tickCramming();
         }
     }
 
     @Override
     public void openEditSignScreen(SignBlockEntity sign, boolean front) {
-        this.networkHandler.sendPacket(new BlockUpdateS2CPacket(this.getWorld(), sign.getPos()));
+        this.networkHandler.sendPacket(new BlockUpdateS2CPacket(this.getEntityWorld(), sign.getPos()));
         this.networkHandler.sendPacket(new SignEditorOpenS2CPacket(sign.getPos(), front));
     }
 
@@ -1343,13 +1398,13 @@ extends PlayerEntity {
     @Override
     public void increaseStat(Stat<?> stat, int amount) {
         this.statHandler.increaseStat(this, stat, amount);
-        this.getScoreboard().forEachScore(stat, this, score -> score.incrementScore(amount));
+        this.getEntityWorld().getScoreboard().forEachScore(stat, this, score -> score.incrementScore(amount));
     }
 
     @Override
     public void resetStat(Stat<?> stat) {
         this.statHandler.setStat(this, stat, 0);
-        this.getScoreboard().forEachScore(stat, this, ScoreAccess::resetScore);
+        this.getEntityWorld().getScoreboard().forEachScore(stat, this, ScoreAccess::resetScore);
     }
 
     @Override
@@ -1453,7 +1508,7 @@ extends PlayerEntity {
         } else {
             this.getAttributes().setBaseFrom(oldPlayer.getAttributes());
             this.setHealth(this.getMaxHealth());
-            if (this.getWorld().getGameRules().getBoolean(GameRules.KEEP_INVENTORY) || oldPlayer.isSpectator()) {
+            if (this.getEntityWorld().getGameRules().getBoolean(GameRules.KEEP_INVENTORY) || oldPlayer.isSpectator()) {
                 this.getInventory().clone(oldPlayer.getInventory());
                 this.experienceLevel = oldPlayer.experienceLevel;
                 this.totalExperience = oldPlayer.totalExperience;
@@ -1463,7 +1518,7 @@ extends PlayerEntity {
         }
         this.enchantingTableSeed = oldPlayer.enchantingTableSeed;
         this.enderChestInventory = oldPlayer.enderChestInventory;
-        this.getDataTracker().set(PLAYER_MODEL_PARTS, (Byte)oldPlayer.getDataTracker().get(PLAYER_MODEL_PARTS));
+        this.getDataTracker().set(PLAYER_MODE_CUSTOMIZATION_ID, (Byte)oldPlayer.getDataTracker().get(PLAYER_MODE_CUSTOMIZATION_ID));
         this.syncedExperience = -1;
         this.syncedHealth = -1.0f;
         this.syncedFoodLevel = -1;
@@ -1471,8 +1526,9 @@ extends PlayerEntity {
         this.seenCredits = oldPlayer.seenCredits;
         this.enteredNetherPos = oldPlayer.enteredNetherPos;
         this.chunkFilter = oldPlayer.chunkFilter;
-        this.setShoulderEntityLeft(oldPlayer.getShoulderEntityLeft());
-        this.setShoulderEntityRight(oldPlayer.getShoulderEntityRight());
+        this.subscribedTypes = oldPlayer.subscribedTypes;
+        this.setLeftShoulderNbt(oldPlayer.getLeftShoulderNbt());
+        this.setRightShoulderNbt(oldPlayer.getRightShoulderNbt());
         this.setLastDeathPos(oldPlayer.getLastDeathPos());
     }
 
@@ -1482,7 +1538,7 @@ extends PlayerEntity {
         this.networkHandler.sendPacket(new EntityStatusEffectS2CPacket(this.getId(), effect, true));
         if (effect.equals(StatusEffects.LEVITATION)) {
             this.levitationStartTick = this.age;
-            this.levitationStartPos = this.getPos();
+            this.levitationStartPos = this.getEntityPos();
         }
         Criteria.EFFECTS_CHANGED.trigger(this, source);
     }
@@ -1507,12 +1563,12 @@ extends PlayerEntity {
 
     @Override
     public void requestTeleport(double destX, double destY, double destZ) {
-        this.networkHandler.requestTeleport(new PlayerPosition(new Vec3d(destX, destY, destZ), Vec3d.ZERO, 0.0f, 0.0f), PositionFlag.combine(PositionFlag.DELTA, PositionFlag.ROT));
+        this.networkHandler.requestTeleport(new EntityPosition(new Vec3d(destX, destY, destZ), Vec3d.ZERO, 0.0f, 0.0f), PositionFlag.combine(PositionFlag.DELTA, PositionFlag.ROT));
     }
 
     @Override
     public void requestTeleportOffset(double offsetX, double offsetY, double offsetZ) {
-        this.networkHandler.requestTeleport(new PlayerPosition(new Vec3d(offsetX, offsetY, offsetZ), Vec3d.ZERO, 0.0f, 0.0f), PositionFlag.VALUES);
+        this.networkHandler.requestTeleport(new EntityPosition(new Vec3d(offsetX, offsetY, offsetZ), Vec3d.ZERO, 0.0f, 0.0f), PositionFlag.VALUES);
     }
 
     @Override
@@ -1538,12 +1594,12 @@ extends PlayerEntity {
 
     @Override
     public void addCritParticles(Entity target) {
-        this.getWorld().getChunkManager().sendToNearbyPlayers(this, new EntityAnimationS2CPacket(target, EntityAnimationS2CPacket.CRIT));
+        this.getEntityWorld().getChunkManager().sendToNearbyPlayers(this, new EntityAnimationS2CPacket(target, EntityAnimationS2CPacket.CRIT));
     }
 
     @Override
     public void addEnchantedHitParticles(Entity target) {
-        this.getWorld().getChunkManager().sendToNearbyPlayers(this, new EntityAnimationS2CPacket(target, EntityAnimationS2CPacket.ENCHANTED_HIT));
+        this.getEntityWorld().getChunkManager().sendToNearbyPlayers(this, new EntityAnimationS2CPacket(target, EntityAnimationS2CPacket.ENCHANTED_HIT));
     }
 
     @Override
@@ -1556,8 +1612,8 @@ extends PlayerEntity {
     }
 
     @Override
-    public ServerWorld getWorld() {
-        return (ServerWorld)super.getWorld();
+    public ServerWorld getEntityWorld() {
+        return (ServerWorld)super.getEntityWorld();
     }
 
     public boolean changeGameMode(GameMode gameMode) {
@@ -1573,7 +1629,7 @@ extends PlayerEntity {
         } else {
             this.setCameraEntity(this);
             if (bl) {
-                EnchantmentHelper.applyLocationBasedEffects(this.getWorld(), this);
+                EnchantmentHelper.applyLocationBasedEffects(this.getEntityWorld(), this);
             }
         }
         this.sendAbilitiesUpdate();
@@ -1592,7 +1648,7 @@ extends PlayerEntity {
     }
 
     public ServerCommandSource getCommandSource() {
-        return new ServerCommandSource(this.getCommandOutput(), this.getPos(), this.getRotationClient(), this.getWorld(), this.getPermissionLevel(), this.getName().getString(), this.getDisplayName(), this.server, this);
+        return new ServerCommandSource(this.getCommandOutput(), this.getEntityPos(), this.getRotationClient(), this.getEntityWorld(), this.getPermissionLevel(), this.getStringifiedName(), this.getDisplayName(), this.server, this);
     }
 
     public void sendMessage(Text message) {
@@ -1637,13 +1693,13 @@ extends PlayerEntity {
         this.filterText = clientOptions.filtersText();
         this.allowServerListing = clientOptions.allowsServerListing();
         this.particlesMode = clientOptions.particleStatus();
-        this.getDataTracker().set(PLAYER_MODEL_PARTS, (byte)clientOptions.playerModelParts());
-        this.getDataTracker().set(MAIN_ARM, (byte)clientOptions.mainArm().getId());
+        this.getDataTracker().set(PLAYER_MODE_CUSTOMIZATION_ID, (byte)clientOptions.playerModelParts());
+        this.getDataTracker().set(MAIN_ARM_ID, (byte)clientOptions.mainArm().getId());
     }
 
     public SyncedClientOptions getClientOptions() {
-        byte i = (Byte)this.getDataTracker().get(PLAYER_MODEL_PARTS);
-        Arm lv = Arm.BY_ID.apply(((Byte)this.getDataTracker().get(MAIN_ARM)).byteValue());
+        byte i = (Byte)this.getDataTracker().get(PLAYER_MODE_CUSTOMIZATION_ID);
+        Arm lv = Arm.BY_ID.apply(((Byte)this.getDataTracker().get(MAIN_ARM_ID)).byteValue());
         return new SyncedClientOptions(this.language, this.viewDistance, this.clientChatVisibility, this.clientChatColorsEnabled, i, lv, this.filterText, this.allowServerListing, this.particlesMode);
     }
 
@@ -1676,7 +1732,7 @@ extends PlayerEntity {
 
     @Override
     public int getPermissionLevel() {
-        return this.server.getPermissionLevel(this.getGameProfile());
+        return this.server.getPermissionLevel(this.getPlayerConfigEntry());
     }
 
     public void updateLastActionTime() {
@@ -1709,13 +1765,13 @@ extends PlayerEntity {
         Entity lv = this.getCameraEntity();
         Entity entity2 = this.cameraEntity = entity == null ? this : entity;
         if (lv != this.cameraEntity) {
-            World world = this.cameraEntity.getWorld();
+            World world = this.cameraEntity.getEntityWorld();
             if (world instanceof ServerWorld) {
                 ServerWorld lv2 = (ServerWorld)world;
                 this.teleport(lv2, this.cameraEntity.getX(), this.cameraEntity.getY(), this.cameraEntity.getZ(), Set.of(), this.getYaw(), this.getPitch(), false);
             }
             if (entity != null) {
-                this.getWorld().getChunkManager().updatePosition(this);
+                this.getEntityWorld().getChunkManager().updatePosition(this);
             }
             this.networkHandler.sendPacket(new SetCameraEntityS2CPacket(this.cameraEntity));
             this.networkHandler.syncWithPlayerPosition();
@@ -1830,8 +1886,8 @@ extends PlayerEntity {
     }
 
     @Nullable
-    private static GameMode gameModeFromData(@Nullable ReadView view, String key) {
-        return view != null ? (GameMode)view.read(key, GameMode.INDEX_CODEC).orElse(null) : null;
+    private static GameMode gameModeFromData(ReadView view, String key) {
+        return view.read(key, GameMode.INDEX_CODEC).orElse(null);
     }
 
     private GameMode getServerGameMode(@Nullable GameMode backupGameMode) {
@@ -1840,10 +1896,6 @@ extends PlayerEntity {
             return lv;
         }
         return backupGameMode != null ? backupGameMode : this.server.getDefaultGameMode();
-    }
-
-    public void readGameModeData(@Nullable ReadView view) {
-        this.interactionManager.setGameMode(this.getServerGameMode(ServerPlayerEntity.gameModeFromData(view, "playerGameType")), ServerPlayerEntity.gameModeFromData(view, "previousPlayerGameType"));
     }
 
     private void writeGameModeData(WriteView view) {
@@ -1930,10 +1982,10 @@ extends PlayerEntity {
     }
 
     @Override
-    public boolean startRiding(Entity entity, boolean force) {
-        if (super.startRiding(entity, force)) {
+    public boolean startRiding(Entity entity, boolean force, boolean emitEvent) {
+        if (super.startRiding(entity, force, emitEvent)) {
             entity.updatePassengerPosition(this);
-            this.networkHandler.requestTeleport(new PlayerPosition(this.getPos(), Vec3d.ZERO, 0.0f, 0.0f), PositionFlag.ROT);
+            this.networkHandler.requestTeleport(new EntityPosition(this.getEntityPos(), Vec3d.ZERO, 0.0f, 0.0f), PositionFlag.ROT);
             if (entity instanceof LivingEntity) {
                 LivingEntity lv = (LivingEntity)entity;
                 this.server.getPlayerManager().sendStatusEffects(lv, this.networkHandler);
@@ -1991,7 +2043,7 @@ extends PlayerEntity {
 
     @Override
     protected float getDamageAgainst(Entity target, float baseDamage, DamageSource damageSource) {
-        return EnchantmentHelper.getDamage(this.getWorld(), this.getWeaponStack(), target, damageSource, baseDamage);
+        return EnchantmentHelper.getDamage(this.getEntityWorld(), this.getWeaponStack(), target, damageSource, baseDamage);
     }
 
     @Override
@@ -2027,8 +2079,26 @@ extends PlayerEntity {
         return this.enderPearls;
     }
 
+    public NbtCompound getLeftShoulderNbt() {
+        return this.leftShoulderNbt;
+    }
+
+    protected void setLeftShoulderNbt(NbtCompound leftShoulderNbt) {
+        this.leftShoulderNbt = leftShoulderNbt;
+        this.setLeftShoulderParrotVariant(ServerPlayerEntity.readParrotVariant(leftShoulderNbt));
+    }
+
+    public NbtCompound getRightShoulderNbt() {
+        return this.rightShoulderNbt;
+    }
+
+    protected void setRightShoulderNbt(NbtCompound rightShoulderNbt) {
+        this.rightShoulderNbt = rightShoulderNbt;
+        this.setRightShoulderParrotVariant(ServerPlayerEntity.readParrotVariant(rightShoulderNbt));
+    }
+
     public long handleThrownEnderPearl(EnderPearlEntity enderPearl) {
-        World world = enderPearl.getWorld();
+        World world = enderPearl.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             ChunkPos lv2 = enderPearl.getChunkPos();
@@ -2044,9 +2114,20 @@ extends PlayerEntity {
         return ChunkTicketType.ENDER_PEARL.expiryTicks();
     }
 
+    public void setSubscribedTypes(Set<DebugSubscriptionType<?>> subscribedTypes) {
+        this.subscribedTypes = Set.copyOf(subscribedTypes);
+    }
+
+    public Set<DebugSubscriptionType<?>> getSubscribedTypes() {
+        if (!this.server.getSubscriberTracker().canSubscribe(this)) {
+            return Set.of();
+        }
+        return this.subscribedTypes;
+    }
+
     @Override
-    public /* synthetic */ World getWorld() {
-        return this.getWorld();
+    public /* synthetic */ World getEntityWorld() {
+        return this.getEntityWorld();
     }
 
     @Override
@@ -2055,27 +2136,32 @@ extends PlayerEntity {
         return this.teleportTo(teleportTarget);
     }
 
-    public record Respawn(RegistryKey<World> dimension, BlockPos pos, float angle, boolean forced) {
-        public static final Codec<Respawn> CODEC = RecordCodecBuilder.create(instance -> instance.group(World.CODEC.optionalFieldOf("dimension", World.OVERWORLD).forGetter(Respawn::dimension), ((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(Respawn::pos), Codec.FLOAT.optionalFieldOf("angle", Float.valueOf(0.0f)).forGetter(Respawn::angle), Codec.BOOL.optionalFieldOf("forced", false).forGetter(Respawn::forced)).apply((Applicative<Respawn, ?>)instance, Respawn::new));
+    public record Respawn(WorldProperties.SpawnPoint respawnData, boolean forced) {
+        public static final Codec<Respawn> CODEC = RecordCodecBuilder.create(instance -> instance.group(WorldProperties.SpawnPoint.MAP_CODEC.forGetter(Respawn::respawnData), Codec.BOOL.optionalFieldOf("forced", false).forGetter(Respawn::forced)).apply((Applicative<Respawn, ?>)instance, Respawn::new));
 
         static RegistryKey<World> getDimension(@Nullable Respawn respawn) {
-            return respawn != null ? respawn.dimension() : World.OVERWORLD;
+            return respawn != null ? respawn.respawnData().getDimension() : World.OVERWORLD;
         }
 
         public boolean posEquals(@Nullable Respawn respawn) {
-            return respawn != null && this.dimension == respawn.dimension && this.pos.equals(respawn.pos);
+            return respawn != null && this.respawnData.globalPos().equals(respawn.respawnData.globalPos());
         }
     }
 
-    record RespawnPos(Vec3d pos, float yaw) {
-        public static RespawnPos fromCurrentPos(Vec3d respawnPos, BlockPos currentPos) {
-            return new RespawnPos(respawnPos, RespawnPos.getYaw(respawnPos, currentPos));
+    record RespawnPos(Vec3d pos, float yaw, float pitch) {
+        public static RespawnPos fromCurrentPos(Vec3d respawnPos, BlockPos currentPos, float f) {
+            return new RespawnPos(respawnPos, RespawnPos.getYaw(respawnPos, currentPos), f);
         }
 
         private static float getYaw(Vec3d respawnPos, BlockPos currentPos) {
             Vec3d lv = Vec3d.ofBottomCenter(currentPos).subtract(respawnPos).normalize();
             return (float)MathHelper.wrapDegrees(MathHelper.atan2(lv.z, lv.x) * 57.2957763671875 - 90.0);
         }
+    }
+
+    public record SavePos(Optional<RegistryKey<World>> dimension, Optional<Vec3d> position, Optional<Vec2f> rotation) {
+        public static final MapCodec<SavePos> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(World.CODEC.optionalFieldOf(ServerPlayerEntity.DIMENSION_KEY).forGetter(SavePos::dimension), Vec3d.CODEC.optionalFieldOf("Pos").forGetter(SavePos::position), Vec2f.CODEC.optionalFieldOf("Rotation").forGetter(SavePos::rotation)).apply((Applicative<SavePos, ?>)instance, SavePos::new));
+        public static final SavePos EMPTY = new SavePos(Optional.empty(), Optional.empty(), Optional.empty());
     }
 }
 

@@ -96,7 +96,7 @@ implements RangedAttackMob {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (this.getWorld().isClient && this.isInvisible()) {
+        if (this.getEntityWorld().isClient() && this.isInvisible()) {
             --this.mirrorSpellTimer;
             if (this.mirrorSpellTimer < 0) {
                 this.mirrorSpellTimer = 0;
@@ -111,9 +111,9 @@ implements RangedAttackMob {
                     this.mirrorCopyOffsets[1][j] = new Vec3d((double)(-6.0f + (float)this.random.nextInt(13)) * 0.5, Math.max(0, this.random.nextInt(6) - 4), (double)(-6.0f + (float)this.random.nextInt(13)) * 0.5);
                 }
                 for (j = 0; j < 16; ++j) {
-                    this.getWorld().addParticleClient(ParticleTypes.CLOUD, this.getParticleX(0.5), this.getRandomBodyY(), this.getBodyZ(0.5), 0.0, 0.0, 0.0);
+                    this.getEntityWorld().addParticleClient(ParticleTypes.CLOUD, this.getParticleX(0.5), this.getRandomBodyY(), this.getBodyZ(0.5), 0.0, 0.0, 0.0);
                 }
-                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ILLUSIONER_MIRROR_MOVE, this.getSoundCategory(), 1.0f, 1.0f, false);
+                this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ILLUSIONER_MIRROR_MOVE, this.getSoundCategory(), 1.0f, 1.0f, false);
             } else if (this.hurtTime == this.maxHurtTime - 1) {
                 this.mirrorSpellTimer = 3;
                 for (int k = 0; k < 4; ++k) {
@@ -175,7 +175,7 @@ implements RangedAttackMob {
         double e = target.getBodyY(0.3333333333333333) - lv3.getY();
         double g = target.getZ() - this.getZ();
         double h = Math.sqrt(d * d + g * g);
-        World world = this.getWorld();
+        World world = this.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv4 = (ServerWorld)world;
             ProjectileEntity.spawnWithVelocity(lv3, lv4, lv2, d, e + h * (double)0.2f, g, 1.6f, 14 - lv4.getDifficulty().getId() * 4);
@@ -254,7 +254,7 @@ implements RangedAttackMob {
             if (IllusionerEntity.this.getTarget().getId() == this.targetId) {
                 return false;
             }
-            return IllusionerEntity.this.getWorld().getLocalDifficulty(IllusionerEntity.this.getBlockPos()).isHarderThan(Difficulty.NORMAL.ordinal());
+            return IllusionerEntity.this.getEntityWorld().getLocalDifficulty(IllusionerEntity.this.getBlockPos()).isHarderThan(Difficulty.NORMAL.ordinal());
         }
 
         @Override

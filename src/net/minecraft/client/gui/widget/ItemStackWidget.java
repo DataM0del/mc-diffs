@@ -45,11 +45,15 @@ extends ClickableWidget {
             context.drawStackOverlay(this.client.textRenderer, this.stack, this.getX() + this.xOffset, this.getY() + this.yOffset, null);
         }
         if (this.isFocused()) {
-            context.drawBorder(this.getX(), this.getY(), this.getWidth(), this.getHeight(), Colors.WHITE);
+            context.drawStrokedRectangle(this.getX(), this.getY(), this.getWidth(), this.getHeight(), Colors.WHITE);
         }
         if (this.hasTooltip && this.isSelected()) {
-            context.drawItemTooltip(this.client.textRenderer, this.stack, mouseX, mouseY);
+            this.renderTooltip(context, mouseX, mouseY);
         }
+    }
+
+    protected void renderTooltip(DrawContext context, int mouseX, int mouseY) {
+        context.drawItemTooltip(this.client.textRenderer, this.stack, mouseX, mouseY);
     }
 
     @Override

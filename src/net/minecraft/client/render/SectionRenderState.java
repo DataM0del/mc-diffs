@@ -19,6 +19,7 @@ import java.util.OptionalInt;
 import java.util.SequencedCollection;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.RenderPipelines;
@@ -33,7 +34,7 @@ public record SectionRenderState(EnumMap<BlockRenderLayer, List<RenderPass.Rende
         VertexFormat.IndexType lv2 = this.maxIndicesRequired == 0 ? null : lv.getIndexType();
         BlockRenderLayer[] lvs = group.getLayers();
         MinecraftClient lv3 = MinecraftClient.getInstance();
-        boolean bl = false;
+        boolean bl = SharedConstants.HOTKEYS && lv3.wireFrame;
         Framebuffer lv4 = group.getFramebuffer();
         try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Section layers for " + group.getName(), lv4.getColorAttachmentView(), OptionalInt.empty(), lv4.getDepthAttachmentView(), OptionalDouble.empty());){
             RenderSystem.bindDefaultUniforms(renderPass);

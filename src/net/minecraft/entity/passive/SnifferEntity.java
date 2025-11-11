@@ -48,7 +48,6 @@ import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.network.DebugInfoSender;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -144,7 +143,7 @@ extends AnimalEntity {
     }
 
     private Vec3d getDigLocation() {
-        return this.getPos().add(this.getRotationVecClient().multiply(2.25));
+        return this.getEntityPos().add(this.getRotationVecClient().multiply(2.25));
     }
 
     @Override
@@ -248,7 +247,7 @@ extends AnimalEntity {
 
     private SnifferEntity setDigging() {
         this.dataTracker.set(FINISH_DIG_TIME, this.age + 120);
-        this.getWorld().sendEntityStatus(this, EntityStatuses.START_DIGGING);
+        this.getEntityWorld().sendEntityStatus(this, EntityStatuses.START_DIGGING);
         return this;
     }
 
@@ -260,7 +259,7 @@ extends AnimalEntity {
     }
 
     Optional<BlockPos> findSniffingTargetPos() {
-        return IntStream.range(0, 5).mapToObj(i -> FuzzyTargeting.find(this, 10 + 2 * i, 3)).filter(Objects::nonNull).map(BlockPos::ofFloored).filter(pos -> this.getWorld().getWorldBorder().contains((BlockPos)pos)).map(BlockPos::down).filter(this::isDiggable).findFirst();
+        return IntStream.range(0, 5).mapToObj(i -> FuzzyTargeting.find(this, 10 + 2 * i, 3)).filter(Objects::nonNull).map(BlockPos::ofFloored).filter(pos -> this.getEntityWorld().getWorldBorder().contains((BlockPos)pos)).map(BlockPos::down).filter(this::isDiggable).findFirst();
     }
 
     boolean canDig() {
@@ -268,14 +267,14 @@ extends AnimalEntity {
     }
 
     private boolean isDiggable(BlockPos pos) {
-        return this.getWorld().getBlockState(pos).isIn(BlockTags.SNIFFER_DIGGABLE_BLOCK) && this.getExploredPositions().noneMatch(arg2 -> GlobalPos.create(this.getWorld().getRegistryKey(), pos).equals(arg2)) && Optional.ofNullable(this.getNavigation().findPathTo(pos, 1)).map(Path::reachesTarget).orElse(false) != false;
+        return this.getEntityWorld().getBlockState(pos).isIn(BlockTags.SNIFFER_DIGGABLE_BLOCK) && this.getExploredPositions().noneMatch(arg2 -> GlobalPos.create(this.getEntityWorld().getRegistryKey(), pos).equals(arg2)) && Optional.ofNullable(this.getNavigation().findPathTo(pos, 1)).map(Path::reachesTarget).orElse(false) != false;
     }
 
     private void dropSeeds() {
         ServerWorld lv;
         block3: {
             block2: {
-                World world = this.getWorld();
+                World world = this.getEntityWorld();
                 if (!(world instanceof ServerWorld)) break block2;
                 lv = (ServerWorld)world;
                 if (this.dataTracker.get(FINISH_DIG_TIME) == this.age) break block3;
@@ -284,7 +283,7 @@ extends AnimalEntity {
         }
         BlockPos lv2 = this.getDigPos();
         this.forEachGiftedItem(lv, LootTables.SNIFFER_DIGGING_GAMEPLAY, (arg2, arg3) -> {
-            ItemEntity lv = new ItemEntity(this.getWorld(), lv2.getX(), lv2.getY(), lv2.getZ(), (ItemStack)arg3);
+            ItemEntity lv = new ItemEntity(this.getEntityWorld(), lv2.getX(), lv2.getY(), lv2.getZ(), (ItemStack)arg3);
             lv.setToDefaultPickupDelay();
             arg2.spawnEntity(lv);
         });
@@ -296,26 +295,26 @@ extends AnimalEntity {
         boolean bl2 = bl = diggingAnimationState.getTimeInMilliseconds(this.age) > 1700L && diggingAnimationState.getTimeInMilliseconds(this.age) < 6000L;
         if (bl) {
             BlockPos lv = this.getDigPos();
-            BlockState lv2 = this.getWorld().getBlockState(lv.down());
+            BlockState lv2 = this.getEntityWorld().getBlockState(lv.down());
             if (lv2.getRenderType() != BlockRenderType.INVISIBLE) {
                 for (int i = 0; i < 30; ++i) {
                     Vec3d lv3 = Vec3d.ofCenter(lv).add(0.0, -0.65f, 0.0);
-                    this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
+                    this.getEntityWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
                 }
                 if (this.age % 10 == 0) {
-                    this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), lv2.getSoundGroup().getHitSound(), this.getSoundCategory(), 0.5f, 0.5f, false);
+                    this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), lv2.getSoundGroup().getHitSound(), this.getSoundCategory(), 0.5f, 0.5f, false);
                 }
             }
         }
         if (this.age % 10 == 0) {
-            this.getWorld().emitGameEvent(GameEvent.ENTITY_ACTION, this.getDigPos(), GameEvent.Emitter.of(this));
+            this.getEntityWorld().emitGameEvent(GameEvent.ENTITY_ACTION, this.getDigPos(), GameEvent.Emitter.of(this));
         }
         return this;
     }
 
     private SnifferEntity addExploredPosition(BlockPos pos) {
         List list = this.getExploredPositions().limit(20L).collect(Collectors.toList());
-        list.add(0, GlobalPos.create(this.getWorld().getRegistryKey(), pos));
+        list.add(0, GlobalPos.create(this.getEntityWorld().getRegistryKey(), pos));
         this.getBrain().remember(MemoryModuleType.SNIFFER_EXPLORED_POSITIONS, list);
         return this;
     }
@@ -337,7 +336,7 @@ extends AnimalEntity {
     @Override
     public void breed(ServerWorld world, AnimalEntity other) {
         ItemStack lv = new ItemStack(Items.SNIFFER_EGG);
-        ItemEntity lv2 = new ItemEntity(world, this.getPos().getX(), this.getPos().getY(), this.getPos().getZ(), lv);
+        ItemEntity lv2 = new ItemEntity(world, this.getEntityPos().getX(), this.getEntityPos().getY(), this.getEntityPos().getZ(), lv);
         lv2.setToDefaultPickupDelay();
         this.breed(world, other, null);
         this.playSound(SoundEvents.BLOCK_SNIFFER_EGG_PLOP, 1.0f, (this.random.nextFloat() - this.random.nextFloat()) * 0.2f + 0.5f);
@@ -377,12 +376,12 @@ extends AnimalEntity {
 
     @Override
     protected void playEatSound() {
-        this.getWorld().playSoundFromEntity(null, this, SoundEvents.ENTITY_SNIFFER_EAT, SoundCategory.NEUTRAL, 1.0f, MathHelper.nextBetween(this.getWorld().random, 0.8f, 1.2f));
+        this.getEntityWorld().playSoundFromEntity(null, this, SoundEvents.ENTITY_SNIFFER_EAT, SoundCategory.NEUTRAL, 1.0f, MathHelper.nextBetween(this.getEntityWorld().random, 0.8f, 1.2f));
     }
 
     private void playSearchingSound() {
-        if (this.getWorld().isClient() && this.age % 20 == 0) {
-            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_SNIFFER_SEARCHING, this.getSoundCategory(), 1.0f, 1.0f, false);
+        if (this.getEntityWorld().isClient() && this.age % 20 == 0) {
+            this.getEntityWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_SNIFFER_SEARCHING, this.getSoundCategory(), 1.0f, 1.0f, false);
         }
     }
 
@@ -458,12 +457,6 @@ extends AnimalEntity {
         SnifferBrain.updateActivities(this);
         lv.pop();
         super.mobTick(world);
-    }
-
-    @Override
-    protected void sendAiDebugData() {
-        super.sendAiDebugData();
-        DebugInfoSender.sendBrainDebugData(this);
     }
 
     public static enum State {

@@ -196,7 +196,7 @@ NamedScreenHandlerFactory {
             string = "Lectern";
             lv = Text.literal("Lectern");
         } else {
-            string = player.getName().getString();
+            string = player.getStringifiedName();
             lv = player.getDisplayName();
         }
         Vec3d lv2 = Vec3d.ofCenter(this.pos);

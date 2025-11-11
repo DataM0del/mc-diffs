@@ -5,6 +5,7 @@ package net.minecraft.util.dynamic;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import java.util.function.Function;
 import net.minecraft.util.dynamic.Codecs;
 
 public record Range<T extends Comparable<T>>(T minInclusive, T maxInclusive) {
@@ -41,6 +42,10 @@ public record Range<T extends Comparable<T>>(T minInclusive, T maxInclusive) {
             return DataResult.success(new Range<T>(minInclusive, maxInclusive));
         }
         return DataResult.error(() -> "min_inclusive must be less than or equal to max_inclusive");
+    }
+
+    public <S extends Comparable<S>> Range<S> map(Function<? super T, ? extends S> f) {
+        return new Range<Comparable>((Comparable)f.apply(this.minInclusive), (Comparable)f.apply(this.maxInclusive));
     }
 
     public boolean contains(T value) {

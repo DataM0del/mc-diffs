@@ -32,14 +32,14 @@ public class SeekWaterTask {
             Iterable<BlockPos> iterable = BlockPos.iterateOutwards(lv3, range, range, range);
             for (BlockPos lv4 : iterable) {
                 if (lv4.getX() == lv3.getX() && lv4.getZ() == lv3.getZ()) continue;
-                BlockState lv5 = entity.getWorld().getBlockState(lv4.up());
-                BlockState lv6 = entity.getWorld().getBlockState(lv4);
+                BlockState lv5 = entity.getEntityWorld().getBlockState(lv4.up());
+                BlockState lv6 = entity.getEntityWorld().getBlockState(lv4);
                 if (!lv6.isOf(Blocks.WATER)) continue;
                 if (lv5.isAir()) {
                     lv = lv4.toImmutable();
                     break;
                 }
-                if (lv2 != null || lv4.isWithinDistance(entity.getPos(), 1.5)) continue;
+                if (lv2 != null || lv4.isWithinDistance(entity.getEntityPos(), 1.5)) continue;
                 lv2 = lv4.toImmutable();
             }
             if (lv == null) {

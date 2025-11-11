@@ -80,7 +80,7 @@ public class SocialInteractionsManager {
 
     public void setPlayerOnline(PlayerListEntry player) {
         GameProfile gameProfile = player.getProfile();
-        this.playerNameByUuid.put(gameProfile.getName(), gameProfile.getId());
+        this.playerNameByUuid.put(gameProfile.name(), gameProfile.id());
         Screen screen = this.client.currentScreen;
         if (screen instanceof SocialInteractionsScreen) {
             SocialInteractionsScreen lv = (SocialInteractionsScreen)screen;

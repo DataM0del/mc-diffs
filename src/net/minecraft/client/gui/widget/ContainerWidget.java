@@ -9,6 +9,7 @@ package net.minecraft.client.gui.widget;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ParentElement;
 import net.minecraft.client.gui.navigation.GuiNavigation;
@@ -63,21 +64,21 @@ implements ParentElement {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        boolean bl = this.checkScrollbarDragged(mouseX, mouseY, button);
-        return ParentElement.super.mouseClicked(mouseX, mouseY, button) || bl;
+    public boolean mouseClicked(Click click, boolean doubled) {
+        boolean bl2 = this.checkScrollbarDragged(click);
+        return ParentElement.super.mouseClicked(click, doubled) || bl2;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        super.mouseReleased(mouseX, mouseY, button);
-        return ParentElement.super.mouseReleased(mouseX, mouseY, button);
+    public boolean mouseReleased(Click click) {
+        super.mouseReleased(click);
+        return ParentElement.super.mouseReleased(click);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
-        return ParentElement.super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        super.mouseDragged(click, offsetX, offsetY);
+        return ParentElement.super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override

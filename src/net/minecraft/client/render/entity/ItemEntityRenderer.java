@@ -11,13 +11,14 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.OverlayTexture;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ItemEntityRenderState;
 import net.minecraft.client.render.entity.state.ItemStackEntityRenderState;
 import net.minecraft.client.render.item.ItemRenderState;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.Box;
@@ -49,13 +50,12 @@ extends EntityRenderer<ItemEntity, ItemEntityRenderState> {
     @Override
     public void updateRenderState(ItemEntity arg, ItemEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.age = (float)arg.getItemAge() + f;
         arg2.uniqueOffset = arg.uniqueOffset;
         arg2.update(arg, arg.getStack(), this.itemModelManager);
     }
 
     @Override
-    public void render(ItemEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+    public void render(ItemEntityRenderState arg, MatrixStack arg2, OrderedRenderCommandQueue arg3, CameraRenderState arg4) {
         if (arg.itemRenderState.isEmpty()) {
             return;
         }
@@ -66,45 +66,82 @@ extends EntityRenderer<ItemEntity, ItemEntityRenderState> {
         arg2.translate(0.0f, g + f, 0.0f);
         float h = ItemEntity.getRotation(arg.age, arg.uniqueOffset);
         arg2.multiply(RotationAxis.POSITIVE_Y.rotation(h));
-        ItemEntityRenderer.renderStack(arg2, arg3, i, arg, this.random, lv);
+        ItemEntityRenderer.render(arg2, arg3, arg.light, arg, this.random, lv);
         arg2.pop();
-        super.render(arg, arg2, arg3, i);
+        super.render(arg, arg2, arg3, arg4);
     }
 
-    public static void render(MatrixStack matrices, VertexConsumerProvider provider, int light, ItemStackEntityRenderState state, Random random) {
-        ItemEntityRenderer.renderStack(matrices, provider, light, state, random, state.itemRenderState.getModelBoundingBox());
+    public static void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, ItemStackEntityRenderState state, Random random) {
+        ItemEntityRenderer.render(matrices, queue, light, state, random, state.itemRenderState.getModelBoundingBox());
     }
 
-    public static void renderStack(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, ItemStackEntityRenderState state, Random random, Box box) {
+    public static void render(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, ItemStackEntityRenderState state, Random random, Box boundingBox) {
         int j = state.renderedAmount;
         if (j == 0) {
             return;
         }
         random.setSeed(state.seed);
         ItemRenderState lv = state.itemRenderState;
-        float f = (float)box.getLengthZ();
+        float f = (float)boundingBox.getLengthZ();
         if (f > 0.0625f) {
-            lv.render(matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV);
+            lv.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
             for (int k = 1; k < j; ++k) {
                 matrices.push();
                 float g = (random.nextFloat() * 2.0f - 1.0f) * 0.15f;
                 float h = (random.nextFloat() * 2.0f - 1.0f) * 0.15f;
                 float l = (random.nextFloat() * 2.0f - 1.0f) * 0.15f;
                 matrices.translate(g, h, l);
-                lv.render(matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV);
+                lv.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
                 matrices.pop();
             }
         } else {
             float m = f * 1.5f;
             matrices.translate(0.0f, 0.0f, -(m * (float)(j - 1) / 2.0f));
-            lv.render(matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV);
+            lv.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
             matrices.translate(0.0f, 0.0f, m);
             for (int n = 1; n < j; ++n) {
                 matrices.push();
                 float h = (random.nextFloat() * 2.0f - 1.0f) * 0.15f * 0.5f;
                 float l = (random.nextFloat() * 2.0f - 1.0f) * 0.15f * 0.5f;
                 matrices.translate(h, l, 0.0f);
-                lv.render(matrices, vertexConsumers, light, OverlayTexture.DEFAULT_UV);
+                lv.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
+                matrices.pop();
+                matrices.translate(0.0f, 0.0f, m);
+            }
+        }
+    }
+
+    public static void renderStack(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, ItemStackEntityRenderState state, Random random) {
+        Box lv = state.itemRenderState.getModelBoundingBox();
+        int j = state.renderedAmount;
+        if (j == 0) {
+            return;
+        }
+        random.setSeed(state.seed);
+        ItemRenderState lv2 = state.itemRenderState;
+        float f = (float)lv.getLengthZ();
+        if (f > 0.0625f) {
+            lv2.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
+            for (int k = 1; k < j; ++k) {
+                matrices.push();
+                float g = (random.nextFloat() * 2.0f - 1.0f) * 0.15f;
+                float h = (random.nextFloat() * 2.0f - 1.0f) * 0.15f;
+                float l = (random.nextFloat() * 2.0f - 1.0f) * 0.15f;
+                matrices.translate(g, h, l);
+                lv2.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
+                matrices.pop();
+            }
+        } else {
+            float m = f * 1.5f;
+            matrices.translate(0.0f, 0.0f, -(m * (float)(j - 1) / 2.0f));
+            lv2.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
+            matrices.translate(0.0f, 0.0f, m);
+            for (int n = 1; n < j; ++n) {
+                matrices.push();
+                float h = (random.nextFloat() * 2.0f - 1.0f) * 0.15f * 0.5f;
+                float l = (random.nextFloat() * 2.0f - 1.0f) * 0.15f * 0.5f;
+                matrices.translate(h, l, 0.0f);
+                lv2.render(matrices, queue, light, OverlayTexture.DEFAULT_UV, state.outlineColor);
                 matrices.pop();
                 matrices.translate(0.0f, 0.0f, m);
             }

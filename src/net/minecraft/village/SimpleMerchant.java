@@ -52,7 +52,7 @@ implements Merchant {
 
     @Override
     public boolean isClient() {
-        return this.player.getWorld().isClient;
+        return this.player.getEntityWorld().isClient();
     }
 
     @Override

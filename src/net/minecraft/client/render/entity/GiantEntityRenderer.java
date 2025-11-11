@@ -16,6 +16,7 @@ import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
 import net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.EquipmentModelData;
 import net.minecraft.client.render.entity.model.GiantEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
@@ -31,7 +32,7 @@ extends MobEntityRenderer<GiantEntity, ZombieEntityRenderState, BipedEntityModel
     public GiantEntityRenderer(EntityRendererFactory.Context ctx, float scale) {
         super(ctx, new GiantEntityModel(ctx.getPart(EntityModelLayers.GIANT)), 0.5f * scale);
         this.addFeature(new HeldItemFeatureRenderer<ZombieEntityRenderState, BipedEntityModel<ZombieEntityRenderState>>(this));
-        this.addFeature(new ArmorFeatureRenderer<ZombieEntityRenderState, BipedEntityModel<ZombieEntityRenderState>, GiantEntityModel>(this, new GiantEntityModel(ctx.getPart(EntityModelLayers.GIANT_INNER_ARMOR)), new GiantEntityModel(ctx.getPart(EntityModelLayers.GIANT_OUTER_ARMOR)), ctx.getEquipmentRenderer()));
+        this.addFeature(new ArmorFeatureRenderer<ZombieEntityRenderState, BipedEntityModel<ZombieEntityRenderState>, GiantEntityModel>(this, EquipmentModelData.mapToEntityModel(EntityModelLayers.GIANT_EQUIPMENT, ctx.getEntityModels(), GiantEntityModel::new), ctx.getEquipmentRenderer()));
     }
 
     @Override

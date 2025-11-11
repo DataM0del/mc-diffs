@@ -34,6 +34,7 @@ import net.minecraft.item.Items;
 import net.minecraft.loot.LootTables;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.particle.EffectParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
@@ -118,12 +119,12 @@ implements Shearable {
             return ActionResult.SUCCESS;
         }
         if (lv.isOf(Items.SHEARS) && this.isShearable()) {
-            World bl = this.getWorld();
+            World bl = this.getEntityWorld();
             if (bl instanceof ServerWorld) {
                 ServerWorld lv5 = (ServerWorld)bl;
                 this.sheared(lv5, SoundCategory.PLAYERS, lv);
                 this.emitGameEvent(GameEvent.SHEAR, player);
-                lv.damage(1, (LivingEntity)player, MooshroomEntity.getSlotForHand(hand));
+                lv.damage(1, (LivingEntity)player, hand.getEquipmentSlot());
             }
             return ActionResult.SUCCESS;
         }
@@ -134,12 +135,13 @@ implements Shearable {
             }
             if (this.stewEffects != null) {
                 for (int i = 0; i < 2; ++i) {
-                    this.getWorld().addParticleClient(ParticleTypes.SMOKE, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
+                    this.getEntityWorld().addParticleClient(ParticleTypes.SMOKE, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
                 }
             } else {
                 lv.decrementUnlessCreative(1, player);
-                for (int i = 0; i < 4; ++i) {
-                    this.getWorld().addParticleClient(ParticleTypes.EFFECT, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
+                EffectParticleEffect lv6 = EffectParticleEffect.of(ParticleTypes.EFFECT, -1, 1.0f);
+                for (int j = 0; j < 4; ++j) {
+                    this.getEntityWorld().addParticleClient(lv6, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
                 }
                 this.stewEffects = optional.get();
                 this.playSound(SoundEvents.ENTITY_MOOSHROOM_EAT, 2.0f, 1.0f);
@@ -156,7 +158,7 @@ implements Shearable {
             world.spawnParticles(ParticleTypes.EXPLOSION, this.getX(), this.getBodyY(0.5), this.getZ(), 1, 0.0, 0.0, 0.0, 0.0);
             this.forEachShearedItem(world, LootTables.MOOSHROOM_SHEARING, shears, (worldx, stack) -> {
                 for (int i = 0; i < stack.getCount(); ++i) {
-                    worldx.spawnEntity(new ItemEntity(this.getWorld(), this.getX(), this.getBodyY(1.0), this.getZ(), stack.copyWithCount(1)));
+                    worldx.spawnEntity(new ItemEntity(this.getEntityWorld(), this.getX(), this.getBodyY(1.0), this.getZ(), stack.copyWithCount(1)));
                 }
             });
         });

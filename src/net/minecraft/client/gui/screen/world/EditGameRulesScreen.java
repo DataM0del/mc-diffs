@@ -187,11 +187,11 @@ extends Screen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            this.drawName(context, y, x);
-            this.valueWidget.setX(x + entryWidth - 45);
-            this.valueWidget.setY(y);
-            this.valueWidget.render(context, mouseX, mouseY, tickProgress);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            this.drawName(context, this.getContentY(), this.getContentX());
+            this.valueWidget.setX(this.getContentRightEnd() - 45);
+            this.valueWidget.setY(this.getContentY());
+            this.valueWidget.render(context, mouseX, mouseY, deltaTicks);
         }
     }
 
@@ -207,11 +207,11 @@ extends Screen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            this.drawName(context, y, x);
-            this.toggleButton.setX(x + entryWidth - 45);
-            this.toggleButton.setY(y);
-            this.toggleButton.render(context, mouseX, mouseY, tickProgress);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            this.drawName(context, this.getContentY(), this.getContentX());
+            this.toggleButton.setX(this.getContentRightEnd() - 45);
+            this.toggleButton.setY(this.getContentY());
+            this.toggleButton.render(context, mouseX, mouseY, deltaTicks);
         }
     }
 
@@ -264,8 +264,8 @@ extends Screen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
-            context.drawCenteredTextWithShadow(((EditGameRulesScreen)EditGameRulesScreen.this).client.textRenderer, this.name, x + entryWidth / 2, y + 5, Colors.WHITE);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float deltaTicks) {
+            context.drawCenteredTextWithShadow(((EditGameRulesScreen)EditGameRulesScreen.this).client.textRenderer, this.name, this.getContentMiddleX(), this.getContentY() + 5, Colors.WHITE);
         }
 
         @Override

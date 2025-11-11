@@ -20,9 +20,8 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtSizeTracker;
-import net.minecraft.storage.NbtReadView;
+import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.storage.NbtWriteView;
-import net.minecraft.storage.ReadView;
 import net.minecraft.util.DateTimeFormatters;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Util;
@@ -54,47 +53,46 @@ public class PlayerSaveHandler {
             Path path4 = path.resolve(player.getUuidAsString() + ".dat_old");
             Util.backupAndReplace(path3, path2, path4);
         } catch (Exception exception) {
-            LOGGER.warn("Failed to save player data for {}", (Object)player.getName().getString());
+            LOGGER.warn("Failed to save player data for {}", (Object)player.getStringifiedName());
         }
     }
 
-    private void backupCorruptedPlayerData(PlayerEntity player, String extension) {
+    private void backupCorruptedPlayerData(PlayerConfigEntry arg, String extension) {
         Path path = this.playerDataDir.toPath();
-        Path path2 = path.resolve(player.getUuidAsString() + extension);
-        Path path3 = path.resolve(player.getUuidAsString() + "_corrupted_" + LocalDateTime.now().format(DATE_TIME_FORMATTER) + extension);
+        String string2 = arg.id().toString();
+        Path path2 = path.resolve(string2 + extension);
+        Path path3 = path.resolve(string2 + "_corrupted_" + LocalDateTime.now().format(DATE_TIME_FORMATTER) + extension);
         if (!Files.isRegularFile(path2, new LinkOption[0])) {
             return;
         }
         try {
             Files.copy(path2, path3, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         } catch (Exception exception) {
-            LOGGER.warn("Failed to copy the player.dat file for {}", (Object)player.getName().getString(), (Object)exception);
+            LOGGER.warn("Failed to copy the player.dat file for {}", (Object)arg.name(), (Object)exception);
         }
     }
 
-    private Optional<NbtCompound> loadPlayerData(PlayerEntity player, String extension) {
-        File file = new File(this.playerDataDir, player.getUuidAsString() + extension);
+    private Optional<NbtCompound> loadPlayerData(PlayerConfigEntry arg, String extension) {
+        File file = new File(this.playerDataDir, arg.id().toString() + extension);
         if (file.exists() && file.isFile()) {
             try {
                 return Optional.of(NbtIo.readCompressed(file.toPath(), NbtSizeTracker.ofUnlimitedBytes()));
             } catch (Exception exception) {
-                LOGGER.warn("Failed to load player data for {}", (Object)player.getName().getString());
+                LOGGER.warn("Failed to load player data for {}", (Object)arg.name());
             }
         }
         return Optional.empty();
     }
 
-    public Optional<ReadView> loadPlayerData(PlayerEntity player, ErrorReporter errorReporter) {
-        Optional<NbtCompound> optional = this.loadPlayerData(player, ".dat");
+    public Optional<NbtCompound> loadPlayerData(PlayerConfigEntry arg2) {
+        Optional<NbtCompound> optional = this.loadPlayerData(arg2, ".dat");
         if (optional.isEmpty()) {
-            this.backupCorruptedPlayerData(player, ".dat");
+            this.backupCorruptedPlayerData(arg2, ".dat");
         }
-        return optional.or(() -> this.loadPlayerData(player, ".dat_old")).map(nbt -> {
-            int i = NbtHelper.getDataVersion(nbt, -1);
-            nbt = DataFixTypes.PLAYER.update(this.dataFixer, (NbtCompound)nbt, i);
-            ReadView lv = NbtReadView.create(errorReporter, player.getRegistryManager(), nbt);
-            player.readData(lv);
-            return lv;
+        return optional.or(() -> this.loadPlayerData(arg2, ".dat_old")).map(arg -> {
+            int i = NbtHelper.getDataVersion(arg, -1);
+            arg = DataFixTypes.PLAYER.update(this.dataFixer, (NbtCompound)arg, i);
+            return arg;
         });
     }
 }

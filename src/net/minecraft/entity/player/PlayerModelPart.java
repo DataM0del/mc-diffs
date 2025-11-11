@@ -3,9 +3,12 @@
  */
 package net.minecraft.entity.player;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.text.Text;
+import net.minecraft.util.StringIdentifiable;
 
-public enum PlayerModelPart {
+public enum PlayerModelPart implements StringIdentifiable
+{
     CAPE(0, "cape"),
     JACKET(1, "jacket"),
     LEFT_SLEEVE(2, "left_sleeve"),
@@ -14,6 +17,7 @@ public enum PlayerModelPart {
     RIGHT_PANTS_LEG(5, "right_pants_leg"),
     HAT(6, "hat");
 
+    public static final Codec<PlayerModelPart> CODEC;
     private final int id;
     private final int bitFlag;
     private final String name;
@@ -40,6 +44,15 @@ public enum PlayerModelPart {
 
     public Text getOptionName() {
         return this.optionName;
+    }
+
+    @Override
+    public String asString() {
+        return this.name;
+    }
+
+    static {
+        CODEC = StringIdentifiable.createCodec(PlayerModelPart::values);
     }
 }
 

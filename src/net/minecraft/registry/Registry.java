@@ -128,11 +128,11 @@ IndexedIterable<T> {
         return entry;
     }
 
-    public static <T> RegistryEntry.Reference<T> registerReference(Registry<T> registry, RegistryKey<T> key, T entry) {
+    public static <R, T extends R> RegistryEntry.Reference<T> registerReference(Registry<R> registry, RegistryKey<R> key, T entry) {
         return ((MutableRegistry)registry).add(key, entry, RegistryEntryInfo.DEFAULT);
     }
 
-    public static <T> RegistryEntry.Reference<T> registerReference(Registry<T> registry, Identifier id, T entry) {
+    public static <R, T extends R> RegistryEntry.Reference<T> registerReference(Registry<R> registry, Identifier id, T entry) {
         return Registry.registerReference(registry, RegistryKey.of(registry.getKey(), id), entry);
     }
 
@@ -148,10 +148,6 @@ IndexedIterable<T> {
 
     default public Iterable<RegistryEntry<T>> iterateEntries(TagKey<T> tag) {
         return DataFixUtils.orElse(this.getOptional(tag), List.of());
-    }
-
-    default public Optional<RegistryEntry<T>> getRandomEntry(TagKey<T> tag, Random random) {
-        return this.getOptional(tag).flatMap(entryList -> entryList.getRandom(random));
     }
 
     public Stream<RegistryEntryList.Named<T>> streamTags();

@@ -24,8 +24,10 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.Spawner;
 import net.minecraft.block.pattern.CachedBlockPosition;
+import net.minecraft.component.Component;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.component.ComponentHolder;
 import net.minecraft.component.ComponentMap;
@@ -41,7 +43,6 @@ import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.component.type.DamageResistantComponent;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.RepairableComponent;
 import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.component.type.UseCooldownComponent;
@@ -54,6 +55,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.TypedEntityData;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.damage.DamageSource;
@@ -286,7 +288,6 @@ implements ComponentHolder {
         this.item = item.asItem();
         this.count = count;
         this.components = components;
-        this.getItem().postProcessComponents(this);
     }
 
     private ItemStack(@Nullable Void v) {
@@ -485,7 +486,7 @@ implements ComponentHolder {
     public void damage(int amount, PlayerEntity player) {
         if (player instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)player;
-            int j = this.calculateDamage(amount, lv.getWorld(), lv);
+            int j = this.calculateDamage(amount, lv.getEntityWorld(), lv);
             if (j == 0) {
                 return;
             }
@@ -495,11 +496,11 @@ implements ComponentHolder {
     }
 
     public void damage(int amount, LivingEntity entity, Hand hand) {
-        this.damage(amount, entity, LivingEntity.getSlotForHand(hand));
+        this.damage(amount, entity, hand.getEquipmentSlot());
     }
 
     public void damage(int amount, LivingEntity entity, EquipmentSlot slot) {
-        World world = entity.getWorld();
+        World world = entity.getEntityWorld();
         if (world instanceof ServerWorld) {
             ServerPlayerEntity lv2;
             ServerWorld lv = (ServerWorld)world;
@@ -718,6 +719,11 @@ implements ComponentHolder {
         return this.components.set(type, value);
     }
 
+    @Nullable
+    public <T> T set(Component<T> component) {
+        return this.components.set(component);
+    }
+
     public <T> void copy(ComponentType<T> type, ComponentsAccess from) {
         this.set(type, from.get(type));
     }
@@ -745,19 +751,15 @@ implements ComponentHolder {
         if (optional.isPresent()) {
             LOGGER.error("Failed to apply component patch '{}' to item: '{}'", (Object)changes, (Object)optional.get().message());
             this.components.setChanges(lv);
-            return;
         }
-        this.getItem().postProcessComponents(this);
     }
 
     public void applyUnvalidatedChanges(ComponentChanges changes) {
         this.components.applyChanges(changes);
-        this.getItem().postProcessComponents(this);
     }
 
     public void applyComponentsFrom(ComponentMap components) {
         this.components.setAll(components);
-        this.getItem().postProcessComponents(this);
     }
 
     public Text getName() {
@@ -836,6 +838,7 @@ implements ComponentHolder {
         this.appendComponentTooltip(DataComponentTypes.STORED_ENCHANTMENTS, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.ENCHANTMENTS, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.DYED_COLOR, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.PROFILE, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.LORE, context, displayComponent, textConsumer, type);
         this.appendAttributeModifiersTooltip(textConsumer, displayComponent, player);
         if (this.contains(DataComponentTypes.UNBREAKABLE) && displayComponent.shouldDisplay(DataComponentTypes.UNBREAKABLE)) {
@@ -844,8 +847,9 @@ implements ComponentHolder {
         this.appendComponentTooltip(DataComponentTypes.OMINOUS_BOTTLE_AMPLIFIER, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.SUSPICIOUS_STEW_EFFECTS, context, displayComponent, textConsumer, type);
         this.appendComponentTooltip(DataComponentTypes.BLOCK_STATE, context, displayComponent, textConsumer, type);
+        this.appendComponentTooltip(DataComponentTypes.ENTITY_DATA, context, displayComponent, textConsumer, type);
         if ((this.isOf(Items.SPAWNER) || this.isOf(Items.TRIAL_SPAWNER)) && displayComponent.shouldDisplay(DataComponentTypes.BLOCK_ENTITY_DATA)) {
-            NbtComponent lv = this.getOrDefault(DataComponentTypes.BLOCK_ENTITY_DATA, NbtComponent.DEFAULT);
+            TypedEntityData<BlockEntityType<?>> lv = this.get(DataComponentTypes.BLOCK_ENTITY_DATA);
             Spawner.appendSpawnDataToTooltip(lv, textConsumer, "SpawnData");
         }
         if ((lv2 = this.get(DataComponentTypes.CAN_BREAK)) != null && displayComponent.shouldDisplay(DataComponentTypes.CAN_BREAK)) {
@@ -868,7 +872,7 @@ implements ComponentHolder {
                 textConsumer.accept(Text.translatable("item.components", i).formatted(Formatting.DARK_GRAY));
             }
         }
-        if (player != null && !this.getItem().isEnabled(player.getWorld().getEnabledFeatures())) {
+        if (player != null && !this.getItem().isEnabled(player.getEntityWorld().getEnabledFeatures())) {
             textConsumer.accept(DISABLED_TEXT);
         }
         if (bl = this.getItem().shouldShowOperatorBlockWarnings(this, player)) {

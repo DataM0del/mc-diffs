@@ -14,6 +14,7 @@ public enum CollisionEvent {
             entity.setFrozenTicks(Math.min(entity.getMinFreezeDamageTicks(), entity.getFrozenTicks() + 1));
         }
     }),
+    CLEAR_FREEZE(Entity::defrost),
     FIRE_IGNITE(AbstractFireBlock::igniteEntity),
     LAVA_IGNITE(Entity::igniteByLava),
     EXTINGUISH(Entity::extinguish);

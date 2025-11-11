@@ -33,7 +33,7 @@ extends Item {
 
     @Override
     public boolean canMine(ItemStack stack, BlockState state, World world, BlockPos pos, LivingEntity user) {
-        if (!world.isClient && user instanceof PlayerEntity) {
+        if (!world.isClient() && user instanceof PlayerEntity) {
             PlayerEntity lv = (PlayerEntity)user;
             this.use(lv, state, world, pos, false, stack);
         }
@@ -45,7 +45,7 @@ extends Item {
         BlockPos lv3;
         PlayerEntity lv = context.getPlayer();
         World lv2 = context.getWorld();
-        if (!lv2.isClient && lv != null && !this.use(lv, lv2.getBlockState(lv3 = context.getBlockPos()), lv2, lv3, true, context.getStack())) {
+        if (!lv2.isClient() && lv != null && !this.use(lv, lv2.getBlockState(lv3 = context.getBlockPos()), lv2, lv3, true, context.getStack())) {
             return ActionResult.FAIL;
         }
         return ActionResult.SUCCESS;

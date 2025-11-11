@@ -40,6 +40,7 @@ implements RecipeInputInventory {
     public static final int PROPERTIES_COUNT = 10;
     private static final int DEFAULT_CRAFTING_TICKS_REMAINING = 0;
     private static final int DEFAULT_TRIGGERED = 0;
+    private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.crafter");
     private DefaultedList<ItemStack> inputStacks = DefaultedList.ofSize(9, ItemStack.EMPTY);
     private int craftingTicksRemaining = 0;
     protected final PropertyDelegate propertyDelegate = new PropertyDelegate(this){
@@ -72,7 +73,7 @@ implements RecipeInputInventory {
 
     @Override
     protected Text getContainerName() {
-        return Text.translatable("container.crafter");
+        return CONTAINER_NAME_TEXT;
     }
 
     @Override

@@ -76,9 +76,9 @@ implements FlyingItemEntity {
     }
 
     public void initTargetPos(Vec3d pos) {
-        Vec3d lv = pos.subtract(this.getPos());
+        Vec3d lv = pos.subtract(this.getEntityPos());
         double d = lv.horizontalLength();
-        this.targetPos = d > 12.0 ? this.getPos().add(lv.x / d * 12.0, 8.0, lv.z / d * 12.0) : pos;
+        this.targetPos = d > 12.0 ? this.getEntityPos().add(lv.x / d * 12.0, 8.0, lv.z / d * 12.0) : pos;
         this.lifespan = 0;
         this.dropsItem = this.random.nextInt(5) > 0;
     }
@@ -86,24 +86,24 @@ implements FlyingItemEntity {
     @Override
     public void tick() {
         super.tick();
-        Vec3d lv = this.getPos().add(this.getVelocity());
-        if (!this.getWorld().isClient() && this.targetPos != null) {
+        Vec3d lv = this.getEntityPos().add(this.getVelocity());
+        if (!this.getEntityWorld().isClient() && this.targetPos != null) {
             this.setVelocity(EyeOfEnderEntity.updateVelocity(this.getVelocity(), lv, this.targetPos));
         }
-        if (this.getWorld().isClient()) {
+        if (this.getEntityWorld().isClient()) {
             Vec3d lv2 = lv.subtract(this.getVelocity().multiply(0.25));
             this.addParticles(lv2, this.getVelocity());
         }
         this.setPosition(lv);
-        if (!this.getWorld().isClient()) {
+        if (!this.getEntityWorld().isClient()) {
             ++this.lifespan;
-            if (this.lifespan > 80 && !this.getWorld().isClient) {
+            if (this.lifespan > 80 && !this.getEntityWorld().isClient()) {
                 this.playSound(SoundEvents.ENTITY_ENDER_EYE_DEATH, 1.0f, 1.0f);
                 this.discard();
                 if (this.dropsItem) {
-                    this.getWorld().spawnEntity(new ItemEntity(this.getWorld(), this.getX(), this.getY(), this.getZ(), this.getStack()));
+                    this.getEntityWorld().spawnEntity(new ItemEntity(this.getEntityWorld(), this.getX(), this.getY(), this.getZ(), this.getStack()));
                 } else {
-                    this.getWorld().syncWorldEvent(WorldEvents.EYE_OF_ENDER_BREAKS, this.getBlockPos(), 0);
+                    this.getEntityWorld().syncWorldEvent(WorldEvents.EYE_OF_ENDER_BREAKS, this.getBlockPos(), 0);
                 }
             }
         }
@@ -112,10 +112,10 @@ implements FlyingItemEntity {
     private void addParticles(Vec3d pos, Vec3d velocity) {
         if (this.isTouchingWater()) {
             for (int i = 0; i < 4; ++i) {
-                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
+                this.getEntityWorld().addParticleClient(ParticleTypes.BUBBLE, pos.x, pos.y, pos.z, velocity.x, velocity.y, velocity.z);
             }
         } else {
-            this.getWorld().addParticleClient(ParticleTypes.PORTAL, pos.x + this.random.nextDouble() * 0.6 - 0.3, pos.y - 0.5, pos.z + this.random.nextDouble() * 0.6 - 0.3, velocity.x, velocity.y, velocity.z);
+            this.getEntityWorld().addParticleClient(ParticleTypes.PORTAL, pos.x + this.random.nextDouble() * 0.6 - 0.3, pos.y - 0.5, pos.z + this.random.nextDouble() * 0.6 - 0.3, velocity.x, velocity.y, velocity.z);
         }
     }
 

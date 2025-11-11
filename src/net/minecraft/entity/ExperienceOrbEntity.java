@@ -60,7 +60,7 @@ extends Entity {
     public ExperienceOrbEntity(World world, Vec3d pos, Vec3d velocity, int amount) {
         this((EntityType<? extends ExperienceOrbEntity>)EntityType.EXPERIENCE_ORB, world);
         this.setPosition(pos);
-        if (!world.isClient) {
+        if (!world.isClient()) {
             this.setYaw(this.random.nextFloat() * 360.0f);
             Vec3d lv = new Vec3d((this.random.nextDouble() * 0.2 - 0.1) * 2.0, this.random.nextDouble() * 0.2 * 2.0, (this.random.nextDouble() * 0.2 - 0.1) * 2.0);
             if (velocity.lengthSquared() > 0.0 && velocity.dotProduct(lv) < 0.0) {
@@ -81,9 +81,9 @@ extends Entity {
     }
 
     protected void tryMoveToOpenSpace(double boundingBoxLength) {
-        Vec3d lv = this.getPos().add(0.0, (double)this.getHeight() / 2.0, 0.0);
+        Vec3d lv = this.getEntityPos().add(0.0, (double)this.getHeight() / 2.0, 0.0);
         VoxelShape lv2 = VoxelShapes.cuboid(Box.of(lv, boundingBoxLength, boundingBoxLength, boundingBoxLength));
-        this.getWorld().findClosestCollision(this, lv2, lv, this.getWidth(), this.getHeight(), this.getWidth()).ifPresent(pos -> this.setPosition(pos.add(0.0, (double)(-this.getHeight()) / 2.0, 0.0)));
+        this.getEntityWorld().findClosestCollision(this, lv2, lv, this.getWidth(), this.getHeight(), this.getWidth()).ifPresent(pos -> this.setPosition(pos.add(0.0, (double)(-this.getHeight()) / 2.0, 0.0)));
     }
 
     @Override
@@ -105,27 +105,27 @@ extends Entity {
     public void tick() {
         boolean bl;
         this.interpolator.tick();
-        if (this.firstUpdate && this.getWorld().isClient) {
+        if (this.firstUpdate && this.getEntityWorld().isClient()) {
             this.firstUpdate = false;
             return;
         }
         super.tick();
-        boolean bl2 = bl = !this.getWorld().isSpaceEmpty(this.getBoundingBox());
+        boolean bl2 = bl = !this.getEntityWorld().isSpaceEmpty(this.getBoundingBox());
         if (this.isSubmergedIn(FluidTags.WATER)) {
             this.applyWaterMovement();
         } else if (!bl) {
             this.applyGravity();
         }
-        if (this.getWorld().getFluidState(this.getBlockPos()).isIn(FluidTags.LAVA)) {
+        if (this.getEntityWorld().getFluidState(this.getBlockPos()).isIn(FluidTags.LAVA)) {
             this.setVelocity((this.random.nextFloat() - this.random.nextFloat()) * 0.2f, 0.2f, (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
         if (this.age % 20 == 1) {
             this.expensiveUpdate();
         }
         this.moveTowardsPlayer();
-        if (this.target == null && !this.getWorld().isClient && bl) {
+        if (this.target == null && !this.getEntityWorld().isClient() && bl) {
             boolean bl22;
-            boolean bl3 = bl22 = !this.getWorld().isSpaceEmpty(this.getBoundingBox().offset(this.getVelocity()));
+            boolean bl3 = bl22 = !this.getEntityWorld().isSpaceEmpty(this.getBoundingBox().offset(this.getVelocity()));
             if (bl22) {
                 this.pushOutOfBlocks(this.getX(), (this.getBoundingBox().minY + this.getBoundingBox().maxY) / 2.0, this.getZ());
                 this.velocityDirty = true;
@@ -136,7 +136,7 @@ extends Entity {
         this.tickBlockCollision();
         float f = 0.98f;
         if (this.isOnGround()) {
-            f = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.98f;
+            f = this.getEntityWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.98f;
         }
         this.setVelocity(this.getVelocity().multiply(f));
         if (this.groundCollision && d < -this.getFinalGravity()) {
@@ -150,7 +150,7 @@ extends Entity {
 
     private void moveTowardsPlayer() {
         if (this.target == null || this.target.isSpectator() || this.target.squaredDistanceTo(this) > 64.0) {
-            PlayerEntity lv = this.getWorld().getClosestPlayer(this, 8.0);
+            PlayerEntity lv = this.getEntityWorld().getClosestPlayer(this, 8.0);
             this.target = lv != null && !lv.isSpectator() && !lv.isDead() ? lv : null;
         }
         if (this.target != null) {
@@ -167,8 +167,8 @@ extends Entity {
     }
 
     private void expensiveUpdate() {
-        if (this.getWorld() instanceof ServerWorld) {
-            List<ExperienceOrbEntity> list = this.getWorld().getEntitiesByType(TypeFilter.instanceOf(ExperienceOrbEntity.class), this.getBoundingBox().expand(0.5), this::isMergeable);
+        if (this.getEntityWorld() instanceof ServerWorld) {
+            List<ExperienceOrbEntity> list = this.getEntityWorld().getEntitiesByType(TypeFilter.instanceOf(ExperienceOrbEntity.class), this.getBoundingBox().expand(0.5), this::isMergeable);
             for (ExperienceOrbEntity lv : list) {
                 this.merge(lv);
             }
@@ -283,7 +283,7 @@ extends Entity {
         if (optional.isPresent()) {
             int l;
             ItemStack lv = optional.get().stack();
-            int j = EnchantmentHelper.getRepairWithExperience(player.getWorld(), lv, amount);
+            int j = EnchantmentHelper.getRepairWithExperience(player.getEntityWorld(), lv, amount);
             int k = Math.min(j, lv.getDamage());
             lv.setDamage(lv.getDamage() - k);
             if (k > 0 && (l = amount - k * amount / j) > 0) {

@@ -350,7 +350,7 @@ RecipeInputProvider {
     }
 
     public void dropExperienceForRecipesUsed(ServerPlayerEntity player) {
-        List<RecipeEntry<?>> list = this.getRecipesUsedAndDropExperience(player.getWorld(), player.getPos());
+        List<RecipeEntry<?>> list = this.getRecipesUsedAndDropExperience(player.getEntityWorld(), player.getEntityPos());
         player.unlockRecipes((Collection<RecipeEntry<?>>)list);
         for (RecipeEntry<?> lv : list) {
             if (lv == null) continue;

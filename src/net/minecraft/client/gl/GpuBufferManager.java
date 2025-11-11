@@ -7,7 +7,7 @@
  */
 package net.minecraft.client.gl;
 
-import com.mojang.blaze3d.opengl.GlConst;
+import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import java.nio.ByteBuffer;
 import java.util.Set;
@@ -47,7 +47,7 @@ public abstract class GpuBufferManager {
         @Override
         public GlGpuBuffer createBuffer(BufferManager bufferManager, @Nullable Supplier<String> debugLabelSupplier, int usage, int size) {
             int k = bufferManager.createBuffer();
-            bufferManager.setBufferStorage(k, size, GlConst.bufferUsageToGlFlag(usage));
+            bufferManager.setBufferStorage(k, size, usage);
             ByteBuffer byteBuffer = this.mapBufferRange(bufferManager, usage, k, size);
             return new GlGpuBuffer(debugLabelSupplier, bufferManager, usage, size, k, byteBuffer);
         }
@@ -56,7 +56,7 @@ public abstract class GpuBufferManager {
         public GlGpuBuffer createBuffer(BufferManager bufferManager, @Nullable Supplier<String> debugLabelSupplier, int usage, ByteBuffer data) {
             int j = bufferManager.createBuffer();
             int k = data.remaining();
-            bufferManager.setBufferStorage(j, data, GlConst.bufferUsageToGlFlag(usage));
+            bufferManager.setBufferStorage(j, data, usage);
             ByteBuffer byteBuffer2 = this.mapBufferRange(bufferManager, usage, j, k);
             return new GlGpuBuffer(debugLabelSupplier, bufferManager, usage, k, j, byteBuffer2);
         }
@@ -65,15 +65,15 @@ public abstract class GpuBufferManager {
         private ByteBuffer mapBufferRange(BufferManager bufferManager, int usage, int buffer, int length) {
             ByteBuffer byteBuffer;
             int l = 0;
-            if ((usage & 1) != 0) {
+            if ((usage & GpuBuffer.USAGE_MAP_READ) != 0) {
                 l |= GL30.GL_MAP_READ_BIT;
             }
-            if ((usage & 2) != 0) {
+            if ((usage & GpuBuffer.USAGE_MAP_WRITE) != 0) {
                 l |= 0x12;
             }
             if (l != 0) {
                 GlStateManager.clearGlErrors();
-                byteBuffer = bufferManager.mapBufferRange(buffer, 0, length, l | 0x40);
+                byteBuffer = bufferManager.mapBufferRange(buffer, 0, length, l | 0x40, usage);
                 if (byteBuffer == null) {
                     throw new IllegalStateException("Can't persistently map buffer, opengl error " + GlStateManager._getError());
                 }
@@ -90,7 +90,7 @@ public abstract class GpuBufferManager {
             }
             return new GlGpuBuffer.Mapped(() -> {
                 if ((flags & 2) != 0) {
-                    bufferManager.flushMappedBufferRange(arg2.id, offset, length);
+                    bufferManager.flushMappedBufferRange(arg2.id, offset, length, buffer.usage());
                 }
             }, buffer, MemoryUtil.memSlice(buffer.backingBuffer, offset, length));
         }
@@ -105,7 +105,7 @@ public abstract class GpuBufferManager {
         @Override
         public GlGpuBuffer createBuffer(BufferManager bufferManager, @Nullable Supplier<String> debugLabelSupplier, int usage, int size) {
             int k = bufferManager.createBuffer();
-            bufferManager.setBufferData(k, size, GlConst.bufferUsageToGlEnum(usage));
+            bufferManager.setBufferData(k, size, usage);
             return new GlGpuBuffer(debugLabelSupplier, bufferManager, usage, size, k, null);
         }
 
@@ -113,18 +113,18 @@ public abstract class GpuBufferManager {
         public GlGpuBuffer createBuffer(BufferManager bufferManager, @Nullable Supplier<String> debugLabelSupplier, int usage, ByteBuffer data) {
             int j = bufferManager.createBuffer();
             int k = data.remaining();
-            bufferManager.setBufferData(j, data, GlConst.bufferUsageToGlEnum(usage));
+            bufferManager.setBufferData(j, data, usage);
             return new GlGpuBuffer(debugLabelSupplier, bufferManager, usage, k, j, null);
         }
 
         @Override
         public GlGpuBuffer.Mapped mapBufferRange(BufferManager bufferManager, GlGpuBuffer buffer, int offset, int length, int flags) {
             GlStateManager.clearGlErrors();
-            ByteBuffer byteBuffer = bufferManager.mapBufferRange(buffer.id, offset, length, flags);
+            ByteBuffer byteBuffer = bufferManager.mapBufferRange(buffer.id, offset, length, flags, buffer.usage());
             if (byteBuffer == null) {
                 throw new IllegalStateException("Can't map buffer, opengl error " + GlStateManager._getError());
             }
-            return new GlGpuBuffer.Mapped(() -> bufferManager.unmapBuffer(arg2.id), buffer, byteBuffer);
+            return new GlGpuBuffer.Mapped(() -> bufferManager.unmapBuffer(arg2.id, buffer.usage()), buffer, byteBuffer);
         }
     }
 }

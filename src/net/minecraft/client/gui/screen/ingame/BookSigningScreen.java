@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screen.ingame.BookEditScreen;
 import net.minecraft.client.gui.screen.ingame.BookScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.packet.c2s.play.BookUpdateC2SPacket;
 import net.minecraft.screen.ScreenTexts;
@@ -26,7 +27,6 @@ import net.minecraft.util.Colors;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringHelper;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public class BookSigningScreen
@@ -87,13 +87,18 @@ extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.bookTitleTextField.isFocused() && !this.bookTitleTextField.getText().isEmpty() && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) {
+    public boolean deferSubtitles() {
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (this.bookTitleTextField.isFocused() && !this.bookTitleTextField.getText().isEmpty() && input.isEnter()) {
             this.onFinalize();
             this.client.setScreen(null);
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(input);
     }
 
     @Override
@@ -105,12 +110,12 @@ extends Screen {
         context.drawText(this.textRenderer, EDIT_TITLE_TEXT, k + 36 + (114 - m) / 2, 34, Colors.BLACK, false);
         int n = this.textRenderer.getWidth(this.bylineText);
         context.drawText(this.textRenderer, this.bylineText, k + 36 + (114 - n) / 2, 60, Colors.BLACK, false);
-        context.drawWrappedText(this.textRenderer, FINALIZE_WARNING_TEXT, k + 36, 82, 114, -16777216, false);
+        context.drawWrappedText(this.textRenderer, FINALIZE_WARNING_TEXT, k + 36, 82, 114, Colors.BLACK, false);
     }
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        this.renderInGameBackground(context);
+        super.renderBackground(context, mouseX, mouseY, deltaTicks);
         context.drawTexture(RenderPipelines.GUI_TEXTURED, BookScreen.BOOK_TEXTURE, (this.width - 192) / 2, 2, 0.0f, 0.0f, 192, 192, 256, 256);
     }
 }

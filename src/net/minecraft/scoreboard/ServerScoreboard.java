@@ -241,7 +241,7 @@ extends Scoreboard {
     private void refreshWaypointTrackingFor(String playerName) {
         ServerWorld serverWorld;
         ServerPlayerEntity lv = this.server.getPlayerManager().getPlayer(playerName);
-        if (lv != null && (serverWorld = lv.getWorld()) instanceof ServerWorld) {
+        if (lv != null && (serverWorld = lv.getEntityWorld()) instanceof ServerWorld) {
             ServerWorld lv2 = serverWorld;
             lv2.getWaypointHandler().refreshTracking(lv);
         }

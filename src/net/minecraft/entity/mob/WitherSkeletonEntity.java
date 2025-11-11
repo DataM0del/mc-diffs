@@ -17,7 +17,6 @@ import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.AbstractPiglinEntity;
 import net.minecraft.entity.mob.AbstractSkeletonEntity;
-import net.minecraft.entity.mob.CreeperEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.item.Item;
@@ -75,17 +74,6 @@ extends AbstractSkeletonEntity {
     @Override
     public boolean canPickupItem(ItemStack stack) {
         return !stack.isIn(ItemTags.WITHER_SKELETON_DISLIKED_WEAPONS) && super.canPickupItem(stack);
-    }
-
-    @Override
-    protected void dropEquipment(ServerWorld world, DamageSource source, boolean causedByPlayer) {
-        CreeperEntity lv2;
-        super.dropEquipment(world, source, causedByPlayer);
-        Entity lv = source.getAttacker();
-        if (lv instanceof CreeperEntity && (lv2 = (CreeperEntity)lv).shouldDropHead()) {
-            lv2.onHeadDropped();
-            this.dropItem(world, Items.WITHER_SKELETON_SKULL);
-        }
     }
 
     @Override

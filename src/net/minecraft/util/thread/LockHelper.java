@@ -76,7 +76,7 @@ public class LockHelper {
         CrashReport lv = new CrashReport(string3, new IllegalStateException(string3));
         CrashReportSection lv2 = lv.addElement("Thread dumps");
         lv2.add("Thread dumps", string2);
-        LOGGER.error("Thread dumps: \n" + string2);
+        LOGGER.error("Thread dumps: \n{}", (Object)string2);
         return new CrashException(lv);
     }
 

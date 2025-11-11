@@ -554,7 +554,7 @@ public class MineshaftGenerator {
                     bl3 = this.canReplace(lv2);
                     if (!bl3 && this.sideCoversSmallSquare(world, lv, lv2)) {
                         world.setBlockState(lv.setY(l + 1), this.mineshaftType.getFence(), Block.NOTIFY_LISTENERS);
-                        MineshaftCorridor.fillColumn(world, Blocks.CHAIN.getDefaultState(), lv, l + 2, l + m);
+                        MineshaftCorridor.fillColumn(world, Blocks.IRON_CHAIN.getDefaultState(), lv, l + 2, l + m);
                         return;
                     }
                     bl2 = m <= 50 && bl3 && lv.getY() < world.getTopYInclusive();
@@ -632,7 +632,7 @@ public class MineshaftGenerator {
         @Override
         protected boolean canAddBlock(WorldView world, int x, int y, int z, BlockBox box) {
             BlockState lv = this.getBlockAt(world, x, y, z, box);
-            return !lv.isOf(this.mineshaftType.getPlanks().getBlock()) && !lv.isOf(this.mineshaftType.getLog().getBlock()) && !lv.isOf(this.mineshaftType.getFence().getBlock()) && !lv.isOf(Blocks.CHAIN);
+            return !lv.isOf(this.mineshaftType.getPlanks().getBlock()) && !lv.isOf(this.mineshaftType.getLog().getBlock()) && !lv.isOf(this.mineshaftType.getFence().getBlock()) && !lv.isOf(Blocks.IRON_CHAIN);
         }
 
         @Override
