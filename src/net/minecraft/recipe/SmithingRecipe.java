@@ -25,12 +25,12 @@ extends Recipe<SmithingRecipeInput> {
 
     @Override
     default public boolean matches(SmithingRecipeInput arg, World arg2) {
-        return Ingredient.matches(this.template(), arg.template()) && Ingredient.matches(this.base(), arg.base()) && Ingredient.matches(this.addition(), arg.addition());
+        return Ingredient.matches(this.template(), arg.template()) && this.base().test(arg.base()) && Ingredient.matches(this.addition(), arg.addition());
     }
 
     public Optional<Ingredient> template();
 
-    public Optional<Ingredient> base();
+    public Ingredient base();
 
     public Optional<Ingredient> addition();
 

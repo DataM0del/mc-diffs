@@ -38,6 +38,8 @@ implements RecipeInputInventory {
     public static final int SLOT_ENABLED = 0;
     public static final int TRIGGERED_PROPERTY = 9;
     public static final int PROPERTIES_COUNT = 10;
+    private static final int DEFAULT_CRAFTING_TICKS_REMAINING = 0;
+    private static final int DEFAULT_TRIGGERED = 0;
     private DefaultedList<ItemStack> inputStacks = DefaultedList.ofSize(9, ItemStack.EMPTY);
     private int craftingTicksRemaining = 0;
     protected final PropertyDelegate propertyDelegate = new PropertyDelegate(this){
@@ -121,20 +123,21 @@ implements RecipeInputInventory {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.craftingTicksRemaining = nbt.getInt("crafting_ticks_remaining");
+        this.craftingTicksRemaining = nbt.getInt("crafting_ticks_remaining", 0);
         this.inputStacks = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
         if (!this.readLootTable(nbt)) {
             Inventories.readNbt(nbt, this.inputStacks, registries);
         }
-        int[] is = nbt.getIntArray("disabled_slots");
         for (int i = 0; i < 9; ++i) {
             this.propertyDelegate.set(i, 0);
         }
-        for (int j : is) {
-            if (!this.canToggleSlot(j)) continue;
-            this.propertyDelegate.set(j, 1);
-        }
-        this.propertyDelegate.set(9, nbt.getInt("triggered"));
+        nbt.getIntArray("disabled_slots").ifPresent(slots -> {
+            for (int i : slots) {
+                if (!this.canToggleSlot(i)) continue;
+                this.propertyDelegate.set(i, 1);
+            }
+        });
+        this.propertyDelegate.set(9, nbt.getInt("triggered", 0));
     }
 
     @Override
@@ -213,7 +216,7 @@ implements RecipeInputInventory {
             if (!this.isSlotDisabled(i)) continue;
             intList.add(i);
         }
-        nbt.putIntArray("disabled_slots", intList);
+        nbt.putIntArray("disabled_slots", intList.toIntArray());
     }
 
     private void putTriggered(NbtCompound nbt) {

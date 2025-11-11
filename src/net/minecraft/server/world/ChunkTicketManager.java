@@ -3,496 +3,337 @@
  */
 package net.minecraft.server.world;
 
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.ImmutableSet;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.longs.Long2ByteMap;
-import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2IntMap;
-import it.unimi.dsi.fastutil.longs.Long2IntMaps;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMaps;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
-import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import it.unimi.dsi.fastutil.objects.ObjectSet;
-import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Iterator;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ChunkHolder;
+import java.util.List;
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.server.world.ChunkLevelType;
 import net.minecraft.server.world.ChunkLevels;
 import net.minecraft.server.world.ChunkTicket;
 import net.minecraft.server.world.ChunkTicketType;
-import net.minecraft.server.world.OptionalChunk;
 import net.minecraft.server.world.ServerChunkLoadingManager;
-import net.minecraft.server.world.ThrottledChunkTaskScheduler;
-import net.minecraft.util.collection.SortedArraySet;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.util.thread.TaskExecutor;
-import net.minecraft.world.ChunkPosDistanceLevelPropagator;
-import net.minecraft.world.SimulationDistanceLevelPropagator;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-public abstract class ChunkTicketManager {
-    static final Logger LOGGER = LogUtils.getLogger();
-    static final int NEARBY_PLAYER_TICKET_LEVEL = ChunkLevels.getLevelFromType(ChunkLevelType.ENTITY_TICKING);
-    private static final int field_29765 = 4;
-    final Long2ObjectMap<ObjectSet<ServerPlayerEntity>> playersByChunkPos = new Long2ObjectOpenHashMap<ObjectSet<ServerPlayerEntity>>();
-    final Long2ObjectOpenHashMap<SortedArraySet<ChunkTicket<?>>> ticketsByPosition = new Long2ObjectOpenHashMap();
-    private final TicketDistanceLevelPropagator distanceFromTicketTracker = new TicketDistanceLevelPropagator();
-    private final DistanceFromNearestPlayerTracker distanceFromNearestPlayerTracker = new DistanceFromNearestPlayerTracker(8);
-    private final SimulationDistanceLevelPropagator simulationDistanceTracker = new SimulationDistanceLevelPropagator();
-    private final NearbyChunkTicketUpdater nearbyChunkTicketUpdater = new NearbyChunkTicketUpdater(32);
-    final Set<ChunkHolder> chunkHoldersWithPendingUpdates = new ReferenceOpenHashSet<ChunkHolder>();
-    final ThrottledChunkTaskScheduler scheduler;
-    final LongSet freshPlayerTicketPositions = new LongOpenHashSet();
-    final Executor mainThreadExecutor;
-    private long age;
-    private int simulationDistance = 10;
+public class ChunkTicketManager
+extends PersistentState {
+    private static final int DEFAULT_TICKETS_MAP_SIZE = 4;
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Codec<Pair<ChunkPos, ChunkTicket>> TICKET_POS_CODEC = Codec.mapPair(ChunkPos.CODEC.fieldOf("chunk_pos"), ChunkTicket.CODEC).codec();
+    public static final Codec<ChunkTicketManager> CODEC = RecordCodecBuilder.create((RecordCodecBuilder.Instance<O> instance) -> instance.group(TICKET_POS_CODEC.listOf().optionalFieldOf("tickets", List.of()).forGetter(ChunkTicketManager::getTickets)).apply((Applicative<ChunkTicketManager, ?>)instance, ChunkTicketManager::create));
+    public static final PersistentStateType<ChunkTicketManager> STATE_TYPE = new PersistentStateType<ChunkTicketManager>("chunks", ChunkTicketManager::new, CODEC, DataFixTypes.SAVED_DATA_FORCED_CHUNKS);
+    private final Long2ObjectOpenHashMap<List<ChunkTicket>> tickets;
+    private final Long2ObjectOpenHashMap<List<ChunkTicket>> savedTickets;
+    private LongSet forcedChunks = new LongOpenHashSet();
+    @Nullable
+    private LevelUpdater loadingLevelUpdater;
+    @Nullable
+    private LevelUpdater simulationLevelUpdater;
 
-    protected ChunkTicketManager(Executor workerExecutor, Executor mainThreadExecutor) {
-        TaskExecutor<Runnable> lv = TaskExecutor.of("player ticket throttler", mainThreadExecutor);
-        this.scheduler = new ThrottledChunkTaskScheduler(lv, workerExecutor, 4);
-        this.mainThreadExecutor = mainThreadExecutor;
+    private ChunkTicketManager(Long2ObjectOpenHashMap<List<ChunkTicket>> tickets, Long2ObjectOpenHashMap<List<ChunkTicket>> savedTickets) {
+        this.tickets = tickets;
+        this.savedTickets = savedTickets;
+        this.recomputeForcedChunks();
     }
 
-    protected void purgeExpiredTickets() {
-        ++this.age;
-        ObjectIterator objectIterator = this.ticketsByPosition.long2ObjectEntrySet().fastIterator();
-        while (objectIterator.hasNext()) {
-            Long2ObjectMap.Entry entry = (Long2ObjectMap.Entry)objectIterator.next();
-            Iterator iterator = ((SortedArraySet)entry.getValue()).iterator();
-            boolean bl = false;
-            while (iterator.hasNext()) {
-                ChunkTicket lv = (ChunkTicket)iterator.next();
-                if (!lv.isExpired(this.age)) continue;
-                iterator.remove();
-                bl = true;
-                this.simulationDistanceTracker.remove(entry.getLongKey(), lv);
+    public ChunkTicketManager() {
+        this(new Long2ObjectOpenHashMap<List<ChunkTicket>>(4), new Long2ObjectOpenHashMap<List<ChunkTicket>>());
+    }
+
+    private static ChunkTicketManager create(List<Pair<ChunkPos, ChunkTicket>> tickets) {
+        Long2ObjectOpenHashMap<List<ChunkTicket>> long2ObjectOpenHashMap = new Long2ObjectOpenHashMap<List<ChunkTicket>>();
+        for (Pair<ChunkPos, ChunkTicket> pair : tickets) {
+            ChunkPos lv = pair.getFirst();
+            List list2 = long2ObjectOpenHashMap.computeIfAbsent(lv.toLong(), l -> new ObjectArrayList(4));
+            list2.add(pair.getSecond());
+        }
+        return new ChunkTicketManager(new Long2ObjectOpenHashMap<List<ChunkTicket>>(4), long2ObjectOpenHashMap);
+    }
+
+    private List<Pair<ChunkPos, ChunkTicket>> getTickets() {
+        ArrayList<Pair<ChunkPos, ChunkTicket>> list = new ArrayList<Pair<ChunkPos, ChunkTicket>>();
+        this.forEachTicket((pos, ticket) -> {
+            if (ticket.getType().persist()) {
+                list.add(new Pair<ChunkPos, ChunkTicket>((ChunkPos)pos, (ChunkTicket)ticket));
             }
-            if (bl) {
-                this.distanceFromTicketTracker.updateLevel(entry.getLongKey(), ChunkTicketManager.getLevel((SortedArraySet)entry.getValue()), false);
+        });
+        return list;
+    }
+
+    private void forEachTicket(BiConsumer<ChunkPos, ChunkTicket> ticketConsumer) {
+        ChunkTicketManager.forEachTicket(ticketConsumer, this.tickets);
+        ChunkTicketManager.forEachTicket(ticketConsumer, this.savedTickets);
+    }
+
+    private static void forEachTicket(BiConsumer<ChunkPos, ChunkTicket> ticketConsumer, Long2ObjectOpenHashMap<List<ChunkTicket>> tickets) {
+        for (Long2ObjectMap.Entry entry : Long2ObjectMaps.fastIterable(tickets)) {
+            ChunkPos lv = new ChunkPos(entry.getLongKey());
+            for (ChunkTicket lv2 : (List)entry.getValue()) {
+                ticketConsumer.accept(lv, lv2);
             }
-            if (!((SortedArraySet)entry.getValue()).isEmpty()) continue;
-            objectIterator.remove();
         }
     }
 
-    private static int getLevel(SortedArraySet<ChunkTicket<?>> tickets) {
-        return !tickets.isEmpty() ? tickets.first().getLevel() : ChunkLevels.INACCESSIBLE + 1;
+    public void promoteToRealTickets() {
+        for (Long2ObjectMap.Entry entry : Long2ObjectMaps.fastIterable(this.savedTickets)) {
+            for (ChunkTicket lv : (List)entry.getValue()) {
+                this.addTicket(entry.getLongKey(), lv);
+            }
+        }
+        this.savedTickets.clear();
     }
 
-    protected abstract boolean isUnloaded(long var1);
+    public void setLoadingLevelUpdater(@Nullable LevelUpdater loadingLevelUpdater) {
+        this.loadingLevelUpdater = loadingLevelUpdater;
+    }
+
+    public void setSimulationLevelUpdater(@Nullable LevelUpdater simulationLevelUpdater) {
+        this.simulationLevelUpdater = simulationLevelUpdater;
+    }
+
+    public boolean hasTickets() {
+        return !this.tickets.isEmpty();
+    }
+
+    public List<ChunkTicket> getTickets(long pos) {
+        return this.tickets.getOrDefault(pos, List.of());
+    }
+
+    private List<ChunkTicket> getTicketsMutable(long pos) {
+        return this.tickets.computeIfAbsent(pos, chunkPos -> new ObjectArrayList(4));
+    }
+
+    public void addTicket(ChunkTicketType type, ChunkPos pos, int radius) {
+        ChunkTicket lv = new ChunkTicket(type, ChunkLevels.getLevelFromType(ChunkLevelType.FULL) - radius);
+        this.addTicket(pos.toLong(), lv);
+    }
+
+    public void addTicket(ChunkTicket ticket, ChunkPos pos) {
+        this.addTicket(pos.toLong(), ticket);
+    }
+
+    public boolean addTicket(long pos, ChunkTicket ticket) {
+        List<ChunkTicket> list = this.getTicketsMutable(pos);
+        for (ChunkTicket lv : list) {
+            if (!ChunkTicketManager.ticketsEqual(ticket, lv)) continue;
+            lv.refreshExpiry();
+            this.markDirty();
+            return false;
+        }
+        int i = ChunkTicketManager.getLevel(list, true);
+        int j = ChunkTicketManager.getLevel(list, false);
+        list.add(ticket);
+        if (ticket.getType().isForSimulation() && ticket.getLevel() < i && this.simulationLevelUpdater != null) {
+            this.simulationLevelUpdater.update(pos, ticket.getLevel(), true);
+        }
+        if (ticket.getType().isForLoading() && ticket.getLevel() < j && this.loadingLevelUpdater != null) {
+            this.loadingLevelUpdater.update(pos, ticket.getLevel(), true);
+        }
+        if (ticket.getType().equals(ChunkTicketType.FORCED)) {
+            this.forcedChunks.add(pos);
+        }
+        this.markDirty();
+        return true;
+    }
+
+    private static boolean ticketsEqual(ChunkTicket a, ChunkTicket b) {
+        return b.getType() == a.getType() && b.getLevel() == a.getLevel();
+    }
+
+    public int getLevel(long pos, boolean forSimulation) {
+        return ChunkTicketManager.getLevel(this.getTickets(pos), forSimulation);
+    }
+
+    private static int getLevel(List<ChunkTicket> tickets, boolean forSimulation) {
+        ChunkTicket lv = ChunkTicketManager.getActiveTicket(tickets, forSimulation);
+        return lv == null ? ChunkLevels.INACCESSIBLE + 1 : lv.getLevel();
+    }
 
     @Nullable
-    protected abstract ChunkHolder getChunkHolder(long var1);
-
-    @Nullable
-    protected abstract ChunkHolder setLevel(long var1, int var3, @Nullable ChunkHolder var4, int var5);
-
-    public boolean update(ServerChunkLoadingManager chunkLoadingManager) {
-        boolean bl;
-        this.distanceFromNearestPlayerTracker.updateLevels();
-        this.simulationDistanceTracker.updateLevels();
-        this.nearbyChunkTicketUpdater.updateLevels();
-        int i = Integer.MAX_VALUE - this.distanceFromTicketTracker.update(Integer.MAX_VALUE);
-        boolean bl2 = bl = i != 0;
-        if (bl) {
-            // empty if block
+    private static ChunkTicket getActiveTicket(@Nullable List<ChunkTicket> tickets, boolean forSimulation) {
+        if (tickets == null) {
+            return null;
         }
-        if (!this.chunkHoldersWithPendingUpdates.isEmpty()) {
-            for (ChunkHolder lv : this.chunkHoldersWithPendingUpdates) {
-                lv.updateStatus(chunkLoadingManager);
+        ChunkTicket lv = null;
+        for (ChunkTicket lv2 : tickets) {
+            if (lv != null && lv2.getLevel() >= lv.getLevel()) continue;
+            if (forSimulation && lv2.getType().isForSimulation()) {
+                lv = lv2;
+                continue;
             }
-            for (ChunkHolder lv : this.chunkHoldersWithPendingUpdates) {
-                lv.updateFutures(chunkLoadingManager, this.mainThreadExecutor);
-            }
-            this.chunkHoldersWithPendingUpdates.clear();
-            return true;
+            if (forSimulation || !lv2.getType().isForLoading()) continue;
+            lv = lv2;
         }
-        if (!this.freshPlayerTicketPositions.isEmpty()) {
-            LongIterator longIterator = this.freshPlayerTicketPositions.iterator();
-            while (longIterator.hasNext()) {
-                long l = longIterator.nextLong();
-                if (!this.getTicketSet(l).stream().anyMatch(ticket -> ticket.getType() == ChunkTicketType.PLAYER)) continue;
-                ChunkHolder lv2 = chunkLoadingManager.getCurrentChunkHolder(l);
-                if (lv2 == null) {
-                    throw new IllegalStateException();
-                }
-                CompletableFuture<OptionalChunk<WorldChunk>> completableFuture = lv2.getEntityTickingFuture();
-                completableFuture.thenAccept(optionalChunk -> this.mainThreadExecutor.execute(() -> this.scheduler.remove(l, () -> {}, false)));
-            }
-            this.freshPlayerTicketPositions.clear();
-        }
-        return bl;
+        return lv;
     }
 
-    void addTicket(long position, ChunkTicket<?> ticket) {
-        SortedArraySet<ChunkTicket<?>> lv = this.getTicketSet(position);
-        int i = ChunkTicketManager.getLevel(lv);
-        ChunkTicket<?> lv2 = lv.addAndGet(ticket);
-        lv2.setTickCreated(this.age);
-        if (ticket.getLevel() < i) {
-            this.distanceFromTicketTracker.updateLevel(position, ticket.getLevel(), true);
-        }
-    }
-
-    void removeTicket(long pos, ChunkTicket<?> ticket) {
-        SortedArraySet<ChunkTicket<?>> lv = this.getTicketSet(pos);
-        if (lv.remove(ticket)) {
-            // empty if block
-        }
-        if (lv.isEmpty()) {
-            this.ticketsByPosition.remove(pos);
-        }
-        this.distanceFromTicketTracker.updateLevel(pos, ChunkTicketManager.getLevel(lv), false);
-    }
-
-    public <T> void addTicketWithLevel(ChunkTicketType<T> type, ChunkPos pos, int level, T argument) {
-        this.addTicket(pos.toLong(), new ChunkTicket<T>(type, level, argument));
-    }
-
-    public <T> void removeTicketWithLevel(ChunkTicketType<T> type, ChunkPos pos, int level, T argument) {
-        ChunkTicket<T> lv = new ChunkTicket<T>(type, level, argument);
+    public void removeTicket(ChunkTicketType type, ChunkPos pos, int radius) {
+        ChunkTicket lv = new ChunkTicket(type, ChunkLevels.getLevelFromType(ChunkLevelType.FULL) - radius);
         this.removeTicket(pos.toLong(), lv);
     }
 
-    public <T> void addTicket(ChunkTicketType<T> type, ChunkPos pos, int radius, T argument) {
-        ChunkTicket<T> lv = new ChunkTicket<T>(type, ChunkLevels.getLevelFromType(ChunkLevelType.FULL) - radius, argument);
-        long l = pos.toLong();
-        this.addTicket(l, lv);
-        this.simulationDistanceTracker.add(l, lv);
+    public void removeTicket(ChunkTicket ticket, ChunkPos pos) {
+        this.removeTicket(pos.toLong(), ticket);
     }
 
-    public <T> void removeTicket(ChunkTicketType<T> type, ChunkPos pos, int radius, T argument) {
-        ChunkTicket<T> lv = new ChunkTicket<T>(type, ChunkLevels.getLevelFromType(ChunkLevelType.FULL) - radius, argument);
-        long l = pos.toLong();
-        this.removeTicket(l, lv);
-        this.simulationDistanceTracker.remove(l, lv);
-    }
-
-    private SortedArraySet<ChunkTicket<?>> getTicketSet(long position) {
-        return this.ticketsByPosition.computeIfAbsent(position, pos -> SortedArraySet.create(4));
-    }
-
-    protected void setChunkForced(ChunkPos pos, boolean forced) {
-        ChunkTicket<ChunkPos> lv = new ChunkTicket<ChunkPos>(ChunkTicketType.FORCED, ServerChunkLoadingManager.field_29670, pos);
-        long l = pos.toLong();
-        if (forced) {
-            this.addTicket(l, lv);
-            this.simulationDistanceTracker.add(l, lv);
-        } else {
-            this.removeTicket(l, lv);
-            this.simulationDistanceTracker.remove(l, lv);
+    public boolean removeTicket(long pos, ChunkTicket ticket) {
+        List<ChunkTicket> list = this.tickets.get(pos);
+        if (list == null) {
+            return false;
         }
-    }
-
-    public void handleChunkEnter(ChunkSectionPos pos, ServerPlayerEntity player) {
-        ChunkPos lv = pos.toChunkPos();
-        long l = lv.toLong();
-        this.playersByChunkPos.computeIfAbsent(l, sectionPos -> new ObjectOpenHashSet()).add(player);
-        this.distanceFromNearestPlayerTracker.updateLevel(l, 0, true);
-        this.nearbyChunkTicketUpdater.updateLevel(l, 0, true);
-        this.simulationDistanceTracker.add(ChunkTicketType.PLAYER, lv, this.getPlayerSimulationLevel(), lv);
-    }
-
-    public void handleChunkLeave(ChunkSectionPos pos, ServerPlayerEntity player) {
-        ChunkPos lv = pos.toChunkPos();
-        long l = lv.toLong();
-        ObjectSet objectSet = (ObjectSet)this.playersByChunkPos.get(l);
-        objectSet.remove(player);
-        if (objectSet.isEmpty()) {
-            this.playersByChunkPos.remove(l);
-            this.distanceFromNearestPlayerTracker.updateLevel(l, Integer.MAX_VALUE, false);
-            this.nearbyChunkTicketUpdater.updateLevel(l, Integer.MAX_VALUE, false);
-            this.simulationDistanceTracker.remove(ChunkTicketType.PLAYER, lv, this.getPlayerSimulationLevel(), lv);
+        boolean bl = false;
+        Iterator<ChunkTicket> iterator = list.iterator();
+        while (iterator.hasNext()) {
+            ChunkTicket lv = iterator.next();
+            if (!ChunkTicketManager.ticketsEqual(ticket, lv)) continue;
+            iterator.remove();
+            bl = true;
+            break;
         }
-    }
-
-    private int getPlayerSimulationLevel() {
-        return Math.max(0, ChunkLevels.getLevelFromType(ChunkLevelType.ENTITY_TICKING) - this.simulationDistance);
-    }
-
-    public boolean shouldTickEntities(long chunkPos) {
-        return ChunkLevels.shouldTickEntities(this.simulationDistanceTracker.getLevel(chunkPos));
-    }
-
-    public boolean shouldTickBlocks(long chunkPos) {
-        return ChunkLevels.shouldTickBlocks(this.simulationDistanceTracker.getLevel(chunkPos));
-    }
-
-    protected String getTicket(long pos) {
-        SortedArraySet<ChunkTicket<?>> lv = this.ticketsByPosition.get(pos);
-        if (lv == null || lv.isEmpty()) {
-            return "no_ticket";
+        if (!bl) {
+            return false;
         }
-        return lv.first().toString();
-    }
-
-    protected void setWatchDistance(int viewDistance) {
-        this.nearbyChunkTicketUpdater.setWatchDistance(viewDistance);
-    }
-
-    public void setSimulationDistance(int simulationDistance) {
-        if (simulationDistance != this.simulationDistance) {
-            this.simulationDistance = simulationDistance;
-            this.simulationDistanceTracker.updatePlayerTickets(this.getPlayerSimulationLevel());
+        if (list.isEmpty()) {
+            this.tickets.remove(pos);
         }
-    }
-
-    public int getTickedChunkCount() {
-        this.distanceFromNearestPlayerTracker.updateLevels();
-        return this.distanceFromNearestPlayerTracker.distanceFromNearestPlayer.size();
-    }
-
-    public boolean shouldTick(long chunkPos) {
-        this.distanceFromNearestPlayerTracker.updateLevels();
-        return this.distanceFromNearestPlayerTracker.distanceFromNearestPlayer.containsKey(chunkPos);
-    }
-
-    public LongIterator iterateChunkPosToTick() {
-        this.distanceFromNearestPlayerTracker.updateLevels();
-        return this.distanceFromNearestPlayerTracker.distanceFromNearestPlayer.keySet().iterator();
-    }
-
-    public String toDumpString() {
-        return this.scheduler.toDumpString();
-    }
-
-    private void dump(String path) {
-        try (FileOutputStream fileOutputStream = new FileOutputStream(new File(path));){
-            for (Long2ObjectMap.Entry entry : this.ticketsByPosition.long2ObjectEntrySet()) {
-                ChunkPos lv = new ChunkPos(entry.getLongKey());
-                for (ChunkTicket lv2 : (SortedArraySet)entry.getValue()) {
-                    fileOutputStream.write((lv.x + "\t" + lv.z + "\t" + String.valueOf(lv2.getType()) + "\t" + lv2.getLevel() + "\t\n").getBytes(StandardCharsets.UTF_8));
-                }
-            }
-        } catch (IOException iOException) {
-            LOGGER.error("Failed to dump tickets to {}", (Object)path, (Object)iOException);
+        if (ticket.getType().isForSimulation() && this.simulationLevelUpdater != null) {
+            this.simulationLevelUpdater.update(pos, ChunkTicketManager.getLevel(list, true), false);
         }
+        if (ticket.getType().isForLoading() && this.loadingLevelUpdater != null) {
+            this.loadingLevelUpdater.update(pos, ChunkTicketManager.getLevel(list, false), false);
+        }
+        if (ticket.getType().equals(ChunkTicketType.FORCED)) {
+            this.recomputeForcedChunks();
+        }
+        this.markDirty();
+        return true;
     }
 
-    @VisibleForTesting
-    SimulationDistanceLevelPropagator getSimulationDistanceTracker() {
-        return this.simulationDistanceTracker;
+    private void recomputeForcedChunks() {
+        this.forcedChunks = this.getAllChunksMatching(ticket -> ticket.getType().equals(ChunkTicketType.FORCED));
     }
 
-    public LongSet getChunks() {
-        return this.simulationDistanceTracker.getTrackedChunks();
+    public String getDebugString(long pos, boolean forSimulation) {
+        List<ChunkTicket> list = this.getTickets(pos);
+        ChunkTicket lv = ChunkTicketManager.getActiveTicket(list, forSimulation);
+        return lv == null ? "no_ticket" : lv.toString();
     }
 
-    public void removePersistentTickets() {
-        ImmutableSet<ChunkTicketType<ChunkPos>> immutableSet = ImmutableSet.of(ChunkTicketType.UNKNOWN);
-        ObjectIterator objectIterator = this.ticketsByPosition.long2ObjectEntrySet().fastIterator();
+    public void tick() {
+        this.removeTicketsIf(ticket -> {
+            ticket.tick();
+            return ticket.isExpired();
+        }, null);
+        this.markDirty();
+    }
+
+    public void shutdown() {
+        this.removeTicketsIf(ticket -> ticket.getType() != ChunkTicketType.UNKNOWN, this.savedTickets);
+    }
+
+    public void removeTicketsIf(Predicate<ChunkTicket> predicate, @Nullable Long2ObjectOpenHashMap<List<ChunkTicket>> transferTo) {
+        ObjectIterator objectIterator = this.tickets.long2ObjectEntrySet().fastIterator();
+        boolean bl = false;
         while (objectIterator.hasNext()) {
             Long2ObjectMap.Entry entry = (Long2ObjectMap.Entry)objectIterator.next();
-            Iterator iterator = ((SortedArraySet)entry.getValue()).iterator();
-            boolean bl = false;
+            Iterator iterator = ((List)entry.getValue()).iterator();
+            boolean bl2 = false;
+            boolean bl3 = false;
             while (iterator.hasNext()) {
                 ChunkTicket lv = (ChunkTicket)iterator.next();
-                if (immutableSet.contains(lv.getType())) continue;
+                if (!predicate.test(lv)) continue;
+                if (transferTo != null) {
+                    List list = transferTo.computeIfAbsent(entry.getLongKey(), pos -> new ObjectArrayList(((List)entry.getValue()).size()));
+                    list.add(lv);
+                }
                 iterator.remove();
+                if (lv.getType().isForLoading()) {
+                    bl3 = true;
+                }
+                if (lv.getType().isForSimulation()) {
+                    bl2 = true;
+                }
+                if (!lv.getType().equals(ChunkTicketType.FORCED)) continue;
                 bl = true;
-                this.simulationDistanceTracker.remove(entry.getLongKey(), lv);
             }
-            if (bl) {
-                this.distanceFromTicketTracker.updateLevel(entry.getLongKey(), ChunkTicketManager.getLevel((SortedArraySet)entry.getValue()), false);
+            if (!bl3 && !bl2) continue;
+            if (bl3 && this.loadingLevelUpdater != null) {
+                this.loadingLevelUpdater.update(entry.getLongKey(), ChunkTicketManager.getLevel((List)entry.getValue(), false), false);
             }
-            if (!((SortedArraySet)entry.getValue()).isEmpty()) continue;
+            if (bl2 && this.simulationLevelUpdater != null) {
+                this.simulationLevelUpdater.update(entry.getLongKey(), ChunkTicketManager.getLevel((List)entry.getValue(), true), false);
+            }
+            this.markDirty();
+            if (!((List)entry.getValue()).isEmpty()) continue;
             objectIterator.remove();
         }
-    }
-
-    public boolean shouldDelayShutdown() {
-        return !this.ticketsByPosition.isEmpty();
-    }
-
-    class TicketDistanceLevelPropagator
-    extends ChunkPosDistanceLevelPropagator {
-        private static final int UNLOADED = ChunkLevels.INACCESSIBLE + 1;
-
-        public TicketDistanceLevelPropagator() {
-            super(UNLOADED + 1, 16, 256);
-        }
-
-        @Override
-        protected int getInitialLevel(long id) {
-            SortedArraySet<ChunkTicket<?>> lv = ChunkTicketManager.this.ticketsByPosition.get(id);
-            if (lv == null) {
-                return Integer.MAX_VALUE;
-            }
-            if (lv.isEmpty()) {
-                return Integer.MAX_VALUE;
-            }
-            return lv.first().getLevel();
-        }
-
-        @Override
-        protected int getLevel(long id) {
-            ChunkHolder lv;
-            if (!ChunkTicketManager.this.isUnloaded(id) && (lv = ChunkTicketManager.this.getChunkHolder(id)) != null) {
-                return lv.getLevel();
-            }
-            return UNLOADED;
-        }
-
-        @Override
-        protected void setLevel(long id, int level) {
-            int j;
-            ChunkHolder lv = ChunkTicketManager.this.getChunkHolder(id);
-            int n = j = lv == null ? UNLOADED : lv.getLevel();
-            if (j == level) {
-                return;
-            }
-            if ((lv = ChunkTicketManager.this.setLevel(id, level, lv, j)) != null) {
-                ChunkTicketManager.this.chunkHoldersWithPendingUpdates.add(lv);
-            }
-        }
-
-        public int update(int distance) {
-            return this.applyPendingUpdates(distance);
+        if (bl) {
+            this.recomputeForcedChunks();
         }
     }
 
-    class DistanceFromNearestPlayerTracker
-    extends ChunkPosDistanceLevelPropagator {
-        protected final Long2ByteMap distanceFromNearestPlayer;
-        protected final int maxDistance;
-
-        protected DistanceFromNearestPlayerTracker(int maxDistance) {
-            super(maxDistance + 2, 16, 256);
-            this.distanceFromNearestPlayer = new Long2ByteOpenHashMap();
-            this.maxDistance = maxDistance;
-            this.distanceFromNearestPlayer.defaultReturnValue((byte)(maxDistance + 2));
-        }
-
-        @Override
-        protected int getLevel(long id) {
-            return this.distanceFromNearestPlayer.get(id);
-        }
-
-        @Override
-        protected void setLevel(long id, int level) {
-            byte b = level > this.maxDistance ? this.distanceFromNearestPlayer.remove(id) : this.distanceFromNearestPlayer.put(id, (byte)level);
-            this.onDistanceChange(id, b, level);
-        }
-
-        protected void onDistanceChange(long pos, int oldDistance, int distance) {
-        }
-
-        @Override
-        protected int getInitialLevel(long id) {
-            return this.isPlayerInChunk(id) ? 0 : Integer.MAX_VALUE;
-        }
-
-        private boolean isPlayerInChunk(long chunkPos) {
-            ObjectSet objectSet = (ObjectSet)ChunkTicketManager.this.playersByChunkPos.get(chunkPos);
-            return objectSet != null && !objectSet.isEmpty();
-        }
-
-        public void updateLevels() {
-            this.applyPendingUpdates(Integer.MAX_VALUE);
-        }
-
-        private void dump(String path) {
-            try (FileOutputStream fileOutputStream = new FileOutputStream(new File(path));){
-                for (Long2ByteMap.Entry entry : this.distanceFromNearestPlayer.long2ByteEntrySet()) {
-                    ChunkPos lv = new ChunkPos(entry.getLongKey());
-                    String string2 = Byte.toString(entry.getByteValue());
-                    fileOutputStream.write((lv.x + "\t" + lv.z + "\t" + string2 + "\n").getBytes(StandardCharsets.UTF_8));
-                }
-            } catch (IOException iOException) {
-                LOGGER.error("Failed to dump chunks to {}", (Object)path, (Object)iOException);
+    public void updateLevel(int level, ChunkTicketType type) {
+        ArrayList<Pair<ChunkTicket, Long>> list = new ArrayList<Pair<ChunkTicket, Long>>();
+        for (Long2ObjectMap.Entry entry : this.tickets.long2ObjectEntrySet()) {
+            for (ChunkTicket lv : (List)entry.getValue()) {
+                if (lv.getType() != type) continue;
+                list.add(Pair.of(lv, entry.getLongKey()));
             }
+        }
+        for (Pair pair : list) {
+            ChunkTicket lv;
+            Long long_ = (Long)pair.getSecond();
+            lv = (ChunkTicket)pair.getFirst();
+            this.removeTicket(long_, lv);
+            ChunkTicketType lv2 = lv.getType();
+            this.addTicket(long_, new ChunkTicket(lv2, level));
         }
     }
 
-    class NearbyChunkTicketUpdater
-    extends DistanceFromNearestPlayerTracker {
-        private int watchDistance;
-        private final Long2IntMap distances;
-        private final LongSet positionsAffected;
-
-        protected NearbyChunkTicketUpdater(int i) {
-            super(i);
-            this.distances = Long2IntMaps.synchronize(new Long2IntOpenHashMap());
-            this.positionsAffected = new LongOpenHashSet();
-            this.watchDistance = 0;
-            this.distances.defaultReturnValue(i + 2);
+    public boolean setChunkForced(ChunkPos pos, boolean forced) {
+        ChunkTicket lv = new ChunkTicket(ChunkTicketType.FORCED, ServerChunkLoadingManager.FORCED_CHUNK_LEVEL);
+        if (forced) {
+            return this.addTicket(pos.toLong(), lv);
         }
+        return this.removeTicket(pos.toLong(), lv);
+    }
 
-        @Override
-        protected void onDistanceChange(long pos, int oldDistance, int distance) {
-            this.positionsAffected.add(pos);
-        }
+    public LongSet getForcedChunks() {
+        return this.forcedChunks;
+    }
 
-        public void setWatchDistance(int watchDistance) {
-            for (Long2ByteMap.Entry entry : this.distanceFromNearestPlayer.long2ByteEntrySet()) {
-                byte b = entry.getByteValue();
-                long l = entry.getLongKey();
-                this.updateTicket(l, b, this.isWithinViewDistance(b), b <= watchDistance);
-            }
-            this.watchDistance = watchDistance;
-        }
-
-        private void updateTicket(long pos, int distance, boolean oldWithinViewDistance, boolean withinViewDistance) {
-            if (oldWithinViewDistance != withinViewDistance) {
-                ChunkTicket<ChunkPos> lv = new ChunkTicket<ChunkPos>(ChunkTicketType.PLAYER, NEARBY_PLAYER_TICKET_LEVEL, new ChunkPos(pos));
-                if (withinViewDistance) {
-                    ChunkTicketManager.this.scheduler.add(() -> ChunkTicketManager.this.mainThreadExecutor.execute(() -> {
-                        if (this.isWithinViewDistance(this.getLevel(pos))) {
-                            ChunkTicketManager.this.addTicket(pos, lv);
-                            ChunkTicketManager.this.freshPlayerTicketPositions.add(pos);
-                        } else {
-                            ChunkTicketManager.this.scheduler.remove(pos, () -> {}, false);
-                        }
-                    }), pos, () -> distance);
-                } else {
-                    ChunkTicketManager.this.scheduler.remove(pos, () -> ChunkTicketManager.this.mainThreadExecutor.execute(() -> ChunkTicketManager.this.removeTicket(pos, lv)), true);
-                }
+    private LongSet getAllChunksMatching(Predicate<ChunkTicket> predicate) {
+        LongOpenHashSet longOpenHashSet = new LongOpenHashSet();
+        block0: for (Long2ObjectMap.Entry entry : Long2ObjectMaps.fastIterable(this.tickets)) {
+            for (ChunkTicket lv : (List)entry.getValue()) {
+                if (!predicate.test(lv)) continue;
+                longOpenHashSet.add(entry.getLongKey());
+                continue block0;
             }
         }
+        return longOpenHashSet;
+    }
 
-        @Override
-        public void updateLevels() {
-            super.updateLevels();
-            if (!this.positionsAffected.isEmpty()) {
-                LongIterator longIterator = this.positionsAffected.iterator();
-                while (longIterator.hasNext()) {
-                    int j;
-                    long l = longIterator.nextLong();
-                    int i = this.distances.get(l);
-                    if (i == (j = this.getLevel(l))) continue;
-                    ChunkTicketManager.this.scheduler.updateLevel(new ChunkPos(l), () -> this.distances.get(l), j, level -> {
-                        if (level >= this.distances.defaultReturnValue()) {
-                            this.distances.remove(l);
-                        } else {
-                            this.distances.put(l, level);
-                        }
-                    });
-                    this.updateTicket(l, j, this.isWithinViewDistance(i), this.isWithinViewDistance(j));
-                }
-                this.positionsAffected.clear();
-            }
-        }
-
-        private boolean isWithinViewDistance(int distance) {
-            return distance <= this.watchDistance;
-        }
+    @FunctionalInterface
+    public static interface LevelUpdater {
+        public void update(long var1, int var3, boolean var4);
     }
 }
 

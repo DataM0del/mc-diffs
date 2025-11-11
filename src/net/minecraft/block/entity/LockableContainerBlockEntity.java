@@ -7,6 +7,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.entity.player.PlayerEntity;
@@ -16,13 +17,14 @@ import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Nameable;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
@@ -45,9 +47,7 @@ Nameable {
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
         this.lock = ContainerLock.fromNbt(nbt, registries);
-        if (nbt.contains("CustomName", NbtElement.STRING_TYPE)) {
-            this.customName = LockableContainerBlockEntity.tryParseCustomName(nbt.getString("CustomName"), registries);
-        }
+        this.customName = LockableContainerBlockEntity.tryParseCustomName(nbt.get("CustomName"), registries);
     }
 
     @Override
@@ -55,7 +55,7 @@ Nameable {
         super.writeNbt(nbt, registries);
         this.lock.writeNbt(nbt, registries);
         if (this.customName != null) {
-            nbt.putString("CustomName", Text.Serialization.toJsonString(this.customName, registries));
+            nbt.put("CustomName", TextCodecs.CODEC.encodeStart(registries.getOps(NbtOps.INSTANCE), this.customName).getOrThrow());
         }
     }
 
@@ -154,7 +154,7 @@ Nameable {
     protected abstract ScreenHandler createScreenHandler(int var1, PlayerInventory var2);
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         this.customName = components.get(DataComponentTypes.CUSTOM_NAME);
         this.lock = components.getOrDefault(DataComponentTypes.LOCK, ContainerLock.EMPTY);

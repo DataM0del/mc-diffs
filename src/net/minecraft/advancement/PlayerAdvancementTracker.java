@@ -45,7 +45,7 @@ import net.minecraft.server.PlayerManager;
 import net.minecraft.server.ServerAdvancementLoader;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.PathUtil;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.world.GameRules;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -239,7 +239,7 @@ public class PlayerAdvancementTracker {
         criterion.trigger().endTrackingCondition(this, new Criterion.ConditionsContainer<T>(criterion.conditions(), advancement, id));
     }
 
-    public void sendUpdate(ServerPlayerEntity player) {
+    public void sendUpdate(ServerPlayerEntity player, boolean showToast) {
         if (this.dirty || !this.updatedRoots.isEmpty() || !this.progressUpdates.isEmpty()) {
             HashMap<Identifier, AdvancementProgress> map = new HashMap<Identifier, AdvancementProgress>();
             HashSet<AdvancementEntry> set = new HashSet<AdvancementEntry>();
@@ -254,7 +254,7 @@ public class PlayerAdvancementTracker {
             }
             this.progressUpdates.clear();
             if (!(map.isEmpty() && set.isEmpty() && set2.isEmpty())) {
-                player.networkHandler.sendPacket(new AdvancementUpdateS2CPacket(this.dirty, set, set2, map));
+                player.networkHandler.sendPacket(new AdvancementUpdateS2CPacket(this.dirty, set, set2, map, showToast));
             }
         }
         this.dirty = false;

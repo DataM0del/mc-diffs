@@ -7,32 +7,56 @@
  */
 package net.minecraft.client.render.entity;
 
+import com.google.common.collect.Maps;
+import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.entity.AgeableMobEntityRenderer;
+import net.minecraft.client.model.BabyModelPair;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.MobEntityRenderer;
+import net.minecraft.client.render.entity.equipment.EquipmentModel;
 import net.minecraft.client.render.entity.feature.SaddleFeatureRenderer;
+import net.minecraft.client.render.entity.model.ColdPigEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.PigEntityModel;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.render.entity.state.PigEntityRenderState;
+import net.minecraft.client.texture.MissingSprite;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.passive.PigEntity;
+import net.minecraft.entity.passive.PigVariant;
 import net.minecraft.util.Identifier;
 
 @Environment(value=EnvType.CLIENT)
 public class PigEntityRenderer
-extends AgeableMobEntityRenderer<PigEntity, PigEntityRenderState, PigEntityModel> {
-    private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/pig/pig.png");
+extends MobEntityRenderer<PigEntity, PigEntityRenderState, PigEntityModel> {
+    private final Map<PigVariant.Model, BabyModelPair<PigEntityModel>> modelPairs;
 
-    public PigEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, new PigEntityModel(arg.getPart(EntityModelLayers.PIG)), new PigEntityModel(arg.getPart(EntityModelLayers.PIG_BABY)), 0.7f);
-        this.addFeature(new SaddleFeatureRenderer<PigEntityRenderState, PigEntityModel>(this, new PigEntityModel(arg.getPart(EntityModelLayers.PIG_SADDLE)), new PigEntityModel(arg.getPart(EntityModelLayers.PIG_BABY_SADDLE)), Identifier.ofVanilla("textures/entity/pig/pig_saddle.png")));
+    public PigEntityRenderer(EntityRendererFactory.Context arg2) {
+        super(arg2, new PigEntityModel(arg2.getPart(EntityModelLayers.PIG)), 0.7f);
+        this.modelPairs = PigEntityRenderer.createModelPairs(arg2);
+        this.addFeature(new SaddleFeatureRenderer<PigEntityRenderState, PigEntityModel, PigEntityModel>(this, arg2.getEquipmentRenderer(), EquipmentModel.LayerType.PIG_SADDLE, arg -> arg.saddleStack, new PigEntityModel(arg2.getPart(EntityModelLayers.PIG_SADDLE)), new PigEntityModel(arg2.getPart(EntityModelLayers.PIG_BABY_SADDLE))));
+    }
+
+    private static Map<PigVariant.Model, BabyModelPair<PigEntityModel>> createModelPairs(EntityRendererFactory.Context context) {
+        return Maps.newEnumMap(Map.of(PigVariant.Model.NORMAL, new BabyModelPair<PigEntityModel>(new PigEntityModel(context.getPart(EntityModelLayers.PIG)), new PigEntityModel(context.getPart(EntityModelLayers.PIG_BABY))), PigVariant.Model.COLD, new BabyModelPair<ColdPigEntityModel>(new ColdPigEntityModel(context.getPart(EntityModelLayers.COLD_PIG)), new ColdPigEntityModel(context.getPart(EntityModelLayers.COLD_PIG_BABY)))));
+    }
+
+    @Override
+    public void render(PigEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+        if (arg.variant == null) {
+            return;
+        }
+        this.model = this.modelPairs.get(arg.variant.modelAndTexture().model()).get(arg.baby);
+        super.render(arg, arg2, arg3, i);
     }
 
     @Override
     public Identifier getTexture(PigEntityRenderState arg) {
-        return TEXTURE;
+        return arg.variant == null ? MissingSprite.getMissingSpriteId() : arg.variant.modelAndTexture().asset().texturePath();
     }
 
     @Override
@@ -43,7 +67,8 @@ extends AgeableMobEntityRenderer<PigEntity, PigEntityRenderState, PigEntityModel
     @Override
     public void updateRenderState(PigEntity arg, PigEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.saddled = arg.isSaddled();
+        arg2.saddleStack = arg.getEquippedStack(EquipmentSlot.SADDLE).copy();
+        arg2.variant = arg.getVariant().value();
     }
 
     @Override

@@ -3,7 +3,9 @@
  */
 package net.minecraft.world.timer;
 
-import net.minecraft.nbt.NbtCompound;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.function.CommandFunction;
@@ -12,13 +14,9 @@ import net.minecraft.util.Identifier;
 import net.minecraft.world.timer.Timer;
 import net.minecraft.world.timer.TimerCallback;
 
-public class FunctionTimerCallback
-implements TimerCallback<MinecraftServer> {
-    final Identifier name;
-
-    public FunctionTimerCallback(Identifier name) {
-        this.name = name;
-    }
+public record FunctionTimerCallback(Identifier name) implements TimerCallback<MinecraftServer>
+{
+    public static final MapCodec<FunctionTimerCallback> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("Name")).forGetter(FunctionTimerCallback::name)).apply((Applicative<FunctionTimerCallback, ?>)instance, FunctionTimerCallback::new));
 
     @Override
     public void call(MinecraftServer minecraftServer, Timer<MinecraftServer> arg, long l) {
@@ -27,31 +25,8 @@ implements TimerCallback<MinecraftServer> {
     }
 
     @Override
-    public /* synthetic */ void call(Object server, Timer events, long time) {
-        this.call((MinecraftServer)server, (Timer<MinecraftServer>)events, time);
-    }
-
-    public static class Serializer
-    extends TimerCallback.Serializer<MinecraftServer, FunctionTimerCallback> {
-        public Serializer() {
-            super(Identifier.ofVanilla("function"), FunctionTimerCallback.class);
-        }
-
-        @Override
-        public void serialize(NbtCompound arg, FunctionTimerCallback arg2) {
-            arg.putString("Name", arg2.name.toString());
-        }
-
-        @Override
-        public FunctionTimerCallback deserialize(NbtCompound arg) {
-            Identifier lv = Identifier.of(arg.getString("Name"));
-            return new FunctionTimerCallback(lv);
-        }
-
-        @Override
-        public /* synthetic */ TimerCallback deserialize(NbtCompound nbt) {
-            return this.deserialize(nbt);
-        }
+    public MapCodec<FunctionTimerCallback> getCodec() {
+        return CODEC;
     }
 }
 

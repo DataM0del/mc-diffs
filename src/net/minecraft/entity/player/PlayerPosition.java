@@ -9,6 +9,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.TeleportTarget;
 
@@ -16,11 +17,10 @@ public record PlayerPosition(Vec3d position, Vec3d deltaMovement, float yaw, flo
     public static final PacketCodec<PacketByteBuf, PlayerPosition> PACKET_CODEC = PacketCodec.tuple(Vec3d.PACKET_CODEC, PlayerPosition::position, Vec3d.PACKET_CODEC, PlayerPosition::deltaMovement, PacketCodecs.FLOAT, PlayerPosition::yaw, PacketCodecs.FLOAT, PlayerPosition::pitch, PlayerPosition::new);
 
     public static PlayerPosition fromEntity(Entity entity) {
+        if (entity.isInterpolating()) {
+            return new PlayerPosition(entity.getInterpolator().getLerpedPos(), entity.getMovement(), entity.getInterpolator().getLerpedYaw(), entity.getInterpolator().getLerpedPitch());
+        }
         return new PlayerPosition(entity.getPos(), entity.getMovement(), entity.getYaw(), entity.getPitch());
-    }
-
-    public static PlayerPosition fromEntityLerpTarget(Entity entity) {
-        return new PlayerPosition(new Vec3d(entity.getLerpTargetX(), entity.getLerpTargetY(), entity.getLerpTargetZ()), entity.getMovement(), entity.getYaw(), entity.getPitch());
     }
 
     public static PlayerPosition fromTeleportTarget(TeleportTarget teleportTarget) {
@@ -35,7 +35,7 @@ public record PlayerPosition(Vec3d position, Vec3d deltaMovement, float yaw, flo
         float h = flags.contains((Object)PositionFlag.X_ROT) ? currentPos.pitch : 0.0f;
         Vec3d lv = new Vec3d(d + newPos.position.x, e + newPos.position.y, f + newPos.position.z);
         float i = g + newPos.yaw;
-        float j = h + newPos.pitch;
+        float j = MathHelper.clamp(h + newPos.pitch, -90.0f, 90.0f);
         Vec3d lv2 = currentPos.deltaMovement;
         if (flags.contains((Object)PositionFlag.ROTATE_DELTA)) {
             float k = currentPos.yaw - i;

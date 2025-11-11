@@ -155,8 +155,8 @@ implements LidOpenable {
     }
 
     @Override
-    public float getAnimationProgress(float tickDelta) {
-        return this.lidAnimator.getProgress(tickDelta);
+    public float getAnimationProgress(float tickProgress) {
+        return this.lidAnimator.getProgress(tickProgress);
     }
 
     public static int getPlayersLookingInChestCount(BlockView world, BlockPos pos) {

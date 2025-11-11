@@ -12,6 +12,7 @@ import net.minecraft.block.PoweredRailBlock;
 import net.minecraft.block.enums.RailShape;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.MovementType;
+import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.passive.IronGolemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
@@ -35,57 +36,21 @@ extends MinecartController {
     private static final double field_54466 = 0.2;
     private static final double field_54467 = 0.4;
     private static final double field_54468 = 0.4;
-    private int step;
-    private double x;
-    private double y;
-    private double z;
-    private double yaw;
-    private double pitch;
+    private final PositionInterpolator interpolator;
     private Vec3d velocity = Vec3d.ZERO;
 
     public DefaultMinecartController(AbstractMinecartEntity arg) {
         super(arg);
+        this.interpolator = new PositionInterpolator((Entity)arg, this::onLerp);
     }
 
     @Override
-    public void resetLerp() {
-        this.step = 0;
+    public PositionInterpolator getInterpolator() {
+        return this.interpolator;
     }
 
-    @Override
-    public void setPos(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        this.x = x;
-        this.y = y;
-        this.z = z;
-        this.yaw = yaw;
-        this.pitch = pitch;
-        this.step = interpolationSteps + 2;
+    public void onLerp(PositionInterpolator interpolator) {
         this.setVelocity(this.velocity);
-    }
-
-    @Override
-    public double getLerpTargetX() {
-        return this.step > 0 ? this.x : this.minecart.getX();
-    }
-
-    @Override
-    public double getLerpTargetY() {
-        return this.step > 0 ? this.y : this.minecart.getY();
-    }
-
-    @Override
-    public double getLerpTargetZ() {
-        return this.step > 0 ? this.z : this.minecart.getZ();
-    }
-
-    @Override
-    public float getLerpTargetPitch() {
-        return this.step > 0 ? (float)this.pitch : this.getPitch();
-    }
-
-    @Override
-    public float getLerpTargetYaw() {
-        return this.step > 0 ? (float)this.yaw : this.getYaw();
     }
 
     @Override
@@ -99,9 +64,8 @@ extends MinecartController {
         double f;
         World world = this.getWorld();
         if (!(world instanceof ServerWorld)) {
-            if (this.step > 0) {
-                this.minecart.lerpPosAndRotation(this.step, this.x, this.y, this.z, this.yaw, this.pitch);
-                --this.step;
+            if (this.interpolator.isInterpolating()) {
+                this.interpolator.tick();
             } else {
                 this.minecart.refreshPosition();
                 this.setPitch(this.getPitch() % 360.0f);
@@ -125,15 +89,15 @@ extends MinecartController {
         }
         this.minecart.tickBlockCollision();
         this.setPitch(0.0f);
-        double d = this.minecart.prevX - this.getX();
-        double e = this.minecart.prevZ - this.getZ();
+        double d = this.minecart.lastX - this.getX();
+        double e = this.minecart.lastZ - this.getZ();
         if (d * d + e * e > 0.001) {
             this.setYaw((float)(MathHelper.atan2(e, d) * 180.0 / Math.PI));
             if (this.minecart.isYawFlipped()) {
                 this.setYaw(this.getYaw() + 180.0f);
             }
         }
-        if ((f = (double)MathHelper.wrapDegrees(this.getYaw() - this.minecart.prevYaw)) < -170.0 || f >= 170.0) {
+        if ((f = (double)MathHelper.wrapDegrees(this.getYaw() - this.minecart.lastYaw)) < -170.0 || f >= 170.0) {
             this.setYaw(this.getYaw() + 180.0f);
             this.minecart.setYawFlipped(!this.minecart.isYawFlipped());
         }
@@ -306,7 +270,7 @@ extends MinecartController {
     }
 
     @Nullable
-    public Vec3d method_61619(double x, double y, double z, double g) {
+    public Vec3d simulateMovement(double x, double y, double z, double movement) {
         BlockState lv;
         int i = MathHelper.floor(x);
         int j = MathHelper.floor(y);
@@ -326,7 +290,7 @@ extends MinecartController {
             double h = lv4.getX() - lv3.getX();
             double l = lv4.getZ() - lv3.getZ();
             double m = Math.sqrt(h * h + l * l);
-            if (lv3.getY() != 0 && MathHelper.floor(x += (h /= m) * g) - i == lv3.getX() && MathHelper.floor(z += (l /= m) * g) - k == lv3.getZ()) {
+            if (lv3.getY() != 0 && MathHelper.floor(x += (h /= m) * movement) - i == lv3.getX() && MathHelper.floor(z += (l /= m) * movement) - k == lv3.getZ()) {
                 y += (double)lv3.getY();
             } else if (lv4.getY() != 0 && MathHelper.floor(x) - i == lv4.getX() && MathHelper.floor(z) - k == lv4.getZ()) {
                 y += (double)lv4.getY();
@@ -420,6 +384,9 @@ extends MinecartController {
 
     @Override
     public Vec3d limitSpeed(Vec3d velocity) {
+        if (Double.isNaN(velocity.x) || Double.isNaN(velocity.y) || Double.isNaN(velocity.z)) {
+            return Vec3d.ZERO;
+        }
         return new Vec3d(MathHelper.clamp(velocity.x, -0.4, 0.4), velocity.y, MathHelper.clamp(velocity.z, -0.4, 0.4));
     }
 

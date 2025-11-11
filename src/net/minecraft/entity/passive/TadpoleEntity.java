@@ -46,11 +46,12 @@ import org.jetbrains.annotations.Nullable;
 
 public class TadpoleEntity
 extends FishEntity {
+    private static final int DEFAULT_TADPOLE_AGE = 0;
     @VisibleForTesting
     public static int MAX_TADPOLE_AGE = Math.abs(-24000);
     public static final float WIDTH = 0.4f;
     public static final float HEIGHT = 0.3f;
-    private int tadpoleAge;
+    private int tadpoleAge = 0;
     protected static final ImmutableList<SensorType<? extends Sensor<? super TadpoleEntity>>> SENSORS = ImmutableList.of(SensorType.NEAREST_LIVING_ENTITIES, SensorType.NEAREST_PLAYERS, SensorType.HURT_BY, SensorType.FROG_TEMPTATIONS);
     protected static final ImmutableList<MemoryModuleType<?>> MEMORY_MODULES = ImmutableList.of(MemoryModuleType.LOOK_TARGET, MemoryModuleType.VISIBLE_MOBS, MemoryModuleType.WALK_TARGET, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, MemoryModuleType.PATH, MemoryModuleType.NEAREST_VISIBLE_ADULT, MemoryModuleType.TEMPTATION_COOLDOWN_TICKS, MemoryModuleType.IS_TEMPTED, MemoryModuleType.TEMPTING_PLAYER, MemoryModuleType.BREED_TARGET, MemoryModuleType.IS_PANICKING);
 
@@ -116,7 +117,7 @@ extends FishEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setTadpoleAge(nbt.getInt("Age"));
+        this.setTadpoleAge(nbt.getInt("Age", 0));
     }
 
     @Override
@@ -171,9 +172,7 @@ extends FishEntity {
     @Override
     public void copyDataFromNbt(NbtCompound nbt) {
         Bucketable.copyDataFromNbt(this, nbt);
-        if (nbt.contains("Age")) {
-            this.setTadpoleAge(nbt.getInt("Age"));
-        }
+        nbt.getInt("Age").ifPresent(this::setTadpoleAge);
     }
 
     @Override
@@ -193,7 +192,7 @@ extends FishEntity {
     private void eatSlimeBall(PlayerEntity player, ItemStack stack) {
         this.decrementItem(player, stack);
         this.increaseAge(PassiveEntity.toGrowUpAge(this.getTicksUntilGrowth()));
-        this.getWorld().addParticle(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+        this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
     }
 
     private void decrementItem(PlayerEntity player, ItemStack stack) {

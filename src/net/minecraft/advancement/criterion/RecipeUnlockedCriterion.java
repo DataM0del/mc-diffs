@@ -16,7 +16,6 @@ import net.minecraft.predicate.entity.LootContextPredicate;
 import net.minecraft.recipe.Recipe;
 import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 
 public class RecipeUnlockedCriterion
@@ -37,7 +36,7 @@ extends AbstractCriterion<Conditions> {
 
     public record Conditions(Optional<LootContextPredicate> player, RegistryKey<Recipe<?>> recipe) implements AbstractCriterion.Conditions
     {
-        public static final Codec<Conditions> CODEC = RecordCodecBuilder.create(instance -> instance.group(EntityPredicate.LOOT_CONTEXT_PREDICATE_CODEC.optionalFieldOf("player").forGetter(Conditions::player), ((MapCodec)RegistryKey.createCodec(RegistryKeys.RECIPE).fieldOf("recipe")).forGetter(Conditions::recipe)).apply((Applicative<Conditions, ?>)instance, Conditions::new));
+        public static final Codec<Conditions> CODEC = RecordCodecBuilder.create(instance -> instance.group(EntityPredicate.LOOT_CONTEXT_PREDICATE_CODEC.optionalFieldOf("player").forGetter(Conditions::player), ((MapCodec)Recipe.KEY_CODEC.fieldOf("recipe")).forGetter(Conditions::recipe)).apply((Applicative<Conditions, ?>)instance, Conditions::new));
 
         public boolean matches(RecipeEntry<?> recipe) {
             return this.recipe == recipe.id();

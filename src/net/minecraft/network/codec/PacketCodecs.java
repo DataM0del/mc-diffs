@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
@@ -287,6 +288,28 @@ public interface PacketCodecs {
         @Override
         public /* synthetic */ void encode(Object object, Object object2) {
             this.encode((ByteBuf)object, (byte[])object2);
+        }
+
+        @Override
+        public /* synthetic */ Object decode(Object object) {
+            return this.decode((ByteBuf)object);
+        }
+    };
+    public static final PacketCodec<ByteBuf, long[]> LONG_ARRAY = new PacketCodec<ByteBuf, long[]>(){
+
+        @Override
+        public long[] decode(ByteBuf buf) {
+            return PacketByteBuf.readLongArray(buf);
+        }
+
+        @Override
+        public void encode(ByteBuf buf, long[] values) {
+            PacketByteBuf.writeLongArray(buf, values);
+        }
+
+        @Override
+        public /* synthetic */ void encode(Object object, Object object2) {
+            this.encode((ByteBuf)object, (long[])object2);
         }
 
         @Override
@@ -751,12 +774,12 @@ public interface PacketCodecs {
 
             @Override
             public void encode(B byteBuf, Either<L, R> either) {
-                either.ifLeft(left -> {
+                either.ifLeft(l -> {
                     byteBuf.writeBoolean(true);
-                    left.encode(byteBuf, left);
-                }).ifRight(right -> {
+                    left.encode(byteBuf, l);
+                }).ifRight(r -> {
                     byteBuf.writeBoolean(false);
-                    right.encode(byteBuf, right);
+                    right.encode(byteBuf, r);
                 });
             }
 
@@ -770,6 +793,56 @@ public interface PacketCodecs {
                 return this.decode((B)((ByteBuf)object));
             }
         };
+    }
+
+    public static <B extends ByteBuf, V> PacketCodec.ResultFunction<B, V, V> lengthPrepended(final int maxSize, final BiFunction<B, ByteBuf, B> bufWrapper) {
+        return codec -> new PacketCodec<B, V>(){
+
+            @Override
+            public V decode(B byteBuf) {
+                int i = VarInts.read(byteBuf);
+                if (i > maxSize) {
+                    throw new DecoderException("Buffer size " + i + " is larger than allowed limit of " + maxSize);
+                }
+                int j = ((ByteBuf)byteBuf).readerIndex();
+                ByteBuf byteBuf2 = (ByteBuf)bufWrapper.apply(byteBuf, ((ByteBuf)byteBuf).slice(j, i));
+                ((ByteBuf)byteBuf).readerIndex(j + i);
+                return codec.decode(byteBuf2);
+            }
+
+            /*
+             * WARNING - Removed try catching itself - possible behaviour change.
+             */
+            @Override
+            public void encode(B byteBuf, V object) {
+                ByteBuf byteBuf2 = (ByteBuf)bufWrapper.apply(byteBuf, ((ByteBuf)byteBuf).alloc().buffer());
+                try {
+                    codec.encode(byteBuf2, object);
+                    int i = byteBuf2.readableBytes();
+                    if (i > maxSize) {
+                        throw new EncoderException("Buffer size " + i + " is  larger than allowed limit of " + maxSize);
+                    }
+                    VarInts.write(byteBuf, i);
+                    ((ByteBuf)byteBuf).writeBytes(byteBuf2);
+                } finally {
+                    byteBuf2.release();
+                }
+            }
+
+            @Override
+            public /* synthetic */ void encode(Object object, Object object2) {
+                this.encode((B)((ByteBuf)object), (V)object2);
+            }
+
+            @Override
+            public /* synthetic */ Object decode(Object object) {
+                return this.decode((B)((ByteBuf)object));
+            }
+        };
+    }
+
+    public static <V> PacketCodec.ResultFunction<RegistryByteBuf, V, V> lengthPrepended(int maxSize) {
+        return PacketCodecs.lengthPrepended(maxSize, (originalBuf, bufToWrap) -> new RegistryByteBuf((ByteBuf)bufToWrap, originalBuf.getRegistryManager()));
     }
 
     public static <T> PacketCodec<ByteBuf, T> indexed(final IntFunction<T> indexToValue, final ToIntFunction<T> valueToIndex) {
@@ -806,19 +879,19 @@ public interface PacketCodecs {
     private static <T, R> PacketCodec<RegistryByteBuf, R> registry(final RegistryKey<? extends Registry<T>> registry, final Function<Registry<T>, IndexedIterable<R>> registryTransformer) {
         return new PacketCodec<RegistryByteBuf, R>(){
 
-            private IndexedIterable<R> getIterable(RegistryByteBuf buf) {
+            private IndexedIterable<R> getValues(RegistryByteBuf buf) {
                 return (IndexedIterable)registryTransformer.apply(buf.getRegistryManager().getOrThrow(registry));
             }
 
             @Override
             public R decode(RegistryByteBuf arg) {
                 int i = VarInts.read(arg);
-                return this.getIterable(arg).getOrThrow(i);
+                return this.getValues(arg).getOrThrow(i);
             }
 
             @Override
             public void encode(RegistryByteBuf arg, R object) {
-                int i = this.getIterable(arg).getRawIdOrThrow(object);
+                int i = this.getValues(arg).getRawIdOrThrow(object);
                 VarInts.write(arg, i);
             }
 

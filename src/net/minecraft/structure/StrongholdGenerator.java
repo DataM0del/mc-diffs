@@ -4,6 +4,7 @@
 package net.minecraft.structure;
 
 import com.google.common.collect.Lists;
+import com.mojang.serialization.Codec;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -28,6 +29,7 @@ import net.minecraft.structure.StructureContext;
 import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructurePieceType;
 import net.minecraft.structure.StructurePiecesHolder;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
@@ -205,8 +207,8 @@ public class StrongholdGenerator {
 
         public Corridor(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_CORRIDOR, nbt);
-            this.leftExitExists = nbt.getBoolean("Left");
-            this.rightExitExists = nbt.getBoolean("Right");
+            this.leftExitExists = nbt.getBoolean("Left", false);
+            this.rightExitExists = nbt.getBoolean("Right", false);
         }
 
         @Override
@@ -414,7 +416,7 @@ public class StrongholdGenerator {
 
         public SquareRoom(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_SQUARE_ROOM, nbt);
-            this.roomType = nbt.getInt("Type");
+            this.roomType = nbt.getInt("Type", 0);
         }
 
         @Override
@@ -596,7 +598,7 @@ public class StrongholdGenerator {
 
         public SpiralStaircase(StructurePieceType arg, NbtCompound arg2) {
             super(arg, arg2);
-            this.isStructureStart = arg2.getBoolean("Source");
+            this.isStructureStart = arg2.getBoolean("Source", false);
         }
 
         public SpiralStaircase(NbtCompound nbt) {
@@ -672,10 +674,10 @@ public class StrongholdGenerator {
 
         public FiveWayCrossing(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_FIVE_WAY_CROSSING, nbt);
-            this.lowerLeftExists = nbt.getBoolean("leftLow");
-            this.upperLeftExists = nbt.getBoolean("leftHigh");
-            this.lowerRightExists = nbt.getBoolean("rightLow");
-            this.upperRightExists = nbt.getBoolean("rightHigh");
+            this.lowerLeftExists = nbt.getBoolean("leftLow", false);
+            this.upperLeftExists = nbt.getBoolean("leftHigh", false);
+            this.lowerRightExists = nbt.getBoolean("rightLow", false);
+            this.upperRightExists = nbt.getBoolean("rightHigh", false);
         }
 
         @Override
@@ -768,7 +770,7 @@ public class StrongholdGenerator {
 
         public ChestCorridor(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_CHEST_CORRIDOR, nbt);
-            this.chestGenerated = nbt.getBoolean("Chest");
+            this.chestGenerated = nbt.getBoolean("Chest", false);
         }
 
         @Override
@@ -827,7 +829,7 @@ public class StrongholdGenerator {
 
         public Library(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_LIBRARY, nbt);
-            this.tall = nbt.getBoolean("Tall");
+            this.tall = nbt.getBoolean("Tall", false);
         }
 
         @Override
@@ -955,7 +957,7 @@ public class StrongholdGenerator {
 
         public PortalRoom(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_PORTAL_ROOM, nbt);
-            this.spawnerPlaced = nbt.getBoolean("Mob");
+            this.spawnerPlaced = nbt.getBoolean("Mob", false);
         }
 
         @Override
@@ -1070,12 +1072,12 @@ public class StrongholdGenerator {
 
         public Piece(StructurePieceType arg, NbtCompound arg2) {
             super(arg, arg2);
-            this.entryDoor = EntranceType.valueOf(arg2.getString("EntryDoor"));
+            this.entryDoor = arg2.get("EntryDoor", EntranceType.CODEC).orElseThrow();
         }
 
         @Override
         protected void writeNbt(StructureContext context, NbtCompound nbt) {
-            nbt.putString("EntryDoor", this.entryDoor.name());
+            nbt.put("EntryDoor", EntranceType.CODEC, this.entryDoor);
         }
 
         protected void generateEntrance(StructureWorldAccess world, Random random, BlockBox boundingBox, EntranceType type, int x, int y, int z) {
@@ -1217,6 +1219,12 @@ public class StrongholdGenerator {
             GRATES,
             IRON_DOOR;
 
+            @Deprecated
+            public static final Codec<EntranceType> CODEC;
+
+            static {
+                CODEC = Codecs.enumByName(EntranceType::valueOf);
+            }
         }
     }
 
@@ -1256,7 +1264,7 @@ public class StrongholdGenerator {
 
         public SmallCorridor(NbtCompound nbt) {
             super(StructurePieceType.STRONGHOLD_SMALL_CORRIDOR, nbt);
-            this.length = nbt.getInt("Steps");
+            this.length = nbt.getInt("Steps", 0);
         }
 
         @Override

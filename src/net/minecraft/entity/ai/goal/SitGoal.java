@@ -24,10 +24,11 @@ extends Goal {
 
     @Override
     public boolean canStart() {
-        if (!this.tameable.isTamed()) {
+        boolean bl = this.tameable.isSitting();
+        if (!bl && !this.tameable.isTamed()) {
             return false;
         }
-        if (this.tameable.isInsideWaterOrBubbleColumn()) {
+        if (this.tameable.isTouchingWater()) {
             return false;
         }
         if (!this.tameable.isOnGround()) {
@@ -40,7 +41,7 @@ extends Goal {
         if (this.tameable.squaredDistanceTo(lv) < 144.0 && lv.getAttacker() != null) {
             return false;
         }
-        return this.tameable.isSitting();
+        return bl;
     }
 
     @Override

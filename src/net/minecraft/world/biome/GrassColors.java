@@ -3,6 +3,8 @@
  */
 package net.minecraft.world.biome;
 
+import net.minecraft.world.biome.BiomeColors;
+
 public class GrassColors {
     private static int[] colorMap = new int[65536];
 
@@ -10,14 +12,8 @@ public class GrassColors {
         colorMap = map;
     }
 
-    public static int getColor(double temperature, double humidity) {
-        int j = (int)((1.0 - (humidity *= temperature)) * 255.0);
-        int i = (int)((1.0 - temperature) * 255.0);
-        int k = j << 8 | i;
-        if (k >= colorMap.length) {
-            return -65281;
-        }
-        return colorMap[k];
+    public static int getColor(double temperature, double downfall) {
+        return BiomeColors.getColor(temperature, downfall, colorMap, -65281);
     }
 
     public static int getDefaultColor() {

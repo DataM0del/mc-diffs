@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema2100
 extends IdentifierNormalizingSchema {
@@ -19,7 +18,7 @@ extends IdentifierNormalizingSchema {
     }
 
     protected static void registerEntity(Schema schema, Map<String, Supplier<TypeTemplate>> entityTypes, String name) {
-        schema.register(entityTypes, name, () -> Schema100.targetItems(schema));
+        schema.registerSimple(entityTypes, name);
     }
 
     @Override

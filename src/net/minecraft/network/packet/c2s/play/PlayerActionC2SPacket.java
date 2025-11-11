@@ -34,14 +34,14 @@ implements Packet<ServerPlayPacketListener> {
     private PlayerActionC2SPacket(PacketByteBuf buf) {
         this.action = buf.readEnumConstant(Action.class);
         this.pos = buf.readBlockPos();
-        this.direction = Direction.byId(buf.readUnsignedByte());
+        this.direction = Direction.byIndex(buf.readUnsignedByte());
         this.sequence = buf.readVarInt();
     }
 
     private void write(PacketByteBuf buf) {
         buf.writeEnumConstant(this.action);
         buf.writeBlockPos(this.pos);
-        buf.writeByte(this.direction.getId());
+        buf.writeByte(this.direction.getIndex());
         buf.writeVarInt(this.sequence);
     }
 

@@ -48,7 +48,7 @@ extends ThrownItemEntity {
         if (status == EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES) {
             ParticleEffect lv = this.getParticleParameters();
             for (int i = 0; i < 8; ++i) {
-                this.getWorld().addParticle(lv, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(lv, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
             }
         }
     }

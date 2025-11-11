@@ -3,13 +3,12 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Maps;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.AbstractSignBlock;
 import net.minecraft.block.Block;
@@ -45,6 +44,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationPropertyHelper;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -56,9 +56,8 @@ extends AbstractSignBlock {
     public static final MapCodec<HangingSignBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)WoodType.CODEC.fieldOf("wood_type")).forGetter(AbstractSignBlock::getWoodType), HangingSignBlock.createSettingsCodec()).apply((Applicative<HangingSignBlock, ?>)instance, HangingSignBlock::new));
     public static final IntProperty ROTATION = Properties.ROTATION;
     public static final BooleanProperty ATTACHED = Properties.ATTACHED;
-    protected static final float field_40302 = 5.0f;
-    protected static final VoxelShape DEFAULT_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 16.0, 13.0);
-    private static final Map<Integer, VoxelShape> SHAPES_FOR_ROTATION = Maps.newHashMap(ImmutableMap.of(0, Block.createCuboidShape(1.0, 0.0, 7.0, 15.0, 10.0, 9.0), 4, Block.createCuboidShape(7.0, 0.0, 1.0, 9.0, 10.0, 15.0), 8, Block.createCuboidShape(1.0, 0.0, 7.0, 15.0, 10.0, 9.0), 12, Block.createCuboidShape(7.0, 0.0, 1.0, 9.0, 10.0, 15.0)));
+    private static final VoxelShape DEFAULT_SHAPE = Block.createColumnShape(10.0, 0.0, 16.0);
+    private static final Map<Integer, VoxelShape> SHAPES_BY_ROTATION = VoxelShapes.createHorizontalFacingShapeMap(Block.createColumnShape(14.0, 2.0, 0.0, 10.0)).entrySet().stream().collect(Collectors.toMap(entry -> RotationPropertyHelper.fromDirection((Direction)entry.getKey()), Map.Entry::getValue));
 
     public MapCodec<HangingSignBlock> getCodec() {
         return CODEC;
@@ -115,8 +114,7 @@ extends AbstractSignBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        VoxelShape lv = SHAPES_FOR_ROTATION.get(state.get(ROTATION));
-        return lv == null ? DEFAULT_SHAPE : lv;
+        return SHAPES_BY_ROTATION.getOrDefault(state.get(ROTATION), DEFAULT_SHAPE);
     }
 
     @Override

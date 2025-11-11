@@ -54,7 +54,7 @@ implements Waterloggable {
     public static final MapCodec<EnderChestBlock> CODEC = EnderChestBlock.createCodec(EnderChestBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 14.0);
     private static final Text CONTAINER_NAME = Text.translatable("container.enderchest");
 
     @Override
@@ -84,8 +84,8 @@ implements Waterloggable {
     }
 
     @Override
-    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        EnderChestInventory lv = player.getEnderChestInventory();
+    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player2, BlockHitResult hit) {
+        EnderChestInventory lv = player2.getEnderChestInventory();
         BlockEntity lv2 = world.getBlockEntity(pos);
         if (lv == null || !(lv2 instanceof EnderChestBlockEntity)) {
             return ActionResult.SUCCESS;
@@ -98,9 +98,9 @@ implements Waterloggable {
         if (world instanceof ServerWorld) {
             ServerWorld lv5 = (ServerWorld)world;
             lv.setActiveBlockEntity(lv3);
-            player.openHandledScreen(new SimpleNamedScreenHandlerFactory((i, arg2, arg3) -> GenericContainerScreenHandler.createGeneric9x3(i, arg2, lv), CONTAINER_NAME));
-            player.incrementStat(Stats.OPEN_ENDERCHEST);
-            PiglinBrain.onGuardedBlockInteracted(lv5, player, true);
+            player2.openHandledScreen(new SimpleNamedScreenHandlerFactory((syncId, playerInventory, player) -> GenericContainerScreenHandler.createGeneric9x3(syncId, playerInventory, lv), CONTAINER_NAME));
+            player2.incrementStat(Stats.OPEN_ENDERCHEST);
+            PiglinBrain.onGuardedBlockInteracted(lv5, player2, true);
         }
         return ActionResult.SUCCESS;
     }
@@ -127,7 +127,7 @@ implements Waterloggable {
             double g = random.nextFloat() * (float)j;
             double h = ((double)random.nextFloat() - 0.5) * 0.125;
             double l = random.nextFloat() * (float)k;
-            world.addParticle(ParticleTypes.PORTAL, d, e, f, g, h, l);
+            world.addParticleClient(ParticleTypes.PORTAL, d, e, f, g, h, l);
         }
     }
 

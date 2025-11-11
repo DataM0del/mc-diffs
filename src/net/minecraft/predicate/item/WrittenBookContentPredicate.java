@@ -11,10 +11,9 @@ import java.util.function.Predicate;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WrittenBookContentComponent;
-import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.NumberRange;
 import net.minecraft.predicate.collection.CollectionPredicate;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.text.RawFilteredPair;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
@@ -29,20 +28,20 @@ public record WrittenBookContentPredicate(Optional<CollectionPredicate<RawFilter
     }
 
     @Override
-    public boolean test(ItemStack arg, WrittenBookContentComponent arg2) {
-        if (this.author.isPresent() && !this.author.get().equals(arg2.author())) {
+    public boolean test(WrittenBookContentComponent arg) {
+        if (this.author.isPresent() && !this.author.get().equals(arg.author())) {
             return false;
         }
-        if (this.title.isPresent() && !this.title.get().equals(arg2.title().raw())) {
+        if (this.title.isPresent() && !this.title.get().equals(arg.title().raw())) {
             return false;
         }
-        if (!this.generation.test(arg2.generation())) {
+        if (!this.generation.test(arg.generation())) {
             return false;
         }
-        if (this.resolved.isPresent() && this.resolved.get().booleanValue() != arg2.resolved()) {
+        if (this.resolved.isPresent() && this.resolved.get().booleanValue() != arg.resolved()) {
             return false;
         }
-        return !this.pages.isPresent() || this.pages.get().test(arg2.pages());
+        return !this.pages.isPresent() || this.pages.get().test(arg.pages());
     }
 
     public record RawTextPredicate(Text contents) implements Predicate<RawFilteredPair<Text>>

@@ -55,7 +55,7 @@ extends BlockWithEntity {
     private static final EnumProperty<Orientation> ORIENTATION = Properties.ORIENTATION;
     private static final int field_46802 = 6;
     private static final int TRIGGER_DELAY = 4;
-    private static final RecipeCache recipeCache = new RecipeCache(10);
+    private static final RecipeCache RECIPE_CACHE = new RecipeCache(10);
     private static final int field_50015 = 17;
 
     public CrafterBlock(AbstractBlock.Settings arg) {
@@ -142,9 +142,8 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        ItemScatterer.onStateReplaced(state, newState, world, pos);
-        super.onStateReplaced(state, world, pos, newState, moved);
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override
@@ -193,7 +192,7 @@ extends BlockWithEntity {
     }
 
     public static Optional<RecipeEntry<CraftingRecipe>> getCraftingRecipe(ServerWorld world, CraftingRecipeInput input) {
-        return recipeCache.getRecipe(world, input);
+        return RECIPE_CACHE.getRecipe(world, input);
     }
 
     private void transferOrSpawnStack(ServerWorld world, BlockPos pos, CrafterBlockEntity blockEntity, ItemStack stack, BlockState state, RecipeEntry<?> recipe) {
@@ -219,7 +218,7 @@ extends BlockWithEntity {
                 Criteria.CRAFTER_RECIPE_CRAFTED.trigger(lv8, recipe.id(), blockEntity.getHeldStacks());
             }
             world.syncWorldEvent(WorldEvents.CRAFTER_CRAFTS, pos, 0);
-            world.syncWorldEvent(WorldEvents.CRAFTER_SHOOTS, pos, lv.getId());
+            world.syncWorldEvent(WorldEvents.CRAFTER_SHOOTS, pos, lv.getIndex());
         }
     }
 

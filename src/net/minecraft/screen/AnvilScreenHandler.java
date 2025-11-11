@@ -81,7 +81,7 @@ extends ForgingScreenHandler {
 
     @Override
     protected void onTakeOutput(PlayerEntity player, ItemStack stack) {
-        if (!player.getAbilities().creativeMode) {
+        if (!player.isInCreativeMode()) {
             player.addExperienceLevels(-this.levelCost.get());
         }
         if (this.repairItemUsage > 0) {
@@ -180,7 +180,7 @@ extends ForgingScreenHandler {
                     r = q == (r = entry.getIntValue()) ? r + 1 : Math.max(r, q);
                     Enchantment lv7 = (Enchantment)lv6.value();
                     boolean bl4 = lv7.isAcceptableItem(lv);
-                    if (this.player.getAbilities().creativeMode || lv.isOf(Items.ENCHANTED_BOOK)) {
+                    if (this.player.isInCreativeMode() || lv.isOf(Items.ENCHANTED_BOOK)) {
                         bl4 = true;
                     }
                     for (RegistryEntry<Enchantment> lv8 : lv4.getEnchantments()) {
@@ -234,7 +234,7 @@ extends ForgingScreenHandler {
             }
             this.keepSecondSlot = true;
         }
-        if (this.levelCost.get() >= 40 && !this.player.getAbilities().creativeMode) {
+        if (this.levelCost.get() >= 40 && !this.player.isInCreativeMode()) {
             lv2 = ItemStack.EMPTY;
         }
         if (!lv2.isEmpty()) {

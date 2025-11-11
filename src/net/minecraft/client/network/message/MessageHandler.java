@@ -102,20 +102,24 @@ public class MessageHandler {
         this.process(message.signature(), () -> {
             boolean bl2 = this.processChatMessageInternal(params, message, lv2, sender, bl, instant);
             ClientPlayNetworkHandler lv = this.client.getNetworkHandler();
-            if (lv != null) {
-                lv.acknowledge(message, bl2);
+            if (lv != null && message.signature() != null) {
+                lv.acknowledge(message.signature(), bl2);
             }
             return bl2;
         });
     }
 
-    public void onUnverifiedMessage(UUID sender, MessageType.Parameters parameters) {
+    public void onUnverifiedMessage(UUID sender, @Nullable MessageSignatureData signature, MessageType.Parameters parameters) {
         this.process(null, () -> {
+            ClientPlayNetworkHandler lv = this.client.getNetworkHandler();
+            if (lv != null && signature != null) {
+                lv.acknowledge(signature, false);
+            }
             if (this.client.shouldBlockMessages(sender)) {
                 return false;
             }
-            Text lv = parameters.applyChatDecoration(VALIDATION_ERROR_TEXT);
-            this.client.inGameHud.getChatHud().addMessage(lv, null, MessageIndicator.chatError());
+            Text lv2 = parameters.applyChatDecoration(VALIDATION_ERROR_TEXT);
+            this.client.inGameHud.getChatHud().addMessage(lv2, null, MessageIndicator.chatError());
             this.lastProcessTime = Util.getMeasuringTimeMs();
             return true;
         });

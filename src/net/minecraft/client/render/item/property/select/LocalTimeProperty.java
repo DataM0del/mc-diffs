@@ -25,8 +25,8 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.item.property.select.SelectProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,7 +35,8 @@ public class LocalTimeProperty
 implements SelectProperty<String> {
     public static final String DEFAULT_FORMATTED_TIME = "";
     private static final long MILLIS_PER_SECOND = TimeUnit.SECONDS.toMillis(1L);
-    private static final Codec<TimeZone> TIME_ZONE_CODEC = Codec.STRING.comapFlatMap(timeZone -> {
+    public static final Codec<String> VALUE_CODEC = Codec.STRING;
+    private static final Codec<TimeZone> TIME_ZONE_CODEC = VALUE_CODEC.comapFlatMap(timeZone -> {
         TimeZone timeZone2 = TimeZone.getTimeZone(timeZone);
         if (timeZone2.equals(TimeZone.UNKNOWN_ZONE)) {
             return DataResult.error(() -> "Unknown timezone: " + timeZone);
@@ -43,7 +44,7 @@ implements SelectProperty<String> {
         return DataResult.success(timeZone2);
     }, TimeZone::getID);
     private static final MapCodec<Data> DATA_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("pattern")).forGetter(data -> data.format), Codec.STRING.optionalFieldOf("locale", DEFAULT_FORMATTED_TIME).forGetter(data -> data.localeId), TIME_ZONE_CODEC.optionalFieldOf("time_zone").forGetter(data -> data.timeZone)).apply((Applicative<Data, ?>)instance, Data::new));
-    public static final SelectProperty.Type<LocalTimeProperty, String> TYPE = SelectProperty.Type.create(DATA_CODEC.flatXmap(LocalTimeProperty::validate, property -> DataResult.success(property.data)), Codec.STRING);
+    public static final SelectProperty.Type<LocalTimeProperty, String> TYPE = SelectProperty.Type.create(DATA_CODEC.flatXmap(LocalTimeProperty::validate, property -> DataResult.success(property.data)), VALUE_CODEC);
     private final Data data;
     private final DateFormat dateFormat;
     private long nextUpdateTime;
@@ -73,7 +74,7 @@ implements SelectProperty<String> {
 
     @Override
     @Nullable
-    public String getValue(ItemStack arg, @Nullable ClientWorld arg2, @Nullable LivingEntity arg3, int i, ModelTransformationMode arg4) {
+    public String getValue(ItemStack arg, @Nullable ClientWorld arg2, @Nullable LivingEntity arg3, int i, ItemDisplayContext arg4) {
         long l = Util.getMeasuringTimeMs();
         if (l > this.nextUpdateTime) {
             this.currentTimeFormatted = this.formatCurrentTime();
@@ -92,9 +93,14 @@ implements SelectProperty<String> {
     }
 
     @Override
+    public Codec<String> valueCodec() {
+        return VALUE_CODEC;
+    }
+
+    @Override
     @Nullable
-    public /* synthetic */ Object getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ModelTransformationMode modelTransformationMode) {
-        return this.getValue(stack, world, user, seed, modelTransformationMode);
+    public /* synthetic */ Object getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ItemDisplayContext displayContext) {
+        return this.getValue(stack, world, user, seed, displayContext);
     }
 
     @Environment(value=EnvType.CLIENT)

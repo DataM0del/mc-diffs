@@ -17,7 +17,6 @@ import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.recipe.Recipe;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.function.CommandFunction;
@@ -28,7 +27,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Identifier;
 
 public record AdvancementRewards(int experience, List<RegistryKey<LootTable>> loot, List<RegistryKey<Recipe<?>>> recipes, Optional<LazyContainer> function) {
-    public static final Codec<AdvancementRewards> CODEC = RecordCodecBuilder.create(instance -> instance.group(Codec.INT.optionalFieldOf("experience", 0).forGetter(AdvancementRewards::experience), RegistryKey.createCodec(RegistryKeys.LOOT_TABLE).listOf().optionalFieldOf("loot", List.of()).forGetter(AdvancementRewards::loot), RegistryKey.createCodec(RegistryKeys.RECIPE).listOf().optionalFieldOf("recipes", List.of()).forGetter(AdvancementRewards::recipes), LazyContainer.CODEC.optionalFieldOf("function").forGetter(AdvancementRewards::function)).apply((Applicative<AdvancementRewards, ?>)instance, AdvancementRewards::new));
+    public static final Codec<AdvancementRewards> CODEC = RecordCodecBuilder.create(instance -> instance.group(Codec.INT.optionalFieldOf("experience", 0).forGetter(AdvancementRewards::experience), LootTable.TABLE_KEY.listOf().optionalFieldOf("loot", List.of()).forGetter(AdvancementRewards::loot), Recipe.KEY_CODEC.listOf().optionalFieldOf("recipes", List.of()).forGetter(AdvancementRewards::recipes), LazyContainer.CODEC.optionalFieldOf("function").forGetter(AdvancementRewards::function)).apply((Applicative<AdvancementRewards, ?>)instance, AdvancementRewards::new));
     public static final AdvancementRewards NONE = new AdvancementRewards(0, List.of(), List.of(), Optional.empty());
 
     public void apply(ServerPlayerEntity player) {

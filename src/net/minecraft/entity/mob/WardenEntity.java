@@ -4,7 +4,6 @@
 package net.minecraft.entity.mob;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
 import java.util.Collections;
 import java.util.Optional;
@@ -81,12 +80,10 @@ import net.minecraft.world.event.listener.EntityGameEventHandler;
 import net.minecraft.world.explosion.Explosion;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class WardenEntity
 extends HostileEntity
 implements Vibrations {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int field_38142 = 40;
     private static final int field_38860 = 200;
     private static final int MAX_HEALTH = 500;
@@ -181,8 +178,8 @@ implements Vibrations {
     }
 
     @Override
-    public boolean disablesShield() {
-        return true;
+    public float getWeaponDisableBlockingForSeconds() {
+        return 5.0f;
     }
 
     @Override
@@ -265,7 +262,7 @@ implements Vibrations {
             if (this.age % this.getHeartRate() == 0) {
                 this.heartbeatCooldown = 10;
                 if (!this.isSilent()) {
-                    this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WARDEN_HEARTBEAT, this.getSoundCategory(), 5.0f, this.getSoundPitch(), false);
+                    this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WARDEN_HEARTBEAT, this.getSoundCategory(), 5.0f, this.getSoundPitch(), false);
                 }
             }
             this.lastTendrilAlpha = this.tendrilAlpha;
@@ -324,12 +321,12 @@ implements Vibrations {
         return 40 - MathHelper.floor(MathHelper.clamp(f, 0.0f, 1.0f) * 30.0f);
     }
 
-    public float getTendrilAlpha(float tickDelta) {
-        return MathHelper.lerp(tickDelta, (float)this.lastTendrilAlpha, (float)this.tendrilAlpha) / 10.0f;
+    public float getTendrilAlpha(float tickProgress) {
+        return MathHelper.lerp(tickProgress, (float)this.lastTendrilAlpha, (float)this.tendrilAlpha) / 10.0f;
     }
 
-    public float getHeartAlpha(float tickDelta) {
-        return MathHelper.lerp(tickDelta, (float)this.lastHeartbeatCooldown, (float)this.heartbeatCooldown) / 10.0f;
+    public float getHeartAlpha(float tickProgress) {
+        return MathHelper.lerp(tickProgress, (float)this.lastHeartbeatCooldown, (float)this.heartbeatCooldown) / 10.0f;
     }
 
     private void addDigParticles(AnimationState animationState) {
@@ -341,7 +338,7 @@ implements Vibrations {
                     double d = this.getX() + (double)MathHelper.nextBetween(lv, -0.7f, 0.7f);
                     double e = this.getY();
                     double f = this.getZ() + (double)MathHelper.nextBetween(lv, -0.7f, 0.7f);
-                    this.getWorld().addParticle(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), d, e, f, 0.0, 0.0, 0.0);
+                    this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), d, e, f, 0.0, 0.0, 0.0);
                 }
             }
         }
@@ -428,25 +425,17 @@ implements Vibrations {
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        WardenAngerManager.createCodec(this::isValidTarget).encodeStart(lv, this.angerManager).resultOrPartial(string -> LOGGER.error("Failed to encode anger state for Warden: '{}'", string)).ifPresent(angerNbt -> nbt.put("anger", (NbtElement)angerNbt));
-        Vibrations.ListenerData.CODEC.encodeStart(lv, this.vibrationListenerData).resultOrPartial(string -> LOGGER.error("Failed to encode vibration listener for Warden: '{}'", string)).ifPresent(listenerData -> nbt.put("listener", (NbtElement)listenerData));
+        nbt.put("anger", WardenAngerManager.createCodec(this::isValidTarget), lv, this.angerManager);
+        nbt.put("listener", Vibrations.ListenerData.CODEC, lv, this.vibrationListenerData);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
         RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
-        if (nbt.contains("anger")) {
-            WardenAngerManager.createCodec(this::isValidTarget).parse(lv, nbt.get("anger")).resultOrPartial(string -> LOGGER.error("Failed to parse anger state for Warden: '{}'", string)).ifPresent(angerManager -> {
-                this.angerManager = angerManager;
-            });
-            this.updateAnger();
-        }
-        if (nbt.contains("listener", NbtElement.COMPOUND_TYPE)) {
-            Vibrations.ListenerData.CODEC.parse(lv, nbt.getCompound("listener")).resultOrPartial(string -> LOGGER.error("Failed to parse vibration listener for Warden: '{}'", string)).ifPresent(listenerData -> {
-                this.vibrationListenerData = listenerData;
-            });
-        }
+        this.angerManager = nbt.get("anger", WardenAngerManager.createCodec(this::isValidTarget), lv).orElseGet(() -> new WardenAngerManager(this::isValidTarget, Collections.emptyList()));
+        this.updateAnger();
+        this.vibrationListenerData = nbt.get("listener", Vibrations.ListenerData.CODEC, lv).orElseGet(Vibrations.ListenerData::new);
     }
 
     private void playListeningSound() {

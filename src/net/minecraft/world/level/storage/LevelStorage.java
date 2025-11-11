@@ -65,7 +65,6 @@ import net.minecraft.server.SaveLoading;
 import net.minecraft.text.Text;
 import net.minecraft.util.DateTimeFormatters;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.Util;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.crash.CrashException;
@@ -73,6 +72,7 @@ import net.minecraft.util.crash.CrashMemoryReserve;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.path.AllowedSymlinkPathMatcher;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.path.SymlinkEntry;
 import net.minecraft.util.path.SymlinkFinder;
 import net.minecraft.util.path.SymlinkValidationException;
@@ -250,7 +250,7 @@ public class LevelStorage {
 
     static Dynamic<?> readLevelProperties(Path path, DataFixer dataFixer) throws IOException {
         NbtCompound lv = LevelStorage.readLevelProperties(path);
-        NbtCompound lv2 = lv.getCompound(DATA_KEY);
+        NbtCompound lv2 = lv.getCompoundOrEmpty(DATA_KEY);
         int i = NbtHelper.getDataVersion(lv2, -1);
         Dynamic<NbtCompound> dynamic2 = DataFixTypes.LEVEL.update(dataFixer, new Dynamic<NbtCompound>(NbtOps.INSTANCE, lv2), i);
         dynamic2 = dynamic2.update("Player", dynamic -> DataFixTypes.PLAYER.update(dataFixer, dynamic, i));
@@ -270,7 +270,7 @@ public class LevelStorage {
                 NbtElement lv = LevelStorage.loadCompactLevelData(path);
                 if (lv instanceof NbtCompound) {
                     NbtCompound lv2 = (NbtCompound)lv;
-                    NbtCompound lv3 = lv2.getCompound(DATA_KEY);
+                    NbtCompound lv3 = lv2.getCompoundOrEmpty(DATA_KEY);
                     int i = NbtHelper.getDataVersion(lv3, -1);
                     Dynamic<NbtCompound> dynamic = DataFixTypes.LEVEL.update(this.dataFixer, new Dynamic<NbtCompound>(NbtOps.INSTANCE, lv3), i);
                     return this.parseSummary(dynamic, save, locked);
@@ -604,7 +604,7 @@ public class LevelStorage {
         private void save(Consumer<NbtCompound> nbtProcessor) throws IOException {
             this.checkValid();
             NbtCompound lv = LevelStorage.readLevelProperties(this.directory.getLevelDatPath());
-            nbtProcessor.accept(lv.getCompound(LevelStorage.DATA_KEY));
+            nbtProcessor.accept(lv.getCompoundOrEmpty(LevelStorage.DATA_KEY));
             this.save(lv);
         }
 

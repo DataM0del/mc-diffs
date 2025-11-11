@@ -7,33 +7,35 @@
  */
 package net.minecraft.client.util.math;
 
-import com.google.common.collect.Queues;
-import java.util.Deque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.NoSuchElementException;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.MatrixUtil;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
-import org.joml.Quaternionf;
+import org.joml.Matrix4fc;
+import org.joml.Quaternionfc;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 @Environment(value=EnvType.CLIENT)
 public class MatrixStack {
-    private final Deque<Entry> stack = Util.make(Queues.newArrayDeque(), stack -> {
-        Matrix4f matrix4f = new Matrix4f();
-        Matrix3f matrix3f = new Matrix3f();
-        stack.add(new Entry(matrix4f, matrix3f));
-    });
+    private final List<Entry> stack = new ArrayList<Entry>(16);
+    private int stackDepth;
+
+    public MatrixStack() {
+        this.stack.add(new Entry());
+    }
 
     public void translate(double x, double y, double z) {
         this.translate((float)x, (float)y, (float)z);
     }
 
     public void translate(float x, float y, float z) {
-        Entry lv = this.stack.getLast();
-        lv.positionMatrix.translate(x, y, z);
+        this.peek().translate(x, y, z);
     }
 
     public void translate(Vec3d vec) {
@@ -41,85 +43,65 @@ public class MatrixStack {
     }
 
     public void scale(float x, float y, float z) {
-        Entry lv = this.stack.getLast();
-        lv.positionMatrix.scale(x, y, z);
-        if (Math.abs(x) == Math.abs(y) && Math.abs(y) == Math.abs(z)) {
-            if (x < 0.0f || y < 0.0f || z < 0.0f) {
-                lv.normalMatrix.scale(Math.signum(x), Math.signum(y), Math.signum(z));
-            }
-            return;
-        }
-        lv.normalMatrix.scale(1.0f / x, 1.0f / y, 1.0f / z);
-        lv.canSkipNormalization = false;
+        this.peek().scale(x, y, z);
     }
 
-    public void multiply(Quaternionf quaternion) {
-        Entry lv = this.stack.getLast();
-        lv.positionMatrix.rotate(quaternion);
-        lv.normalMatrix.rotate(quaternion);
+    public void multiply(Quaternionfc quaternion) {
+        this.peek().rotate(quaternion);
     }
 
-    public void multiply(Quaternionf quaternion, float originX, float originY, float originZ) {
-        Entry lv = this.stack.getLast();
-        lv.positionMatrix.rotateAround(quaternion, originX, originY, originZ);
-        lv.normalMatrix.rotate(quaternion);
+    public void multiply(Quaternionfc quaternion, float originX, float originY, float originZ) {
+        this.peek().rotateAround(quaternion, originX, originY, originZ);
     }
 
     public void push() {
-        this.stack.addLast(new Entry(this.stack.getLast()));
+        Entry lv = this.peek();
+        ++this.stackDepth;
+        if (this.stackDepth >= this.stack.size()) {
+            this.stack.add(lv.copy());
+        } else {
+            this.stack.get(this.stackDepth).copy(lv);
+        }
     }
 
     public void pop() {
-        this.stack.removeLast();
+        if (this.stackDepth == 0) {
+            throw new NoSuchElementException();
+        }
+        --this.stackDepth;
     }
 
     public Entry peek() {
-        return this.stack.getLast();
+        return this.stack.get(this.stackDepth);
     }
 
     public boolean isEmpty() {
-        return this.stack.size() == 1;
+        return this.stackDepth == 0;
     }
 
     public void loadIdentity() {
-        Entry lv = this.stack.getLast();
-        lv.positionMatrix.identity();
-        lv.normalMatrix.identity();
-        lv.canSkipNormalization = true;
+        this.peek().loadIdentity();
     }
 
-    public void multiplyPositionMatrix(Matrix4f matrix) {
-        Entry lv = this.stack.getLast();
-        lv.positionMatrix.mul(matrix);
-        if (!MatrixUtil.isTranslation(matrix)) {
-            if (MatrixUtil.isOrthonormal(matrix)) {
-                lv.normalMatrix.mul(new Matrix3f(matrix));
-            } else {
-                lv.computeNormal();
-            }
-        }
+    public void multiplyPositionMatrix(Matrix4fc matrix) {
+        this.peek().multiplyPositionMatrix(matrix);
     }
 
     @Environment(value=EnvType.CLIENT)
     public static final class Entry {
-        final Matrix4f positionMatrix;
-        final Matrix3f normalMatrix;
-        boolean canSkipNormalization = true;
+        private final Matrix4f positionMatrix = new Matrix4f();
+        private final Matrix3f normalMatrix = new Matrix3f();
+        private boolean canSkipNormalization = true;
 
-        Entry(Matrix4f positionMatrix, Matrix3f normalMatrix) {
-            this.positionMatrix = positionMatrix;
-            this.normalMatrix = normalMatrix;
-        }
-
-        Entry(Entry matrix) {
-            this.positionMatrix = new Matrix4f(matrix.positionMatrix);
-            this.normalMatrix = new Matrix3f(matrix.normalMatrix);
-            this.canSkipNormalization = matrix.canSkipNormalization;
-        }
-
-        void computeNormal() {
+        private void computeNormal() {
             this.normalMatrix.set(this.positionMatrix).invert().transpose();
             this.canSkipNormalization = false;
+        }
+
+        void copy(Entry entry) {
+            this.positionMatrix.set(entry.positionMatrix);
+            this.normalMatrix.set(entry.normalMatrix);
+            this.canSkipNormalization = entry.canSkipNormalization;
         }
 
         public Matrix4f getPositionMatrix() {
@@ -130,8 +112,8 @@ public class MatrixStack {
             return this.normalMatrix;
         }
 
-        public Vector3f transformNormal(Vector3f vec, Vector3f dest) {
-            return this.transformNormal(vec.x, vec.y, vec.z, dest);
+        public Vector3f transformNormal(Vector3fc vec, Vector3f dest) {
+            return this.transformNormal(vec.x(), vec.y(), vec.z(), dest);
         }
 
         public Vector3f transformNormal(float x, float y, float z, Vector3f dest) {
@@ -139,8 +121,53 @@ public class MatrixStack {
             return this.canSkipNormalization ? vector3f2 : vector3f2.normalize();
         }
 
+        public Matrix4f translate(float x, float y, float z) {
+            return this.positionMatrix.translate(x, y, z);
+        }
+
+        public void scale(float x, float y, float z) {
+            this.positionMatrix.scale(x, y, z);
+            if (Math.abs(x) == Math.abs(y) && Math.abs(y) == Math.abs(z)) {
+                if (x < 0.0f || y < 0.0f || z < 0.0f) {
+                    this.normalMatrix.scale(Math.signum(x), Math.signum(y), Math.signum(z));
+                }
+                return;
+            }
+            this.normalMatrix.scale(1.0f / x, 1.0f / y, 1.0f / z);
+            this.canSkipNormalization = false;
+        }
+
+        public void rotate(Quaternionfc quaternion) {
+            this.positionMatrix.rotate(quaternion);
+            this.normalMatrix.rotate(quaternion);
+        }
+
+        public void rotateAround(Quaternionfc quaternion, float originX, float originY, float originZ) {
+            this.positionMatrix.rotateAround(quaternion, originX, originY, originZ);
+            this.normalMatrix.rotate(quaternion);
+        }
+
+        public void loadIdentity() {
+            this.positionMatrix.identity();
+            this.normalMatrix.identity();
+            this.canSkipNormalization = true;
+        }
+
+        public void multiplyPositionMatrix(Matrix4fc matrix) {
+            this.positionMatrix.mul(matrix);
+            if (!MatrixUtil.isTranslation(matrix)) {
+                if (MatrixUtil.isOrthonormal(matrix)) {
+                    this.normalMatrix.mul(new Matrix3f(matrix));
+                } else {
+                    this.computeNormal();
+                }
+            }
+        }
+
         public Entry copy() {
-            return new Entry(this);
+            Entry lv = new Entry();
+            lv.copy(this);
+            return lv;
         }
     }
 }

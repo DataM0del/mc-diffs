@@ -46,7 +46,6 @@ import net.minecraft.server.world.ChunkLevelType;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
-import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
@@ -143,7 +142,7 @@ public class EnderDragonFight {
             this.playerUpdateTimer = 0;
         }
         if (!this.bossBar.getPlayers().isEmpty()) {
-            this.world.getChunkManager().addTicket(ChunkTicketType.DRAGON, new ChunkPos(0, 0), 9, Unit.INSTANCE);
+            this.world.getChunkManager().addTicket(ChunkTicketType.DRAGON, new ChunkPos(0, 0), 9);
             boolean bl = this.areChunksLoaded();
             if (this.doLegacyCheck && bl) {
                 this.convertFromLegacy();
@@ -167,7 +166,7 @@ public class EnderDragonFight {
                 }
             }
         } else {
-            this.world.getChunkManager().removeTicket(ChunkTicketType.DRAGON, new ChunkPos(0, 0), 9, Unit.INSTANCE);
+            this.world.getChunkManager().removeTicket(ChunkTicketType.DRAGON, new ChunkPos(0, 0), 9);
         }
     }
 
@@ -359,6 +358,7 @@ public class EnderDragonFight {
             while (this.world.getBlockState(this.exitPortalLocation).isOf(Blocks.BEDROCK) && this.exitPortalLocation.getY() > 63) {
                 this.exitPortalLocation = this.exitPortalLocation.down();
             }
+            this.exitPortalLocation = this.exitPortalLocation.withY(Math.max(this.world.getBottomY() + 1, this.exitPortalLocation.getY()));
         }
         if (lv.generateIfValid(FeatureConfig.DEFAULT, this.world, this.world.getChunkManager().getChunkGenerator(), Random.create(), this.exitPortalLocation)) {
             int i = MathHelper.ceilDiv(4, 16);

@@ -25,7 +25,7 @@ import net.minecraft.resource.ResourceType;
 import net.minecraft.resource.ZipResourcePack;
 import net.minecraft.resource.fs.ResourceFileSystem;
 import net.minecraft.text.Text;
-import net.minecraft.util.PathUtil;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.path.SymlinkEntry;
 import net.minecraft.util.path.SymlinkFinder;
 import net.minecraft.util.path.SymlinkValidationException;

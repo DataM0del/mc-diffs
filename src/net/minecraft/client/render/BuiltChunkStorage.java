@@ -58,7 +58,7 @@ public class BuiltChunkStorage {
 
     public void clear() {
         for (ChunkBuilder.BuiltChunk lv : this.chunks) {
-            lv.delete();
+            lv.clear();
         }
     }
 

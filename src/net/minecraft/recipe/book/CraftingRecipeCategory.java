@@ -40,7 +40,7 @@ public enum CraftingRecipeCategory implements StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createCodec(CraftingRecipeCategory::values);
-        INDEX_TO_VALUE = ValueLists.createIdToValueFunction(CraftingRecipeCategory::getIndex, CraftingRecipeCategory.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        INDEX_TO_VALUE = ValueLists.createIndexToValueFunction(CraftingRecipeCategory::getIndex, CraftingRecipeCategory.values(), ValueLists.OutOfBoundsHandling.ZERO);
         PACKET_CODEC = PacketCodecs.indexed(INDEX_TO_VALUE, CraftingRecipeCategory::getIndex);
     }
 }

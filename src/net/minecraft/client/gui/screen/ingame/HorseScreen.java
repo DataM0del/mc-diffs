@@ -15,7 +15,9 @@ import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.passive.AbstractHorseEntity;
+import net.minecraft.entity.passive.LlamaEntity;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.screen.HorseScreenHandler;
 import net.minecraft.util.Identifier;
 
@@ -37,17 +39,18 @@ extends HandledScreen<HorseScreenHandler> {
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int k = (this.width - this.backgroundWidth) / 2;
         int l = (this.height - this.backgroundHeight) / 2;
         context.drawTexture(RenderLayer::getGuiTextured, TEXTURE, k, l, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         if (this.slotColumnCount > 0) {
             context.drawGuiTexture(RenderLayer::getGuiTextured, CHEST_SLOTS_TEXTURE, 90, 54, 0, 0, k + 79, l + 17, this.slotColumnCount * 18, 54);
         }
-        if (this.entity.canBeSaddled()) {
+        if (this.entity.canUseSlot(EquipmentSlot.SADDLE) && this.entity.getType().isIn(EntityTypeTags.CAN_EQUIP_SADDLE)) {
             this.drawSlot(context, k + 7, l + 35 - 18);
         }
-        if (this.entity.canUseSlot(EquipmentSlot.BODY)) {
+        boolean bl = this.entity instanceof LlamaEntity;
+        if (this.entity.canUseSlot(EquipmentSlot.BODY) && (this.entity.getType().isIn(EntityTypeTags.CAN_WEAR_HORSE_ARMOR) || bl)) {
             this.drawSlot(context, k + 7, l + 35);
         }
         InventoryScreen.drawEntity(context, k + 26, l + 18, k + 78, l + 70, 17, 0.25f, this.mouseX, this.mouseY, this.entity);
@@ -58,10 +61,10 @@ extends HandledScreen<HorseScreenHandler> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.mouseX = mouseX;
         this.mouseY = mouseY;
-        super.render(context, mouseX, mouseY, delta);
+        super.render(context, mouseX, mouseY, deltaTicks);
         this.drawMouseoverTooltip(context, mouseX, mouseY);
     }
 }

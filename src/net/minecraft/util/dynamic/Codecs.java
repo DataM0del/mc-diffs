@@ -32,6 +32,8 @@ import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import it.unimi.dsi.fastutil.objects.Object2BooleanMap;
 import it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
@@ -62,6 +64,7 @@ import org.apache.commons.lang3.StringEscapeUtils;
 import org.apache.commons.lang3.mutable.MutableObject;
 import org.joml.AxisAngle4f;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -74,16 +77,16 @@ public class Codecs {
     public static final Codec<Quaternionf> QUATERNION_F = Codec.FLOAT.listOf().comapFlatMap(list -> Util.decodeFixedLengthList(list, 4).map(listx -> new Quaternionf(((Float)listx.get(0)).floatValue(), ((Float)listx.get(1)).floatValue(), ((Float)listx.get(2)).floatValue(), ((Float)listx.get(3)).floatValue()).normalize()), quaternion -> List.of(Float.valueOf(quaternion.x), Float.valueOf(quaternion.y), Float.valueOf(quaternion.z), Float.valueOf(quaternion.w)));
     public static final Codec<AxisAngle4f> AXIS_ANGLE_4F = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.FLOAT.fieldOf("angle")).forGetter(axisAngle -> Float.valueOf(axisAngle.angle)), ((MapCodec)VECTOR_3F.fieldOf("axis")).forGetter(axisAngle -> new Vector3f(axisAngle.x, axisAngle.y, axisAngle.z))).apply((Applicative<AxisAngle4f, ?>)instance, AxisAngle4f::new));
     public static final Codec<Quaternionf> ROTATION = Codec.withAlternative(QUATERNION_F, AXIS_ANGLE_4F.xmap(Quaternionf::new, AxisAngle4f::new));
-    public static final Codec<Matrix4f> MATRIX_4F = Codec.FLOAT.listOf().comapFlatMap(list -> Util.decodeFixedLengthList(list, 16).map(listx -> {
+    public static final Codec<Matrix4fc> MATRIX_4F = Codec.FLOAT.listOf().comapFlatMap(list -> Util.decodeFixedLengthList(list, 16).map(listx -> {
         Matrix4f matrix4f = new Matrix4f();
         for (int i = 0; i < listx.size(); ++i) {
             matrix4f.setRowColumn(i >> 2, i & 3, ((Float)listx.get(i)).floatValue());
         }
         return matrix4f.determineProperties();
-    }), matrix4f -> {
+    }), matrix -> {
         FloatArrayList floatList = new FloatArrayList(16);
         for (int i = 0; i < 16; ++i) {
-            floatList.add(matrix4f.getRowColumn(i >> 2, i & 3));
+            floatList.add(matrix.getRowColumn(i >> 2, i & 3));
         }
         return floatList;
     });
@@ -157,6 +160,21 @@ public class Codecs {
             return DataResult.error(() -> "Invalid string to use as a resource path element: " + path);
         }
         return DataResult.success(path);
+    });
+    public static final Codec<URI> URI = Codec.STRING.comapFlatMap(value -> {
+        try {
+            return DataResult.success(Util.validateUri(value));
+        } catch (URISyntaxException uRISyntaxException) {
+            return DataResult.error(uRISyntaxException::getMessage);
+        }
+    }, URI::toString);
+    public static final Codec<String> CHAT_TEXT = Codec.STRING.validate(s -> {
+        for (int i = 0; i < s.length(); ++i) {
+            char c = s.charAt(i);
+            if (StringHelper.isValidChar(c)) continue;
+            return DataResult.error(() -> "Disallowed chat character: '" + c + "'");
+        }
+        return DataResult.success(s);
     });
 
     public static <T> Codec<T> fromOps(DynamicOps<T> ops) {
@@ -522,6 +540,17 @@ public class Codecs {
                 return this.encode((Optional)input, ops, prefix);
             }
         };
+    }
+
+    @Deprecated
+    public static <E extends Enum<E>> Codec<E> enumByName(Function<String, E> valueOf) {
+        return Codec.STRING.comapFlatMap(id -> {
+            try {
+                return DataResult.success((Enum)valueOf.apply((String)id));
+            } catch (IllegalArgumentException illegalArgumentException) {
+                return DataResult.error(() -> "No value with id: " + id);
+            }
+        }, Enum::toString);
     }
 
     public record StrictUnboundedMapCodec<K, V>(Codec<K> keyCodec, Codec<V> elementCodec) implements Codec<Map<K, V>>,

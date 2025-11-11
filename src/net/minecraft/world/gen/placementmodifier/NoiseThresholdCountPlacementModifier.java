@@ -15,7 +15,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class NoiseThresholdCountPlacementModifier
 extends AbstractCountPlacementModifier {
-    public static final MapCodec<NoiseThresholdCountPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.DOUBLE.fieldOf("noise_level")).forGetter(arg -> arg.noiseLevel), ((MapCodec)Codec.INT.fieldOf("below_noise")).forGetter(arg -> arg.belowNoise), ((MapCodec)Codec.INT.fieldOf("above_noise")).forGetter(arg -> arg.aboveNoise)).apply((Applicative<NoiseThresholdCountPlacementModifier, ?>)instance, NoiseThresholdCountPlacementModifier::new));
+    public static final MapCodec<NoiseThresholdCountPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.DOUBLE.fieldOf("noise_level")).forGetter(placementModifier -> placementModifier.noiseLevel), ((MapCodec)Codec.INT.fieldOf("below_noise")).forGetter(placementModifier -> placementModifier.belowNoise), ((MapCodec)Codec.INT.fieldOf("above_noise")).forGetter(placementModifier -> placementModifier.aboveNoise)).apply((Applicative<NoiseThresholdCountPlacementModifier, ?>)instance, NoiseThresholdCountPlacementModifier::new));
     private final double noiseLevel;
     private final int belowNoise;
     private final int aboveNoise;

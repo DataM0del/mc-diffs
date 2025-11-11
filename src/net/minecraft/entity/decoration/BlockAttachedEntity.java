@@ -65,7 +65,7 @@ extends Entity {
     public boolean handleAttack(Entity attacker) {
         if (attacker instanceof PlayerEntity) {
             PlayerEntity lv = (PlayerEntity)attacker;
-            if (!this.getWorld().canPlayerModifyAt(lv, this.attachedBlockPos)) {
+            if (!this.getWorld().canEntityModifyAt(lv, this.attachedBlockPos)) {
                 return true;
             }
             return this.sidedDamage(this.getDamageSources().playerAttack(lv), 0.0f);
@@ -128,16 +128,13 @@ extends Entity {
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
-        BlockPos lv = this.getAttachedBlockPos();
-        nbt.putInt("TileX", lv.getX());
-        nbt.putInt("TileY", lv.getY());
-        nbt.putInt("TileZ", lv.getZ());
+        nbt.put("block_pos", BlockPos.CODEC, this.getAttachedBlockPos());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        BlockPos lv = new BlockPos(nbt.getInt("TileX"), nbt.getInt("TileY"), nbt.getInt("TileZ"));
-        if (!lv.isWithinDistance(this.getBlockPos(), 16.0)) {
+        BlockPos lv = nbt.get("block_pos", BlockPos.CODEC).orElse(null);
+        if (lv == null || !lv.isWithinDistance(this.getBlockPos(), 16.0)) {
             LOGGER.error("Block-attached entity at invalid position: {}", (Object)lv);
             return;
         }

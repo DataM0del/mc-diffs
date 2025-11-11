@@ -19,7 +19,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class EntityShapeContext
 implements ShapeContext {
-    protected static final ShapeContext ABSENT = new EntityShapeContext(false, -1.7976931348623157E308, ItemStack.EMPTY, fluidState -> false, null){
+    protected static final ShapeContext ABSENT = new EntityShapeContext(false, false, -1.7976931348623157E308, ItemStack.EMPTY, fluidState -> false, null){
 
         @Override
         public boolean isAbove(VoxelShape shape, BlockPos pos, boolean defaultValue) {
@@ -28,13 +28,15 @@ implements ShapeContext {
     };
     private final boolean descending;
     private final double minY;
+    private final boolean placement;
     private final ItemStack heldItem;
     private final Predicate<FluidState> walkOnFluidPredicate;
     @Nullable
     private final Entity entity;
 
-    protected EntityShapeContext(boolean descending, double minY, ItemStack heldItem, Predicate<FluidState> walkOnFluidPredicate, @Nullable Entity entity) {
+    protected EntityShapeContext(boolean descending, boolean placement, double minY, ItemStack heldItem, Predicate<FluidState> walkOnFluidPredicate, @Nullable Entity entity) {
         this.descending = descending;
+        this.placement = placement;
         this.minY = minY;
         this.heldItem = heldItem;
         this.walkOnFluidPredicate = walkOnFluidPredicate;
@@ -42,8 +44,27 @@ implements ShapeContext {
     }
 
     @Deprecated
-    protected EntityShapeContext(Entity entity, boolean collidesWithFluid) {
-        this(entity.isDescending(), entity.getY(), entity instanceof LivingEntity ? ((LivingEntity)entity).getMainHandStack() : ItemStack.EMPTY, collidesWithFluid ? state -> true : (entity instanceof LivingEntity ? ((LivingEntity)entity)::canWalkOnFluid : state -> false), entity);
+    protected EntityShapeContext(Entity entity, boolean collidesWithFluid, boolean placement) {
+        Predicate<FluidState> predicate;
+        ItemStack itemStack;
+        LivingEntity lv;
+        boolean bl = entity.isDescending();
+        double d = entity.getY();
+        if (entity instanceof LivingEntity) {
+            lv = (LivingEntity)entity;
+            itemStack = lv.getMainHandStack();
+        } else {
+            itemStack = ItemStack.EMPTY;
+        }
+        if (collidesWithFluid) {
+            predicate = state -> true;
+        } else if (entity instanceof LivingEntity) {
+            lv = (LivingEntity)entity;
+            predicate = state -> lv.canWalkOnFluid((FluidState)state);
+        } else {
+            predicate = state -> false;
+        }
+        this(bl, placement, d, itemStack, predicate, entity);
     }
 
     @Override
@@ -74,6 +95,11 @@ implements ShapeContext {
     @Nullable
     public Entity getEntity() {
         return this.entity;
+    }
+
+    @Override
+    public boolean isPlacement() {
+        return this.placement;
     }
 }
 

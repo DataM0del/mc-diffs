@@ -9,6 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.InstrumentComponent;
 import net.minecraft.item.Instrument;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.condition.LootCondition;
@@ -40,7 +41,7 @@ extends ConditionalLootFunction {
         RegistryWrapper.Impl lv = context.getWorld().getRegistryManager().getOrThrow(RegistryKeys.INSTRUMENT);
         Optional<RegistryEntry<Instrument>> optional = lv.getRandomEntry(this.options, context.getRandom());
         if (optional.isPresent()) {
-            stack.set(DataComponentTypes.INSTRUMENT, optional.get());
+            stack.set(DataComponentTypes.INSTRUMENT, new InstrumentComponent(optional.get()));
         }
         return stack;
     }

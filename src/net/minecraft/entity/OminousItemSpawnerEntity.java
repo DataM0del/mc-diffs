@@ -17,7 +17,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ProjectileItem;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -117,15 +119,16 @@ extends Entity {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        ItemStack lv = nbt.contains(ITEM_NBT_KEY, NbtElement.COMPOUND_TYPE) ? ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound(ITEM_NBT_KEY)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
-        this.setItem(lv);
-        this.spawnItemAfterTicks = nbt.getLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY);
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setItem(nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY));
+        this.spawnItemAfterTicks = nbt.getLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY, 0L);
     }
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
         if (!this.getItem().isEmpty()) {
-            nbt.put(ITEM_NBT_KEY, this.getItem().toNbt(this.getRegistryManager()).copy());
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, lv, this.getItem());
         }
         nbt.putLong(SPAWN_ITEM_AFTER_TICKS_NBT_KEY, this.spawnItemAfterTicks);
     }
@@ -162,7 +165,7 @@ extends Entity {
             double d = 0.4;
             Vec3d lv2 = new Vec3d(this.getX() + 0.4 * (this.random.nextGaussian() - this.random.nextGaussian()), this.getY() + 0.4 * (this.random.nextGaussian() - this.random.nextGaussian()), this.getZ() + 0.4 * (this.random.nextGaussian() - this.random.nextGaussian()));
             Vec3d lv3 = lv.relativize(lv2);
-            this.getWorld().addParticle(ParticleTypes.OMINOUS_SPAWNING, lv.getX(), lv.getY(), lv.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
+            this.getWorld().addParticleClient(ParticleTypes.OMINOUS_SPAWNING, lv.getX(), lv.getY(), lv.getZ(), lv3.getX(), lv3.getY(), lv3.getZ());
         }
     }
 

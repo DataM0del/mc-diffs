@@ -14,6 +14,8 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.world.World;
 
 public abstract class ThrownItemEntity
@@ -54,17 +56,15 @@ implements FlyingItemEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.put("Item", this.getStack().toNbt(this.getRegistryManager()));
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        nbt.put("Item", ItemStack.CODEC, lv, this.getStack());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("Item", NbtElement.COMPOUND_TYPE)) {
-            this.setItem(ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("Item")).orElseGet(() -> new ItemStack(this.getDefaultItem())));
-        } else {
-            this.setItem(new ItemStack(this.getDefaultItem()));
-        }
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setItem(nbt.get("Item", ItemStack.CODEC, lv).orElseGet(() -> new ItemStack(this.getDefaultItem())));
     }
 }
 

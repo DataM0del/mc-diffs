@@ -14,7 +14,7 @@ extends WorldView {
         return DimensionType.MOON_SIZES[this.getDimension().getMoonPhase(this.getLunarTime())];
     }
 
-    default public float getSkyAngle(float tickDelta) {
+    default public float getSkyAngle(float tickProgress) {
         return this.getDimension().getSkyAngle(this.getLunarTime());
     }
 

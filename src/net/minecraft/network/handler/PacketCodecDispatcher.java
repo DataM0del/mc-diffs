@@ -37,6 +37,9 @@ implements PacketCodec<B, V> {
         try {
             return (V)lv.codec.decode(byteBuf);
         } catch (Exception exception) {
+            if (exception instanceof UndecoratedException) {
+                throw exception;
+            }
             throw new DecoderException("Failed to decode packet '" + String.valueOf(lv.id) + "'", exception);
         }
     }
@@ -54,6 +57,9 @@ implements PacketCodec<B, V> {
             PacketCodec lv2 = lv.codec;
             lv2.encode(byteBuf, object);
         } catch (Exception exception) {
+            if (exception instanceof UndecoratedException) {
+                throw exception;
+            }
             throw new EncoderException("Failed to encode packet '" + String.valueOf(object2) + "'", exception);
         }
     }
@@ -73,6 +79,9 @@ implements PacketCodec<B, V> {
     }
 
     record PacketType<B, V, T>(PacketCodec<? super B, ? extends V> codec, T id) {
+    }
+
+    public static interface UndecoratedException {
     }
 
     public static class Builder<B extends ByteBuf, V, T> {

@@ -7,7 +7,7 @@
  */
 package net.minecraft.client.gui.screen;
 
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Optional;
@@ -71,7 +71,7 @@ extends Overlay {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         float o;
         int n;
         float h;
@@ -85,41 +85,37 @@ extends Overlay {
         float f = h = this.reloadStartTime > -1L ? (float)(m - this.reloadStartTime) / 500.0f : -1.0f;
         if (g >= 1.0f) {
             if (this.client.currentScreen != null) {
-                this.client.currentScreen.render(context, 0, 0, delta);
+                this.client.currentScreen.render(context, 0, 0, deltaTicks);
             }
             n = MathHelper.ceil((1.0f - MathHelper.clamp(g - 1.0f, 0.0f, 1.0f)) * 255.0f);
             context.fill(RenderLayer.getGuiOverlay(), 0, 0, k, l, SplashOverlay.withAlpha(BRAND_ARGB.getAsInt(), n));
             o = 1.0f - MathHelper.clamp(g - 1.0f, 0.0f, 1.0f);
         } else if (this.reloading) {
             if (this.client.currentScreen != null && h < 1.0f) {
-                this.client.currentScreen.render(context, mouseX, mouseY, delta);
+                this.client.currentScreen.render(context, mouseX, mouseY, deltaTicks);
             }
             n = MathHelper.ceil(MathHelper.clamp((double)h, 0.15, 1.0) * 255.0);
             context.fill(RenderLayer.getGuiOverlay(), 0, 0, k, l, SplashOverlay.withAlpha(BRAND_ARGB.getAsInt(), n));
             o = MathHelper.clamp(h, 0.0f, 1.0f);
         } else {
             n = BRAND_ARGB.getAsInt();
-            float p = (float)(n >> 16 & 0xFF) / 255.0f;
-            float q = (float)(n >> 8 & 0xFF) / 255.0f;
-            float r = (float)(n & 0xFF) / 255.0f;
-            GlStateManager._clearColor(p, q, r, 1.0f);
-            GlStateManager._clear(16384);
+            RenderSystem.getDevice().createCommandEncoder().clearColorTexture(this.client.getFramebuffer().getColorAttachment(), n);
             o = 1.0f;
         }
         n = (int)((double)context.getScaledWindowWidth() * 0.5);
-        int s = (int)((double)context.getScaledWindowHeight() * 0.5);
+        int p = (int)((double)context.getScaledWindowHeight() * 0.5);
         double d = Math.min((double)context.getScaledWindowWidth() * 0.75, (double)context.getScaledWindowHeight()) * 0.25;
-        int t = (int)(d * 0.5);
+        int q = (int)(d * 0.5);
         double e = d * 4.0;
-        int u = (int)(e * 0.5);
-        int v = ColorHelper.getWhite(o);
-        context.drawTexture(arg -> RenderLayer.getMojangLogo(), LOGO, n - u, s - t, -0.0625f, 0.0f, u, (int)d, 120, 60, 120, 120, v);
-        context.drawTexture(arg -> RenderLayer.getMojangLogo(), LOGO, n, s - t, 0.0625f, 60.0f, u, (int)d, 120, 60, 120, 120, v);
-        int w = (int)((double)context.getScaledWindowHeight() * 0.8325);
-        float x = this.reload.getProgress();
-        this.progress = MathHelper.clamp(this.progress * 0.95f + x * 0.050000012f, 0.0f, 1.0f);
+        int r = (int)(e * 0.5);
+        int s = ColorHelper.getWhite(o);
+        context.drawTexture(arg -> RenderLayer.getMojangLogo(), LOGO, n - r, p - q, -0.0625f, 0.0f, r, (int)d, 120, 60, 120, 120, s);
+        context.drawTexture(arg -> RenderLayer.getMojangLogo(), LOGO, n, p - q, 0.0625f, 60.0f, r, (int)d, 120, 60, 120, 120, s);
+        int t = (int)((double)context.getScaledWindowHeight() * 0.8325);
+        float u = this.reload.getProgress();
+        this.progress = MathHelper.clamp(this.progress * 0.95f + u * 0.050000012f, 0.0f, 1.0f);
         if (g < 1.0f) {
-            this.renderProgressBar(context, k / 2 - u, w - 5, k / 2 + u, w + 5, 1.0f - MathHelper.clamp(g, 0.0f, 1.0f));
+            this.renderProgressBar(context, k / 2 - r, t - 5, k / 2 + r, t + 5, 1.0f - MathHelper.clamp(g, 0.0f, 1.0f));
         }
         if (g >= 2.0f) {
             this.client.setOverlay(null);

@@ -8,18 +8,20 @@
 package net.minecraft.client.network;
 
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.io.IOException;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.ServerMetadata;
 import net.minecraft.text.Text;
 import net.minecraft.util.PngMetadata;
+import net.minecraft.util.dynamic.Codecs;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -53,14 +55,8 @@ public class ServerInfo {
         NbtCompound lv = new NbtCompound();
         lv.putString("name", this.name);
         lv.putString("ip", this.address);
-        if (this.favicon != null) {
-            lv.putString("icon", Base64.getEncoder().encodeToString(this.favicon));
-        }
-        if (this.resourcePackPolicy == ResourcePackPolicy.ENABLED) {
-            lv.putBoolean("acceptTextures", true);
-        } else if (this.resourcePackPolicy == ResourcePackPolicy.DISABLED) {
-            lv.putBoolean("acceptTextures", false);
-        }
+        lv.putNullable("icon", Codecs.BASE_64, this.favicon);
+        lv.copyFromCodec(ResourcePackPolicy.CODEC, this.resourcePackPolicy);
         return lv;
     }
 
@@ -73,24 +69,9 @@ public class ServerInfo {
     }
 
     public static ServerInfo fromNbt(NbtCompound root) {
-        ServerInfo lv = new ServerInfo(root.getString("name"), root.getString("ip"), ServerType.OTHER);
-        if (root.contains("icon", NbtElement.STRING_TYPE)) {
-            try {
-                byte[] bs = Base64.getDecoder().decode(root.getString("icon"));
-                lv.setFavicon(ServerInfo.validateFavicon(bs));
-            } catch (IllegalArgumentException illegalArgumentException) {
-                LOGGER.warn("Malformed base64 server icon", illegalArgumentException);
-            }
-        }
-        if (root.contains("acceptTextures", NbtElement.NUMBER_TYPE)) {
-            if (root.getBoolean("acceptTextures")) {
-                lv.setResourcePackPolicy(ResourcePackPolicy.ENABLED);
-            } else {
-                lv.setResourcePackPolicy(ResourcePackPolicy.DISABLED);
-            }
-        } else {
-            lv.setResourcePackPolicy(ResourcePackPolicy.PROMPT);
-        }
+        ServerInfo lv = new ServerInfo(root.getString("name", ""), root.getString("ip", ""), ServerType.OTHER);
+        lv.setFavicon(root.get("icon", Codecs.BASE_64).orElse(null));
+        lv.setResourcePackPolicy(root.decode(ResourcePackPolicy.CODEC).orElse(ResourcePackPolicy.PROMPT));
         return lv;
     }
 
@@ -156,6 +137,7 @@ public class ServerInfo {
         DISABLED("disabled"),
         PROMPT("prompt");
 
+        public static final MapCodec<ResourcePackPolicy> CODEC;
         private final Text name;
 
         private ResourcePackPolicy(String name) {
@@ -164,6 +146,15 @@ public class ServerInfo {
 
         public Text getName() {
             return this.name;
+        }
+
+        static {
+            CODEC = Codec.BOOL.optionalFieldOf("acceptTextures").xmap(value -> value.map(acceptTextures -> acceptTextures != false ? ENABLED : DISABLED).orElse(PROMPT), value -> switch (value.ordinal()) {
+                default -> throw new MatchException(null, null);
+                case 0 -> Optional.of(true);
+                case 1 -> Optional.of(false);
+                case 2 -> Optional.empty();
+            });
         }
     }
 

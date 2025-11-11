@@ -15,11 +15,11 @@ implements TestCompletionListener {
 
     @Override
     public void onTestFailed(GameTestState test) {
-        String string = test.getOrigin().toShortString();
+        String string = test.getPos().toShortString();
         if (test.isRequired()) {
-            LOGGER.error("{} failed at {}! {}", test.getTemplatePath(), string, Util.getInnermostMessage(test.getThrowable()));
+            LOGGER.error("{} failed at {}! {}", test.getId(), string, Util.getInnermostMessage(test.getThrowable()));
         } else {
-            LOGGER.warn("(optional) {} failed at {}. {}", test.getTemplatePath(), string, Util.getInnermostMessage(test.getThrowable()));
+            LOGGER.warn("(optional) {} failed at {}. {}", test.getId(), string, Util.getInnermostMessage(test.getThrowable()));
         }
     }
 

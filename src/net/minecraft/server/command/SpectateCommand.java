@@ -15,7 +15,6 @@ import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
-import net.minecraft.world.GameMode;
 import org.jetbrains.annotations.Nullable;
 
 public class SpectateCommand {
@@ -30,7 +29,7 @@ public class SpectateCommand {
         if (player == entity) {
             throw SPECTATE_SELF_EXCEPTION.create();
         }
-        if (player.interactionManager.getGameMode() != GameMode.SPECTATOR) {
+        if (!player.isSpectator()) {
             throw NOT_SPECTATOR_EXCEPTION.create(player.getDisplayName());
         }
         player.setCameraEntity(entity);

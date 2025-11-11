@@ -9,6 +9,8 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.MinecraftServer;
@@ -16,6 +18,7 @@ import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.crash.CrashException;
@@ -30,6 +33,7 @@ public abstract class CommandBlockExecutor
 implements CommandOutput {
     private static final SimpleDateFormat DATE_FORMAT = new SimpleDateFormat("HH:mm:ss");
     private static final Text DEFAULT_NAME = Text.literal("@");
+    private static final int DEFAULT_LAST_EXECUTION = -1;
     private long lastExecution = -1L;
     private boolean updateLastExecution = true;
     private int successCount;
@@ -55,44 +59,27 @@ implements CommandOutput {
     public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         nbt.putString("Command", this.command);
         nbt.putInt("SuccessCount", this.successCount);
-        if (this.customName != null) {
-            nbt.putString("CustomName", Text.Serialization.toJsonString(this.customName, registries));
-        }
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        nbt.putNullable("CustomName", TextCodecs.CODEC, lv, this.customName);
         nbt.putBoolean("TrackOutput", this.trackOutput);
-        if (this.lastOutput != null && this.trackOutput) {
-            nbt.putString("LastOutput", Text.Serialization.toJsonString(this.lastOutput, registries));
+        if (this.trackOutput) {
+            nbt.putNullable("LastOutput", TextCodecs.CODEC, lv, this.lastOutput);
         }
         nbt.putBoolean("UpdateLastExecution", this.updateLastExecution);
-        if (this.updateLastExecution && this.lastExecution > 0L) {
+        if (this.updateLastExecution && this.lastExecution != -1L) {
             nbt.putLong("LastExecution", this.lastExecution);
         }
         return nbt;
     }
 
     public void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        this.command = nbt.getString("Command");
-        this.successCount = nbt.getInt("SuccessCount");
-        if (nbt.contains("CustomName", NbtElement.STRING_TYPE)) {
-            this.setCustomName(BlockEntity.tryParseCustomName(nbt.getString("CustomName"), registries));
-        } else {
-            this.setCustomName(null);
-        }
-        if (nbt.contains("TrackOutput", NbtElement.BYTE_TYPE)) {
-            this.trackOutput = nbt.getBoolean("TrackOutput");
-        }
-        if (nbt.contains("LastOutput", NbtElement.STRING_TYPE) && this.trackOutput) {
-            try {
-                this.lastOutput = Text.Serialization.fromJson(nbt.getString("LastOutput"), registries);
-            } catch (Throwable throwable) {
-                this.lastOutput = Text.literal(throwable.getMessage());
-            }
-        } else {
-            this.lastOutput = null;
-        }
-        if (nbt.contains("UpdateLastExecution")) {
-            this.updateLastExecution = nbt.getBoolean("UpdateLastExecution");
-        }
-        this.lastExecution = this.updateLastExecution && nbt.contains("LastExecution") ? nbt.getLong("LastExecution") : -1L;
+        this.command = nbt.getString("Command", "");
+        this.successCount = nbt.getInt("SuccessCount", 0);
+        this.setCustomName(BlockEntity.tryParseCustomName(nbt.get("CustomName"), registries));
+        this.trackOutput = nbt.getBoolean("TrackOutput", true);
+        this.lastOutput = this.trackOutput ? BlockEntity.tryParseCustomName(nbt.get("LastOutput"), registries) : null;
+        this.updateLastExecution = nbt.getBoolean("UpdateLastExecution", true);
+        this.lastExecution = this.updateLastExecution ? nbt.getLong("LastExecution", -1L) : -1L;
     }
 
     public void setCommand(String command) {

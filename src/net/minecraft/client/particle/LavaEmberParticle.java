@@ -48,8 +48,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        float g = ((float)this.age + tickDelta) / (float)this.maxAge;
+    public float getSize(float tickProgress) {
+        float g = ((float)this.age + tickProgress) / (float)this.maxAge;
         return this.scale * (1.0f - g * g);
     }
 
@@ -59,7 +59,7 @@ extends SpriteBillboardParticle {
         if (!this.dead) {
             float f = (float)this.age / (float)this.maxAge;
             if (this.random.nextFloat() > f) {
-                this.world.addParticle(ParticleTypes.SMOKE, this.x, this.y, this.z, this.velocityX, this.velocityY, this.velocityZ);
+                this.world.addParticleClient(ParticleTypes.SMOKE, this.x, this.y, this.z, this.velocityX, this.velocityY, this.velocityZ);
             }
         }
     }

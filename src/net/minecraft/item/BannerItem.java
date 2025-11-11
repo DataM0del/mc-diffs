@@ -3,18 +3,11 @@
  */
 package net.minecraft.item;
 
-import java.util.List;
 import net.minecraft.block.AbstractBannerBlock;
 import net.minecraft.block.Block;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.BannerPatternsComponent;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.item.VerticallyAttachableBlockItem;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.math.Direction;
 import org.apache.commons.lang3.Validate;
 
@@ -26,24 +19,8 @@ extends VerticallyAttachableBlockItem {
         Validate.isInstanceOf(AbstractBannerBlock.class, wallBannerBlock);
     }
 
-    public static void appendBannerTooltip(ItemStack stack, List<Text> tooltip) {
-        BannerPatternsComponent lv = stack.get(DataComponentTypes.BANNER_PATTERNS);
-        if (lv == null) {
-            return;
-        }
-        for (int i = 0; i < Math.min(lv.layers().size(), 6); ++i) {
-            BannerPatternsComponent.Layer lv2 = lv.layers().get(i);
-            tooltip.add(lv2.getTooltipText().formatted(Formatting.GRAY));
-        }
-    }
-
     public DyeColor getColor() {
         return ((AbstractBannerBlock)this.getBlock()).getColor();
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        BannerItem.appendBannerTooltip(stack, tooltip);
     }
 }
 

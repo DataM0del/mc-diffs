@@ -55,10 +55,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -91,12 +90,16 @@ extends HostileEntity {
     public static final int field_30515 = 50;
     public static final int field_30516 = 40;
     public static final int field_30517 = 7;
+    private static final int field_57696 = -1;
     private static final EntityDimensions BABY_BASE_DIMENSIONS = EntityType.ZOMBIE.getDimensions().scaled(0.5f).withEyeHeight(0.93f);
     private static final float field_30518 = 0.1f;
     private static final Predicate<Difficulty> DOOR_BREAK_DIFFICULTY_CHECKER = difficulty -> difficulty == Difficulty.HARD;
+    private static final boolean DEFAULT_IS_BABY = false;
+    private static final boolean DEFAULT_CAN_BREAK_DOORS = false;
+    private static final int DEFAULT_IN_WATER_TIME = 0;
     private final BreakDoorGoal breakDoorsGoal = new BreakDoorGoal(this, DOOR_BREAK_DIFFICULTY_CHECKER);
-    private boolean canBreakDoors;
-    private int inWaterTime;
+    private boolean canBreakDoors = false;
+    private int inWaterTime = 0;
     private int ticksUntilWaterConversion;
 
     public ZombieEntity(EntityType<? extends ZombieEntity> arg, World arg2) {
@@ -269,7 +272,7 @@ extends HostileEntity {
         ZombieVillagerEntity lv = villager.convertTo(EntityType.ZOMBIE_VILLAGER, EntityConversionContext.create(villager, true, true), zombieVillager -> {
             zombieVillager.initialize(world, world.getLocalDifficulty(zombieVillager.getBlockPos()), SpawnReason.CONVERSION, new ZombieData(false, true));
             zombieVillager.setVillagerData(villager.getVillagerData());
-            zombieVillager.setGossipData(villager.getGossip().serialize(NbtOps.INSTANCE));
+            zombieVillager.setGossip(villager.getGossip().copy());
             zombieVillager.setOfferData(villager.getOffers().copy());
             zombieVillager.setExperience(villager.getExperience());
             if (!this.isSilent()) {
@@ -395,11 +398,14 @@ extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setBaby(nbt.getBoolean("IsBaby"));
-        this.setCanBreakDoors(nbt.getBoolean("CanBreakDoors"));
-        this.inWaterTime = nbt.getInt("InWaterTime");
-        if (nbt.contains("DrownedConversionTime", NbtElement.NUMBER_TYPE) && nbt.getInt("DrownedConversionTime") > -1) {
-            this.setTicksUntilWaterConversion(nbt.getInt("DrownedConversionTime"));
+        this.setBaby(nbt.getBoolean("IsBaby", false));
+        this.setCanBreakDoors(nbt.getBoolean("CanBreakDoors", false));
+        this.inWaterTime = nbt.getInt("InWaterTime", 0);
+        int i = nbt.getInt("DrownedConversionTime", -1);
+        if (i != -1) {
+            this.setTicksUntilWaterConversion(i);
+        } else {
+            this.getDataTracker().set(CONVERTING_IN_WATER, false);
         }
     }
 
@@ -425,7 +431,7 @@ extends HostileEntity {
 
     @Override
     public boolean canPickupItem(ItemStack stack) {
-        if (stack.isOf(Items.EGG) && this.isBaby() && this.hasVehicle()) {
+        if (stack.isIn(ItemTags.EGGS) && this.isBaby() && this.hasVehicle()) {
             return false;
         }
         return super.canPickupItem(stack);
@@ -485,7 +491,7 @@ extends HostileEntity {
             int j = localDate.get(ChronoField.MONTH_OF_YEAR);
             if (j == 10 && i == 31 && lv.nextFloat() < 0.25f) {
                 this.equipStack(EquipmentSlot.HEAD, new ItemStack(lv.nextFloat() < 0.1f ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
-                this.armorDropChances[EquipmentSlot.HEAD.getEntitySlotId()] = 0.0f;
+                this.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);
             }
         }
         this.applyAttributeModifiers(f);

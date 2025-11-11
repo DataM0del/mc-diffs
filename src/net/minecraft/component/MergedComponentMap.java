@@ -73,7 +73,7 @@ implements ComponentMap {
     }
 
     @Nullable
-    public <T> T set(ComponentType<? super T> type, @Nullable T value) {
+    public <T> T set(ComponentType<T> type, @Nullable T value) {
         this.onWrite();
         T object2 = this.baseComponents.get(type);
         Optional<Object> optional = Objects.equals(value, object2) ? this.changedComponents.remove(type) : this.changedComponents.put(type, Optional.ofNullable(value));

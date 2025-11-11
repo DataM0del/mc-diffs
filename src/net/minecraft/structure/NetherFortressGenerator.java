@@ -366,7 +366,7 @@ public class NetherFortressGenerator {
 
         public BridgePlatform(NbtCompound nbt) {
             super(StructurePieceType.NETHER_FORTRESS_BRIDGE_PLATFORM, nbt);
-            this.hasBlazeSpawner = nbt.getBoolean("Mob");
+            this.hasBlazeSpawner = nbt.getBoolean("Mob", false);
         }
 
         @Override
@@ -593,7 +593,7 @@ public class NetherFortressGenerator {
 
         public CorridorRightTurn(NbtCompound nbt) {
             super(StructurePieceType.NETHER_FORTRESS_CORRIDOR_RIGHT_TURN, nbt);
-            this.containsChest = nbt.getBoolean("Chest");
+            this.containsChest = nbt.getBoolean("Chest", false);
         }
 
         @Override
@@ -656,7 +656,7 @@ public class NetherFortressGenerator {
 
         public CorridorLeftTurn(NbtCompound nbt) {
             super(StructurePieceType.NETHER_FORTRESS_CORRIDOR_LEFT_TURN, nbt);
-            this.containsChest = nbt.getBoolean("Chest");
+            this.containsChest = nbt.getBoolean("Chest", false);
         }
 
         @Override
@@ -1024,7 +1024,7 @@ public class NetherFortressGenerator {
 
         public BridgeEnd(NbtCompound nbt) {
             super(StructurePieceType.NETHER_FORTRESS_BRIDGE_END, nbt);
-            this.seed = nbt.getInt("Seed");
+            this.seed = nbt.getInt("Seed", 0);
         }
 
         public static BridgeEnd create(StructurePiecesHolder holder, Random random, int x, int y, int z, Direction orientation, int chainLength) {

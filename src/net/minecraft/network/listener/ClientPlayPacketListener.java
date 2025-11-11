@@ -51,7 +51,6 @@ import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ExperienceBarUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ExperienceOrbSpawnS2CPacket;
 import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
 import net.minecraft.network.packet.s2c.play.GameJoinS2CPacket;
 import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
@@ -107,6 +106,7 @@ import net.minecraft.network.packet.s2c.play.StopSoundS2CPacket;
 import net.minecraft.network.packet.s2c.play.SubtitleS2CPacket;
 import net.minecraft.network.packet.s2c.play.SynchronizeRecipesS2CPacket;
 import net.minecraft.network.packet.s2c.play.TeamS2CPacket;
+import net.minecraft.network.packet.s2c.play.TestInstanceBlockStatusS2CPacket;
 import net.minecraft.network.packet.s2c.play.TickStepS2CPacket;
 import net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket;
 import net.minecraft.network.packet.s2c.play.TitleS2CPacket;
@@ -132,8 +132,6 @@ ClientCommonPacketListener {
     }
 
     public void onEntitySpawn(EntitySpawnS2CPacket var1);
-
-    public void onExperienceOrbSpawn(ExperienceOrbSpawnS2CPacket var1);
 
     public void onScoreboardObjectiveUpdate(ScoreboardObjectiveUpdateS2CPacket var1);
 
@@ -362,5 +360,7 @@ ClientCommonPacketListener {
     public void onSetCursorItem(SetCursorItemS2CPacket var1);
 
     public void onSetPlayerInventory(SetPlayerInventoryS2CPacket var1);
+
+    public void onTestInstanceBlockStatus(TestInstanceBlockStatusS2CPacket var1);
 }
 

@@ -5,6 +5,8 @@ package net.minecraft.fluid;
 
 import java.util.Optional;
 import net.minecraft.block.BlockState;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.Item;
 import net.minecraft.particle.ParticleEffect;
@@ -16,6 +18,7 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.state.StateManager;
 import net.minecraft.util.collection.IdList;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
@@ -64,6 +67,9 @@ public abstract class Fluid {
     protected void onRandomTick(ServerWorld world, BlockPos pos, FluidState state, Random random) {
     }
 
+    protected void onEntityCollision(World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+    }
+
     @Nullable
     protected ParticleEffect getParticle() {
         return null;
@@ -105,6 +111,15 @@ public abstract class Fluid {
     }
 
     public abstract VoxelShape getShape(FluidState var1, BlockView var2, BlockPos var3);
+
+    @Nullable
+    public Box getCollisionBox(FluidState state, BlockView world, BlockPos pos) {
+        if (this.isEmpty()) {
+            return null;
+        }
+        float f = state.getHeight(world, pos);
+        return new Box(pos.getX(), pos.getY(), pos.getZ(), (double)pos.getX() + 1.0, (float)pos.getY() + f, (double)pos.getZ() + 1.0);
+    }
 
     public Optional<SoundEvent> getBucketFillSound() {
         return Optional.empty();

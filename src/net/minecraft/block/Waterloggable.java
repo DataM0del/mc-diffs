@@ -8,7 +8,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidDrainable;
 import net.minecraft.block.FluidFillable;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
@@ -25,7 +25,7 @@ public interface Waterloggable
 extends FluidDrainable,
 FluidFillable {
     @Override
-    default public boolean canFillWithFluid(@Nullable PlayerEntity player, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
+    default public boolean canFillWithFluid(@Nullable LivingEntity filler, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
         return fluid == Fluids.WATER;
     }
 
@@ -42,7 +42,7 @@ FluidFillable {
     }
 
     @Override
-    default public ItemStack tryDrainFluid(@Nullable PlayerEntity player, WorldAccess world, BlockPos pos, BlockState state) {
+    default public ItemStack tryDrainFluid(@Nullable LivingEntity drainer, WorldAccess world, BlockPos pos, BlockState state) {
         if (state.get(Properties.WATERLOGGED).booleanValue()) {
             world.setBlockState(pos, (BlockState)state.with(Properties.WATERLOGGED, false), Block.NOTIFY_ALL);
             if (!state.canPlaceAt(world, pos)) {

@@ -7,6 +7,7 @@ import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
@@ -15,7 +16,6 @@ import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterials;
 import net.minecraft.item.equipment.trim.ArmorTrimPattern;
-import net.minecraft.item.equipment.trim.ArmorTrimPatterns;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.recipe.Ingredient;
@@ -32,51 +32,53 @@ import org.jetbrains.annotations.Nullable;
 
 public class SmithingTrimRecipe
 implements SmithingRecipe {
-    final Optional<Ingredient> template;
-    final Optional<Ingredient> base;
-    final Optional<Ingredient> addition;
+    final Ingredient template;
+    final Ingredient base;
+    final Ingredient addition;
+    final RegistryEntry<ArmorTrimPattern> pattern;
     @Nullable
     private IngredientPlacement ingredientPlacement;
 
-    public SmithingTrimRecipe(Optional<Ingredient> template, Optional<Ingredient> base, Optional<Ingredient> addition) {
+    public SmithingTrimRecipe(Ingredient template, Ingredient base, Ingredient addition, RegistryEntry<ArmorTrimPattern> pattern) {
         this.template = template;
         this.base = base;
         this.addition = addition;
+        this.pattern = pattern;
     }
 
     @Override
     public ItemStack craft(SmithingRecipeInput arg, RegistryWrapper.WrapperLookup arg2) {
-        return SmithingTrimRecipe.craft(arg2, arg.base(), arg.addition(), arg.template());
+        return SmithingTrimRecipe.craft(arg2, arg.base(), arg.addition(), this.pattern);
     }
 
-    public static ItemStack craft(RegistryWrapper.WrapperLookup registries, ItemStack base, ItemStack addition, ItemStack template) {
-        Optional<RegistryEntry.Reference<ArmorTrimMaterial>> optional = ArmorTrimMaterials.get(registries, addition);
-        Optional<RegistryEntry.Reference<ArmorTrimPattern>> optional2 = ArmorTrimPatterns.get(registries, template);
-        if (optional.isPresent() && optional2.isPresent()) {
+    public static ItemStack craft(RegistryWrapper.WrapperLookup registries, ItemStack base, ItemStack addition, RegistryEntry<ArmorTrimPattern> pattern) {
+        Optional<RegistryEntry<ArmorTrimMaterial>> optional = ArmorTrimMaterials.get(registries, addition);
+        if (optional.isPresent()) {
+            ArmorTrim lv2;
             ArmorTrim lv = base.get(DataComponentTypes.TRIM);
-            if (lv != null && lv.equals((RegistryEntry<ArmorTrimPattern>)optional2.get(), (RegistryEntry<ArmorTrimMaterial>)optional.get())) {
+            if (Objects.equals(lv, lv2 = new ArmorTrim(optional.get(), pattern))) {
                 return ItemStack.EMPTY;
             }
-            ItemStack lv2 = base.copyWithCount(1);
-            lv2.set(DataComponentTypes.TRIM, new ArmorTrim((RegistryEntry<ArmorTrimMaterial>)optional.get(), (RegistryEntry<ArmorTrimPattern>)optional2.get()));
-            return lv2;
+            ItemStack lv3 = base.copyWithCount(1);
+            lv3.set(DataComponentTypes.TRIM, lv2);
+            return lv3;
         }
         return ItemStack.EMPTY;
     }
 
     @Override
     public Optional<Ingredient> template() {
-        return this.template;
+        return Optional.of(this.template);
     }
 
     @Override
-    public Optional<Ingredient> base() {
+    public Ingredient base() {
         return this.base;
     }
 
     @Override
     public Optional<Ingredient> addition() {
-        return this.addition;
+        return Optional.of(this.addition);
     }
 
     @Override
@@ -87,23 +89,23 @@ implements SmithingRecipe {
     @Override
     public IngredientPlacement getIngredientPlacement() {
         if (this.ingredientPlacement == null) {
-            this.ingredientPlacement = IngredientPlacement.forMultipleSlots(List.of(this.template, this.base, this.addition));
+            this.ingredientPlacement = IngredientPlacement.forShapeless(List.of(this.template, this.base, this.addition));
         }
         return this.ingredientPlacement;
     }
 
     @Override
     public List<RecipeDisplay> getDisplays() {
-        SlotDisplay lv = Ingredient.toDisplay(this.base);
-        SlotDisplay lv2 = Ingredient.toDisplay(this.addition);
-        SlotDisplay lv3 = Ingredient.toDisplay(this.template);
-        return List.of(new SmithingRecipeDisplay(lv3, lv, lv2, new SlotDisplay.SmithingTrimSlotDisplay(lv, lv2, lv3), new SlotDisplay.ItemSlotDisplay(Items.SMITHING_TABLE)));
+        SlotDisplay lv = this.base.toDisplay();
+        SlotDisplay lv2 = this.addition.toDisplay();
+        SlotDisplay lv3 = this.template.toDisplay();
+        return List.of(new SmithingRecipeDisplay(lv3, lv, lv2, new SlotDisplay.SmithingTrimSlotDisplay(lv, lv2, this.pattern), new SlotDisplay.ItemSlotDisplay(Items.SMITHING_TABLE)));
     }
 
     public static class Serializer
     implements RecipeSerializer<SmithingTrimRecipe> {
-        private static final MapCodec<SmithingTrimRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Ingredient.CODEC.optionalFieldOf("template").forGetter(recipe -> recipe.template), Ingredient.CODEC.optionalFieldOf("base").forGetter(recipe -> recipe.base), Ingredient.CODEC.optionalFieldOf("addition").forGetter(recipe -> recipe.addition)).apply((Applicative<SmithingTrimRecipe, ?>)instance, SmithingTrimRecipe::new));
-        public static final PacketCodec<RegistryByteBuf, SmithingTrimRecipe> PACKET_CODEC = PacketCodec.tuple(Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.template, Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.base, Ingredient.OPTIONAL_PACKET_CODEC, recipe -> recipe.addition, SmithingTrimRecipe::new);
+        private static final MapCodec<SmithingTrimRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Ingredient.CODEC.fieldOf("template")).forGetter(recipe -> recipe.template), ((MapCodec)Ingredient.CODEC.fieldOf("base")).forGetter(recipe -> recipe.base), ((MapCodec)Ingredient.CODEC.fieldOf("addition")).forGetter(recipe -> recipe.addition), ((MapCodec)ArmorTrimPattern.ENTRY_CODEC.fieldOf("pattern")).forGetter(recipe -> recipe.pattern)).apply((Applicative<SmithingTrimRecipe, ?>)instance, SmithingTrimRecipe::new));
+        public static final PacketCodec<RegistryByteBuf, SmithingTrimRecipe> PACKET_CODEC = PacketCodec.tuple(Ingredient.PACKET_CODEC, recipe -> recipe.template, Ingredient.PACKET_CODEC, recipe -> recipe.base, Ingredient.PACKET_CODEC, recipe -> recipe.addition, ArmorTrimPattern.ENTRY_PACKET_CODEC, recipe -> recipe.pattern, SmithingTrimRecipe::new);
 
         @Override
         public MapCodec<SmithingTrimRecipe> codec() {

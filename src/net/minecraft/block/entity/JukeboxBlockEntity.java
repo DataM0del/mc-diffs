@@ -19,6 +19,8 @@ import net.minecraft.inventory.SingleStackInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.math.BlockPos;
@@ -43,7 +45,7 @@ implements SingleStackInventory.SingleStackBlockEntityInventory {
     }
 
     public void onManagerChange() {
-        this.world.updateNeighborsAlways(this.getPos(), this.getCachedState().getBlock());
+        this.world.updateNeighbors(this.getPos(), this.getCachedState().getBlock());
         this.markDirty();
     }
 
@@ -83,24 +85,21 @@ implements SingleStackInventory.SingleStackBlockEntityInventory {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        if (nbt.contains(RECORD_ITEM_NBT_KEY, NbtElement.COMPOUND_TYPE)) {
-            this.recordStack = ItemStack.fromNbt(registries, nbt.getCompound(RECORD_ITEM_NBT_KEY)).orElse(ItemStack.EMPTY);
-        } else {
-            if (!this.recordStack.isEmpty()) {
-                this.manager.stopPlaying(this.world, this.getCachedState());
-            }
-            this.recordStack = ItemStack.EMPTY;
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        ItemStack lv2 = nbt.get(RECORD_ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY);
+        if (!this.recordStack.isEmpty() && !ItemStack.areItemsAndComponentsEqual(lv2, this.recordStack)) {
+            this.manager.stopPlaying(this.world, this.getCachedState());
         }
-        if (nbt.contains(TICKS_SINCE_SONG_STARTED_NBT_KEY, NbtElement.LONG_TYPE)) {
-            JukeboxSong.getSongEntryFromStack(registries, this.recordStack).ifPresent(song -> this.manager.setValues((RegistryEntry<JukeboxSong>)song, nbt.getLong(TICKS_SINCE_SONG_STARTED_NBT_KEY)));
-        }
+        this.recordStack = lv2;
+        nbt.getLong(TICKS_SINCE_SONG_STARTED_NBT_KEY).ifPresent(ticksSinceSongStarted -> JukeboxSong.getSongEntryFromStack(registries, this.recordStack).ifPresent(song -> this.manager.setValues((RegistryEntry<JukeboxSong>)song, (long)ticksSinceSongStarted)));
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         if (!this.getStack().isEmpty()) {
-            nbt.put(RECORD_ITEM_NBT_KEY, this.getStack().toNbt(registries));
+            RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+            nbt.put(RECORD_ITEM_NBT_KEY, ItemStack.CODEC, lv, this.getStack());
         }
         if (this.manager.getSong() != null) {
             nbt.putLong(TICKS_SINCE_SONG_STARTED_NBT_KEY, this.manager.getTicksSinceSongStarted());
@@ -152,11 +151,16 @@ implements SingleStackInventory.SingleStackBlockEntityInventory {
         return hopperInventory.containsAny(ItemStack::isEmpty);
     }
 
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        this.dropRecord();
+    }
+
     @VisibleForTesting
     public void setDisc(ItemStack stack) {
         this.recordStack = stack;
         JukeboxSong.getSongEntryFromStack(this.world.getRegistryManager(), stack).ifPresent(song -> this.manager.setValues((RegistryEntry<JukeboxSong>)song, 0L));
-        this.world.updateNeighborsAlways(this.getPos(), this.getCachedState().getBlock());
+        this.world.updateNeighbors(this.getPos(), this.getCachedState().getBlock());
         this.markDirty();
     }
 

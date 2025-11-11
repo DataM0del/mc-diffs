@@ -87,7 +87,7 @@ extends ElementListWidget<Entry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             context.drawTextWithShadow(((ControlsListWidget)ControlsListWidget.this).client.textRenderer, this.text, ControlsListWidget.this.width / 2 - this.textWidth / 2, y + entryHeight - ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.fontHeight - 1, Colors.WHITE);
         }
 
@@ -154,14 +154,14 @@ extends ElementListWidget<Entry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             int p = ControlsListWidget.this.getScrollbarX() - this.resetButton.getWidth() - 10;
             int q = y - 2;
             this.resetButton.setPosition(p, q);
-            this.resetButton.render(context, mouseX, mouseY, tickDelta);
+            this.resetButton.render(context, mouseX, mouseY, tickProgress);
             int r = p - 5 - this.editButton.getWidth();
             this.editButton.setPosition(r, q);
-            this.editButton.render(context, mouseX, mouseY, tickDelta);
+            this.editButton.render(context, mouseX, mouseY, tickProgress);
             context.drawTextWithShadow(((ControlsListWidget)ControlsListWidget.this).client.textRenderer, this.bindingName, x, y + entryHeight / 2 - ((ControlsListWidget)ControlsListWidget.this).client.textRenderer.fontHeight / 2, Colors.WHITE);
             if (this.duplicate) {
                 int s = 3;

@@ -69,12 +69,12 @@ Selectable {
     }
 
     @Override
-    public final void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public final void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (!this.visible) {
             return;
         }
         this.hovered = context.scissorContains(mouseX, mouseY) && mouseX >= this.getX() && mouseY >= this.getY() && mouseX < this.getX() + this.width && mouseY < this.getY() + this.height;
-        this.renderWidget(context, mouseX, mouseY, delta);
+        this.renderWidget(context, mouseX, mouseY, deltaTicks);
         this.tooltip.render(this.isHovered(), this.isFocused(), this.getNavigationFocus());
     }
 
@@ -188,8 +188,8 @@ Selectable {
     }
 
     @Override
-    public boolean isMouseOver(double d, double e) {
-        return this.active && this.visible && d >= (double)this.getX() && e >= (double)this.getY() && d < (double)this.getRight() && e < (double)this.getBottom();
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return this.active && this.visible && mouseX >= (double)this.getX() && mouseY >= (double)this.getY() && mouseX < (double)this.getRight() && mouseY < (double)this.getBottom();
     }
 
     public void playDownSound(SoundManager soundManager) {

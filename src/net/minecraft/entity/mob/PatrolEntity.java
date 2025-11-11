@@ -15,7 +15,6 @@ import net.minecraft.entity.ai.pathing.EntityNavigation;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -31,10 +30,12 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class PatrolEntity
 extends HostileEntity {
+    private static final boolean DEFAULT_PATROL_LEADER = false;
+    private static final boolean DEFAULT_PATROLLING = false;
     @Nullable
     private BlockPos patrolTarget;
-    private boolean patrolLeader;
-    private boolean patrolling;
+    private boolean patrolLeader = false;
+    private boolean patrolling = false;
 
     protected PatrolEntity(EntityType<? extends PatrolEntity> arg, World arg2) {
         super((EntityType<? extends HostileEntity>)arg, arg2);
@@ -49,9 +50,7 @@ extends HostileEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (this.patrolTarget != null) {
-            nbt.put("patrol_target", NbtHelper.fromBlockPos(this.patrolTarget));
-        }
+        nbt.putNullable("patrol_target", BlockPos.CODEC, this.patrolTarget);
         nbt.putBoolean("PatrolLeader", this.patrolLeader);
         nbt.putBoolean("Patrolling", this.patrolling);
     }
@@ -59,11 +58,9 @@ extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        NbtHelper.toBlockPos(nbt, "patrol_target").ifPresent(patrolTarget -> {
-            this.patrolTarget = patrolTarget;
-        });
-        this.patrolLeader = nbt.getBoolean("PatrolLeader");
-        this.patrolling = nbt.getBoolean("Patrolling");
+        this.patrolTarget = nbt.get("patrol_target", BlockPos.CODEC).orElse(null);
+        this.patrolLeader = nbt.getBoolean("PatrolLeader", false);
+        this.patrolling = nbt.getBoolean("Patrolling", false);
     }
 
     public boolean canLead() {

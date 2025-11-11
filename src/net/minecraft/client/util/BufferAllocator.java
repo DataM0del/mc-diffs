@@ -22,19 +22,19 @@ public class BufferAllocator
 implements AutoCloseable {
     private static final MemoryPool MEMORY_POOL = TracyClient.createMemoryPool("ByteBufferBuilder");
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final MemoryUtil.MemoryAllocator allocator = MemoryUtil.getAllocator(false);
+    private static final MemoryUtil.MemoryAllocator ALLOCATOR = MemoryUtil.getAllocator(false);
     private static final int MIN_GROWTH = 0x200000;
     private static final int CLOSED = -1;
     long pointer;
     private int size;
     private int offset;
-    private int prevOffset;
+    private int lastOffset;
     private int refCount;
     private int clearCount;
 
     public BufferAllocator(int size) {
         this.size = size;
-        this.pointer = allocator.malloc(size);
+        this.pointer = ALLOCATOR.malloc(size);
         MEMORY_POOL.malloc(this.pointer, size);
         if (this.pointer == 0L) {
             throw new OutOfMemoryError("Failed to allocate " + size + " bytes");
@@ -59,7 +59,7 @@ implements AutoCloseable {
 
     private void grow(int targetSize) {
         MEMORY_POOL.free(this.pointer);
-        this.pointer = allocator.realloc(this.pointer, targetSize);
+        this.pointer = ALLOCATOR.realloc(this.pointer, targetSize);
         MEMORY_POOL.malloc(this.pointer, targetSize);
         LOGGER.debug("Needed to grow BufferBuilder buffer: Old size {} bytes, new size {} bytes.", (Object)this.size, (Object)targetSize);
         if (this.pointer == 0L) {
@@ -71,12 +71,12 @@ implements AutoCloseable {
     @Nullable
     public CloseableBuffer getAllocated() {
         this.ensureNotFreed();
-        int i = this.prevOffset;
+        int i = this.lastOffset;
         int j = this.offset - i;
         if (j == 0) {
             return null;
         }
-        this.prevOffset = this.offset;
+        this.lastOffset = this.offset;
         ++this.refCount;
         return new CloseableBuffer(i, j, this.clearCount);
     }
@@ -107,12 +107,12 @@ implements AutoCloseable {
     }
 
     private void forceClear() {
-        int i = this.offset - this.prevOffset;
+        int i = this.offset - this.lastOffset;
         if (i > 0) {
-            MemoryUtil.memCopy(this.pointer + (long)this.prevOffset, this.pointer, i);
+            MemoryUtil.memCopy(this.pointer + (long)this.lastOffset, this.pointer, i);
         }
         this.offset = i;
-        this.prevOffset = 0;
+        this.lastOffset = 0;
         ++this.clearCount;
     }
 
@@ -120,7 +120,7 @@ implements AutoCloseable {
     public void close() {
         if (this.pointer != 0L) {
             MEMORY_POOL.free(this.pointer);
-            allocator.free(this.pointer);
+            ALLOCATOR.free(this.pointer);
             this.pointer = 0L;
             this.clearCount = -1;
         }

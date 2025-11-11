@@ -7,14 +7,14 @@
  */
 package net.minecraft.client.render;
 
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import java.nio.ByteOrder;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormatElement;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.math.ColorHelper;
@@ -31,7 +31,7 @@ implements VertexConsumer {
     private final BufferAllocator allocator;
     private long vertexPointer = -1L;
     private int vertexCount;
-    private final VertexFormat format;
+    private final VertexFormat vertexFormat;
     private final VertexFormat.DrawMode drawMode;
     private final boolean canSkipElementChecks;
     private final boolean hasOverlay;
@@ -41,18 +41,18 @@ implements VertexConsumer {
     private int currentMask;
     private boolean building = true;
 
-    public BufferBuilder(BufferAllocator allocator, VertexFormat.DrawMode drawMode, VertexFormat format) {
-        if (!format.has(VertexFormatElement.POSITION)) {
+    public BufferBuilder(BufferAllocator allocator, VertexFormat.DrawMode drawMode, VertexFormat vertexFormat) {
+        if (!vertexFormat.contains(VertexFormatElement.POSITION)) {
             throw new IllegalArgumentException("Cannot build mesh with no position element");
         }
         this.allocator = allocator;
         this.drawMode = drawMode;
-        this.format = format;
-        this.vertexSizeByte = format.getVertexSizeByte();
-        this.requiredMask = format.getRequiredMask() & ~VertexFormatElement.POSITION.getBit();
-        this.offsetsByElementId = format.getOffsetsByElementId();
-        boolean bl = format == VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL;
-        boolean bl2 = format == VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL;
+        this.vertexFormat = vertexFormat;
+        this.vertexSizeByte = vertexFormat.getVertexSize();
+        this.requiredMask = vertexFormat.getElementsMask() & ~VertexFormatElement.POSITION.mask();
+        this.offsetsByElementId = vertexFormat.getOffsetsByElement();
+        boolean bl = vertexFormat == VertexFormats.POSITION_COLOR_TEXTURE_OVERLAY_LIGHT_NORMAL;
+        boolean bl2 = vertexFormat == VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL;
         this.canSkipElementChecks = bl || bl2;
         this.hasOverlay = bl;
     }
@@ -92,7 +92,7 @@ implements VertexConsumer {
         }
         int i = this.drawMode.getIndexCount(this.vertexCount);
         VertexFormat.IndexType lv2 = VertexFormat.IndexType.smallestFor(this.vertexCount);
-        return new BuiltBuffer(lv, new BuiltBuffer.DrawParameters(this.format, this.vertexCount, i, this.drawMode, lv2));
+        return new BuiltBuffer(lv, new BuiltBuffer.DrawParameters(this.vertexFormat, this.vertexCount, i, this.drawMode, lv2));
     }
 
     private long beginVertex() {
@@ -106,7 +106,7 @@ implements VertexConsumer {
 
     private long beginElement(VertexFormatElement element) {
         int i = this.currentMask;
-        int j = i & ~element.getBit();
+        int j = i & ~element.mask();
         if (j == i) {
             return -1L;
         }
@@ -123,7 +123,7 @@ implements VertexConsumer {
             return;
         }
         if (this.currentMask != 0) {
-            String string = VertexFormatElement.streamFromMask(this.currentMask).map(this.format::getName).collect(Collectors.joining(", "));
+            String string = VertexFormatElement.elementsFromMask(this.currentMask).map(this.vertexFormat::getElementName).collect(Collectors.joining(", "));
             throw new IllegalStateException("Missing elements in vertex: " + string);
         }
         if (this.drawMode == VertexFormat.DrawMode.LINES || this.drawMode == VertexFormat.DrawMode.LINE_STRIP) {
@@ -180,7 +180,7 @@ implements VertexConsumer {
 
     @Override
     public VertexConsumer texture(float u, float v) {
-        long l = this.beginElement(VertexFormatElement.UV_0);
+        long l = this.beginElement(VertexFormatElement.UV0);
         if (l != -1L) {
             MemoryUtil.memPutFloat(l, u);
             MemoryUtil.memPutFloat(l + 4L, v);
@@ -190,12 +190,12 @@ implements VertexConsumer {
 
     @Override
     public VertexConsumer overlay(int u, int v) {
-        return this.putUv((short)u, (short)v, VertexFormatElement.UV_1);
+        return this.uv((short)u, (short)v, VertexFormatElement.UV1);
     }
 
     @Override
     public VertexConsumer overlay(int uv) {
-        long l = this.beginElement(VertexFormatElement.UV_1);
+        long l = this.beginElement(VertexFormatElement.UV1);
         if (l != -1L) {
             BufferBuilder.putInt(l, uv);
         }
@@ -204,19 +204,19 @@ implements VertexConsumer {
 
     @Override
     public VertexConsumer light(int u, int v) {
-        return this.putUv((short)u, (short)v, VertexFormatElement.UV_2);
+        return this.uv((short)u, (short)v, VertexFormatElement.UV2);
     }
 
     @Override
     public VertexConsumer light(int uv) {
-        long l = this.beginElement(VertexFormatElement.UV_2);
+        long l = this.beginElement(VertexFormatElement.UV2);
         if (l != -1L) {
             BufferBuilder.putInt(l, uv);
         }
         return this;
     }
 
-    private VertexConsumer putUv(short u, short v, VertexFormatElement element) {
+    private VertexConsumer uv(short u, short v, VertexFormatElement element) {
         long l = this.beginElement(element);
         if (l != -1L) {
             MemoryUtil.memPutShort(l, u);

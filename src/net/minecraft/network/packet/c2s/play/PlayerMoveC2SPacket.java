@@ -9,6 +9,7 @@ import net.minecraft.network.listener.ServerPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
+import net.minecraft.util.math.Vec3d;
 
 public abstract class PlayerMoveC2SPacket
 implements Packet<ServerPlayPacketListener> {
@@ -157,6 +158,10 @@ implements Packet<ServerPlayPacketListener> {
     extends PlayerMoveC2SPacket {
         public static final PacketCodec<PacketByteBuf, PositionAndOnGround> CODEC = Packet.createCodec(PositionAndOnGround::write, PositionAndOnGround::read);
 
+        public PositionAndOnGround(Vec3d pos, boolean onGround, boolean horizontalCollision) {
+            super(pos.x, pos.y, pos.z, 0.0f, 0.0f, onGround, horizontalCollision, true, false);
+        }
+
         public PositionAndOnGround(double x, double y, double z, boolean onGround, boolean horizontalCollision) {
             super(x, y, z, 0.0f, 0.0f, onGround, horizontalCollision, true, false);
         }
@@ -187,6 +192,10 @@ implements Packet<ServerPlayPacketListener> {
     public static class Full
     extends PlayerMoveC2SPacket {
         public static final PacketCodec<PacketByteBuf, Full> CODEC = Packet.createCodec(Full::write, Full::read);
+
+        public Full(Vec3d pos, float yaw, float pitch, boolean onGround, boolean horizontalCollision) {
+            super(pos.x, pos.y, pos.z, yaw, pitch, onGround, horizontalCollision, true, true);
+        }
 
         public Full(double x, double y, double z, float yaw, float pitch, boolean onGround, boolean horizontalCollision) {
             super(x, y, z, yaw, pitch, onGround, horizontalCollision, true, true);

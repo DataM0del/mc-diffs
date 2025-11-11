@@ -17,7 +17,9 @@ import java.util.stream.Stream;
 import net.minecraft.command.argument.NbtPathArgumentType;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtString;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.NbtDataSource;
@@ -117,20 +119,37 @@ implements TextContent {
             } catch (CommandSyntaxException commandSyntaxException) {
                 return Stream.empty();
             }
-        }).map(NbtElement::asString);
+        });
         if (this.interpret) {
-            Text lv = DataFixUtils.orElse(Texts.parse(source, this.separator, sender, depth), Texts.DEFAULT_SEPARATOR_TEXT);
-            return stream.flatMap(text -> {
+            RegistryOps<NbtElement> lv = source.getRegistryManager().getOps(NbtOps.INSTANCE);
+            Text lv2 = DataFixUtils.orElse(Texts.parse(source, this.separator, sender, depth), Texts.DEFAULT_SEPARATOR_TEXT);
+            return stream.flatMap(nbt -> {
                 try {
-                    MutableText lv = Text.Serialization.fromJson(text, (RegistryWrapper.WrapperLookup)source.getRegistryManager());
+                    Text lv = (Text)TextCodecs.CODEC.parse(lv, nbt).getOrThrow();
                     return Stream.of(Texts.parse(source, lv, sender, depth));
                 } catch (Exception exception) {
-                    LOGGER.warn("Failed to parse component: {}", text, (Object)exception);
+                    LOGGER.warn("Failed to parse component: {}", nbt, (Object)exception);
                     return Stream.of(new MutableText[0]);
                 }
-            }).reduce((accumulator, current) -> accumulator.append(lv).append((Text)current)).orElseGet(Text::empty);
+            }).reduce((accumulator, current) -> accumulator.append(lv2).append((Text)current)).orElseGet(Text::empty);
         }
-        return Texts.parse(source, this.separator, sender, depth).map(text -> stream.map(Text::literal).reduce((accumulator, current) -> accumulator.append((Text)text).append((Text)current)).orElseGet(Text::empty)).orElseGet(() -> Text.literal(stream.collect(Collectors.joining(", "))));
+        Stream<String> stream2 = stream.map(NbtTextContent::asString);
+        return Texts.parse(source, this.separator, sender, depth).map(text -> stream2.map(Text::literal).reduce((accumulator, current) -> accumulator.append((Text)text).append((Text)current)).orElseGet(Text::empty)).orElseGet(() -> Text.literal(stream2.collect(Collectors.joining(", "))));
+    }
+
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    private static String asString(NbtElement nbt) {
+        if (!(nbt instanceof NbtString)) return nbt.toString();
+        NbtString nbtString = (NbtString)nbt;
+        try {
+            String string = nbtString.value();
+            return string;
+        } catch (Throwable throwable) {
+            throw new MatchException(throwable.toString(), throwable);
+        }
     }
 
     @Override

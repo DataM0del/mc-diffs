@@ -26,6 +26,7 @@ import net.minecraft.client.gui.hud.DebugHud;
 import net.minecraft.client.gui.hud.PlayerListHud;
 import net.minecraft.client.gui.hud.SpectatorHud;
 import net.minecraft.client.gui.hud.SubtitlesHud;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.AttackIndicator;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.render.Camera;
@@ -208,38 +209,37 @@ public class InGameHud {
     }
 
     private void renderMiscOverlays(DrawContext context, RenderTickCounter tickCounter) {
-        float g;
+        float j;
         if (MinecraftClient.isFancyGraphicsOrBetter()) {
             this.renderVignetteOverlay(context, this.client.getCameraEntity());
         }
-        float f = tickCounter.getLastFrameDuration();
+        ClientPlayerEntity lv = this.client.player;
+        float f = tickCounter.getDynamicDeltaTicks();
         this.spyglassScale = MathHelper.lerp(0.5f * f, this.spyglassScale, 1.125f);
         if (this.client.options.getPerspective().isFirstPerson()) {
-            if (this.client.player.isUsingSpyglass()) {
+            if (lv.isUsingSpyglass()) {
                 this.renderSpyglassOverlay(context, this.spyglassScale);
             } else {
                 this.spyglassScale = 0.5f;
-                for (EquipmentSlot lv : EquipmentSlot.values()) {
-                    ItemStack lv2 = this.client.player.getEquippedStack(lv);
-                    EquippableComponent lv3 = lv2.get(DataComponentTypes.EQUIPPABLE);
-                    if (lv3 == null || lv3.slot() != lv || !lv3.cameraOverlay().isPresent()) continue;
-                    this.renderOverlay(context, lv3.cameraOverlay().get().withPath(overlayTexture -> "textures/" + overlayTexture + ".png"), 1.0f);
+                for (EquipmentSlot lv2 : EquipmentSlot.values()) {
+                    ItemStack lv3 = lv.getEquippedStack(lv2);
+                    EquippableComponent lv4 = lv3.get(DataComponentTypes.EQUIPPABLE);
+                    if (lv4 == null || lv4.slot() != lv2 || !lv4.cameraOverlay().isPresent()) continue;
+                    this.renderOverlay(context, lv4.cameraOverlay().get().withPath(overlayTexture -> "textures/" + overlayTexture + ".png"), 1.0f);
                 }
             }
         }
-        if (this.client.player.getFrozenTicks() > 0) {
-            this.renderOverlay(context, POWDER_SNOW_OUTLINE, this.client.player.getFreezingScale());
+        if (lv.getFrozenTicks() > 0) {
+            this.renderOverlay(context, POWDER_SNOW_OUTLINE, lv.getFreezingScale());
         }
-        if ((g = MathHelper.lerp(tickCounter.getTickDelta(false), this.client.player.prevNauseaIntensity, this.client.player.nauseaIntensity)) > 0.0f) {
-            if (!this.client.player.hasStatusEffect(StatusEffects.NAUSEA)) {
-                this.renderPortalOverlay(context, g);
-            } else {
-                float h = this.client.options.getDistortionEffectScale().getValue().floatValue();
-                if (h < 1.0f) {
-                    float i = g * (1.0f - h);
-                    this.renderNauseaOverlay(context, i);
-                }
-            }
+        float g = tickCounter.getTickProgress(false);
+        float h = MathHelper.lerp(g, lv.lastNauseaIntensity, lv.nauseaIntensity);
+        float i = lv.getEffectFadeFactor(StatusEffects.NAUSEA, g);
+        if (h > 0.0f) {
+            this.renderPortalOverlay(context, h);
+        } else if (i > 0.0f && (j = this.client.options.getDistortionEffectScale().getValue().floatValue()) < 1.0f) {
+            float k = i * (1.0f - j);
+            this.renderNauseaOverlay(context, k);
         }
     }
 
@@ -264,7 +264,7 @@ public class InGameHud {
             return;
         }
         Profilers.get().push("overlayMessage");
-        float f = (float)this.overlayRemaining - tickCounter.getTickDelta(false);
+        float f = (float)this.overlayRemaining - tickCounter.getTickProgress(false);
         int i = (int)(f * 255.0f / 20.0f);
         if (i > 255) {
             i = 255;
@@ -286,7 +286,7 @@ public class InGameHud {
         }
         TextRenderer lv = this.getTextRenderer();
         Profilers.get().push("titleAndSubtitle");
-        float f = (float)this.titleRemainTicks - tickCounter.getTickDelta(false);
+        float f = (float)this.titleRemainTicks - tickCounter.getTickProgress(false);
         int i = 255;
         if (this.titleRemainTicks > this.titleFadeOutTicks + this.titleStayTicks) {
             float g = (float)(this.titleFadeInTicks + this.titleStayTicks + this.titleFadeOutTicks) - f;
@@ -319,8 +319,8 @@ public class InGameHud {
     private void renderChat(DrawContext context, RenderTickCounter tickCounter) {
         if (!this.chatHud.isChatFocused()) {
             Window lv = this.client.getWindow();
-            int i = MathHelper.floor(this.client.mouse.getX() * (double)lv.getScaledWidth() / (double)lv.getWidth());
-            int j = MathHelper.floor(this.client.mouse.getY() * (double)lv.getScaledHeight() / (double)lv.getHeight());
+            int i = MathHelper.floor(this.client.mouse.getScaledX(lv));
+            int j = MathHelper.floor(this.client.mouse.getScaledY(lv));
             this.chatHud.render(context, this.ticks, i, j, false);
         }
     }
@@ -368,7 +368,7 @@ public class InGameHud {
             matrix4fStack.rotateX(-lv2.getPitch() * ((float)Math.PI / 180));
             matrix4fStack.rotateY(lv2.getYaw() * ((float)Math.PI / 180));
             matrix4fStack.scale(-1.0f, -1.0f, -1.0f);
-            RenderSystem.renderCrosshair(10);
+            this.debugHud.renderDebugCrosshair();
             matrix4fStack.popMatrix();
         } else {
             int i = 15;
@@ -497,7 +497,7 @@ public class InGameHud {
         context.getMatrices().push();
         context.getMatrices().translate(0.0f, 0.0f, -90.0f);
         context.drawGuiTexture(RenderLayer::getGuiTextured, HOTBAR_TEXTURE, i - 91, context.getScaledWindowHeight() - 22, 182, 22);
-        context.drawGuiTexture(RenderLayer::getGuiTextured, HOTBAR_SELECTION_TEXTURE, i - 91 - 1 + lv.getInventory().selectedSlot * 20, context.getScaledWindowHeight() - 22 - 1, 24, 23);
+        context.drawGuiTexture(RenderLayer::getGuiTextured, HOTBAR_SELECTION_TEXTURE, i - 91 - 1 + lv.getInventory().getSelectedSlot() * 20, context.getScaledWindowHeight() - 22 - 1, 24, 23);
         if (!lv2.isEmpty()) {
             if (lv3 == Arm.LEFT) {
                 context.drawGuiTexture(RenderLayer::getGuiTextured, HOTBAR_OFFHAND_LEFT_TEXTURE, i - 91 - 29, context.getScaledWindowHeight() - 23, 29, 24);
@@ -510,7 +510,7 @@ public class InGameHud {
         for (m = 0; m < 9; ++m) {
             n = i - 90 + m * 20 + 2;
             o = context.getScaledWindowHeight() - 16 - 3;
-            this.renderHotbarItem(context, n, o, tickCounter, lv, lv.getInventory().main.get(m), l++);
+            this.renderHotbarItem(context, n, o, tickCounter, lv, lv.getInventory().getStack(m), l++);
         }
         if (!lv2.isEmpty()) {
             m = context.getScaledWindowHeight() - 16 - 3;
@@ -1007,7 +1007,7 @@ public class InGameHud {
         if (stack.isEmpty()) {
             return;
         }
-        float f = (float)stack.getBobbingAnimationTime() - tickCounter.getTickDelta(false);
+        float f = (float)stack.getBobbingAnimationTime() - tickCounter.getTickProgress(false);
         if (f > 0.0f) {
             float g = 1.0f + f / 5.0f;
             context.getMatrices().push();
@@ -1046,7 +1046,7 @@ public class InGameHud {
             this.updateVignetteDarkness(lv);
         }
         if (this.client.player != null) {
-            ItemStack lv2 = this.client.player.getInventory().getMainHandStack();
+            ItemStack lv2 = this.client.player.getInventory().getSelectedStack();
             if (lv2.isEmpty()) {
                 this.heldItemTooltipFade = 0;
             } else if (this.currentStack.isEmpty() || !lv2.isOf(this.currentStack.getItem()) || !lv2.getName().equals(this.currentStack.getName())) {
@@ -1161,7 +1161,7 @@ public class InGameHud {
 
     public void renderAutosaveIndicator(DrawContext context, RenderTickCounter tickCounter) {
         int i;
-        if (this.client.options.getShowAutosaveIndicator().getValue().booleanValue() && (this.autosaveIndicatorAlpha > 0.0f || this.lastAutosaveIndicatorAlpha > 0.0f) && (i = MathHelper.floor(255.0f * MathHelper.clamp(MathHelper.lerp(tickCounter.getLastDuration(), this.lastAutosaveIndicatorAlpha, this.autosaveIndicatorAlpha), 0.0f, 1.0f))) > 8) {
+        if (this.client.options.getShowAutosaveIndicator().getValue().booleanValue() && (this.autosaveIndicatorAlpha > 0.0f || this.lastAutosaveIndicatorAlpha > 0.0f) && (i = MathHelper.floor(255.0f * MathHelper.clamp(MathHelper.lerp(tickCounter.getFixedDeltaTicks(), this.lastAutosaveIndicatorAlpha, this.autosaveIndicatorAlpha), 0.0f, 1.0f))) > 8) {
             TextRenderer lv = this.getTextRenderer();
             int j = lv.getWidth(SAVING_LEVEL_TEXT);
             int k = ColorHelper.withAlpha(i, Colors.WHITE);

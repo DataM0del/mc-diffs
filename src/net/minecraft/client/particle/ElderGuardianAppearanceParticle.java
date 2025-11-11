@@ -49,8 +49,8 @@ extends Particle {
     }
 
     @Override
-    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickDelta) {
-        float g = ((float)this.age + tickDelta) / (float)this.maxAge;
+    public void renderCustom(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Camera camera, float tickProgress) {
+        float g = ((float)this.age + tickProgress) / (float)this.maxAge;
         float h = 0.05f + 0.5f * MathHelper.sin(g * (float)Math.PI);
         int i = ColorHelper.fromFloats(h, 1.0f, 1.0f, 1.0f);
         matrices.push();
@@ -65,7 +65,7 @@ extends Particle {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
     }
 
     @Environment(value=EnvType.CLIENT)

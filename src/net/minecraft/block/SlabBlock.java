@@ -10,8 +10,8 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.Waterloggable;
 import net.minecraft.block.enums.SlabType;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.pathing.NavigationType;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
@@ -39,8 +39,8 @@ implements Waterloggable {
     public static final MapCodec<SlabBlock> CODEC = SlabBlock.createCodec(SlabBlock::new);
     public static final EnumProperty<SlabType> TYPE = Properties.SLAB_TYPE;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    protected static final VoxelShape BOTTOM_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 8.0, 16.0);
-    protected static final VoxelShape TOP_SHAPE = Block.createCuboidShape(0.0, 8.0, 0.0, 16.0, 16.0, 16.0);
+    private static final VoxelShape BOTTOM_SHAPE = Block.createColumnShape(16.0, 0.0, 8.0);
+    private static final VoxelShape TOP_SHAPE = Block.createColumnShape(16.0, 8.0, 16.0);
 
     public MapCodec<? extends SlabBlock> getCodec() {
         return CODEC;
@@ -63,16 +63,12 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        SlabType lv = state.get(TYPE);
-        switch (lv) {
-            case DOUBLE: {
-                return VoxelShapes.fullCube();
-            }
-            case TOP: {
-                return TOP_SHAPE;
-            }
-        }
-        return BOTTOM_SHAPE;
+        return switch (state.get(TYPE)) {
+            default -> throw new MatchException(null, null);
+            case SlabType.TOP -> TOP_SHAPE;
+            case SlabType.BOTTOM -> BOTTOM_SHAPE;
+            case SlabType.DOUBLE -> VoxelShapes.fullCube();
+        };
     }
 
     @Override
@@ -127,9 +123,9 @@ implements Waterloggable {
     }
 
     @Override
-    public boolean canFillWithFluid(@Nullable PlayerEntity player, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
+    public boolean canFillWithFluid(@Nullable LivingEntity filler, BlockView world, BlockPos pos, BlockState state, Fluid fluid) {
         if (state.get(TYPE) != SlabType.DOUBLE) {
-            return Waterloggable.super.canFillWithFluid(player, world, pos, state, fluid);
+            return Waterloggable.super.canFillWithFluid(filler, world, pos, state, fluid);
         }
         return false;
     }

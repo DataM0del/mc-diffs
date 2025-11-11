@@ -11,8 +11,12 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.AbstractHorseEntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.equipment.EquipmentModel;
+import net.minecraft.client.render.entity.feature.SaddleFeatureRenderer;
 import net.minecraft.client.render.entity.model.DonkeyEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.HorseSaddleEntityModel;
 import net.minecraft.client.render.entity.state.DonkeyEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
@@ -22,13 +26,12 @@ import net.minecraft.util.Identifier;
 @Environment(value=EnvType.CLIENT)
 public class AbstractDonkeyEntityRenderer<T extends AbstractDonkeyEntity>
 extends AbstractHorseEntityRenderer<T, DonkeyEntityRenderState, DonkeyEntityModel> {
-    public static final Identifier DONKEY_TEXTURE = Identifier.ofVanilla("textures/entity/horse/donkey.png");
-    public static final Identifier MULE_TEXTURE = Identifier.ofVanilla("textures/entity/horse/mule.png");
     private final Identifier texture;
 
-    public AbstractDonkeyEntityRenderer(EntityRendererFactory.Context context, EntityModelLayer layer, EntityModelLayer babyLayer, boolean mule) {
-        super(context, new DonkeyEntityModel(context.getPart(layer)), new DonkeyEntityModel(context.getPart(babyLayer)));
-        this.texture = mule ? MULE_TEXTURE : DONKEY_TEXTURE;
+    public AbstractDonkeyEntityRenderer(EntityRendererFactory.Context context, Type type) {
+        super(context, new DonkeyEntityModel(context.getPart(type.adultModelLayer)), new DonkeyEntityModel(context.getPart(type.babyModelLayer)));
+        this.texture = type.texture;
+        this.addFeature(new SaddleFeatureRenderer<DonkeyEntityRenderState, DonkeyEntityModel, HorseSaddleEntityModel>(this, context.getEquipmentRenderer(), type.saddleLayerType, arg -> arg.saddleStack, new HorseSaddleEntityModel(context.getPart(type.adultSaddleModelLayer)), new HorseSaddleEntityModel(context.getPart(type.babySaddleModelLayer))));
     }
 
     @Override
@@ -55,6 +58,28 @@ extends AbstractHorseEntityRenderer<T, DonkeyEntityRenderState, DonkeyEntityMode
     @Override
     public /* synthetic */ EntityRenderState createRenderState() {
         return this.createRenderState();
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static enum Type {
+        DONKEY(Identifier.ofVanilla("textures/entity/horse/donkey.png"), EntityModelLayers.DONKEY, EntityModelLayers.DONKEY_BABY, EquipmentModel.LayerType.DONKEY_SADDLE, EntityModelLayers.DONKEY_SADDLE, EntityModelLayers.DONKEY_BABY_SADDLE),
+        MULE(Identifier.ofVanilla("textures/entity/horse/mule.png"), EntityModelLayers.MULE, EntityModelLayers.MULE_BABY, EquipmentModel.LayerType.MULE_SADDLE, EntityModelLayers.MULE_SADDLE, EntityModelLayers.MULE_BABY_SADDLE);
+
+        final Identifier texture;
+        final EntityModelLayer adultModelLayer;
+        final EntityModelLayer babyModelLayer;
+        final EquipmentModel.LayerType saddleLayerType;
+        final EntityModelLayer adultSaddleModelLayer;
+        final EntityModelLayer babySaddleModelLayer;
+
+        private Type(Identifier texture, EntityModelLayer adultModelLayer, EntityModelLayer babyModelLayer, EquipmentModel.LayerType saddleLayerType, EntityModelLayer adultSaddleModelLayer, EntityModelLayer babySaddleModelLayer) {
+            this.texture = texture;
+            this.adultModelLayer = adultModelLayer;
+            this.babyModelLayer = babyModelLayer;
+            this.saddleLayerType = saddleLayerType;
+            this.adultSaddleModelLayer = adultSaddleModelLayer;
+            this.babySaddleModelLayer = babySaddleModelLayer;
+        }
     }
 }
 

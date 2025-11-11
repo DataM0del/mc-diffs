@@ -12,15 +12,12 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.Fertilizable;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.enums.BambooLeaves;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.SwordItem;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
@@ -32,8 +29,7 @@ public class BambooShootBlock
 extends Block
 implements Fertilizable {
     public static final MapCodec<BambooShootBlock> CODEC = BambooShootBlock.createCodec(BambooShootBlock::new);
-    protected static final float field_31005 = 4.0f;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(4.0, 0.0, 4.0, 12.0, 12.0, 12.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(8.0, 0.0, 12.0);
 
     public MapCodec<BambooShootBlock> getCodec() {
         return CODEC;
@@ -45,8 +41,7 @@ implements Fertilizable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Vec3d lv = state.getModelOffset(pos);
-        return SHAPE.offset(lv.x, lv.y, lv.z);
+        return SHAPE.offset(state.getModelOffset(pos));
     }
 
     @Override
@@ -90,14 +85,6 @@ implements Fertilizable {
     @Override
     public void grow(ServerWorld world, Random random, BlockPos pos, BlockState state) {
         this.grow(world, pos);
-    }
-
-    @Override
-    protected float calcBlockBreakingDelta(BlockState state, PlayerEntity player, BlockView world, BlockPos pos) {
-        if (player.getMainHandStack().getItem() instanceof SwordItem) {
-            return 1.0f;
-        }
-        return super.calcBlockBreakingDelta(state, player, world, pos);
     }
 
     protected void grow(World world, BlockPos pos) {

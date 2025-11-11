@@ -206,7 +206,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
             boolean bl = this.isSelected();
             int k = -1;
             if (bl) {

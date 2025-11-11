@@ -3,30 +3,70 @@
  */
 package net.minecraft.nbt;
 
-import net.minecraft.nbt.NbtElement;
+import java.util.Optional;
+import net.minecraft.nbt.NbtByte;
+import net.minecraft.nbt.NbtDouble;
+import net.minecraft.nbt.NbtFloat;
+import net.minecraft.nbt.NbtInt;
+import net.minecraft.nbt.NbtLong;
+import net.minecraft.nbt.NbtPrimitive;
+import net.minecraft.nbt.NbtShort;
 
-public abstract class AbstractNbtNumber
-implements NbtElement {
-    protected AbstractNbtNumber() {
-    }
+public sealed interface AbstractNbtNumber
+extends NbtPrimitive
+permits NbtByte, NbtShort, NbtInt, NbtLong, NbtFloat, NbtDouble {
+    public byte byteValue();
 
-    public abstract long longValue();
+    public short shortValue();
 
-    public abstract int intValue();
+    public int intValue();
 
-    public abstract short shortValue();
+    public long longValue();
 
-    public abstract byte byteValue();
+    public float floatValue();
 
-    public abstract double doubleValue();
+    public double doubleValue();
 
-    public abstract float floatValue();
-
-    public abstract Number numberValue();
+    public Number numberValue();
 
     @Override
-    public String toString() {
-        return this.asString();
+    default public Optional<Number> asNumber() {
+        return Optional.of(this.numberValue());
+    }
+
+    @Override
+    default public Optional<Byte> asByte() {
+        return Optional.of(this.byteValue());
+    }
+
+    @Override
+    default public Optional<Short> asShort() {
+        return Optional.of(this.shortValue());
+    }
+
+    @Override
+    default public Optional<Integer> asInt() {
+        return Optional.of(this.intValue());
+    }
+
+    @Override
+    default public Optional<Long> asLong() {
+        return Optional.of(this.longValue());
+    }
+
+    @Override
+    default public Optional<Float> asFloat() {
+        return Optional.of(Float.valueOf(this.floatValue()));
+    }
+
+    @Override
+    default public Optional<Double> asDouble() {
+        return Optional.of(this.doubleValue());
+    }
+
+    @Override
+    default public Optional<Boolean> asBoolean() {
+        return Optional.of(this.byteValue() != 0);
     }
 }
 

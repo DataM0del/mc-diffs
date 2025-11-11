@@ -4,7 +4,13 @@
 package net.minecraft.scoreboard;
 
 import com.google.common.collect.Sets;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.scoreboard.Scoreboard;
@@ -13,6 +19,7 @@ import net.minecraft.text.HoverEvent;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.text.Texts;
 import net.minecraft.util.Formatting;
 import org.jetbrains.annotations.Nullable;
@@ -39,7 +46,11 @@ extends AbstractTeam {
         this.scoreboard = scoreboard;
         this.name = name;
         this.displayName = Text.literal(name);
-        this.nameStyle = Style.EMPTY.withInsertion(name).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal(name)));
+        this.nameStyle = Style.EMPTY.withInsertion(name).withHoverEvent(new HoverEvent.ShowText(Text.literal(name)));
+    }
+
+    public Packed pack() {
+        return new Packed(this.name, Optional.of(this.displayName), this.color != Formatting.RESET ? Optional.of(this.color) : Optional.empty(), this.friendlyFire, this.showFriendlyInvisibles, this.prefix, this.suffix, this.nameTagVisibilityRule, this.deathMessageVisibilityRule, this.collisionRule, List.copyOf(this.playerList));
     }
 
     public Scoreboard getScoreboard() {
@@ -186,6 +197,10 @@ extends AbstractTeam {
     @Override
     public Formatting getColor() {
         return this.color;
+    }
+
+    public record Packed(String name, Optional<Text> displayName, Optional<Formatting> color, boolean allowFriendlyFire, boolean seeFriendlyInvisibles, Text memberNamePrefix, Text memberNameSuffix, AbstractTeam.VisibilityRule nameTagVisibility, AbstractTeam.VisibilityRule deathMessageVisibility, AbstractTeam.CollisionRule collisionRule, List<String> players) {
+        public static final Codec<Packed> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("Name")).forGetter(Packed::name), TextCodecs.CODEC.optionalFieldOf("DisplayName").forGetter(Packed::displayName), Formatting.COLOR_CODEC.optionalFieldOf("TeamColor").forGetter(Packed::color), Codec.BOOL.optionalFieldOf("AllowFriendlyFire", true).forGetter(Packed::allowFriendlyFire), Codec.BOOL.optionalFieldOf("SeeFriendlyInvisibles", true).forGetter(Packed::seeFriendlyInvisibles), TextCodecs.CODEC.optionalFieldOf("MemberNamePrefix", ScreenTexts.EMPTY).forGetter(Packed::memberNamePrefix), TextCodecs.CODEC.optionalFieldOf("MemberNameSuffix", ScreenTexts.EMPTY).forGetter(Packed::memberNameSuffix), AbstractTeam.VisibilityRule.CODEC.optionalFieldOf("NameTagVisibility", AbstractTeam.VisibilityRule.ALWAYS).forGetter(Packed::nameTagVisibility), AbstractTeam.VisibilityRule.CODEC.optionalFieldOf("DeathMessageVisibility", AbstractTeam.VisibilityRule.ALWAYS).forGetter(Packed::deathMessageVisibility), AbstractTeam.CollisionRule.CODEC.optionalFieldOf("CollisionRule", AbstractTeam.CollisionRule.ALWAYS).forGetter(Packed::collisionRule), Codec.STRING.listOf().optionalFieldOf("Players", List.of()).forGetter(Packed::players)).apply((Applicative<Packed, ?>)instance, Packed::new));
     }
 }
 

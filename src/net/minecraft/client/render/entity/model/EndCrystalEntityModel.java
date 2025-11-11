@@ -47,7 +47,7 @@ extends EntityModel<EndCrystalEntityRenderState> {
         ModelPartData lv2 = lv.getRoot();
         float f = 0.875f;
         ModelPartBuilder lv3 = ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -4.0f, -4.0f, 8.0f, 8.0f, 8.0f);
-        ModelPartData lv4 = lv2.addChild(OUTER_GLASS, lv3, ModelTransform.pivot(0.0f, 24.0f, 0.0f));
+        ModelPartData lv4 = lv2.addChild(OUTER_GLASS, lv3, ModelTransform.origin(0.0f, 24.0f, 0.0f));
         ModelPartData lv5 = lv4.addChild(INNER_GLASS, lv3, ModelTransform.NONE.withScale(0.875f));
         lv5.addChild(EntityModelPartNames.CUBE, ModelPartBuilder.create().uv(32, 0).cuboid(-4.0f, -4.0f, -4.0f, 8.0f, 8.0f, 8.0f), ModelTransform.NONE.withScale(0.765625f));
         lv2.addChild(BASE, ModelPartBuilder.create().uv(0, 16).cuboid(-6.0f, 0.0f, -6.0f, 12.0f, 4.0f, 12.0f), ModelTransform.NONE);
@@ -60,7 +60,7 @@ extends EntityModel<EndCrystalEntityRenderState> {
         this.base.visible = arg.baseVisible;
         float f = arg.age * 3.0f;
         float g = EndCrystalEntityRenderer.getYOffset(arg.age) * 16.0f;
-        this.outerGlass.pivotY += g / 2.0f;
+        this.outerGlass.originY += g / 2.0f;
         this.outerGlass.rotate(RotationAxis.POSITIVE_Y.rotationDegrees(f).rotateAxis(1.0471976f, field_52906, 0.0f, field_52906));
         this.innerGlass.rotate(new Quaternionf().setAngleAxis(1.0471976f, field_52906, 0.0f, field_52906).rotateY(f * ((float)Math.PI / 180)));
         this.cube.rotate(new Quaternionf().setAngleAxis(1.0471976f, field_52906, 0.0f, field_52906).rotateY(f * ((float)Math.PI / 180)));

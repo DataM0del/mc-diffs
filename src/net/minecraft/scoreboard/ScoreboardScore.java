@@ -3,28 +3,37 @@
  */
 package net.minecraft.scoreboard;
 
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
-import net.minecraft.registry.RegistryWrapper;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Optional;
 import net.minecraft.scoreboard.ReadableScoreboardScore;
 import net.minecraft.scoreboard.number.NumberFormat;
 import net.minecraft.scoreboard.number.NumberFormatTypes;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import org.jetbrains.annotations.Nullable;
 
 public class ScoreboardScore
 implements ReadableScoreboardScore {
-    private static final String SCORE_NBT_KEY = "Score";
-    private static final String LOCKED_NBT_KEY = "Locked";
-    private static final String DISPLAY_NBT_KEY = "display";
-    private static final String FORMAT_NBT_KEY = "format";
+    public static final MapCodec<ScoreboardScore> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(Codec.INT.optionalFieldOf("Score", 0).forGetter(ScoreboardScore::getScore), Codec.BOOL.optionalFieldOf("Locked", false).forGetter(ScoreboardScore::isLocked), TextCodecs.CODEC.optionalFieldOf("display").forGetter(score -> Optional.ofNullable(score.displayText)), NumberFormatTypes.CODEC.optionalFieldOf("format").forGetter(score -> Optional.ofNullable(score.numberFormat))).apply((Applicative<ScoreboardScore, ?>)instance, ScoreboardScore::new));
     private int score;
     private boolean locked = true;
     @Nullable
     private Text displayText;
     @Nullable
     private NumberFormat numberFormat;
+
+    public ScoreboardScore() {
+    }
+
+    private ScoreboardScore(int score, boolean locked, Optional<Text> displayText, Optional<NumberFormat> numberFormat) {
+        this.score = score;
+        this.locked = locked;
+        this.displayText = displayText.orElse(null);
+        this.numberFormat = numberFormat.orElse(null);
+    }
 
     @Override
     public int getScore() {
@@ -61,34 +70,6 @@ implements ReadableScoreboardScore {
 
     public void setNumberFormat(@Nullable NumberFormat numberFormat) {
         this.numberFormat = numberFormat;
-    }
-
-    public NbtCompound toNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        lv.putInt(SCORE_NBT_KEY, this.score);
-        lv.putBoolean(LOCKED_NBT_KEY, this.locked);
-        if (this.displayText != null) {
-            lv.putString(DISPLAY_NBT_KEY, Text.Serialization.toJsonString(this.displayText, registries));
-        }
-        if (this.numberFormat != null) {
-            NumberFormatTypes.CODEC.encodeStart(registries.getOps(NbtOps.INSTANCE), this.numberFormat).ifSuccess(formatElement -> lv.put(FORMAT_NBT_KEY, (NbtElement)formatElement));
-        }
-        return lv;
-    }
-
-    public static ScoreboardScore fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        ScoreboardScore lv = new ScoreboardScore();
-        lv.score = nbt.getInt(SCORE_NBT_KEY);
-        lv.locked = nbt.getBoolean(LOCKED_NBT_KEY);
-        if (nbt.contains(DISPLAY_NBT_KEY, NbtElement.STRING_TYPE)) {
-            lv.displayText = Text.Serialization.fromJson(nbt.getString(DISPLAY_NBT_KEY), registries);
-        }
-        if (nbt.contains(FORMAT_NBT_KEY, NbtElement.COMPOUND_TYPE)) {
-            NumberFormatTypes.CODEC.parse(registries.getOps(NbtOps.INSTANCE), nbt.get(FORMAT_NBT_KEY)).ifSuccess(format -> {
-                arg.numberFormat = format;
-            });
-        }
-        return lv;
     }
 }
 

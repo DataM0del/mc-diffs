@@ -10,7 +10,6 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.EndPortalBlockEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryKeys;
@@ -41,11 +40,13 @@ extends EndPortalBlockEntity {
     private static final int field_31370 = 2400;
     private static final int field_31371 = 1;
     private static final int field_31372 = 10;
-    private long age;
+    private static final long DEFAULT_AGE = 0L;
+    private static final boolean DEFAULT_EXACT_TELEPORT = false;
+    private long age = 0L;
     private int teleportCooldown;
     @Nullable
     private BlockPos exitPortalPos;
-    private boolean exactTeleport;
+    private boolean exactTeleport = false;
 
     public EndGatewayBlockEntity(BlockPos arg, BlockState arg2) {
         super(BlockEntityType.END_GATEWAY, arg, arg2);
@@ -55,9 +56,7 @@ extends EndPortalBlockEntity {
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         nbt.putLong("Age", this.age);
-        if (this.exitPortalPos != null) {
-            nbt.put("exit_portal", NbtHelper.fromBlockPos(this.exitPortalPos));
-        }
+        nbt.putNullable("exit_portal", BlockPos.CODEC, this.exitPortalPos);
         if (this.exactTeleport) {
             nbt.putBoolean("ExactTeleport", true);
         }
@@ -66,11 +65,9 @@ extends EndPortalBlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.age = nbt.getLong("Age");
-        NbtHelper.toBlockPos(nbt, "exit_portal").filter(World::isValid).ifPresent(exitPortalPos -> {
-            this.exitPortalPos = exitPortalPos;
-        });
-        this.exactTeleport = nbt.getBoolean("ExactTeleport");
+        this.age = nbt.getLong("Age", 0L);
+        this.exitPortalPos = nbt.get("exit_portal", BlockPos.CODEC).filter(World::isValid).orElse(null);
+        this.exactTeleport = nbt.getBoolean("ExactTeleport", false);
     }
 
     public static void clientTick(World world, BlockPos pos, BlockState state, EndGatewayBlockEntity blockEntity) {
@@ -102,12 +99,12 @@ extends EndPortalBlockEntity {
         return this.teleportCooldown > 0;
     }
 
-    public float getRecentlyGeneratedBeamHeight(float tickDelta) {
-        return MathHelper.clamp(((float)this.age + tickDelta) / 200.0f, 0.0f, 1.0f);
+    public float getRecentlyGeneratedBeamHeight(float tickProgress) {
+        return MathHelper.clamp(((float)this.age + tickProgress) / 200.0f, 0.0f, 1.0f);
     }
 
-    public float getCooldownBeamHeight(float tickDelta) {
-        return 1.0f - MathHelper.clamp(((float)this.teleportCooldown - tickDelta) / 40.0f, 0.0f, 1.0f);
+    public float getCooldownBeamHeight(float tickProgress) {
+        return 1.0f - MathHelper.clamp(((float)this.teleportCooldown - tickProgress) / 40.0f, 0.0f, 1.0f);
     }
 
     public BlockEntityUpdateS2CPacket toUpdatePacket() {

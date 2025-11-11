@@ -30,7 +30,7 @@ extends ConnectingBlock {
     }
 
     protected ChorusPlantBlock(AbstractBlock.Settings arg) {
-        super(0.3125f, arg);
+        super(10.0f, arg);
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(NORTH, false)).with(EAST, false)).with(SOUTH, false)).with(WEST, false)).with(UP, false)).with(DOWN, false));
     }
 

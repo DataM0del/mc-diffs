@@ -56,8 +56,8 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        float g = ((float)this.age + tickDelta) / (float)this.maxAge;
+    public float getSize(float tickProgress) {
+        float g = ((float)this.age + tickProgress) / (float)this.maxAge;
         g = 1.0f - g;
         g *= g;
         g = 1.0f - g;
@@ -81,9 +81,9 @@ extends SpriteBillboardParticle {
     @Override
     public void tick() {
         float f;
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;

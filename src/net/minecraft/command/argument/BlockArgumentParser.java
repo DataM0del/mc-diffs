@@ -414,7 +414,7 @@ public class BlockArgumentParser {
     }
 
     private void parseSnbt() throws CommandSyntaxException {
-        this.data = new StringNbtReader(this.reader).parseCompound();
+        this.data = StringNbtReader.readCompoundAsArgument(this.reader);
     }
 
     private <T extends Comparable<T>> void parsePropertyValue(Property<T> property, String value, int cursor) throws CommandSyntaxException {

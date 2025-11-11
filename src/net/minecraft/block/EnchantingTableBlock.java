@@ -36,8 +36,8 @@ import org.jetbrains.annotations.Nullable;
 public class EnchantingTableBlock
 extends BlockWithEntity {
     public static final MapCodec<EnchantingTableBlock> CODEC = EnchantingTableBlock.createCodec(EnchantingTableBlock::new);
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 12.0, 16.0);
     public static final List<BlockPos> POWER_PROVIDER_OFFSETS = BlockPos.stream(-2, 0, -2, 2, 1, 2).filter(pos -> Math.abs(pos.getX()) == 2 || Math.abs(pos.getZ()) == 2).map(BlockPos::toImmutable).toList();
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 12.0);
 
     public MapCodec<EnchantingTableBlock> getCodec() {
         return CODEC;
@@ -66,7 +66,7 @@ extends BlockWithEntity {
         super.randomDisplayTick(state, world, pos, random);
         for (BlockPos lv : POWER_PROVIDER_OFFSETS) {
             if (random.nextInt(16) != 0 || !EnchantingTableBlock.canAccessPowerProvider(world, pos, lv)) continue;
-            world.addParticle(ParticleTypes.ENCHANT, (double)pos.getX() + 0.5, (double)pos.getY() + 2.0, (double)pos.getZ() + 0.5, (double)((float)lv.getX() + random.nextFloat()) - 0.5, (float)lv.getY() - random.nextFloat() - 1.0f, (double)((float)lv.getZ() + random.nextFloat()) - 0.5);
+            world.addParticleClient(ParticleTypes.ENCHANT, (double)pos.getX() + 0.5, (double)pos.getY() + 2.0, (double)pos.getZ() + 0.5, (double)((float)lv.getX() + random.nextFloat()) - 0.5, (float)lv.getY() - random.nextFloat() - 1.0f, (double)((float)lv.getZ() + random.nextFloat()) - 0.5);
         }
     }
 

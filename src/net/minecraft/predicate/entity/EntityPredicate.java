@@ -20,6 +20,7 @@ import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.predicate.NbtPredicate;
+import net.minecraft.predicate.component.ComponentsPredicate;
 import net.minecraft.predicate.entity.DistancePredicate;
 import net.minecraft.predicate.entity.EntityEffectPredicate;
 import net.minecraft.predicate.entity.EntityEquipmentPredicate;
@@ -40,8 +41,8 @@ import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
-public record EntityPredicate(Optional<EntityTypePredicate> type, Optional<DistancePredicate> distance, Optional<MovementPredicate> movement, PositionalPredicates location, Optional<EntityEffectPredicate> effects, Optional<NbtPredicate> nbt, Optional<EntityFlagsPredicate> flags, Optional<EntityEquipmentPredicate> equipment, Optional<EntitySubPredicate> typeSpecific, Optional<Integer> periodicTick, Optional<EntityPredicate> vehicle, Optional<EntityPredicate> passenger, Optional<EntityPredicate> targetedEntity, Optional<String> team, Optional<SlotsPredicate> slots) {
-    public static final Codec<EntityPredicate> CODEC = Codec.recursive("EntityPredicate", entityPredicateCodec -> RecordCodecBuilder.create(instance -> instance.group(EntityTypePredicate.CODEC.optionalFieldOf("type").forGetter(EntityPredicate::type), DistancePredicate.CODEC.optionalFieldOf("distance").forGetter(EntityPredicate::distance), MovementPredicate.CODEC.optionalFieldOf("movement").forGetter(EntityPredicate::movement), PositionalPredicates.CODEC.forGetter(EntityPredicate::location), EntityEffectPredicate.CODEC.optionalFieldOf("effects").forGetter(EntityPredicate::effects), NbtPredicate.CODEC.optionalFieldOf("nbt").forGetter(EntityPredicate::nbt), EntityFlagsPredicate.CODEC.optionalFieldOf("flags").forGetter(EntityPredicate::flags), EntityEquipmentPredicate.CODEC.optionalFieldOf("equipment").forGetter(EntityPredicate::equipment), EntitySubPredicate.CODEC.optionalFieldOf("type_specific").forGetter(EntityPredicate::typeSpecific), Codecs.POSITIVE_INT.optionalFieldOf("periodic_tick").forGetter(EntityPredicate::periodicTick), entityPredicateCodec.optionalFieldOf("vehicle").forGetter(EntityPredicate::vehicle), entityPredicateCodec.optionalFieldOf("passenger").forGetter(EntityPredicate::passenger), entityPredicateCodec.optionalFieldOf("targeted_entity").forGetter(EntityPredicate::targetedEntity), Codec.STRING.optionalFieldOf("team").forGetter(EntityPredicate::team), SlotsPredicate.CODEC.optionalFieldOf("slots").forGetter(EntityPredicate::slots)).apply((Applicative<EntityPredicate, ?>)instance, EntityPredicate::new)));
+public record EntityPredicate(Optional<EntityTypePredicate> type, Optional<DistancePredicate> distance, Optional<MovementPredicate> movement, PositionalPredicates location, Optional<EntityEffectPredicate> effects, Optional<NbtPredicate> nbt, Optional<EntityFlagsPredicate> flags, Optional<EntityEquipmentPredicate> equipment, Optional<EntitySubPredicate> typeSpecific, Optional<Integer> periodicTick, Optional<EntityPredicate> vehicle, Optional<EntityPredicate> passenger, Optional<EntityPredicate> targetedEntity, Optional<String> team, Optional<SlotsPredicate> slots, ComponentsPredicate components) {
+    public static final Codec<EntityPredicate> CODEC = Codec.recursive("EntityPredicate", entityPredicateCodec -> RecordCodecBuilder.create(instance -> instance.group(EntityTypePredicate.CODEC.optionalFieldOf("type").forGetter(EntityPredicate::type), DistancePredicate.CODEC.optionalFieldOf("distance").forGetter(EntityPredicate::distance), MovementPredicate.CODEC.optionalFieldOf("movement").forGetter(EntityPredicate::movement), PositionalPredicates.CODEC.forGetter(EntityPredicate::location), EntityEffectPredicate.CODEC.optionalFieldOf("effects").forGetter(EntityPredicate::effects), NbtPredicate.CODEC.optionalFieldOf("nbt").forGetter(EntityPredicate::nbt), EntityFlagsPredicate.CODEC.optionalFieldOf("flags").forGetter(EntityPredicate::flags), EntityEquipmentPredicate.CODEC.optionalFieldOf("equipment").forGetter(EntityPredicate::equipment), EntitySubPredicate.CODEC.optionalFieldOf("type_specific").forGetter(EntityPredicate::typeSpecific), Codecs.POSITIVE_INT.optionalFieldOf("periodic_tick").forGetter(EntityPredicate::periodicTick), entityPredicateCodec.optionalFieldOf("vehicle").forGetter(EntityPredicate::vehicle), entityPredicateCodec.optionalFieldOf("passenger").forGetter(EntityPredicate::passenger), entityPredicateCodec.optionalFieldOf("targeted_entity").forGetter(EntityPredicate::targetedEntity), Codec.STRING.optionalFieldOf("team").forGetter(EntityPredicate::team), SlotsPredicate.CODEC.optionalFieldOf("slots").forGetter(EntityPredicate::slots), ComponentsPredicate.CODEC.forGetter(EntityPredicate::components)).apply((Applicative<EntityPredicate, ?>)instance, EntityPredicate::new)));
     public static final Codec<LootContextPredicate> LOOT_CONTEXT_PREDICATE_CODEC = Codec.withAlternative(LootContextPredicate.CODEC, CODEC, EntityPredicate::asLootContextPredicate);
 
     public static LootContextPredicate contextPredicateFromEntityPredicate(Builder builder) {
@@ -89,7 +90,7 @@ public record EntityPredicate(Optional<EntityTypePredicate> type, Optional<Dista
         }
         if (this.location.steppingOn.isPresent()) {
             lv = Vec3d.ofCenter(entity.getSteppingPos());
-            if (!this.location.steppingOn.get().test(world, lv.getX(), lv.getY(), lv.getZ())) {
+            if (!entity.isOnGround() || !this.location.steppingOn.get().test(world, lv.getX(), lv.getY(), lv.getZ())) {
                 return false;
             }
         }
@@ -129,7 +130,10 @@ public record EntityPredicate(Optional<EntityTypePredicate> type, Optional<Dista
         if (this.slots.isPresent() && !this.slots.get().matches(entity)) {
             return false;
         }
-        return !this.nbt.isPresent() || this.nbt.get().test(entity);
+        if (!this.components.test(entity)) {
+            return false;
+        }
+        return this.nbt.isEmpty() || this.nbt.get().test(entity);
     }
 
     public static LootContext createAdvancementEntityLootContext(ServerPlayerEntity player, Entity target) {
@@ -159,6 +163,7 @@ public record EntityPredicate(Optional<EntityTypePredicate> type, Optional<Dista
         private Optional<EntityPredicate> targetedEntity = Optional.empty();
         private Optional<String> team = Optional.empty();
         private Optional<SlotsPredicate> slots = Optional.empty();
+        private ComponentsPredicate components = ComponentsPredicate.EMPTY;
 
         public static Builder create() {
             return new Builder();
@@ -264,8 +269,13 @@ public record EntityPredicate(Optional<EntityTypePredicate> type, Optional<Dista
             return this;
         }
 
+        public Builder components(ComponentsPredicate components) {
+            this.components = components;
+            return this;
+        }
+
         public EntityPredicate build() {
-            return new EntityPredicate(this.type, this.distance, this.movement, new PositionalPredicates(this.location, this.steppingOn, this.movementAffectedBy), this.effects, this.nbt, this.flags, this.equipment, this.typeSpecific, this.periodicTick, this.vehicle, this.passenger, this.targetedEntity, this.team, this.slots);
+            return new EntityPredicate(this.type, this.distance, this.movement, new PositionalPredicates(this.location, this.steppingOn, this.movementAffectedBy), this.effects, this.nbt, this.flags, this.equipment, this.typeSpecific, this.periodicTick, this.vehicle, this.passenger, this.targetedEntity, this.team, this.slots, this.components);
         }
     }
 }

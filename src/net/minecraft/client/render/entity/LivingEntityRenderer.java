@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import java.util.List;
 import net.fabricmc.api.EnvType;
@@ -26,6 +27,7 @@ import net.minecraft.client.render.entity.feature.ArmorFeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.EntityModel;
+import net.minecraft.client.render.entity.state.EntityHitbox;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
@@ -38,9 +40,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerModelPart;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemConvertible;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.util.Colors;
@@ -115,7 +117,7 @@ implements FeatureRendererContext<S, M> {
         }
         if (this.shouldRenderFeatures(arg)) {
             for (FeatureRenderer<S, M> lv4 : this.features) {
-                lv4.render(arg2, arg3, i, arg, ((LivingEntityRenderState)arg).yawDegrees, ((LivingEntityRenderState)arg).pitch);
+                lv4.render(arg2, arg3, i, arg, ((LivingEntityRenderState)arg).relativeHeadYaw, ((LivingEntityRenderState)arg).pitch);
             }
         }
         arg2.pop();
@@ -189,7 +191,7 @@ implements FeatureRendererContext<S, M> {
             if ((h = MathHelper.sqrt(h)) > 1.0f) {
                 h = 1.0f;
             }
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(h * this.method_3919()));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(h * this.getLyingPositionRotationDegrees()));
         } else if (((LivingEntityRenderState)state).usingRiptide) {
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-90.0f - ((LivingEntityRenderState)state).pitch));
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(((LivingEntityRenderState)state).age * -75.0f));
@@ -197,7 +199,7 @@ implements FeatureRendererContext<S, M> {
             Direction lv = ((LivingEntityRenderState)state).sleepingDirection;
             float i = lv != null ? LivingEntityRenderer.getYaw(lv) : bodyYaw;
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(i));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(this.method_3919()));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(this.getLyingPositionRotationDegrees()));
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(270.0f));
         } else if (((LivingEntityRenderState)state).flipUpsideDown) {
             matrices.translate(0.0f, (((LivingEntityRenderState)state).height + 0.1f) / baseHeight, 0.0f);
@@ -205,7 +207,7 @@ implements FeatureRendererContext<S, M> {
         }
     }
 
-    protected float method_3919() {
+    protected float getLyingPositionRotationDegrees() {
         return 90.0f;
     }
 
@@ -256,7 +258,8 @@ implements FeatureRendererContext<S, M> {
     public static boolean shouldFlipUpsideDown(LivingEntity entity) {
         String string;
         if ((entity instanceof PlayerEntity || entity.hasCustomName()) && ("Dinnerbone".equals(string = Formatting.strip(entity.getName().getString())) || "Grumm".equals(string))) {
-            return !(entity instanceof PlayerEntity) || ((PlayerEntity)entity).isPartVisible(PlayerModelPart.CAPE);
+            PlayerEntity lv;
+            return !(entity instanceof PlayerEntity) || (lv = (PlayerEntity)entity).isPartVisible(PlayerModelPart.CAPE);
         }
         return false;
     }
@@ -270,29 +273,29 @@ implements FeatureRendererContext<S, M> {
     public void updateRenderState(T arg, S arg2, float f) {
         BlockItem lv3;
         super.updateRenderState(arg, arg2, f);
-        float g = MathHelper.lerpAngleDegrees(f, ((LivingEntity)arg).prevHeadYaw, ((LivingEntity)arg).headYaw);
+        float g = MathHelper.lerpAngleDegrees(f, ((LivingEntity)arg).lastHeadYaw, ((LivingEntity)arg).headYaw);
         ((LivingEntityRenderState)arg2).bodyYaw = LivingEntityRenderer.clampBodyYaw(arg, g, f);
-        ((LivingEntityRenderState)arg2).yawDegrees = MathHelper.wrapDegrees(g - ((LivingEntityRenderState)arg2).bodyYaw);
+        ((LivingEntityRenderState)arg2).relativeHeadYaw = MathHelper.wrapDegrees(g - ((LivingEntityRenderState)arg2).bodyYaw);
         ((LivingEntityRenderState)arg2).pitch = ((Entity)arg).getLerpedPitch(f);
         ((LivingEntityRenderState)arg2).customName = ((Entity)arg).getCustomName();
         ((LivingEntityRenderState)arg2).flipUpsideDown = LivingEntityRenderer.shouldFlipUpsideDown(arg);
         if (((LivingEntityRenderState)arg2).flipUpsideDown) {
             ((LivingEntityRenderState)arg2).pitch *= -1.0f;
-            ((LivingEntityRenderState)arg2).yawDegrees *= -1.0f;
+            ((LivingEntityRenderState)arg2).relativeHeadYaw *= -1.0f;
         }
         if (!((Entity)arg).hasVehicle() && ((LivingEntity)arg).isAlive()) {
-            ((LivingEntityRenderState)arg2).limbFrequency = ((LivingEntity)arg).limbAnimator.getPos(f);
-            ((LivingEntityRenderState)arg2).limbAmplitudeMultiplier = ((LivingEntity)arg).limbAnimator.getSpeed(f);
+            ((LivingEntityRenderState)arg2).limbSwingAnimationProgress = ((LivingEntity)arg).limbAnimator.getAnimationProgress(f);
+            ((LivingEntityRenderState)arg2).limbSwingAmplitude = ((LivingEntity)arg).limbAnimator.getAmplitude(f);
         } else {
-            ((LivingEntityRenderState)arg2).limbFrequency = 0.0f;
-            ((LivingEntityRenderState)arg2).limbAmplitudeMultiplier = 0.0f;
+            ((LivingEntityRenderState)arg2).limbSwingAnimationProgress = 0.0f;
+            ((LivingEntityRenderState)arg2).limbSwingAmplitude = 0.0f;
         }
         Entity entity = ((Entity)arg).getVehicle();
         if (entity instanceof LivingEntity) {
             LivingEntity lv = (LivingEntity)entity;
-            ((LivingEntityRenderState)arg2).headItemAnimationProgress = lv.limbAnimator.getPos(f);
+            ((LivingEntityRenderState)arg2).headItemAnimationProgress = lv.limbAnimator.getAnimationProgress(f);
         } else {
-            ((LivingEntityRenderState)arg2).headItemAnimationProgress = ((LivingEntityRenderState)arg2).limbFrequency;
+            ((LivingEntityRenderState)arg2).headItemAnimationProgress = ((LivingEntityRenderState)arg2).limbSwingAnimationProgress;
         }
         ((LivingEntityRenderState)arg2).baseScale = ((LivingEntity)arg).getScale();
         ((LivingEntityRenderState)arg2).ageScale = ((LivingEntity)arg).getScaleFactor();
@@ -317,7 +320,7 @@ implements FeatureRendererContext<S, M> {
             ((LivingEntityRenderState)arg2).wearingSkullType = null;
             ((LivingEntityRenderState)arg2).wearingSkullProfile = null;
             if (!ArmorFeatureRenderer.hasModel(lv2, EquipmentSlot.HEAD)) {
-                this.itemModelResolver.updateForLivingEntity(((LivingEntityRenderState)arg2).headItemRenderState, lv2, ModelTransformationMode.HEAD, false, (LivingEntity)arg);
+                this.itemModelResolver.updateForLivingEntity(((LivingEntityRenderState)arg2).headItemRenderState, lv2, ItemDisplayContext.HEAD, (LivingEntity)arg);
             } else {
                 ((LivingEntityRenderState)arg2).headItemRenderState.clear();
             }
@@ -328,11 +331,19 @@ implements FeatureRendererContext<S, M> {
         ((LivingEntityRenderState)arg2).hasOutline = lv5.hasOutline((Entity)arg);
     }
 
-    private static float clampBodyYaw(LivingEntity entity, float degrees, float tickDelta) {
+    @Override
+    protected void appendHitboxes(T arg, ImmutableList.Builder<EntityHitbox> builder, float f) {
+        Box lv = ((Entity)arg).getBoundingBox();
+        float g = 0.01f;
+        EntityHitbox lv2 = new EntityHitbox(lv.minX - ((Entity)arg).getX(), ((Entity)arg).getStandingEyeHeight() - 0.01f, lv.minZ - ((Entity)arg).getZ(), lv.maxX - ((Entity)arg).getX(), ((Entity)arg).getStandingEyeHeight() + 0.01f, lv.maxZ - ((Entity)arg).getZ(), 1.0f, 0.0f, 0.0f);
+        builder.add((Object)lv2);
+    }
+
+    private static float clampBodyYaw(LivingEntity entity, float degrees, float tickProgress) {
         Entity entity2 = entity.getVehicle();
         if (entity2 instanceof LivingEntity) {
             LivingEntity lv = (LivingEntity)entity2;
-            float h = MathHelper.lerpAngleDegrees(tickDelta, lv.prevBodyYaw, lv.bodyYaw);
+            float h = MathHelper.lerpAngleDegrees(tickProgress, lv.lastBodyYaw, lv.bodyYaw);
             float i = 85.0f;
             float j = MathHelper.clamp(MathHelper.wrapDegrees(degrees - h), -85.0f, 85.0f);
             h = degrees - j;
@@ -341,7 +352,7 @@ implements FeatureRendererContext<S, M> {
             }
             return h;
         }
-        return MathHelper.lerpAngleDegrees(tickDelta, entity.prevBodyYaw, entity.bodyYaw);
+        return MathHelper.lerpAngleDegrees(tickProgress, entity.lastBodyYaw, entity.bodyYaw);
     }
 
     @Override

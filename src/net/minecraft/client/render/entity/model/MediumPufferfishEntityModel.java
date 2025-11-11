@@ -36,9 +36,9 @@ extends EntityModel<EntityRenderState> {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         int i = 22;
-        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(12, 22).cuboid(-2.5f, -5.0f, -2.5f, 5.0f, 5.0f, 5.0f), ModelTransform.pivot(0.0f, 22.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_BLUE_FIN, ModelPartBuilder.create().uv(24, 0).cuboid(-2.0f, 0.0f, 0.0f, 2.0f, 0.0f, 2.0f), ModelTransform.pivot(-2.5f, 18.0f, -1.5f));
-        lv2.addChild(EntityModelPartNames.LEFT_BLUE_FIN, ModelPartBuilder.create().uv(24, 3).cuboid(0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 2.0f), ModelTransform.pivot(2.5f, 18.0f, -1.5f));
+        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(12, 22).cuboid(-2.5f, -5.0f, -2.5f, 5.0f, 5.0f, 5.0f), ModelTransform.origin(0.0f, 22.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_BLUE_FIN, ModelPartBuilder.create().uv(24, 0).cuboid(-2.0f, 0.0f, 0.0f, 2.0f, 0.0f, 2.0f), ModelTransform.origin(-2.5f, 18.0f, -1.5f));
+        lv2.addChild(EntityModelPartNames.LEFT_BLUE_FIN, ModelPartBuilder.create().uv(24, 3).cuboid(0.0f, 0.0f, 0.0f, 2.0f, 0.0f, 2.0f), ModelTransform.origin(2.5f, 18.0f, -1.5f));
         lv2.addChild("top_front_fin", ModelPartBuilder.create().uv(19, 17).cuboid(-2.5f, -1.0f, 0.0f, 5.0f, 1.0f, 0.0f), ModelTransform.of(0.0f, 17.0f, -2.5f, 0.7853982f, 0.0f, 0.0f));
         lv2.addChild("top_back_fin", ModelPartBuilder.create().uv(11, 17).cuboid(-2.5f, -1.0f, 0.0f, 5.0f, 1.0f, 0.0f), ModelTransform.of(0.0f, 17.0f, 2.5f, -0.7853982f, 0.0f, 0.0f));
         lv2.addChild("right_front_fin", ModelPartBuilder.create().uv(5, 17).cuboid(-1.0f, -5.0f, 0.0f, 1.0f, 5.0f, 0.0f), ModelTransform.of(-2.5f, 22.0f, -2.5f, 0.0f, -0.7853982f, 0.0f));

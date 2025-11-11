@@ -5,12 +5,15 @@ package net.minecraft.village.raid;
 
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +26,7 @@ import net.minecraft.block.entity.BannerPattern;
 import net.minecraft.block.entity.BannerPatterns;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -37,10 +41,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.network.packet.s2c.play.PlaySoundS2CPacket;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKeys;
@@ -52,7 +52,8 @@ import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Rarity;
-import net.minecraft.util.Unit;
+import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.MathHelper;
@@ -61,11 +62,11 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.LocalDifficulty;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public class Raid {
     public static final SpawnLocation RAVAGER_SPAWN_LOCATION = SpawnRestriction.getLocation(EntityType.RAVAGER);
+    public static final MapCodec<Raid> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.BOOL.fieldOf("started")).forGetter(raid -> raid.started), ((MapCodec)Codec.BOOL.fieldOf("active")).forGetter(raid -> raid.active), ((MapCodec)Codec.LONG.fieldOf("ticks_active")).forGetter(raid -> raid.ticksActive), ((MapCodec)Codec.INT.fieldOf("raid_omen_level")).forGetter(raid -> raid.raidOmenLevel), ((MapCodec)Codec.INT.fieldOf("groups_spawned")).forGetter(raid -> raid.wavesSpawned), ((MapCodec)Codec.INT.fieldOf("cooldown_ticks")).forGetter(raid -> raid.preRaidTicks), ((MapCodec)Codec.INT.fieldOf("post_raid_ticks")).forGetter(raid -> raid.postRaidTicks), ((MapCodec)Codec.FLOAT.fieldOf("total_health")).forGetter(raid -> Float.valueOf(raid.totalHealth)), ((MapCodec)Codec.INT.fieldOf("group_count")).forGetter(raid -> raid.waveCount), ((MapCodec)Status.CODEC.fieldOf("status")).forGetter(raid -> raid.status), ((MapCodec)BlockPos.CODEC.fieldOf("center")).forGetter(raid -> raid.center), ((MapCodec)Uuids.SET_CODEC.fieldOf("heroes_of_the_village")).forGetter(raid -> raid.heroesOfTheVillage)).apply((Applicative<Raid, ?>)instance, Raid::new));
     private static final int field_53977 = 7;
     private static final int field_30676 = 2;
     private static final int field_30680 = 32;
@@ -94,11 +95,9 @@ public class Raid {
     private final Set<UUID> heroesOfTheVillage = Sets.newHashSet();
     private long ticksActive;
     private BlockPos center;
-    private final ServerWorld world;
     private boolean started;
-    private final int id;
     private float totalHealth;
-    private int badOmenLevel;
+    private int raidOmenLevel;
     private boolean active;
     private int wavesSpawned;
     private final ServerBossBar bar = new ServerBossBar(EVENT_TEXT, BossBar.Color.RED, BossBar.Style.NOTCHED_10);
@@ -110,38 +109,28 @@ public class Raid {
     private int finishCooldown;
     private Optional<BlockPos> preCalculatedRaidersSpawnLocation = Optional.empty();
 
-    public Raid(int id, ServerWorld world, BlockPos pos) {
-        this.id = id;
-        this.world = world;
+    public Raid(BlockPos center, Difficulty difficulty) {
         this.active = true;
         this.preRaidTicks = 300;
         this.bar.setPercent(0.0f);
-        this.center = pos;
-        this.waveCount = this.getMaxWaves(world.getDifficulty());
+        this.center = center;
+        this.waveCount = this.getMaxWaves(difficulty);
         this.status = Status.ONGOING;
     }
 
-    public Raid(ServerWorld world, NbtCompound nbt) {
-        this.world = world;
-        this.id = nbt.getInt("Id");
-        this.started = nbt.getBoolean("Started");
-        this.active = nbt.getBoolean("Active");
-        this.ticksActive = nbt.getLong("TicksActive");
-        this.badOmenLevel = nbt.getInt("BadOmenLevel");
-        this.wavesSpawned = nbt.getInt("GroupsSpawned");
-        this.preRaidTicks = nbt.getInt("PreRaidTicks");
-        this.postRaidTicks = nbt.getInt("PostRaidTicks");
-        this.totalHealth = nbt.getFloat("TotalHealth");
-        this.center = new BlockPos(nbt.getInt("CX"), nbt.getInt("CY"), nbt.getInt("CZ"));
-        this.waveCount = nbt.getInt("NumGroups");
-        this.status = Status.fromName(nbt.getString("Status"));
-        this.heroesOfTheVillage.clear();
-        if (nbt.contains("HeroesOfTheVillage", NbtElement.LIST_TYPE)) {
-            NbtList lv = nbt.getList("HeroesOfTheVillage", NbtElement.INT_ARRAY_TYPE);
-            for (NbtElement lv2 : lv) {
-                this.heroesOfTheVillage.add(NbtHelper.toUuid(lv2));
-            }
-        }
+    private Raid(boolean started, boolean active, long ticksActive, int raidOmenLevel, int wavesSpawned, int preRaidTicks, int postRaidTicks, float totalHealth, int waveCount, Status status, BlockPos center, Set<UUID> heroesOfTheVillage) {
+        this.started = started;
+        this.active = active;
+        this.ticksActive = ticksActive;
+        this.raidOmenLevel = raidOmenLevel;
+        this.wavesSpawned = wavesSpawned;
+        this.preRaidTicks = preRaidTicks;
+        this.postRaidTicks = postRaidTicks;
+        this.totalHealth = totalHealth;
+        this.center = center;
+        this.waveCount = waveCount;
+        this.status = status;
+        this.heroesOfTheVillage.addAll(heroesOfTheVillage);
     }
 
     public boolean isFinished() {
@@ -180,10 +169,6 @@ public class Raid {
         return set;
     }
 
-    public World getWorld() {
-        return this.world;
-    }
-
     public boolean hasStarted() {
         return this.started;
     }
@@ -195,13 +180,13 @@ public class Raid {
     private Predicate<ServerPlayerEntity> isInRaidDistance() {
         return player -> {
             BlockPos lv = player.getBlockPos();
-            return player.isAlive() && this.world.getRaidAt(lv) == this;
+            return player.isAlive() && player.getServerWorld().getRaidAt(lv) == this;
         };
     }
 
-    private void updateBarToPlayers() {
+    private void updateBarToPlayers(ServerWorld world) {
         HashSet<ServerPlayerEntity> set = Sets.newHashSet(this.bar.getPlayers());
-        List<ServerPlayerEntity> list = this.world.getPlayers(this.isInRaidDistance());
+        List<ServerPlayerEntity> list = world.getPlayers(this.isInRaidDistance());
         for (ServerPlayerEntity lv : list) {
             if (set.contains(lv)) continue;
             this.bar.addPlayer(lv);
@@ -217,11 +202,11 @@ public class Raid {
     }
 
     public int getBadOmenLevel() {
-        return this.badOmenLevel;
+        return this.raidOmenLevel;
     }
 
     public void setBadOmenLevel(int badOmenLevel) {
-        this.badOmenLevel = badOmenLevel;
+        this.raidOmenLevel = badOmenLevel;
     }
 
     public boolean start(ServerPlayerEntity player) {
@@ -229,8 +214,8 @@ public class Raid {
         if (lv == null) {
             return false;
         }
-        this.badOmenLevel += lv.getAmplifier() + 1;
-        this.badOmenLevel = MathHelper.clamp(this.badOmenLevel, 0, this.getMaxAcceptableBadOmenLevel());
+        this.raidOmenLevel += lv.getAmplifier() + 1;
+        this.raidOmenLevel = MathHelper.clamp(this.raidOmenLevel, 0, this.getMaxAcceptableBadOmenLevel());
         if (!this.hasSpawned()) {
             player.incrementStat(Stats.RAID_TRIGGER);
             Criteria.VOLUNTARY_EXILE.trigger(player);
@@ -244,15 +229,15 @@ public class Raid {
         this.status = Status.STOPPED;
     }
 
-    public void tick() {
+    public void tick(ServerWorld world) {
         if (this.hasStopped()) {
             return;
         }
         if (this.status == Status.ONGOING) {
             boolean bl2;
             boolean bl = this.active;
-            this.active = this.world.isChunkLoaded(this.center);
-            if (this.world.getDifficulty() == Difficulty.PEACEFUL) {
+            this.active = world.isChunkLoaded(this.center);
+            if (world.getDifficulty() == Difficulty.PEACEFUL) {
                 this.invalidate();
                 return;
             }
@@ -262,10 +247,10 @@ public class Raid {
             if (!this.active) {
                 return;
             }
-            if (!this.world.isNearOccupiedPointOfInterest(this.center)) {
-                this.moveRaidCenter();
+            if (!world.isNearOccupiedPointOfInterest(this.center)) {
+                this.moveRaidCenter(world);
             }
-            if (!this.world.isNearOccupiedPointOfInterest(this.center)) {
+            if (!world.isNearOccupiedPointOfInterest(this.center)) {
                 if (this.wavesSpawned > 0) {
                     this.status = Status.LOSS;
                 } else {
@@ -283,14 +268,14 @@ public class Raid {
                     boolean bl3;
                     bl2 = this.preCalculatedRaidersSpawnLocation.isPresent();
                     boolean bl4 = bl3 = !bl2 && this.preRaidTicks % 5 == 0;
-                    if (bl2 && !this.world.shouldTickEntity(this.preCalculatedRaidersSpawnLocation.get())) {
+                    if (bl2 && !world.shouldTickEntityAt(this.preCalculatedRaidersSpawnLocation.get())) {
                         bl3 = true;
                     }
                     if (bl3) {
-                        this.preCalculatedRaidersSpawnLocation = this.getRaidersSpawnLocation();
+                        this.preCalculatedRaidersSpawnLocation = this.getRaidersSpawnLocation(world);
                     }
                     if (this.preRaidTicks == 300 || this.preRaidTicks % 20 == 0) {
-                        this.updateBarToPlayers();
+                        this.updateBarToPlayers(world);
                     }
                     --this.preRaidTicks;
                     this.bar.setPercent(MathHelper.clamp((float)(300 - this.preRaidTicks) / 300.0f, 0.0f, 1.0f));
@@ -301,8 +286,8 @@ public class Raid {
                 }
             }
             if (this.ticksActive % 20L == 0L) {
-                this.updateBarToPlayers();
-                this.removeObsoleteRaiders();
+                this.updateBarToPlayers(world);
+                this.removeObsoleteRaiders(world);
                 if (i > 0) {
                     if (i <= 2) {
                         this.bar.setName(EVENT_TEXT.copy().append(" - ").append(Text.translatable(RAIDERS_REMAINING_TRANSLATION_KEY, i)));
@@ -316,12 +301,12 @@ public class Raid {
             bl2 = false;
             int j = 0;
             while (this.canSpawnRaiders()) {
-                BlockPos lv = this.preCalculatedRaidersSpawnLocation.orElseGet(() -> this.findRandomRaidersSpawnLocation(20));
+                BlockPos lv = this.preCalculatedRaidersSpawnLocation.orElseGet(() -> this.findRandomRaidersSpawnLocation(world, 20));
                 if (lv != null) {
                     this.started = true;
-                    this.spawnNextWave(lv);
+                    this.spawnNextWave(world, lv);
                     if (!bl2) {
-                        this.playRaidHorn(lv);
+                        this.playRaidHorn(world, lv);
                         bl2 = true;
                     }
                 } else {
@@ -337,11 +322,11 @@ public class Raid {
                 } else {
                     this.status = Status.VICTORY;
                     for (UUID uUID : this.heroesOfTheVillage) {
-                        Entity lv2 = this.world.getEntity(uUID);
+                        Entity lv2 = world.getEntity(uUID);
                         if (!(lv2 instanceof LivingEntity)) continue;
                         LivingEntity lv3 = (LivingEntity)lv2;
                         if (lv2.isSpectator()) continue;
-                        lv3.addStatusEffect(new StatusEffectInstance(StatusEffects.HERO_OF_THE_VILLAGE, 48000, this.badOmenLevel - 1, false, false, true));
+                        lv3.addStatusEffect(new StatusEffectInstance(StatusEffects.HERO_OF_THE_VILLAGE, 48000, this.raidOmenLevel - 1, false, false, true));
                         if (!(lv3 instanceof ServerPlayerEntity)) continue;
                         ServerPlayerEntity lv4 = (ServerPlayerEntity)lv3;
                         lv4.incrementStat(Stats.RAID_WIN);
@@ -349,7 +334,7 @@ public class Raid {
                     }
                 }
             }
-            this.markDirty();
+            this.markDirty(world);
         } else if (this.isFinished()) {
             ++this.finishCooldown;
             if (this.finishCooldown >= 600) {
@@ -357,7 +342,7 @@ public class Raid {
                 return;
             }
             if (this.finishCooldown % 20 == 0) {
-                this.updateBarToPlayers();
+                this.updateBarToPlayers(world);
                 this.bar.setVisible(true);
                 if (this.hasWon()) {
                     this.bar.setPercent(0.0f);
@@ -369,13 +354,13 @@ public class Raid {
         }
     }
 
-    private void moveRaidCenter() {
+    private void moveRaidCenter(ServerWorld world) {
         Stream<ChunkSectionPos> stream = ChunkSectionPos.stream(ChunkSectionPos.from(this.center), 2);
-        stream.filter(this.world::isNearOccupiedPointOfInterest).map(ChunkSectionPos::getCenterPos).min(Comparator.comparingDouble(pos -> pos.getSquaredDistance(this.center))).ifPresent(this::setCenter);
+        stream.filter(world::isNearOccupiedPointOfInterest).map(ChunkSectionPos::getCenterPos).min(Comparator.comparingDouble(pos -> pos.getSquaredDistance(this.center))).ifPresent(this::setCenter);
     }
 
-    private Optional<BlockPos> getRaidersSpawnLocation() {
-        BlockPos lv = this.findRandomRaidersSpawnLocation(8);
+    private Optional<BlockPos> getRaidersSpawnLocation(ServerWorld world) {
+        BlockPos lv = this.findRandomRaidersSpawnLocation(world, 8);
         if (lv != null) {
             return Optional.of(lv);
         }
@@ -394,7 +379,7 @@ public class Raid {
     }
 
     private boolean hasExtraWave() {
-        return this.badOmenLevel > 1;
+        return this.raidOmenLevel > 1;
     }
 
     private boolean hasSpawnedExtraWave() {
@@ -405,22 +390,22 @@ public class Raid {
         return this.hasSpawnedFinalWave() && this.getRaiderCount() == 0 && this.hasExtraWave();
     }
 
-    private void removeObsoleteRaiders() {
+    private void removeObsoleteRaiders(ServerWorld world) {
         Iterator<Set<RaiderEntity>> iterator = this.waveToRaiders.values().iterator();
         HashSet<RaiderEntity> set = Sets.newHashSet();
         while (iterator.hasNext()) {
             Set<RaiderEntity> set2 = iterator.next();
             for (RaiderEntity lv : set2) {
                 BlockPos lv2 = lv.getBlockPos();
-                if (lv.isRemoved() || lv.getWorld().getRegistryKey() != this.world.getRegistryKey() || this.center.getSquaredDistance(lv2) >= 12544.0) {
+                if (lv.isRemoved() || lv.getWorld().getRegistryKey() != world.getRegistryKey() || this.center.getSquaredDistance(lv2) >= 12544.0) {
                     set.add(lv);
                     continue;
                 }
                 if (lv.age <= 600) continue;
-                if (this.world.getEntity(lv.getUuid()) == null) {
+                if (world.getEntity(lv.getUuid()) == null) {
                     set.add(lv);
                 }
-                if (!this.world.isNearOccupiedPointOfInterest(lv2) && lv.getDespawnCounter() > 2400) {
+                if (!world.isNearOccupiedPointOfInterest(lv2) && lv.getDespawnCounter() > 2400) {
                     lv.setOutOfRaidCounter(lv.getOutOfRaidCounter() + 1);
                 }
                 if (lv.getOutOfRaidCounter() < 30) continue;
@@ -428,18 +413,18 @@ public class Raid {
             }
         }
         for (RaiderEntity lv3 : set) {
-            this.removeFromWave(lv3, true);
+            this.removeFromWave(world, lv3, true);
             if (!lv3.isPatrolLeader()) continue;
             this.removeLeader(lv3.getWave());
         }
     }
 
-    private void playRaidHorn(BlockPos pos) {
+    private void playRaidHorn(ServerWorld world, BlockPos pos) {
         float f = 13.0f;
         int i = 64;
         Collection<ServerPlayerEntity> collection = this.bar.getPlayers();
         long l = this.random.nextLong();
-        for (ServerPlayerEntity lv : this.world.getPlayers()) {
+        for (ServerPlayerEntity lv : world.getPlayers()) {
             Vec3d lv2 = lv.getPos();
             Vec3d lv3 = Vec3d.ofCenter(pos);
             double d = Math.sqrt((lv3.x - lv2.x) * (lv3.x - lv2.x) + (lv3.z - lv2.z) * (lv3.z - lv2.z));
@@ -450,33 +435,33 @@ public class Raid {
         }
     }
 
-    private void spawnNextWave(BlockPos pos) {
+    private void spawnNextWave(ServerWorld world, BlockPos pos) {
         boolean bl = false;
         int i = this.wavesSpawned + 1;
         this.totalHealth = 0.0f;
-        LocalDifficulty lv = this.world.getLocalDifficulty(pos);
+        LocalDifficulty lv = world.getLocalDifficulty(pos);
         boolean bl2 = this.isSpawningExtraWave();
         for (Member lv2 : Member.VALUES) {
             RaiderEntity lv3;
             int j = this.getCount(lv2, i, bl2) + this.getBonusCount(lv2, this.random, i, lv, bl2);
             int k = 0;
-            for (int l = 0; l < j && (lv3 = lv2.type.create(this.world, SpawnReason.EVENT)) != null; ++l) {
+            for (int l = 0; l < j && (lv3 = lv2.type.create(world, SpawnReason.EVENT)) != null; ++l) {
                 if (!bl && lv3.canLead()) {
                     lv3.setPatrolLeader(true);
                     this.setWaveCaptain(i, lv3);
                     bl = true;
                 }
-                this.addRaider(i, lv3, pos, false);
+                this.addRaider(world, i, lv3, pos, false);
                 if (lv2.type != EntityType.RAVAGER) continue;
                 RaiderEntity lv4 = null;
                 if (i == this.getMaxWaves(Difficulty.NORMAL)) {
-                    lv4 = EntityType.PILLAGER.create(this.world, SpawnReason.EVENT);
+                    lv4 = EntityType.PILLAGER.create(world, SpawnReason.EVENT);
                 } else if (i >= this.getMaxWaves(Difficulty.HARD)) {
-                    lv4 = k == 0 ? (RaiderEntity)EntityType.EVOKER.create(this.world, SpawnReason.EVENT) : (RaiderEntity)EntityType.VINDICATOR.create(this.world, SpawnReason.EVENT);
+                    lv4 = k == 0 ? (RaiderEntity)EntityType.EVOKER.create(world, SpawnReason.EVENT) : (RaiderEntity)EntityType.VINDICATOR.create(world, SpawnReason.EVENT);
                 }
                 ++k;
                 if (lv4 == null) continue;
-                this.addRaider(i, lv4, pos, false);
+                this.addRaider(world, i, lv4, pos, false);
                 lv4.refreshPositionAndAngles(pos, 0.0f, 0.0f);
                 lv4.startRiding(lv3);
             }
@@ -484,11 +469,11 @@ public class Raid {
         this.preCalculatedRaidersSpawnLocation = Optional.empty();
         ++this.wavesSpawned;
         this.updateBar();
-        this.markDirty();
+        this.markDirty(world);
     }
 
-    public void addRaider(int wave, RaiderEntity raider, @Nullable BlockPos pos, boolean existing) {
-        boolean bl2 = this.addToWave(wave, raider);
+    public void addRaider(ServerWorld world, int wave, RaiderEntity raider, @Nullable BlockPos pos, boolean existing) {
+        boolean bl2 = this.addToWave(world, wave, raider);
         if (bl2) {
             raider.setRaid(this);
             raider.setWave(wave);
@@ -496,10 +481,10 @@ public class Raid {
             raider.setOutOfRaidCounter(0);
             if (!existing && pos != null) {
                 raider.setPosition((double)pos.getX() + 0.5, (double)pos.getY() + 1.0, (double)pos.getZ() + 0.5);
-                raider.initialize(this.world, this.world.getLocalDifficulty(pos), SpawnReason.EVENT, null);
-                raider.addBonusForWave(this.world, wave, false);
+                raider.initialize(world, world.getLocalDifficulty(pos), SpawnReason.EVENT, null);
+                raider.addBonusForWave(world, wave, false);
                 raider.setOnGround(true);
-                this.world.spawnEntityAndPassengers(raider);
+                world.spawnEntityAndPassengers(raider);
             }
         }
     }
@@ -526,28 +511,28 @@ public class Raid {
         return this.waveToRaiders.values().stream().mapToInt(Set::size).sum();
     }
 
-    public void removeFromWave(RaiderEntity entity, boolean countHealth) {
+    public void removeFromWave(ServerWorld world, RaiderEntity raider, boolean countHealth) {
         boolean bl2;
-        Set<RaiderEntity> set = this.waveToRaiders.get(entity.getWave());
-        if (set != null && (bl2 = set.remove(entity))) {
+        Set<RaiderEntity> set = this.waveToRaiders.get(raider.getWave());
+        if (set != null && (bl2 = set.remove(raider))) {
             if (countHealth) {
-                this.totalHealth -= entity.getHealth();
+                this.totalHealth -= raider.getHealth();
             }
-            entity.setRaid(null);
+            raider.setRaid(null);
             this.updateBar();
-            this.markDirty();
+            this.markDirty(world);
         }
     }
 
-    private void markDirty() {
-        this.world.getRaidManager().markDirty();
+    private void markDirty(ServerWorld world) {
+        world.getRaidManager().markDirty();
     }
 
     public static ItemStack createOminousBanner(RegistryEntryLookup<BannerPattern> bannerPatternLookup) {
         ItemStack lv = new ItemStack(Items.WHITE_BANNER);
         BannerPatternsComponent lv2 = new BannerPatternsComponent.Builder().add(bannerPatternLookup, BannerPatterns.RHOMBUS, DyeColor.CYAN).add(bannerPatternLookup, BannerPatterns.STRIPE_BOTTOM, DyeColor.LIGHT_GRAY).add(bannerPatternLookup, BannerPatterns.STRIPE_CENTER, DyeColor.GRAY).add(bannerPatternLookup, BannerPatterns.BORDER, DyeColor.LIGHT_GRAY).add(bannerPatternLookup, BannerPatterns.STRIPE_MIDDLE, DyeColor.BLACK).add(bannerPatternLookup, BannerPatterns.HALF_HORIZONTAL, DyeColor.LIGHT_GRAY).add(bannerPatternLookup, BannerPatterns.CIRCLE, DyeColor.LIGHT_GRAY).add(bannerPatternLookup, BannerPatterns.BORDER, DyeColor.BLACK).build();
         lv.set(DataComponentTypes.BANNER_PATTERNS, lv2);
-        lv.set(DataComponentTypes.HIDE_ADDITIONAL_TOOLTIP, Unit.INSTANCE);
+        lv.set(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplayComponent.DEFAULT.with(DataComponentTypes.BANNER_PATTERNS, true));
         lv.set(DataComponentTypes.ITEM_NAME, OMINOUS_BANNER_TRANSLATION_KEY);
         lv.set(DataComponentTypes.RARITY, Rarity.UNCOMMON);
         return lv;
@@ -559,49 +544,49 @@ public class Raid {
     }
 
     @Nullable
-    private BlockPos findRandomRaidersSpawnLocation(int proximity) {
+    private BlockPos findRandomRaidersSpawnLocation(ServerWorld world, int proximity) {
         int j = this.preRaidTicks / 20;
         float f = 0.22f * (float)j - 0.24f;
         BlockPos.Mutable lv = new BlockPos.Mutable();
-        float g = this.world.random.nextFloat() * ((float)Math.PI * 2);
+        float g = world.random.nextFloat() * ((float)Math.PI * 2);
         for (int k = 0; k < proximity; ++k) {
             int m;
             float h = g + (float)Math.PI * (float)k / 8.0f;
-            int l = this.center.getX() + MathHelper.floor(MathHelper.cos(h) * 32.0f * f) + this.world.random.nextInt(3) * MathHelper.floor(f);
-            int n = this.world.getTopY(Heightmap.Type.WORLD_SURFACE, l, m = this.center.getZ() + MathHelper.floor(MathHelper.sin(h) * 32.0f * f) + this.world.random.nextInt(3) * MathHelper.floor(f));
+            int l = this.center.getX() + MathHelper.floor(MathHelper.cos(h) * 32.0f * f) + world.random.nextInt(3) * MathHelper.floor(f);
+            int n = world.getTopY(Heightmap.Type.WORLD_SURFACE, l, m = this.center.getZ() + MathHelper.floor(MathHelper.sin(h) * 32.0f * f) + world.random.nextInt(3) * MathHelper.floor(f));
             if (MathHelper.abs(n - this.center.getY()) > 96) continue;
             lv.set(l, n, m);
-            if (this.world.isNearOccupiedPointOfInterest(lv) && j > 7) continue;
+            if (world.isNearOccupiedPointOfInterest(lv) && j > 7) continue;
             int o = 10;
-            if (!this.world.isRegionLoaded(lv.getX() - 10, lv.getZ() - 10, lv.getX() + 10, lv.getZ() + 10) || !this.world.shouldTickEntity(lv) || !RAVAGER_SPAWN_LOCATION.isSpawnPositionOk(this.world, lv, EntityType.RAVAGER) && (!this.world.getBlockState((BlockPos)lv.down()).isOf(Blocks.SNOW) || !this.world.getBlockState(lv).isAir())) continue;
+            if (!world.isRegionLoaded(lv.getX() - 10, lv.getZ() - 10, lv.getX() + 10, lv.getZ() + 10) || !world.shouldTickEntityAt(lv) || !RAVAGER_SPAWN_LOCATION.isSpawnPositionOk(world, lv, EntityType.RAVAGER) && (!world.getBlockState((BlockPos)lv.down()).isOf(Blocks.SNOW) || !world.getBlockState(lv).isAir())) continue;
             return lv;
         }
         return null;
     }
 
-    private boolean addToWave(int wave, RaiderEntity entity) {
-        return this.addToWave(wave, entity, true);
+    private boolean addToWave(ServerWorld world, int wave, RaiderEntity raider) {
+        return this.addToWave(world, wave, raider, true);
     }
 
-    public boolean addToWave(int wave, RaiderEntity entity, boolean countHealth) {
+    public boolean addToWave(ServerWorld world, int wave, RaiderEntity raider, boolean countHealth) {
         this.waveToRaiders.computeIfAbsent(wave, wavex -> Sets.newHashSet());
         Set<RaiderEntity> set = this.waveToRaiders.get(wave);
         RaiderEntity lv = null;
         for (RaiderEntity lv2 : set) {
-            if (!lv2.getUuid().equals(entity.getUuid())) continue;
+            if (!lv2.getUuid().equals(raider.getUuid())) continue;
             lv = lv2;
             break;
         }
         if (lv != null) {
             set.remove(lv);
-            set.add(entity);
+            set.add(raider);
         }
-        set.add(entity);
+        set.add(raider);
         if (countHealth) {
-            this.totalHealth += entity.getHealth();
+            this.totalHealth += raider.getHealth();
         }
         this.updateBar();
-        this.markDirty();
+        this.markDirty(world);
         return true;
     }
 
@@ -621,10 +606,6 @@ public class Raid {
 
     private void setCenter(BlockPos center) {
         this.center = center;
-    }
-
-    public int getRaidId() {
-        return this.id;
     }
 
     private int getCount(Member member, int wave, boolean extra) {
@@ -672,42 +653,14 @@ public class Raid {
         return this.active;
     }
 
-    public NbtCompound writeNbt(NbtCompound nbt) {
-        nbt.putInt("Id", this.id);
-        nbt.putBoolean("Started", this.started);
-        nbt.putBoolean("Active", this.active);
-        nbt.putLong("TicksActive", this.ticksActive);
-        nbt.putInt("BadOmenLevel", this.badOmenLevel);
-        nbt.putInt("GroupsSpawned", this.wavesSpawned);
-        nbt.putInt("PreRaidTicks", this.preRaidTicks);
-        nbt.putInt("PostRaidTicks", this.postRaidTicks);
-        nbt.putFloat("TotalHealth", this.totalHealth);
-        nbt.putInt("NumGroups", this.waveCount);
-        nbt.putString("Status", this.status.getName());
-        nbt.putInt("CX", this.center.getX());
-        nbt.putInt("CY", this.center.getY());
-        nbt.putInt("CZ", this.center.getZ());
-        NbtList lv = new NbtList();
-        for (UUID uUID : this.heroesOfTheVillage) {
-            lv.add(NbtHelper.fromUuid(uUID));
-        }
-        nbt.put("HeroesOfTheVillage", lv);
-        return nbt;
-    }
-
     public int getMaxWaves(Difficulty difficulty) {
-        switch (difficulty) {
-            case EASY: {
-                return 3;
-            }
-            case NORMAL: {
-                return 5;
-            }
-            case HARD: {
-                return 7;
-            }
-        }
-        return 0;
+        return switch (difficulty) {
+            default -> throw new MatchException(null, null);
+            case Difficulty.PEACEFUL -> 0;
+            case Difficulty.EASY -> 3;
+            case Difficulty.NORMAL -> 5;
+            case Difficulty.HARD -> 7;
+        };
     }
 
     public float getEnchantmentChance() {
@@ -731,28 +684,27 @@ public class Raid {
         this.heroesOfTheVillage.add(entity.getUuid());
     }
 
-    static enum Status {
-        ONGOING,
-        VICTORY,
-        LOSS,
-        STOPPED;
+    static enum Status implements StringIdentifiable
+    {
+        ONGOING("ongoing"),
+        VICTORY("victory"),
+        LOSS("loss"),
+        STOPPED("stopped");
 
-        private static final Status[] VALUES;
+        public static final Codec<Status> CODEC;
+        private final String id;
 
-        static Status fromName(String name) {
-            for (Status lv : VALUES) {
-                if (!name.equalsIgnoreCase(lv.name())) continue;
-                return lv;
-            }
-            return ONGOING;
+        private Status(String id) {
+            this.id = id;
         }
 
-        public String getName() {
-            return this.name().toLowerCase(Locale.ROOT);
+        @Override
+        public String asString() {
+            return this.id;
         }
 
         static {
-            VALUES = Status.values();
+            CODEC = StringIdentifiable.createCodec(Status::values);
         }
     }
 

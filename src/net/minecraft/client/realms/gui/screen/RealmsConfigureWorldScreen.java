@@ -172,9 +172,9 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         String string2;
-        super.render(context, mouseX, mouseY, delta);
+        super.render(context, mouseX, mouseY, deltaTicks);
         this.tooltip = null;
         context.drawCenteredTextWithShadow(this.textRenderer, WORLDS_TITLE, this.width / 2, RealmsConfigureWorldScreen.row(4), Colors.WHITE);
         if (this.server == null) {

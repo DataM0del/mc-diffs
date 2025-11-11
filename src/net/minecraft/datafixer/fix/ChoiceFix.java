@@ -13,8 +13,8 @@ import com.mojang.datafixers.schemas.Schema;
 public abstract class ChoiceFix
 extends DataFix {
     private final String name;
-    private final String choiceName;
-    private final DSL.TypeReference type;
+    protected final String choiceName;
+    protected final DSL.TypeReference type;
 
     public ChoiceFix(Schema outputSchema, boolean changesType, String name, DSL.TypeReference type, String choiceName) {
         super(outputSchema, changesType);

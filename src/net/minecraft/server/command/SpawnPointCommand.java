@@ -27,7 +27,7 @@ public class SpawnPointCommand {
     private static int execute(ServerCommandSource source, Collection<ServerPlayerEntity> targets, BlockPos pos, float angle) {
         RegistryKey<World> lv = source.getWorld().getRegistryKey();
         for (ServerPlayerEntity lv2 : targets) {
-            lv2.setSpawnPoint(lv, pos, angle, true, false);
+            lv2.setSpawnPoint(new ServerPlayerEntity.Respawn(lv, pos, angle, true), false);
         }
         String string = lv.getValue().toString();
         if (targets.size() == 1) {

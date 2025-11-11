@@ -10,13 +10,15 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
 import net.minecraft.component.type.WrittenBookContentComponent;
+import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.WrittenBookItem;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.LecternScreenHandler;
 import net.minecraft.screen.NamedScreenHandlerFactory;
@@ -28,6 +30,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Clearable;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
@@ -184,7 +187,7 @@ NamedScreenHandlerFactory {
         World world = this.world;
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            WrittenBookItem.resolve(book, this.getCommandSource(player, lv), player);
+            WrittenBookContentComponent.resolveInStack(book, this.getCommandSource(player, lv), player);
         }
         return book;
     }
@@ -206,16 +209,18 @@ NamedScreenHandlerFactory {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.book = nbt.contains("Book", NbtElement.COMPOUND_TYPE) ? this.resolveBook(ItemStack.fromNbt(registries, nbt.getCompound("Book")).orElse(ItemStack.EMPTY), null) : ItemStack.EMPTY;
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        this.book = nbt.get("Book", ItemStack.CODEC, lv).map(arg -> this.resolveBook((ItemStack)arg, null)).orElse(ItemStack.EMPTY);
         this.pageCount = LecternBlockEntity.getPageCount(this.book);
-        this.currentPage = MathHelper.clamp(nbt.getInt("Page"), 0, this.pageCount - 1);
+        this.currentPage = MathHelper.clamp(nbt.getInt("Page", 0), 0, this.pageCount - 1);
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         if (!this.getBook().isEmpty()) {
-            nbt.put("Book", this.getBook().toNbt(registries));
+            RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+            nbt.put("Book", ItemStack.CODEC, lv, this.getBook());
             nbt.putInt("Page", this.currentPage);
         }
     }
@@ -223,6 +228,19 @@ NamedScreenHandlerFactory {
     @Override
     public void clear() {
         this.setBook(ItemStack.EMPTY);
+    }
+
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        if (oldState.get(LecternBlock.HAS_BOOK).booleanValue() && this.world != null) {
+            Direction lv = oldState.get(LecternBlock.FACING);
+            ItemStack lv2 = this.getBook().copy();
+            float f = 0.25f * (float)lv.getOffsetX();
+            float g = 0.25f * (float)lv.getOffsetZ();
+            ItemEntity lv3 = new ItemEntity(this.world, (double)pos.getX() + 0.5 + (double)f, pos.getY() + 1, (double)pos.getZ() + 0.5 + (double)g, lv2);
+            lv3.setToDefaultPickupDelay();
+            this.world.spawnEntity(lv3);
+        }
     }
 
     @Override

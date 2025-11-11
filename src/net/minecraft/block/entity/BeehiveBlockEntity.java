@@ -5,7 +5,6 @@ package net.minecraft.block.entity;
 
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.kinds.Applicative;
-import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -21,7 +20,9 @@ import net.minecraft.block.FireBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BeesComponent;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -29,8 +30,6 @@ import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.passive.BeeEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
@@ -46,14 +45,12 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class BeehiveBlockEntity
 extends BlockEntity {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final String FLOWER_POS_KEY = "flower_pos";
     private static final String BEES_KEY = "bees";
-    static final List<String> IRRELEVANT_BEE_NBT_KEYS = Arrays.asList("Air", "ArmorDropChances", "ArmorItems", "Brain", "CanPickUpLoot", "DeathTime", "FallDistance", "FallFlying", "Fire", "HandDropChances", "HandItems", "HurtByTimestamp", "HurtTime", "LeftHanded", "Motion", "NoGravity", "OnGround", "PortalCooldown", "Pos", "Rotation", "SleepingX", "SleepingY", "SleepingZ", "CannotEnterHiveTicks", "TicksSincePollination", "CropsGrownSincePollination", "hive_pos", "Passengers", "leash", "UUID");
+    static final List<String> IRRELEVANT_BEE_NBT_KEYS = Arrays.asList("Air", "drop_chances", "ArmorItems", "Brain", "CanPickUpLoot", "DeathTime", "fall_distance", "FallFlying", "Fire", "HandItems", "HurtByTimestamp", "HurtTime", "LeftHanded", "Motion", "NoGravity", "OnGround", "PortalCooldown", "Pos", "Rotation", "SleepingX", "SleepingY", "SleepingZ", "CannotEnterHiveTicks", "TicksSincePollination", "CropsGrownSincePollination", "hive_pos", "Passengers", "leash", "UUID");
     public static final int MAX_BEE_COUNT = 3;
     private static final int ANGERED_CANNOT_ENTER_HIVE_TICKS = 400;
     private static final int MIN_OCCUPATION_TICKS_WITH_NECTAR = 2400;
@@ -239,33 +236,29 @@ extends BlockEntity {
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
         this.bees.clear();
-        if (nbt.contains(BEES_KEY)) {
-            BeeData.LIST_CODEC.parse(NbtOps.INSTANCE, nbt.get(BEES_KEY)).resultOrPartial(string -> LOGGER.error("Failed to parse bees: '{}'", string)).ifPresent(list -> list.forEach(this::addBee));
-        }
-        this.flowerPos = NbtHelper.toBlockPos(nbt, FLOWER_POS_KEY).orElse(null);
+        nbt.get(BEES_KEY, BeeData.LIST_CODEC).orElse(List.of()).forEach(this::addBee);
+        this.flowerPos = nbt.get(FLOWER_POS_KEY, BlockPos.CODEC).orElse(null);
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
-        nbt.put(BEES_KEY, BeeData.LIST_CODEC.encodeStart(NbtOps.INSTANCE, this.createBeesData()).getOrThrow());
-        if (this.hasFlowerPos()) {
-            nbt.put(FLOWER_POS_KEY, NbtHelper.fromBlockPos(this.flowerPos));
-        }
+        nbt.put(BEES_KEY, BeeData.LIST_CODEC, this.createBeesData());
+        nbt.putNullable(FLOWER_POS_KEY, BlockPos.CODEC, this.flowerPos);
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         this.bees.clear();
-        List list = components.getOrDefault(DataComponentTypes.BEES, List.of());
+        List<BeeData> list = components.getOrDefault(DataComponentTypes.BEES, BeesComponent.DEFAULT).bees();
         list.forEach(this::addBee);
     }
 
     @Override
     protected void addComponents(ComponentMap.Builder builder) {
         super.addComponents(builder);
-        builder.add(DataComponentTypes.BEES, this.createBeesData());
+        builder.add(DataComponentTypes.BEES, new BeesComponent(this.createBeesData()));
     }
 
     @Override
@@ -294,7 +287,7 @@ extends BlockEntity {
             NbtCompound lv = new NbtCompound();
             entity.saveNbt(lv);
             IRRELEVANT_BEE_NBT_KEYS.forEach(lv::remove);
-            boolean bl = lv.getBoolean("HasNectar");
+            boolean bl = lv.getBoolean("HasNectar", false);
             return new BeeData(NbtComponent.of(lv), 0, bl ? 2400 : 600);
         }
 
@@ -350,7 +343,7 @@ extends BlockEntity {
         }
 
         public boolean hasNectar() {
-            return this.data.entityData.getNbt().getBoolean("HasNectar");
+            return this.data.entityData.getNbt().getBoolean("HasNectar", false);
         }
     }
 }

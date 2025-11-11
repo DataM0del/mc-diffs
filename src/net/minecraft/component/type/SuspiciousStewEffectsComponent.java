@@ -10,6 +10,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.type.Consumable;
 import net.minecraft.component.type.ConsumableComponent;
 import net.minecraft.component.type.PotionContentsComponent;
@@ -48,13 +49,13 @@ TooltipAppender
     }
 
     @Override
-    public void appendTooltip(Item.TooltipContext context, Consumer<Text> tooltip, TooltipType type) {
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
         if (type.isCreative()) {
             ArrayList<StatusEffectInstance> list = new ArrayList<StatusEffectInstance>();
             for (StewEffect lv : this.effects) {
                 list.add(lv.createStatusEffectInstance());
             }
-            PotionContentsComponent.buildTooltip(list, tooltip, 1.0f, context.getUpdateTickRate());
+            PotionContentsComponent.buildTooltip(list, textConsumer, 1.0f, context.getUpdateTickRate());
         }
     }
 

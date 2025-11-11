@@ -110,30 +110,30 @@ extends Chunk {
 
     @Override
     @Nullable
-    public BlockState setBlockState(BlockPos pos, BlockState state, boolean moved) {
-        int i = pos.getX();
-        int j = pos.getY();
-        int k = pos.getZ();
-        if (this.isOutOfHeightLimit(j)) {
+    public BlockState setBlockState(BlockPos pos, BlockState state, int flags) {
+        int j = pos.getX();
+        int k = pos.getY();
+        int l = pos.getZ();
+        if (this.isOutOfHeightLimit(k)) {
             return Blocks.VOID_AIR.getDefaultState();
         }
-        int l = this.getSectionIndex(j);
-        ChunkSection lv = this.getSection(l);
-        boolean bl2 = lv.isEmpty();
-        if (bl2 && state.isOf(Blocks.AIR)) {
+        int m = this.getSectionIndex(k);
+        ChunkSection lv = this.getSection(m);
+        boolean bl = lv.isEmpty();
+        if (bl && state.isOf(Blocks.AIR)) {
             return state;
         }
-        int m = ChunkSectionPos.getLocalCoord(i);
         int n = ChunkSectionPos.getLocalCoord(j);
         int o = ChunkSectionPos.getLocalCoord(k);
-        BlockState lv2 = lv.setBlockState(m, n, o, state);
+        int p = ChunkSectionPos.getLocalCoord(l);
+        BlockState lv2 = lv.setBlockState(n, o, p, state);
         if (this.status.isAtLeast(ChunkStatus.INITIALIZE_LIGHT)) {
-            boolean bl3 = lv.isEmpty();
-            if (bl3 != bl2) {
-                this.lightingProvider.setSectionStatus(pos, bl3);
+            boolean bl2 = lv.isEmpty();
+            if (bl2 != bl) {
+                this.lightingProvider.setSectionStatus(pos, bl2);
             }
             if (ChunkLightProvider.needsLightUpdate(lv2, state)) {
-                this.chunkSkyLight.isSkyLightAccessible(this, m, j, o);
+                this.chunkSkyLight.isSkyLightAccessible(this, n, k, p);
                 this.lightingProvider.checkBlock(pos);
             }
         }
@@ -151,7 +151,7 @@ extends Chunk {
             Heightmap.populateHeightmaps(this, enumSet2);
         }
         for (Heightmap.Type lv3 : enumSet) {
-            ((Heightmap)this.heightmaps.get(lv3)).trackUpdate(m, j, o, state);
+            ((Heightmap)this.heightmaps.get(lv3)).trackUpdate(n, k, p, state);
         }
         return lv2;
     }

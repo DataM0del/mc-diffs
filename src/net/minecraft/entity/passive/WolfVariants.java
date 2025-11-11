@@ -3,18 +3,23 @@
  */
 package net.minecraft.entity.passive;
 
+import java.util.Optional;
+import net.minecraft.entity.VariantSelectorProvider;
 import net.minecraft.entity.passive.WolfVariant;
+import net.minecraft.entity.spawn.BiomeSpawnCondition;
+import net.minecraft.entity.spawn.SpawnConditionSelectors;
+import net.minecraft.entity.spawn.SpawnContext;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registerable;
-import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.TagKey;
+import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.random.Random;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeKeys;
 
@@ -34,28 +39,31 @@ public class WolfVariants {
         return RegistryKey.of(RegistryKeys.WOLF_VARIANT, Identifier.ofVanilla(id));
     }
 
-    static void register(Registerable<WolfVariant> registry, RegistryKey<WolfVariant> key, String textureName, RegistryKey<Biome> biome) {
-        WolfVariants.register(registry, key, textureName, RegistryEntryList.of(registry.getRegistryLookup(RegistryKeys.BIOME).getOrThrow(biome)));
+    private static void register(Registerable<WolfVariant> registry, RegistryKey<WolfVariant> key, String textureName, RegistryKey<Biome> biome) {
+        WolfVariants.register(registry, key, textureName, WolfVariants.createSpawnConditions(RegistryEntryList.of(registry.getRegistryLookup(RegistryKeys.BIOME).getOrThrow(biome))));
     }
 
-    static void register(Registerable<WolfVariant> registry, RegistryKey<WolfVariant> key, String textureName, TagKey<Biome> biomeTag) {
-        WolfVariants.register(registry, key, textureName, registry.getRegistryLookup(RegistryKeys.BIOME).getOrThrow(biomeTag));
+    private static void register(Registerable<WolfVariant> registry, RegistryKey<WolfVariant> key, String textureName, TagKey<Biome> biomeTag) {
+        WolfVariants.register(registry, key, textureName, WolfVariants.createSpawnConditions(registry.getRegistryLookup(RegistryKeys.BIOME).getOrThrow(biomeTag)));
     }
 
-    static void register(Registerable<WolfVariant> registry, RegistryKey<WolfVariant> key, String textureName, RegistryEntryList<Biome> biomes) {
+    private static SpawnConditionSelectors createSpawnConditions(RegistryEntryList<Biome> requiredBiomes) {
+        return SpawnConditionSelectors.createSingle(new BiomeSpawnCondition(requiredBiomes), 1);
+    }
+
+    private static void register(Registerable<WolfVariant> registry, RegistryKey<WolfVariant> key, String textureName, SpawnConditionSelectors spawnConditions) {
         Identifier lv = Identifier.ofVanilla("entity/wolf/" + textureName);
         Identifier lv2 = Identifier.ofVanilla("entity/wolf/" + textureName + "_tame");
         Identifier lv3 = Identifier.ofVanilla("entity/wolf/" + textureName + "_angry");
-        registry.register(key, new WolfVariant(lv, lv2, lv3, biomes));
+        registry.register(key, new WolfVariant(new WolfVariant.WolfAssetInfo(new AssetInfo(lv), new AssetInfo(lv2), new AssetInfo(lv3)), spawnConditions));
     }
 
-    public static RegistryEntry<WolfVariant> fromBiome(DynamicRegistryManager dynamicRegistryManager, RegistryEntry<Biome> biome) {
-        RegistryWrapper.Impl lv = dynamicRegistryManager.getOrThrow(RegistryKeys.WOLF_VARIANT);
-        return lv.streamEntries().filter(entry -> ((WolfVariant)entry.value()).getBiomes().contains(biome)).findFirst().or(() -> ((Registry)lv).getOptional(DEFAULT)).or(((Registry)lv)::getDefaultEntry).orElseThrow();
+    public static Optional<? extends RegistryEntry<WolfVariant>> select(Random random, DynamicRegistryManager registries, SpawnContext context) {
+        return VariantSelectorProvider.select(registries.getOrThrow(RegistryKeys.WOLF_VARIANT).streamEntries(), RegistryEntry::value, random, context);
     }
 
     public static void bootstrap(Registerable<WolfVariant> registry) {
-        WolfVariants.register(registry, PALE, "wolf", BiomeKeys.TAIGA);
+        WolfVariants.register(registry, PALE, "wolf", SpawnConditionSelectors.createFallback(0));
         WolfVariants.register(registry, SPOTTED, "wolf_spotted", BiomeTags.IS_SAVANNA);
         WolfVariants.register(registry, SNOWY, "wolf_snowy", BiomeKeys.GROVE);
         WolfVariants.register(registry, BLACK, "wolf_black", BiomeKeys.OLD_GROWTH_PINE_TAIGA);

@@ -11,14 +11,19 @@ import com.google.common.collect.Queues;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.toast.Toast;
+import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
+import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -29,14 +34,21 @@ public class ToastManager {
     private final List<Entry<?>> visibleEntries = new ArrayList();
     private final BitSet occupiedSpaces = new BitSet(5);
     private final Deque<Toast> toastQueue = Queues.newArrayDeque();
+    private final Set<SoundEvent> queuedToastSounds = new HashSet<SoundEvent>();
 
     public ToastManager(MinecraftClient client) {
         this.client = client;
     }
 
     public void update() {
+        MutableBoolean mutableBoolean = new MutableBoolean(false);
         this.visibleEntries.removeIf(entry -> {
+            Toast.Visibility lv = entry.visibility;
             entry.update();
+            if (entry.visibility != lv && mutableBoolean.isFalse()) {
+                mutableBoolean.setTrue();
+                entry.visibility.playSound(this.client.getSoundManager());
+            }
             if (entry.isFinishedRendering()) {
                 this.occupiedSpaces.clear(entry.topIndex, entry.topIndex + entry.requiredSpaceCount);
                 return true;
@@ -52,9 +64,14 @@ public class ToastManager {
                 }
                 this.visibleEntries.add(new Entry(this, toast, j, i));
                 this.occupiedSpaces.set(j, j + i);
+                SoundEvent lv = toast.getSoundEvent();
+                if (lv != null && this.queuedToastSounds.add(lv)) {
+                    this.client.getSoundManager().play(PositionedSoundInstance.master(lv, 1.0f, 1.0f));
+                }
                 return true;
             });
         }
+        this.queuedToastSounds.clear();
     }
 
     public void draw(DrawContext context) {
@@ -125,7 +142,7 @@ public class ToastManager {
         final int requiredSpaceCount;
         private long startTime = -1L;
         private long fullyVisibleTime = -1L;
-        private Toast.Visibility visibility = Toast.Visibility.SHOW;
+        Toast.Visibility visibility = Toast.Visibility.HIDE;
         private long showTime;
         private float visibleWidthPortion;
         private boolean finishedRendering;
@@ -159,7 +176,7 @@ public class ToastManager {
             long l = Util.getMeasuringTimeMs();
             if (this.startTime == -1L) {
                 this.startTime = l;
-                this.visibility.playSound(this.field_2245.client.getSoundManager());
+                this.visibility = Toast.Visibility.SHOW;
             }
             if (this.visibility == Toast.Visibility.SHOW && l - this.startTime <= 600L) {
                 this.fullyVisibleTime = l;
@@ -171,7 +188,6 @@ public class ToastManager {
             if (lv != this.visibility) {
                 this.startTime = l - (long)((int)((1.0f - this.visibleWidthPortion) * 600.0f));
                 this.visibility = lv;
-                this.visibility.playSound(this.field_2245.client.getSoundManager());
             }
             this.finishedRendering = this.visibility == Toast.Visibility.HIDE && l - this.startTime > 600L;
         }

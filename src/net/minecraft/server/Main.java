@@ -204,11 +204,11 @@ public class Main {
                 return;
             }
             DynamicRegistryManager.Immutable lv11 = lv10.combinedDynamicRegistries().getCombinedRegistryManager();
+            SaveProperties lv12 = lv10.saveProperties();
             boolean bl2 = optionSet.has(optionSpec7);
             if (optionSet.has(optionSpec5) || bl2) {
-                Main.forceUpgradeWorld(lv5, Schemas.getFixer(), optionSet.has(optionSpec6), () -> true, lv11, bl2);
+                Main.forceUpgradeWorld(lv5, lv12, Schemas.getFixer(), optionSet.has(optionSpec6), () -> true, lv11, bl2);
             }
-            SaveProperties lv12 = lv10.saveProperties();
             lv5.backupLevelDataFile(lv11, lv12);
             final MinecraftDedicatedServer lv13 = MinecraftServer.startServer(thread -> {
                 boolean bl;
@@ -260,9 +260,9 @@ public class Main {
         return new SaveLoading.ServerConfig(lv3, CommandManager.RegistrationEnvironment.DEDICATED, serverPropertiesHandler.functionPermissionLevel);
     }
 
-    private static void forceUpgradeWorld(LevelStorage.Session session, DataFixer dataFixer, boolean eraseCache, BooleanSupplier continueCheck, DynamicRegistryManager dynamicRegistryManager, boolean recreateRegionFiles) {
+    private static void forceUpgradeWorld(LevelStorage.Session session, SaveProperties saveProperties, DataFixer dataFixer, boolean eraseCache, BooleanSupplier continueCheck, DynamicRegistryManager registries, boolean recreateRegionFiles) {
         LOGGER.info("Forcing world upgrade!");
-        try (WorldUpdater lv = new WorldUpdater(session, dataFixer, dynamicRegistryManager, eraseCache, recreateRegionFiles);){
+        try (WorldUpdater lv = new WorldUpdater(session, dataFixer, saveProperties, registries, eraseCache, recreateRegionFiles);){
             Text lv2 = null;
             while (!lv.isDone()) {
                 int i;

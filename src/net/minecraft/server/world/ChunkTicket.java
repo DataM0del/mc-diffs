@@ -3,55 +3,39 @@
  */
 package net.minecraft.server.world;
 
-import java.util.Objects;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ChunkTicketType;
+import net.minecraft.util.Util;
+import net.minecraft.util.dynamic.Codecs;
 
-public final class ChunkTicket<T>
-implements Comparable<ChunkTicket<?>> {
-    private final ChunkTicketType<T> type;
+public class ChunkTicket {
+    public static final MapCodec<ChunkTicket> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Registries.TICKET_TYPE.getCodec().fieldOf("type")).forGetter(ChunkTicket::getType), ((MapCodec)Codecs.NON_NEGATIVE_INT.fieldOf("level")).forGetter(ChunkTicket::getLevel), Codec.LONG.optionalFieldOf("ticks_left", 0L).forGetter(ticket -> ticket.ticksLeft)).apply((Applicative<ChunkTicket, ?>)instance, ChunkTicket::new));
+    private final ChunkTicketType type;
     private final int level;
-    private final T argument;
-    private long tickCreated;
+    private long ticksLeft;
 
-    protected ChunkTicket(ChunkTicketType<T> type, int level, T argument) {
+    public ChunkTicket(ChunkTicketType type, int level) {
+        this(type, level, type.expiryTicks());
+    }
+
+    private ChunkTicket(ChunkTicketType type, int level, long ticksLeft) {
         this.type = type;
         this.level = level;
-        this.argument = argument;
-    }
-
-    @Override
-    public int compareTo(ChunkTicket<?> arg) {
-        int i = Integer.compare(this.level, arg.level);
-        if (i != 0) {
-            return i;
-        }
-        int j = Integer.compare(System.identityHashCode(this.type), System.identityHashCode(arg.type));
-        if (j != 0) {
-            return j;
-        }
-        return this.type.getArgumentComparator().compare(this.argument, arg.argument);
-    }
-
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof ChunkTicket)) {
-            return false;
-        }
-        ChunkTicket lv = (ChunkTicket)o;
-        return this.level == lv.level && Objects.equals(this.type, lv.type) && Objects.equals(this.argument, lv.argument);
-    }
-
-    public int hashCode() {
-        return Objects.hash(this.type, this.level, this.argument);
+        this.ticksLeft = ticksLeft;
     }
 
     public String toString() {
-        return "Ticket[" + String.valueOf(this.type) + " " + this.level + " (" + String.valueOf(this.argument) + ")] at " + this.tickCreated;
+        if (this.type.canExpire()) {
+            return "Ticket[" + Util.registryValueToString(Registries.TICKET_TYPE, this.type) + " " + this.level + "] with " + this.ticksLeft + " ticks left ( out of" + this.type.expiryTicks() + ")";
+        }
+        return "Ticket[" + Util.registryValueToString(Registries.TICKET_TYPE, this.type) + " " + this.level + "] with no timeout";
     }
 
-    public ChunkTicketType<T> getType() {
+    public ChunkTicketType getType() {
         return this.type;
     }
 
@@ -59,18 +43,18 @@ implements Comparable<ChunkTicket<?>> {
         return this.level;
     }
 
-    protected void setTickCreated(long tickCreated) {
-        this.tickCreated = tickCreated;
+    public void refreshExpiry() {
+        this.ticksLeft = this.type.expiryTicks();
     }
 
-    protected boolean isExpired(long currentTick) {
-        long m = this.type.getExpiryTicks();
-        return m != 0L && currentTick - this.tickCreated > m;
+    public void tick() {
+        if (this.type.canExpire()) {
+            --this.ticksLeft;
+        }
     }
 
-    @Override
-    public /* synthetic */ int compareTo(Object that) {
-        return this.compareTo((ChunkTicket)that);
+    public boolean isExpired() {
+        return this.type.canExpire() && this.ticksLeft < 0L;
     }
 }
 

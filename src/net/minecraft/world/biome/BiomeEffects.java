@@ -15,33 +15,35 @@ import net.minecraft.sound.BiomeMoodSound;
 import net.minecraft.sound.MusicSound;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.StringIdentifiable;
-import net.minecraft.util.collection.DataPool;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeParticleConfig;
 import org.jetbrains.annotations.Nullable;
 
 public class BiomeEffects {
-    public static final Codec<BiomeEffects> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("fog_color")).forGetter(effects -> effects.fogColor), ((MapCodec)Codec.INT.fieldOf("water_color")).forGetter(effects -> effects.waterColor), ((MapCodec)Codec.INT.fieldOf("water_fog_color")).forGetter(effects -> effects.waterFogColor), ((MapCodec)Codec.INT.fieldOf("sky_color")).forGetter(effects -> effects.skyColor), Codec.INT.optionalFieldOf("foliage_color").forGetter(effects -> effects.foliageColor), Codec.INT.optionalFieldOf("grass_color").forGetter(effects -> effects.grassColor), GrassColorModifier.CODEC.optionalFieldOf("grass_color_modifier", GrassColorModifier.NONE).forGetter(effects -> effects.grassColorModifier), BiomeParticleConfig.CODEC.optionalFieldOf("particle").forGetter(effects -> effects.particleConfig), SoundEvent.ENTRY_CODEC.optionalFieldOf("ambient_sound").forGetter(effects -> effects.loopSound), BiomeMoodSound.CODEC.optionalFieldOf("mood_sound").forGetter(effects -> effects.moodSound), BiomeAdditionsSound.CODEC.optionalFieldOf("additions_sound").forGetter(effects -> effects.additionsSound), DataPool.createEmptyAllowedCodec(MusicSound.CODEC).optionalFieldOf("music").forGetter(effects -> effects.music), ((MapCodec)Codec.FLOAT.fieldOf("music_volume")).orElse(Float.valueOf(1.0f)).forGetter(arg -> Float.valueOf(arg.musicVolume))).apply((Applicative<BiomeEffects, ?>)instance, BiomeEffects::new));
+    public static final Codec<BiomeEffects> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("fog_color")).forGetter(effects -> effects.fogColor), ((MapCodec)Codec.INT.fieldOf("water_color")).forGetter(effects -> effects.waterColor), ((MapCodec)Codec.INT.fieldOf("water_fog_color")).forGetter(effects -> effects.waterFogColor), ((MapCodec)Codec.INT.fieldOf("sky_color")).forGetter(effects -> effects.skyColor), Codec.INT.optionalFieldOf("foliage_color").forGetter(effects -> effects.foliageColor), Codec.INT.optionalFieldOf("dry_foliage_color").forGetter(effects -> effects.dryFoliageColor), Codec.INT.optionalFieldOf("grass_color").forGetter(effects -> effects.grassColor), GrassColorModifier.CODEC.optionalFieldOf("grass_color_modifier", GrassColorModifier.NONE).forGetter(effects -> effects.grassColorModifier), BiomeParticleConfig.CODEC.optionalFieldOf("particle").forGetter(effects -> effects.particleConfig), SoundEvent.ENTRY_CODEC.optionalFieldOf("ambient_sound").forGetter(effects -> effects.loopSound), BiomeMoodSound.CODEC.optionalFieldOf("mood_sound").forGetter(effects -> effects.moodSound), BiomeAdditionsSound.CODEC.optionalFieldOf("additions_sound").forGetter(effects -> effects.additionsSound), Pool.createCodec(MusicSound.CODEC).optionalFieldOf("music").forGetter(effects -> effects.music), ((MapCodec)Codec.FLOAT.fieldOf("music_volume")).orElse(Float.valueOf(1.0f)).forGetter(effects -> Float.valueOf(effects.musicVolume))).apply((Applicative<BiomeEffects, ?>)instance, BiomeEffects::new));
     private final int fogColor;
     private final int waterColor;
     private final int waterFogColor;
     private final int skyColor;
     private final Optional<Integer> foliageColor;
+    private final Optional<Integer> dryFoliageColor;
     private final Optional<Integer> grassColor;
     private final GrassColorModifier grassColorModifier;
     private final Optional<BiomeParticleConfig> particleConfig;
     private final Optional<RegistryEntry<SoundEvent>> loopSound;
     private final Optional<BiomeMoodSound> moodSound;
     private final Optional<BiomeAdditionsSound> additionsSound;
-    private final Optional<DataPool<MusicSound>> music;
+    private final Optional<Pool<MusicSound>> music;
     private final float musicVolume;
 
-    BiomeEffects(int fogColor, int waterColor, int waterFogColor, int skyColor, Optional<Integer> foliageColor, Optional<Integer> grassColor, GrassColorModifier grassColorModifier, Optional<BiomeParticleConfig> particleConfig, Optional<RegistryEntry<SoundEvent>> loopSound, Optional<BiomeMoodSound> moodSound, Optional<BiomeAdditionsSound> additionsSound, Optional<DataPool<MusicSound>> music, float musicVolume) {
+    BiomeEffects(int fogColor, int waterColor, int waterFogColor, int skyColor, Optional<Integer> foliageColor, Optional<Integer> dryFoliageColor, Optional<Integer> grassColor, GrassColorModifier grassColorModifier, Optional<BiomeParticleConfig> particleConfig, Optional<RegistryEntry<SoundEvent>> loopSound, Optional<BiomeMoodSound> moodSound, Optional<BiomeAdditionsSound> additionsSound, Optional<Pool<MusicSound>> music, float musicVolume) {
         this.fogColor = fogColor;
         this.waterColor = waterColor;
         this.waterFogColor = waterFogColor;
         this.skyColor = skyColor;
         this.foliageColor = foliageColor;
+        this.dryFoliageColor = dryFoliageColor;
         this.grassColor = grassColor;
         this.grassColorModifier = grassColorModifier;
         this.particleConfig = particleConfig;
@@ -72,6 +74,10 @@ public class BiomeEffects {
         return this.foliageColor;
     }
 
+    public Optional<Integer> getDryFoliageColor() {
+        return this.dryFoliageColor;
+    }
+
     public Optional<Integer> getGrassColor() {
         return this.grassColor;
     }
@@ -96,7 +102,7 @@ public class BiomeEffects {
         return this.additionsSound;
     }
 
-    public Optional<DataPool<MusicSound>> getMusic() {
+    public Optional<Pool<MusicSound>> getMusic() {
         return this.music;
     }
 
@@ -163,13 +169,14 @@ public class BiomeEffects {
         private OptionalInt waterFogColor = OptionalInt.empty();
         private OptionalInt skyColor = OptionalInt.empty();
         private Optional<Integer> foliageColor = Optional.empty();
+        private Optional<Integer> dryFoliageColor = Optional.empty();
         private Optional<Integer> grassColor = Optional.empty();
         private GrassColorModifier grassColorModifier = GrassColorModifier.NONE;
         private Optional<BiomeParticleConfig> particleConfig = Optional.empty();
         private Optional<RegistryEntry<SoundEvent>> loopSound = Optional.empty();
         private Optional<BiomeMoodSound> moodSound = Optional.empty();
         private Optional<BiomeAdditionsSound> additionsSound = Optional.empty();
-        private Optional<DataPool<MusicSound>> music = Optional.empty();
+        private Optional<Pool<MusicSound>> music = Optional.empty();
         private float musicVolume = 1.0f;
 
         public Builder fogColor(int fogColor) {
@@ -194,6 +201,11 @@ public class BiomeEffects {
 
         public Builder foliageColor(int foliageColor) {
             this.foliageColor = Optional.of(foliageColor);
+            return this;
+        }
+
+        public Builder dryFoliageColor(int dryFoliageColor) {
+            this.dryFoliageColor = Optional.of(dryFoliageColor);
             return this;
         }
 
@@ -232,15 +244,15 @@ public class BiomeEffects {
                 this.music = Optional.empty();
                 return this;
             }
-            this.music = Optional.of(DataPool.of(music));
+            this.music = Optional.of(Pool.of(music));
             return this;
         }
 
         public Builder noMusic() {
-            return this.music(DataPool.empty()).musicVolume(0.0f);
+            return this.music(Pool.empty()).musicVolume(0.0f);
         }
 
-        public Builder music(DataPool<MusicSound> music) {
+        public Builder music(Pool<MusicSound> music) {
             this.music = Optional.of(music);
             return this;
         }
@@ -251,7 +263,7 @@ public class BiomeEffects {
         }
 
         public BiomeEffects build() {
-            return new BiomeEffects(this.fogColor.orElseThrow(() -> new IllegalStateException("Missing 'fog' color.")), this.waterColor.orElseThrow(() -> new IllegalStateException("Missing 'water' color.")), this.waterFogColor.orElseThrow(() -> new IllegalStateException("Missing 'water fog' color.")), this.skyColor.orElseThrow(() -> new IllegalStateException("Missing 'sky' color.")), this.foliageColor, this.grassColor, this.grassColorModifier, this.particleConfig, this.loopSound, this.moodSound, this.additionsSound, this.music, this.musicVolume);
+            return new BiomeEffects(this.fogColor.orElseThrow(() -> new IllegalStateException("Missing 'fog' color.")), this.waterColor.orElseThrow(() -> new IllegalStateException("Missing 'water' color.")), this.waterFogColor.orElseThrow(() -> new IllegalStateException("Missing 'water fog' color.")), this.skyColor.orElseThrow(() -> new IllegalStateException("Missing 'sky' color.")), this.foliageColor, this.dryFoliageColor, this.grassColor, this.grassColorModifier, this.particleConfig, this.loopSound, this.moodSound, this.additionsSound, this.music, this.musicVolume);
         }
     }
 }

@@ -30,7 +30,7 @@ public class StrollTask {
     }
 
     public static SingleTickTask<PathAwareEntity> create(float speed, boolean strollInsideWater) {
-        return StrollTask.create(speed, entity -> FuzzyTargeting.find(entity, 10, 7), strollInsideWater ? entity -> true : entity -> !entity.isInsideWaterOrBubbleColumn());
+        return StrollTask.create(speed, entity -> FuzzyTargeting.find(entity, 10, 7), strollInsideWater ? entity -> true : entity -> !entity.isTouchingWater());
     }
 
     public static Task<PathAwareEntity> create(float speed, int horizontalRadius, int verticalRadius) {
@@ -42,7 +42,7 @@ public class StrollTask {
     }
 
     public static Task<PathAwareEntity> createDynamicRadius(float speed) {
-        return StrollTask.create(speed, StrollTask::findTargetPos, Entity::isInsideWaterOrBubbleColumn);
+        return StrollTask.create(speed, StrollTask::findTargetPos, Entity::isTouchingWater);
     }
 
     private static SingleTickTask<PathAwareEntity> create(float speed, Function<PathAwareEntity, Vec3d> targetGetter, Predicate<PathAwareEntity> shouldRun) {

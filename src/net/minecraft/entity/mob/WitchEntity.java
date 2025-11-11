@@ -30,7 +30,7 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.thrown.PotionEntity;
+import net.minecraft.entity.projectile.thrown.SplashPotionEntity;
 import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -126,7 +126,7 @@ implements RangedAttackMob {
                     this.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                     PotionContentsComponent lv2 = lv.get(DataComponentTypes.POTION_CONTENTS);
                     if (lv.isOf(Items.POTION) && lv2 != null) {
-                        lv2.forEachEffect(this::addStatusEffect);
+                        lv2.forEachEffect(this::addStatusEffect, lv.getOrDefault(DataComponentTypes.POTION_DURATION_SCALE, Float.valueOf(1.0f)).floatValue());
                     }
                     this.emitGameEvent(GameEvent.DRINK);
                     this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED).removeModifier(DRINKING_SPEED_PENALTY_MODIFIER.id());
@@ -170,7 +170,7 @@ implements RangedAttackMob {
     public void handleStatus(byte status) {
         if (status == EntityStatuses.ADD_WITCH_PARTICLES) {
             for (int i = 0; i < this.random.nextInt(35) + 10; ++i) {
-                this.getWorld().addParticle(ParticleTypes.WITCH, this.getX() + this.random.nextGaussian() * (double)0.13f, this.getBoundingBox().maxY + 0.5 + this.random.nextGaussian() * (double)0.13f, this.getZ() + this.random.nextGaussian() * (double)0.13f, 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(ParticleTypes.WITCH, this.getX() + this.random.nextGaussian() * (double)0.13f, this.getBoundingBox().maxY + 0.5 + this.random.nextGaussian() * (double)0.13f, this.getZ() + this.random.nextGaussian() * (double)0.13f, 0.0, 0.0, 0.0);
             }
         } else {
             super.handleStatus(status);
@@ -214,7 +214,7 @@ implements RangedAttackMob {
         if (world instanceof ServerWorld) {
             ServerWorld lv3 = (ServerWorld)world;
             ItemStack lv4 = PotionContentsComponent.createStack(Items.SPLASH_POTION, lv2);
-            ProjectileEntity.spawnWithVelocity(PotionEntity::new, lv3, lv4, this, d, e + h * 0.2, g, 0.75f, 8.0f);
+            ProjectileEntity.spawnWithVelocity(SplashPotionEntity::new, lv3, lv4, this, d, e + h * 0.2, g, 0.75f, 8.0f);
         }
         if (!this.isSilent()) {
             this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_WITCH_THROW, this.getSoundCategory(), 1.0f, 0.8f + this.random.nextFloat() * 0.4f);

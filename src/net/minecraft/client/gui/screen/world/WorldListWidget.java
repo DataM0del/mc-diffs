@@ -146,12 +146,12 @@ extends AlwaysSelectedEntryListWidget<Entry> {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         List<LevelSummary> list = this.tryGet();
         if (list != this.levels) {
             this.show(list);
         }
-        super.renderWidget(context, mouseX, mouseY, delta);
+        super.renderWidget(context, mouseX, mouseY, deltaTicks);
     }
 
     private void show(@Nullable List<LevelSummary> levels) {
@@ -269,7 +269,7 @@ extends AlwaysSelectedEntryListWidget<Entry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             int p = (this.client.currentScreen.width - this.client.textRenderer.getWidth(LOADING_LIST_TEXT)) / 2;
             int q = y + (entryHeight - this.client.textRenderer.fontHeight) / 2;
             context.drawTextWithShadow(this.client.textRenderer, LOADING_LIST_TEXT, p, q, Colors.WHITE);
@@ -347,7 +347,7 @@ extends AlwaysSelectedEntryListWidget<Entry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             Object string = this.level.getDisplayName();
             Object string2 = this.level.getName();
             long p = this.level.getLastPlayed();

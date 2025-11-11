@@ -98,7 +98,7 @@ extends Item {
         if (!(world.getBlockState(lv5).getBlock() instanceof FluidBlock)) {
             return ActionResult.PASS;
         }
-        if (!world.canPlayerModifyAt(user, lv5) || !user.canPlaceOn(lv5, lv4.getSide(), lv)) {
+        if (!world.canEntityModifyAt(user, lv5) || !user.canPlaceOn(lv5, lv4.getSide(), lv)) {
             return ActionResult.FAIL;
         }
         EntityType<?> lv6 = this.getEntityType(lv3.getRegistryManager(), lv);
@@ -152,8 +152,8 @@ extends Item {
             return Optional.empty();
         }
         lv.refreshPositionAndAngles(pos.getX(), pos.getY(), pos.getZ(), 0.0f, 0.0f);
+        lv.copyComponentsFrom(stack);
         world.spawnEntityAndPassengers(lv);
-        lv.setCustomName(stack.get(DataComponentTypes.CUSTOM_NAME));
         stack.decrementUnlessCreative(1, user);
         return Optional.of(lv);
     }

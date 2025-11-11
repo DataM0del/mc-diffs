@@ -52,6 +52,7 @@ implements Shearable,
 RangedAttackMob {
     private static final TrackedData<Byte> SNOW_GOLEM_FLAGS = DataTracker.registerData(SnowGolemEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final byte HAS_PUMPKIN_FLAG = 16;
+    private static final boolean DEFAULT_HAS_PUMPKIN = true;
 
     public SnowGolemEntity(EntityType<? extends SnowGolemEntity> arg, World arg2) {
         super((EntityType<? extends GolemEntity>)arg, arg2);
@@ -85,9 +86,7 @@ RangedAttackMob {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("Pumpkin")) {
-            this.setHasPumpkin(nbt.getBoolean("Pumpkin"));
-        }
+        this.setHasPumpkin(nbt.getBoolean("Pumpkin", true));
     }
 
     @Override

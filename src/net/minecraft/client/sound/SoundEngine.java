@@ -32,7 +32,6 @@ import org.lwjgl.openal.ALC11;
 import org.lwjgl.openal.ALCCapabilities;
 import org.lwjgl.openal.ALCapabilities;
 import org.lwjgl.openal.ALUtil;
-import org.lwjgl.openal.SOFTHRTF;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;
 
@@ -91,9 +90,8 @@ public class SoundEngine {
         if (!aLCCapabilities.OpenALC11) {
             throw new IllegalStateException("OpenAL 1.1 not supported");
         }
-        this.setDirectionalAudio(aLCCapabilities.ALC_SOFT_HRTF && directionalAudio);
         try (MemoryStack memoryStack = MemoryStack.stackPush();){
-            IntBuffer intBuffer = memoryStack.callocInt(3).put(6554).put(1).put(0).flip();
+            IntBuffer intBuffer = this.createAttributes(memoryStack, aLCCapabilities.ALC_SOFT_HRTF && directionalAudio);
             this.contextPointer = ALC10.alcCreateContext(this.devicePointer, intBuffer);
         }
         if (AlUtil.checkAlcErrors(this.devicePointer, "Create context")) {
@@ -119,16 +117,16 @@ public class SoundEngine {
         this.disconnectExtensionPresent = ALC10.alcIsExtensionPresent(this.devicePointer, "ALC_EXT_disconnect");
     }
 
-    private void setDirectionalAudio(boolean enabled) {
-        int i = ALC10.alcGetInteger(this.devicePointer, 6548);
-        if (i > 0) {
-            try (MemoryStack memoryStack = MemoryStack.stackPush();){
-                IntBuffer intBuffer = memoryStack.callocInt(10).put(6546).put(enabled ? 1 : 0).put(6550).put(0).put(0).flip();
-                if (!SOFTHRTF.alcResetDeviceSOFT(this.devicePointer, intBuffer)) {
-                    LOGGER.warn("Failed to reset device: {}", (Object)ALC10.alcGetString(this.devicePointer, ALC10.alcGetError(this.devicePointer)));
-                }
-            }
+    private IntBuffer createAttributes(MemoryStack stack, boolean directionalAudio) {
+        int i = 5;
+        IntBuffer intBuffer = stack.callocInt(11);
+        int j = ALC10.alcGetInteger(this.devicePointer, 6548);
+        if (j > 0) {
+            intBuffer.put(6546).put(directionalAudio ? 1 : 0);
+            intBuffer.put(6550).put(0);
         }
+        intBuffer.put(6554).put(1);
+        return intBuffer.put(0).flip();
     }
 
     private int getMonoSourceCount() {

@@ -13,9 +13,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.navigation.GuiNavigationType;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.Scroller;
@@ -23,7 +26,9 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.toast.SystemToast;
 import net.minecraft.client.util.GlfwUtil;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.Window;
 import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.util.Colors;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -65,7 +70,8 @@ public class Mouse {
         int m;
         boolean bl;
         block32: {
-            if (window != this.client.getWindow().getHandle()) {
+            Window lv = this.client.getWindow();
+            if (window != lv.getHandle()) {
                 return;
             }
             this.client.getInactivityFpsLimiter().onInput();
@@ -103,38 +109,36 @@ public class Mouse {
                         this.lockCursor();
                     }
                 } else {
-                    double d = this.x * (double)this.client.getWindow().getScaledWidth() / (double)this.client.getWindow().getWidth();
-                    double e = this.y * (double)this.client.getWindow().getScaledHeight() / (double)this.client.getWindow().getHeight();
-                    Screen lv = this.client.currentScreen;
+                    double d = this.getScaledX(lv);
+                    double e = this.getScaledY(lv);
+                    Screen lv2 = this.client.currentScreen;
                     if (bl) {
-                        lv.applyMousePressScrollNarratorDelay();
+                        lv2.applyMousePressScrollNarratorDelay();
                         try {
-                            if (lv.mouseClicked(d, e, m)) {
+                            if (lv2.mouseClicked(d, e, m)) {
                                 return;
                             }
                             break block32;
                         } catch (Throwable throwable) {
-                            CrashReport lv2 = CrashReport.create(throwable, "mouseClicked event handler");
-                            lv.addCrashReportSection(lv2);
-                            CrashReportSection lv3 = lv2.addElement("Mouse");
-                            lv3.add("Scaled X", d);
-                            lv3.add("Scaled Y", e);
-                            lv3.add("Button", m);
-                            throw new CrashException(lv2);
+                            CrashReport lv3 = CrashReport.create(throwable, "mouseClicked event handler");
+                            lv2.addCrashReportSection(lv3);
+                            CrashReportSection lv4 = lv3.addElement("Mouse");
+                            this.addCrashReportSection(lv4, lv);
+                            lv4.add("Button", m);
+                            throw new CrashException(lv3);
                         }
                     }
                     try {
-                        if (lv.mouseReleased(d, e, m)) {
+                        if (lv2.mouseReleased(d, e, m)) {
                             return;
                         }
                     } catch (Throwable throwable) {
-                        CrashReport lv2 = CrashReport.create(throwable, "mouseReleased event handler");
-                        lv.addCrashReportSection(lv2);
-                        CrashReportSection lv3 = lv2.addElement("Mouse");
-                        lv3.add("Scaled X", d);
-                        lv3.add("Scaled Y", e);
-                        lv3.add("Button", m);
-                        throw new CrashException(lv2);
+                        CrashReport lv3 = CrashReport.create(throwable, "mouseReleased event handler");
+                        lv2.addCrashReportSection(lv3);
+                        CrashReportSection lv4 = lv3.addElement("Mouse");
+                        this.addCrashReportSection(lv4, lv);
+                        lv4.add("Button", m);
+                        throw new CrashException(lv3);
                     }
                 }
             }
@@ -158,6 +162,11 @@ public class Mouse {
         }
     }
 
+    public void addCrashReportSection(CrashReportSection section, Window window) {
+        section.add("Mouse location", () -> String.format(Locale.ROOT, "Scaled: (%f, %f). Absolute: (%f, %f)", Mouse.scaleX(window, this.x), Mouse.scaleY(window, this.y), this.x, this.y));
+        section.add("Screen size", () -> String.format(Locale.ROOT, "Scaled: (%d, %d). Absolute: (%d, %d). Scale factor of %f", window.getScaledWidth(), window.getScaledHeight(), window.getFramebufferWidth(), window.getFramebufferHeight(), window.getScaleFactor()));
+    }
+
     private void onMouseScroll(long window, double horizontal, double vertical) {
         if (window == MinecraftClient.getInstance().getWindow().getHandle()) {
             this.client.getInactivityFpsLimiter().onInput();
@@ -167,8 +176,8 @@ public class Mouse {
             double h = (bl ? Math.signum(vertical) : vertical) * f;
             if (this.client.getOverlay() == null) {
                 if (this.client.currentScreen != null) {
-                    double i = this.x * (double)this.client.getWindow().getScaledWidth() / (double)this.client.getWindow().getWidth();
-                    double j = this.y * (double)this.client.getWindow().getScaledHeight() / (double)this.client.getWindow().getHeight();
+                    double i = this.getScaledX(this.client.getWindow());
+                    double j = this.getScaledY(this.client.getWindow());
                     this.client.currentScreen.mouseScrolled(i, j, g, h);
                     this.client.currentScreen.applyMousePressScrollNarratorDelay();
                 } else if (this.client.player != null) {
@@ -187,7 +196,7 @@ public class Mouse {
                         }
                     } else {
                         PlayerInventory lv = this.client.player.getInventory();
-                        lv.setSelectedSlot(Scroller.scrollCycling(k, lv.selectedSlot, PlayerInventory.getHotbarSize()));
+                        lv.setSelectedSlot(Scroller.scrollCycling(k, lv.getSelectedSlot(), PlayerInventory.getHotbarSize()));
                     }
                 }
             }
@@ -256,30 +265,29 @@ public class Mouse {
                 this.client.getInactivityFpsLimiter().onInput();
             }
             if (lv != null && this.client.getOverlay() == null && bl) {
-                double f = this.x * (double)this.client.getWindow().getScaledWidth() / (double)this.client.getWindow().getWidth();
-                double g = this.y * (double)this.client.getWindow().getScaledHeight() / (double)this.client.getWindow().getHeight();
+                Window lv2 = this.client.getWindow();
+                double f = this.getScaledX(lv2);
+                double g = this.getScaledY(lv2);
                 try {
                     lv.mouseMoved(f, g);
                 } catch (Throwable throwable) {
-                    CrashReport lv2 = CrashReport.create(throwable, "mouseMoved event handler");
-                    lv.addCrashReportSection(lv2);
-                    CrashReportSection lv3 = lv2.addElement("Mouse");
-                    lv3.add("Scaled X", f);
-                    lv3.add("Scaled Y", g);
-                    throw new CrashException(lv2);
+                    CrashReport lv3 = CrashReport.create(throwable, "mouseMoved event handler");
+                    lv.addCrashReportSection(lv3);
+                    CrashReportSection lv4 = lv3.addElement("Mouse");
+                    this.addCrashReportSection(lv4, lv2);
+                    throw new CrashException(lv3);
                 }
                 if (this.activeButton != -1 && this.glfwTime > 0.0) {
-                    double h = this.cursorDeltaX * (double)this.client.getWindow().getScaledWidth() / (double)this.client.getWindow().getWidth();
-                    double i = this.cursorDeltaY * (double)this.client.getWindow().getScaledHeight() / (double)this.client.getWindow().getHeight();
+                    double h = Mouse.scaleX(lv2, this.cursorDeltaX);
+                    double i = Mouse.scaleY(lv2, this.cursorDeltaY);
                     try {
                         lv.mouseDragged(f, g, this.activeButton, h, i);
                     } catch (Throwable throwable2) {
-                        CrashReport lv4 = CrashReport.create(throwable2, "mouseDragged event handler");
-                        lv.addCrashReportSection(lv4);
-                        CrashReportSection lv5 = lv4.addElement("Mouse");
-                        lv5.add("Scaled X", f);
-                        lv5.add("Scaled Y", g);
-                        throw new CrashException(lv4);
+                        CrashReport lv5 = CrashReport.create(throwable2, "mouseDragged event handler");
+                        lv.addCrashReportSection(lv5);
+                        CrashReportSection lv6 = lv5.addElement("Mouse");
+                        this.addCrashReportSection(lv6, lv2);
+                        throw new CrashException(lv5);
                     }
                 }
                 lv.applyMouseMoveNarratorDelay();
@@ -290,6 +298,22 @@ public class Mouse {
         }
         this.cursorDeltaX = 0.0;
         this.cursorDeltaY = 0.0;
+    }
+
+    public static double scaleX(Window window, double x) {
+        return x * (double)window.getScaledWidth() / (double)window.getWidth();
+    }
+
+    public double getScaledX(Window window) {
+        return Mouse.scaleX(window, this.x);
+    }
+
+    public static double scaleY(Window window, double y) {
+        return y * (double)window.getScaledHeight() / (double)window.getHeight();
+    }
+
+    public double getScaledY(Window window) {
+        return Mouse.scaleY(window, this.y);
     }
 
     private void updateMouse(double timeDelta) {
@@ -383,6 +407,14 @@ public class Mouse {
 
     public void setResolutionChanged() {
         this.hasResolutionChanged = true;
+    }
+
+    public void drawScaledPos(TextRenderer textRenderer, DrawContext context) {
+        Window lv = this.client.getWindow();
+        double d = this.getScaledX(lv);
+        double e = this.getScaledY(lv) - 8.0;
+        String string = String.format(Locale.ROOT, "%.0f,%.0f", d, e);
+        context.drawTextWithShadow(textRenderer, string, (int)d, (int)e, Colors.WHITE);
     }
 }
 

@@ -11,13 +11,13 @@ import java.util.function.ToIntFunction;
 import net.minecraft.util.math.MathHelper;
 
 public class ValueLists {
-    private static <T> IntFunction<T> createIdToValueFunction(ToIntFunction<T> valueToIdFunction, T[] values) {
+    private static <T> IntFunction<T> createIndexToValueFunction(ToIntFunction<T> valueToIndexFunction, T[] values) {
         if (values.length == 0) {
             throw new IllegalArgumentException("Empty value list");
         }
         Int2ObjectOpenHashMap<T> int2ObjectMap = new Int2ObjectOpenHashMap<T>();
         for (T object : values) {
-            int i = valueToIdFunction.applyAsInt(object);
+            int i = valueToIndexFunction.applyAsInt(object);
             T object2 = int2ObjectMap.put(i, object);
             if (object2 == null) continue;
             throw new IllegalArgumentException("Duplicate entry on id " + i + ": current=" + String.valueOf(object) + ", previous=" + String.valueOf(object2));
@@ -25,8 +25,8 @@ public class ValueLists {
         return int2ObjectMap;
     }
 
-    public static <T> IntFunction<T> createIdToValueFunction(ToIntFunction<T> valueToIdFunction, T[] values, T fallback) {
-        IntFunction intFunction = ValueLists.createIdToValueFunction(valueToIdFunction, values);
+    public static <T> IntFunction<T> createIndexToValueFunction(ToIntFunction<T> valueToIndexFunction, T[] values, T fallback) {
+        IntFunction intFunction = ValueLists.createIndexToValueFunction(valueToIndexFunction, values);
         return index -> Objects.requireNonNullElse(intFunction.apply(index), fallback);
     }
 
@@ -55,8 +55,8 @@ public class ValueLists {
         return objects2;
     }
 
-    public static <T> IntFunction<T> createIdToValueFunction(ToIntFunction<T> valueToIdFunction, T[] values, OutOfBoundsHandling outOfBoundsHandling) {
-        Object[] objects2 = ValueLists.validate(valueToIdFunction, values);
+    public static <T> IntFunction<T> createIndexToValueFunction(ToIntFunction<T> valueToIndexFunction, T[] values, OutOfBoundsHandling outOfBoundsHandling) {
+        Object[] objects2 = ValueLists.validate(valueToIndexFunction, values);
         int i = objects2.length;
         return switch (outOfBoundsHandling.ordinal()) {
             default -> throw new MatchException(null, null);

@@ -5,6 +5,7 @@ package net.minecraft.block.entity;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -15,10 +16,12 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.Stainable;
+import net.minecraft.block.entity.BeamEmitter;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.LockableContainerBlockEntity;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -27,7 +30,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.ContainerLock;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.Registries;
@@ -44,7 +47,7 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Nameable;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -56,7 +59,8 @@ import org.jetbrains.annotations.Nullable;
 public class BeaconBlockEntity
 extends BlockEntity
 implements NamedScreenHandlerFactory,
-Nameable {
+Nameable,
+BeamEmitter {
     private static final int field_31304 = 4;
     public static final List<List<RegistryEntry<StatusEffect>>> EFFECTS_BY_LEVEL = List.of(List.of(StatusEffects.SPEED, StatusEffects.HASTE), List.of(StatusEffects.RESISTANCE, StatusEffects.JUMP_BOOST), List.of(StatusEffects.STRENGTH), List.of(StatusEffects.REGENERATION));
     private static final Set<RegistryEntry<StatusEffect>> EFFECTS = EFFECTS_BY_LEVEL.stream().flatMap(Collection::stream).collect(Collectors.toSet());
@@ -68,8 +72,8 @@ Nameable {
     private static final Text CONTAINER_NAME_TEXT = Text.translatable("container.beacon");
     private static final String PRIMARY_EFFECT_NBT_KEY = "primary_effect";
     private static final String SECONDARY_EFFECT_NBT_KEY = "secondary_effect";
-    List<BeamSegment> beamSegments = Lists.newArrayList();
-    private List<BeamSegment> field_19178 = Lists.newArrayList();
+    List<BeamEmitter.BeamSegment> beamSegments = new ArrayList<BeamEmitter.BeamSegment>();
+    private List<BeamEmitter.BeamSegment> field_19178 = new ArrayList<BeamEmitter.BeamSegment>();
     int level;
     private int minY;
     @Nullable
@@ -139,7 +143,7 @@ Nameable {
         } else {
             lv = new BlockPos(i, blockEntity.minY + 1, k);
         }
-        BeamSegment lv2 = blockEntity.field_19178.isEmpty() ? null : blockEntity.field_19178.get(blockEntity.field_19178.size() - 1);
+        BeamEmitter.BeamSegment lv2 = blockEntity.field_19178.isEmpty() ? null : blockEntity.field_19178.get(blockEntity.field_19178.size() - 1);
         int l = world.getTopY(Heightmap.Type.WORLD_SURFACE, i, k);
         for (m = 0; m < 10 && lv.getY() <= l; ++m) {
             block18: {
@@ -153,15 +157,15 @@ Nameable {
                         Stainable lv5 = (Stainable)((Object)lv4);
                         n = lv5.getColor().getEntityColor();
                         if (blockEntity.field_19178.size() > 1) break block17;
-                        lv2 = new BeamSegment(n);
+                        lv2 = new BeamEmitter.BeamSegment(n);
                         blockEntity.field_19178.add(lv2);
                         break block18;
                     }
                     if (lv2 == null) break block18;
-                    if (n == lv2.color) {
+                    if (n == lv2.getColor()) {
                         lv2.increaseHeight();
                     } else {
-                        lv2 = new BeamSegment(ColorHelper.average(lv2.color, n));
+                        lv2 = new BeamEmitter.BeamSegment(ColorHelper.average(lv2.getColor(), n));
                         blockEntity.field_19178.add(lv2);
                     }
                     break block18;
@@ -257,7 +261,8 @@ Nameable {
         world.playSound(null, pos, sound, SoundCategory.BLOCKS, 1.0f, 1.0f);
     }
 
-    public List<BeamSegment> getBeamSegments() {
+    @Override
+    public List<BeamEmitter.BeamSegment> getBeamSegments() {
         return this.level == 0 ? ImmutableList.of() : this.beamSegments;
     }
 
@@ -278,14 +283,7 @@ Nameable {
 
     @Nullable
     private static RegistryEntry<StatusEffect> readStatusEffect(NbtCompound nbt, String key) {
-        if (nbt.contains(key, NbtElement.STRING_TYPE)) {
-            Identifier lv = Identifier.tryParse(nbt.getString(key));
-            if (lv == null) {
-                return null;
-            }
-            return Registries.STATUS_EFFECT.getEntry(lv).map(BeaconBlockEntity::getEffectOrNull).orElse(null);
-        }
-        return null;
+        return nbt.get(key, Registries.STATUS_EFFECT.getEntryCodec()).filter(EFFECTS::contains).orElse(null);
     }
 
     @Override
@@ -293,9 +291,7 @@ Nameable {
         super.readNbt(nbt, registries);
         this.primary = BeaconBlockEntity.readStatusEffect(nbt, PRIMARY_EFFECT_NBT_KEY);
         this.secondary = BeaconBlockEntity.readStatusEffect(nbt, SECONDARY_EFFECT_NBT_KEY);
-        if (nbt.contains("CustomName", NbtElement.STRING_TYPE)) {
-            this.customName = BeaconBlockEntity.tryParseCustomName(nbt.getString("CustomName"), registries);
-        }
+        this.customName = BeaconBlockEntity.tryParseCustomName(nbt.get("CustomName"), registries);
         this.lock = ContainerLock.fromNbt(nbt, registries);
     }
 
@@ -305,9 +301,7 @@ Nameable {
         BeaconBlockEntity.writeStatusEffect(nbt, PRIMARY_EFFECT_NBT_KEY, this.primary);
         BeaconBlockEntity.writeStatusEffect(nbt, SECONDARY_EFFECT_NBT_KEY, this.secondary);
         nbt.putInt("Levels", this.level);
-        if (this.customName != null) {
-            nbt.putString("CustomName", Text.Serialization.toJsonString(this.customName, registries));
-        }
+        nbt.putNullable("CustomName", TextCodecs.CODEC, registries.getOps(NbtOps.INSTANCE), this.customName);
         this.lock.writeNbt(nbt, registries);
     }
 
@@ -344,7 +338,7 @@ Nameable {
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         this.customName = components.get(DataComponentTypes.CUSTOM_NAME);
         this.lock = components.getOrDefault(DataComponentTypes.LOCK, ContainerLock.EMPTY);
@@ -373,28 +367,6 @@ Nameable {
 
     public /* synthetic */ Packet toUpdatePacket() {
         return this.toUpdatePacket();
-    }
-
-    public static class BeamSegment {
-        final int color;
-        private int height;
-
-        public BeamSegment(int color) {
-            this.color = color;
-            this.height = 1;
-        }
-
-        protected void increaseHeight() {
-            ++this.height;
-        }
-
-        public int getColor() {
-            return this.color;
-        }
-
-        public int getHeight() {
-            return this.height;
-        }
     }
 }
 

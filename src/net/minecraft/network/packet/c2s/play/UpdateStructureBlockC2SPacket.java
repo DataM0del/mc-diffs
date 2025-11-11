@@ -23,6 +23,7 @@ implements Packet<ServerPlayPacketListener> {
     private static final int IGNORE_ENTITIES_MASK = 1;
     private static final int SHOW_AIR_MASK = 2;
     private static final int SHOW_BOUNDING_BOX_MASK = 4;
+    private static final int STRICT_MASK = 8;
     private final BlockPos pos;
     private final StructureBlockBlockEntity.Action action;
     private final StructureBlockMode mode;
@@ -33,12 +34,13 @@ implements Packet<ServerPlayPacketListener> {
     private final BlockRotation rotation;
     private final String metadata;
     private final boolean ignoreEntities;
+    private final boolean strict;
     private final boolean showAir;
     private final boolean showBoundingBox;
     private final float integrity;
     private final long seed;
 
-    public UpdateStructureBlockC2SPacket(BlockPos pos, StructureBlockBlockEntity.Action action, StructureBlockMode mode, String templateName, BlockPos offset, Vec3i size, BlockMirror mirror, BlockRotation rotation, String metadata, boolean ignoreEntities, boolean showAir, boolean showBoundingBox, float integrity, long seed) {
+    public UpdateStructureBlockC2SPacket(BlockPos pos, StructureBlockBlockEntity.Action action, StructureBlockMode mode, String templateName, BlockPos offset, Vec3i size, BlockMirror mirror, BlockRotation rotation, String metadata, boolean ignoreEntities, boolean strict, boolean showAir, boolean showBoundingBox, float integrity, long seed) {
         this.pos = pos;
         this.action = action;
         this.mode = mode;
@@ -49,6 +51,7 @@ implements Packet<ServerPlayPacketListener> {
         this.rotation = rotation;
         this.metadata = metadata;
         this.ignoreEntities = ignoreEntities;
+        this.strict = strict;
         this.showAir = showAir;
         this.showBoundingBox = showBoundingBox;
         this.integrity = integrity;
@@ -71,6 +74,7 @@ implements Packet<ServerPlayPacketListener> {
         this.seed = buf.readVarLong();
         byte k = buf.readByte();
         this.ignoreEntities = (k & 1) != 0;
+        this.strict = (k & 8) != 0;
         this.showAir = (k & 2) != 0;
         this.showBoundingBox = (k & 4) != 0;
     }
@@ -100,6 +104,9 @@ implements Packet<ServerPlayPacketListener> {
         }
         if (this.showBoundingBox) {
             i |= 4;
+        }
+        if (this.strict) {
+            i |= 8;
         }
         buf.writeByte(i);
     }
@@ -152,6 +159,10 @@ implements Packet<ServerPlayPacketListener> {
 
     public boolean shouldIgnoreEntities() {
         return this.ignoreEntities;
+    }
+
+    public boolean isStrict() {
+        return this.strict;
     }
 
     public boolean shouldShowAir() {

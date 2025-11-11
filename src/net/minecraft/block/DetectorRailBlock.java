@@ -13,6 +13,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.RailPlacementHelper;
 import net.minecraft.block.enums.RailShape;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.entity.vehicle.CommandBlockMinecartEntity;
 import net.minecraft.inventory.Inventory;
@@ -55,7 +56,7 @@ extends AbstractRailBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (world.isClient) {
             return;
         }
@@ -101,16 +102,16 @@ extends AbstractRailBlock {
             lv = (BlockState)state.with(POWERED, true);
             world.setBlockState(pos, lv, Block.NOTIFY_ALL);
             this.updateNearbyRails(world, pos, lv, true);
-            world.updateNeighborsAlways(pos, this);
-            world.updateNeighborsAlways(pos.down(), this);
+            world.updateNeighbors(pos, this);
+            world.updateNeighbors(pos.down(), this);
             world.scheduleBlockRerenderIfNeeded(pos, state, lv);
         }
         if (!bl2 && bl) {
             lv = (BlockState)state.with(POWERED, false);
             world.setBlockState(pos, lv, Block.NOTIFY_ALL);
             this.updateNearbyRails(world, pos, lv, false);
-            world.updateNeighborsAlways(pos, this);
-            world.updateNeighborsAlways(pos.down(), this);
+            world.updateNeighbors(pos, this);
+            world.updateNeighbors(pos.down(), this);
             world.scheduleBlockRerenderIfNeeded(pos, state, lv);
         }
         if (bl2) {

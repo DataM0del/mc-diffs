@@ -34,7 +34,7 @@ public enum CookingRecipeCategory implements StringIdentifiable
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(category -> category.id, CookingRecipeCategory.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        BY_ID = ValueLists.createIndexToValueFunction(category -> category.id, CookingRecipeCategory.values(), ValueLists.OutOfBoundsHandling.ZERO);
         CODEC = StringIdentifiable.createCodec(CookingRecipeCategory::values);
         PACKET_CODEC = PacketCodecs.indexed(BY_ID, category -> category.id);
     }

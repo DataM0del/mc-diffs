@@ -51,6 +51,7 @@ public final class ItemTags {
     public static final TagKey<Item> LEAVES = ItemTags.of("leaves");
     public static final TagKey<Item> TRAPDOORS = ItemTags.of("trapdoors");
     public static final TagKey<Item> SMALL_FLOWERS = ItemTags.of("small_flowers");
+    public static final TagKey<Item> FLOWERS = ItemTags.of("flowers");
     public static final TagKey<Item> BEDS = ItemTags.of("beds");
     public static final TagKey<Item> FENCES = ItemTags.of("fences");
     public static final TagKey<Item> PIGLIN_REPELLENTS = ItemTags.of("piglin_repellents");
@@ -60,6 +61,7 @@ public final class ItemTags {
     public static final TagKey<Item> DUPLICATES_ALLAYS = ItemTags.of("duplicates_allays");
     public static final TagKey<Item> BREWING_FUEL = ItemTags.of("brewing_fuel");
     public static final TagKey<Item> SHULKER_BOXES = ItemTags.of("shulker_boxes");
+    public static final TagKey<Item> EGGS = ItemTags.of("eggs");
     public static final TagKey<Item> MEAT = ItemTags.of("meat");
     public static final TagKey<Item> SNIFFER_FOOD = ItemTags.of("sniffer_food");
     public static final TagKey<Item> PIGLIN_FOOD = ItemTags.of("piglin_food");
@@ -156,6 +158,7 @@ public final class ItemTags {
     public static final TagKey<Item> DYEABLE = ItemTags.of("dyeable");
     public static final TagKey<Item> FURNACE_MINECART_FUEL = ItemTags.of("furnace_minecart_fuel");
     public static final TagKey<Item> BUNDLES = ItemTags.of("bundles");
+    public static final TagKey<Item> BOOK_CLONING_TARGET = ItemTags.of("book_cloning_target");
     public static final TagKey<Item> SKELETON_PREFERRED_WEAPONS = ItemTags.of("skeleton_preferred_weapons");
     public static final TagKey<Item> DROWNED_PREFERRED_WEAPONS = ItemTags.of("drowned_preferred_weapons");
     public static final TagKey<Item> PIGLIN_PREFERRED_WEAPONS = ItemTags.of("piglin_preferred_weapons");

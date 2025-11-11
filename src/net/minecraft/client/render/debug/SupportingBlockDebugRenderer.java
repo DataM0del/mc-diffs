@@ -78,7 +78,7 @@ implements DebugRenderer.Renderer {
         double o = l + 1.0 + 4.0 * dilation;
         double p = m + 1.0 + 4.0 * dilation;
         VertexRendering.drawBox(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), k, l, m, n, o, p, red, green, blue, 0.4f);
-        DebugRenderer.drawVoxelShapeOutlines(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), this.client.world.getBlockState(pos).getCollisionShape(this.client.world, pos, ShapeContext.absent()).offset(pos.getX(), pos.getY(), pos.getZ()), -cameraX, -cameraY, -cameraZ, red, green, blue, 1.0f, false);
+        DebugRenderer.drawVoxelShapeOutlines(matrices, vertexConsumers.getBuffer(RenderLayer.getLines()), this.client.world.getBlockState(pos).getCollisionShape(this.client.world, pos, ShapeContext.absent()).offset(pos), -cameraX, -cameraY, -cameraZ, red, green, blue, 1.0f, false);
     }
 }
 

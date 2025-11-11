@@ -44,7 +44,7 @@ public enum AttackIndicator implements TranslatableOption
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(AttackIndicator::getId, AttackIndicator.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(AttackIndicator::getId, AttackIndicator.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

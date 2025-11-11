@@ -3,34 +3,38 @@
  */
 package net.minecraft.nbt;
 
-import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
+import com.google.common.annotations.VisibleForTesting;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.nbt.AbstractNbtList;
+import net.minecraft.nbt.AbstractNbtNumber;
 import net.minecraft.nbt.InvalidNbtException;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtDouble;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtFloat;
-import net.minecraft.nbt.NbtInt;
 import net.minecraft.nbt.NbtIntArray;
 import net.minecraft.nbt.NbtLongArray;
-import net.minecraft.nbt.NbtShort;
 import net.minecraft.nbt.NbtSizeTracker;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.NbtTypes;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
+import org.jetbrains.annotations.Nullable;
 
-public class NbtList
-extends AbstractNbtList<NbtElement> {
-    private static final int SIZE = 37;
+public final class NbtList
+extends AbstractList<NbtElement>
+implements AbstractNbtList {
+    private static final String HOMOGENIZED_ENTRY_KEY = "";
+    private static final int SIZE = 36;
     public static final NbtType<NbtList> TYPE = new NbtType.OfVariableSize<NbtList>(){
 
         /*
@@ -48,7 +52,7 @@ extends AbstractNbtList<NbtElement> {
         }
 
         private static NbtList readList(DataInput input, NbtSizeTracker tracker) throws IOException {
-            tracker.add(37L);
+            tracker.add(36L);
             byte b = input.readByte();
             int i = input.readInt();
             if (b == 0 && i > 0) {
@@ -56,11 +60,11 @@ extends AbstractNbtList<NbtElement> {
             }
             tracker.add(4L, i);
             NbtType<?> lv = NbtTypes.byId(b);
-            ArrayList<NbtElement> list = Lists.newArrayListWithCapacity(i);
+            NbtList lv2 = new NbtList(new ArrayList<NbtElement>(i));
             for (int j = 0; j < i; ++j) {
-                list.add((NbtElement)lv.read(input, tracker));
+                lv2.unwrapAndAdd((NbtElement)lv.read(input, tracker));
             }
-            return new NbtList(list, b);
+            return lv2;
         }
 
         /*
@@ -84,7 +88,7 @@ extends AbstractNbtList<NbtElement> {
             /*
              * This method has failed to decompile.  When submitting a bug report, please provide this stack trace, and (if you hold appropriate legal rights) the relevant class file.
              * 
-             * org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [4[SWITCH], 8[CASE]], but top level block is 9[SWITCH]
+             * org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [8[CASE], 4[SWITCH]], but top level block is 9[SWITCH]
              *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op04StructuredStatement.processEndingBlocks(Op04StructuredStatement.java:435)
              *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op04StructuredStatement.buildNestedBlocks(Op04StructuredStatement.java:484)
              *     at org.benf.cfr.reader.bytecode.analysis.opgraph.Op03SimpleStatement.createInitialStructuredBlock(Op03SimpleStatement.java:736)
@@ -136,30 +140,79 @@ extends AbstractNbtList<NbtElement> {
         }
     };
     private final List<NbtElement> value;
-    private byte type;
-
-    NbtList(List<NbtElement> list, byte type) {
-        this.value = list;
-        this.type = type;
-    }
 
     public NbtList() {
-        this(Lists.newArrayList(), NbtElement.END_TYPE);
+        this(new ArrayList<NbtElement>());
+    }
+
+    NbtList(List<NbtElement> value) {
+        this.value = value;
+    }
+
+    private static NbtElement unwrap(NbtCompound nbt) {
+        NbtElement lv;
+        if (nbt.getSize() == 1 && (lv = nbt.get(HOMOGENIZED_ENTRY_KEY)) != null) {
+            return lv;
+        }
+        return nbt;
+    }
+
+    private static boolean isConvertedEntry(NbtCompound nbt) {
+        return nbt.getSize() == 1 && nbt.contains(HOMOGENIZED_ENTRY_KEY);
+    }
+
+    private static NbtElement wrapIfNeeded(byte type, NbtElement value) {
+        NbtCompound lv;
+        if (type != 10) {
+            return value;
+        }
+        if (value instanceof NbtCompound && !NbtList.isConvertedEntry(lv = (NbtCompound)value)) {
+            return lv;
+        }
+        return NbtList.convertToCompound(value);
+    }
+
+    private static NbtCompound convertToCompound(NbtElement nbt) {
+        return new NbtCompound(Map.of(HOMOGENIZED_ENTRY_KEY, nbt));
     }
 
     @Override
     public void write(DataOutput output) throws IOException {
-        this.type = this.value.isEmpty() ? (byte)0 : this.value.get(0).getType();
-        output.writeByte(this.type);
+        byte b = this.getValueType();
+        output.writeByte(b);
         output.writeInt(this.value.size());
         for (NbtElement lv : this.value) {
-            lv.write(output);
+            NbtList.wrapIfNeeded(b, lv).write(output);
+        }
+    }
+
+    @VisibleForTesting
+    byte getValueType() {
+        byte b = NbtElement.END_TYPE;
+        for (NbtElement lv : this.value) {
+            byte c = lv.getType();
+            if (b == 0) {
+                b = c;
+                continue;
+            }
+            if (b == c) continue;
+            return 10;
+        }
+        return b;
+    }
+
+    public void unwrapAndAdd(NbtElement nbt) {
+        if (nbt instanceof NbtCompound) {
+            NbtCompound lv = (NbtCompound)nbt;
+            this.add(NbtList.unwrap(lv));
+        } else {
+            this.add(nbt);
         }
     }
 
     @Override
     public int getSizeInBytes() {
-        int i = 37;
+        int i = 36;
         i += 4 * this.value.size();
         for (NbtElement lv : this.value) {
             i += lv.getSizeInBytes();
@@ -178,20 +231,14 @@ extends AbstractNbtList<NbtElement> {
 
     @Override
     public String toString() {
-        return this.asString();
-    }
-
-    private void forgetTypeIfEmpty() {
-        if (this.value.isEmpty()) {
-            this.type = 0;
-        }
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitList(this);
+        return lv.getString();
     }
 
     @Override
     public NbtElement remove(int i) {
-        NbtElement lv = this.value.remove(i);
-        this.forgetTypeIfEmpty();
-        return lv;
+        return this.value.remove(i);
     }
 
     @Override
@@ -199,79 +246,129 @@ extends AbstractNbtList<NbtElement> {
         return this.value.isEmpty();
     }
 
-    public NbtCompound getCompound(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.COMPOUND_TYPE) {
-            return (NbtCompound)lv;
+    public Optional<NbtCompound> getCompound(int index) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof NbtCompound) {
+            NbtCompound lv = (NbtCompound)nbtElement;
+            return Optional.of(lv);
         }
-        return new NbtCompound();
+        return Optional.empty();
     }
 
-    public NbtList getList(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.LIST_TYPE) {
-            return (NbtList)lv;
-        }
-        return new NbtList();
+    public NbtCompound getCompoundOrEmpty(int index) {
+        return this.getCompound(index).orElseGet(NbtCompound::new);
     }
 
-    public short getShort(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.SHORT_TYPE) {
-            return ((NbtShort)lv).shortValue();
+    public Optional<NbtList> getList(int index) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof NbtList) {
+            NbtList lv = (NbtList)nbtElement;
+            return Optional.of(lv);
         }
-        return 0;
+        return Optional.empty();
     }
 
-    public int getInt(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.INT_TYPE) {
-            return ((NbtInt)lv).intValue();
-        }
-        return 0;
+    public NbtList getListOrEmpty(int index) {
+        return this.getList(index).orElseGet(NbtList::new);
     }
 
-    public int[] getIntArray(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.INT_ARRAY_TYPE) {
-            return ((NbtIntArray)lv).getIntArray();
-        }
-        return new int[0];
+    public Optional<Short> getShort(int index) {
+        return this.getOptional(index).flatMap(NbtElement::asShort);
     }
 
-    public long[] getLongArray(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.LONG_ARRAY_TYPE) {
-            return ((NbtLongArray)lv).getLongArray();
+    public short getShort(int index, short fallback) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.shortValue();
         }
-        return new long[0];
+        return fallback;
     }
 
-    public double getDouble(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.DOUBLE_TYPE) {
-            return ((NbtDouble)lv).doubleValue();
-        }
-        return 0.0;
+    public Optional<Integer> getInt(int index) {
+        return this.getOptional(index).flatMap(NbtElement::asInt);
     }
 
-    public float getFloat(int index) {
-        NbtElement lv;
-        if (index >= 0 && index < this.value.size() && (lv = this.value.get(index)).getType() == NbtElement.FLOAT_TYPE) {
-            return ((NbtFloat)lv).floatValue();
+    public int getInt(int index, int fallback) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.intValue();
         }
-        return 0.0f;
+        return fallback;
     }
 
-    public String getString(int index) {
-        if (index < 0 || index >= this.value.size()) {
-            return "";
+    public Optional<int[]> getIntArray(int index) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof NbtIntArray) {
+            NbtIntArray lv = (NbtIntArray)nbtElement;
+            return Optional.of(lv.getIntArray());
         }
-        NbtElement lv = this.value.get(index);
-        if (lv.getType() == NbtElement.STRING_TYPE) {
-            return lv.asString();
+        return Optional.empty();
+    }
+
+    public Optional<long[]> getLongArray(int index) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof NbtLongArray) {
+            NbtLongArray lv = (NbtLongArray)nbtElement;
+            return Optional.of(lv.getLongArray());
         }
-        return lv.toString();
+        return Optional.empty();
+    }
+
+    public Optional<Double> getDouble(int index) {
+        return this.getOptional(index).flatMap(NbtElement::asDouble);
+    }
+
+    public double getDouble(int index, double fallback) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.doubleValue();
+        }
+        return fallback;
+    }
+
+    public Optional<Float> getFloat(int index) {
+        return this.getOptional(index).flatMap(NbtElement::asFloat);
+    }
+
+    public float getFloat(int index, float fallback) {
+        NbtElement nbtElement = this.getNullable(index);
+        if (nbtElement instanceof AbstractNbtNumber) {
+            AbstractNbtNumber lv = (AbstractNbtNumber)nbtElement;
+            return lv.floatValue();
+        }
+        return fallback;
+    }
+
+    public Optional<String> getString(int index) {
+        return this.getOptional(index).flatMap(NbtElement::asString);
+    }
+
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    public String getString(int index, String fallback) {
+        NbtElement lv = this.getNullable(index);
+        if (!(lv instanceof NbtString)) return fallback;
+        NbtString nbtString = (NbtString)lv;
+        try {
+            String string = nbtString.value();
+            return string;
+        } catch (Throwable throwable) {
+            throw new MatchException(throwable.toString(), throwable);
+        }
+    }
+
+    @Nullable
+    private NbtElement getNullable(int index) {
+        return index >= 0 && index < this.value.size() ? this.value.get(index) : null;
+    }
+
+    private Optional<NbtElement> getOptional(int index) {
+        return Optional.ofNullable(this.getNullable(index));
     }
 
     @Override
@@ -286,54 +383,38 @@ extends AbstractNbtList<NbtElement> {
 
     @Override
     public NbtElement set(int i, NbtElement arg) {
-        NbtElement lv = this.get(i);
-        if (!this.setElement(i, arg)) {
-            throw new UnsupportedOperationException(String.format(Locale.ROOT, "Trying to add tag of type %d to list of %d", arg.getType(), this.type));
-        }
-        return lv;
+        return this.value.set(i, arg);
     }
 
     @Override
     public void add(int i, NbtElement arg) {
-        if (!this.addElement(i, arg)) {
-            throw new UnsupportedOperationException(String.format(Locale.ROOT, "Trying to add tag of type %d to list of %d", arg.getType(), this.type));
-        }
+        this.value.add(i, arg);
     }
 
     @Override
     public boolean setElement(int index, NbtElement element) {
-        if (this.canAdd(element)) {
-            this.value.set(index, element);
-            return true;
-        }
-        return false;
+        this.value.set(index, element);
+        return true;
     }
 
     @Override
     public boolean addElement(int index, NbtElement element) {
-        if (this.canAdd(element)) {
-            this.value.add(index, element);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean canAdd(NbtElement element) {
-        if (element.getType() == 0) {
-            return false;
-        }
-        if (this.type == 0) {
-            this.type = element.getType();
-            return true;
-        }
-        return this.type == element.getType();
+        this.value.add(index, element);
+        return true;
     }
 
     @Override
     public NbtList copy() {
-        List<NbtElement> iterable = NbtTypes.byId(this.type).isImmutable() ? this.value : Iterables.transform(this.value, NbtElement::copy);
-        ArrayList<NbtElement> list = Lists.newArrayList(iterable);
-        return new NbtList(list, this.type);
+        ArrayList<NbtElement> list = new ArrayList<NbtElement>(this.value.size());
+        for (NbtElement lv : this.value) {
+            list.add(lv.copy());
+        }
+        return new NbtList(list);
+    }
+
+    @Override
+    public Optional<NbtList> asNbtList() {
+        return Optional.of(this);
     }
 
     @Override
@@ -350,24 +431,33 @@ extends AbstractNbtList<NbtElement> {
     }
 
     @Override
+    public Stream<NbtElement> stream() {
+        return super.stream();
+    }
+
+    public Stream<NbtCompound> streamCompounds() {
+        return this.stream().mapMulti((nbt, callback) -> {
+            if (nbt instanceof NbtCompound) {
+                NbtCompound lv = (NbtCompound)nbt;
+                callback.accept(lv);
+            }
+        });
+    }
+
+    @Override
     public void accept(NbtElementVisitor visitor) {
         visitor.visitList(this);
     }
 
     @Override
-    public byte getHeldType() {
-        return this.type;
-    }
-
-    @Override
     public void clear() {
         this.value.clear();
-        this.type = 0;
     }
 
     @Override
     public NbtScanner.Result doAccept(NbtScanner visitor) {
-        switch (visitor.visitListMeta(NbtTypes.byId(this.type), this.value.size())) {
+        byte b = this.getValueType();
+        switch (visitor.visitListMeta(NbtTypes.byId(b), this.value.size())) {
             case HALT: {
                 return NbtScanner.Result.HALT;
             }
@@ -376,7 +466,7 @@ extends AbstractNbtList<NbtElement> {
             }
         }
         block13: for (int i = 0; i < this.value.size(); ++i) {
-            NbtElement lv = this.value.get(i);
+            NbtElement lv = NbtList.wrapIfNeeded(b, this.value.get(i));
             switch (visitor.startListItem(lv.getNbtType(), i)) {
                 case HALT: {
                     return NbtScanner.Result.HALT;
@@ -403,28 +493,28 @@ extends AbstractNbtList<NbtElement> {
     }
 
     @Override
-    public /* synthetic */ NbtElement copy() {
-        return this.copy();
-    }
-
-    @Override
     public /* synthetic */ Object remove(int i) {
         return this.remove(i);
     }
 
     @Override
-    public /* synthetic */ void add(int i, Object object) {
-        this.add(i, (NbtElement)object);
+    public /* synthetic */ void add(int index, Object element) {
+        this.add(index, (NbtElement)element);
     }
 
     @Override
-    public /* synthetic */ Object set(int i, Object object) {
-        return this.set(i, (NbtElement)object);
+    public /* synthetic */ Object set(int index, Object element) {
+        return this.set(index, (NbtElement)element);
     }
 
     @Override
     public /* synthetic */ Object get(int index) {
         return this.get(index);
+    }
+
+    @Override
+    public /* synthetic */ NbtElement copy() {
+        return this.copy();
     }
 }
 

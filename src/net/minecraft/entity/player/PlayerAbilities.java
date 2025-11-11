@@ -4,9 +4,15 @@
 package net.minecraft.entity.player;
 
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 
 public class PlayerAbilities {
+    private static final boolean DEFAULT_INVULNERABLE = false;
+    private static final boolean DEFAULT_FLYING = false;
+    private static final boolean DEFAULT_ALLOW_FLYING = false;
+    private static final boolean DEFAULT_CREATIVE_MODE = false;
+    private static final boolean DEFAULT_ALLOW_MODIFY_WORLD = true;
+    private static final float DEFAULT_FLY_SPEED = 0.05f;
+    private static final float DEFAULT_WALK_SPEED = 0.1f;
     public boolean invulnerable;
     public boolean flying;
     public boolean allowFlying;
@@ -28,20 +34,14 @@ public class PlayerAbilities {
     }
 
     public void readNbt(NbtCompound nbt) {
-        if (nbt.contains("abilities", NbtElement.COMPOUND_TYPE)) {
-            NbtCompound lv = nbt.getCompound("abilities");
-            this.invulnerable = lv.getBoolean("invulnerable");
-            this.flying = lv.getBoolean("flying");
-            this.allowFlying = lv.getBoolean("mayfly");
-            this.creativeMode = lv.getBoolean("instabuild");
-            if (lv.contains("flySpeed", NbtElement.NUMBER_TYPE)) {
-                this.flySpeed = lv.getFloat("flySpeed");
-                this.walkSpeed = lv.getFloat("walkSpeed");
-            }
-            if (lv.contains("mayBuild", NbtElement.BYTE_TYPE)) {
-                this.allowModifyWorld = lv.getBoolean("mayBuild");
-            }
-        }
+        NbtCompound lv = nbt.getCompoundOrEmpty("abilities");
+        this.invulnerable = lv.getBoolean("invulnerable", false);
+        this.flying = lv.getBoolean("flying", false);
+        this.allowFlying = lv.getBoolean("mayfly", false);
+        this.creativeMode = lv.getBoolean("instabuild", false);
+        this.flySpeed = lv.getFloat("flySpeed", 0.05f);
+        this.walkSpeed = lv.getFloat("walkSpeed", 0.1f);
+        this.allowModifyWorld = lv.getBoolean("mayBuild", true);
     }
 
     public float getFlySpeed() {

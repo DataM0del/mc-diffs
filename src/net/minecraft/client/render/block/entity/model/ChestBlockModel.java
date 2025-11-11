@@ -38,8 +38,8 @@ extends Model {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         lv2.addChild(EntityModelPartNames.BOTTOM, ModelPartBuilder.create().uv(0, 19).cuboid(1.0f, 0.0f, 1.0f, 14.0f, 10.0f, 14.0f), ModelTransform.NONE);
-        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(1.0f, 0.0f, 0.0f, 14.0f, 5.0f, 14.0f), ModelTransform.pivot(0.0f, 9.0f, 1.0f));
-        lv2.addChild(LOCK, ModelPartBuilder.create().uv(0, 0).cuboid(7.0f, -2.0f, 14.0f, 2.0f, 4.0f, 1.0f), ModelTransform.pivot(0.0f, 9.0f, 1.0f));
+        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(1.0f, 0.0f, 0.0f, 14.0f, 5.0f, 14.0f), ModelTransform.origin(0.0f, 9.0f, 1.0f));
+        lv2.addChild(LOCK, ModelPartBuilder.create().uv(0, 0).cuboid(7.0f, -2.0f, 14.0f, 2.0f, 4.0f, 1.0f), ModelTransform.origin(0.0f, 9.0f, 1.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -47,8 +47,8 @@ extends Model {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         lv2.addChild(EntityModelPartNames.BOTTOM, ModelPartBuilder.create().uv(0, 19).cuboid(1.0f, 0.0f, 1.0f, 15.0f, 10.0f, 14.0f), ModelTransform.NONE);
-        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(1.0f, 0.0f, 0.0f, 15.0f, 5.0f, 14.0f), ModelTransform.pivot(0.0f, 9.0f, 1.0f));
-        lv2.addChild(LOCK, ModelPartBuilder.create().uv(0, 0).cuboid(15.0f, -2.0f, 14.0f, 1.0f, 4.0f, 1.0f), ModelTransform.pivot(0.0f, 9.0f, 1.0f));
+        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(1.0f, 0.0f, 0.0f, 15.0f, 5.0f, 14.0f), ModelTransform.origin(0.0f, 9.0f, 1.0f));
+        lv2.addChild(LOCK, ModelPartBuilder.create().uv(0, 0).cuboid(15.0f, -2.0f, 14.0f, 1.0f, 4.0f, 1.0f), ModelTransform.origin(0.0f, 9.0f, 1.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -56,8 +56,8 @@ extends Model {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         lv2.addChild(EntityModelPartNames.BOTTOM, ModelPartBuilder.create().uv(0, 19).cuboid(0.0f, 0.0f, 1.0f, 15.0f, 10.0f, 14.0f), ModelTransform.NONE);
-        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(0.0f, 0.0f, 0.0f, 15.0f, 5.0f, 14.0f), ModelTransform.pivot(0.0f, 9.0f, 1.0f));
-        lv2.addChild(LOCK, ModelPartBuilder.create().uv(0, 0).cuboid(0.0f, -2.0f, 14.0f, 1.0f, 4.0f, 1.0f), ModelTransform.pivot(0.0f, 9.0f, 1.0f));
+        lv2.addChild(LID, ModelPartBuilder.create().uv(0, 0).cuboid(0.0f, 0.0f, 0.0f, 15.0f, 5.0f, 14.0f), ModelTransform.origin(0.0f, 9.0f, 1.0f));
+        lv2.addChild(LOCK, ModelPartBuilder.create().uv(0, 0).cuboid(0.0f, -2.0f, 14.0f, 1.0f, 4.0f, 1.0f), ModelTransform.origin(0.0f, 9.0f, 1.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 

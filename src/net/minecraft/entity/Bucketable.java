@@ -14,7 +14,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsage;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.ActionResult;
@@ -36,7 +35,7 @@ public interface Bucketable {
 
     @Deprecated
     public static void copyDataToStack(MobEntity entity, ItemStack stack) {
-        stack.set(DataComponentTypes.CUSTOM_NAME, entity.getCustomName());
+        stack.copy(DataComponentTypes.CUSTOM_NAME, entity);
         NbtComponent.set(DataComponentTypes.BUCKET_ENTITY_DATA, stack, arg2 -> {
             if (entity.isAiDisabled()) {
                 arg2.putBoolean("NoAI", entity.isAiDisabled());
@@ -59,24 +58,12 @@ public interface Bucketable {
 
     @Deprecated
     public static void copyDataFromNbt(MobEntity entity, NbtCompound nbt) {
-        if (nbt.contains("NoAI")) {
-            entity.setAiDisabled(nbt.getBoolean("NoAI"));
-        }
-        if (nbt.contains("Silent")) {
-            entity.setSilent(nbt.getBoolean("Silent"));
-        }
-        if (nbt.contains("NoGravity")) {
-            entity.setNoGravity(nbt.getBoolean("NoGravity"));
-        }
-        if (nbt.contains("Glowing")) {
-            entity.setGlowing(nbt.getBoolean("Glowing"));
-        }
-        if (nbt.contains("Invulnerable")) {
-            entity.setInvulnerable(nbt.getBoolean("Invulnerable"));
-        }
-        if (nbt.contains("Health", NbtElement.NUMBER_TYPE)) {
-            entity.setHealth(nbt.getFloat("Health"));
-        }
+        nbt.getBoolean("NoAI").ifPresent(entity::setAiDisabled);
+        nbt.getBoolean("Silent").ifPresent(entity::setSilent);
+        nbt.getBoolean("NoGravity").ifPresent(entity::setNoGravity);
+        nbt.getBoolean("Glowing").ifPresent(entity::setGlowing);
+        nbt.getBoolean("Invulnerable").ifPresent(entity::setInvulnerable);
+        nbt.getFloat("Health").ifPresent(entity::setHealth);
     }
 
     public static <T extends LivingEntity> Optional<ActionResult> tryBucket(PlayerEntity player, Hand hand, T entity) {

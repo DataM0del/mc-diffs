@@ -8,7 +8,6 @@ import com.mojang.datafixers.types.templates.TypeTemplate;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema2502
 extends IdentifierNormalizingSchema {
@@ -19,7 +18,7 @@ extends IdentifierNormalizingSchema {
     @Override
     public Map<String, Supplier<TypeTemplate>> registerEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerEntities(schema);
-        schema.register(map, "minecraft:hoglin", () -> Schema100.targetItems(schema));
+        schema.registerSimple(map, "minecraft:hoglin");
         return map;
     }
 }

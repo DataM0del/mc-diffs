@@ -6,7 +6,6 @@ package net.minecraft.world;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
@@ -79,15 +78,15 @@ ScheduledTickView {
         NeighborUpdater.replaceWithStateForNeighborUpdate(this, direction, pos, neighborPos, neighborState, flags, maxUpdateDepth - 1);
     }
 
-    default public void playSound(@Nullable PlayerEntity except, BlockPos pos, SoundEvent sound, SoundCategory category) {
-        this.playSound(except, pos, sound, category, 1.0f, 1.0f);
+    default public void playSound(@Nullable Entity source, BlockPos pos, SoundEvent sound, SoundCategory category) {
+        this.playSound(source, pos, sound, category, 1.0f, 1.0f);
     }
 
-    public void playSound(@Nullable PlayerEntity var1, BlockPos var2, SoundEvent var3, SoundCategory var4, float var5, float var6);
+    public void playSound(@Nullable Entity var1, BlockPos var2, SoundEvent var3, SoundCategory var4, float var5, float var6);
 
-    public void addParticle(ParticleEffect var1, double var2, double var4, double var6, double var8, double var10, double var12);
+    public void addParticleClient(ParticleEffect var1, double var2, double var4, double var6, double var8, double var10, double var12);
 
-    public void syncWorldEvent(@Nullable PlayerEntity var1, int var2, BlockPos var3, int var4);
+    public void syncWorldEvent(@Nullable Entity var1, int var2, BlockPos var3, int var4);
 
     default public void syncWorldEvent(int eventId, BlockPos pos, int data) {
         this.syncWorldEvent(null, eventId, pos, data);

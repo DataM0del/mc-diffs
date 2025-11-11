@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.texture;
 
+import com.mojang.blaze3d.textures.GpuTexture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.SpriteTexturedVertexConsumer;
@@ -65,8 +66,8 @@ public class Sprite {
             return new TickableAnimation(){
 
                 @Override
-                public void tick() {
-                    lv.tick(Sprite.this.x, Sprite.this.y);
+                public void tick(GpuTexture texture) {
+                    lv.tick(Sprite.this.x, Sprite.this.y, texture);
                 }
 
                 @Override
@@ -114,18 +115,18 @@ public class Sprite {
         return "TextureAtlasSprite{contents='" + String.valueOf(this.contents) + "', u0=" + this.minU + ", u1=" + this.maxU + ", v0=" + this.minV + ", v1=" + this.maxV + "}";
     }
 
-    public void upload() {
-        this.contents.upload(this.x, this.y);
+    public void upload(GpuTexture texture) {
+        this.contents.upload(this.x, this.y, texture);
     }
 
-    private float getFrameDeltaFactor() {
+    private float getUvScaleDeltaFactor() {
         float f = (float)this.contents.getWidth() / (this.maxU - this.minU);
         float g = (float)this.contents.getHeight() / (this.maxV - this.minV);
         return Math.max(g, f);
     }
 
-    public float getAnimationFrameDelta() {
-        return 4.0f / this.getFrameDeltaFactor();
+    public float getUvScaleDelta() {
+        return 4.0f / this.getUvScaleDeltaFactor();
     }
 
     public VertexConsumer getTextureSpecificVertexConsumer(VertexConsumer consumer) {
@@ -135,7 +136,7 @@ public class Sprite {
     @Environment(value=EnvType.CLIENT)
     public static interface TickableAnimation
     extends AutoCloseable {
-        public void tick();
+        public void tick(GpuTexture var1);
 
         @Override
         public void close();

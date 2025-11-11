@@ -107,16 +107,16 @@ public class CamelBrain {
 
     public static class SitOrStandTask
     extends MultiTickTask<CamelEntity> {
-        private final int lastPoseTickDelta;
+        private final int lastTimeSinceLastPoseTick;
 
         public SitOrStandTask(int lastPoseSecondsDelta) {
             super(ImmutableMap.of());
-            this.lastPoseTickDelta = lastPoseSecondsDelta * 20;
+            this.lastTimeSinceLastPoseTick = lastPoseSecondsDelta * 20;
         }
 
         @Override
         protected boolean shouldRun(ServerWorld arg, CamelEntity arg2) {
-            return !arg2.isTouchingWater() && arg2.getLastPoseTickDelta() >= (long)this.lastPoseTickDelta && !arg2.isLeashed() && arg2.isOnGround() && !arg2.hasControllingPassenger() && arg2.canChangePose();
+            return !arg2.isTouchingWater() && arg2.getTimeSinceLastPoseTick() >= (long)this.lastTimeSinceLastPoseTick && !arg2.isLeashed() && arg2.isOnGround() && !arg2.hasControllingPassenger() && arg2.canChangePose();
         }
 
         @Override

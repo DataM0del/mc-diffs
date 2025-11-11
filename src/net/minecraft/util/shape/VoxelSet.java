@@ -5,6 +5,7 @@ package net.minecraft.util.shape;
 
 import net.minecraft.util.math.AxisCycleDirection;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.DirectionTransformation;
 import net.minecraft.util.shape.BitSetVoxelSet;
 
 public abstract class VoxelSet {
@@ -20,6 +21,37 @@ public abstract class VoxelSet {
         this.sizeX = sizeX;
         this.sizeY = sizeY;
         this.sizeZ = sizeZ;
+    }
+
+    public VoxelSet transform(DirectionTransformation transformation) {
+        if (transformation == DirectionTransformation.IDENTITY) {
+            return this;
+        }
+        Direction.Axis lv = transformation.map(Direction.Axis.X);
+        Direction.Axis lv2 = transformation.map(Direction.Axis.Y);
+        Direction.Axis lv3 = transformation.map(Direction.Axis.Z);
+        int i = lv.choose(this.sizeX, this.sizeY, this.sizeZ);
+        int j = lv2.choose(this.sizeX, this.sizeY, this.sizeZ);
+        int k = lv3.choose(this.sizeX, this.sizeY, this.sizeZ);
+        boolean bl = transformation.shouldFlipDirection(lv);
+        boolean bl2 = transformation.shouldFlipDirection(lv2);
+        boolean bl3 = transformation.shouldFlipDirection(lv3);
+        boolean bl4 = lv.choose(bl, bl2, bl3);
+        boolean bl5 = lv2.choose(bl, bl2, bl3);
+        boolean bl6 = lv3.choose(bl, bl2, bl3);
+        BitSetVoxelSet lv4 = new BitSetVoxelSet(i, j, k);
+        for (int l = 0; l < this.sizeX; ++l) {
+            for (int m = 0; m < this.sizeY; ++m) {
+                for (int n = 0; n < this.sizeZ; ++n) {
+                    if (!this.contains(l, m, n)) continue;
+                    int o = lv.choose(l, m, n);
+                    int p = lv2.choose(l, m, n);
+                    int q = lv3.choose(l, m, n);
+                    ((VoxelSet)lv4).set(bl4 ? i - 1 - o : o, bl5 ? j - 1 - p : p, bl6 ? k - 1 - q : q);
+                }
+            }
+        }
+        return lv4;
     }
 
     public boolean inBoundsAndContains(AxisCycleDirection cycle, int x, int y, int z) {

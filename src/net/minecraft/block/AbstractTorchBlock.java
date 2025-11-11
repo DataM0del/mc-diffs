@@ -19,8 +19,7 @@ import net.minecraft.world.tick.ScheduledTickView;
 
 public abstract class AbstractTorchBlock
 extends Block {
-    protected static final int field_46270 = 2;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 10.0, 10.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(4.0, 0.0, 10.0);
 
     protected AbstractTorchBlock(AbstractBlock.Settings arg) {
         super(arg);

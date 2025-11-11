@@ -64,6 +64,7 @@ public class EntityModelPartNames {
     public static final String MANE = "mane";
     public static final String NECK = "neck";
     public static final String MOUTH = "mouth";
+    public static final String field_56091 = "upper_mouth";
     public static final String HEAD = "head";
     public static final String HAT = "hat";
     public static final String BODY = "body";

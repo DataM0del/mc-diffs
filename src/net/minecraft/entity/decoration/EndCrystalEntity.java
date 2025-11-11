@@ -16,8 +16,6 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -28,6 +26,7 @@ public class EndCrystalEntity
 extends Entity {
     private static final TrackedData<Optional<BlockPos>> BEAM_TARGET = DataTracker.registerData(EndCrystalEntity.class, TrackedDataHandlerRegistry.OPTIONAL_BLOCK_POS);
     private static final TrackedData<Boolean> SHOW_BOTTOM = DataTracker.registerData(EndCrystalEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final boolean DEFAULT_SHOW_BOTTOM = true;
     public int endCrystalAge;
 
     public EndCrystalEntity(EntityType<? extends EndCrystalEntity> arg, World arg2) {
@@ -67,18 +66,14 @@ extends Entity {
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
-        if (this.getBeamTarget() != null) {
-            nbt.put("beam_target", NbtHelper.fromBlockPos(this.getBeamTarget()));
-        }
+        nbt.putNullable("beam_target", BlockPos.CODEC, this.getBeamTarget());
         nbt.putBoolean("ShowBottom", this.shouldShowBottom());
     }
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        NbtHelper.toBlockPos(nbt, "beam_target").ifPresent(this::setBeamTarget);
-        if (nbt.contains("ShowBottom", NbtElement.BYTE_TYPE)) {
-            this.setShowBottom(nbt.getBoolean("ShowBottom"));
-        }
+        this.setBeamTarget(nbt.get("beam_target", BlockPos.CODEC).orElse(null));
+        this.setShowBottom(nbt.getBoolean("ShowBottom", true));
     }
 
     @Override

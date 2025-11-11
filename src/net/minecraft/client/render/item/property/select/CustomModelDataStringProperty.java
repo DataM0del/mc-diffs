@@ -9,6 +9,7 @@ package net.minecraft.client.render.item.property.select;
 
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.PrimitiveCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -17,19 +18,20 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.CustomModelDataComponent;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.dynamic.Codecs;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public record CustomModelDataStringProperty(int index) implements SelectProperty<String>
 {
-    public static final SelectProperty.Type<CustomModelDataStringProperty, String> TYPE = SelectProperty.Type.create(RecordCodecBuilder.mapCodec(instance -> instance.group(Codecs.NON_NEGATIVE_INT.optionalFieldOf("index", 0).forGetter(CustomModelDataStringProperty::index)).apply((Applicative<CustomModelDataStringProperty, ?>)instance, CustomModelDataStringProperty::new)), Codec.STRING);
+    public static final PrimitiveCodec<String> VALUE_CODEC = Codec.STRING;
+    public static final SelectProperty.Type<CustomModelDataStringProperty, String> TYPE = SelectProperty.Type.create(RecordCodecBuilder.mapCodec(instance -> instance.group(Codecs.NON_NEGATIVE_INT.optionalFieldOf("index", 0).forGetter(CustomModelDataStringProperty::index)).apply((Applicative<CustomModelDataStringProperty, ?>)instance, CustomModelDataStringProperty::new)), VALUE_CODEC);
 
     @Override
     @Nullable
-    public String getValue(ItemStack arg, @Nullable ClientWorld arg2, @Nullable LivingEntity arg3, int i, ModelTransformationMode arg4) {
+    public String getValue(ItemStack arg, @Nullable ClientWorld arg2, @Nullable LivingEntity arg3, int i, ItemDisplayContext arg4) {
         CustomModelDataComponent lv = arg.get(DataComponentTypes.CUSTOM_MODEL_DATA);
         if (lv != null) {
             return lv.getString(this.index);
@@ -43,9 +45,14 @@ public record CustomModelDataStringProperty(int index) implements SelectProperty
     }
 
     @Override
+    public Codec<String> valueCodec() {
+        return VALUE_CODEC;
+    }
+
+    @Override
     @Nullable
-    public /* synthetic */ Object getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ModelTransformationMode modelTransformationMode) {
-        return this.getValue(stack, world, user, seed, modelTransformationMode);
+    public /* synthetic */ Object getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ItemDisplayContext displayContext) {
+        return this.getValue(stack, world, user, seed, displayContext);
     }
 }
 

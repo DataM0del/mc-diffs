@@ -33,7 +33,7 @@ extends WorldChunk {
 
     @Override
     @Nullable
-    public BlockState setBlockState(BlockPos pos, BlockState state, boolean moved) {
+    public BlockState setBlockState(BlockPos pos, BlockState state, int flags) {
         return null;
     }
 

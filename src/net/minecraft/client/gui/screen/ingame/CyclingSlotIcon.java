@@ -41,14 +41,14 @@ public class CyclingSlotIcon {
         }
     }
 
-    public void render(ScreenHandler screenHandler, DrawContext context, float delta, int x, int y) {
+    public void render(ScreenHandler screenHandler, DrawContext context, float deltaTicks, int x, int y) {
         float g;
         Slot lv = screenHandler.getSlot(this.slotId);
         if (this.textures.isEmpty() || lv.hasStack()) {
             return;
         }
         boolean bl = this.textures.size() > 1 && this.timer >= 30;
-        float f = g = bl ? this.computeAlpha(delta) : 1.0f;
+        float f = g = bl ? this.computeAlpha(deltaTicks) : 1.0f;
         if (g < 1.0f) {
             int k = Math.floorMod(this.currentIndex - 1, this.textures.size());
             this.drawIcon(lv, this.textures.get(k), 1.0f - g, context, x, y);
@@ -60,8 +60,8 @@ public class CyclingSlotIcon {
         context.drawGuiTexture(RenderLayer::getGuiTextured, texture, x + slot.x, y + slot.y, 16, 16, ColorHelper.getWhite(alpha));
     }
 
-    private float computeAlpha(float delta) {
-        float g = (float)(this.timer % 30) + delta;
+    private float computeAlpha(float deltaTicks) {
+        float g = (float)(this.timer % 30) + deltaTicks;
         return Math.min(g, 4.0f) / 4.0f;
     }
 }

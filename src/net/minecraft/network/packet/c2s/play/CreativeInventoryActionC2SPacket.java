@@ -14,7 +14,7 @@ import net.minecraft.network.packet.PlayPackets;
 
 public record CreativeInventoryActionC2SPacket(short slot, ItemStack stack) implements Packet<ServerPlayPacketListener>
 {
-    public static final PacketCodec<RegistryByteBuf, CreativeInventoryActionC2SPacket> CODEC = PacketCodec.tuple(PacketCodecs.SHORT, CreativeInventoryActionC2SPacket::slot, ItemStack.createExtraValidatingPacketCodec(ItemStack.OPTIONAL_PACKET_CODEC), CreativeInventoryActionC2SPacket::stack, CreativeInventoryActionC2SPacket::new);
+    public static final PacketCodec<RegistryByteBuf, CreativeInventoryActionC2SPacket> CODEC = PacketCodec.tuple(PacketCodecs.SHORT, CreativeInventoryActionC2SPacket::slot, ItemStack.createExtraValidatingPacketCodec(ItemStack.LENGTH_PREPENDED_OPTIONAL_PACKET_CODEC), CreativeInventoryActionC2SPacket::stack, CreativeInventoryActionC2SPacket::new);
 
     public CreativeInventoryActionC2SPacket(int slot, ItemStack stack) {
         this((short)slot, stack);

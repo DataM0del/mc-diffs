@@ -3,17 +3,16 @@
  */
 package net.minecraft.world.entity;
 
-import java.util.UUID;
 import java.util.stream.Stream;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.entity.EntityChangeListener;
+import net.minecraft.world.entity.UniquelyIdentifiable;
 
-public interface EntityLike {
+public interface EntityLike
+extends UniquelyIdentifiable {
     public int getId();
-
-    public UUID getUuid();
 
     public BlockPos getBlockPos();
 

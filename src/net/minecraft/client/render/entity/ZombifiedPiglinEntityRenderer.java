@@ -29,7 +29,7 @@ extends BipedEntityRenderer<ZombifiedPiglinEntity, ZombifiedPiglinEntityRenderSt
 
     public ZombifiedPiglinEntityRenderer(EntityRendererFactory.Context context, EntityModelLayer mainLayer, EntityModelLayer babyMainLayer, EntityModelLayer armorInnerLayer, EntityModelLayer armorOuterLayer, EntityModelLayer babyArmorInnerLayer, EntityModelLayer babyArmorOuterLayer) {
         super(context, new ZombifiedPiglinEntityModel(context.getPart(mainLayer)), new ZombifiedPiglinEntityModel(context.getPart(babyMainLayer)), 0.5f, PiglinEntityRenderer.HEAD_TRANSFORMATION);
-        this.addFeature(new ArmorFeatureRenderer(this, new ArmorEntityModel(context.getPart(armorInnerLayer)), new ArmorEntityModel(context.getPart(armorOuterLayer)), new ArmorEntityModel(context.getPart(babyArmorInnerLayer)), new ArmorEntityModel(context.getPart(babyArmorInnerLayer)), context.getEquipmentRenderer()));
+        this.addFeature(new ArmorFeatureRenderer(this, new ArmorEntityModel(context.getPart(armorInnerLayer)), new ArmorEntityModel(context.getPart(armorOuterLayer)), new ArmorEntityModel(context.getPart(babyArmorInnerLayer)), new ArmorEntityModel(context.getPart(babyArmorOuterLayer)), context.getEquipmentRenderer()));
     }
 
     @Override

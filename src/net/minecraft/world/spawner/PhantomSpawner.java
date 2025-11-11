@@ -26,23 +26,22 @@ implements SpecialSpawner {
     private int cooldown;
 
     @Override
-    public int spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
+    public void spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
         if (!spawnMonsters) {
-            return 0;
+            return;
         }
         if (!world.getGameRules().getBoolean(GameRules.DO_INSOMNIA)) {
-            return 0;
+            return;
         }
         Random lv = world.random;
         --this.cooldown;
         if (this.cooldown > 0) {
-            return 0;
+            return;
         }
         this.cooldown += (60 + lv.nextInt(60)) * 20;
         if (world.getAmbientDarkness() < 5 && world.getDimension().hasSkyLight()) {
-            return 0;
+            return;
         }
-        int i = 0;
         for (ServerPlayerEntity lv2 : world.getPlayers()) {
             FluidState lv8;
             BlockState lv7;
@@ -52,21 +51,19 @@ implements SpecialSpawner {
             BlockPos lv3 = lv2.getBlockPos();
             if (world.getDimension().hasSkyLight() && (lv3.getY() < world.getSeaLevel() || !world.isSkyVisible(lv3)) || !(lv4 = world.getLocalDifficulty(lv3)).isHarderThan(lv.nextFloat() * 3.0f)) continue;
             ServerStatHandler lv5 = lv2.getStatHandler();
-            int j = MathHelper.clamp(lv5.getStat(Stats.CUSTOM.getOrCreateStat(Stats.TIME_SINCE_REST)), 1, Integer.MAX_VALUE);
-            int k = 24000;
-            if (lv.nextInt(j) < 72000 || !SpawnHelper.isClearForSpawn(world, lv6 = lv3.up(20 + lv.nextInt(15)).east(-10 + lv.nextInt(21)).south(-10 + lv.nextInt(21)), lv7 = world.getBlockState(lv6), lv8 = world.getFluidState(lv6), EntityType.PHANTOM)) continue;
+            int i = MathHelper.clamp(lv5.getStat(Stats.CUSTOM.getOrCreateStat(Stats.TIME_SINCE_REST)), 1, Integer.MAX_VALUE);
+            int j = 24000;
+            if (lv.nextInt(i) < 72000 || !SpawnHelper.isClearForSpawn(world, lv6 = lv3.up(20 + lv.nextInt(15)).east(-10 + lv.nextInt(21)).south(-10 + lv.nextInt(21)), lv7 = world.getBlockState(lv6), lv8 = world.getFluidState(lv6), EntityType.PHANTOM)) continue;
             EntityData lv9 = null;
-            int l = 1 + lv.nextInt(lv4.getGlobalDifficulty().getId() + 1);
-            for (int m = 0; m < l; ++m) {
+            int k = 1 + lv.nextInt(lv4.getGlobalDifficulty().getId() + 1);
+            for (int l = 0; l < k; ++l) {
                 PhantomEntity lv10 = EntityType.PHANTOM.create(world, SpawnReason.NATURAL);
                 if (lv10 == null) continue;
                 lv10.refreshPositionAndAngles(lv6, 0.0f, 0.0f);
                 lv9 = lv10.initialize(world, lv4, SpawnReason.NATURAL, lv9);
                 world.spawnEntityAndPassengers(lv10);
-                ++i;
             }
         }
-        return i;
     }
 }
 

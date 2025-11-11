@@ -7,13 +7,13 @@
  */
 package net.minecraft.client.texture.atlas;
 
+import com.mojang.serialization.MapCodec;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.SpriteContents;
 import net.minecraft.client.texture.SpriteOpener;
-import net.minecraft.client.texture.atlas.AtlasSourceType;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
@@ -25,7 +25,7 @@ public interface AtlasSource {
 
     public void load(ResourceManager var1, SpriteRegions var2);
 
-    public AtlasSourceType getType();
+    public MapCodec<? extends AtlasSource> getCodec();
 
     @Environment(value=EnvType.CLIENT)
     public static interface SpriteRegion

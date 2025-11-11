@@ -15,7 +15,7 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContextParameters;
@@ -23,15 +23,15 @@ import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
@@ -63,7 +63,7 @@ extends BlockEntity {
         super(BlockEntityType.BRUSHABLE_BLOCK, pos, state);
     }
 
-    public boolean brush(long worldTime, ServerWorld world, PlayerEntity player, Direction hitDirection, ItemStack brush) {
+    public boolean brush(long worldTime, ServerWorld world, LivingEntity brusher, Direction hitDirection, ItemStack brush) {
         if (this.hitDirection == null) {
             this.hitDirection = hitDirection;
         }
@@ -72,10 +72,10 @@ extends BlockEntity {
             return false;
         }
         this.nextBrushTime = worldTime + 10L;
-        this.generateItem(world, player, brush);
+        this.generateItem(world, brusher, brush);
         int i = this.getDustedLevel();
         if (++this.brushesCount >= 10) {
-            this.finishBrushing(world, player, brush);
+            this.finishBrushing(world, brusher, brush);
             return true;
         }
         world.scheduleBlockTick(this.getPos(), this.getCachedState().getBlock(), 2);
@@ -88,16 +88,16 @@ extends BlockEntity {
         return false;
     }
 
-    private void generateItem(ServerWorld world, PlayerEntity player, ItemStack brush) {
+    private void generateItem(ServerWorld world, LivingEntity brusher, ItemStack brush) {
         if (this.lootTable == null) {
             return;
         }
         LootTable lv = world.getServer().getReloadableRegistries().getLootTable(this.lootTable);
-        if (player instanceof ServerPlayerEntity) {
-            ServerPlayerEntity lv2 = (ServerPlayerEntity)player;
+        if (brusher instanceof ServerPlayerEntity) {
+            ServerPlayerEntity lv2 = (ServerPlayerEntity)brusher;
             Criteria.PLAYER_GENERATES_CONTAINER_LOOT.trigger(lv2, this.lootTable);
         }
-        LootWorldContext lv3 = new LootWorldContext.Builder(world).add(LootContextParameters.ORIGIN, Vec3d.ofCenter(this.pos)).luck(player.getLuck()).add(LootContextParameters.THIS_ENTITY, player).add(LootContextParameters.TOOL, brush).build(LootContextTypes.ARCHAEOLOGY);
+        LootWorldContext lv3 = new LootWorldContext.Builder(world).add(LootContextParameters.ORIGIN, Vec3d.ofCenter(this.pos)).luck(brusher.getLuck()).add(LootContextParameters.THIS_ENTITY, brusher).add(LootContextParameters.TOOL, brush).build(LootContextTypes.ARCHAEOLOGY);
         ObjectArrayList<ItemStack> objectArrayList = lv.generateLoot(lv3, this.lootTableSeed);
         this.item = switch (objectArrayList.size()) {
             case 0 -> ItemStack.EMPTY;
@@ -111,9 +111,9 @@ extends BlockEntity {
         this.markDirty();
     }
 
-    private void finishBrushing(ServerWorld world, PlayerEntity player, ItemStack brush) {
+    private void finishBrushing(ServerWorld world, LivingEntity brusher, ItemStack brush) {
         Block lv4;
-        this.spawnItem(world, player, brush);
+        this.spawnItem(world, brusher, brush);
         BlockState lv = this.getCachedState();
         world.syncWorldEvent(WorldEvents.BLOCK_FINISHED_BRUSHING, this.getPos(), Block.getRawIdFromState(lv));
         Block lv2 = this.getCachedState().getBlock();
@@ -126,8 +126,8 @@ extends BlockEntity {
         world.setBlockState(this.pos, lv4.getDefaultState(), Block.NOTIFY_ALL);
     }
 
-    private void spawnItem(ServerWorld world, PlayerEntity player, ItemStack brush) {
-        this.generateItem(world, player, brush);
+    private void spawnItem(ServerWorld world, LivingEntity brusher, ItemStack brush) {
+        this.generateItem(world, brusher, brush);
         if (!this.item.isEmpty()) {
             double d = EntityType.ITEM.getWidth();
             double e = 1.0 - d;
@@ -164,20 +164,17 @@ extends BlockEntity {
         }
     }
 
-    private boolean readLootTableFromNbt(NbtCompound nbt) {
-        if (nbt.contains(LOOT_TABLE_NBT_KEY, NbtElement.STRING_TYPE)) {
-            this.lootTable = RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of(nbt.getString(LOOT_TABLE_NBT_KEY)));
-            this.lootTableSeed = nbt.getLong(LOOT_TABLE_SEED_NBT_KEY);
-            return true;
-        }
-        return false;
+    private boolean readLootTableFromNbt(NbtCompound arg) {
+        this.lootTable = arg.get(LOOT_TABLE_NBT_KEY, LootTable.TABLE_KEY).orElse(null);
+        this.lootTableSeed = arg.getLong(LOOT_TABLE_SEED_NBT_KEY, 0L);
+        return this.lootTable != null;
     }
 
     private boolean writeLootTableToNbt(NbtCompound nbt) {
         if (this.lootTable == null) {
             return false;
         }
-        nbt.putString(LOOT_TABLE_NBT_KEY, this.lootTable.getValue().toString());
+        nbt.put(LOOT_TABLE_NBT_KEY, LootTable.TABLE_KEY, this.lootTable);
         if (this.lootTableSeed != 0L) {
             nbt.putLong(LOOT_TABLE_SEED_NBT_KEY, this.lootTableSeed);
         }
@@ -187,11 +184,10 @@ extends BlockEntity {
     @Override
     public NbtCompound toInitialChunkDataNbt(RegistryWrapper.WrapperLookup registries) {
         NbtCompound lv = super.toInitialChunkDataNbt(registries);
-        if (this.hitDirection != null) {
-            lv.putInt(HIT_DIRECTION_NBT_KEY, this.hitDirection.ordinal());
-        }
+        lv.putNullable(HIT_DIRECTION_NBT_KEY, Direction.INDEX_CODEC, this.hitDirection);
         if (!this.item.isEmpty()) {
-            lv.put(ITEM_NBT_KEY, this.item.toNbt(registries));
+            RegistryOps<NbtElement> lv2 = registries.getOps(NbtOps.INSTANCE);
+            lv.put(ITEM_NBT_KEY, ItemStack.CODEC, lv2, this.item);
         }
         return lv;
     }
@@ -203,17 +199,17 @@ extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.item = !this.readLootTableFromNbt(nbt) && nbt.contains(ITEM_NBT_KEY) ? ItemStack.fromNbt(registries, nbt.getCompound(ITEM_NBT_KEY)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
-        if (nbt.contains(HIT_DIRECTION_NBT_KEY)) {
-            this.hitDirection = Direction.values()[nbt.getInt(HIT_DIRECTION_NBT_KEY)];
-        }
+        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+        this.item = !this.readLootTableFromNbt(nbt) ? nbt.get(ITEM_NBT_KEY, ItemStack.CODEC, lv).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+        this.hitDirection = nbt.get(HIT_DIRECTION_NBT_KEY, Direction.INDEX_CODEC).orElse(null);
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         if (!this.writeLootTableToNbt(nbt) && !this.item.isEmpty()) {
-            nbt.put(ITEM_NBT_KEY, this.item.toNbt(registries));
+            RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
+            nbt.put(ITEM_NBT_KEY, ItemStack.CODEC, lv, this.item);
         }
     }
 

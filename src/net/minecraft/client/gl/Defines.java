@@ -85,6 +85,11 @@ public record Defines(Map<String, String> values, Set<String> flags) {
             return this;
         }
 
+        public Builder define(String name, int value) {
+            this.values.put(name, String.valueOf(value));
+            return this;
+        }
+
         public Builder flag(String flag) {
             this.flags.add((Object)flag);
             return this;

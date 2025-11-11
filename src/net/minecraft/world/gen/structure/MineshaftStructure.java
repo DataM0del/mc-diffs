@@ -117,7 +117,7 @@ extends Structure {
 
         static {
             CODEC = StringIdentifiable.createCodec(Type::values);
-            BY_ID = ValueLists.createIdToValueFunction(Enum::ordinal, Type.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            BY_ID = ValueLists.createIndexToValueFunction(Enum::ordinal, Type.values(), ValueLists.OutOfBoundsHandling.ZERO);
         }
     }
 }

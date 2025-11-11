@@ -42,7 +42,7 @@ extends BlockAttachedEntity {
         Validate.isTrue(facing.getAxis().isHorizontal());
         this.facing = facing;
         this.setYaw(this.facing.getHorizontalQuarterTurns() * 90);
-        this.prevYaw = this.getYaw();
+        this.lastYaw = this.getYaw();
         this.updateAttachmentPosition();
     }
 

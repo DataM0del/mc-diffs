@@ -25,7 +25,8 @@ import org.jetbrains.annotations.Nullable;
 public abstract class SpellcastingIllagerEntity
 extends IllagerEntity {
     private static final TrackedData<Byte> SPELL = DataTracker.registerData(SpellcastingIllagerEntity.class, TrackedDataHandlerRegistry.BYTE);
-    protected int spellTicks;
+    private static final int DEFAULT_SPELL_TICKS = 0;
+    protected int spellTicks = 0;
     private Spell spell = Spell.NONE;
 
     protected SpellcastingIllagerEntity(EntityType<? extends SpellcastingIllagerEntity> arg, World arg2) {
@@ -41,7 +42,7 @@ extends IllagerEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.spellTicks = nbt.getInt("SpellTicks");
+        this.spellTicks = nbt.getInt("SpellTicks", 0);
     }
 
     @Override
@@ -101,8 +102,8 @@ extends IllagerEntity {
             float k = MathHelper.sin(i);
             double d = 0.6 * (double)this.getScale();
             double e = 1.8 * (double)this.getScale();
-            this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() + (double)j * d, this.getY() + e, this.getZ() + (double)k * d, 0.0, 0.0, 0.0);
-            this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() - (double)j * d, this.getY() + e, this.getZ() - (double)k * d, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() + (double)j * d, this.getY() + e, this.getZ() + (double)k * d, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, f, g, h), this.getX() - (double)j * d, this.getY() + e, this.getZ() - (double)k * d, 0.0, 0.0, 0.0);
         }
     }
 
@@ -134,7 +135,7 @@ extends IllagerEntity {
         }
 
         static {
-            BY_ID = ValueLists.createIdToValueFunction(spell -> spell.id, Spell.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            BY_ID = ValueLists.createIndexToValueFunction(spell -> spell.id, Spell.values(), ValueLists.OutOfBoundsHandling.ZERO);
         }
     }
 

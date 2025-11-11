@@ -4,7 +4,6 @@
 package net.minecraft.entity.passive;
 
 import com.google.common.collect.Lists;
-import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.entity.Entity;
@@ -29,7 +28,6 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.Merchant;
@@ -41,7 +39,6 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public abstract class MerchantEntity
 extends PassiveEntity
@@ -49,7 +46,6 @@ implements InventoryOwner,
 Npc,
 Merchant {
     private static final TrackedData<Integer> HEAD_ROLLING_TIME_LEFT = DataTracker.registerData(MerchantEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int field_30599 = 300;
     private static final int INVENTORY_SIZE = 8;
     @Nullable
@@ -169,7 +165,7 @@ Merchant {
         TradeOfferList lv;
         super.writeCustomDataToNbt(nbt);
         if (!this.getWorld().isClient && !(lv = this.getOffers()).isEmpty()) {
-            nbt.put("Offers", TradeOfferList.CODEC.encodeStart(this.getRegistryManager().getOps(NbtOps.INSTANCE), lv).getOrThrow());
+            nbt.put("Offers", TradeOfferList.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE), lv);
         }
         this.writeInventory(nbt, this.getRegistryManager());
     }
@@ -177,11 +173,7 @@ Merchant {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("Offers")) {
-            TradeOfferList.CODEC.parse(this.getRegistryManager().getOps(NbtOps.INSTANCE), nbt.get("Offers")).resultOrPartial(Util.addPrefix("Failed to load offers: ", LOGGER::warn)).ifPresent(offers -> {
-                this.offers = offers;
-            });
-        }
+        this.offers = nbt.get("Offers", TradeOfferList.CODEC, this.getRegistryManager().getOps(NbtOps.INSTANCE)).orElse(null);
         this.readInventory(nbt, this.getRegistryManager());
     }
 
@@ -207,7 +199,7 @@ Merchant {
             double d = this.random.nextGaussian() * 0.02;
             double e = this.random.nextGaussian() * 0.02;
             double f = this.random.nextGaussian() * 0.02;
-            this.getWorld().addParticle(parameters, this.getParticleX(1.0), this.getRandomBodyY() + 1.0, this.getParticleZ(1.0), d, e, f);
+            this.getWorld().addParticleClient(parameters, this.getParticleX(1.0), this.getRandomBodyY() + 1.0, this.getParticleZ(1.0), d, e, f);
         }
     }
 
@@ -244,10 +236,10 @@ Merchant {
     }
 
     @Override
-    public Vec3d getLeashPos(float delta) {
-        float g = MathHelper.lerp(delta, this.prevBodyYaw, this.bodyYaw) * ((float)Math.PI / 180);
+    public Vec3d getLeashPos(float tickProgress) {
+        float g = MathHelper.lerp(tickProgress, this.lastBodyYaw, this.bodyYaw) * ((float)Math.PI / 180);
         Vec3d lv = new Vec3d(0.0, this.getBoundingBox().getLengthY() - 1.0, 0.2);
-        return this.getLerpedPos(delta).add(lv.rotateY(-g));
+        return this.getLerpedPos(tickProgress).add(lv.rotateY(-g));
     }
 
     @Override

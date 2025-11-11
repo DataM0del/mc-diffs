@@ -15,6 +15,7 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.EndPortalBlockEntity;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.PositionFlag;
@@ -37,7 +38,7 @@ public class EndPortalBlock
 extends BlockWithEntity
 implements Portal {
     public static final MapCodec<EndPortalBlock> CODEC = EndPortalBlock.createCodec(EndPortalBlock::new);
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 6.0, 0.0, 16.0, 12.0, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 6.0, 12.0);
 
     public MapCodec<EndPortalBlock> getCodec() {
         return CODEC;
@@ -58,7 +59,7 @@ implements Portal {
     }
 
     @Override
-    protected VoxelShape getInsideCollisionShape(BlockState state, World world, BlockPos pos) {
+    protected VoxelShape getInsideCollisionShape(BlockState state, BlockView world, BlockPos pos, Entity entity) {
         return state.getOutlineShape(world, pos);
     }
 
@@ -66,7 +67,7 @@ implements Portal {
      * Enabled aggressive block sorting
      */
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (!entity.canUsePortals(false)) return;
         if (!world.isClient && world.getRegistryKey() == World.END && entity instanceof ServerPlayerEntity) {
             ServerPlayerEntity lv = (ServerPlayerEntity)entity;
@@ -114,7 +115,7 @@ implements Portal {
         double d = (double)pos.getX() + random.nextDouble();
         double e = (double)pos.getY() + 0.8;
         double f = (double)pos.getZ() + random.nextDouble();
-        world.addParticle(ParticleTypes.SMOKE, d, e, f, 0.0, 0.0, 0.0);
+        world.addParticleClient(ParticleTypes.SMOKE, d, e, f, 0.0, 0.0, 0.0);
     }
 
     @Override

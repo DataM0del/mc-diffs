@@ -76,7 +76,7 @@ extends ChunkGenerator {
             int j = chunk.getBottomY() + i;
             for (int k = 0; k < 16; ++k) {
                 for (int l = 0; l < 16; ++l) {
-                    chunk.setBlockState(lv.set(k, j, l), lv4, false);
+                    chunk.setBlockState(lv.set(k, j, l), lv4);
                     lv2.trackUpdate(k, j, l, lv4);
                     lv3.trackUpdate(k, j, l, lv4);
                 }

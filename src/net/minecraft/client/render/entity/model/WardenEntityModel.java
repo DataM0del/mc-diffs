@@ -67,25 +67,25 @@ extends EntityModel<WardenEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BONE, ModelPartBuilder.create(), ModelTransform.pivot(0.0f, 24.0f, 0.0f));
-        ModelPartData lv4 = lv3.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-9.0f, -13.0f, -4.0f, 18.0f, 21.0f, 11.0f), ModelTransform.pivot(0.0f, -21.0f, 0.0f));
-        lv4.addChild(EntityModelPartNames.RIGHT_RIBCAGE, ModelPartBuilder.create().uv(90, 11).cuboid(-2.0f, -11.0f, -0.1f, 9.0f, 21.0f, 0.0f), ModelTransform.pivot(-7.0f, -2.0f, -4.0f));
-        lv4.addChild(EntityModelPartNames.LEFT_RIBCAGE, ModelPartBuilder.create().uv(90, 11).mirrored().cuboid(-7.0f, -11.0f, -0.1f, 9.0f, 21.0f, 0.0f).mirrored(false), ModelTransform.pivot(7.0f, -2.0f, -4.0f));
-        ModelPartData lv5 = lv4.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 32).cuboid(-8.0f, -16.0f, -5.0f, 16.0f, 16.0f, 10.0f), ModelTransform.pivot(0.0f, -13.0f, 0.0f));
-        lv5.addChild(EntityModelPartNames.RIGHT_TENDRIL, ModelPartBuilder.create().uv(52, 32).cuboid(-16.0f, -13.0f, 0.0f, 16.0f, 16.0f, 0.0f), ModelTransform.pivot(-8.0f, -12.0f, 0.0f));
-        lv5.addChild(EntityModelPartNames.LEFT_TENDRIL, ModelPartBuilder.create().uv(58, 0).cuboid(0.0f, -13.0f, 0.0f, 16.0f, 16.0f, 0.0f), ModelTransform.pivot(8.0f, -12.0f, 0.0f));
-        lv4.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(44, 50).cuboid(-4.0f, 0.0f, -4.0f, 8.0f, 28.0f, 8.0f), ModelTransform.pivot(-13.0f, -13.0f, 1.0f));
-        lv4.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(0, 58).cuboid(-4.0f, 0.0f, -4.0f, 8.0f, 28.0f, 8.0f), ModelTransform.pivot(13.0f, -13.0f, 1.0f));
-        lv3.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(76, 48).cuboid(-3.1f, 0.0f, -3.0f, 6.0f, 13.0f, 6.0f), ModelTransform.pivot(-5.9f, -13.0f, 0.0f));
-        lv3.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(76, 76).cuboid(-2.9f, 0.0f, -3.0f, 6.0f, 13.0f, 6.0f), ModelTransform.pivot(5.9f, -13.0f, 0.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BONE, ModelPartBuilder.create(), ModelTransform.origin(0.0f, 24.0f, 0.0f));
+        ModelPartData lv4 = lv3.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-9.0f, -13.0f, -4.0f, 18.0f, 21.0f, 11.0f), ModelTransform.origin(0.0f, -21.0f, 0.0f));
+        lv4.addChild(EntityModelPartNames.RIGHT_RIBCAGE, ModelPartBuilder.create().uv(90, 11).cuboid(-2.0f, -11.0f, -0.1f, 9.0f, 21.0f, 0.0f), ModelTransform.origin(-7.0f, -2.0f, -4.0f));
+        lv4.addChild(EntityModelPartNames.LEFT_RIBCAGE, ModelPartBuilder.create().uv(90, 11).mirrored().cuboid(-7.0f, -11.0f, -0.1f, 9.0f, 21.0f, 0.0f).mirrored(false), ModelTransform.origin(7.0f, -2.0f, -4.0f));
+        ModelPartData lv5 = lv4.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 32).cuboid(-8.0f, -16.0f, -5.0f, 16.0f, 16.0f, 10.0f), ModelTransform.origin(0.0f, -13.0f, 0.0f));
+        lv5.addChild(EntityModelPartNames.RIGHT_TENDRIL, ModelPartBuilder.create().uv(52, 32).cuboid(-16.0f, -13.0f, 0.0f, 16.0f, 16.0f, 0.0f), ModelTransform.origin(-8.0f, -12.0f, 0.0f));
+        lv5.addChild(EntityModelPartNames.LEFT_TENDRIL, ModelPartBuilder.create().uv(58, 0).cuboid(0.0f, -13.0f, 0.0f, 16.0f, 16.0f, 0.0f), ModelTransform.origin(8.0f, -12.0f, 0.0f));
+        lv4.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(44, 50).cuboid(-4.0f, 0.0f, -4.0f, 8.0f, 28.0f, 8.0f), ModelTransform.origin(-13.0f, -13.0f, 1.0f));
+        lv4.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(0, 58).cuboid(-4.0f, 0.0f, -4.0f, 8.0f, 28.0f, 8.0f), ModelTransform.origin(13.0f, -13.0f, 1.0f));
+        lv3.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(76, 48).cuboid(-3.1f, 0.0f, -3.0f, 6.0f, 13.0f, 6.0f), ModelTransform.origin(-5.9f, -13.0f, 0.0f));
+        lv3.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(76, 76).cuboid(-2.9f, 0.0f, -3.0f, 6.0f, 13.0f, 6.0f), ModelTransform.origin(5.9f, -13.0f, 0.0f));
         return TexturedModelData.of(lv, 128, 128);
     }
 
     @Override
     public void setAngles(WardenEntityRenderState arg) {
         super.setAngles(arg);
-        this.setHeadAngle(arg.yawDegrees, arg.pitch);
-        this.setLimbAngles(arg.limbFrequency, arg.limbAmplitudeMultiplier);
+        this.setHeadAngle(arg.relativeHeadYaw, arg.pitch);
+        this.setLimbAngles(arg.limbSwingAnimationProgress, arg.limbSwingAmplitude);
         this.setHeadAndBodyAngles(arg.age);
         this.setTendrilPitches(arg, arg.age);
         this.animate(arg.attackingAnimationState, WardenAnimations.ATTACKING, arg.age);
@@ -132,13 +132,13 @@ extends EntityModel<WardenEntityRenderState> {
 
     private void setArmPivots() {
         this.leftArm.yaw = 0.0f;
-        this.leftArm.pivotZ = 1.0f;
-        this.leftArm.pivotX = 13.0f;
-        this.leftArm.pivotY = -13.0f;
+        this.leftArm.originZ = 1.0f;
+        this.leftArm.originX = 13.0f;
+        this.leftArm.originY = -13.0f;
         this.rightArm.yaw = 0.0f;
-        this.rightArm.pivotZ = 1.0f;
-        this.rightArm.pivotX = -13.0f;
-        this.rightArm.pivotY = -13.0f;
+        this.rightArm.originZ = 1.0f;
+        this.rightArm.originX = -13.0f;
+        this.rightArm.originY = -13.0f;
     }
 
     private void setTendrilPitches(WardenEntityRenderState state, float animationProgress) {

@@ -4,7 +4,6 @@
 package net.minecraft.util;
 
 import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
@@ -48,16 +47,8 @@ public class ItemScatterer {
         }
     }
 
-    public static void onStateReplaced(BlockState state, BlockState newState, World world, BlockPos pos) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        BlockEntity lv = world.getBlockEntity(pos);
-        if (lv instanceof Inventory) {
-            Inventory lv2 = (Inventory)((Object)lv);
-            ItemScatterer.spawn(world, pos, lv2);
-            world.updateComparators(pos, state.getBlock());
-        }
+    public static void onStateReplaced(BlockState state, World world, BlockPos pos) {
+        world.updateComparators(pos, state.getBlock());
     }
 }
 

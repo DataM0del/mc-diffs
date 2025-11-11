@@ -8,6 +8,7 @@ import org.apache.commons.lang3.tuple.Triple;
 import org.joml.Math;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -122,16 +123,32 @@ public class MatrixUtil {
         return Triple.of(quaternionf2, vector3f, quaternionf.conjugate());
     }
 
-    public static boolean isIdentity(Matrix4f matrix) {
-        return (matrix.properties() & 4) != 0;
+    private static boolean isPropertyBitSet(Matrix4fc matrix, int property) {
+        return (matrix.properties() & property) != 0;
     }
 
-    public static boolean isTranslation(Matrix4f matrix) {
-        return (matrix.properties() & 8) != 0;
+    public static boolean hasProperty(Matrix4fc matrix, int property) {
+        if (MatrixUtil.isPropertyBitSet(matrix, property)) {
+            return true;
+        }
+        if (matrix instanceof Matrix4f) {
+            Matrix4f matrix4f = (Matrix4f)matrix;
+            matrix4f.determineProperties();
+            return MatrixUtil.isPropertyBitSet(matrix, property);
+        }
+        return false;
     }
 
-    public static boolean isOrthonormal(Matrix4f matrix) {
-        return (matrix.properties() & 0x10) != 0;
+    public static boolean isIdentity(Matrix4fc matrix) {
+        return MatrixUtil.hasProperty(matrix, Matrix4fc.PROPERTY_IDENTITY);
+    }
+
+    public static boolean isTranslation(Matrix4fc matrix) {
+        return MatrixUtil.hasProperty(matrix, Matrix4fc.PROPERTY_TRANSLATION);
+    }
+
+    public static boolean isOrthonormal(Matrix4fc matrix) {
+        return MatrixUtil.hasProperty(matrix, Matrix4fc.PROPERTY_ORTHONORMAL);
     }
 }
 

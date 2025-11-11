@@ -35,7 +35,7 @@ extends FeatureRenderer<FoxEntityRenderState, FoxEntityModel> {
         boolean bl = arg3.sleeping;
         boolean bl2 = arg3.baby;
         arg.push();
-        arg.translate(((FoxEntityModel)this.getContextModel()).head.pivotX / 16.0f, ((FoxEntityModel)this.getContextModel()).head.pivotY / 16.0f, ((FoxEntityModel)this.getContextModel()).head.pivotZ / 16.0f);
+        arg.translate(((FoxEntityModel)this.getContextModel()).head.originX / 16.0f, ((FoxEntityModel)this.getContextModel()).head.originY / 16.0f, ((FoxEntityModel)this.getContextModel()).head.originZ / 16.0f);
         if (bl2) {
             float h = 0.75f;
             arg.scale(0.75f, 0.75f, 0.75f);

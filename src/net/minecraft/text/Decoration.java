@@ -86,7 +86,7 @@ public record Decoration(String translationKey, List<Parameter> parameters, Styl
         }
 
         static {
-            BY_ID = ValueLists.createIdToValueFunction(parameter -> parameter.id, Parameter.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            BY_ID = ValueLists.createIndexToValueFunction(parameter -> parameter.id, Parameter.values(), ValueLists.OutOfBoundsHandling.ZERO);
             CODEC = StringIdentifiable.createCodec(Parameter::values);
             PACKET_CODEC = PacketCodecs.indexed(BY_ID, parameter -> parameter.id);
         }

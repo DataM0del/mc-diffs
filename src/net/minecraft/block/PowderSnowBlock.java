@@ -12,7 +12,9 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.EntityShapeContext;
 import net.minecraft.block.FluidDrainable;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.entity.CollisionEvent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.entity.LivingEntity;
@@ -68,7 +70,7 @@ implements FluidDrainable {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (!(entity instanceof LivingEntity) || entity.getBlockStateAtPos().isOf(this)) {
             entity.slowMovement(state, new Vec3d(0.9f, 1.5, 0.9f));
             if (world.isClient) {
@@ -76,37 +78,46 @@ implements FluidDrainable {
                 Random lv = world.getRandom();
                 boolean bl2 = bl = entity.lastRenderX != entity.getX() || entity.lastRenderZ != entity.getZ();
                 if (bl && lv.nextBoolean()) {
-                    world.addParticle(ParticleTypes.SNOWFLAKE, entity.getX(), pos.getY() + 1, entity.getZ(), MathHelper.nextBetween(lv, -1.0f, 1.0f) * 0.083333336f, 0.05f, MathHelper.nextBetween(lv, -1.0f, 1.0f) * 0.083333336f);
+                    world.addParticleClient(ParticleTypes.SNOWFLAKE, entity.getX(), pos.getY() + 1, entity.getZ(), MathHelper.nextBetween(lv, -1.0f, 1.0f) * 0.083333336f, 0.05f, MathHelper.nextBetween(lv, -1.0f, 1.0f) * 0.083333336f);
                 }
             }
         }
-        entity.setInPowderSnow(true);
-        if (world instanceof ServerWorld) {
-            ServerWorld lv2 = (ServerWorld)world;
-            if (entity.isOnFire() && (lv2.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING) || entity instanceof PlayerEntity) && entity.canModifyAt(lv2, pos)) {
-                world.breakBlock(pos, false);
+        BlockPos lv2 = pos.toImmutable();
+        handler.addPreCallback(CollisionEvent.EXTINGUISH, arg3 -> {
+            if (world instanceof ServerWorld) {
+                ServerWorld lv = (ServerWorld)world;
+                if (arg3.isOnFire() && (lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING) || arg3 instanceof PlayerEntity) && arg3.canModifyAt(lv, lv2)) {
+                    world.breakBlock(lv2, false);
+                }
             }
-            entity.setOnFire(false);
-        }
+        });
+        handler.addEvent(CollisionEvent.FREEZE);
+        handler.addEvent(CollisionEvent.EXTINGUISH);
     }
 
     @Override
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
-        if ((double)fallDistance < 4.0 || !(entity instanceof LivingEntity)) {
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
+        if (fallDistance < 4.0 || !(entity instanceof LivingEntity)) {
             return;
         }
         LivingEntity lv = (LivingEntity)entity;
         LivingEntity.FallSounds lv2 = lv.getFallSounds();
-        SoundEvent lv3 = (double)fallDistance < 7.0 ? lv2.small() : lv2.big();
+        SoundEvent lv3 = fallDistance < 7.0 ? lv2.small() : lv2.big();
         entity.playSound(lv3, 1.0f, 1.0f);
+    }
+
+    @Override
+    protected VoxelShape getInsideCollisionShape(BlockState state, BlockView world, BlockPos pos, Entity entity) {
+        VoxelShape lv = this.getCollisionShape(state, world, pos, ShapeContext.of(entity));
+        return lv.isEmpty() ? VoxelShapes.fullCube() : lv;
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         EntityShapeContext lv;
         Entity lv2;
-        if (context instanceof EntityShapeContext && (lv2 = (lv = (EntityShapeContext)context).getEntity()) != null) {
-            if (lv2.fallDistance > 2.5f) {
+        if (!context.isPlacement() && context instanceof EntityShapeContext && (lv2 = (lv = (EntityShapeContext)context).getEntity()) != null) {
+            if (lv2.fallDistance > 2.5) {
                 return FALLING_SHAPE;
             }
             boolean bl = lv2 instanceof FallingBlockEntity;
@@ -133,7 +144,7 @@ implements FluidDrainable {
     }
 
     @Override
-    public ItemStack tryDrainFluid(@Nullable PlayerEntity player, WorldAccess world, BlockPos pos, BlockState state) {
+    public ItemStack tryDrainFluid(@Nullable LivingEntity drainer, WorldAccess world, BlockPos pos, BlockState state) {
         world.setBlockState(pos, Blocks.AIR.getDefaultState(), Block.NOTIFY_ALL_AND_REDRAW);
         if (!world.isClient()) {
             world.syncWorldEvent(WorldEvents.BLOCK_BROKEN, pos, Block.getRawIdFromState(state));

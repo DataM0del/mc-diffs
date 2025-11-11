@@ -7,93 +7,25 @@
  */
 package net.minecraft.client.render.model.json;
 
-import com.google.common.annotations.VisibleForTesting;
-import com.google.common.collect.Streams;
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonDeserializer;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import java.lang.reflect.Type;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.model.json.AndMultipartModelSelector;
-import net.minecraft.client.render.model.json.MultipartModelSelector;
-import net.minecraft.client.render.model.json.OrMultipartModelSelector;
-import net.minecraft.client.render.model.json.SimpleMultipartModelSelector;
-import net.minecraft.client.render.model.json.WeightedUnbakedModel;
+import net.minecraft.client.render.model.BlockStateModel;
+import net.minecraft.client.render.model.json.MultipartModelCondition;
+import net.minecraft.state.State;
 import net.minecraft.state.StateManager;
-import net.minecraft.util.JsonHelper;
 
 @Environment(value=EnvType.CLIENT)
-public class MultipartModelComponent {
-    private final MultipartModelSelector selector;
-    private final WeightedUnbakedModel model;
+public record MultipartModelComponent(Optional<MultipartModelCondition> selector, BlockStateModel.Unbaked model) {
+    public static final Codec<MultipartModelComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(MultipartModelCondition.CODEC.optionalFieldOf("when").forGetter(MultipartModelComponent::selector), ((MapCodec)BlockStateModel.Unbaked.CODEC.fieldOf("apply")).forGetter(MultipartModelComponent::model)).apply((Applicative<MultipartModelComponent, ?>)instance, MultipartModelComponent::new));
 
-    public MultipartModelComponent(MultipartModelSelector selector, WeightedUnbakedModel model) {
-        this.selector = selector;
-        this.model = model;
-    }
-
-    public WeightedUnbakedModel getModel() {
-        return this.model;
-    }
-
-    public Predicate<BlockState> getPredicate(StateManager<Block, BlockState> stateFactory) {
-        return this.selector.getPredicate(stateFactory);
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    public static class Deserializer
-    implements JsonDeserializer<MultipartModelComponent> {
-        @Override
-        public MultipartModelComponent deserialize(JsonElement jsonElement, Type type, JsonDeserializationContext jsonDeserializationContext) throws JsonParseException {
-            JsonObject jsonObject = jsonElement.getAsJsonObject();
-            return new MultipartModelComponent(this.deserializeSelectorOrDefault(jsonObject), (WeightedUnbakedModel)jsonDeserializationContext.deserialize(jsonObject.get("apply"), (Type)((Object)WeightedUnbakedModel.class)));
-        }
-
-        private MultipartModelSelector deserializeSelectorOrDefault(JsonObject object) {
-            if (object.has("when")) {
-                return Deserializer.deserializeSelector(JsonHelper.getObject(object, "when"));
-            }
-            return MultipartModelSelector.TRUE;
-        }
-
-        @VisibleForTesting
-        static MultipartModelSelector deserializeSelector(JsonObject object) {
-            Set<Map.Entry<String, JsonElement>> set = object.entrySet();
-            if (set.isEmpty()) {
-                throw new JsonParseException("No elements found in selector");
-            }
-            if (set.size() == 1) {
-                if (object.has("OR")) {
-                    List list = Streams.stream(JsonHelper.getArray(object, "OR")).map(json -> Deserializer.deserializeSelector(json.getAsJsonObject())).collect(Collectors.toList());
-                    return new OrMultipartModelSelector(list);
-                }
-                if (object.has("AND")) {
-                    List list = Streams.stream(JsonHelper.getArray(object, "AND")).map(json -> Deserializer.deserializeSelector(json.getAsJsonObject())).collect(Collectors.toList());
-                    return new AndMultipartModelSelector(list);
-                }
-                return Deserializer.createStatePropertySelector(set.iterator().next());
-            }
-            return new AndMultipartModelSelector(set.stream().map(Deserializer::createStatePropertySelector).collect(Collectors.toList()));
-        }
-
-        private static MultipartModelSelector createStatePropertySelector(Map.Entry<String, JsonElement> entry) {
-            return new SimpleMultipartModelSelector(entry.getKey(), entry.getValue().getAsString());
-        }
-
-        @Override
-        public /* synthetic */ Object deserialize(JsonElement json, Type type, JsonDeserializationContext context) throws JsonParseException {
-            return this.deserialize(json, type, context);
-        }
+    public <O, S extends State<O, S>> Predicate<S> init(StateManager<O, S> value) {
+        return this.selector.map(arg2 -> arg2.instantiate(value)).orElse(arg -> true);
     }
 }
 

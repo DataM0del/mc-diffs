@@ -3,8 +3,6 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Maps;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
 import net.minecraft.block.AbstractBlock;
@@ -24,6 +22,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -34,7 +33,7 @@ public class DeadCoralWallFanBlock
 extends DeadCoralFanBlock {
     public static final MapCodec<DeadCoralWallFanBlock> CODEC = DeadCoralWallFanBlock.createCodec(DeadCoralWallFanBlock::new);
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
-    private static final Map<Direction, VoxelShape> FACING_TO_SHAPE = Maps.newEnumMap(ImmutableMap.of(Direction.NORTH, Block.createCuboidShape(0.0, 4.0, 5.0, 16.0, 12.0, 16.0), Direction.SOUTH, Block.createCuboidShape(0.0, 4.0, 0.0, 16.0, 12.0, 11.0), Direction.WEST, Block.createCuboidShape(5.0, 4.0, 0.0, 16.0, 12.0, 16.0), Direction.EAST, Block.createCuboidShape(0.0, 4.0, 0.0, 11.0, 12.0, 16.0)));
+    private static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(16.0, 8.0, 5.0, 16.0));
 
     public MapCodec<? extends DeadCoralWallFanBlock> getCodec() {
         return CODEC;
@@ -47,7 +46,7 @@ extends DeadCoralFanBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return FACING_TO_SHAPE.get(state.get(FACING));
+        return SHAPES_BY_DIRECTION.get(state.get(FACING));
     }
 
     @Override

@@ -9,35 +9,24 @@ import com.mojang.datafixers.OpticFinder;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
-import com.mojang.serialization.Dynamic;
-import java.util.Optional;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.fix.TextFixes;
 
 public class ItemCustomNameToComponentFix
 extends DataFix {
-    public ItemCustomNameToComponentFix(Schema outputSchema, boolean changesTyped) {
-        super(outputSchema, changesTyped);
-    }
-
-    private Dynamic<?> fixCustomName(Dynamic<?> tagDynamic) {
-        Optional<Dynamic<?>> optional = tagDynamic.get("display").result();
-        if (optional.isPresent()) {
-            Dynamic dynamic2 = optional.get();
-            Optional<String> optional2 = dynamic2.get("Name").asString().result();
-            if (optional2.isPresent()) {
-                dynamic2 = dynamic2.set("Name", TextFixes.text(dynamic2.getOps(), optional2.get()));
-            }
-            return tagDynamic.set("display", dynamic2);
-        }
-        return tagDynamic;
+    public ItemCustomNameToComponentFix(Schema schema) {
+        super(schema, false);
     }
 
     @Override
     public TypeRewriteRule makeRule() {
         Type<?> type = this.getInputSchema().getType(TypeReferences.ITEM_STACK);
+        Type<?> type2 = this.getInputSchema().getType(TypeReferences.TEXT_COMPONENT);
         OpticFinder<?> opticFinder = type.findField("tag");
-        return this.fixTypeEverywhereTyped("ItemCustomNameToComponentFix", type, itemStackTyped -> itemStackTyped.updateTyped(opticFinder, tagTyped -> tagTyped.update(DSL.remainderFinder(), this::fixCustomName)));
+        OpticFinder<?> opticFinder2 = opticFinder.type().findField("display");
+        OpticFinder<?> opticFinder3 = opticFinder2.type().findField("Name");
+        OpticFinder<?> opticFinder4 = DSL.typeFinder(type2);
+        return this.fixTypeEverywhereTyped("ItemCustomNameToComponentFix", type, typed2 -> typed2.updateTyped(opticFinder, typed -> typed.updateTyped(opticFinder2, typed2 -> typed2.updateTyped(opticFinder3, typed -> typed.update(opticFinder4, pair -> pair.mapSecond(TextFixes::text))))));
     }
 }
 

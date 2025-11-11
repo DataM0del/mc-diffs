@@ -37,7 +37,7 @@ public enum ParticlesMode implements TranslatableOption
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(ParticlesMode::getId, ParticlesMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(ParticlesMode::getId, ParticlesMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

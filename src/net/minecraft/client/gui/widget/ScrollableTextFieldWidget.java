@@ -50,7 +50,7 @@ extends ScrollableWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (!this.visible) {
             return;
         }
@@ -58,7 +58,7 @@ extends ScrollableWidget {
         context.enableScissor(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + this.height - 1);
         context.getMatrices().push();
         context.getMatrices().translate(0.0, -this.getScrollY(), 0.0);
-        this.renderContents(context, mouseX, mouseY, delta);
+        this.renderContents(context, mouseX, mouseY, deltaTicks);
         context.getMatrices().pop();
         context.disableScissor();
         this.renderOverlay(context);
@@ -77,8 +77,8 @@ extends ScrollableWidget {
     }
 
     @Override
-    public boolean isMouseOver(double d, double e) {
-        return this.active && this.visible && d >= (double)this.getX() && e >= (double)this.getY() && d < (double)(this.getRight() + 6) && e < (double)this.getBottom();
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return this.active && this.visible && mouseX >= (double)this.getX() && mouseY >= (double)this.getY() && mouseX < (double)(this.getRight() + 6) && mouseY < (double)this.getBottom();
     }
 
     @Override

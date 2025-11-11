@@ -42,7 +42,7 @@ extends EntityModel<SquidEntityRenderState> {
         ModelPartData lv2 = lv.getRoot();
         Dilation lv3 = new Dilation(0.02f);
         int i = -16;
-        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-6.0f, -8.0f, -6.0f, 12.0f, 16.0f, 12.0f, lv3), ModelTransform.pivot(0.0f, 8.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-6.0f, -8.0f, -6.0f, 12.0f, 16.0f, 12.0f, lv3), ModelTransform.origin(0.0f, 8.0f, 0.0f));
         int j = 8;
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(48, 0).cuboid(-1.0f, 0.0f, -1.0f, 2.0f, 18.0f, 2.0f);
         for (int k = 0; k < 8; ++k) {

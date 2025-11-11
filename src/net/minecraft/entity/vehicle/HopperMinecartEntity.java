@@ -27,6 +27,7 @@ import net.minecraft.world.World;
 public class HopperMinecartEntity
 extends StorageMinecartEntity
 implements Hopper {
+    private static final boolean DEFAULT_ENABLED = true;
     private boolean enabled = true;
     private boolean hopperTicked = false;
 
@@ -138,7 +139,7 @@ implements Hopper {
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.enabled = nbt.contains("Enabled") ? nbt.getBoolean("Enabled") : true;
+        this.enabled = nbt.getBoolean("Enabled", true);
     }
 
     @Override

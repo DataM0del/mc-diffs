@@ -138,9 +138,9 @@ extends AbstractRailBlock {
         boolean bl3 = bl2 = world.isReceivingRedstonePower(pos) || this.isPoweredByOtherRails(world, pos, state, true, 0) || this.isPoweredByOtherRails(world, pos, state, false, 0);
         if (bl2 != bl) {
             world.setBlockState(pos, (BlockState)state.with(POWERED, bl2), Block.NOTIFY_ALL);
-            world.updateNeighborsAlways(pos.down(), this);
+            world.updateNeighbors(pos.down(), this);
             if (state.get(SHAPE).isAscending()) {
-                world.updateNeighborsAlways(pos.up(), this);
+                world.updateNeighbors(pos.up(), this);
             }
         }
     }

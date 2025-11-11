@@ -39,6 +39,7 @@ import net.minecraft.client.sound.EntityTrackingSoundInstance;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.world.BiomeColorCache;
 import net.minecraft.client.world.ClientChunkManager;
+import net.minecraft.client.world.DataCache;
 import net.minecraft.client.world.WorldEventHandler;
 import net.minecraft.component.type.FireworkExplosionComponent;
 import net.minecraft.component.type.MapIdComponent;
@@ -59,6 +60,7 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.recipe.BrewingRecipeRegistry;
 import net.minecraft.recipe.RecipeManager;
 import net.minecraft.registry.Registries;
@@ -79,6 +81,7 @@ import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.Direction;
@@ -116,7 +119,8 @@ import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
 public class ClientWorld
-extends World {
+extends World
+implements DataCache.CacheContext<ClientWorld> {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double PARTICLE_Y_OFFSET = 0.05;
     private static final int field_34805 = 10;
@@ -138,6 +142,7 @@ extends World {
     private final Object2ObjectArrayMap<ColorResolver, BiomeColorCache> colorCache = Util.make(new Object2ObjectArrayMap(3), map -> {
         map.put(BiomeColors.GRASS_COLOR, new BiomeColorCache(pos -> this.calculateColor((BlockPos)pos, BiomeColors.GRASS_COLOR)));
         map.put(BiomeColors.FOLIAGE_COLOR, new BiomeColorCache(pos -> this.calculateColor((BlockPos)pos, BiomeColors.FOLIAGE_COLOR)));
+        map.put(BiomeColors.DRY_FOLIAGE_COLOR, new BiomeColorCache(pos -> this.calculateColor((BlockPos)pos, BiomeColors.DRY_FOLIAGE_COLOR)));
         map.put(BiomeColors.WATER_COLOR, new BiomeColorCache(pos -> this.calculateColor((BlockPos)pos, BiomeColors.WATER_COLOR)));
     });
     private final ClientChunkManager chunkManager;
@@ -341,6 +346,15 @@ extends World {
     }
 
     @Override
+    public List<Entity> getCrammedEntities(Entity entity, Box box) {
+        ClientPlayerEntity lv = this.client.player;
+        if (lv != null && lv != entity && lv.getBoundingBox().intersects(box) && EntityPredicates.canBePushedBy(entity).test(lv)) {
+            return List.of(lv);
+        }
+        return List.of();
+    }
+
+    @Override
     @Nullable
     public Entity getEntityById(int id) {
         return this.getEntityLookup().get(id);
@@ -391,12 +405,12 @@ extends World {
             }
         }
         if (block == lv.getBlock()) {
-            this.addParticle(new BlockStateParticleEffect(ParticleTypes.BLOCK_MARKER, lv), (double)m + 0.5, (double)n + 0.5, (double)o + 0.5, 0.0, 0.0, 0.0);
+            this.addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK_MARKER, lv), (double)m + 0.5, (double)n + 0.5, (double)o + 0.5, 0.0, 0.0, 0.0);
         }
         if (!lv.isFullCube(this, pos)) {
             this.getBiome(pos).value().getParticleConfig().ifPresent(config -> {
                 if (config.shouldAddParticle(this.random)) {
-                    this.addParticle(config.getParticle(), (double)pos.getX() + this.random.nextDouble(), (double)pos.getY() + this.random.nextDouble(), (double)pos.getZ() + this.random.nextDouble(), 0.0, 0.0, 0.0);
+                    this.addParticleClient(config.getParticle(), (double)pos.getX() + this.random.nextDouble(), (double)pos.getY() + this.random.nextDouble(), (double)pos.getZ() + this.random.nextDouble(), 0.0, 0.0, 0.0);
                 }
             });
         }
@@ -433,7 +447,7 @@ extends World {
     }
 
     private void addParticle(double minX, double maxX, double minZ, double maxZ, double y, ParticleEffect parameters) {
-        this.addParticle(parameters, MathHelper.lerp(this.random.nextDouble(), minX, maxX), y, MathHelper.lerp(this.random.nextDouble(), minZ, maxZ), 0.0, 0.0, 0.0);
+        this.addParticleClient(parameters, MathHelper.lerp(this.random.nextDouble(), minX, maxX), y, MathHelper.lerp(this.random.nextDouble(), minZ, maxZ), 0.0, 0.0, 0.0);
     }
 
     @Override
@@ -446,26 +460,33 @@ extends World {
     }
 
     @Override
-    public void playSound(@Nullable PlayerEntity source, double x, double y, double z, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
+    public void playSound(@Nullable Entity source, double x, double y, double z, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
         if (source == this.client.player) {
             this.playSound(x, y, z, sound.value(), category, volume, pitch, false, seed);
         }
     }
 
     @Override
-    public void playSoundFromEntity(@Nullable PlayerEntity source, Entity entity, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
+    public void playSoundFromEntity(@Nullable Entity source, Entity entity, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
         if (source == this.client.player) {
             this.client.getSoundManager().play(new EntityTrackingSoundInstance(sound.value(), category, volume, pitch, entity, seed));
         }
     }
 
     @Override
-    public void playSoundFromEntity(Entity entity, SoundEvent sound, SoundCategory category, float volume, float pitch) {
+    public void playSoundFromEntityClient(Entity entity, SoundEvent sound, SoundCategory category, float volume, float pitch) {
         this.client.getSoundManager().play(new EntityTrackingSoundInstance(sound, category, volume, pitch, entity, this.random.nextLong()));
     }
 
     @Override
-    public void playSound(double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
+    public void playSoundClient(SoundEvent sound, SoundCategory category, float volume, float pitch) {
+        if (this.client.player != null) {
+            this.client.getSoundManager().play(new EntityTrackingSoundInstance(sound, category, volume, pitch, this.client.player, this.random.nextLong()));
+        }
+    }
+
+    @Override
+    public void playSoundClient(double x, double y, double z, SoundEvent sound, SoundCategory category, float volume, float pitch, boolean useDistance) {
         this.playSound(x, y, z, sound, category, volume, pitch, useDistance, this.random.nextLong());
     }
 
@@ -484,7 +505,7 @@ extends World {
     public void addFireworkParticle(double x, double y, double z, double velocityX, double velocityY, double velocityZ, List<FireworkExplosionComponent> explosions) {
         if (explosions.isEmpty()) {
             for (int j = 0; j < this.random.nextInt(3) + 2; ++j) {
-                this.addParticle(ParticleTypes.POOF, x, y, z, this.random.nextGaussian() * 0.05, 0.005, this.random.nextGaussian() * 0.05);
+                this.addParticleClient(ParticleTypes.POOF, x, y, z, this.random.nextGaussian() * 0.05, 0.005, this.random.nextGaussian() * 0.05);
             }
         } else {
             this.client.particleManager.addParticle(new FireworksSparkParticle.FireworkParticle(this, x, y, z, velocityX, velocityY, velocityZ, this.client.particleManager, explosions));
@@ -532,15 +553,6 @@ extends World {
     }
 
     @Override
-    public void putMapState(MapIdComponent id, MapState state) {
-    }
-
-    @Override
-    public MapIdComponent increaseAndGetMapId() {
-        return new MapIdComponent(0);
-    }
-
-    @Override
     public Scoreboard getScoreboard() {
         return this.networkHandler.getScoreboard();
     }
@@ -574,14 +586,14 @@ extends World {
     }
 
     @Override
-    public void syncWorldEvent(@Nullable PlayerEntity player, int eventId, BlockPos pos, int data) {
+    public void syncWorldEvent(@Nullable Entity source, int eventId, BlockPos pos, int data) {
         try {
             this.worldEventHandler.processWorldEvent(eventId, pos, data);
         } catch (Throwable throwable) {
             CrashReport lv = CrashReport.create(throwable, "Playing level event");
             CrashReportSection lv2 = lv.addElement("Level event being played");
             lv2.add("Block coordinates", CrashReportSection.createPositionString(this, pos));
-            lv2.add("Event source", player);
+            lv2.add("Event source", source);
             lv2.add("Event type", eventId);
             lv2.add("Event data", data);
             throw new CrashException(lv);
@@ -589,22 +601,22 @@ extends World {
     }
 
     @Override
-    public void addParticle(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
         this.worldRenderer.addParticle(parameters, parameters.getType().shouldAlwaysSpawn(), x, y, z, velocityX, velocityY, velocityZ);
     }
 
     @Override
-    public void addParticle(ParticleEffect parameters, boolean force, boolean canSpawnOnMinimal, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addParticleClient(ParticleEffect parameters, boolean force, boolean canSpawnOnMinimal, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
         this.worldRenderer.addParticle(parameters, parameters.getType().shouldAlwaysSpawn() || force, canSpawnOnMinimal, x, y, z, velocityX, velocityY, velocityZ);
     }
 
     @Override
-    public void addImportantParticle(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addImportantParticleClient(ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
         this.worldRenderer.addParticle(parameters, false, true, x, y, z, velocityX, velocityY, velocityZ);
     }
 
     @Override
-    public void addImportantParticle(ParticleEffect parameters, boolean force, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+    public void addImportantParticleClient(ParticleEffect parameters, boolean force, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
         this.worldRenderer.addParticle(parameters, parameters.getType().shouldAlwaysSpawn() || force, true, x, y, z, velocityX, velocityY, velocityZ);
     }
 
@@ -621,58 +633,58 @@ extends World {
         return this.getRegistryManager().getOrThrow(RegistryKeys.BIOME).getOrThrow(BiomeKeys.PLAINS);
     }
 
-    public float getSkyBrightness(float tickDelta) {
-        float g = this.getSkyAngle(tickDelta);
+    public float getSkyBrightness(float tickProgress) {
+        float g = this.getSkyAngle(tickProgress);
         float h = 1.0f - (MathHelper.cos(g * ((float)Math.PI * 2)) * 2.0f + 0.2f);
         h = MathHelper.clamp(h, 0.0f, 1.0f);
         h = 1.0f - h;
-        h *= 1.0f - this.getRainGradient(tickDelta) * 5.0f / 16.0f;
-        return (h *= 1.0f - this.getThunderGradient(tickDelta) * 5.0f / 16.0f) * 0.8f + 0.2f;
+        h *= 1.0f - this.getRainGradient(tickProgress) * 5.0f / 16.0f;
+        return (h *= 1.0f - this.getThunderGradient(tickProgress) * 5.0f / 16.0f) * 0.8f + 0.2f;
     }
 
-    public int getSkyColor(Vec3d cameraPos, float tickDelta) {
+    public int getSkyColor(Vec3d cameraPos, float tickProgress) {
         int p;
         float l;
         float k;
-        float g = this.getSkyAngle(tickDelta);
+        float g = this.getSkyAngle(tickProgress);
         Vec3d lv = cameraPos.subtract(2.0, 2.0, 2.0).multiply(0.25);
         Vec3d lv2 = CubicSampler.sampleColor(lv, (x, y, z) -> Vec3d.unpackRgb(this.getBiomeAccess().getBiomeForNoiseGen(x, y, z).value().getSkyColor()));
         float h = MathHelper.cos(g * ((float)Math.PI * 2)) * 2.0f + 0.5f;
         h = MathHelper.clamp(h, 0.0f, 1.0f);
         lv2 = lv2.multiply(h);
         int i = ColorHelper.getArgb(lv2);
-        float j = this.getRainGradient(tickDelta);
+        float j = this.getRainGradient(tickProgress);
         if (j > 0.0f) {
             k = 0.6f;
             l = j * 0.75f;
             int m = ColorHelper.scaleRgb(ColorHelper.grayscale(i), 0.6f);
             i = ColorHelper.lerp(l, i, m);
         }
-        if ((k = this.getThunderGradient(tickDelta)) > 0.0f) {
+        if ((k = this.getThunderGradient(tickProgress)) > 0.0f) {
             l = 0.2f;
             float n = k * 0.75f;
             int o = ColorHelper.scaleRgb(ColorHelper.grayscale(i), 0.2f);
             i = ColorHelper.lerp(n, i, o);
         }
         if ((p = this.getLightningTicksLeft()) > 0) {
-            float n = Math.min((float)p - tickDelta, 1.0f);
+            float n = Math.min((float)p - tickProgress, 1.0f);
             i = ColorHelper.lerp(n *= 0.45f, i, ColorHelper.getArgb(204, 204, 255));
         }
         return i;
     }
 
-    public int getCloudsColor(float tickDelta) {
+    public int getCloudsColor(float tickProgress) {
         int i = Colors.WHITE;
-        float g = this.getRainGradient(tickDelta);
+        float g = this.getRainGradient(tickProgress);
         if (g > 0.0f) {
             int j = ColorHelper.scaleRgb(ColorHelper.grayscale(i), 0.6f);
             i = ColorHelper.lerp(g * 0.95f, i, j);
         }
-        float h = this.getSkyAngle(tickDelta);
+        float h = this.getSkyAngle(tickProgress);
         float k = MathHelper.cos(h * ((float)Math.PI * 2)) * 2.0f + 0.5f;
         k = MathHelper.clamp(k, 0.0f, 1.0f);
         i = ColorHelper.mix(i, ColorHelper.fromFloats(1.0f, k * 0.9f + 0.1f, k * 0.9f + 0.1f, k * 0.85f + 0.15f));
-        float l = this.getThunderGradient(tickDelta);
+        float l = this.getThunderGradient(tickProgress);
         if (l > 0.0f) {
             int m = ColorHelper.scaleRgb(ColorHelper.grayscale(i), 0.2f);
             i = ColorHelper.lerp(l * 0.95f, i, m);
@@ -680,8 +692,8 @@ extends World {
         return i;
     }
 
-    public float getStarBrightness(float tickDelta) {
-        float g = this.getSkyAngle(tickDelta);
+    public float getStarBrightness(float tickProgress) {
+        float g = this.getSkyAngle(tickProgress);
         float h = 1.0f - (MathHelper.cos(g * ((float)Math.PI * 2)) * 2.0f + 0.25f);
         h = MathHelper.clamp(h, 0.0f, 1.0f);
         return h * h * 0.5f;
@@ -818,6 +830,16 @@ extends World {
     @Override
     public int getSeaLevel() {
         return this.seaLevel;
+    }
+
+    @Override
+    public int getBlockColor(BlockPos pos) {
+        return MinecraftClient.getInstance().getBlockColors().getColor(this.getBlockState(pos), this, pos, 0);
+    }
+
+    @Override
+    public void registerForCleaning(DataCache<ClientWorld, ?> arg) {
+        this.networkHandler.registerForCleaning(arg);
     }
 
     @Override

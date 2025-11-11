@@ -19,7 +19,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.LocalDifficulty;
-import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public class SkeletonHorseTrapTriggerGoal
@@ -67,7 +66,7 @@ extends Goal {
 
     @Nullable
     private AbstractHorseEntity getHorse(LocalDifficulty localDifficulty) {
-        SkeletonHorseEntity lv = EntityType.SKELETON_HORSE.create((World)this.skeletonHorse.getWorld(), SpawnReason.TRIGGERED);
+        SkeletonHorseEntity lv = EntityType.SKELETON_HORSE.create(this.skeletonHorse.getWorld(), SpawnReason.TRIGGERED);
         if (lv != null) {
             lv.initialize((ServerWorld)this.skeletonHorse.getWorld(), localDifficulty, SpawnReason.TRIGGERED, null);
             lv.setPosition(this.skeletonHorse.getX(), this.skeletonHorse.getY(), this.skeletonHorse.getZ());
@@ -81,7 +80,7 @@ extends Goal {
 
     @Nullable
     private SkeletonEntity getSkeleton(LocalDifficulty localDifficulty, AbstractHorseEntity vehicle) {
-        SkeletonEntity lv = EntityType.SKELETON.create((World)vehicle.getWorld(), SpawnReason.TRIGGERED);
+        SkeletonEntity lv = EntityType.SKELETON.create(vehicle.getWorld(), SpawnReason.TRIGGERED);
         if (lv != null) {
             lv.initialize((ServerWorld)vehicle.getWorld(), localDifficulty, SpawnReason.TRIGGERED, null);
             lv.setPosition(vehicle.getX(), vehicle.getY(), vehicle.getZ());

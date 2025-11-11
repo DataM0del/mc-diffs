@@ -4,9 +4,17 @@
 package net.minecraft.network.handler;
 
 import io.netty.handler.codec.EncoderException;
+import net.minecraft.network.handler.PacketCodecDispatcher;
+import net.minecraft.network.handler.PacketException;
 
 public class PacketEncoderException
-extends EncoderException {
+extends EncoderException
+implements PacketException,
+PacketCodecDispatcher.UndecoratedException {
+    public PacketEncoderException(String message) {
+        super(message);
+    }
+
     public PacketEncoderException(Throwable cause) {
         super(cause);
     }

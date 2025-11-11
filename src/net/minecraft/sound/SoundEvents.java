@@ -4,7 +4,12 @@
 package net.minecraft.sound;
 
 import com.google.common.collect.ImmutableList;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import net.minecraft.entity.passive.WolfSoundVariant;
+import net.minecraft.entity.passive.WolfSoundVariants;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -239,6 +244,8 @@ public class SoundEvents {
     public static final SoundEvent ITEM_BUNDLE_INSERT = SoundEvents.register("item.bundle.insert");
     public static final SoundEvent ITEM_BUNDLE_INSERT_FAIL = SoundEvents.register("item.bundle.insert_fail");
     public static final SoundEvent ITEM_BUNDLE_REMOVE_ONE = SoundEvents.register("item.bundle.remove_one");
+    public static final SoundEvent BLOCK_CACTUS_FLOWER_BREAK = SoundEvents.register("block.cactus_flower.break");
+    public static final SoundEvent BLOCK_CACTUS_FLOWER_PLACE = SoundEvents.register("block.cactus_flower.place");
     public static final SoundEvent BLOCK_CAKE_ADD_CANDLE = SoundEvents.register("block.cake.add_candle");
     public static final SoundEvent BLOCK_CALCITE_BREAK = SoundEvents.register("block.calcite.break");
     public static final SoundEvent BLOCK_CALCITE_STEP = SoundEvents.register("block.calcite.step");
@@ -251,7 +258,7 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_CAMEL_DEATH = SoundEvents.register("entity.camel.death");
     public static final SoundEvent ENTITY_CAMEL_EAT = SoundEvents.register("entity.camel.eat");
     public static final SoundEvent ENTITY_CAMEL_HURT = SoundEvents.register("entity.camel.hurt");
-    public static final SoundEvent ENTITY_CAMEL_SADDLE = SoundEvents.register("entity.camel.saddle");
+    public static final RegistryEntry.Reference<SoundEvent> ENTITY_CAMEL_SADDLE = SoundEvents.registerReference("entity.camel.saddle");
     public static final SoundEvent ENTITY_CAMEL_SIT = SoundEvents.register("entity.camel.sit");
     public static final SoundEvent ENTITY_CAMEL_STAND = SoundEvents.register("entity.camel.stand");
     public static final SoundEvent ENTITY_CAMEL_STEP = SoundEvents.register("entity.camel.step");
@@ -418,6 +425,7 @@ public class SoundEvents {
     public static final RegistryEntry<SoundEvent> ITEM_CROSSBOW_QUICK_CHARGE_2 = SoundEvents.registerReference("item.crossbow.quick_charge_2");
     public static final RegistryEntry<SoundEvent> ITEM_CROSSBOW_QUICK_CHARGE_3 = SoundEvents.registerReference("item.crossbow.quick_charge_3");
     public static final SoundEvent ITEM_CROSSBOW_SHOOT = SoundEvents.register("item.crossbow.shoot");
+    public static final SoundEvent BLOCK_DEADBUSH_IDLE = SoundEvents.register("block.deadbush.idle");
     public static final SoundEvent BLOCK_DECORATED_POT_BREAK = SoundEvents.register("block.decorated_pot.break");
     public static final SoundEvent BLOCK_DECORATED_POT_FALL = SoundEvents.register("block.decorated_pot.fall");
     public static final SoundEvent BLOCK_DECORATED_POT_HIT = SoundEvents.register("block.decorated_pot.hit");
@@ -543,6 +551,7 @@ public class SoundEvents {
     public static final SoundEvent BLOCK_FENCE_GATE_CLOSE = SoundEvents.register("block.fence_gate.close");
     public static final SoundEvent BLOCK_FENCE_GATE_OPEN = SoundEvents.register("block.fence_gate.open");
     public static final SoundEvent ITEM_FIRECHARGE_USE = SoundEvents.register("item.firecharge.use");
+    public static final SoundEvent BLOCK_FIREFLY_BUSH_IDLE = SoundEvents.register("block.firefly_bush.idle");
     public static final SoundEvent ENTITY_FIREWORK_ROCKET_BLAST = SoundEvents.register("entity.firework_rocket.blast");
     public static final SoundEvent ENTITY_FIREWORK_ROCKET_BLAST_FAR = SoundEvents.register("entity.firework_rocket.blast_far");
     public static final SoundEvent ENTITY_FIREWORK_ROCKET_LARGE_BLAST = SoundEvents.register("entity.firework_rocket.large_blast");
@@ -754,7 +763,7 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_HORSE_HURT = SoundEvents.register("entity.horse.hurt");
     public static final SoundEvent ENTITY_HORSE_JUMP = SoundEvents.register("entity.horse.jump");
     public static final SoundEvent ENTITY_HORSE_LAND = SoundEvents.register("entity.horse.land");
-    public static final SoundEvent ENTITY_HORSE_SADDLE = SoundEvents.register("entity.horse.saddle");
+    public static final RegistryEntry.Reference<SoundEvent> ENTITY_HORSE_SADDLE = SoundEvents.registerReference("entity.horse.saddle");
     public static final SoundEvent ENTITY_HORSE_STEP = SoundEvents.register("entity.horse.step");
     public static final SoundEvent ENTITY_HORSE_STEP_WOOD = SoundEvents.register("entity.horse.step_wood");
     public static final SoundEvent ENTITY_HOSTILE_BIG_FALL = SoundEvents.register("entity.hostile.big_fall");
@@ -776,6 +785,11 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_ILLUSIONER_PREPARE_BLINDNESS = SoundEvents.register("entity.illusioner.prepare_blindness");
     public static final SoundEvent ENTITY_ILLUSIONER_PREPARE_MIRROR = SoundEvents.register("entity.illusioner.prepare_mirror");
     public static final SoundEvent ITEM_INK_SAC_USE = SoundEvents.register("item.ink_sac.use");
+    public static final SoundEvent BLOCK_IRON_BREAK = SoundEvents.register("block.iron.break");
+    public static final SoundEvent BLOCK_IRON_STEP = SoundEvents.register("block.iron.step");
+    public static final SoundEvent BLOCK_IRON_PLACE = SoundEvents.register("block.iron.place");
+    public static final SoundEvent BLOCK_IRON_HIT = SoundEvents.register("block.iron.hit");
+    public static final SoundEvent BLOCK_IRON_FALL = SoundEvents.register("block.iron.fall");
     public static final SoundEvent BLOCK_IRON_DOOR_CLOSE = SoundEvents.register("block.iron_door.close");
     public static final SoundEvent BLOCK_IRON_DOOR_OPEN = SoundEvents.register("block.iron_door.open");
     public static final SoundEvent ENTITY_IRON_GOLEM_ATTACK = SoundEvents.register("entity.iron_golem.attack");
@@ -791,7 +805,7 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_ITEM_FRAME_PLACE = SoundEvents.register("entity.item_frame.place");
     public static final SoundEvent ENTITY_ITEM_FRAME_REMOVE_ITEM = SoundEvents.register("entity.item_frame.remove_item");
     public static final SoundEvent ENTITY_ITEM_FRAME_ROTATE_ITEM = SoundEvents.register("entity.item_frame.rotate_item");
-    public static final SoundEvent ENTITY_ITEM_BREAK = SoundEvents.register("entity.item.break");
+    public static final RegistryEntry.Reference<SoundEvent> ENTITY_ITEM_BREAK = SoundEvents.registerReference("entity.item.break");
     public static final SoundEvent ENTITY_ITEM_PICKUP = SoundEvents.register("entity.item.pickup");
     public static final SoundEvent BLOCK_LADDER_BREAK = SoundEvents.register("block.ladder.break");
     public static final SoundEvent BLOCK_LADDER_FALL = SoundEvents.register("block.ladder.fall");
@@ -808,6 +822,11 @@ public class SoundEvents {
     public static final SoundEvent BLOCK_LAVA_AMBIENT = SoundEvents.register("block.lava.ambient");
     public static final SoundEvent BLOCK_LAVA_EXTINGUISH = SoundEvents.register("block.lava.extinguish");
     public static final SoundEvent BLOCK_LAVA_POP = SoundEvents.register("block.lava.pop");
+    public static final SoundEvent BLOCK_LEAF_LITTER_BREAK = SoundEvents.register("block.leaf_litter.break");
+    public static final SoundEvent BLOCK_LEAF_LITTER_STEP = SoundEvents.register("block.leaf_litter.step");
+    public static final SoundEvent BLOCK_LEAF_LITTER_PLACE = SoundEvents.register("block.leaf_litter.place");
+    public static final SoundEvent BLOCK_LEAF_LITTER_HIT = SoundEvents.register("block.leaf_litter.hit");
+    public static final SoundEvent BLOCK_LEAF_LITTER_FALL = SoundEvents.register("block.leaf_litter.fall");
     public static final SoundEvent ENTITY_LEASH_KNOT_BREAK = SoundEvents.register("entity.leash_knot.break");
     public static final SoundEvent ENTITY_LEASH_KNOT_PLACE = SoundEvents.register("entity.leash_knot.place");
     public static final SoundEvent BLOCK_LEVER_CLICK = SoundEvents.register("block.lever.click");
@@ -822,7 +841,7 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_LLAMA_HURT = SoundEvents.register("entity.llama.hurt");
     public static final SoundEvent ENTITY_LLAMA_SPIT = SoundEvents.register("entity.llama.spit");
     public static final SoundEvent ENTITY_LLAMA_STEP = SoundEvents.register("entity.llama.step");
-    public static final RegistryEntry<SoundEvent> ENTITY_LLAMA_SWAG = SoundEvents.registerReference("entity.llama.swag");
+    public static final RegistryEntry.Reference<SoundEvent> ENTITY_LLAMA_SWAG = SoundEvents.registerReference("entity.llama.swag");
     public static final SoundEvent ENTITY_MAGMA_CUBE_DEATH_SMALL = SoundEvents.register("entity.magma_cube.death_small");
     public static final SoundEvent BLOCK_LODESTONE_BREAK = SoundEvents.register("block.lodestone.break");
     public static final SoundEvent BLOCK_LODESTONE_STEP = SoundEvents.register("block.lodestone.step");
@@ -1107,7 +1126,7 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_PIG_AMBIENT = SoundEvents.register("entity.pig.ambient");
     public static final SoundEvent ENTITY_PIG_DEATH = SoundEvents.register("entity.pig.death");
     public static final SoundEvent ENTITY_PIG_HURT = SoundEvents.register("entity.pig.hurt");
-    public static final SoundEvent ENTITY_PIG_SADDLE = SoundEvents.register("entity.pig.saddle");
+    public static final RegistryEntry.Reference<SoundEvent> ENTITY_PIG_SADDLE = SoundEvents.registerReference("entity.pig.saddle");
     public static final SoundEvent ENTITY_PIG_STEP = SoundEvents.register("entity.pig.step");
     public static final SoundEvent ENTITY_PIGLIN_ADMIRING_ITEM = SoundEvents.register("entity.piglin.admiring_item");
     public static final SoundEvent ENTITY_PIGLIN_AMBIENT = SoundEvents.register("entity.piglin.ambient");
@@ -1222,6 +1241,8 @@ public class SoundEvents {
     public static final SoundEvent BLOCK_SAND_HIT = SoundEvents.register("block.sand.hit");
     public static final SoundEvent BLOCK_SAND_PLACE = SoundEvents.register("block.sand.place");
     public static final SoundEvent BLOCK_SAND_STEP = SoundEvents.register("block.sand.step");
+    public static final SoundEvent BLOCK_SAND_IDLE = SoundEvents.register("block.sand.idle");
+    public static final SoundEvent BLOCK_SAND_WIND = SoundEvents.register("block.sand.wind");
     public static final SoundEvent BLOCK_SCAFFOLDING_BREAK = SoundEvents.register("block.scaffolding.break");
     public static final SoundEvent BLOCK_SCAFFOLDING_FALL = SoundEvents.register("block.scaffolding.fall");
     public static final SoundEvent BLOCK_SCAFFOLDING_HIT = SoundEvents.register("block.scaffolding.hit");
@@ -1263,8 +1284,8 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_SHEEP_HURT = SoundEvents.register("entity.sheep.hurt");
     public static final SoundEvent ENTITY_SHEEP_SHEAR = SoundEvents.register("entity.sheep.shear");
     public static final SoundEvent ENTITY_SHEEP_STEP = SoundEvents.register("entity.sheep.step");
-    public static final SoundEvent ITEM_SHIELD_BLOCK = SoundEvents.register("item.shield.block");
-    public static final SoundEvent ITEM_SHIELD_BREAK = SoundEvents.register("item.shield.break");
+    public static final RegistryEntry.Reference<SoundEvent> ITEM_SHIELD_BLOCK = SoundEvents.registerReference("item.shield.block");
+    public static final RegistryEntry.Reference<SoundEvent> ITEM_SHIELD_BREAK = SoundEvents.registerReference("item.shield.break");
     public static final SoundEvent BLOCK_SHROOMLIGHT_BREAK = SoundEvents.register("block.shroomlight.break");
     public static final SoundEvent BLOCK_SHROOMLIGHT_STEP = SoundEvents.register("block.shroomlight.step");
     public static final SoundEvent BLOCK_SHROOMLIGHT_PLACE = SoundEvents.register("block.shroomlight.place");
@@ -1356,7 +1377,7 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_STRIDER_STEP = SoundEvents.register("entity.strider.step");
     public static final SoundEvent ENTITY_STRIDER_STEP_LAVA = SoundEvents.register("entity.strider.step_lava");
     public static final SoundEvent ENTITY_STRIDER_EAT = SoundEvents.register("entity.strider.eat");
-    public static final SoundEvent ENTITY_STRIDER_SADDLE = SoundEvents.register("entity.strider.saddle");
+    public static final RegistryEntry.Reference<SoundEvent> ENTITY_STRIDER_SADDLE = SoundEvents.registerReference("entity.strider.saddle");
     public static final SoundEvent ENTITY_SLIME_DEATH_SMALL = SoundEvents.register("entity.slime.death_small");
     public static final SoundEvent ENTITY_SLIME_HURT_SMALL = SoundEvents.register("entity.slime.hurt_small");
     public static final SoundEvent ENTITY_SLIME_JUMP_SMALL = SoundEvents.register("entity.slime.jump_small");
@@ -1594,19 +1615,13 @@ public class SoundEvents {
     public static final SoundEvent ENTITY_WITHER_SKELETON_HURT = SoundEvents.register("entity.wither_skeleton.hurt");
     public static final SoundEvent ENTITY_WITHER_SKELETON_STEP = SoundEvents.register("entity.wither_skeleton.step");
     public static final SoundEvent ENTITY_WITHER_SPAWN = SoundEvents.register("entity.wither.spawn");
-    public static final SoundEvent ITEM_WOLF_ARMOR_BREAK = SoundEvents.register("item.wolf_armor.break");
+    public static final RegistryEntry.Reference<SoundEvent> ITEM_WOLF_ARMOR_BREAK = SoundEvents.registerReference("item.wolf_armor.break");
     public static final SoundEvent ITEM_WOLF_ARMOR_CRACK = SoundEvents.register("item.wolf_armor.crack");
     public static final SoundEvent ITEM_WOLF_ARMOR_DAMAGE = SoundEvents.register("item.wolf_armor.damage");
     public static final SoundEvent ITEM_WOLF_ARMOR_REPAIR = SoundEvents.register("item.wolf_armor.repair");
-    public static final SoundEvent ENTITY_WOLF_AMBIENT = SoundEvents.register("entity.wolf.ambient");
-    public static final SoundEvent ENTITY_WOLF_DEATH = SoundEvents.register("entity.wolf.death");
-    public static final SoundEvent ENTITY_WOLF_GROWL = SoundEvents.register("entity.wolf.growl");
-    public static final SoundEvent ENTITY_WOLF_HOWL = SoundEvents.register("entity.wolf.howl");
-    public static final SoundEvent ENTITY_WOLF_HURT = SoundEvents.register("entity.wolf.hurt");
-    public static final SoundEvent ENTITY_WOLF_PANT = SoundEvents.register("entity.wolf.pant");
     public static final SoundEvent ENTITY_WOLF_SHAKE = SoundEvents.register("entity.wolf.shake");
     public static final SoundEvent ENTITY_WOLF_STEP = SoundEvents.register("entity.wolf.step");
-    public static final SoundEvent ENTITY_WOLF_WHINE = SoundEvents.register("entity.wolf.whine");
+    public static final Map<WolfSoundVariants.Type, WolfSoundVariant> WOLF_SOUNDS = SoundEvents.createWolfSoundMap();
     public static final SoundEvent BLOCK_WOODEN_DOOR_CLOSE = SoundEvents.register("block.wooden_door.close");
     public static final SoundEvent BLOCK_WOODEN_DOOR_OPEN = SoundEvents.register("block.wooden_door.open");
     public static final SoundEvent BLOCK_WOODEN_TRAPDOOR_CLOSE = SoundEvents.register("block.wooden_trapdoor.close");
@@ -1688,6 +1703,13 @@ public class SoundEvents {
 
     private static ImmutableList<RegistryEntry.Reference<SoundEvent>> registerGoatHornSounds() {
         return IntStream.range(0, 8).mapToObj(variant -> SoundEvents.registerReference("item.goat_horn.sound." + variant)).collect(ImmutableList.toImmutableList());
+    }
+
+    private static Map<WolfSoundVariants.Type, WolfSoundVariant> createWolfSoundMap() {
+        return Stream.of(WolfSoundVariants.Type.values()).collect(Collectors.toMap(type -> type, type -> {
+            String string = type.getSoundEventSuffix();
+            return new WolfSoundVariant(SoundEvents.registerReference("entity.wolf" + string + ".ambient"), SoundEvents.registerReference("entity.wolf" + string + ".death"), SoundEvents.registerReference("entity.wolf" + string + ".growl"), SoundEvents.registerReference("entity.wolf" + string + ".hurt"), SoundEvents.registerReference("entity.wolf" + string + ".pant"), SoundEvents.registerReference("entity.wolf" + string + ".whine"));
+        }));
     }
 }
 

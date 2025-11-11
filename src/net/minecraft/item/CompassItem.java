@@ -8,6 +8,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.LodestoneTrackerComponent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -21,6 +22,7 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.world.World;
+import org.jetbrains.annotations.Nullable;
 
 public class CompassItem
 extends Item {
@@ -36,14 +38,11 @@ extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
-        if (world instanceof ServerWorld) {
-            LodestoneTrackerComponent lv3;
-            ServerWorld lv = (ServerWorld)world;
-            LodestoneTrackerComponent lv2 = stack.get(DataComponentTypes.LODESTONE_TRACKER);
-            if (lv2 != null && (lv3 = lv2.forWorld(lv)) != lv2) {
-                stack.set(DataComponentTypes.LODESTONE_TRACKER, lv3);
-            }
+    public void inventoryTick(ItemStack stack, ServerWorld world, Entity entity, @Nullable EquipmentSlot slot) {
+        LodestoneTrackerComponent lv2;
+        LodestoneTrackerComponent lv = stack.get(DataComponentTypes.LODESTONE_TRACKER);
+        if (lv != null && (lv2 = lv.forWorld(world)) != lv) {
+            stack.set(DataComponentTypes.LODESTONE_TRACKER, lv2);
         }
     }
 

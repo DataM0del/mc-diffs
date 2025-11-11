@@ -25,18 +25,18 @@ implements SpecialSpawner {
     private int cooldown;
 
     @Override
-    public int spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
+    public void spawn(ServerWorld world, boolean spawnMonsters, boolean spawnAnimals) {
         if (!spawnAnimals || !world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
-            return 0;
+            return;
         }
         --this.cooldown;
         if (this.cooldown > 0) {
-            return 0;
+            return;
         }
         this.cooldown = 1200;
         ServerPlayerEntity lv = world.getRandomAlivePlayer();
         if (lv == null) {
-            return 0;
+            return;
         }
         Random lv2 = world.random;
         int i = (8 + lv2.nextInt(24)) * (lv2.nextBoolean() ? -1 : 1);
@@ -44,46 +44,44 @@ implements SpecialSpawner {
         BlockPos lv3 = lv.getBlockPos().add(i, 0, j);
         int k = 10;
         if (!world.isRegionLoaded(lv3.getX() - 10, lv3.getZ() - 10, lv3.getX() + 10, lv3.getZ() + 10)) {
-            return 0;
+            return;
         }
         if (SpawnRestriction.isSpawnPosAllowed(EntityType.CAT, world, lv3)) {
             if (world.isNearOccupiedPointOfInterest(lv3, 2)) {
-                return this.spawnInHouse(world, lv3);
-            }
-            if (world.getStructureAccessor().getStructureContaining(lv3, StructureTags.CATS_SPAWN_IN).hasChildren()) {
-                return this.spawnInSwampHut(world, lv3);
+                this.spawnInHouse(world, lv3);
+            } else if (world.getStructureAccessor().getStructureContaining(lv3, StructureTags.CATS_SPAWN_IN).hasChildren()) {
+                this.spawnInSwampHut(world, lv3);
             }
         }
-        return 0;
     }
 
-    private int spawnInHouse(ServerWorld world, BlockPos pos) {
+    private void spawnInHouse(ServerWorld world, BlockPos pos) {
         List<CatEntity> list;
         int i = 48;
         if (world.getPointOfInterestStorage().count(entry -> entry.matchesKey(PointOfInterestTypes.HOME), pos, 48, PointOfInterestStorage.OccupationStatus.IS_OCCUPIED) > 4L && (list = world.getNonSpectatingEntities(CatEntity.class, new Box(pos).expand(48.0, 8.0, 48.0))).size() < 5) {
-            return this.spawn(pos, world);
+            this.spawn(pos, world, false);
         }
-        return 0;
     }
 
-    private int spawnInSwampHut(ServerWorld world, BlockPos pos) {
+    private void spawnInSwampHut(ServerWorld world, BlockPos pos) {
         int i = 16;
         List<CatEntity> list = world.getNonSpectatingEntities(CatEntity.class, new Box(pos).expand(16.0, 8.0, 16.0));
-        if (list.size() < 1) {
-            return this.spawn(pos, world);
+        if (list.isEmpty()) {
+            this.spawn(pos, world, true);
         }
-        return 0;
     }
 
-    private int spawn(BlockPos pos, ServerWorld world) {
+    private void spawn(BlockPos pos, ServerWorld world, boolean persistent) {
         CatEntity lv = EntityType.CAT.create(world, SpawnReason.NATURAL);
         if (lv == null) {
-            return 0;
+            return;
         }
         lv.initialize(world, world.getLocalDifficulty(pos), SpawnReason.NATURAL, null);
+        if (persistent) {
+            lv.setPersistent();
+        }
         lv.refreshPositionAndAngles(pos, 0.0f, 0.0f);
         world.spawnEntityAndPassengers(lv);
-        return 1;
     }
 }
 

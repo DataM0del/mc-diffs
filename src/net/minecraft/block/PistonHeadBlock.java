@@ -4,7 +4,7 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
-import java.util.Arrays;
+import java.util.Map;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -16,6 +16,7 @@ import net.minecraft.block.enums.PistonType;
 import net.minecraft.entity.ai.pathing.NavigationType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
@@ -40,59 +41,13 @@ extends FacingBlock {
     public static final MapCodec<PistonHeadBlock> CODEC = PistonHeadBlock.createCodec(PistonHeadBlock::new);
     public static final EnumProperty<PistonType> TYPE = Properties.PISTON_TYPE;
     public static final BooleanProperty SHORT = Properties.SHORT;
-    public static final float field_31377 = 4.0f;
-    protected static final VoxelShape EAST_HEAD_SHAPE = Block.createCuboidShape(12.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape WEST_HEAD_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 4.0, 16.0, 16.0);
-    protected static final VoxelShape SOUTH_HEAD_SHAPE = Block.createCuboidShape(0.0, 0.0, 12.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape NORTH_HEAD_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 4.0);
-    protected static final VoxelShape UP_HEAD_SHAPE = Block.createCuboidShape(0.0, 12.0, 0.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape DOWN_HEAD_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 4.0, 16.0);
-    protected static final float field_31378 = 2.0f;
-    protected static final float field_31379 = 6.0f;
-    protected static final float field_31380 = 10.0f;
-    protected static final VoxelShape UP_ARM_SHAPE = Block.createCuboidShape(6.0, -4.0, 6.0, 10.0, 12.0, 10.0);
-    protected static final VoxelShape DOWN_ARM_SHAPE = Block.createCuboidShape(6.0, 4.0, 6.0, 10.0, 20.0, 10.0);
-    protected static final VoxelShape SOUTH_ARM_SHAPE = Block.createCuboidShape(6.0, 6.0, -4.0, 10.0, 10.0, 12.0);
-    protected static final VoxelShape NORTH_ARM_SHAPE = Block.createCuboidShape(6.0, 6.0, 4.0, 10.0, 10.0, 20.0);
-    protected static final VoxelShape EAST_ARM_SHAPE = Block.createCuboidShape(-4.0, 6.0, 6.0, 12.0, 10.0, 10.0);
-    protected static final VoxelShape WEST_ARM_SHAPE = Block.createCuboidShape(4.0, 6.0, 6.0, 20.0, 10.0, 10.0);
-    protected static final VoxelShape SHORT_UP_ARM_SHAPE = Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 12.0, 10.0);
-    protected static final VoxelShape SHORT_DOWN_ARM_SHAPE = Block.createCuboidShape(6.0, 4.0, 6.0, 10.0, 16.0, 10.0);
-    protected static final VoxelShape SHORT_SOUTH_ARM_SHAPE = Block.createCuboidShape(6.0, 6.0, 0.0, 10.0, 10.0, 12.0);
-    protected static final VoxelShape SHORT_NORTH_ARM_SHAPE = Block.createCuboidShape(6.0, 6.0, 4.0, 10.0, 10.0, 16.0);
-    protected static final VoxelShape SHORT_EAST_ARM_SHAPE = Block.createCuboidShape(0.0, 6.0, 6.0, 12.0, 10.0, 10.0);
-    protected static final VoxelShape SHORT_WEST_ARM_SHAPE = Block.createCuboidShape(4.0, 6.0, 6.0, 16.0, 10.0, 10.0);
-    private static final VoxelShape[] SHORT_HEAD_SHAPES = PistonHeadBlock.getHeadShapes(true);
-    private static final VoxelShape[] HEAD_SHAPES = PistonHeadBlock.getHeadShapes(false);
+    public static final int field_55825 = 4;
+    private static final VoxelShape BASE_SHAPE = Block.createCuboidZShape(16.0, 0.0, 4.0);
+    private static final Map<Direction, VoxelShape> SHORT_SHAPES = VoxelShapes.createFacingShapeMap(VoxelShapes.union(BASE_SHAPE, Block.createCuboidZShape(4.0, 4.0, 16.0)));
+    private static final Map<Direction, VoxelShape> LONG_SHAPES = VoxelShapes.createFacingShapeMap(VoxelShapes.union(BASE_SHAPE, Block.createCuboidZShape(4.0, 4.0, 20.0)));
 
     protected MapCodec<PistonHeadBlock> getCodec() {
         return CODEC;
-    }
-
-    private static VoxelShape[] getHeadShapes(boolean shortHead) {
-        return (VoxelShape[])Arrays.stream(Direction.values()).map(direction -> PistonHeadBlock.getHeadShape(direction, shortHead)).toArray(VoxelShape[]::new);
-    }
-
-    private static VoxelShape getHeadShape(Direction direction, boolean shortHead) {
-        switch (direction) {
-            default: {
-                return VoxelShapes.union(DOWN_HEAD_SHAPE, shortHead ? SHORT_DOWN_ARM_SHAPE : DOWN_ARM_SHAPE);
-            }
-            case UP: {
-                return VoxelShapes.union(UP_HEAD_SHAPE, shortHead ? SHORT_UP_ARM_SHAPE : UP_ARM_SHAPE);
-            }
-            case NORTH: {
-                return VoxelShapes.union(NORTH_HEAD_SHAPE, shortHead ? SHORT_NORTH_ARM_SHAPE : NORTH_ARM_SHAPE);
-            }
-            case SOUTH: {
-                return VoxelShapes.union(SOUTH_HEAD_SHAPE, shortHead ? SHORT_SOUTH_ARM_SHAPE : SOUTH_ARM_SHAPE);
-            }
-            case WEST: {
-                return VoxelShapes.union(WEST_HEAD_SHAPE, shortHead ? SHORT_WEST_ARM_SHAPE : WEST_ARM_SHAPE);
-            }
-            case EAST: 
-        }
-        return VoxelShapes.union(EAST_HEAD_SHAPE, shortHead ? SHORT_EAST_ARM_SHAPE : EAST_ARM_SHAPE);
     }
 
     public PistonHeadBlock(AbstractBlock.Settings arg) {
@@ -107,7 +62,7 @@ extends FacingBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return (state.get(SHORT) != false ? SHORT_HEAD_SHAPES : HEAD_SHAPES)[((Direction)state.get(FACING)).ordinal()];
+        return (state.get(SHORT) != false ? SHORT_SHAPES : LONG_SHAPES).get(state.get(FACING));
     }
 
     private boolean isAttached(BlockState headState, BlockState pistonState) {
@@ -118,18 +73,14 @@ extends FacingBlock {
     @Override
     public BlockState onBreak(World world, BlockPos pos, BlockState state, PlayerEntity player) {
         BlockPos lv;
-        if (!world.isClient && player.getAbilities().creativeMode && this.isAttached(state, world.getBlockState(lv = pos.offset(((Direction)state.get(FACING)).getOpposite())))) {
+        if (!world.isClient && player.shouldSkipBlockDrops() && this.isAttached(state, world.getBlockState(lv = pos.offset(((Direction)state.get(FACING)).getOpposite())))) {
             world.breakBlock(lv, false);
         }
         return super.onBreak(world, pos, state, player);
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
         BlockPos lv = pos.offset(((Direction)state.get(FACING)).getOpposite());
         if (this.isAttached(state, world.getBlockState(lv))) {
             world.breakBlock(lv, true);

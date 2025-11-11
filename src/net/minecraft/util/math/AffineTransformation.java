@@ -15,12 +15,13 @@ import org.apache.commons.lang3.tuple.Triple;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 public final class AffineTransformation {
-    private final Matrix4f matrix;
-    public static final Codec<AffineTransformation> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codecs.VECTOR_3F.fieldOf("translation")).forGetter(arg -> arg.translation), ((MapCodec)Codecs.ROTATION.fieldOf("left_rotation")).forGetter(affineTransformation -> affineTransformation.leftRotation), ((MapCodec)Codecs.VECTOR_3F.fieldOf("scale")).forGetter(affineTransformation -> affineTransformation.scale), ((MapCodec)Codecs.ROTATION.fieldOf("right_rotation")).forGetter(affineTransformation -> affineTransformation.rightRotation)).apply((Applicative<AffineTransformation, ?>)instance, AffineTransformation::new));
+    private final Matrix4fc matrix;
+    public static final Codec<AffineTransformation> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codecs.VECTOR_3F.fieldOf("translation")).forGetter(affineTransformation -> affineTransformation.translation), ((MapCodec)Codecs.ROTATION.fieldOf("left_rotation")).forGetter(affineTransformation -> affineTransformation.leftRotation), ((MapCodec)Codecs.VECTOR_3F.fieldOf("scale")).forGetter(affineTransformation -> affineTransformation.scale), ((MapCodec)Codecs.ROTATION.fieldOf("right_rotation")).forGetter(affineTransformation -> affineTransformation.rightRotation)).apply((Applicative<AffineTransformation, ?>)instance, AffineTransformation::new));
     public static final Codec<AffineTransformation> ANY_CODEC = Codec.withAlternative(CODEC, Codecs.MATRIX_4F.xmap(AffineTransformation::new, AffineTransformation::getMatrix));
     private boolean initialized;
     @Nullable
@@ -41,7 +42,7 @@ public final class AffineTransformation {
         return lv;
     });
 
-    public AffineTransformation(@Nullable Matrix4f matrix) {
+    public AffineTransformation(@Nullable Matrix4fc matrix) {
         this.matrix = matrix == null ? new Matrix4f() : matrix;
     }
 
@@ -59,7 +60,7 @@ public final class AffineTransformation {
     }
 
     public AffineTransformation multiply(AffineTransformation other) {
-        Matrix4f matrix4f = this.getMatrix();
+        Matrix4f matrix4f = this.copyMatrix();
         matrix4f.mul(other.getMatrix());
         return new AffineTransformation(matrix4f);
     }
@@ -69,7 +70,7 @@ public final class AffineTransformation {
         if (this == IDENTITY) {
             return this;
         }
-        Matrix4f matrix4f = this.getMatrix().invert();
+        Matrix4f matrix4f = this.copyMatrix().invertAffine();
         if (matrix4f.isFinite()) {
             return new AffineTransformation(matrix4f);
         }
@@ -105,7 +106,11 @@ public final class AffineTransformation {
         return matrix4f;
     }
 
-    public Matrix4f getMatrix() {
+    public Matrix4fc getMatrix() {
+        return this.matrix;
+    }
+
+    public Matrix4f copyMatrix() {
         return new Matrix4f(this.matrix);
     }
 

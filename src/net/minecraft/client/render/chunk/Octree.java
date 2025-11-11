@@ -81,9 +81,10 @@ public class Octree {
         }
 
         public boolean add(ChunkBuilder.BuiltChunk chunk) {
-            boolean bl = chunk.getOrigin().getX() - this.centerX < 0;
-            boolean bl2 = chunk.getOrigin().getY() - this.centerY < 0;
-            boolean bl3 = chunk.getOrigin().getZ() - this.centerZ < 0;
+            long l = chunk.getSectionPos();
+            boolean bl = ChunkSectionPos.getBlockCoord(ChunkSectionPos.unpackX(l)) - this.centerX < 0;
+            boolean bl2 = ChunkSectionPos.getBlockCoord(ChunkSectionPos.unpackY(l)) - this.centerY < 0;
+            boolean bl3 = ChunkSectionPos.getBlockCoord(ChunkSectionPos.unpackZ(l)) - this.centerZ < 0;
             boolean bl4 = bl != this.easternSide;
             boolean bl5 = bl2 != this.topSide;
             boolean bl6 = bl3 != this.southernSide;

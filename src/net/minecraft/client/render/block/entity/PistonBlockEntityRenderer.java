@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.block.entity;
 
+import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
@@ -23,9 +24,11 @@ import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
+import net.minecraft.client.render.model.BlockModelPart;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 
@@ -39,7 +42,7 @@ implements BlockEntityRenderer<PistonBlockEntity> {
     }
 
     @Override
-    public void render(PistonBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(PistonBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         World lv = arg.getWorld();
         if (lv == null) {
             return;
@@ -75,7 +78,8 @@ implements BlockEntityRenderer<PistonBlockEntity> {
     private void renderModel(BlockPos pos, BlockState state, MatrixStack matrices, VertexConsumerProvider vertexConsumers, World world, boolean cull, int overlay) {
         RenderLayer lv = RenderLayers.getMovingBlockLayer(state);
         VertexConsumer lv2 = vertexConsumers.getBuffer(lv);
-        this.manager.getModelRenderer().render(world, this.manager.getModel(state), state, pos, matrices, lv2, cull, Random.create(), state.getRenderingSeed(pos), overlay);
+        List<BlockModelPart> list = this.manager.getModel(state).getParts(Random.create(state.getRenderingSeed(pos)));
+        this.manager.getModelRenderer().render(world, list, state, pos, matrices, lv2, cull, overlay);
     }
 
     @Override

@@ -49,7 +49,6 @@ import net.minecraft.SharedConstants;
 import net.minecraft.network.DisconnectionInfo;
 import net.minecraft.network.NetworkPhase;
 import net.minecraft.network.NetworkSide;
-import net.minecraft.network.NetworkState;
 import net.minecraft.network.OffThreadException;
 import net.minecraft.network.PacketCallbacks;
 import net.minecraft.network.encryption.PacketDecryptor;
@@ -62,7 +61,7 @@ import net.minecraft.network.handler.NetworkStateTransitions;
 import net.minecraft.network.handler.PacketBundleHandler;
 import net.minecraft.network.handler.PacketBundler;
 import net.minecraft.network.handler.PacketDeflater;
-import net.minecraft.network.handler.PacketEncoderException;
+import net.minecraft.network.handler.PacketException;
 import net.minecraft.network.handler.PacketInflater;
 import net.minecraft.network.handler.PacketSizeLogHandler;
 import net.minecraft.network.handler.PacketSizeLogger;
@@ -83,6 +82,7 @@ import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
 import net.minecraft.network.packet.s2c.login.LoginDisconnectS2CPacket;
 import net.minecraft.network.state.HandshakeStates;
 import net.minecraft.network.state.LoginStates;
+import net.minecraft.network.state.NetworkState;
 import net.minecraft.network.state.QueryStates;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -152,7 +152,7 @@ extends SimpleChannelInboundHandler<Packet<?>> {
 
     @Override
     public void exceptionCaught(ChannelHandlerContext context, Throwable ex) {
-        if (ex instanceof PacketEncoderException) {
+        if (ex instanceof PacketException) {
             LOGGER.debug("Skipping packet due to errors", ex.getCause());
             return;
         }
@@ -572,7 +572,7 @@ extends SimpleChannelInboundHandler<Packet<?>> {
     }
 
     @Nullable
-    public DisconnectionInfo method_60926() {
+    public DisconnectionInfo getDisconnectionInfo() {
         return this.disconnectionInfo;
     }
 
@@ -621,7 +621,7 @@ extends SimpleChannelInboundHandler<Packet<?>> {
         PacketListener lv = this.getPacketListener();
         PacketListener packetListener = lv2 = lv != null ? lv : this.prePlayStateListener;
         if (lv2 != null) {
-            DisconnectionInfo lv3 = Objects.requireNonNullElseGet(this.method_60926(), () -> new DisconnectionInfo(Text.translatable("multiplayer.disconnect.generic")));
+            DisconnectionInfo lv3 = Objects.requireNonNullElseGet(this.getDisconnectionInfo(), () -> new DisconnectionInfo(Text.translatable("multiplayer.disconnect.generic")));
             lv2.onDisconnected(lv3);
         }
     }

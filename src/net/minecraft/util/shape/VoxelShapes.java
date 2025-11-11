@@ -4,17 +4,23 @@
 package net.minecraft.util.shape;
 
 import com.google.common.annotations.VisibleForTesting;
+import com.google.common.collect.Maps;
 import com.google.common.math.DoubleMath;
 import com.google.common.math.IntMath;
 import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.doubles.DoubleList;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Objects;
+import net.minecraft.block.enums.BlockFace;
 import net.minecraft.util.Util;
 import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.AxisCycleDirection;
+import net.minecraft.util.math.AxisRotation;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.DirectionTransformation;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.ArrayVoxelShape;
 import net.minecraft.util.shape.BitSetVoxelSet;
 import net.minecraft.util.shape.DisjointPairList;
@@ -36,6 +42,7 @@ public final class VoxelShapes {
         ((VoxelSet)lv).set(0, 0, 0);
         return new SimpleVoxelShape(lv);
     });
+    private static final Vec3d BLOCK_CENTER = new Vec3d(0.5, 0.5, 0.5);
     public static final VoxelShape UNBOUNDED = VoxelShapes.cuboid(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
     private static final VoxelShape EMPTY = new ArrayVoxelShape((VoxelSet)new BitSetVoxelSet(0, 0, 0), new DoubleArrayList(new double[]{0.0}), new DoubleArrayList(new double[]{0.0}), new DoubleArrayList(new double[]{0.0}));
 
@@ -239,6 +246,90 @@ public final class VoxelShapes {
             return new IdentityPairList(first);
         }
         return new SimplePairList(first, second, includeFirst, includeSecond);
+    }
+
+    public static VoxelShape transform(VoxelShape shape, DirectionTransformation transformation) {
+        return VoxelShapes.transform(shape, transformation, BLOCK_CENTER);
+    }
+
+    public static VoxelShape transform(VoxelShape shape, DirectionTransformation transformation, Vec3d anchor) {
+        if (transformation == DirectionTransformation.IDENTITY) {
+            return shape;
+        }
+        VoxelSet lv = shape.voxels.transform(transformation);
+        if (shape instanceof SimpleVoxelShape && BLOCK_CENTER.equals(anchor)) {
+            return new SimpleVoxelShape(lv);
+        }
+        Direction.Axis lv2 = transformation.map(Direction.Axis.X);
+        Direction.Axis lv3 = transformation.map(Direction.Axis.Y);
+        Direction.Axis lv4 = transformation.map(Direction.Axis.Z);
+        DoubleList doubleList = shape.getPointPositions(lv2);
+        DoubleList doubleList2 = shape.getPointPositions(lv3);
+        DoubleList doubleList3 = shape.getPointPositions(lv4);
+        boolean bl = transformation.shouldFlipDirection(lv2);
+        boolean bl2 = transformation.shouldFlipDirection(lv3);
+        boolean bl3 = transformation.shouldFlipDirection(lv4);
+        boolean bl4 = lv2.choose(bl, bl2, bl3);
+        boolean bl5 = lv3.choose(bl, bl2, bl3);
+        boolean bl6 = lv4.choose(bl, bl2, bl3);
+        return new ArrayVoxelShape(lv, VoxelShapes.transform(doubleList, bl4, anchor.getComponentAlongAxis(lv2), anchor.x), VoxelShapes.transform(doubleList2, bl5, anchor.getComponentAlongAxis(lv3), anchor.y), VoxelShapes.transform(doubleList3, bl6, anchor.getComponentAlongAxis(lv4), anchor.z));
+    }
+
+    @VisibleForTesting
+    static DoubleList transform(DoubleList pointPositions, boolean flip, double component, double anchor) {
+        int k;
+        if (!flip && component == anchor) {
+            return pointPositions;
+        }
+        int i = pointPositions.size();
+        DoubleArrayList doubleList2 = new DoubleArrayList(i);
+        int j = flip ? -1 : 1;
+        int n = k = flip ? i - 1 : 0;
+        while (k >= 0 && k < i) {
+            doubleList2.add(anchor + (double)j * (pointPositions.getDouble(k) - component));
+            k += j;
+        }
+        return doubleList2;
+    }
+
+    public static boolean equal(VoxelShape shape1, VoxelShape shape2) {
+        return !VoxelShapes.matchesAnywhere(shape1, shape2, BooleanBiFunction.NOT_SAME);
+    }
+
+    public static Map<Direction.Axis, VoxelShape> createHorizontalAxisShapeMap(VoxelShape shape) {
+        return VoxelShapes.createHorizontalAxisShapeMap(shape, BLOCK_CENTER);
+    }
+
+    public static Map<Direction.Axis, VoxelShape> createHorizontalAxisShapeMap(VoxelShape shape, Vec3d anchor) {
+        return Maps.newEnumMap(Map.of(Direction.Axis.Z, shape, Direction.Axis.X, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R90), anchor)));
+    }
+
+    public static Map<Direction.Axis, VoxelShape> createAxisShapeMap(VoxelShape shape) {
+        return VoxelShapes.createAxisShapeMap(shape, BLOCK_CENTER);
+    }
+
+    public static Map<Direction.Axis, VoxelShape> createAxisShapeMap(VoxelShape shape, Vec3d anchor) {
+        return Maps.newEnumMap(Map.of(Direction.Axis.Z, shape, Direction.Axis.X, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R90), anchor), Direction.Axis.Y, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R90, AxisRotation.R0), anchor)));
+    }
+
+    public static Map<Direction, VoxelShape> createHorizontalFacingShapeMap(VoxelShape shape) {
+        return VoxelShapes.createHorizontalFacingShapeMap(shape, BLOCK_CENTER);
+    }
+
+    public static Map<Direction, VoxelShape> createHorizontalFacingShapeMap(VoxelShape shape, Vec3d anchor) {
+        return Maps.newEnumMap(Map.of(Direction.NORTH, shape, Direction.EAST, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R90), anchor), Direction.SOUTH, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R180), anchor), Direction.WEST, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R270), anchor)));
+    }
+
+    public static Map<Direction, VoxelShape> createFacingShapeMap(VoxelShape shape) {
+        return VoxelShapes.createFacingShapeMap(shape, BLOCK_CENTER);
+    }
+
+    public static Map<Direction, VoxelShape> createFacingShapeMap(VoxelShape shape, Vec3d anchor) {
+        return Maps.newEnumMap(Map.of(Direction.NORTH, shape, Direction.EAST, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R90), anchor), Direction.SOUTH, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R180), anchor), Direction.WEST, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R0, AxisRotation.R270), anchor), Direction.UP, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R270, AxisRotation.R0), anchor), Direction.DOWN, VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R90, AxisRotation.R0), anchor)));
+    }
+
+    public static Map<BlockFace, Map<Direction, VoxelShape>> createBlockFaceHorizontalFacingShapeMap(VoxelShape shape) {
+        return Map.of(BlockFace.WALL, VoxelShapes.createHorizontalFacingShapeMap(shape), BlockFace.FLOOR, VoxelShapes.createHorizontalFacingShapeMap(VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R270, AxisRotation.R0))), BlockFace.CEILING, VoxelShapes.createHorizontalFacingShapeMap(VoxelShapes.transform(shape, DirectionTransformation.fromRotations(AxisRotation.R90, AxisRotation.R180))));
     }
 
     public static interface BoxConsumer {

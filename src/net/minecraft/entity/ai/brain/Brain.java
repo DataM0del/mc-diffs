@@ -313,6 +313,10 @@ public class Brain<E extends LivingEntity> {
         this.setTaskList(activity, indexedTasks, ImmutableSet.of(), Sets.newHashSet());
     }
 
+    public void setTaskList(Activity activity, int begin, ImmutableList<? extends Task<? super E>> tasks, Set<Pair<MemoryModuleType<?>, MemoryModuleState>> requiredMemories) {
+        this.setTaskList(activity, this.indexTaskList(begin, tasks), requiredMemories);
+    }
+
     public void setTaskList(Activity activity, ImmutableList<? extends Pair<Integer, ? extends Task<? super E>>> indexedTasks, Set<Pair<MemoryModuleType<?>, MemoryModuleState>> requiredMemories) {
         this.setTaskList(activity, indexedTasks, requiredMemories, Sets.newHashSet());
     }

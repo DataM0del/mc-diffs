@@ -33,8 +33,8 @@ extends AbstractSkullBlock {
     public static final int MAX_ROTATION_INDEX = RotationPropertyHelper.getMax();
     private static final int MAX_ROTATIONS = MAX_ROTATION_INDEX + 1;
     public static final IntProperty ROTATION = Properties.ROTATION;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(4.0, 0.0, 4.0, 12.0, 8.0, 12.0);
-    protected static final VoxelShape PIGLIN_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 8.0, 13.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(8.0, 0.0, 8.0);
+    private static final VoxelShape PIGLIN_SHAPE = Block.createColumnShape(10.0, 0.0, 8.0);
 
     public MapCodec<? extends SkullBlock> getCodec() {
         return CODEC;
@@ -47,10 +47,7 @@ extends AbstractSkullBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (this.getSkullType() == Type.PIGLIN) {
-            return PIGLIN_SHAPE;
-        }
-        return SHAPE;
+        return this.getSkullType() == Type.PIGLIN ? PIGLIN_SHAPE : SHAPE;
     }
 
     @Override

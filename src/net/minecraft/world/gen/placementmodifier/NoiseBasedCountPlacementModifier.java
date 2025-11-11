@@ -15,7 +15,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class NoiseBasedCountPlacementModifier
 extends AbstractCountPlacementModifier {
-    public static final MapCodec<NoiseBasedCountPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("noise_to_count_ratio")).forGetter(arg -> arg.noiseToCountRatio), ((MapCodec)Codec.DOUBLE.fieldOf("noise_factor")).forGetter(arg -> arg.noiseFactor), ((MapCodec)Codec.DOUBLE.fieldOf("noise_offset")).orElse(0.0).forGetter(arg -> arg.noiseOffset)).apply((Applicative<NoiseBasedCountPlacementModifier, ?>)instance, NoiseBasedCountPlacementModifier::new));
+    public static final MapCodec<NoiseBasedCountPlacementModifier> MODIFIER_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.INT.fieldOf("noise_to_count_ratio")).forGetter(placementModifier -> placementModifier.noiseToCountRatio), ((MapCodec)Codec.DOUBLE.fieldOf("noise_factor")).forGetter(placementModifier -> placementModifier.noiseFactor), ((MapCodec)Codec.DOUBLE.fieldOf("noise_offset")).orElse(0.0).forGetter(placementModifier -> placementModifier.noiseOffset)).apply((Applicative<NoiseBasedCountPlacementModifier, ?>)instance, NoiseBasedCountPlacementModifier::new));
     private final int noiseToCountRatio;
     private final double noiseFactor;
     private final double noiseOffset;

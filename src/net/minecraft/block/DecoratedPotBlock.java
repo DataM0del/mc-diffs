@@ -5,7 +5,6 @@ package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
 import java.util.List;
-import java.util.stream.Stream;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -15,7 +14,6 @@ import net.minecraft.block.Waterloggable;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.block.entity.Sherds;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ai.pathing.NavigationType;
@@ -26,15 +24,12 @@ import net.minecraft.fluid.Fluids;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
@@ -44,11 +39,9 @@ import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.ItemScatterer;
@@ -69,10 +62,10 @@ extends BlockWithEntity
 implements Waterloggable {
     public static final MapCodec<DecoratedPotBlock> CODEC = DecoratedPotBlock.createCodec(DecoratedPotBlock::new);
     public static final Identifier SHERDS_DYNAMIC_DROP_ID = Identifier.ofVanilla("sherds");
-    private static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
-    private static final EnumProperty<Direction> FACING = Properties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> FACING = Properties.HORIZONTAL_FACING;
     public static final BooleanProperty CRACKED = Properties.CRACKED;
-    private static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 16.0);
 
     public MapCodec<DecoratedPotBlock> getCodec() {
         return CODEC;
@@ -167,9 +160,8 @@ implements Waterloggable {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        ItemScatterer.onStateReplaced(state, newState, world, pos);
-        super.onStateReplaced(state, world, pos, newState, moved);
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override
@@ -192,7 +184,7 @@ implements Waterloggable {
         BlockState lv2 = state;
         if (lv.isIn(ItemTags.BREAKS_DECORATED_POTS) && !EnchantmentHelper.hasAnyEnchantmentsIn(lv, EnchantmentTags.PREVENTS_DECORATED_POT_SHATTERING)) {
             lv2 = (BlockState)state.with(CRACKED, true);
-            world.setBlockState(pos, lv2, Block.NO_REDRAW);
+            world.setBlockState(pos, lv2, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         }
         return super.onBreak(world, pos, lv2, player);
     }
@@ -214,22 +206,11 @@ implements Waterloggable {
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType options) {
-        super.appendTooltip(stack, context, tooltip, options);
-        Sherds lv = stack.getOrDefault(DataComponentTypes.POT_DECORATIONS, Sherds.DEFAULT);
-        if (lv.equals(Sherds.DEFAULT)) {
-            return;
-        }
-        tooltip.add(ScreenTexts.EMPTY);
-        Stream.of(lv.front(), lv.left(), lv.right(), lv.back()).forEach(sherd -> tooltip.add(new ItemStack(sherd.orElse(Items.BRICK), 1).getName().copyContentOnly().formatted(Formatting.GRAY)));
-    }
-
-    @Override
     protected void onProjectileHit(World world, BlockState state, BlockHitResult hit, ProjectileEntity projectile) {
         ServerWorld lv2;
         BlockPos lv = hit.getBlockPos();
         if (world instanceof ServerWorld && projectile.canModifyAt(lv2 = (ServerWorld)world, lv) && projectile.canBreakBlocks(lv2)) {
-            world.setBlockState(lv, (BlockState)state.with(CRACKED, true), Block.NO_REDRAW);
+            world.setBlockState(lv, (BlockState)state.with(CRACKED, true), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
             world.breakBlock(lv, true, projectile);
         }
     }

@@ -6,10 +6,11 @@ package net.minecraft.server.world;
 import com.google.common.annotations.VisibleForTesting;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -26,7 +27,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.WorldGenerationProgressListener;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ChunkHolder;
+import net.minecraft.server.world.ChunkLevelManager;
 import net.minecraft.server.world.ChunkLevels;
+import net.minecraft.server.world.ChunkTicket;
 import net.minecraft.server.world.ChunkTicketManager;
 import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.server.world.OptionalChunk;
@@ -34,18 +37,19 @@ import net.minecraft.server.world.ServerChunkLoadingManager;
 import net.minecraft.server.world.ServerLightingProvider;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureTemplateManager;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.Util;
 import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.thread.ThreadExecutor;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.LightType;
+import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
 import net.minecraft.world.SpawnDensityCapper;
 import net.minecraft.world.SpawnHelper;
@@ -70,13 +74,14 @@ import org.slf4j.Logger;
 public class ServerChunkManager
 extends ChunkManager {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private final ChunkTicketManager ticketManager;
+    private final ChunkLevelManager levelManager;
     private final ServerWorld world;
     final Thread serverThread;
     final ServerLightingProvider lightingProvider;
     private final MainThreadExecutor mainThreadExecutor;
     public final ServerChunkLoadingManager chunkLoadingManager;
     private final PersistentStateManager persistentStateManager;
+    private final ChunkTicketManager ticketManager;
     private long lastTickTime;
     private boolean spawnMonsters = true;
     private boolean spawnAnimals = true;
@@ -84,7 +89,7 @@ extends ChunkManager {
     private final long[] chunkPosCache = new long[4];
     private final ChunkStatus[] chunkStatusCache = new ChunkStatus[4];
     private final Chunk[] chunkCache = new Chunk[4];
-    private final List<WorldChunk> chunks = new ArrayList<WorldChunk>();
+    private final List<WorldChunk> spawningChunks = new ObjectArrayList<WorldChunk>();
     private final Set<ChunkHolder> chunksToBroadcastUpdate = new ReferenceOpenHashSet<ChunkHolder>();
     @Nullable
     @Debug
@@ -100,11 +105,12 @@ extends ChunkManager {
         } catch (IOException iOException) {
             LOGGER.error("Failed to create dimension data storage directory", iOException);
         }
-        this.persistentStateManager = new PersistentStateManager(path, dataFixer, world.getRegistryManager());
-        this.chunkLoadingManager = new ServerChunkLoadingManager(world, session, dataFixer, structureTemplateManager, workerExecutor, this.mainThreadExecutor, this, chunkGenerator, worldGenerationProgressListener, chunkStatusChangeListener, persistentStateManagerFactory, viewDistance, dsync);
+        this.persistentStateManager = new PersistentStateManager(new PersistentState.Context(world), path, dataFixer, world.getRegistryManager());
+        this.ticketManager = this.persistentStateManager.getOrCreate(ChunkTicketManager.STATE_TYPE);
+        this.chunkLoadingManager = new ServerChunkLoadingManager(world, session, dataFixer, structureTemplateManager, workerExecutor, this.mainThreadExecutor, this, chunkGenerator, worldGenerationProgressListener, chunkStatusChangeListener, persistentStateManagerFactory, this.ticketManager, viewDistance, dsync);
         this.lightingProvider = this.chunkLoadingManager.getLightingProvider();
-        this.ticketManager = this.chunkLoadingManager.getTicketManager();
-        this.ticketManager.setSimulationDistance(simulationDistance);
+        this.levelManager = this.chunkLoadingManager.getLevelManager();
+        this.levelManager.setSimulationDistance(simulationDistance);
         this.initChunkCaches();
     }
 
@@ -211,7 +217,7 @@ extends ChunkManager {
         int k = ChunkLevels.getLevelFromStatus(leastStatus);
         ChunkHolder lv2 = this.getChunkHolder(l);
         if (create) {
-            this.ticketManager.addTicketWithLevel(ChunkTicketType.UNKNOWN, lv, k, lv);
+            this.addTicket(new ChunkTicket(ChunkTicketType.UNKNOWN, k), lv);
             if (this.isMissingForLevel(lv2, k)) {
                 Profiler lv3 = Profilers.get();
                 lv3.push("chunkLoad");
@@ -261,7 +267,7 @@ extends ChunkManager {
     }
 
     boolean updateChunks() {
-        boolean bl = this.ticketManager.update(this.chunkLoadingManager);
+        boolean bl = this.levelManager.update(this.chunkLoadingManager);
         boolean bl2 = this.chunkLoadingManager.updateHolderMap();
         this.chunkLoadingManager.updateChunks();
         if (bl || bl2) {
@@ -300,7 +306,7 @@ extends ChunkManager {
         Profiler lv = Profilers.get();
         lv.push("purge");
         if (this.world.getTickManager().shouldTick() || !tickChunks) {
-            this.ticketManager.purgeExpiredTickets();
+            this.ticketManager.tick();
         }
         this.updateChunks();
         lv.swap("chunks");
@@ -314,9 +320,6 @@ extends ChunkManager {
         this.initChunkCaches();
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
     private void tickChunks() {
         long l = this.world.getTime();
         long m = l - this.lastTickTime;
@@ -327,17 +330,9 @@ extends ChunkManager {
         Profiler lv = Profilers.get();
         lv.push("pollingChunks");
         if (this.world.getTickManager().shouldTick()) {
-            List<WorldChunk> list = this.chunks;
-            try {
-                lv.push("filteringTickingChunks");
-                this.addChunksToTick(list);
-                lv.swap("shuffleChunks");
-                Util.shuffle(list, this.world.random);
-                this.tickChunks(lv, m, list);
-                lv.pop();
-            } finally {
-                list.clear();
-            }
+            lv.push("tickingChunks");
+            this.tickChunks(lv, m);
+            lv.pop();
         }
         this.broadcastUpdates(lv);
         lv.pop();
@@ -354,42 +349,57 @@ extends ChunkManager {
         profiler.pop();
     }
 
-    private void addChunksToTick(List<WorldChunk> chunks) {
-        this.chunkLoadingManager.forEachTickedChunk(chunk -> {
-            WorldChunk lv = chunk.getWorldChunk();
-            if (lv != null && this.world.shouldTick(chunk.getPos())) {
-                chunks.add(lv);
-            }
-        });
-    }
-
-    private void tickChunks(Profiler profiler, long timeDelta, List<WorldChunk> chunks) {
-        List<SpawnGroup> list2;
+    /*
+     * WARNING - Removed try catching itself - possible behaviour change.
+     */
+    private void tickChunks(Profiler profiler, long timeDelta) {
+        List<SpawnGroup> list;
         SpawnHelper.Info lv;
         profiler.swap("naturalSpawnCount");
-        int i = this.ticketManager.getTickedChunkCount();
+        int i = this.levelManager.getTickedChunkCount();
         this.spawnInfo = lv = SpawnHelper.setupSpawn(i, this.world.iterateEntities(), this::ifChunkLoaded, new SpawnDensityCapper(this.chunkLoadingManager));
         profiler.swap("spawnAndTick");
         boolean bl = this.world.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING);
         int j = this.world.getGameRules().getInt(GameRules.RANDOM_TICK_SPEED);
         if (bl && (this.spawnMonsters || this.spawnAnimals)) {
             boolean bl2 = this.world.getLevelProperties().getTime() % 400L == 0L;
-            list2 = SpawnHelper.collectSpawnableGroups(lv, this.spawnAnimals, this.spawnMonsters, bl2);
+            list = SpawnHelper.collectSpawnableGroups(lv, this.spawnAnimals, this.spawnMonsters, bl2);
         } else {
-            list2 = List.of();
+            list = List.of();
         }
-        for (WorldChunk lv2 : chunks) {
-            ChunkPos lv3 = lv2.getPos();
-            lv2.increaseInhabitedTime(timeDelta);
-            if (!list2.isEmpty() && this.world.getWorldBorder().contains(lv3)) {
-                SpawnHelper.spawn(this.world, lv2, lv, list2);
+        List<WorldChunk> list2 = this.spawningChunks;
+        try {
+            profiler.push("filteringSpawningChunks");
+            this.chunkLoadingManager.collectSpawningChunks(list2);
+            profiler.swap("shuffleSpawningChunks");
+            Util.shuffle(list2, this.world.random);
+            profiler.swap("tickSpawningChunks");
+            for (WorldChunk lv2 : list2) {
+                this.tickSpawningChunk(lv2, timeDelta, list, lv);
             }
-            if (!this.world.shouldTickBlocksInChunk(lv3.toLong())) continue;
-            this.world.tickChunk(lv2, j);
+        } finally {
+            list2.clear();
         }
+        profiler.swap("tickTickingChunks");
+        this.chunkLoadingManager.forEachBlockTickingChunk(chunk -> this.world.tickChunk((WorldChunk)chunk, j));
+        profiler.pop();
         profiler.swap("customSpawners");
         if (bl) {
             this.world.tickSpawners(this.spawnMonsters, this.spawnAnimals);
+        }
+    }
+
+    private void tickSpawningChunk(WorldChunk chunk, long timeDelta, List<SpawnGroup> spawnableGroups, SpawnHelper.Info info) {
+        ChunkPos lv = chunk.getPos();
+        chunk.increaseInhabitedTime(timeDelta);
+        if (this.levelManager.shouldTickEntities(lv.toLong())) {
+            this.world.tickThunder(chunk);
+        }
+        if (spawnableGroups.isEmpty()) {
+            return;
+        }
+        if (this.world.canSpawnEntitiesAt(lv)) {
+            SpawnHelper.spawn(this.world, chunk, info, spawnableGroups);
         }
     }
 
@@ -446,17 +456,26 @@ extends ChunkManager {
         });
     }
 
-    public <T> void addTicket(ChunkTicketType<T> ticketType, ChunkPos pos, int radius, T argument) {
-        this.ticketManager.addTicket(ticketType, pos, radius, argument);
+    public void addTicket(ChunkTicket ticket, ChunkPos pos) {
+        this.ticketManager.addTicket(ticket, pos);
     }
 
-    public <T> void removeTicket(ChunkTicketType<T> ticketType, ChunkPos pos, int radius, T argument) {
-        this.ticketManager.removeTicket(ticketType, pos, radius, argument);
+    public void addTicket(ChunkTicketType type, ChunkPos pos, int radius) {
+        this.ticketManager.addTicket(type, pos, radius);
+    }
+
+    public void removeTicket(ChunkTicketType type, ChunkPos pos, int radius) {
+        this.ticketManager.removeTicket(type, pos, radius);
     }
 
     @Override
-    public void setChunkForced(ChunkPos pos, boolean forced) {
-        this.ticketManager.setChunkForced(pos, forced);
+    public boolean setChunkForced(ChunkPos pos, boolean forced) {
+        return this.ticketManager.setChunkForced(pos, forced);
+    }
+
+    @Override
+    public LongSet getForcedChunks() {
+        return this.ticketManager.getForcedChunks();
     }
 
     public void updatePosition(ServerPlayerEntity player) {
@@ -486,7 +505,7 @@ extends ChunkManager {
     }
 
     public void applySimulationDistance(int simulationDistance) {
-        this.ticketManager.setSimulationDistance(simulationDistance);
+        this.levelManager.setSimulationDistance(simulationDistance);
     }
 
     @Override
@@ -517,8 +536,8 @@ extends ChunkManager {
         return this.spawnInfo;
     }
 
-    public void removePersistentTickets() {
-        this.ticketManager.removePersistentTickets();
+    public void shutdown() {
+        this.ticketManager.shutdown();
     }
 
     public void markForUpdate(ChunkHolder chunkHolder) {
@@ -582,9 +601,6 @@ extends ChunkManager {
             ServerChunkManager.this.lightingProvider.tick();
             return super.runTask();
         }
-    }
-
-    record ChunkWithHolder(WorldChunk chunk, ChunkHolder holder) {
     }
 }
 

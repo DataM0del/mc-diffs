@@ -25,10 +25,9 @@ import net.minecraft.world.World;
 public class TorchflowerBlock
 extends CropBlock {
     public static final MapCodec<TorchflowerBlock> CODEC = TorchflowerBlock.createCodec(TorchflowerBlock::new);
-    public static final int field_42775 = 2;
+    public static final int field_42775 = 1;
     public static final IntProperty AGE = Properties.AGE_1;
-    private static final float field_42777 = 3.0f;
-    private static final VoxelShape[] SHAPES = new VoxelShape[]{Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 6.0, 11.0), Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 10.0, 11.0)};
+    private static final VoxelShape[] SHAPES_BY_AGE = Block.createShapeArray(1, age -> Block.createColumnShape(6.0, 0.0, 6 + age * 4));
     private static final int field_44479 = 1;
 
     public MapCodec<TorchflowerBlock> getCodec() {
@@ -46,7 +45,7 @@ extends CropBlock {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES[this.getAge(state)];
+        return SHAPES_BY_AGE[this.getAge(state)];
     }
 
     @Override

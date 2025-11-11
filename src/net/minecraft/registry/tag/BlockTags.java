@@ -116,6 +116,7 @@ public final class BlockTags {
     public static final TagKey<Block> FENCE_GATES = BlockTags.of("fence_gates");
     public static final TagKey<Block> UNSTABLE_BOTTOM_CENTER = BlockTags.of("unstable_bottom_center");
     public static final TagKey<Block> MUSHROOM_GROW_BLOCK = BlockTags.of("mushroom_grow_block");
+    public static final TagKey<Block> EDIBLE_FOR_SHEEP = BlockTags.of("edible_for_sheep");
     public static final TagKey<Block> INFINIBURN_OVERWORLD = BlockTags.of("infiniburn_overworld");
     public static final TagKey<Block> INFINIBURN_NETHER = BlockTags.of("infiniburn_nether");
     public static final TagKey<Block> INFINIBURN_END = BlockTags.of("infiniburn_end");
@@ -146,6 +147,7 @@ public final class BlockTags {
     public static final TagKey<Block> PICKAXE_MINEABLE = BlockTags.of("mineable/pickaxe");
     public static final TagKey<Block> SHOVEL_MINEABLE = BlockTags.of("mineable/shovel");
     public static final TagKey<Block> SWORD_EFFICIENT = BlockTags.of("sword_efficient");
+    public static final TagKey<Block> SWORD_INSTANTLY_MINES = BlockTags.of("sword_instantly_mines");
     public static final TagKey<Block> NEEDS_DIAMOND_TOOL = BlockTags.of("needs_diamond_tool");
     public static final TagKey<Block> NEEDS_IRON_TOOL = BlockTags.of("needs_iron_tool");
     public static final TagKey<Block> NEEDS_STONE_TOOL = BlockTags.of("needs_stone_tool");
@@ -175,13 +177,15 @@ public final class BlockTags {
     public static final TagKey<Block> WOLVES_SPAWNABLE_ON = BlockTags.of("wolves_spawnable_on");
     public static final TagKey<Block> FROGS_SPAWNABLE_ON = BlockTags.of("frogs_spawnable_on");
     public static final TagKey<Block> BATS_SPAWNABLE_ON = BlockTags.of("bats_spawnable_on");
+    public static final TagKey<Block> CAMELS_SPAWNABLE_ON = BlockTags.of("camels_spawnable_on");
     public static final TagKey<Block> AZALEA_GROWS_ON = BlockTags.of("azalea_grows_on");
     public static final TagKey<Block> CONVERTABLE_TO_MUD = BlockTags.of("convertable_to_mud");
     public static final TagKey<Block> MANGROVE_LOGS_CAN_GROW_THROUGH = BlockTags.of("mangrove_logs_can_grow_through");
     public static final TagKey<Block> MANGROVE_ROOTS_CAN_GROW_THROUGH = BlockTags.of("mangrove_roots_can_grow_through");
-    public static final TagKey<Block> DEAD_BUSH_MAY_PLACE_ON = BlockTags.of("dead_bush_may_place_on");
+    public static final TagKey<Block> DRY_VEGETATION_MAY_PLACE_ON = BlockTags.of("dry_vegetation_may_place_on");
     public static final TagKey<Block> SNAPS_GOAT_HORN = BlockTags.of("snaps_goat_horn");
     public static final TagKey<Block> REPLACEABLE_BY_TREES = BlockTags.of("replaceable_by_trees");
+    public static final TagKey<Block> REPLACEABLE_BY_MUSHROOMS = BlockTags.of("replaceable_by_mushrooms");
     public static final TagKey<Block> SNOW_LAYER_CANNOT_SURVIVE_ON = BlockTags.of("snow_layer_cannot_survive_on");
     public static final TagKey<Block> SNOW_LAYER_CAN_SURVIVE_ON = BlockTags.of("snow_layer_can_survive_on");
     public static final TagKey<Block> INVALID_SPAWN_INSIDE = BlockTags.of("invalid_spawn_inside");
@@ -194,6 +198,7 @@ public final class BlockTags {
     public static final TagKey<Block> MAINTAINS_FARMLAND = BlockTags.of("maintains_farmland");
     public static final TagKey<Block> BLOCKS_WIND_CHARGE_EXPLOSIONS = BlockTags.of("blocks_wind_charge_explosions");
     public static final TagKey<Block> DOES_NOT_BLOCK_HOPPERS = BlockTags.of("does_not_block_hoppers");
+    public static final TagKey<Block> PLAYS_AMBIENT_DESERT_BLOCK_SOUNDS = BlockTags.of("plays_ambient_desert_block_sounds");
     public static final TagKey<Block> AIR = BlockTags.of("air");
 
     private BlockTags() {

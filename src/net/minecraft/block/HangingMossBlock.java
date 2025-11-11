@@ -31,9 +31,8 @@ public class HangingMossBlock
 extends Block
 implements Fertilizable {
     public static final MapCodec<HangingMossBlock> CODEC = HangingMossBlock.createCodec(HangingMossBlock::new);
-    private static final int field_54748 = 1;
-    private static final VoxelShape TIP_SHAPE = Block.createCuboidShape(1.0, 2.0, 1.0, 15.0, 16.0, 15.0);
-    private static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 16.0);
+    private static final VoxelShape TIP_SHAPE = Block.createColumnShape(14.0, 2.0, 16.0);
     public static final BooleanProperty TIP = Properties.TIP;
 
     public MapCodec<HangingMossBlock> getCodec() {
@@ -54,7 +53,7 @@ implements Fertilizable {
     public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
         BlockState lv;
         if (random.nextInt(500) == 0 && ((lv = world.getBlockState(pos.up())).isIn(BlockTags.PALE_OAK_LOGS) || lv.isOf(Blocks.PALE_OAK_LEAVES))) {
-            world.playSound(pos.getX(), (double)pos.getY(), (double)pos.getZ(), SoundEvents.BLOCK_PALE_HANGING_MOSS_IDLE, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
+            world.playSoundClient(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.BLOCK_PALE_HANGING_MOSS_IDLE, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
         }
     }
 

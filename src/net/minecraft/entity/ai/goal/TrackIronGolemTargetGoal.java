@@ -31,6 +31,7 @@ extends TrackTargetGoal {
 
     @Override
     public boolean canStart() {
+        PlayerEntity lv6;
         Box lv = this.golem.getBoundingBox().expand(10.0, 8.0, 10.0);
         ServerWorld lv2 = TrackIronGolemTargetGoal.getServerWorld(this.golem);
         List<VillagerEntity> list = lv2.getTargets(VillagerEntity.class, this.targetPredicate, this.golem, lv);
@@ -46,7 +47,8 @@ extends TrackTargetGoal {
         if (this.target == null) {
             return false;
         }
-        return !(this.target instanceof PlayerEntity) || !this.target.isSpectator() && !((PlayerEntity)this.target).isCreative();
+        LivingEntity livingEntity = this.target;
+        return !(livingEntity instanceof PlayerEntity) || !(lv6 = (PlayerEntity)livingEntity).isSpectator() && !lv6.isCreative();
     }
 
     @Override

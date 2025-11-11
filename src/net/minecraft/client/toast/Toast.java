@@ -17,6 +17,7 @@ import net.minecraft.client.toast.ToastManager;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.MathHelper;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public interface Toast {
@@ -27,6 +28,11 @@ public interface Toast {
     public Visibility getVisibility();
 
     public void update(ToastManager var1, long var2);
+
+    @Nullable
+    default public SoundEvent getSoundEvent() {
+        return null;
+    }
 
     public void draw(DrawContext var1, TextRenderer var2, long var3);
 

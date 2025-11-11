@@ -96,7 +96,7 @@ extends AbstractRedstoneGateBlock {
         }
         double h = (g /= 16.0f) * (float)lv.getOffsetX();
         double i = g * (float)lv.getOffsetZ();
-        world.addParticle(DustParticleEffect.DEFAULT, d + h, e, f + i, 0.0, 0.0, 0.0);
+        world.addParticleClient(DustParticleEffect.DEFAULT, d + h, e, f + i, 0.0, 0.0, 0.0);
     }
 
     @Override

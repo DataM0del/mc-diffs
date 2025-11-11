@@ -7,10 +7,7 @@
  */
 package net.minecraft.client.texture;
 
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.TextureUtil;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.jtracy.MemoryPool;
 import com.mojang.jtracy.TracyClient;
 import com.mojang.logging.LogUtils;
@@ -83,7 +80,7 @@ implements AutoCloseable {
         }
     }
 
-    private NativeImage(Format format, int width, int height, boolean useStb, long pointer) {
+    public NativeImage(Format format, int width, int height, boolean useStb, long pointer) {
         if (width <= 0 || height <= 0) {
             throw new IllegalArgumentException("Invalid texture size: " + width + "x" + height);
         }
@@ -225,7 +222,7 @@ implements AutoCloseable {
         return ColorHelper.fromAbgr(this.getColor(x, y));
     }
 
-    private void setColor(int x, int y, int color) {
+    public void setColor(int x, int y, int color) {
         if (this.format != Format.RGBA) {
             throw new IllegalArgumentException(String.format(Locale.ROOT, "setPixelRGBA only works on RGBA images; have %s", new Object[]{this.format}));
         }
@@ -256,20 +253,6 @@ implements AutoCloseable {
             intBuffer2.put(j, ColorHelper.toAbgr(l));
         }
         return lv;
-    }
-
-    public void apply(IntUnaryOperator operator) {
-        if (this.format != Format.RGBA) {
-            throw new IllegalArgumentException(String.format(Locale.ROOT, "function application only works on RGBA images; have %s", new Object[]{this.format}));
-        }
-        this.checkAllocated();
-        int i = this.width * this.height;
-        IntBuffer intBuffer = MemoryUtil.memIntBuffer(this.pointer, i);
-        for (int j = 0; j < i; ++j) {
-            int k = ColorHelper.fromAbgr(intBuffer.get(j));
-            int l = operator.applyAsInt(k);
-            intBuffer.put(j, ColorHelper.toAbgr(l));
-        }
     }
 
     public int[] copyPixelsAbgr() {
@@ -314,71 +297,6 @@ implements AutoCloseable {
             }
         }
         return is;
-    }
-
-    public void upload(int level, int offsetX, int offsetY, boolean close) {
-        this.upload(level, offsetX, offsetY, 0, 0, this.width, this.height, close);
-    }
-
-    public void upload(int level, int offsetX, int offsetY, int unpackSkipPixels, int unpackSkipRows, int width, int height, boolean blur) {
-        if (!RenderSystem.isOnRenderThreadOrInit()) {
-            RenderSystem.recordRenderCall(() -> this.uploadInternal(level, offsetX, offsetY, unpackSkipPixels, unpackSkipRows, width, height, blur));
-        } else {
-            this.uploadInternal(level, offsetX, offsetY, unpackSkipPixels, unpackSkipRows, width, height, blur);
-        }
-    }
-
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private void uploadInternal(int level, int offsetX, int offsetY, int unpackSkipPixels, int unpackSkipRows, int width, int height, boolean blur) {
-        try {
-            RenderSystem.assertOnRenderThreadOrInit();
-            this.checkAllocated();
-            if (width == this.getWidth()) {
-                GlStateManager._pixelStore(GlConst.GL_UNPACK_ROW_LENGTH, 0);
-            } else {
-                GlStateManager._pixelStore(GlConst.GL_UNPACK_ROW_LENGTH, this.getWidth());
-            }
-            GlStateManager._pixelStore(GlConst.GL_UNPACK_SKIP_PIXELS, unpackSkipPixels);
-            GlStateManager._pixelStore(GlConst.GL_UNPACK_SKIP_ROWS, unpackSkipRows);
-            this.format.setUnpackAlignment();
-            GlStateManager._texSubImage2D(GlConst.GL_TEXTURE_2D, level, offsetX, offsetY, width, height, this.format.toGl(), GlConst.GL_UNSIGNED_BYTE, this.pointer);
-        } finally {
-            if (blur) {
-                this.close();
-            }
-        }
-    }
-
-    public void loadFromTextureImage(int level, boolean removeAlpha) {
-        RenderSystem.assertOnRenderThread();
-        this.checkAllocated();
-        this.format.setPackAlignment();
-        GlStateManager._getTexImage(GlConst.GL_TEXTURE_2D, level, this.format.toGl(), 5121, this.pointer);
-        if (removeAlpha && this.format.hasAlpha()) {
-            for (int j = 0; j < this.getHeight(); ++j) {
-                for (int k = 0; k < this.getWidth(); ++k) {
-                    this.setColor(k, j, this.getColor(k, j) | 255 << this.format.getAlphaOffset());
-                }
-            }
-        }
-    }
-
-    public void readDepthComponent(float unused) {
-        RenderSystem.assertOnRenderThread();
-        if (this.format.getChannelCount() != 1) {
-            throw new IllegalStateException("Depth buffer must be stored in NativeImage with 1 component.");
-        }
-        this.checkAllocated();
-        this.format.setPackAlignment();
-        GlStateManager._readPixels(0, 0, this.width, this.height, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_UNSIGNED_BYTE, this.pointer);
-    }
-
-    public void drawPixels() {
-        RenderSystem.assertOnRenderThread();
-        this.format.setUnpackAlignment();
-        GlStateManager._glDrawPixels(this.width, this.height, this.format.toGl(), GlConst.GL_UNSIGNED_BYTE, this.pointer);
     }
 
     public void writeTo(File path) throws IOException {
@@ -483,27 +401,6 @@ implements AutoCloseable {
         }
     }
 
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    public void mirrorVertically() {
-        this.checkAllocated();
-        int i = this.format.getChannelCount();
-        int j = this.getWidth() * i;
-        long l = MemoryUtil.nmemAlloc(j);
-        try {
-            for (int k = 0; k < this.getHeight() / 2; ++k) {
-                int m = k * this.getWidth() * i;
-                int n = (this.getHeight() - 1 - k) * this.getWidth() * i;
-                MemoryUtil.memCopy(this.pointer + (long)m, l, j);
-                MemoryUtil.memCopy(this.pointer + (long)n, this.pointer + (long)m, j);
-                MemoryUtil.memCopy(l, this.pointer + (long)n, j);
-            }
-        } finally {
-            MemoryUtil.nmemFree(l);
-        }
-    }
-
     public void resizeSubRectTo(int x, int y, int width, int height, NativeImage targetImage) {
         this.checkAllocated();
         if (targetImage.getFormat() != this.format) {
@@ -517,15 +414,18 @@ implements AutoCloseable {
         Untracker.untrack(this.pointer);
     }
 
+    public long imageId() {
+        return this.pointer;
+    }
+
     @Environment(value=EnvType.CLIENT)
     public static enum Format {
-        RGBA(4, GlConst.GL_RGBA, true, true, true, false, true, 0, 8, 16, 255, 24, true),
-        RGB(3, GlConst.GL_RGB, true, true, true, false, false, 0, 8, 16, 255, 255, true),
-        LUMINANCE_ALPHA(2, GlConst.GL_RG, false, false, false, true, true, 255, 255, 255, 0, 8, true),
-        LUMINANCE(1, GlConst.GL_RED, false, false, false, true, false, 0, 0, 0, 0, 255, true);
+        RGBA(4, true, true, true, false, true, 0, 8, 16, 255, 24, true),
+        RGB(3, true, true, true, false, false, 0, 8, 16, 255, 255, true),
+        LUMINANCE_ALPHA(2, false, false, false, true, true, 255, 255, 255, 0, 8, true),
+        LUMINANCE(1, false, false, false, true, false, 0, 0, 0, 0, 255, true);
 
         final int channelCount;
-        private final int glFormat;
         private final boolean hasRed;
         private final boolean hasGreen;
         private final boolean hasBlue;
@@ -538,9 +438,8 @@ implements AutoCloseable {
         private final int alphaOffset;
         private final boolean writeable;
 
-        private Format(int channelCount, int glFormat, boolean hasRed, boolean hasGreen, boolean hasBlue, boolean hasLuminance, boolean hasAlpha, int redOffset, int greenOffset, int blueOffset, int luminanceOffset, int alphaOffset, boolean writeable) {
+        private Format(int channelCount, boolean hasRed, boolean hasGreen, boolean hasBlue, boolean hasLuminance, boolean hasAlpha, int redOffset, int greenOffset, int blueOffset, int luminanceOffset, int alphaOffset, boolean writeable) {
             this.channelCount = channelCount;
-            this.glFormat = glFormat;
             this.hasRed = hasRed;
             this.hasGreen = hasGreen;
             this.hasBlue = hasBlue;
@@ -556,20 +455,6 @@ implements AutoCloseable {
 
         public int getChannelCount() {
             return this.channelCount;
-        }
-
-        public void setPackAlignment() {
-            RenderSystem.assertOnRenderThread();
-            GlStateManager._pixelStore(GlConst.GL_PACK_ALIGNMENT, this.getChannelCount());
-        }
-
-        public void setUnpackAlignment() {
-            RenderSystem.assertOnRenderThreadOrInit();
-            GlStateManager._pixelStore(GlConst.GL_UNPACK_ALIGNMENT, this.getChannelCount());
-        }
-
-        public int toGl() {
-            return this.glFormat;
         }
 
         public boolean hasRed() {
@@ -689,24 +574,6 @@ implements AutoCloseable {
             if (this.exception != null) {
                 throw this.exception;
             }
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    public static enum InternalFormat {
-        RGBA(6408),
-        RGB(6407),
-        RG(33319),
-        RED(6403);
-
-        private final int value;
-
-        private InternalFormat(int value) {
-            this.value = value;
-        }
-
-        public int getValue() {
-            return this.value;
         }
     }
 }

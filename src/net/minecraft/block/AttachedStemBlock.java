@@ -3,8 +3,6 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Maps;
 import com.mojang.datafixers.DataFixUtils;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
@@ -31,6 +29,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
@@ -39,8 +38,7 @@ public class AttachedStemBlock
 extends PlantBlock {
     public static final MapCodec<AttachedStemBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)RegistryKey.createCodec(RegistryKeys.BLOCK).fieldOf("fruit")).forGetter(block -> block.gourdBlock), ((MapCodec)RegistryKey.createCodec(RegistryKeys.BLOCK).fieldOf("stem")).forGetter(block -> block.stemBlock), ((MapCodec)RegistryKey.createCodec(RegistryKeys.ITEM).fieldOf("seed")).forGetter(block -> block.pickBlockItem), AttachedStemBlock.createSettingsCodec()).apply((Applicative<AttachedStemBlock, ?>)instance, AttachedStemBlock::new));
     public static final EnumProperty<Direction> FACING = HorizontalFacingBlock.FACING;
-    protected static final float field_30995 = 2.0f;
-    private static final Map<Direction, VoxelShape> FACING_TO_SHAPE = Maps.newEnumMap(ImmutableMap.of(Direction.SOUTH, Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 10.0, 16.0), Direction.WEST, Block.createCuboidShape(0.0, 0.0, 6.0, 10.0, 10.0, 10.0), Direction.NORTH, Block.createCuboidShape(6.0, 0.0, 0.0, 10.0, 10.0, 10.0), Direction.EAST, Block.createCuboidShape(6.0, 0.0, 6.0, 16.0, 10.0, 10.0)));
+    private static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(4.0, 0.0, 10.0, 0.0, 10.0));
     private final RegistryKey<Block> gourdBlock;
     private final RegistryKey<Block> stemBlock;
     private final RegistryKey<Item> pickBlockItem;
@@ -59,7 +57,7 @@ extends PlantBlock {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return FACING_TO_SHAPE.get(state.get(FACING));
+        return SHAPES_BY_DIRECTION.get(state.get(FACING));
     }
 
     @Override

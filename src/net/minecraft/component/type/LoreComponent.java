@@ -7,6 +7,7 @@ import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.item.Item;
 import net.minecraft.item.tooltip.TooltipAppender;
 import net.minecraft.item.tooltip.TooltipType;
@@ -25,7 +26,7 @@ public record LoreComponent(List<Text> lines, List<Text> styledLines) implements
     public static final LoreComponent DEFAULT = new LoreComponent(List.of());
     public static final int MAX_LORES = 256;
     private static final Style STYLE = Style.EMPTY.withColor(Formatting.DARK_PURPLE).withItalic(true);
-    public static final Codec<LoreComponent> CODEC = TextCodecs.STRINGIFIED_CODEC.sizeLimitedListOf(256).xmap(LoreComponent::new, LoreComponent::lines);
+    public static final Codec<LoreComponent> CODEC = TextCodecs.CODEC.sizeLimitedListOf(256).xmap(LoreComponent::new, LoreComponent::lines);
     public static final PacketCodec<RegistryByteBuf, LoreComponent> PACKET_CODEC = TextCodecs.REGISTRY_PACKET_CODEC.collect(PacketCodecs.toList(256)).xmap(LoreComponent::new, LoreComponent::lines);
 
     public LoreComponent(List<Text> lines) {
@@ -33,8 +34,8 @@ public record LoreComponent(List<Text> lines, List<Text> styledLines) implements
     }
 
     public LoreComponent {
-        if (list.size() > 256) {
-            throw new IllegalArgumentException("Got " + list.size() + " lines, but maximum is 256");
+        if (lines.size() > 256) {
+            throw new IllegalArgumentException("Got " + lines.size() + " lines, but maximum is 256");
         }
     }
 
@@ -43,8 +44,8 @@ public record LoreComponent(List<Text> lines, List<Text> styledLines) implements
     }
 
     @Override
-    public void appendTooltip(Item.TooltipContext context, Consumer<Text> tooltip, TooltipType type) {
-        this.styledLines.forEach(tooltip);
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        this.styledLines.forEach(textConsumer);
     }
 }
 

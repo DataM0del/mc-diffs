@@ -30,10 +30,10 @@ extends StructurePiece {
 
     protected ShiftableStructurePiece(StructurePieceType arg, NbtCompound arg2) {
         super(arg, arg2);
-        this.width = arg2.getInt("Width");
-        this.height = arg2.getInt("Height");
-        this.depth = arg2.getInt("Depth");
-        this.hPos = arg2.getInt("HPos");
+        this.width = arg2.getInt("Width", 0);
+        this.height = arg2.getInt("Height", 0);
+        this.depth = arg2.getInt("Depth", 0);
+        this.hPos = arg2.getInt("HPos", 0);
     }
 
     @Override

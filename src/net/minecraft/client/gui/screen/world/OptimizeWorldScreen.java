@@ -32,7 +32,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.SaveProperties;
 import net.minecraft.world.World;
-import net.minecraft.world.level.LevelInfo;
 import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.updater.WorldUpdater;
 import org.jetbrains.annotations.Nullable;
@@ -60,7 +59,7 @@ extends Screen {
             SaveProperties lv4 = lv3.saveProperties();
             DynamicRegistryManager.Immutable lv5 = lv3.combinedDynamicRegistries().getCombinedRegistryManager();
             storageSession.backupLevelDataFile(lv5, lv4);
-            OptimizeWorldScreen optimizeWorldScreen = new OptimizeWorldScreen(callback, dataFixer, storageSession, lv4.getLevelInfo(), eraseCache, lv5);
+            OptimizeWorldScreen optimizeWorldScreen = new OptimizeWorldScreen(callback, dataFixer, storageSession, lv4, eraseCache, lv5);
             if (lv3 != null) {
                 lv3.close();
             }
@@ -82,10 +81,10 @@ extends Screen {
         }
     }
 
-    private OptimizeWorldScreen(BooleanConsumer callback, DataFixer dataFixer, LevelStorage.Session storageSession, LevelInfo levelInfo, boolean eraseCache, DynamicRegistryManager registryManager) {
-        super(Text.translatable("optimizeWorld.title", levelInfo.getLevelName()));
+    private OptimizeWorldScreen(BooleanConsumer callback, DataFixer dataFixer, LevelStorage.Session storageSession, SaveProperties saveProperties, boolean eraseCache, DynamicRegistryManager registries) {
+        super(Text.translatable("optimizeWorld.title", saveProperties.getLevelInfo().getLevelName()));
         this.callback = callback;
-        this.updater = new WorldUpdater(storageSession, dataFixer, registryManager, eraseCache, false);
+        this.updater = new WorldUpdater(storageSession, dataFixer, saveProperties, registries, eraseCache, false);
     }
 
     @Override
@@ -116,8 +115,8 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 20, 0xFFFFFF);
         int k = this.width / 2 - 150;
         int l = this.width / 2 + 150;

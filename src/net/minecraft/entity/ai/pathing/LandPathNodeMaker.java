@@ -199,11 +199,11 @@ extends PathNodeMaker {
     }
 
     @Nullable
-    protected PathNode getPathNode(int x, int y, int z, int maxYStep, double prevFeetY, Direction direction, PathNodeType nodeType) {
+    protected PathNode getPathNode(int x, int y, int z, int maxYStep, double lastFeetY, Direction direction, PathNodeType nodeType) {
         PathNode lv = null;
         BlockPos.Mutable lv2 = new BlockPos.Mutable();
         double e = this.getFeetY(lv2.set(x, y, z));
-        if (e - prevFeetY > this.getStepHeight()) {
+        if (e - lastFeetY > this.getStepHeight()) {
             return null;
         }
         PathNodeType lv3 = this.getNodeType(x, y, z);
@@ -218,7 +218,7 @@ extends PathNodeMaker {
             return lv;
         }
         if ((lv == null || lv.penalty < 0.0f) && maxYStep > 0 && (lv3 != PathNodeType.FENCE || this.canWalkOverFences()) && lv3 != PathNodeType.UNPASSABLE_RAIL && lv3 != PathNodeType.TRAPDOOR && lv3 != PathNodeType.POWDER_SNOW) {
-            lv = this.getJumpOnTopNode(x, y, z, maxYStep, prevFeetY, direction, nodeType, lv2);
+            lv = this.getJumpOnTopNode(x, y, z, maxYStep, lastFeetY, direction, nodeType, lv2);
         } else if (!this.isAmphibious() && lv3 == PathNodeType.WATER && !this.canSwim()) {
             lv = this.getNonWaterNodeBelow(x, y, z, lv);
         } else if (lv3 == PathNodeType.OPEN) {
@@ -256,8 +256,8 @@ extends PathNodeMaker {
     }
 
     @Nullable
-    private PathNode getJumpOnTopNode(int x, int y, int z, int maxYStep, double prevFeetY, Direction direction, PathNodeType nodeType, BlockPos.Mutable mutablePos) {
-        PathNode lv = this.getPathNode(x, y + 1, z, maxYStep - 1, prevFeetY, direction, nodeType);
+    private PathNode getJumpOnTopNode(int x, int y, int z, int maxYStep, double lastFeetY, Direction direction, PathNodeType nodeType, BlockPos.Mutable mutablePos) {
+        PathNode lv = this.getPathNode(x, y + 1, z, maxYStep - 1, lastFeetY, direction, nodeType);
         if (lv == null) {
             return null;
         }

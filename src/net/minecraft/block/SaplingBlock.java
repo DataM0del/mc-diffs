@@ -29,8 +29,7 @@ extends PlantBlock
 implements Fertilizable {
     public static final MapCodec<SaplingBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)SaplingGenerator.CODEC.fieldOf("tree")).forGetter(block -> block.generator), SaplingBlock.createSettingsCodec()).apply((Applicative<SaplingBlock, ?>)instance, SaplingBlock::new));
     public static final IntProperty STAGE = Properties.STAGE;
-    protected static final float field_31236 = 6.0f;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(2.0, 0.0, 2.0, 14.0, 12.0, 14.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(12.0, 0.0, 12.0);
     protected final SaplingGenerator generator;
 
     public MapCodec<? extends SaplingBlock> getCodec() {
@@ -57,7 +56,7 @@ implements Fertilizable {
 
     public void generate(ServerWorld world, BlockPos pos, BlockState state, Random random) {
         if (state.get(STAGE) == 0) {
-            world.setBlockState(pos, (BlockState)state.cycle(STAGE), Block.NO_REDRAW);
+            world.setBlockState(pos, (BlockState)state.cycle(STAGE), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         } else {
             this.generator.generate(world, world.getChunkManager().getChunkGenerator(), pos, state, random);
         }

@@ -14,10 +14,9 @@ import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.NumberRange;
 import net.minecraft.predicate.collection.CollectionPredicate;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.registry.RegistryCodecs;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntryList;
@@ -33,8 +32,8 @@ public record AttributeModifiersPredicate(Optional<CollectionPredicate<Attribute
     }
 
     @Override
-    public boolean test(ItemStack arg, AttributeModifiersComponent arg2) {
-        return !this.modifiers.isPresent() || this.modifiers.get().test(arg2.modifiers());
+    public boolean test(AttributeModifiersComponent arg) {
+        return !this.modifiers.isPresent() || this.modifiers.get().test(arg.modifiers());
     }
 
     public record AttributeModifierPredicate(Optional<RegistryEntryList<EntityAttribute>> attribute, Optional<Identifier> id, NumberRange.DoubleRange amount, Optional<EntityAttributeModifier.Operation> operation, Optional<AttributeModifierSlot> slot) implements Predicate<AttributeModifiersComponent.Entry>

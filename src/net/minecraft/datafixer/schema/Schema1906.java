@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
+import net.minecraft.datafixer.schema.Schema1458;
 
 public class Schema1906
 extends IdentifierNormalizingSchema {
@@ -29,7 +30,7 @@ extends IdentifierNormalizingSchema {
     }
 
     protected static void method_16052(Schema schema, Map<String, Supplier<TypeTemplate>> map, String name) {
-        schema.register(map, name, () -> DSL.optionalFields("Items", DSL.list(TypeReferences.ITEM_STACK.in(schema))));
+        schema.register(map, name, () -> Schema1458.itemsAndCustomName(schema));
     }
 }
 

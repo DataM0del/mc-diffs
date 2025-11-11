@@ -52,7 +52,8 @@ implements Monster {
     public static final int WING_FLAP_TICKS = MathHelper.ceil(24.166098f);
     private static final TrackedData<Integer> SIZE = DataTracker.registerData(PhantomEntity.class, TrackedDataHandlerRegistry.INTEGER);
     Vec3d targetPosition = Vec3d.ZERO;
-    BlockPos circlingCenter = BlockPos.ORIGIN;
+    @Nullable
+    BlockPos circlingCenter;
     PhantomMovementType movementType = PhantomMovementType.CIRCLE;
 
     public PhantomEntity(EntityType<? extends PhantomEntity> arg, World arg2) {
@@ -123,14 +124,14 @@ implements Monster {
             float f = MathHelper.cos((float)(this.getWingFlapTickOffset() + this.age) * 7.448451f * ((float)Math.PI / 180) + (float)Math.PI);
             float g = MathHelper.cos((float)(this.getWingFlapTickOffset() + this.age + 1) * 7.448451f * ((float)Math.PI / 180) + (float)Math.PI);
             if (f > 0.0f && g <= 0.0f) {
-                this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_PHANTOM_FLAP, this.getSoundCategory(), 0.95f + this.random.nextFloat() * 0.05f, 0.95f + this.random.nextFloat() * 0.05f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_PHANTOM_FLAP, this.getSoundCategory(), 0.95f + this.random.nextFloat() * 0.05f, 0.95f + this.random.nextFloat() * 0.05f, false);
             }
             float h = this.getWidth() * 1.48f;
             float i = MathHelper.cos(this.getYaw() * ((float)Math.PI / 180)) * h;
             float j = MathHelper.sin(this.getYaw() * ((float)Math.PI / 180)) * h;
             float k = (0.3f + f * 0.45f) * this.getHeight() * 2.5f;
-            this.getWorld().addParticle(ParticleTypes.MYCELIUM, this.getX() + (double)i, this.getY() + (double)k, this.getZ() + (double)j, 0.0, 0.0, 0.0);
-            this.getWorld().addParticle(ParticleTypes.MYCELIUM, this.getX() - (double)i, this.getY() + (double)k, this.getZ() - (double)j, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.MYCELIUM, this.getX() + (double)i, this.getY() + (double)k, this.getZ() + (double)j, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.MYCELIUM, this.getX() - (double)i, this.getY() + (double)k, this.getZ() - (double)j, 0.0, 0.0, 0.0);
         }
     }
 
@@ -152,19 +153,15 @@ implements Monster {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("AX")) {
-            this.circlingCenter = new BlockPos(nbt.getInt("AX"), nbt.getInt("AY"), nbt.getInt("AZ"));
-        }
-        this.setPhantomSize(nbt.getInt("Size"));
+        this.circlingCenter = nbt.get("anchor_pos", BlockPos.CODEC).orElse(null);
+        this.setPhantomSize(nbt.getInt("size", 0));
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt("AX", this.circlingCenter.getX());
-        nbt.putInt("AY", this.circlingCenter.getY());
-        nbt.putInt("AZ", this.circlingCenter.getZ());
-        nbt.putInt("Size", this.getPhantomSize());
+        nbt.putNullable("anchor_pos", BlockPos.CODEC, this.circlingCenter);
+        nbt.putInt("size", this.getPhantomSize());
     }
 
     @Override
@@ -310,7 +307,9 @@ implements Monster {
 
         @Override
         public void stop() {
-            PhantomEntity.this.circlingCenter = PhantomEntity.this.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING, PhantomEntity.this.circlingCenter).up(10 + PhantomEntity.this.random.nextInt(20));
+            if (PhantomEntity.this.circlingCenter != null) {
+                PhantomEntity.this.circlingCenter = PhantomEntity.this.getWorld().getTopPosition(Heightmap.Type.MOTION_BLOCKING, PhantomEntity.this.circlingCenter).up(10 + PhantomEntity.this.random.nextInt(20));
+            }
         }
 
         @Override
@@ -327,6 +326,9 @@ implements Monster {
         }
 
         private void startSwoop() {
+            if (PhantomEntity.this.circlingCenter == null) {
+                return;
+            }
             PhantomEntity.this.circlingCenter = PhantomEntity.this.getTarget().getBlockPos().up(20 + PhantomEntity.this.random.nextInt(20));
             if (PhantomEntity.this.circlingCenter.getY() < PhantomEntity.this.getWorld().getSeaLevel()) {
                 PhantomEntity.this.circlingCenter = new BlockPos(PhantomEntity.this.circlingCenter.getX(), PhantomEntity.this.getWorld().getSeaLevel() + 1, PhantomEntity.this.circlingCenter.getZ());
@@ -459,7 +461,7 @@ implements Monster {
         }
 
         private void adjustDirection() {
-            if (BlockPos.ORIGIN.equals(PhantomEntity.this.circlingCenter)) {
+            if (PhantomEntity.this.circlingCenter == null) {
                 PhantomEntity.this.circlingCenter = PhantomEntity.this.getBlockPos();
             }
             this.angle += this.circlingDirection * 15.0f * ((float)Math.PI / 180);

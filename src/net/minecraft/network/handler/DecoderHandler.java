@@ -10,11 +10,12 @@ import io.netty.handler.codec.ByteToMessageDecoder;
 import java.io.IOException;
 import java.util.List;
 import net.minecraft.network.ClientConnection;
-import net.minecraft.network.NetworkState;
 import net.minecraft.network.handler.NetworkStateTransitionHandler;
+import net.minecraft.network.handler.PacketException;
 import net.minecraft.network.listener.PacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
+import net.minecraft.network.state.NetworkState;
 import net.minecraft.util.profiling.jfr.FlightProfiler;
 import org.slf4j.Logger;
 
@@ -30,11 +31,19 @@ implements NetworkStateTransitionHandler {
 
     @Override
     protected void decode(ChannelHandlerContext context, ByteBuf buf, List<Object> objects) throws Exception {
+        Packet lv;
         int i = buf.readableBytes();
         if (i == 0) {
             return;
         }
-        Packet lv = (Packet)this.state.codec().decode(buf);
+        try {
+            lv = (Packet)this.state.codec().decode(buf);
+        } catch (Exception exception) {
+            if (exception instanceof PacketException) {
+                buf.skipBytes(buf.readableBytes());
+            }
+            throw exception;
+        }
         PacketType lv2 = lv.getPacketType();
         FlightProfiler.INSTANCE.onPacketReceived(this.state.id(), lv2, context.channel().remoteAddress(), i);
         if (buf.readableBytes() > 0) {

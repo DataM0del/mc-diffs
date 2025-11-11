@@ -20,7 +20,8 @@ public enum EquipmentSlot implements StringIdentifiable
     LEGS(Type.HUMANOID_ARMOR, 1, 1, 2, "legs"),
     CHEST(Type.HUMANOID_ARMOR, 2, 1, 3, "chest"),
     HEAD(Type.HUMANOID_ARMOR, 3, 1, 4, "head"),
-    BODY(Type.ANIMAL_ARMOR, 0, 1, 6, "body");
+    BODY(Type.ANIMAL_ARMOR, 0, 1, 6, "body"),
+    SADDLE(Type.SADDLE, 0, 1, 7, "saddle");
 
     public static final int NO_MAX_COUNT = 0;
     public static final List<EquipmentSlot> VALUES;
@@ -82,6 +83,10 @@ public enum EquipmentSlot implements StringIdentifiable
         return this.name;
     }
 
+    public boolean increasesDroppedExperience() {
+        return this.type != Type.SADDLE;
+    }
+
     public static EquipmentSlot byName(String name) {
         EquipmentSlot lv = CODEC.byId(name);
         if (lv != null) {
@@ -92,7 +97,7 @@ public enum EquipmentSlot implements StringIdentifiable
 
     static {
         VALUES = List.of(EquipmentSlot.values());
-        FROM_INDEX = ValueLists.createIdToValueFunction(slot -> slot.index, EquipmentSlot.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        FROM_INDEX = ValueLists.createIndexToValueFunction(slot -> slot.index, EquipmentSlot.values(), ValueLists.OutOfBoundsHandling.ZERO);
         CODEC = StringIdentifiable.createCodec(EquipmentSlot::values);
         PACKET_CODEC = PacketCodecs.indexed(FROM_INDEX, slot -> slot.index);
     }
@@ -100,7 +105,8 @@ public enum EquipmentSlot implements StringIdentifiable
     public static enum Type {
         HAND,
         HUMANOID_ARMOR,
-        ANIMAL_ARMOR;
+        ANIMAL_ARMOR,
+        SADDLE;
 
     }
 }

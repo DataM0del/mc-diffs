@@ -48,7 +48,7 @@ extends RecipeBookScreen<T> {
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         int n;
         int m;
         int k = this.x;

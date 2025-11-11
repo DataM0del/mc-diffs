@@ -5,7 +5,6 @@ package net.minecraft.registry;
 
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterators;
-import com.google.common.collect.Maps;
 import com.mojang.serialization.Lifecycle;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
@@ -239,7 +238,7 @@ implements MutableRegistry<T> {
 
     @Override
     public Set<Map.Entry<RegistryKey<T>, T>> getEntrySet() {
-        return Collections.unmodifiableSet(Maps.transformValues(this.keyToEntry, RegistryEntry::value).entrySet());
+        return Collections.unmodifiableSet(Util.transformMapValuesLazy(this.keyToEntry, RegistryEntry::value).entrySet());
     }
 
     @Override

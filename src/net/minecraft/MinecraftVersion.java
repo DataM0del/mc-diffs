@@ -34,12 +34,12 @@ implements GameVersion {
 
     private MinecraftVersion() {
         this.id = UUID.randomUUID().toString().replaceAll("-", "");
-        this.name = "1.21.4";
+        this.name = "1.21.5";
         this.stable = true;
-        this.saveVersion = new SaveVersion(4189, "main");
+        this.saveVersion = new SaveVersion(4325, "main");
         this.protocolVersion = SharedConstants.getProtocolVersion();
-        this.resourcePackVersion = 46;
-        this.dataPackVersion = 61;
+        this.resourcePackVersion = 55;
+        this.dataPackVersion = 71;
         this.buildTime = new Date();
     }
 

@@ -19,12 +19,12 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -75,11 +75,9 @@ extends ProjectileEntity {
     protected void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         if (this.target != null) {
-            nbt.putUuid("Target", this.target.getUuid());
+            nbt.put("Target", Uuids.INT_STREAM_CODEC, this.target.getUuid());
         }
-        if (this.direction != null) {
-            nbt.putInt("Dir", this.direction.getId());
-        }
+        nbt.putNullable("Dir", Direction.INDEX_CODEC, this.direction);
         nbt.putInt("Steps", this.stepCount);
         nbt.putDouble("TXD", this.targetX);
         nbt.putDouble("TYD", this.targetY);
@@ -89,16 +87,12 @@ extends ProjectileEntity {
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.stepCount = nbt.getInt("Steps");
-        this.targetX = nbt.getDouble("TXD");
-        this.targetY = nbt.getDouble("TYD");
-        this.targetZ = nbt.getDouble("TZD");
-        if (nbt.contains("Dir", NbtElement.NUMBER_TYPE)) {
-            this.direction = Direction.byId(nbt.getInt("Dir"));
-        }
-        if (nbt.containsUuid("Target")) {
-            this.targetUuid = nbt.getUuid("Target");
-        }
+        this.stepCount = nbt.getInt("Steps", 0);
+        this.targetX = nbt.getDouble("TXD", 0.0);
+        this.targetY = nbt.getDouble("TYD", 0.0);
+        this.targetZ = nbt.getDouble("TZD", 0.0);
+        this.direction = nbt.get("Dir", Direction.INDEX_CODEC).orElse(null);
+        this.targetUuid = nbt.get("Target", Uuids.INT_STREAM_CODEC).orElse(null);
     }
 
     @Override
@@ -227,7 +221,7 @@ extends ProjectileEntity {
         }
         ProjectileUtil.setRotationFromVelocity(this, 0.5f);
         if (this.getWorld().isClient) {
-            this.getWorld().addParticle(ParticleTypes.END_ROD, this.getX() - lv2.x, this.getY() - lv2.y + 0.15, this.getZ() - lv2.z, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.END_ROD, this.getX() - lv2.x, this.getY() - lv2.y + 0.15, this.getZ() - lv2.z, 0.0, 0.0, 0.0);
         } else if (this.target != null && !this.target.isRemoved()) {
             if (this.stepCount > 0) {
                 --this.stepCount;
@@ -248,6 +242,11 @@ extends ProjectileEntity {
                 }
             }
         }
+    }
+
+    @Override
+    protected boolean shouldTickBlockCollision() {
+        return !this.isRemoved();
     }
 
     @Override

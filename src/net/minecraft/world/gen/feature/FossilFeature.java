@@ -4,6 +4,7 @@
 package net.minecraft.world.gen.feature;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.structure.StructurePlacementData;
@@ -59,10 +60,10 @@ extends Feature<FossilFeatureConfig> {
         }
         lv11.clearProcessors();
         lv5.fossilProcessors.value().getList().forEach(lv11::addProcessor);
-        lv7.place(lv2, lv14, lv14, lv11, lv, 4);
+        lv7.place(lv2, lv14, lv14, lv11, lv, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         lv11.clearProcessors();
         lv5.overlayProcessors.value().getList().forEach(lv11::addProcessor);
-        lv8.place(lv2, lv14, lv14, lv11, lv, 4);
+        lv8.place(lv2, lv14, lv14, lv11, lv, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         return true;
     }
 

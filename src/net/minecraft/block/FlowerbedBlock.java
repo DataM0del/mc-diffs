@@ -4,12 +4,13 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Fertilizable;
 import net.minecraft.block.PlantBlock;
+import net.minecraft.block.Segmented;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
@@ -20,33 +21,22 @@ import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
-import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 
 public class FlowerbedBlock
 extends PlantBlock
-implements Fertilizable {
+implements Fertilizable,
+Segmented {
     public static final MapCodec<FlowerbedBlock> CODEC = FlowerbedBlock.createCodec(FlowerbedBlock::new);
-    public static final int field_42762 = 1;
-    public static final int field_42763 = 4;
-    public static final EnumProperty<Direction> FACING = Properties.HORIZONTAL_FACING;
+    public static final EnumProperty<Direction> HORIZONTAL_FACING = Properties.HORIZONTAL_FACING;
     public static final IntProperty FLOWER_AMOUNT = Properties.FLOWER_AMOUNT;
-    private static final BiFunction<Direction, Integer, VoxelShape> FACING_AND_AMOUNT_TO_SHAPE = Util.memoize((facing, flowerAmount) -> {
-        VoxelShape[] lvs = new VoxelShape[]{Block.createCuboidShape(8.0, 0.0, 8.0, 16.0, 3.0, 16.0), Block.createCuboidShape(8.0, 0.0, 0.0, 16.0, 3.0, 8.0), Block.createCuboidShape(0.0, 0.0, 0.0, 8.0, 3.0, 8.0), Block.createCuboidShape(0.0, 0.0, 8.0, 8.0, 3.0, 16.0)};
-        VoxelShape lv = VoxelShapes.empty();
-        for (int i = 0; i < flowerAmount; ++i) {
-            int j = Math.floorMod(i - facing.getHorizontalQuarterTurns(), 4);
-            lv = VoxelShapes.union(lv, lvs[j]);
-        }
-        return lv.asCuboid();
-    });
+    private final Function<BlockState, VoxelShape> shapeFunction;
 
     public MapCodec<FlowerbedBlock> getCodec() {
         return CODEC;
@@ -54,22 +44,27 @@ implements Fertilizable {
 
     protected FlowerbedBlock(AbstractBlock.Settings arg) {
         super(arg);
-        this.setDefaultState((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(FACING, Direction.NORTH)).with(FLOWER_AMOUNT, 1));
+        this.setDefaultState((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(HORIZONTAL_FACING, Direction.NORTH)).with(FLOWER_AMOUNT, 1));
+        this.shapeFunction = this.createShapeFunction();
+    }
+
+    private Function<BlockState, VoxelShape> createShapeFunction() {
+        return this.createShapeFunction(this.createShapeFunction(HORIZONTAL_FACING, FLOWER_AMOUNT));
     }
 
     @Override
     public BlockState rotate(BlockState state, BlockRotation rotation) {
-        return (BlockState)state.with(FACING, rotation.rotate(state.get(FACING)));
+        return (BlockState)state.with(HORIZONTAL_FACING, rotation.rotate(state.get(HORIZONTAL_FACING)));
     }
 
     @Override
     public BlockState mirror(BlockState state, BlockMirror mirror) {
-        return state.rotate(mirror.getRotation(state.get(FACING)));
+        return state.rotate(mirror.getRotation(state.get(HORIZONTAL_FACING)));
     }
 
     @Override
     public boolean canReplace(BlockState state, ItemPlacementContext context) {
-        if (!context.shouldCancelInteraction() && context.getStack().isOf(this.asItem()) && state.get(FLOWER_AMOUNT) < 4) {
+        if (this.shouldAddSegment(state, context, FLOWER_AMOUNT)) {
             return true;
         }
         return super.canReplace(state, context);
@@ -77,21 +72,27 @@ implements Fertilizable {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return FACING_AND_AMOUNT_TO_SHAPE.apply(state.get(FACING), state.get(FLOWER_AMOUNT));
+        return this.shapeFunction.apply(state);
+    }
+
+    @Override
+    public double getHeight() {
+        return 3.0;
+    }
+
+    @Override
+    public IntProperty getAmountProperty() {
+        return FLOWER_AMOUNT;
     }
 
     @Override
     public BlockState getPlacementState(ItemPlacementContext ctx) {
-        BlockState lv = ctx.getWorld().getBlockState(ctx.getBlockPos());
-        if (lv.isOf(this)) {
-            return (BlockState)lv.with(FLOWER_AMOUNT, Math.min(4, lv.get(FLOWER_AMOUNT) + 1));
-        }
-        return (BlockState)this.getDefaultState().with(FACING, ctx.getHorizontalPlayerFacing().getOpposite());
+        return this.getPlacementState(ctx, this, FLOWER_AMOUNT, HORIZONTAL_FACING);
     }
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        builder.add(FACING, FLOWER_AMOUNT);
+        builder.add(HORIZONTAL_FACING, FLOWER_AMOUNT);
     }
 
     @Override

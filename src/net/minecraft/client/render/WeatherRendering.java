@@ -67,21 +67,21 @@ public class WeatherRendering {
         }
     }
 
-    public void renderPrecipitation(World world, VertexConsumerProvider vertexConsumers, int ticks, float delta, Vec3d pos) {
-        float g = world.getRainGradient(delta);
+    public void renderPrecipitation(World world, VertexConsumerProvider vertexConsumers, int ticks, float tickProgress, Vec3d pos) {
+        float g = world.getRainGradient(tickProgress);
         if (g <= 0.0f) {
             return;
         }
         int j = MinecraftClient.isFancyGraphicsOrBetter() ? 10 : 5;
         ArrayList<Piece> list = new ArrayList<Piece>();
         ArrayList<Piece> list2 = new ArrayList<Piece>();
-        this.buildPrecipitationPieces(world, ticks, delta, pos, j, list, list2);
+        this.buildPrecipitationPieces(world, ticks, tickProgress, pos, j, list, list2);
         if (!list.isEmpty() || !list2.isEmpty()) {
             this.renderPrecipitation(vertexConsumers, pos, j, g, list, list2);
         }
     }
 
-    private void buildPrecipitationPieces(World world, int ticks, float delta, Vec3d pos, int range, List<Piece> rainOut, List<Piece> snowOut) {
+    private void buildPrecipitationPieces(World world, int ticks, float tickProgress, Vec3d pos, int range, List<Piece> rainOut, List<Piece> snowOut) {
         int k = MathHelper.floor(pos.x);
         int l = MathHelper.floor(pos.y);
         int m = MathHelper.floor(pos.z);
@@ -99,11 +99,11 @@ public class WeatherRendering {
                 int t = Math.max(l, p);
                 int u = WorldRenderer.getLightmapCoordinates(world, lv.set(o, t, n));
                 if (lv3 == Biome.Precipitation.RAIN) {
-                    rainOut.add(this.createRainPiece(lv2, ticks, o, q, r, n, u, delta));
+                    rainOut.add(this.createRainPiece(lv2, ticks, o, q, r, n, u, tickProgress));
                     continue;
                 }
                 if (lv3 != Biome.Precipitation.SNOW) continue;
-                snowOut.add(this.createSnowPiece(lv2, ticks, o, q, r, n, u, delta));
+                snowOut.add(this.createSnowPiece(lv2, ticks, o, q, r, n, u, tickProgress));
             }
         }
     }
@@ -120,20 +120,20 @@ public class WeatherRendering {
         }
     }
 
-    private Piece createRainPiece(Random random, int ticks, int x, int yMin, int yMax, int z, int light, float tickDelta) {
+    private Piece createRainPiece(Random random, int ticks, int x, int yMin, int yMax, int z, int light, float tickProgress) {
         int o = ticks & 0x1FFFF;
         int p = x * x * 3121 + x * 45238971 + z * z * 418711 + z * 13761 & 0xFF;
         float g = 3.0f + random.nextFloat();
-        float h = -((float)(o + p) + tickDelta) / 32.0f * g;
+        float h = -((float)(o + p) + tickProgress) / 32.0f * g;
         float q = h % 32.0f;
         return new Piece(x, z, yMin, yMax, 0.0f, q, light);
     }
 
-    private Piece createSnowPiece(Random random, int ticks, int x, int yMin, int yMax, int z, int light, float tickDelta) {
-        float g = (float)ticks + tickDelta;
+    private Piece createSnowPiece(Random random, int ticks, int x, int yMin, int yMax, int z, int light, float tickProgress) {
+        float g = (float)ticks + tickProgress;
         float h = (float)(random.nextDouble() + (double)(g * 0.01f * (float)random.nextGaussian()));
         float o = (float)(random.nextDouble() + (double)(g * (float)random.nextGaussian() * 0.001f));
-        float p = -((float)(ticks & 0x1FF) + tickDelta) / 512.0f;
+        float p = -((float)(ticks & 0x1FF) + tickProgress) / 512.0f;
         int q = LightmapTextureManager.pack((LightmapTextureManager.getBlockLightCoordinates(light) * 3 + 15) / 4, (LightmapTextureManager.getSkyLightCoordinates(light) * 3 + 15) / 4);
         return new Piece(x, z, yMin, yMax, h, p + o, q);
     }
@@ -190,14 +190,14 @@ public class WeatherRendering {
             double h = lv6.getHeight(world, (BlockPos)lv3);
             double n = Math.max(g, h);
             SimpleParticleType lv8 = lv6.isIn(FluidTags.LAVA) || lv5.isOf(Blocks.MAGMA_BLOCK) || CampfireBlock.isLitCampfire(lv5) ? ParticleTypes.SMOKE : ParticleTypes.RAIN;
-            world.addParticle(lv8, (double)lv3.getX() + d, (double)lv3.getY() + n, (double)lv3.getZ() + e, 0.0, 0.0, 0.0);
+            world.addParticleClient(lv8, (double)lv3.getX() + d, (double)lv3.getY() + n, (double)lv3.getZ() + e, 0.0, 0.0, 0.0);
         }
         if (lv3 != null && lv.nextInt(3) < this.soundChance++) {
             this.soundChance = 0;
             if (lv3.getY() > lv2.getY() + 1 && world.getTopPosition(Heightmap.Type.MOTION_BLOCKING, lv2).getY() > MathHelper.floor(lv2.getY())) {
-                world.playSoundAtBlockCenter((BlockPos)lv3, SoundEvents.WEATHER_RAIN_ABOVE, SoundCategory.WEATHER, 0.1f, 0.5f, false);
+                world.playSoundAtBlockCenterClient((BlockPos)lv3, SoundEvents.WEATHER_RAIN_ABOVE, SoundCategory.WEATHER, 0.1f, 0.5f, false);
             } else {
-                world.playSoundAtBlockCenter((BlockPos)lv3, SoundEvents.WEATHER_RAIN, SoundCategory.WEATHER, 0.2f, 1.0f, false);
+                world.playSoundAtBlockCenterClient((BlockPos)lv3, SoundEvents.WEATHER_RAIN, SoundCategory.WEATHER, 0.2f, 1.0f, false);
             }
         }
     }

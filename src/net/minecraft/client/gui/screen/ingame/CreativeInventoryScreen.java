@@ -158,11 +158,12 @@ extends HandledScreen<CreativeScreenHandler> {
         if (this.client == null) {
             return;
         }
-        if (this.client.player != null) {
-            this.updateDisplayParameters(this.client.player.networkHandler.getEnabledFeatures(), this.shouldShowOperatorTab(this.client.player), this.client.player.getWorld().getRegistryManager());
-        }
-        if (!this.client.interactionManager.hasCreativeInventory()) {
-            this.client.setScreen(new InventoryScreen(this.client.player));
+        ClientPlayerEntity lv = this.client.player;
+        if (lv != null) {
+            this.updateDisplayParameters(lv.networkHandler.getEnabledFeatures(), this.shouldShowOperatorTab(lv), lv.getWorld().getRegistryManager());
+            if (!lv.isInCreativeMode()) {
+                this.client.setScreen(new InventoryScreen(lv));
+            }
         }
     }
 
@@ -290,7 +291,7 @@ extends HandledScreen<CreativeScreenHandler> {
 
     @Override
     protected void init() {
-        if (this.client.interactionManager.hasCreativeInventory()) {
+        if (this.client.player.isInCreativeMode()) {
             super.init();
             this.searchBox = new TextFieldWidget(this.textRenderer, this.x + 82, this.y + 6, 80, this.textRenderer.fontHeight, Text.translatable("itemGroup.search"));
             this.searchBox.setMaxLength(50);
@@ -599,9 +600,9 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        this.statusEffectsDisplay.drawStatusEffects(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
+        this.statusEffectsDisplay.drawStatusEffects(context, mouseX, mouseY, deltaTicks);
         for (ItemGroup lv : ItemGroups.getGroupsToDisplay()) {
             if (this.renderTabTooltipIfHovered(context, lv, mouseX, mouseY)) break;
         }
@@ -624,6 +625,9 @@ extends HandledScreen<CreativeScreenHandler> {
         TooltipType.Default lv = this.client.options.advancedItemTooltips ? TooltipType.Default.ADVANCED : TooltipType.Default.BASIC;
         TooltipType.Default lv2 = bl ? lv.withCreative() : lv;
         List<Text> list = stack.getTooltip(Item.TooltipContext.create(this.client.world), this.client.player, lv2);
+        if (list.isEmpty()) {
+            return list;
+        }
         if (!bl2 || !bl) {
             ArrayList<Text> list2 = Lists.newArrayList(list);
             if (bl3 && bl) {
@@ -644,13 +648,13 @@ extends HandledScreen<CreativeScreenHandler> {
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         for (ItemGroup lv : ItemGroups.getGroupsToDisplay()) {
             if (lv == selectedTab) continue;
             this.renderTabIcon(context, lv);
         }
         context.drawTexture(RenderLayer::getGuiTextured, selectedTab.getTexture(), this.x, this.y, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
-        this.searchBox.render(context, mouseX, mouseY, delta);
+        this.searchBox.render(context, mouseX, mouseY, deltaTicks);
         int k = this.x + 175;
         int l = this.y + 18;
         int m = l + 112;

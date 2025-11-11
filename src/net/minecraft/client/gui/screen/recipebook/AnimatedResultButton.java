@@ -82,7 +82,7 @@ extends ClickableWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         boolean bl;
         Identifier lv = this.resultCollection.hasCraftableRecipes() ? (this.hasMultipleResults() ? SLOT_MANY_CRAFTABLE_TEXTURE : SLOT_CRAFTABLE_TEXTURE) : (this.hasMultipleResults() ? SLOT_MANY_UNCRAFTABLE_TEXTURE : SLOT_UNCRAFTABLE_TEXTURE);
         boolean bl2 = bl = this.bounce > 0.0f;
@@ -92,7 +92,7 @@ extends ClickableWidget {
             context.getMatrices().translate(this.getX() + 8, this.getY() + 12, 0.0f);
             context.getMatrices().scale(g, g, 1.0f);
             context.getMatrices().translate(-(this.getX() + 8), -(this.getY() + 12), 0.0f);
-            this.bounce -= delta;
+            this.bounce -= deltaTicks;
         }
         context.drawGuiTexture(RenderLayer::getGuiTextured, lv, this.getX(), this.getY(), this.width, this.height);
         ItemStack lv2 = this.getDisplayStack();

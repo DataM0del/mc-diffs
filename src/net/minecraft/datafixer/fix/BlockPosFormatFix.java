@@ -23,7 +23,7 @@ extends DataFix {
     private static final List<String> PATROL_TARGET_ENTITY_IDS = List.of("minecraft:witch", "minecraft:ravager", "minecraft:pillager", "minecraft:illusioner", "minecraft:evoker", "minecraft:vindicator");
 
     public BlockPosFormatFix(Schema outputSchema) {
-        super(outputSchema, false);
+        super(outputSchema, true);
     }
 
     private Typed<?> fixOldBlockPosFormat(Typed<?> typed, Map<String, String> oldToNewKey) {
@@ -54,9 +54,9 @@ extends DataFix {
         ArrayList<TypeRewriteRule> list = new ArrayList<TypeRewriteRule>();
         this.addEntityFixes(list);
         this.addBlockEntityFixes(list);
-        list.add(this.fixTypeEverywhereTyped("BlockPos format for map frames", this.getInputSchema().getType(TypeReferences.SAVED_DATA_MAP_DATA), typed -> typed.update(DSL.remainderFinder(), dynamic -> dynamic.update("data", this::fixMapItemFrames))));
+        list.add(this.writeFixAndRead("BlockPos format for map frames", this.getInputSchema().getType(TypeReferences.SAVED_DATA_MAP_DATA), this.getOutputSchema().getType(TypeReferences.SAVED_DATA_MAP_DATA), dynamic -> dynamic.update("data", this::fixMapItemFrames)));
         Type<?> type = this.getInputSchema().getType(TypeReferences.ITEM_STACK);
-        list.add(this.fixTypeEverywhereTyped("BlockPos format for compass target", type, ItemNbtFix.fixNbt(type, "minecraft:compass"::equals, tagDynamic -> tagDynamic.update("LodestonePos", FixUtil::fixBlockPos))));
+        list.add(this.fixTypeEverywhereTyped("BlockPos format for compass target", type, ItemNbtFix.fixNbt(type, "minecraft:compass"::equals, typed -> typed.update(DSL.remainderFinder(), dynamic -> dynamic.update("LodestonePos", FixUtil::fixBlockPos)))));
         return TypeRewriteRule.seq(list);
     }
 

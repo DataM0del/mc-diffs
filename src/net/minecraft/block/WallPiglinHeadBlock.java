@@ -3,7 +3,6 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.Maps;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
 import net.minecraft.block.AbstractBlock;
@@ -15,12 +14,13 @@ import net.minecraft.block.WallSkullBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 
 public class WallPiglinHeadBlock
 extends WallSkullBlock {
     public static final MapCodec<WallPiglinHeadBlock> CODEC = WallPiglinHeadBlock.createCodec(WallPiglinHeadBlock::new);
-    private static final Map<Direction, VoxelShape> SHAPES = Maps.immutableEnumMap(Map.of(Direction.NORTH, Block.createCuboidShape(3.0, 4.0, 8.0, 13.0, 12.0, 16.0), Direction.SOUTH, Block.createCuboidShape(3.0, 4.0, 0.0, 13.0, 12.0, 8.0), Direction.EAST, Block.createCuboidShape(0.0, 4.0, 3.0, 8.0, 12.0, 13.0), Direction.WEST, Block.createCuboidShape(8.0, 4.0, 3.0, 16.0, 12.0, 13.0)));
+    private static final Map<Direction, VoxelShape> SHAPES = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(10.0, 8.0, 8.0, 16.0));
 
     public MapCodec<WallPiglinHeadBlock> getCodec() {
         return CODEC;

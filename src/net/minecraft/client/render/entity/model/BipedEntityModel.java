@@ -18,8 +18,8 @@ import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelPartData;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.BabyModelTransformer;
-import net.minecraft.client.render.entity.model.CrossbowPosing;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelPartNames;
 import net.minecraft.client.render.entity.model.ModelTransformer;
@@ -76,13 +76,13 @@ ModelWithHead {
     public static ModelData getModelData(Dilation dilation, float pivotOffsetY) {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -8.0f, -4.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.pivot(0.0f, 0.0f + pivotOffsetY, 0.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -8.0f, -4.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.origin(0.0f, 0.0f + pivotOffsetY, 0.0f));
         lv3.addChild(EntityModelPartNames.HAT, ModelPartBuilder.create().uv(32, 0).cuboid(-4.0f, -8.0f, -4.0f, 8.0f, 8.0f, 8.0f, dilation.add(0.5f)), ModelTransform.NONE);
-        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(16, 16).cuboid(-4.0f, 0.0f, -2.0f, 8.0f, 12.0f, 4.0f, dilation), ModelTransform.pivot(0.0f, 0.0f + pivotOffsetY, 0.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(40, 16).cuboid(-3.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.pivot(-5.0f, 2.0f + pivotOffsetY, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.pivot(5.0f, 2.0f + pivotOffsetY, 0.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.pivot(-1.9f, 12.0f + pivotOffsetY, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.pivot(1.9f, 12.0f + pivotOffsetY, 0.0f));
+        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(16, 16).cuboid(-4.0f, 0.0f, -2.0f, 8.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(0.0f, 0.0f + pivotOffsetY, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_ARM, ModelPartBuilder.create().uv(40, 16).cuboid(-3.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(-5.0f, 2.0f + pivotOffsetY, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_ARM, ModelPartBuilder.create().uv(40, 16).mirrored().cuboid(-1.0f, -2.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(5.0f, 2.0f + pivotOffsetY, 0.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_LEG, ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(-1.9f, 12.0f + pivotOffsetY, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LEG, ModelPartBuilder.create().uv(0, 16).mirrored().cuboid(-2.0f, 0.0f, -2.0f, 4.0f, 12.0f, 4.0f, dilation), ModelTransform.origin(1.9f, 12.0f + pivotOffsetY, 0.0f));
         return lv;
     }
 
@@ -95,14 +95,14 @@ ModelWithHead {
         float f = ((BipedEntityRenderState)arg).leaningPitch;
         boolean bl = ((BipedEntityRenderState)arg).isGliding;
         this.head.pitch = ((BipedEntityRenderState)arg).pitch * ((float)Math.PI / 180);
-        this.head.yaw = ((BipedEntityRenderState)arg).yawDegrees * ((float)Math.PI / 180);
+        this.head.yaw = ((BipedEntityRenderState)arg).relativeHeadYaw * ((float)Math.PI / 180);
         if (bl) {
             this.head.pitch = -0.7853982f;
         } else if (f > 0.0f) {
             this.head.pitch = MathHelper.lerpAngleRadians(f, this.head.pitch, -0.7853982f);
         }
-        float g = ((BipedEntityRenderState)arg).limbFrequency;
-        float h = ((BipedEntityRenderState)arg).limbAmplitudeMultiplier;
+        float g = ((BipedEntityRenderState)arg).limbSwingAnimationProgress;
+        float h = ((BipedEntityRenderState)arg).limbSwingAmplitude;
         this.rightArm.pitch = MathHelper.cos(g * 0.6662f + (float)Math.PI) * 2.0f * h * 0.5f / ((BipedEntityRenderState)arg).limbAmplitudeInverse;
         this.leftArm.pitch = MathHelper.cos(g * 0.6662f) * 2.0f * h * 0.5f / ((BipedEntityRenderState)arg).limbAmplitudeInverse;
         this.rightLeg.pitch = MathHelper.cos(g * 0.6662f) * 1.4f * h / ((BipedEntityRenderState)arg).limbAmplitudeInverse;
@@ -144,18 +144,18 @@ ModelWithHead {
             this.body.pitch = 0.5f;
             this.rightArm.pitch += 0.4f;
             this.leftArm.pitch += 0.4f;
-            this.rightLeg.pivotZ += 4.0f;
-            this.leftLeg.pivotZ += 4.0f;
-            this.head.pivotY += 4.2f;
-            this.body.pivotY += 3.2f;
-            this.leftArm.pivotY += 3.2f;
-            this.rightArm.pivotY += 3.2f;
+            this.rightLeg.originZ += 4.0f;
+            this.leftLeg.originZ += 4.0f;
+            this.head.originY += 4.2f;
+            this.body.originY += 3.2f;
+            this.leftArm.originY += 3.2f;
+            this.rightArm.originY += 3.2f;
         }
         if (lv2 != ArmPose.SPYGLASS) {
-            CrossbowPosing.swingArm(this.rightArm, ((BipedEntityRenderState)arg).age, 1.0f);
+            ArmPosing.swingArm(this.rightArm, ((BipedEntityRenderState)arg).age, 1.0f);
         }
         if (lv != ArmPose.SPYGLASS) {
-            CrossbowPosing.swingArm(this.leftArm, ((BipedEntityRenderState)arg).age, -1.0f);
+            ArmPosing.swingArm(this.leftArm, ((BipedEntityRenderState)arg).age, -1.0f);
         }
         if (f > 0.0f) {
             float l;
@@ -225,11 +225,11 @@ ModelWithHead {
                 break;
             }
             case 5: {
-                CrossbowPosing.charge(this.rightArm, this.leftArm, ((BipedEntityRenderState)state).crossbowPullTime, ((BipedEntityRenderState)state).itemUseTime, true);
+                ArmPosing.charge(this.rightArm, this.leftArm, ((BipedEntityRenderState)state).crossbowPullTime, ((BipedEntityRenderState)state).itemUseTime, true);
                 break;
             }
             case 6: {
-                CrossbowPosing.hold(this.rightArm, this.leftArm, this.head, true);
+                ArmPosing.hold(this.rightArm, this.leftArm, this.head, true);
                 break;
             }
             case 9: {
@@ -277,11 +277,11 @@ ModelWithHead {
                 break;
             }
             case 5: {
-                CrossbowPosing.charge(this.rightArm, this.leftArm, ((BipedEntityRenderState)state).crossbowPullTime, ((BipedEntityRenderState)state).itemUseTime, false);
+                ArmPosing.charge(this.rightArm, this.leftArm, ((BipedEntityRenderState)state).crossbowPullTime, ((BipedEntityRenderState)state).itemUseTime, false);
                 break;
             }
             case 6: {
-                CrossbowPosing.hold(this.rightArm, this.leftArm, this.head, false);
+                ArmPosing.hold(this.rightArm, this.leftArm, this.head, false);
                 break;
             }
             case 9: {
@@ -319,10 +319,10 @@ ModelWithHead {
             this.body.yaw *= -1.0f;
         }
         float i = ((BipedEntityRenderState)state).ageScale;
-        this.rightArm.pivotZ = MathHelper.sin(this.body.yaw) * 5.0f * i;
-        this.rightArm.pivotX = -MathHelper.cos(this.body.yaw) * 5.0f * i;
-        this.leftArm.pivotZ = -MathHelper.sin(this.body.yaw) * 5.0f * i;
-        this.leftArm.pivotX = MathHelper.cos(this.body.yaw) * 5.0f * i;
+        this.rightArm.originZ = MathHelper.sin(this.body.yaw) * 5.0f * i;
+        this.rightArm.originX = -MathHelper.cos(this.body.yaw) * 5.0f * i;
+        this.leftArm.originZ = -MathHelper.sin(this.body.yaw) * 5.0f * i;
+        this.leftArm.originX = MathHelper.cos(this.body.yaw) * 5.0f * i;
         this.rightArm.yaw += this.body.yaw;
         this.leftArm.yaw += this.body.yaw;
         this.leftArm.pitch += this.body.yaw;
@@ -362,8 +362,8 @@ ModelWithHead {
 
     @Override
     public void setArmAngle(Arm arm, MatrixStack matrices) {
-        this.root.rotate(matrices);
-        this.getArm(arm).rotate(matrices);
+        this.root.applyTransform(matrices);
+        this.getArm(arm).applyTransform(matrices);
     }
 
     protected ModelPart getArm(Arm arm) {

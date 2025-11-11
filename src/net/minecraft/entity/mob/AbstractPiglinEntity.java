@@ -29,7 +29,9 @@ public abstract class AbstractPiglinEntity
 extends HostileEntity {
     protected static final TrackedData<Boolean> IMMUNE_TO_ZOMBIFICATION = DataTracker.registerData(AbstractPiglinEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     public static final int TIME_TO_ZOMBIFY = 300;
-    protected int timeInOverworld;
+    private static final boolean DEFAULT_IS_IMMUNE_TO_ZOMBIFICATION = false;
+    private static final int DEFAULT_TIME_IN_OVERWORLD = 0;
+    protected int timeInOverworld = 0;
 
     public AbstractPiglinEntity(EntityType<? extends AbstractPiglinEntity> arg, World arg2) {
         super((EntityType<? extends HostileEntity>)arg, arg2);
@@ -64,17 +66,18 @@ extends HostileEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (this.isImmuneToZombification()) {
-            nbt.putBoolean("IsImmuneToZombification", true);
-        }
+        nbt.putBoolean("IsImmuneToZombification", this.isImmuneToZombification());
         nbt.putInt("TimeInOverworld", this.timeInOverworld);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setImmuneToZombification(nbt.getBoolean("IsImmuneToZombification"));
-        this.timeInOverworld = nbt.getInt("TimeInOverworld");
+        if (!nbt.contains("CanPickUpLoot")) {
+            this.setCanPickUpLoot(true);
+        }
+        this.setImmuneToZombification(nbt.getBoolean("IsImmuneToZombification", false));
+        this.timeInOverworld = nbt.getInt("TimeInOverworld", 0);
     }
 
     @Override

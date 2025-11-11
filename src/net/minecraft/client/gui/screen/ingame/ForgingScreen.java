@@ -48,17 +48,17 @@ implements ScreenHandlerListener {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        this.renderForeground(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
+        this.renderForeground(context, mouseX, mouseY, deltaTicks);
         this.drawMouseoverTooltip(context, mouseX, mouseY);
     }
 
-    protected void renderForeground(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderForeground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
     }
 
     @Override
-    protected void drawBackground(DrawContext context, float delta, int mouseX, int mouseY) {
+    protected void drawBackground(DrawContext context, float deltaTicks, int mouseX, int mouseY) {
         context.drawTexture(RenderLayer::getGuiTextured, this.texture, this.x, this.y, 0.0f, 0.0f, this.backgroundWidth, this.backgroundHeight, 256, 256);
         this.drawInvalidRecipeArrow(context, this.x, this.y);
     }

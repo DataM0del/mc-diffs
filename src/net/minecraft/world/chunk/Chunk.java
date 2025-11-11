@@ -125,7 +125,12 @@ StructureHolder {
     }
 
     @Nullable
-    public abstract BlockState setBlockState(BlockPos var1, BlockState var2, boolean var3);
+    public BlockState setBlockState(BlockPos pos, BlockState state) {
+        return this.setBlockState(pos, state, Block.NOTIFY_ALL);
+    }
+
+    @Nullable
+    public abstract BlockState setBlockState(BlockPos var1, BlockState var2, int var3);
 
     public abstract void setBlockEntity(BlockEntity var1);
 
@@ -299,7 +304,7 @@ StructureHolder {
     }
 
     public void addPendingBlockEntityNbt(NbtCompound nbt) {
-        BlockPos lv = BlockEntity.posFromNbt(nbt);
+        BlockPos lv = BlockEntity.posFromNbt(this.pos, nbt);
         if (!this.blockEntities.containsKey(lv)) {
             this.blockEntityNbts.put(lv, nbt);
         }
@@ -363,8 +368,8 @@ StructureHolder {
         return this.inhabitedTime;
     }
 
-    public void increaseInhabitedTime(long delta) {
-        this.inhabitedTime += delta;
+    public void increaseInhabitedTime(long timeDelta) {
+        this.inhabitedTime += timeDelta;
     }
 
     public void setInhabitedTime(long inhabitedTime) {

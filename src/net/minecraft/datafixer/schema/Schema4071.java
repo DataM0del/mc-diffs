@@ -3,14 +3,11 @@
  */
 package net.minecraft.datafixer.schema;
 
-import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.templates.TypeTemplate;
-import com.mojang.datafixers.util.Pair;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema4071
 extends IdentifierNormalizingSchema {
@@ -21,15 +18,15 @@ extends IdentifierNormalizingSchema {
     @Override
     public Map<String, Supplier<TypeTemplate>> registerEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerEntities(schema);
-        schema.register(map, "minecraft:creaking", () -> Schema100.targetItems(schema));
-        schema.register(map, "minecraft:creaking_transient", () -> Schema100.targetItems(schema));
+        schema.registerSimple(map, "minecraft:creaking");
+        schema.registerSimple(map, "minecraft:creaking_transient");
         return map;
     }
 
     @Override
     public Map<String, Supplier<TypeTemplate>> registerBlockEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerBlockEntities(schema);
-        schema.register(map, "minecraft:creaking_heart", () -> DSL.optionalFields(new Pair[0]));
+        this.registerSimple(map, "minecraft:creaking_heart");
         return map;
     }
 }

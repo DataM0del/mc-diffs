@@ -156,9 +156,9 @@ implements UploadProgressTracker {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         Text[] lvs;
-        super.render(context, mouseX, mouseY, delta);
+        super.render(context, mouseX, mouseY, deltaTicks);
         if (!this.uploadFinished && this.uploadProgress.hasWrittenBytes() && this.uploadProgress.hasWrittenAllBytes() && this.cancelButton != null) {
             this.status = VERIFYING_TEXT;
             this.cancelButton.active = false;
@@ -228,7 +228,7 @@ implements UploadProgressTracker {
     private void upload() {
         RealmsWorldOptions lv;
         Path path = this.client.runDirectory.toPath().resolve("saves").resolve(this.selectedLevel.getName());
-        RealmsUploader lv2 = new RealmsUploader(path, lv = RealmsWorldOptions.create(this.selectedLevel.getLevelInfo(), this.selectedLevel.getVersionInfo().getVersionName()), this.client.getSession(), this.worldId, this.slotId, this);
+        RealmsUploader lv2 = new RealmsUploader(path, lv = RealmsWorldOptions.create(this.selectedLevel.getLevelInfo(), true, this.selectedLevel.getVersionInfo().getVersionName()), this.client.getSession(), this.worldId, this.slotId, this);
         if (!this.uploader.compareAndSet(null, lv2)) {
             throw new IllegalStateException("Tried to start uploading but was already uploading");
         }

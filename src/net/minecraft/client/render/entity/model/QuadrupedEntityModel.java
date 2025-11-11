@@ -43,13 +43,13 @@ extends EntityModel<T> {
     public static ModelData getModelData(int stanceWidth, Dilation dilation) {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.pivot(0.0f, 18 - stanceWidth, -6.0f));
+        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-4.0f, -4.0f, -8.0f, 8.0f, 8.0f, 8.0f, dilation), ModelTransform.origin(0.0f, 18 - stanceWidth, -6.0f));
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(28, 8).cuboid(-5.0f, -10.0f, -7.0f, 10.0f, 16.0f, 8.0f, dilation), ModelTransform.of(0.0f, 17 - stanceWidth, 2.0f, 1.5707964f, 0.0f, 0.0f));
         ModelPartBuilder lv3 = ModelPartBuilder.create().uv(0, 16).cuboid(-2.0f, 0.0f, -2.0f, 4.0f, (float)stanceWidth, 4.0f, dilation);
-        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv3, ModelTransform.pivot(-3.0f, 24 - stanceWidth, 7.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv3, ModelTransform.pivot(3.0f, 24 - stanceWidth, 7.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv3, ModelTransform.pivot(-3.0f, 24 - stanceWidth, -5.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv3, ModelTransform.pivot(3.0f, 24 - stanceWidth, -5.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv3, ModelTransform.origin(-3.0f, 24 - stanceWidth, 7.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv3, ModelTransform.origin(3.0f, 24 - stanceWidth, 7.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv3, ModelTransform.origin(-3.0f, 24 - stanceWidth, -5.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv3, ModelTransform.origin(3.0f, 24 - stanceWidth, -5.0f));
         return lv;
     }
 
@@ -57,9 +57,9 @@ extends EntityModel<T> {
     public void setAngles(T arg) {
         super.setAngles(arg);
         this.head.pitch = ((LivingEntityRenderState)arg).pitch * ((float)Math.PI / 180);
-        this.head.yaw = ((LivingEntityRenderState)arg).yawDegrees * ((float)Math.PI / 180);
-        float f = ((LivingEntityRenderState)arg).limbFrequency;
-        float g = ((LivingEntityRenderState)arg).limbAmplitudeMultiplier;
+        this.head.yaw = ((LivingEntityRenderState)arg).relativeHeadYaw * ((float)Math.PI / 180);
+        float f = ((LivingEntityRenderState)arg).limbSwingAnimationProgress;
+        float g = ((LivingEntityRenderState)arg).limbSwingAmplitude;
         this.rightHindLeg.pitch = MathHelper.cos(f * 0.6662f) * 1.4f * g;
         this.leftHindLeg.pitch = MathHelper.cos(f * 0.6662f + (float)Math.PI) * 1.4f * g;
         this.rightFrontLeg.pitch = MathHelper.cos(f * 0.6662f + (float)Math.PI) * 1.4f * g;

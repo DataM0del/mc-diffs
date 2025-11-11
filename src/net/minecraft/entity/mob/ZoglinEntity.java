@@ -70,6 +70,7 @@ implements Hoglin {
     private static final int ATTACK_TARGET_DURATION = 200;
     private static final float DEFAULT_MOVEMENT_SPEED = 0.3f;
     private static final float field_30513 = 0.4f;
+    private static final boolean DEFAULT_IS_BABY = false;
     private int movementCooldownTicks;
     protected static final ImmutableList<? extends SensorType<? extends Sensor<? super ZoglinEntity>>> USED_SENSORS = ImmutableList.of(SensorType.NEAREST_LIVING_ENTITIES, SensorType.NEAREST_PLAYERS);
     protected static final ImmutableList<? extends MemoryModuleType<?>> USED_MEMORY_MODULES = ImmutableList.of(MemoryModuleType.MOBS, MemoryModuleType.VISIBLE_MOBS, MemoryModuleType.NEAREST_VISIBLE_PLAYER, MemoryModuleType.NEAREST_VISIBLE_TARGETABLE_PLAYER, MemoryModuleType.LOOK_TARGET, MemoryModuleType.WALK_TARGET, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, MemoryModuleType.PATH, MemoryModuleType.ATTACK_TARGET, MemoryModuleType.ATTACK_COOLING_DOWN);
@@ -294,17 +295,13 @@ implements Hoglin {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        if (this.isBaby()) {
-            nbt.putBoolean("IsBaby", true);
-        }
+        nbt.putBoolean("IsBaby", this.isBaby());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.getBoolean("IsBaby")) {
-            this.setBaby(true);
-        }
+        this.setBaby(nbt.getBoolean("IsBaby", false));
     }
 }
 

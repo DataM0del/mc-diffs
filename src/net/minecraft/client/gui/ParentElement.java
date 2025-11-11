@@ -65,7 +65,7 @@ extends Element {
                 return this.getFocused().mouseReleased(mouseX, mouseY, button);
             }
         }
-        return this.hoveredElement(mouseX, mouseY).filter(element -> element.mouseReleased(mouseX, mouseY, button)).isPresent();
+        return false;
     }
 
     @Override

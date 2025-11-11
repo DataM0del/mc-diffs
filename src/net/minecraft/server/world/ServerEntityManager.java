@@ -110,6 +110,10 @@ implements AutoCloseable {
         return entity.isPlayer() ? EntityTrackingStatus.TICKING : current;
     }
 
+    public boolean shouldTickTest(ChunkPos pos) {
+        return ((EntityTrackingStatus)((Object)this.trackingStatuses.get(pos.toLong()))).shouldTick();
+    }
+
     public void loadEntities(Stream<T> entities) {
         entities.forEach(entity -> this.addEntity(entity, true));
     }

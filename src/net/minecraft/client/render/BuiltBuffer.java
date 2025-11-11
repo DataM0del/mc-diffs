@@ -8,13 +8,13 @@
 package net.minecraft.client.render;
 
 import com.mojang.blaze3d.systems.VertexSorter;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
 import it.unimi.dsi.fastutil.ints.IntConsumer;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormatElement;
 import net.minecraft.client.util.BufferAllocator;
 import org.apache.commons.lang3.mutable.MutableLong;
 import org.jetbrains.annotations.Nullable;
@@ -34,13 +34,13 @@ implements AutoCloseable {
         this.drawParameters = drawParameters;
     }
 
-    private static Vector3f[] collectCentroids(ByteBuffer buf, int vertexCount, VertexFormat format) {
+    private static Vector3f[] collectCentroids(ByteBuffer buffer, int vertexCount, VertexFormat format) {
         int j = format.getOffset(VertexFormatElement.POSITION);
         if (j == -1) {
             throw new IllegalArgumentException("Cannot identify quad centers with no position element");
         }
-        FloatBuffer floatBuffer = buf.asFloatBuffer();
-        int k = format.getVertexSizeByte() / 4;
+        FloatBuffer floatBuffer = buffer.asFloatBuffer();
+        int k = format.getVertexSize() / 4;
         int l = k * 4;
         int m = vertexCount / 4;
         Vector3f[] vector3fs = new Vector3f[m];
@@ -112,9 +112,9 @@ implements AutoCloseable {
             return allocator.getAllocated();
         }
 
-        private IntConsumer getStorer(long pointer, VertexFormat.IndexType indexTyp) {
+        private IntConsumer getStorer(long pointer, VertexFormat.IndexType indexType) {
             MutableLong mutableLong = new MutableLong(pointer);
-            return switch (indexTyp) {
+            return switch (indexType) {
                 default -> throw new MatchException(null, null);
                 case VertexFormat.IndexType.SHORT -> i -> MemoryUtil.memPutShort(mutableLong.getAndAdd(2L), (short)i);
                 case VertexFormat.IndexType.INT -> i -> MemoryUtil.memPutInt(mutableLong.getAndAdd(4L), i);

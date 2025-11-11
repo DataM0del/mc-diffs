@@ -3,17 +3,10 @@
  */
 package net.minecraft.item.equipment.trim;
 
-import java.util.Optional;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.item.equipment.trim.ArmorTrimPattern;
 import net.minecraft.registry.Registerable;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
@@ -39,37 +32,37 @@ public class ArmorTrimPatterns {
     public static final RegistryKey<ArmorTrimPattern> BOLT = ArmorTrimPatterns.of("bolt");
 
     public static void bootstrap(Registerable<ArmorTrimPattern> registry) {
-        ArmorTrimPatterns.register(registry, Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, SENTRY);
-        ArmorTrimPatterns.register(registry, Items.DUNE_ARMOR_TRIM_SMITHING_TEMPLATE, DUNE);
-        ArmorTrimPatterns.register(registry, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, COAST);
-        ArmorTrimPatterns.register(registry, Items.WILD_ARMOR_TRIM_SMITHING_TEMPLATE, WILD);
-        ArmorTrimPatterns.register(registry, Items.WARD_ARMOR_TRIM_SMITHING_TEMPLATE, WARD);
-        ArmorTrimPatterns.register(registry, Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE, EYE);
-        ArmorTrimPatterns.register(registry, Items.VEX_ARMOR_TRIM_SMITHING_TEMPLATE, VEX);
-        ArmorTrimPatterns.register(registry, Items.TIDE_ARMOR_TRIM_SMITHING_TEMPLATE, TIDE);
-        ArmorTrimPatterns.register(registry, Items.SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE, SNOUT);
-        ArmorTrimPatterns.register(registry, Items.RIB_ARMOR_TRIM_SMITHING_TEMPLATE, RIB);
-        ArmorTrimPatterns.register(registry, Items.SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE, SPIRE);
-        ArmorTrimPatterns.register(registry, Items.WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE, WAYFINDER);
-        ArmorTrimPatterns.register(registry, Items.SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE, SHAPER);
-        ArmorTrimPatterns.register(registry, Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE, SILENCE);
-        ArmorTrimPatterns.register(registry, Items.RAISER_ARMOR_TRIM_SMITHING_TEMPLATE, RAISER);
-        ArmorTrimPatterns.register(registry, Items.HOST_ARMOR_TRIM_SMITHING_TEMPLATE, HOST);
-        ArmorTrimPatterns.register(registry, Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE, FLOW);
-        ArmorTrimPatterns.register(registry, Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE, BOLT);
+        ArmorTrimPatterns.register(registry, SENTRY);
+        ArmorTrimPatterns.register(registry, DUNE);
+        ArmorTrimPatterns.register(registry, COAST);
+        ArmorTrimPatterns.register(registry, WILD);
+        ArmorTrimPatterns.register(registry, WARD);
+        ArmorTrimPatterns.register(registry, EYE);
+        ArmorTrimPatterns.register(registry, VEX);
+        ArmorTrimPatterns.register(registry, TIDE);
+        ArmorTrimPatterns.register(registry, SNOUT);
+        ArmorTrimPatterns.register(registry, RIB);
+        ArmorTrimPatterns.register(registry, SPIRE);
+        ArmorTrimPatterns.register(registry, WAYFINDER);
+        ArmorTrimPatterns.register(registry, SHAPER);
+        ArmorTrimPatterns.register(registry, SILENCE);
+        ArmorTrimPatterns.register(registry, RAISER);
+        ArmorTrimPatterns.register(registry, HOST);
+        ArmorTrimPatterns.register(registry, FLOW);
+        ArmorTrimPatterns.register(registry, BOLT);
     }
 
-    public static Optional<RegistryEntry.Reference<ArmorTrimPattern>> get(RegistryWrapper.WrapperLookup registries, ItemStack stack) {
-        return registries.getOrThrow(RegistryKeys.TRIM_PATTERN).streamEntries().filter(pattern -> stack.itemMatches(((ArmorTrimPattern)pattern.value()).templateItem())).findFirst();
-    }
-
-    public static void register(Registerable<ArmorTrimPattern> registry, Item template, RegistryKey<ArmorTrimPattern> key) {
-        ArmorTrimPattern lv = new ArmorTrimPattern(key.getValue(), Registries.ITEM.getEntry(template), Text.translatable(Util.createTranslationKey("trim_pattern", key.getValue())), false);
+    public static void register(Registerable<ArmorTrimPattern> registry, RegistryKey<ArmorTrimPattern> key) {
+        ArmorTrimPattern lv = new ArmorTrimPattern(ArmorTrimPatterns.getId(key), Text.translatable(Util.createTranslationKey("trim_pattern", key.getValue())), false);
         registry.register(key, lv);
     }
 
     private static RegistryKey<ArmorTrimPattern> of(String id) {
         return RegistryKey.of(RegistryKeys.TRIM_PATTERN, Identifier.ofVanilla(id));
+    }
+
+    public static Identifier getId(RegistryKey<ArmorTrimPattern> key) {
+        return key.getValue();
     }
 }
 

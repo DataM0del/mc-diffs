@@ -176,7 +176,7 @@ ReadableContainer<T> {
             byte i = buf.readByte();
             Data<T> lv = this.getCompatibleData(this.data, i);
             lv.palette.readPacket(buf);
-            buf.readLongArray(lv.storage.getData());
+            buf.readFixedLengthLongArray(lv.storage.getData());
             this.data = lv;
         } finally {
             this.unlock();
@@ -362,7 +362,7 @@ ReadableContainer<T> {
         public void writePacket(PacketByteBuf buf) {
             buf.writeByte(this.storage.getElementBits());
             this.palette.writePacket(buf);
-            buf.writeLongArray(this.storage.getData());
+            buf.writeFixedLengthLongArray(this.storage.getData());
         }
 
         public Data<T> copy(PaletteResizeListener<T> resizeListener) {

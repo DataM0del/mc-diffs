@@ -6,15 +6,18 @@ package net.minecraft.nbt;
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
-import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtPrimitive;
 import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.nbt.NbtType;
+import net.minecraft.nbt.SnbtParsing;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 
-public class NbtString
-implements NbtElement {
+public record NbtString(String value) implements NbtPrimitive
+{
     private static final int SIZE = 36;
     public static final NbtType<NbtString> TYPE = new NbtType.OfVariableSize<NbtString>(){
 
@@ -51,11 +54,6 @@ implements NbtElement {
         }
 
         @Override
-        public boolean isImmutable() {
-            return true;
-        }
-
-        @Override
         public /* synthetic */ NbtElement read(DataInput input, NbtSizeTracker tracker) throws IOException {
             return this.read(input, tracker);
         }
@@ -65,15 +63,9 @@ implements NbtElement {
     private static final char SINGLE_QUOTE = '\'';
     private static final char BACKSLASH = '\\';
     private static final char NULL = '\u0000';
-    private final String value;
 
     public static void skip(DataInput input) throws IOException {
         input.skipBytes(input.readUnsignedShort());
-    }
-
-    private NbtString(String value) {
-        Objects.requireNonNull(value, "Null string not allowed");
-        this.value = value;
     }
 
     public static NbtString of(String value) {
@@ -104,7 +96,9 @@ implements NbtElement {
 
     @Override
     public String toString() {
-        return NbtElement.super.asString();
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitString(this);
+        return lv.getString();
     }
 
     @Override
@@ -112,20 +106,9 @@ implements NbtElement {
         return this;
     }
 
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        return o instanceof NbtString && Objects.equals(this.value, ((NbtString)o).value);
-    }
-
-    public int hashCode() {
-        return this.value.hashCode();
-    }
-
     @Override
-    public String asString() {
-        return this.value;
+    public Optional<String> asString() {
+        return Optional.of(this.value);
     }
 
     @Override
@@ -134,28 +117,44 @@ implements NbtElement {
     }
 
     public static String escape(String value) {
-        StringBuilder stringBuilder = new StringBuilder(" ");
+        StringBuilder stringBuilder = new StringBuilder();
+        NbtString.appendEscaped(value, stringBuilder);
+        return stringBuilder.toString();
+    }
+
+    public static void appendEscaped(String value, StringBuilder builder) {
+        int i = builder.length();
+        builder.append(' ');
         int c = 0;
-        for (int i = 0; i < value.length(); ++i) {
-            int d = value.charAt(i);
+        for (int j = 0; j < value.length(); ++j) {
+            int d = value.charAt(j);
             if (d == 92) {
-                stringBuilder.append('\\');
-            } else if (d == 34 || d == 39) {
+                builder.append("\\\\");
+                continue;
+            }
+            if (d == 34 || d == 39) {
                 if (c == 0) {
                     int n = c = d == 34 ? 39 : 34;
                 }
                 if (c == d) {
-                    stringBuilder.append('\\');
+                    builder.append('\\');
                 }
+                builder.append((char)d);
+                continue;
             }
-            stringBuilder.append((char)d);
+            String string2 = SnbtParsing.escapeSpecialChar((char)d);
+            if (string2 != null) {
+                builder.append('\\');
+                builder.append(string2);
+                continue;
+            }
+            builder.append((char)d);
         }
         if (c == 0) {
             c = 34;
         }
-        stringBuilder.setCharAt(0, (char)c);
-        stringBuilder.append((char)c);
-        return stringBuilder.toString();
+        builder.setCharAt(i, (char)c);
+        builder.append((char)c);
     }
 
     @Override

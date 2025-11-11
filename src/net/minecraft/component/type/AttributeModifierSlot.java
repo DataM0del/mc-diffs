@@ -5,6 +5,8 @@ package net.minecraft.component.type;
 
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
+import java.util.Iterator;
+import java.util.List;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.entity.EquipmentSlot;
@@ -13,7 +15,8 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.function.ValueLists;
 
-public enum AttributeModifierSlot implements StringIdentifiable
+public enum AttributeModifierSlot implements StringIdentifiable,
+Iterable<EquipmentSlot>
 {
     ANY(0, "any", slot -> true),
     MAINHAND(1, "mainhand", EquipmentSlot.MAINHAND),
@@ -24,7 +27,8 @@ public enum AttributeModifierSlot implements StringIdentifiable
     CHEST(6, "chest", EquipmentSlot.CHEST),
     HEAD(7, "head", EquipmentSlot.HEAD),
     ARMOR(8, "armor", EquipmentSlot::isArmorSlot),
-    BODY(9, "body", EquipmentSlot.BODY);
+    BODY(9, "body", EquipmentSlot.BODY),
+    SADDLE(10, "saddle", EquipmentSlot.SADDLE);
 
     public static final IntFunction<AttributeModifierSlot> ID_TO_VALUE;
     public static final Codec<AttributeModifierSlot> CODEC;
@@ -32,11 +36,13 @@ public enum AttributeModifierSlot implements StringIdentifiable
     private final int id;
     private final String name;
     private final Predicate<EquipmentSlot> slotPredicate;
+    private final List<EquipmentSlot> slots;
 
     private AttributeModifierSlot(int id, String name, Predicate<EquipmentSlot> slotPredicate) {
         this.id = id;
         this.name = name;
         this.slotPredicate = slotPredicate;
+        this.slots = EquipmentSlot.VALUES.stream().filter(slotPredicate).toList();
     }
 
     private AttributeModifierSlot(int id, String name, EquipmentSlot slot) {
@@ -53,6 +59,7 @@ public enum AttributeModifierSlot implements StringIdentifiable
             case EquipmentSlot.CHEST -> CHEST;
             case EquipmentSlot.HEAD -> HEAD;
             case EquipmentSlot.BODY -> BODY;
+            case EquipmentSlot.SADDLE -> SADDLE;
         };
     }
 
@@ -65,8 +72,17 @@ public enum AttributeModifierSlot implements StringIdentifiable
         return this.slotPredicate.test(slot);
     }
 
+    public List<EquipmentSlot> getSlots() {
+        return this.slots;
+    }
+
+    @Override
+    public Iterator<EquipmentSlot> iterator() {
+        return this.slots.iterator();
+    }
+
     static {
-        ID_TO_VALUE = ValueLists.createIdToValueFunction(id -> id.id, AttributeModifierSlot.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        ID_TO_VALUE = ValueLists.createIndexToValueFunction(id -> id.id, AttributeModifierSlot.values(), ValueLists.OutOfBoundsHandling.ZERO);
         CODEC = StringIdentifiable.createCodec(AttributeModifierSlot::values);
         PACKET_CODEC = PacketCodecs.indexed(ID_TO_VALUE, id -> id.id);
     }

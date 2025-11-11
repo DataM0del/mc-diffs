@@ -30,23 +30,25 @@ extends DataFix {
         OpticFinder<Pair<String, String>> opticFinder = DSL.fieldFinder("id", DSL.named(TypeReferences.ITEM_NAME.typeName(), IdentifierNormalizingSchema.getIdentifierType()));
         OpticFinder<?> opticFinder2 = type.findField("components");
         OpticFinder<?> opticFinder3 = type2.findField("components");
+        OpticFinder<?> opticFinder4 = opticFinder2.type().findField("minecraft:item_name");
+        OpticFinder<?> opticFinder5 = DSL.typeFinder(this.getInputSchema().getType(TypeReferences.TEXT_COMPONENT));
         return TypeRewriteRule.seq(this.fixTypeEverywhereTyped("Ominous Banner block entity common rarity to uncommon rarity fix", type, typed -> {
             Object object = ((Pair)typed.get(taggedChoiceType.finder())).getFirst();
-            return object.equals("minecraft:banner") ? this.fixNameAndRarity((Typed<?>)typed, opticFinder2) : typed;
+            return object.equals("minecraft:banner") ? this.fixNameAndRarity((Typed<?>)typed, opticFinder2, opticFinder4, (OpticFinder<Pair<String, String>>)opticFinder5) : typed;
         }), this.fixTypeEverywhereTyped("Ominous Banner item stack common rarity to uncommon rarity fix", type2, typed -> {
             String string = typed.getOptional(opticFinder).map(Pair::getSecond).orElse("");
-            return string.equals("minecraft:white_banner") ? this.fixNameAndRarity((Typed<?>)typed, opticFinder3) : typed;
+            return string.equals("minecraft:white_banner") ? this.fixNameAndRarity((Typed<?>)typed, opticFinder3, opticFinder4, (OpticFinder<Pair<String, String>>)opticFinder5) : typed;
         }));
     }
 
-    private Typed<?> fixNameAndRarity(Typed<?> typed2, OpticFinder<?> opticFinder) {
-        return typed2.updateTyped(opticFinder, typed -> typed.update(DSL.remainderFinder(), dynamic -> {
-            boolean bl = dynamic.get("minecraft:item_name").asString().result().flatMap(TextFixes::getTranslate).filter(string -> string.equals("block.minecraft.ominous_banner")).isPresent();
+    private Typed<?> fixNameAndRarity(Typed<?> typed, OpticFinder<?> opticFinder, OpticFinder<?> opticFinder2, OpticFinder<Pair<String, String>> opticFinder3) {
+        return typed.updateTyped(opticFinder, typed2 -> {
+            boolean bl = typed2.getOptionalTyped(opticFinder2).flatMap(typed -> typed.getOptional(opticFinder3)).map(Pair::getSecond).flatMap(TextFixes::getTranslate).filter(string -> string.equals("block.minecraft.ominous_banner")).isPresent();
             if (bl) {
-                return dynamic.set("minecraft:rarity", dynamic.createString("uncommon")).set("minecraft:item_name", TextFixes.translate(dynamic.getOps(), "block.minecraft.ominous_banner"));
+                return typed2.updateTyped(opticFinder2, typed -> typed.set(opticFinder3, Pair.of(TypeReferences.TEXT_COMPONENT.typeName(), TextFixes.method_66041("block.minecraft.ominous_banner")))).update(DSL.remainderFinder(), dynamic -> dynamic.set("minecraft:rarity", dynamic.createString("uncommon")));
             }
-            return dynamic;
-        }));
+            return typed2;
+        });
     }
 }
 

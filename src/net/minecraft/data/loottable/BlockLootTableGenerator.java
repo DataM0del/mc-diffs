@@ -19,9 +19,9 @@ import net.minecraft.block.CandleBlock;
 import net.minecraft.block.CaveVines;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.block.FlowerPotBlock;
-import net.minecraft.block.FlowerbedBlock;
 import net.minecraft.block.MultifaceBlock;
 import net.minecraft.block.PaleMossCarpetBlock;
+import net.minecraft.block.Segmented;
 import net.minecraft.block.SlabBlock;
 import net.minecraft.block.StemBlock;
 import net.minecraft.block.TallPlantBlock;
@@ -63,11 +63,12 @@ import net.minecraft.loot.provider.number.UniformLootNumberProvider;
 import net.minecraft.predicate.BlockPredicate;
 import net.minecraft.predicate.NumberRange;
 import net.minecraft.predicate.StatePredicate;
+import net.minecraft.predicate.component.ComponentPredicateTypes;
+import net.minecraft.predicate.component.ComponentsPredicate;
 import net.minecraft.predicate.entity.LocationPredicate;
 import net.minecraft.predicate.item.EnchantmentPredicate;
 import net.minecraft.predicate.item.EnchantmentsPredicate;
 import net.minecraft.predicate.item.ItemPredicate;
-import net.minecraft.predicate.item.ItemSubPredicateTypes;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
@@ -89,8 +90,7 @@ implements LootTableGenerator {
     private static final float[] LEAVES_STICK_DROP_CHANCE = new float[]{0.02f, 0.022222223f, 0.025f, 0.033333335f, 0.1f};
 
     protected LootCondition.Builder createSilkTouchCondition() {
-        RegistryEntryLookup lv = this.registries.getOrThrow(RegistryKeys.ENCHANTMENT);
-        return MatchToolLootCondition.builder(ItemPredicate.Builder.create().subPredicate(ItemSubPredicateTypes.ENCHANTMENTS, EnchantmentsPredicate.enchantments(List.of(new EnchantmentPredicate(lv.getOrThrow(Enchantments.SILK_TOUCH), NumberRange.IntRange.atLeast(1))))));
+        return MatchToolLootCondition.builder(ItemPredicate.Builder.create().components(ComponentsPredicate.Builder.create().partial(ComponentPredicateTypes.ENCHANTMENTS, EnchantmentsPredicate.enchantments(List.of(new EnchantmentPredicate(this.registries.getOrThrow(RegistryKeys.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), NumberRange.IntRange.atLeast(1))))).build()));
     }
 
     protected LootCondition.Builder createWithoutSilkTouchCondition() {
@@ -206,7 +206,7 @@ implements LootTableGenerator {
     }
 
     protected LootTable.Builder bannerDrops(Block drop) {
-        return LootTable.builder().pool(this.addSurvivesExplosionCondition(drop, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(drop).apply(CopyComponentsLootFunction.builder(CopyComponentsLootFunction.Source.BLOCK_ENTITY).include(DataComponentTypes.CUSTOM_NAME).include(DataComponentTypes.ITEM_NAME).include(DataComponentTypes.HIDE_ADDITIONAL_TOOLTIP).include(DataComponentTypes.BANNER_PATTERNS).include(DataComponentTypes.RARITY))))));
+        return LootTable.builder().pool(this.addSurvivesExplosionCondition(drop, LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder<?>)((Object)ItemEntry.builder(drop).apply(CopyComponentsLootFunction.builder(CopyComponentsLootFunction.Source.BLOCK_ENTITY).include(DataComponentTypes.CUSTOM_NAME).include(DataComponentTypes.ITEM_NAME).include(DataComponentTypes.TOOLTIP_DISPLAY).include(DataComponentTypes.BANNER_PATTERNS).include(DataComponentTypes.RARITY))))));
     }
 
     protected LootTable.Builder beeNestDrops(Block drop) {
@@ -297,8 +297,12 @@ implements LootTableGenerator {
         return LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder)this.applyExplosionDecay(candle, (LootFunctionConsumingBuilder)ItemEntry.builder(candle).apply(List.of(Integer.valueOf(2), Integer.valueOf(3), Integer.valueOf(4)), candles -> SetCountLootFunction.builder(ConstantLootNumberProvider.create(candles.intValue())).conditionally(BlockStatePropertyLootCondition.builder(candle).properties(StatePredicate.Builder.create().exactMatch(CandleBlock.CANDLES, candles.intValue())))))));
     }
 
-    protected LootTable.Builder flowerbedDrops(Block flowerbed) {
-        return LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder)this.applyExplosionDecay(flowerbed, (LootFunctionConsumingBuilder)ItemEntry.builder(flowerbed).apply(IntStream.rangeClosed(1, 4).boxed().toList(), flowerAmount -> SetCountLootFunction.builder(ConstantLootNumberProvider.create(flowerAmount.intValue())).conditionally(BlockStatePropertyLootCondition.builder(flowerbed).properties(StatePredicate.Builder.create().exactMatch(FlowerbedBlock.FLOWER_AMOUNT, flowerAmount.intValue())))))));
+    public LootTable.Builder segmentedDrops(Block segmented) {
+        if (segmented instanceof Segmented) {
+            Segmented lv = (Segmented)((Object)segmented);
+            return LootTable.builder().pool(LootPool.builder().rolls(ConstantLootNumberProvider.create(1.0f)).with((LootPoolEntry.Builder)this.applyExplosionDecay(segmented, (LootFunctionConsumingBuilder)ItemEntry.builder(segmented).apply(IntStream.rangeClosed(1, 4).boxed().toList(), count -> SetCountLootFunction.builder(ConstantLootNumberProvider.create(count.intValue())).conditionally(BlockStatePropertyLootCondition.builder(segmented).properties(StatePredicate.Builder.create().exactMatch(lv.getAmountProperty(), count.intValue())))))));
+        }
+        return BlockLootTableGenerator.dropsNothing();
     }
 
     protected static LootTable.Builder candleCakeDrops(Block candleCake) {

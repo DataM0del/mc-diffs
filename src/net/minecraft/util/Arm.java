@@ -51,7 +51,7 @@ StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createCodec(Arm::values);
-        BY_ID = ValueLists.createIdToValueFunction(Arm::getId, Arm.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        BY_ID = ValueLists.createIndexToValueFunction(Arm::getId, Arm.values(), ValueLists.OutOfBoundsHandling.ZERO);
     }
 }
 

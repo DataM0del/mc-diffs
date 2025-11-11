@@ -207,15 +207,15 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.getMatrices().push();
         context.getMatrices().translate(0.0f, 0.0f, 400.0f);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 0xFFFFFF);
         context.drawTextWithShadow(this.textRenderer, this.shareText, 51, 30, 0xA0A0A0);
         context.drawTextWithShadow(this.textRenderer, this.listText, 51, 68, 0xA0A0A0);
         context.getMatrices().pop();
-        this.customPresetField.render(context, mouseX, mouseY, delta);
+        this.customPresetField.render(context, mouseX, mouseY, deltaTicks);
     }
 
     public void updateSelectButton(boolean hasSelected) {
@@ -267,7 +267,7 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
                 this.renderIcon(context, x, y, this.preset.displayItem().value());
                 context.drawTextWithShadow(PresetsScreen.this.textRenderer, this.text, x + 18 + 5, y + 6, Colors.WHITE);
             }

@@ -159,7 +159,7 @@ implements RangedAttackMob {
             int j = localDate.get(ChronoField.MONTH_OF_YEAR);
             if (j == 10 && i == 31 && lv.nextFloat() < 0.25f) {
                 this.equipStack(EquipmentSlot.HEAD, new ItemStack(lv.nextFloat() < 0.1f ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
-                this.armorDropChances[EquipmentSlot.HEAD.getEntitySlotId()] = 0.0f;
+                this.setEquipmentDropChance(EquipmentSlot.HEAD, 0.0f);
             }
         }
         return entityData;
@@ -230,8 +230,8 @@ implements RangedAttackMob {
     }
 
     @Override
-    public void equipStack(EquipmentSlot slot, ItemStack stack) {
-        super.equipStack(slot, stack);
+    public void onEquipStack(EquipmentSlot slot, ItemStack oldStack, ItemStack newStack) {
+        super.onEquipStack(slot, oldStack, newStack);
         if (!this.getWorld().isClient) {
             this.updateAttackType();
         }

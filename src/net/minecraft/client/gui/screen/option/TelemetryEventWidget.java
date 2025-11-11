@@ -95,12 +95,12 @@ extends ScrollableTextFieldWidget {
     }
 
     @Override
-    protected void renderContents(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderContents(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int k = this.getTextY();
         int l = this.getTextX();
         context.getMatrices().push();
         context.getMatrices().translate((double)l, (double)k, 0.0);
-        this.contents.grid().forEachChild(widget -> widget.render(context, mouseX, mouseY, delta));
+        this.contents.grid().forEachChild(widget -> widget.render(context, mouseX, mouseY, deltaTicks));
         context.getMatrices().pop();
     }
 

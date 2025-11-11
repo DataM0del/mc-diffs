@@ -7,6 +7,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
 import com.mojang.serialization.MapCodec;
 import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -20,6 +21,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.IntProperty;
@@ -57,16 +59,7 @@ extends Block {
     public static final EnumProperty<WireConnection> WIRE_CONNECTION_SOUTH = Properties.SOUTH_WIRE_CONNECTION;
     public static final EnumProperty<WireConnection> WIRE_CONNECTION_WEST = Properties.WEST_WIRE_CONNECTION;
     public static final IntProperty POWER = Properties.POWER;
-    public static final Map<Direction, EnumProperty<WireConnection>> DIRECTION_TO_WIRE_CONNECTION_PROPERTY = Maps.newEnumMap(ImmutableMap.of(Direction.NORTH, WIRE_CONNECTION_NORTH, Direction.EAST, WIRE_CONNECTION_EAST, Direction.SOUTH, WIRE_CONNECTION_SOUTH, Direction.WEST, WIRE_CONNECTION_WEST));
-    protected static final int field_31222 = 1;
-    protected static final int field_31223 = 3;
-    protected static final int field_31224 = 13;
-    protected static final int field_31225 = 3;
-    protected static final int field_31226 = 13;
-    private static final VoxelShape DOT_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 1.0, 13.0);
-    private static final Map<Direction, VoxelShape> DIRECTION_TO_SIDE_SHAPE = Maps.newEnumMap(ImmutableMap.of(Direction.NORTH, Block.createCuboidShape(3.0, 0.0, 0.0, 13.0, 1.0, 13.0), Direction.SOUTH, Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 1.0, 16.0), Direction.EAST, Block.createCuboidShape(3.0, 0.0, 3.0, 16.0, 1.0, 13.0), Direction.WEST, Block.createCuboidShape(0.0, 0.0, 3.0, 13.0, 1.0, 13.0)));
-    private static final Map<Direction, VoxelShape> DIRECTION_TO_UP_SHAPE = Maps.newEnumMap(ImmutableMap.of(Direction.NORTH, VoxelShapes.union(DIRECTION_TO_SIDE_SHAPE.get(Direction.NORTH), Block.createCuboidShape(3.0, 0.0, 0.0, 13.0, 16.0, 1.0)), Direction.SOUTH, VoxelShapes.union(DIRECTION_TO_SIDE_SHAPE.get(Direction.SOUTH), Block.createCuboidShape(3.0, 0.0, 15.0, 13.0, 16.0, 16.0)), Direction.EAST, VoxelShapes.union(DIRECTION_TO_SIDE_SHAPE.get(Direction.EAST), Block.createCuboidShape(15.0, 0.0, 3.0, 16.0, 16.0, 13.0)), Direction.WEST, VoxelShapes.union(DIRECTION_TO_SIDE_SHAPE.get(Direction.WEST), Block.createCuboidShape(0.0, 0.0, 3.0, 1.0, 16.0, 13.0))));
-    private static final Map<BlockState, VoxelShape> SHAPES = Maps.newHashMap();
+    public static final Map<Direction, EnumProperty<WireConnection>> DIRECTION_TO_WIRE_CONNECTION_PROPERTY = ImmutableMap.copyOf(Maps.newEnumMap(Map.of(Direction.NORTH, WIRE_CONNECTION_NORTH, Direction.EAST, WIRE_CONNECTION_EAST, Direction.SOUTH, WIRE_CONNECTION_SOUTH, Direction.WEST, WIRE_CONNECTION_WEST)));
     private static final int[] COLORS = Util.make(new int[16], colors -> {
         for (int i = 0; i <= 15; ++i) {
             float f;
@@ -77,6 +70,7 @@ extends Block {
         }
     });
     private static final float field_31221 = 0.2f;
+    private final Function<BlockState, VoxelShape> shapeFunction;
     private final BlockState dotState;
     private final RedstoneController redstoneController = new DefaultRedstoneController(this);
     private boolean wiresGivePower = true;
@@ -88,30 +82,33 @@ extends Block {
     public RedstoneWireBlock(AbstractBlock.Settings arg) {
         super(arg);
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(WIRE_CONNECTION_NORTH, WireConnection.NONE)).with(WIRE_CONNECTION_EAST, WireConnection.NONE)).with(WIRE_CONNECTION_SOUTH, WireConnection.NONE)).with(WIRE_CONNECTION_WEST, WireConnection.NONE)).with(POWER, 0));
+        this.shapeFunction = this.createShapeFunction();
         this.dotState = (BlockState)((BlockState)((BlockState)((BlockState)this.getDefaultState().with(WIRE_CONNECTION_NORTH, WireConnection.SIDE)).with(WIRE_CONNECTION_EAST, WireConnection.SIDE)).with(WIRE_CONNECTION_SOUTH, WireConnection.SIDE)).with(WIRE_CONNECTION_WEST, WireConnection.SIDE);
-        for (BlockState lv : this.getStateManager().getStates()) {
-            if (lv.get(POWER) != 0) continue;
-            SHAPES.put(lv, this.getShapeForState(lv));
-        }
     }
 
-    private VoxelShape getShapeForState(BlockState state) {
-        VoxelShape lv = DOT_SHAPE;
-        for (Direction lv2 : Direction.Type.HORIZONTAL) {
-            WireConnection lv3 = (WireConnection)state.get(DIRECTION_TO_WIRE_CONNECTION_PROPERTY.get(lv2));
-            if (lv3 == WireConnection.SIDE) {
-                lv = VoxelShapes.union(lv, DIRECTION_TO_SIDE_SHAPE.get(lv2));
-                continue;
+    private Function<BlockState, VoxelShape> createShapeFunction() {
+        boolean i = true;
+        int j = 10;
+        VoxelShape lv = Block.createColumnShape(10.0, 0.0, 1.0);
+        Map<Direction, VoxelShape> map = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(10.0, 0.0, 1.0, 0.0, 8.0));
+        Map<Direction, VoxelShape> map2 = VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(10.0, 16.0, 0.0, 1.0));
+        return this.createShapeFunction(state -> {
+            VoxelShape lv = lv;
+            for (Map.Entry<Direction, EnumProperty<WireConnection>> entry : DIRECTION_TO_WIRE_CONNECTION_PROPERTY.entrySet()) {
+                lv = switch ((WireConnection)state.get(entry.getValue())) {
+                    default -> throw new MatchException(null, null);
+                    case WireConnection.UP -> VoxelShapes.union(lv, (VoxelShape)map.get(entry.getKey()), (VoxelShape)map2.get(entry.getKey()));
+                    case WireConnection.SIDE -> VoxelShapes.union(lv, (VoxelShape)map.get(entry.getKey()));
+                    case WireConnection.NONE -> lv;
+                };
             }
-            if (lv3 != WireConnection.UP) continue;
-            lv = VoxelShapes.union(lv, DIRECTION_TO_UP_SHAPE.get(lv2));
-        }
-        return lv;
+            return lv;
+        }, POWER);
     }
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return SHAPES.get(state.with(POWER, 0));
+        return this.shapeFunction.apply(state);
     }
 
     @Override
@@ -256,9 +253,9 @@ extends Block {
         if (!world.getBlockState(pos).isOf(this)) {
             return;
         }
-        world.updateNeighborsAlways(pos, this);
+        world.updateNeighbors(pos, this);
         for (Direction lv : Direction.values()) {
-            world.updateNeighborsAlways(pos.offset(lv), this);
+            world.updateNeighbors(pos.offset(lv), this);
         }
     }
 
@@ -269,22 +266,18 @@ extends Block {
         }
         this.update(world, pos, state, null, true);
         for (Direction lv : Direction.Type.VERTICAL) {
-            world.updateNeighborsAlways(pos.offset(lv), this);
+            world.updateNeighbors(pos.offset(lv), this);
         }
         this.updateOffsetNeighbors(world, pos);
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (moved || state.isOf(newState.getBlock())) {
-            return;
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
-        if (world.isClient) {
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        if (moved) {
             return;
         }
         for (Direction lv : Direction.values()) {
-            world.updateNeighborsAlways(pos.offset(lv), this);
+            world.updateNeighbors(pos.offset(lv), this);
         }
         this.update(world, pos, state, null, false);
         this.updateOffsetNeighbors(world, pos);
@@ -384,7 +377,7 @@ extends Block {
         double d = 0.5 + (double)(0.4375f * (float)perpendicular.getOffsetX()) + (double)(k * (float)direction.getOffsetX());
         double e = 0.5 + (double)(0.4375f * (float)perpendicular.getOffsetY()) + (double)(k * (float)direction.getOffsetY());
         double l = 0.5 + (double)(0.4375f * (float)perpendicular.getOffsetZ()) + (double)(k * (float)direction.getOffsetZ());
-        world.addParticle(new DustParticleEffect(color, 1.0f), (double)pos.getX() + d, (double)pos.getY() + e, (double)pos.getZ() + l, 0.0, 0.0, 0.0);
+        world.addParticleClient(new DustParticleEffect(color, 1.0f), (double)pos.getX() + d, (double)pos.getY() + e, (double)pos.getZ() + l, 0.0, 0.0, 0.0);
     }
 
     @Override

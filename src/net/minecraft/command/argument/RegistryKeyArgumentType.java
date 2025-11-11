@@ -52,7 +52,7 @@ implements ArgumentType<RegistryKey<T>> {
         return new RegistryKeyArgumentType<T>(registryRef);
     }
 
-    private static <T> RegistryKey<T> getKey(CommandContext<ServerCommandSource> context, String name, RegistryKey<Registry<T>> registryRef, DynamicCommandExceptionType invalidException) throws CommandSyntaxException {
+    public static <T> RegistryKey<T> getKey(CommandContext<ServerCommandSource> context, String name, RegistryKey<Registry<T>> registryRef, DynamicCommandExceptionType invalidException) throws CommandSyntaxException {
         RegistryKey lv = context.getArgument(name, RegistryKey.class);
         Optional<RegistryKey<T>> optional = lv.tryCast(registryRef);
         return optional.orElseThrow(() -> invalidException.create(lv.getValue()));

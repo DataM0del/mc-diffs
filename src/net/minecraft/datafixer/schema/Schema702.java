@@ -9,7 +9,6 @@ import com.mojang.datafixers.types.templates.TypeTemplate;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.TypeReferences;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema702
 extends Schema {
@@ -20,8 +19,8 @@ extends Schema {
     @Override
     public Map<String, Supplier<TypeTemplate>> registerEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerEntities(schema);
-        schema.register(map, "ZombieVillager", (String string) -> DSL.optionalFields("Offers", DSL.optionalFields("Recipes", DSL.list(TypeReferences.VILLAGER_TRADE.in(schema))), Schema100.targetItems(schema)));
-        schema.register(map, "Husk", () -> Schema100.targetItems(schema));
+        schema.register(map, "ZombieVillager", (String string) -> DSL.optionalFields("Offers", DSL.optionalFields("Recipes", DSL.list(TypeReferences.VILLAGER_TRADE.in(schema)))));
+        schema.registerSimple(map, "Husk");
         return map;
     }
 }

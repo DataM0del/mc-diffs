@@ -35,7 +35,7 @@ extends SkeletonEntityModel<BoggedEntityRenderState> {
         ModelData lv = BipedEntityModel.getModelData(Dilation.NONE, 0.0f);
         ModelPartData lv2 = lv.getRoot();
         SkeletonEntityModel.addLimbs(lv2);
-        ModelPartData lv3 = lv2.getChild(EntityModelPartNames.HEAD).addChild("mushrooms");
+        ModelPartData lv3 = lv2.getChild(EntityModelPartNames.HEAD).addChild(EntityModelPartNames.MUSHROOMS, ModelPartBuilder.create(), ModelTransform.NONE);
         lv3.addChild("red_mushroom_1", ModelPartBuilder.create().uv(50, 16).cuboid(-3.0f, -3.0f, 0.0f, 6.0f, 4.0f, 0.0f), ModelTransform.of(3.0f, -8.0f, 3.0f, 0.0f, 0.7853982f, 0.0f));
         lv3.addChild("red_mushroom_2", ModelPartBuilder.create().uv(50, 16).cuboid(-3.0f, -3.0f, 0.0f, 6.0f, 4.0f, 0.0f), ModelTransform.of(3.0f, -8.0f, 3.0f, 0.0f, 2.3561945f, 0.0f));
         lv3.addChild("brown_mushroom_1", ModelPartBuilder.create().uv(50, 22).cuboid(-3.0f, -3.0f, 0.0f, 6.0f, 4.0f, 0.0f), ModelTransform.of(-3.0f, -8.0f, -3.0f, 0.0f, 0.7853982f, 0.0f));

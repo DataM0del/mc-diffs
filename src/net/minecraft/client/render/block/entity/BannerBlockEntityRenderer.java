@@ -31,6 +31,7 @@ import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.RotationPropertyHelper;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class BannerBlockEntityRenderer
@@ -54,7 +55,7 @@ implements BlockEntityRenderer<BannerBlockEntity> {
     }
 
     @Override
-    public void render(BannerBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(BannerBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         BannerFlagBlockModel lv3;
         BannerBlockModel lv2;
         float g;

@@ -4,8 +4,13 @@
 package net.minecraft.datafixer.fix;
 
 import com.mojang.datafixers.DSL;
+import com.mojang.datafixers.OpticFinder;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.schemas.Schema;
+import com.mojang.datafixers.types.Type;
+import com.mojang.datafixers.util.Either;
+import com.mojang.datafixers.util.Pair;
+import com.mojang.datafixers.util.Unit;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
 import net.minecraft.datafixer.TypeReferences;
@@ -22,12 +27,14 @@ extends AbstractUuidFix {
 
     @Override
     protected TypeRewriteRule makeRule() {
-        return this.fixTypeEverywhereTyped("LevelUUIDFix", this.getInputSchema().getType(this.typeReference), levelTyped -> levelTyped.updateTyped(DSL.remainderFinder(), levelTyped2 -> levelTyped2.update(DSL.remainderFinder(), levelDynamic -> {
-            levelDynamic = this.fixCustomBossEvents((Dynamic<?>)levelDynamic);
-            levelDynamic = this.fixDragonUuid((Dynamic<?>)levelDynamic);
-            levelDynamic = this.fixWanderingTraderId((Dynamic<?>)levelDynamic);
-            return levelDynamic;
-        })));
+        Type<?> type = this.getInputSchema().getType(this.typeReference);
+        OpticFinder<?> opticFinder = type.findField("CustomBossEvents");
+        OpticFinder<Pair<Either<?, Unit>, Dynamic<?>>> opticFinder2 = DSL.typeFinder(DSL.and(DSL.optional(DSL.field("Name", this.getInputSchema().getTypeRaw(TypeReferences.TEXT_COMPONENT))), DSL.remainderType()));
+        return this.fixTypeEverywhereTyped("LevelUUIDFix", type, typed -> typed.update(DSL.remainderFinder(), dynamic -> {
+            dynamic = this.fixDragonUuid((Dynamic<?>)dynamic);
+            dynamic = this.fixWanderingTraderId((Dynamic<?>)dynamic);
+            return dynamic;
+        }).updateTyped(opticFinder, typed2 -> typed2.updateTyped(opticFinder2, typed -> typed.update(DSL.remainderFinder(), this::fixCustomBossEvents))));
     }
 
     private Dynamic<?> fixWanderingTraderId(Dynamic<?> levelDynamic) {
@@ -39,10 +46,10 @@ extends AbstractUuidFix {
     }
 
     private Dynamic<?> fixCustomBossEvents(Dynamic<?> levelDynamic) {
-        return levelDynamic.update("CustomBossEvents", bossbarsDynamic -> bossbarsDynamic.updateMapValues(entry -> entry.mapSecond(bossbarDynamic -> bossbarDynamic.update("Players", playersDynamic -> bossbarDynamic.createList(playersDynamic.asStream().map(playerDynamic -> WorldUuidFix.createArrayFromCompoundUuid(playerDynamic).orElseGet(() -> {
+        return levelDynamic.update("Players", dynamic22 -> levelDynamic.createList(dynamic22.asStream().map(dynamic -> WorldUuidFix.createArrayFromCompoundUuid(dynamic).orElseGet(() -> {
             LOGGER.warn("CustomBossEvents contains invalid UUIDs.");
-            return playerDynamic;
-        })))))));
+            return dynamic;
+        }))));
     }
 }
 

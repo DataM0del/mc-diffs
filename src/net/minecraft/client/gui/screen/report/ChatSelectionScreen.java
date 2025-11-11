@@ -103,8 +103,8 @@ extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 10, Colors.WHITE);
         AbuseReportLimits abuseReportLimits = this.reporter.getSender().getLimits();
         int k = this.report.getSelectedMessages().size();
@@ -273,7 +273,7 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
                 if (this.isSelected() && this.fromReportedPlayer) {
                     this.drawCheckmark(context, y, x, entryHeight);
                 }
@@ -372,7 +372,7 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
                 int p = x - 12 + 4;
                 int q = y + (entryHeight - 12) / 2;
                 PlayerSkinDrawer.draw(context, this.skinTexturesSupplier.get(), p, q, 12);
@@ -418,7 +418,7 @@ extends Screen {
         public static class SeparatorEntry
         extends Entry {
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             }
         }
 
@@ -432,7 +432,7 @@ extends Screen {
             }
 
             @Override
-            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+            public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
                 int p = y + entryHeight / 2;
                 int q = x + entryWidth - 8;
                 int r = ChatSelectionScreen.this.textRenderer.getWidth(this.text);

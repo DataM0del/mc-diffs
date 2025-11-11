@@ -37,7 +37,7 @@ implements Spawner {
             super.setSpawnEntry(world, pos, spawnEntry);
             if (world != null) {
                 BlockState lv = world.getBlockState(pos);
-                world.updateListeners(pos, lv, lv, Block.NO_REDRAW);
+                world.updateListeners(pos, lv, lv, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
             }
         }
     };

@@ -16,7 +16,6 @@ import com.mojang.datafixers.DataFixer;
 import com.mojang.jtracy.DiscontinuousFrame;
 import com.mojang.jtracy.TracyClient;
 import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import java.awt.image.BufferedImage;
@@ -123,6 +122,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.network.ServerPlayerInteractionManager;
 import net.minecraft.server.network.SpawnLocating;
 import net.minecraft.server.world.ChunkErrorHandler;
+import net.minecraft.server.world.ChunkTicketManager;
 import net.minecraft.server.world.ServerChunkManager;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.structure.StructureTemplateManager;
@@ -131,7 +131,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.ApiServices;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.ModStatus;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.SystemDetails;
 import net.minecraft.util.TickDurationMonitor;
 import net.minecraft.util.TimeHelper;
@@ -152,6 +151,7 @@ import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.math.random.RandomSequencesState;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.profiler.DebugRecorder;
 import net.minecraft.util.profiler.DummyRecorder;
 import net.minecraft.util.profiler.EmptyProfileResult;
@@ -169,7 +169,6 @@ import net.minecraft.util.profiling.jfr.FlightProfiler;
 import net.minecraft.util.thread.ReentrantThreadExecutor;
 import net.minecraft.village.ZombieSiegeManager;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.ForcedChunkState;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.Heightmap;
@@ -268,7 +267,7 @@ CommandOutput {
     protected final ApiServices apiServices;
     private long lastPlayerSampleUpdate;
     private final Thread serverThread;
-    private long prevFullTickLogTime = Util.getMeasuringTimeNano();
+    private long lastFullTickLogTime = Util.getMeasuringTimeNano();
     private long tasksStartTime = Util.getMeasuringTimeNano();
     private long waitTime;
     private long tickStartTimeNanos = Util.getMeasuringTimeNano();
@@ -343,7 +342,7 @@ CommandOutput {
     }
 
     private void initScoreboard(PersistentStateManager persistentStateManager) {
-        persistentStateManager.getOrCreate(this.getScoreboard().getPersistentStateType(), "scoreboard");
+        persistentStateManager.getOrCreate(ServerScoreboard.STATE_TYPE);
     }
 
     protected abstract boolean setupServer() throws IOException;
@@ -489,14 +488,9 @@ CommandOutput {
         this.tickStartTimeNanos = Util.getMeasuringTimeNano() + PREPARE_START_REGION_TICK_DELAY_NANOS;
         this.runTasksTillTickEnd();
         for (ServerWorld lv4 : this.worlds.values()) {
-            ForcedChunkState lv5 = lv4.getPersistentStateManager().get(ForcedChunkState.getPersistentStateType(), "chunks");
+            ChunkTicketManager lv5 = lv4.getPersistentStateManager().get(ChunkTicketManager.STATE_TYPE);
             if (lv5 == null) continue;
-            LongIterator longIterator = lv5.getChunks().iterator();
-            while (longIterator.hasNext()) {
-                long l = longIterator.nextLong();
-                ChunkPos lv6 = new ChunkPos(l);
-                lv4.getChunkManager().setChunkForced(lv6, true);
-            }
+            lv5.promoteToRealTickets();
         }
         this.tickStartTimeNanos = Util.getMeasuringTimeNano() + PREPARE_START_REGION_TICK_DELAY_NANOS;
         this.runTasksTillTickEnd();
@@ -580,7 +574,7 @@ CommandOutput {
         while (this.worlds.values().stream().anyMatch(world -> world.getChunkManager().chunkLoadingManager.shouldDelayShutdown())) {
             this.tickStartTimeNanos = Util.getMeasuringTimeNano() + TimeHelper.MILLI_IN_NANOS;
             for (ServerWorld lv : this.getWorlds()) {
-                lv.getChunkManager().removePersistentTickets();
+                lv.getChunkManager().shutdown();
                 lv.getChunkManager().tick(() -> true, false);
             }
             this.runTasksTillTickEnd();
@@ -714,9 +708,9 @@ CommandOutput {
     private void pushFullTickLog() {
         long l = Util.getMeasuringTimeNano();
         if (this.shouldPushTickTimeLog()) {
-            this.getDebugSampleLog().push(l - this.prevFullTickLogTime);
+            this.getDebugSampleLog().push(l - this.lastFullTickLogTime);
         }
-        this.prevFullTickLogTime = l;
+        this.lastFullTickLogTime = l;
     }
 
     private void startTaskPerformanceLog() {
@@ -992,7 +986,7 @@ CommandOutput {
         this.tickNetworkIo();
         lv.swap("players");
         this.playerManager.updatePlayerLatency();
-        if (SharedConstants.isDevelopment && this.tickManager.shouldTick()) {
+        if (this.tickManager.shouldTick()) {
             TestManager.INSTANCE.tick();
         }
         lv.swap("server gui refresh");

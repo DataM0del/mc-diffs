@@ -27,7 +27,8 @@ import net.minecraft.util.math.MathHelper;
 public class ChickenEntityModel
 extends EntityModel<ChickenEntityRenderState> {
     public static final String RED_THING = "red_thing";
-    public static final ModelTransformer BABY_TRANSFORMER = new BabyModelTransformer(Set.of("head", "beak", "red_thing"));
+    public static final float field_56579 = 16.0f;
+    public static final ModelTransformer BABY_TRANSFORMER = new BabyModelTransformer(false, 5.0f, 2.0f, 2.0f, 1.99f, 24.0f, Set.of("head", "beak", "red_thing"));
     private final ModelPart head;
     private final ModelPart rightLeg;
     private final ModelPart leftLeg;
@@ -44,19 +45,23 @@ extends EntityModel<ChickenEntityRenderState> {
     }
 
     public static TexturedModelData getTexturedModelData() {
+        ModelData lv = ChickenEntityModel.getModelData();
+        return TexturedModelData.of(lv, 64, 32);
+    }
+
+    protected static ModelData getModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        int i = 16;
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-2.0f, -6.0f, -2.0f, 4.0f, 6.0f, 3.0f), ModelTransform.pivot(0.0f, 15.0f, -4.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 0).cuboid(-2.0f, -6.0f, -2.0f, 4.0f, 6.0f, 3.0f), ModelTransform.origin(0.0f, 15.0f, -4.0f));
         lv3.addChild(EntityModelPartNames.BEAK, ModelPartBuilder.create().uv(14, 0).cuboid(-2.0f, -4.0f, -4.0f, 4.0f, 2.0f, 2.0f), ModelTransform.NONE);
         lv3.addChild(RED_THING, ModelPartBuilder.create().uv(14, 4).cuboid(-1.0f, -2.0f, -3.0f, 2.0f, 2.0f, 2.0f), ModelTransform.NONE);
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 9).cuboid(-3.0f, -4.0f, -3.0f, 6.0f, 8.0f, 6.0f), ModelTransform.of(0.0f, 16.0f, 0.0f, 1.5707964f, 0.0f, 0.0f));
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(26, 0).cuboid(-1.0f, 0.0f, -3.0f, 3.0f, 5.0f, 3.0f);
-        lv2.addChild(EntityModelPartNames.RIGHT_LEG, lv4, ModelTransform.pivot(-2.0f, 19.0f, 1.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_LEG, lv4, ModelTransform.pivot(1.0f, 19.0f, 1.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_WING, ModelPartBuilder.create().uv(24, 13).cuboid(0.0f, 0.0f, -3.0f, 1.0f, 4.0f, 6.0f), ModelTransform.pivot(-4.0f, 13.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.LEFT_WING, ModelPartBuilder.create().uv(24, 13).cuboid(-1.0f, 0.0f, -3.0f, 1.0f, 4.0f, 6.0f), ModelTransform.pivot(4.0f, 13.0f, 0.0f));
-        return TexturedModelData.of(lv, 64, 32);
+        lv2.addChild(EntityModelPartNames.RIGHT_LEG, lv4, ModelTransform.origin(-2.0f, 19.0f, 1.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LEG, lv4, ModelTransform.origin(1.0f, 19.0f, 1.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_WING, ModelPartBuilder.create().uv(24, 13).cuboid(0.0f, 0.0f, -3.0f, 1.0f, 4.0f, 6.0f), ModelTransform.origin(-4.0f, 13.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_WING, ModelPartBuilder.create().uv(24, 13).cuboid(-1.0f, 0.0f, -3.0f, 1.0f, 4.0f, 6.0f), ModelTransform.origin(4.0f, 13.0f, 0.0f));
+        return lv;
     }
 
     @Override
@@ -64,9 +69,9 @@ extends EntityModel<ChickenEntityRenderState> {
         super.setAngles(arg);
         float f = (MathHelper.sin(arg.flapProgress) + 1.0f) * arg.maxWingDeviation;
         this.head.pitch = arg.pitch * ((float)Math.PI / 180);
-        this.head.yaw = arg.yawDegrees * ((float)Math.PI / 180);
-        float g = arg.limbAmplitudeMultiplier;
-        float h = arg.limbFrequency;
+        this.head.yaw = arg.relativeHeadYaw * ((float)Math.PI / 180);
+        float g = arg.limbSwingAmplitude;
+        float h = arg.limbSwingAnimationProgress;
         this.rightLeg.pitch = MathHelper.cos(h * 0.6662f) * 1.4f * g;
         this.leftLeg.pitch = MathHelper.cos(h * 0.6662f + (float)Math.PI) * 1.4f * g;
         this.rightWing.roll = f;

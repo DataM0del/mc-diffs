@@ -40,7 +40,7 @@ public class StatusEffectsDisplay {
         this.client = MinecraftClient.getInstance();
     }
 
-    public void drawStatusEffects(DrawContext context, int mouseX, int mouseY, float tickDelta) {
+    public void drawStatusEffects(DrawContext context, int mouseX, int mouseY, float tickProgress) {
         this.drawStatusEffects(context, mouseX, mouseY);
     }
 

@@ -9,29 +9,30 @@ package net.minecraft.client.render.entity;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.MapRenderer;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.ItemFrameEntityRenderState;
-import net.minecraft.client.render.model.BakedModelManager;
-import net.minecraft.client.render.model.BlockStatesLoader;
+import net.minecraft.client.render.model.BlockStateManagers;
+import net.minecraft.client.render.model.BlockStateModel;
 import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.util.ModelIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.type.MapIdComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.decoration.AbstractDecorationEntity;
 import net.minecraft.entity.decoration.ItemFrameEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.item.map.MapState;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
@@ -84,11 +85,11 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
         arg2.multiply(RotationAxis.POSITIVE_X.rotationDegrees(f));
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(g));
         if (!arg.invisible) {
-            BakedModelManager lv3 = this.blockRenderManager.getModels().getModelManager();
-            ModelIdentifier lv4 = ItemFrameEntityRenderer.getModelId(arg);
+            BlockState lv3 = BlockStateManagers.getStateForItemFrame(arg.glow, arg.mapId != null);
+            BlockStateModel lv4 = this.blockRenderManager.getModel(lv3);
             arg2.push();
             arg2.translate(-0.5f, -0.5f, -0.5f);
-            this.blockRenderManager.getModelRenderer().render(arg2.peek(), arg3.getBuffer(RenderLayer.getEntitySolidZOffsetForward(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)), null, lv3.getModel(lv4), 1.0f, 1.0f, 1.0f, i, OverlayTexture.DEFAULT_UV);
+            BlockModelRenderer.render(arg2.peek(), arg3.getBuffer(RenderLayer.getEntitySolidZOffsetForward(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)), lv4, 1.0f, 1.0f, 1.0f, i, OverlayTexture.DEFAULT_UV);
             arg2.pop();
         }
         if (arg.invisible) {
@@ -119,13 +120,6 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
         return glow ? glowLight : regularLight;
     }
 
-    private static ModelIdentifier getModelId(ItemFrameEntityRenderState state) {
-        if (state.mapId != null) {
-            return state.glow ? BlockStatesLoader.MAP_GLOW_ITEM_FRAME_MODEL_ID : BlockStatesLoader.MAP_ITEM_FRAME_MODEL_ID;
-        }
-        return state.glow ? BlockStatesLoader.GLOW_ITEM_FRAME_MODEL_ID : BlockStatesLoader.ITEM_FRAME_MODEL_ID;
-    }
-
     @Override
     public Vec3d getPositionOffset(ItemFrameEntityRenderState arg) {
         return new Vec3d((float)arg.facing.getOffsetX() * 0.3f, -0.25, (float)arg.facing.getOffsetZ() * 0.3f);
@@ -153,7 +147,7 @@ extends EntityRenderer<T, ItemFrameEntityRenderState> {
         super.updateRenderState(arg, arg2, f);
         arg2.facing = ((AbstractDecorationEntity)arg).getHorizontalFacing();
         ItemStack lv = ((ItemFrameEntity)arg).getHeldItemStack();
-        this.itemModelManager.updateForNonLivingEntity(arg2.itemRenderState, lv, ModelTransformationMode.FIXED, (Entity)arg);
+        this.itemModelManager.updateForNonLivingEntity(arg2.itemRenderState, lv, ItemDisplayContext.FIXED, (Entity)arg);
         arg2.rotation = ((ItemFrameEntity)arg).getRotation();
         arg2.glow = ((Entity)arg).getType() == EntityType.GLOW_ITEM_FRAME;
         arg2.mapId = null;

@@ -22,14 +22,14 @@ import net.minecraft.world.GameMode;
 
 public class GameModeArgumentType
 implements ArgumentType<GameMode> {
-    private static final Collection<String> EXAMPLES = Stream.of(GameMode.SURVIVAL, GameMode.CREATIVE).map(GameMode::getName).collect(Collectors.toList());
+    private static final Collection<String> EXAMPLES = Stream.of(GameMode.SURVIVAL, GameMode.CREATIVE).map(GameMode::getId).collect(Collectors.toList());
     private static final GameMode[] VALUES = GameMode.values();
     private static final DynamicCommandExceptionType INVALID_GAME_MODE_EXCEPTION = new DynamicCommandExceptionType(gameMode -> Text.stringifiedTranslatable("argument.gamemode.invalid", gameMode));
 
     @Override
     public GameMode parse(StringReader stringReader) throws CommandSyntaxException {
         String string = stringReader.readUnquotedString();
-        GameMode lv = GameMode.byName(string, null);
+        GameMode lv = GameMode.byId(string, null);
         if (lv == null) {
             throw INVALID_GAME_MODE_EXCEPTION.createWithContext(stringReader, string);
         }
@@ -39,7 +39,7 @@ implements ArgumentType<GameMode> {
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
         if (context.getSource() instanceof CommandSource) {
-            return CommandSource.suggestMatching(Arrays.stream(VALUES).map(GameMode::getName), builder);
+            return CommandSource.suggestMatching(Arrays.stream(VALUES).map(GameMode::getId), builder);
         }
         return Suggestions.empty();
     }

@@ -6,18 +6,18 @@ package net.minecraft.entity.attribute;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Maps;
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +26,7 @@ public class EntityAttributeInstance {
     private static final String BASE_NBT_KEY = "base";
     private static final String MODIFIERS_NBT_KEY = "modifiers";
     public static final String ID_NBT_KEY = "id";
+    public static final Codec<RegistryEntry<EntityAttribute>> ENTRY_CODEC = Registries.ATTRIBUTE.getEntryCodec();
     private final RegistryEntry<EntityAttribute> type;
     private final Map<EntityAttributeModifier.Operation, Map<Identifier, EntityAttributeModifier>> operationToModifiers = Maps.newEnumMap(EntityAttributeModifier.Operation.class);
     private final Map<Identifier, EntityAttributeModifier> idToModifiers = new Object2ObjectArrayMap<Identifier, EntityAttributeModifier>();
@@ -184,30 +185,21 @@ public class EntityAttributeInstance {
 
     public NbtCompound toNbt() {
         NbtCompound lv = new NbtCompound();
-        RegistryKey<EntityAttribute> lv2 = this.type.getKey().orElseThrow(() -> new IllegalStateException("Tried to serialize unregistered attribute"));
-        lv.putString(ID_NBT_KEY, lv2.getValue().toString());
+        lv.put(ID_NBT_KEY, ENTRY_CODEC, this.type);
         lv.putDouble(BASE_NBT_KEY, this.baseValue);
         if (!this.persistentModifiers.isEmpty()) {
-            NbtList lv3 = new NbtList();
-            for (EntityAttributeModifier lv4 : this.persistentModifiers.values()) {
-                lv3.add(lv4.toNbt());
-            }
-            lv.put(MODIFIERS_NBT_KEY, lv3);
+            lv.put(MODIFIERS_NBT_KEY, EntityAttributeModifier.CODEC.listOf(), List.copyOf(this.persistentModifiers.values()));
         }
         return lv;
     }
 
     public void readNbt(NbtCompound nbt) {
-        this.baseValue = nbt.getDouble(BASE_NBT_KEY);
-        if (nbt.contains(MODIFIERS_NBT_KEY, NbtElement.LIST_TYPE)) {
-            NbtList lv = nbt.getList(MODIFIERS_NBT_KEY, NbtElement.COMPOUND_TYPE);
-            for (int i = 0; i < lv.size(); ++i) {
-                EntityAttributeModifier lv2 = EntityAttributeModifier.fromNbt(lv.getCompound(i));
-                if (lv2 == null) continue;
-                this.idToModifiers.put(lv2.id(), lv2);
-                this.getModifiers(lv2.operation()).put(lv2.id(), lv2);
-                this.persistentModifiers.put(lv2.id(), lv2);
-            }
+        this.baseValue = nbt.getDouble(BASE_NBT_KEY, 0.0);
+        List list = nbt.get(MODIFIERS_NBT_KEY, EntityAttributeModifier.CODEC.listOf()).orElse(List.of());
+        for (EntityAttributeModifier lv : list) {
+            this.idToModifiers.put(lv.id(), lv);
+            this.getModifiers(lv.operation()).put(lv.id(), lv);
+            this.persistentModifiers.put(lv.id(), lv);
         }
         this.onUpdate();
     }

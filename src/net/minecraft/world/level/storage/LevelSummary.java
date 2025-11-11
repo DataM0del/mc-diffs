@@ -157,7 +157,7 @@ implements Comparable<LevelSummary> {
         if (!this.isVersionAvailable()) {
             return Text.translatable("selectWorld.incompatible.info", this.getVersion()).formatted(Formatting.RED);
         }
-        MutableText mutableText = lv = this.isHardcore() ? Text.empty().append(Text.translatable("gameMode.hardcore").withColor(Colors.RED)) : Text.translatable("gameMode." + this.getGameMode().getName());
+        MutableText mutableText = lv = this.isHardcore() ? Text.empty().append(Text.translatable("gameMode.hardcore").withColor(Colors.RED)) : Text.translatable("gameMode." + this.getGameMode().getId());
         if (this.hasCheats()) {
             lv.append(", ").append(Text.translatable("selectWorld.commands"));
         }

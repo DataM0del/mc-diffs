@@ -15,6 +15,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiPredicate;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityInteraction;
@@ -58,11 +61,9 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
@@ -84,9 +85,9 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
 import net.minecraft.village.TradeOffers;
-import net.minecraft.village.VillageGossipType;
 import net.minecraft.village.VillagerData;
 import net.minecraft.village.VillagerDataContainer;
+import net.minecraft.village.VillagerGossipType;
 import net.minecraft.village.VillagerGossips;
 import net.minecraft.village.VillagerProfession;
 import net.minecraft.village.VillagerType;
@@ -118,35 +119,45 @@ VillagerDataContainer {
     private static final long field_30611 = 24000L;
     @VisibleForTesting
     public static final float field_30603 = 0.5f;
+    private static final int field_57709 = 0;
+    private static final byte field_57710 = 0;
+    private static final int field_57711 = 0;
+    private static final int field_57712 = 0;
+    private static final int field_57713 = 0;
+    private static final boolean DEFAULT_NATURAL = false;
     private int levelUpTimer;
     private boolean levelingUp;
     @Nullable
     private PlayerEntity lastCustomer;
     private boolean field_30612;
-    private int foodLevel;
+    private int foodLevel = 0;
     private final VillagerGossips gossip = new VillagerGossips();
     private long gossipStartTime;
-    private long lastGossipDecayTime;
-    private int experience;
-    private long lastRestockTime;
-    private int restocksToday;
+    private long lastGossipDecayTime = 0L;
+    private int experience = 0;
+    private long lastRestockTime = 0L;
+    private int restocksToday = 0;
     private long lastRestockCheckTime;
-    private boolean natural;
+    private boolean natural = false;
     private static final ImmutableList<MemoryModuleType<?>> MEMORY_MODULES = ImmutableList.of(MemoryModuleType.HOME, MemoryModuleType.JOB_SITE, MemoryModuleType.POTENTIAL_JOB_SITE, MemoryModuleType.MEETING_POINT, MemoryModuleType.MOBS, MemoryModuleType.VISIBLE_MOBS, MemoryModuleType.VISIBLE_VILLAGER_BABIES, MemoryModuleType.NEAREST_PLAYERS, MemoryModuleType.NEAREST_VISIBLE_PLAYER, MemoryModuleType.NEAREST_VISIBLE_TARGETABLE_PLAYER, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, MemoryModuleType.ITEM_PICKUP_COOLDOWN_TICKS, new MemoryModuleType[]{MemoryModuleType.WALK_TARGET, MemoryModuleType.LOOK_TARGET, MemoryModuleType.INTERACTION_TARGET, MemoryModuleType.BREED_TARGET, MemoryModuleType.PATH, MemoryModuleType.DOORS_TO_CLOSE, MemoryModuleType.NEAREST_BED, MemoryModuleType.HURT_BY, MemoryModuleType.HURT_BY_ENTITY, MemoryModuleType.NEAREST_HOSTILE, MemoryModuleType.SECONDARY_JOB_SITE, MemoryModuleType.HIDING_PLACE, MemoryModuleType.HEARD_BELL_TIME, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, MemoryModuleType.LAST_SLEPT, MemoryModuleType.LAST_WOKEN, MemoryModuleType.LAST_WORKED_AT_POI, MemoryModuleType.GOLEM_DETECTED_RECENTLY});
     private static final ImmutableList<SensorType<? extends Sensor<? super VillagerEntity>>> SENSORS = ImmutableList.of(SensorType.NEAREST_LIVING_ENTITIES, SensorType.NEAREST_PLAYERS, SensorType.NEAREST_ITEMS, SensorType.NEAREST_BED, SensorType.HURT_BY, SensorType.VILLAGER_HOSTILES, SensorType.VILLAGER_BABIES, SensorType.SECONDARY_POIS, SensorType.GOLEM_DETECTED);
-    public static final Map<MemoryModuleType<GlobalPos>, BiPredicate<VillagerEntity, RegistryEntry<PointOfInterestType>>> POINTS_OF_INTEREST = ImmutableMap.of(MemoryModuleType.HOME, (villager, arg2) -> arg2.matchesKey(PointOfInterestTypes.HOME), MemoryModuleType.JOB_SITE, (villager, arg2) -> villager.getVillagerData().getProfession().heldWorkstation().test((RegistryEntry<PointOfInterestType>)arg2), MemoryModuleType.POTENTIAL_JOB_SITE, (villager, arg2) -> VillagerProfession.IS_ACQUIRABLE_JOB_SITE.test((RegistryEntry<PointOfInterestType>)arg2), MemoryModuleType.MEETING_POINT, (villager, arg2) -> arg2.matchesKey(PointOfInterestTypes.MEETING));
+    public static final Map<MemoryModuleType<GlobalPos>, BiPredicate<VillagerEntity, RegistryEntry<PointOfInterestType>>> POINTS_OF_INTEREST = ImmutableMap.of(MemoryModuleType.HOME, (villager, arg2) -> arg2.matchesKey(PointOfInterestTypes.HOME), MemoryModuleType.JOB_SITE, (villager, arg2) -> villager.getVillagerData().profession().value().heldWorkstation().test((RegistryEntry<PointOfInterestType>)arg2), MemoryModuleType.POTENTIAL_JOB_SITE, (villager, arg2) -> VillagerProfession.IS_ACQUIRABLE_JOB_SITE.test((RegistryEntry<PointOfInterestType>)arg2), MemoryModuleType.MEETING_POINT, (villager, arg2) -> arg2.matchesKey(PointOfInterestTypes.MEETING));
 
     public VillagerEntity(EntityType<? extends VillagerEntity> arg, World arg2) {
         this(arg, arg2, VillagerType.PLAINS);
     }
 
-    public VillagerEntity(EntityType<? extends VillagerEntity> entityType, World world, VillagerType type) {
+    public VillagerEntity(EntityType<? extends VillagerEntity> entityType, World world, RegistryKey<VillagerType> type) {
+        this(entityType, world, world.getRegistryManager().getEntryOrThrow(type));
+    }
+
+    public VillagerEntity(EntityType<? extends VillagerEntity> entityType, World world, RegistryEntry<VillagerType> type) {
         super((EntityType<? extends MerchantEntity>)entityType, world);
         ((MobNavigation)this.getNavigation()).setCanPathThroughDoors(true);
         this.getNavigation().setCanSwim(true);
         this.getNavigation().setMaxFollowRange(48.0f);
         this.setCanPickUpLoot(true);
-        this.setVillagerData(this.getVillagerData().withType(type).withProfession(VillagerProfession.NONE));
+        this.setVillagerData(this.getVillagerData().withType(type).withProfession(world.getRegistryManager(), VillagerProfession.NONE));
     }
 
     public Brain<VillagerEntity> getBrain() {
@@ -172,7 +183,7 @@ VillagerDataContainer {
     }
 
     private void initBrain(Brain<VillagerEntity> brain) {
-        VillagerProfession lv = this.getVillagerData().getProfession();
+        RegistryEntry<VillagerProfession> lv = this.getVillagerData().profession();
         if (this.isBaby()) {
             brain.setSchedule(Schedule.VILLAGER_BABY);
             brain.setTaskList(Activity.PLAY, VillagerTaskListProvider.createPlayTasks(0.5f));
@@ -238,7 +249,7 @@ VillagerDataContainer {
         if (!this.isAiDisabled() && this.random.nextInt(100) == 0 && (lv2 = world.getRaidAt(this.getBlockPos())) != null && lv2.isActive() && !lv2.isFinished()) {
             world.sendEntityStatus(this, EntityStatuses.ADD_SPLASH_PARTICLES);
         }
-        if (this.getVillagerData().getProfession() == VillagerProfession.NONE && this.hasCustomer()) {
+        if (this.getVillagerData().profession().matchesKey(VillagerProfession.NONE) && this.hasCustomer()) {
             this.resetCustomer();
         }
         super.mobTick(world);
@@ -289,7 +300,7 @@ VillagerDataContainer {
     private void beginTradeWith(PlayerEntity customer) {
         this.prepareOffersFor(customer);
         this.setCustomer(customer);
-        this.sendOffers(customer, this.getDisplayName(), this.getVillagerData().getLevel());
+        this.sendOffers(customer, this.getDisplayName(), this.getVillagerData().level());
     }
 
     @Override
@@ -335,7 +346,7 @@ VillagerDataContainer {
         TradeOfferList lv = this.getOffers();
         PlayerEntity lv2 = this.getCustomer();
         if (lv2 != null && !lv.isEmpty()) {
-            lv2.sendTradeOffers(lv2.currentScreenHandler.syncId, lv, this.getVillagerData().getLevel(), this.getExperience(), this.isLeveledMerchant(), this.canRefreshTrades());
+            lv2.sendTradeOffers(lv2.currentScreenHandler.syncId, lv, this.getVillagerData().level(), this.getExperience(), this.isLeveledMerchant(), this.canRefreshTrades());
         }
     }
 
@@ -409,15 +420,19 @@ VillagerDataContainer {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(VILLAGER_DATA, new VillagerData(VillagerType.PLAINS, VillagerProfession.NONE, 1));
+        builder.add(VILLAGER_DATA, VillagerEntity.createVillagerData());
+    }
+
+    public static VillagerData createVillagerData() {
+        return new VillagerData(Registries.VILLAGER_TYPE.getOrThrow(VillagerType.PLAINS), Registries.VILLAGER_PROFESSION.getOrThrow(VillagerProfession.NONE), 1);
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        VillagerData.CODEC.encodeStart(NbtOps.INSTANCE, this.getVillagerData()).resultOrPartial(LOGGER::error).ifPresent(arg2 -> nbt.put("VillagerData", (NbtElement)arg2));
+        nbt.put("VillagerData", VillagerData.CODEC, this.getVillagerData());
         nbt.putByte("FoodLevel", (byte)this.foodLevel);
-        nbt.put("Gossips", this.gossip.serialize(NbtOps.INSTANCE));
+        nbt.put("Gossips", VillagerGossips.CODEC, this.gossip);
         nbt.putInt("Xp", this.experience);
         nbt.putLong("LastRestock", this.lastRestockTime);
         nbt.putLong("LastGossipDecay", this.lastGossipDecayTime);
@@ -430,26 +445,18 @@ VillagerDataContainer {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("VillagerData", NbtElement.COMPOUND_TYPE)) {
-            VillagerData.CODEC.parse(NbtOps.INSTANCE, nbt.get("VillagerData")).resultOrPartial(LOGGER::error).ifPresent(villagerData -> this.dataTracker.set(VILLAGER_DATA, villagerData));
-        }
-        if (nbt.contains("FoodLevel", NbtElement.BYTE_TYPE)) {
-            this.foodLevel = nbt.getByte("FoodLevel");
-        }
-        NbtList lv = nbt.getList("Gossips", NbtElement.COMPOUND_TYPE);
-        this.gossip.deserialize(new Dynamic<NbtList>(NbtOps.INSTANCE, lv));
-        if (nbt.contains("Xp", NbtElement.INT_TYPE)) {
-            this.experience = nbt.getInt("Xp");
-        }
-        this.lastRestockTime = nbt.getLong("LastRestock");
-        this.lastGossipDecayTime = nbt.getLong("LastGossipDecay");
+        this.dataTracker.set(VILLAGER_DATA, nbt.get("VillagerData", VillagerData.CODEC).orElseGet(VillagerEntity::createVillagerData));
+        this.foodLevel = nbt.getByte("FoodLevel", (byte)0);
+        this.gossip.clear();
+        nbt.get("Gossips", VillagerGossips.CODEC).ifPresent(this.gossip::add);
+        this.experience = nbt.getInt("Xp", 0);
+        this.lastRestockTime = nbt.getLong("LastRestock", 0L);
+        this.lastGossipDecayTime = nbt.getLong("LastGossipDecay", 0L);
         if (this.getWorld() instanceof ServerWorld) {
             this.reinitializeBrain((ServerWorld)this.getWorld());
         }
-        this.restocksToday = nbt.getInt("RestocksToday");
-        if (nbt.contains("AssignProfessionWhenSpawned")) {
-            this.natural = nbt.getBoolean("AssignProfessionWhenSpawned");
-        }
+        this.restocksToday = nbt.getInt("RestocksToday", 0);
+        this.natural = nbt.getBoolean("AssignProfessionWhenSpawned", false);
     }
 
     @Override
@@ -480,13 +487,13 @@ VillagerDataContainer {
     }
 
     public void playWorkSound() {
-        this.playSound(this.getVillagerData().getProfession().workSound());
+        this.playSound(this.getVillagerData().profession().value().workSound());
     }
 
     @Override
     public void setVillagerData(VillagerData villagerData) {
         VillagerData lv = this.getVillagerData();
-        if (lv.getProfession() != villagerData.getProfession()) {
+        if (!lv.profession().equals(villagerData.profession())) {
             this.offers = null;
         }
         this.dataTracker.set(VILLAGER_DATA, villagerData);
@@ -619,18 +626,18 @@ VillagerDataContainer {
     }
 
     private boolean canLevelUp() {
-        int i = this.getVillagerData().getLevel();
+        int i = this.getVillagerData().level();
         return VillagerData.canLevelUp(i) && this.experience >= VillagerData.getUpperLevelExperience(i);
     }
 
     private void levelUp() {
-        this.setVillagerData(this.getVillagerData().withLevel(this.getVillagerData().getLevel() + 1));
+        this.setVillagerData(this.getVillagerData().withLevel(this.getVillagerData().level() + 1));
         this.fillRecipes();
     }
 
     @Override
     protected Text getDefaultName() {
-        return Text.translatable(this.getType().getTranslationKey() + "." + Registries.VILLAGER_PROFESSION.getId(this.getVillagerData().getProfession()).getPath());
+        return this.getVillagerData().profession().value().id();
     }
 
     @Override
@@ -652,10 +659,10 @@ VillagerDataContainer {
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         if (spawnReason == SpawnReason.BREEDING) {
-            this.setVillagerData(this.getVillagerData().withProfession(VillagerProfession.NONE));
+            this.setVillagerData(this.getVillagerData().withProfession(world.getRegistryManager(), VillagerProfession.NONE));
         }
         if (spawnReason == SpawnReason.COMMAND || spawnReason == SpawnReason.SPAWN_ITEM_USE || SpawnReason.isAnySpawner(spawnReason) || spawnReason == SpawnReason.DISPENSER) {
-            this.setVillagerData(this.getVillagerData().withType(VillagerType.forBiome(world.getBiome(this.getBlockPos()))));
+            this.setVillagerData(this.getVillagerData().withType(world.getRegistryManager(), VillagerType.forBiome(world.getBiome(this.getBlockPos()))));
         }
         if (spawnReason == SpawnReason.STRUCTURE) {
             this.natural = true;
@@ -667,8 +674,8 @@ VillagerDataContainer {
     @Nullable
     public VillagerEntity createChild(ServerWorld arg, PassiveEntity arg2) {
         double d = this.random.nextDouble();
-        VillagerType lv = d < 0.5 ? VillagerType.forBiome(arg.getBiome(this.getBlockPos())) : (d < 0.75 ? this.getVillagerData().getType() : ((VillagerEntity)arg2).getVillagerData().getType());
-        VillagerEntity lv2 = new VillagerEntity(EntityType.VILLAGER, arg, lv);
+        RegistryEntry<VillagerType> lv = d < 0.5 ? arg.getRegistryManager().getEntryOrThrow(VillagerType.forBiome(arg.getBiome(this.getBlockPos()))) : (d < 0.75 ? this.getVillagerData().type() : ((VillagerEntity)arg2).getVillagerData().type());
+        VillagerEntity lv2 = new VillagerEntity(EntityType.VILLAGER, (World)arg, lv);
         lv2.initialize(arg, arg.getLocalDifficulty(lv2.getBlockPos()), SpawnReason.BREEDING, null);
         return lv2;
     }
@@ -698,7 +705,7 @@ VillagerDataContainer {
     @Override
     public boolean canGather(ServerWorld world, ItemStack stack) {
         Item lv = stack.getItem();
-        return (stack.isIn(ItemTags.VILLAGER_PICKS_UP) || this.getVillagerData().getProfession().gatherableItems().contains(lv)) && this.getInventory().canInsert(stack);
+        return (stack.isIn(ItemTags.VILLAGER_PICKS_UP) || this.getVillagerData().profession().value().gatherableItems().contains(lv)) && this.getInventory().canInsert(stack);
     }
 
     public boolean canShareFoodForBreeding() {
@@ -722,16 +729,20 @@ VillagerDataContainer {
     protected void fillRecipes() {
         Int2ObjectMap<TradeOffers.Factory[]> int2ObjectMap;
         VillagerData lv = this.getVillagerData();
-        Int2ObjectMap<TradeOffers.Factory[]> int2ObjectMap2 = this.getWorld().getEnabledFeatures().contains(FeatureFlags.TRADE_REBALANCE) ? ((int2ObjectMap = TradeOffers.REBALANCED_PROFESSION_TO_LEVELED_TRADE.get(lv.getProfession())) != null ? int2ObjectMap : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv.getProfession())) : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv.getProfession());
+        RegistryKey lv2 = lv.profession().getKey().orElse(null);
+        if (lv2 == null) {
+            return;
+        }
+        Int2ObjectMap<TradeOffers.Factory[]> int2ObjectMap2 = this.getWorld().getEnabledFeatures().contains(FeatureFlags.TRADE_REBALANCE) ? ((int2ObjectMap = TradeOffers.REBALANCED_PROFESSION_TO_LEVELED_TRADE.get(lv2)) != null ? int2ObjectMap : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv2)) : TradeOffers.PROFESSION_TO_LEVELED_TRADE.get(lv2);
         if (int2ObjectMap2 == null || int2ObjectMap2.isEmpty()) {
             return;
         }
-        TradeOffers.Factory[] lvs = (TradeOffers.Factory[])int2ObjectMap2.get(lv.getLevel());
+        TradeOffers.Factory[] lvs = (TradeOffers.Factory[])int2ObjectMap2.get(lv.level());
         if (lvs == null) {
             return;
         }
-        TradeOfferList lv2 = this.getOffers();
-        this.fillRecipesFromPool(lv2, lvs, 2);
+        TradeOfferList lv3 = this.getOffers();
+        this.fillRecipesFromPool(lv3, lvs, 2);
     }
 
     public void talkWithVillager(ServerWorld world, VillagerEntity villager, long time) {
@@ -783,14 +794,14 @@ VillagerDataContainer {
     @Override
     public void onInteractionWith(EntityInteraction interaction, Entity entity) {
         if (interaction == EntityInteraction.ZOMBIE_VILLAGER_CURED) {
-            this.gossip.startGossip(entity.getUuid(), VillageGossipType.MAJOR_POSITIVE, 20);
-            this.gossip.startGossip(entity.getUuid(), VillageGossipType.MINOR_POSITIVE, 25);
+            this.gossip.startGossip(entity.getUuid(), VillagerGossipType.MAJOR_POSITIVE, 20);
+            this.gossip.startGossip(entity.getUuid(), VillagerGossipType.MINOR_POSITIVE, 25);
         } else if (interaction == EntityInteraction.TRADE) {
-            this.gossip.startGossip(entity.getUuid(), VillageGossipType.TRADING, 2);
+            this.gossip.startGossip(entity.getUuid(), VillagerGossipType.TRADING, 2);
         } else if (interaction == EntityInteraction.VILLAGER_HURT) {
-            this.gossip.startGossip(entity.getUuid(), VillageGossipType.MINOR_NEGATIVE, 25);
+            this.gossip.startGossip(entity.getUuid(), VillagerGossipType.MINOR_NEGATIVE, 25);
         } else if (interaction == EntityInteraction.VILLAGER_KILLED) {
-            this.gossip.startGossip(entity.getUuid(), VillageGossipType.MAJOR_NEGATIVE, 25);
+            this.gossip.startGossip(entity.getUuid(), VillagerGossipType.MAJOR_NEGATIVE, 25);
         }
     }
 
@@ -812,8 +823,8 @@ VillagerDataContainer {
         return this.gossip;
     }
 
-    public void readGossipDataNbt(NbtElement nbt) {
-        this.gossip.deserialize(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt));
+    public void readGossipData(VillagerGossips gossips) {
+        this.gossip.add(gossips);
     }
 
     @Override
@@ -839,6 +850,31 @@ VillagerDataContainer {
     private boolean hasRecentlySlept(long worldTime) {
         Optional<Long> optional = this.brain.getOptionalRegisteredMemory(MemoryModuleType.LAST_SLEPT);
         return optional.filter(lastSlept -> worldTime - lastSlept < 24000L).isPresent();
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.VILLAGER_VARIANT) {
+            return VillagerEntity.castComponentValue(type, this.getVillagerData().type());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.VILLAGER_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.VILLAGER_VARIANT) {
+            RegistryEntry<VillagerType> lv = VillagerEntity.castComponentValue(DataComponentTypes.VILLAGER_VARIANT, value);
+            this.setVillagerData(this.getVillagerData().withType(lv));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     @Override

@@ -46,6 +46,7 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.RedstoneView;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldEvents;
 import net.minecraft.world.block.OrientationHelper;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.event.GameEvent;
@@ -58,13 +59,8 @@ extends FacingBlock {
     public static final int field_31373 = 0;
     public static final int field_31374 = 1;
     public static final int field_31375 = 2;
-    public static final float field_31376 = 4.0f;
-    protected static final VoxelShape EXTENDED_EAST_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 12.0, 16.0, 16.0);
-    protected static final VoxelShape EXTENDED_WEST_SHAPE = Block.createCuboidShape(4.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape EXTENDED_SOUTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 12.0);
-    protected static final VoxelShape EXTENDED_NORTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 4.0, 16.0, 16.0, 16.0);
-    protected static final VoxelShape EXTENDED_UP_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 12.0, 16.0);
-    protected static final VoxelShape EXTENDED_DOWN_SHAPE = Block.createCuboidShape(0.0, 4.0, 0.0, 16.0, 16.0, 16.0);
+    public static final int field_31376 = 4;
+    private static final Map<Direction, VoxelShape> EXTENDED_SHAPES_BY_DIRECTION = VoxelShapes.createFacingShapeMap(Block.createCuboidZShape(16.0, 4.0, 16.0));
     private final boolean sticky;
 
     public MapCodec<PistonBlock> getCodec() {
@@ -80,25 +76,7 @@ extends FacingBlock {
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         if (state.get(EXTENDED).booleanValue()) {
-            switch ((Direction)state.get(FACING)) {
-                case DOWN: {
-                    return EXTENDED_DOWN_SHAPE;
-                }
-                default: {
-                    return EXTENDED_UP_SHAPE;
-                }
-                case NORTH: {
-                    return EXTENDED_NORTH_SHAPE;
-                }
-                case SOUTH: {
-                    return EXTENDED_SOUTH_SHAPE;
-                }
-                case WEST: {
-                    return EXTENDED_WEST_SHAPE;
-                }
-                case EAST: 
-            }
-            return EXTENDED_EAST_SHAPE;
+            return EXTENDED_SHAPES_BY_DIRECTION.get(state.get(FACING));
         }
         return VoxelShapes.fullCube();
     }
@@ -137,7 +115,7 @@ extends FacingBlock {
         boolean bl = this.shouldExtend(world, pos, lv);
         if (bl && !state.get(EXTENDED).booleanValue()) {
             if (new PistonHandler(world, pos, lv, true).calculatePush()) {
-                world.addSyncedBlockEvent(pos, this, 0, lv.getId());
+                world.addSyncedBlockEvent(pos, this, 0, lv.getIndex());
             }
         } else if (!bl && state.get(EXTENDED).booleanValue()) {
             PistonBlockEntity lv5;
@@ -148,7 +126,7 @@ extends FacingBlock {
             if (lv3.isOf(Blocks.MOVING_PISTON) && lv3.get(FACING) == lv && (lv4 = world.getBlockEntity(lv2)) instanceof PistonBlockEntity && (lv5 = (PistonBlockEntity)lv4).isExtending() && (lv5.getProgress(0.0f) < 0.5f || world.getTime() == lv5.getSavedWorldTime() || ((ServerWorld)world).isInBlockTick())) {
                 i = 2;
             }
-            world.addSyncedBlockEvent(pos, this, i, lv.getId());
+            world.addSyncedBlockEvent(pos, this, i, lv.getIndex());
         }
     }
 
@@ -199,8 +177,8 @@ extends FacingBlock {
                 ((PistonBlockEntity)lv3).finish();
             }
             BlockState lv4 = (BlockState)((BlockState)Blocks.MOVING_PISTON.getDefaultState().with(PistonExtensionBlock.FACING, lv)).with(PistonExtensionBlock.TYPE, this.sticky ? PistonType.STICKY : PistonType.DEFAULT);
-            world.setBlockState(pos, lv4, Block.NO_REDRAW | Block.FORCE_STATE);
-            world.addBlockEntity(PistonExtensionBlock.createBlockEntityPiston(pos, lv4, (BlockState)this.getDefaultState().with(FACING, Direction.byId(data & 7)), lv, false, true));
+            world.setBlockState(pos, lv4, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.FORCE_STATE);
+            world.addBlockEntity(PistonExtensionBlock.createBlockEntityPiston(pos, lv4, (BlockState)this.getDefaultState().with(FACING, Direction.byIndex(data & 7)), lv, false, true));
             world.updateNeighbors(pos, lv4.getBlock());
             lv4.updateNeighbors(world, pos, Block.NOTIFY_LISTENERS);
             if (this.sticky) {
@@ -280,7 +258,7 @@ extends FacingBlock {
         PistonHandler lv2;
         BlockPos lv = pos.offset(dir);
         if (!extend && world.getBlockState(lv).isOf(Blocks.PISTON_HEAD)) {
-            world.setBlockState(lv, Blocks.AIR.getDefaultState(), Block.NO_REDRAW | Block.FORCE_STATE);
+            world.setBlockState(lv, Blocks.AIR.getDefaultState(), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.FORCE_STATE);
         }
         if (!(lv2 = new PistonHandler(world, pos, dir, extend)).calculatePush()) {
             return false;
@@ -302,11 +280,11 @@ extends FacingBlock {
             BlockState blockState = world.getBlockState(lv6);
             BlockEntity lv8 = blockState.hasBlockEntity() ? world.getBlockEntity(lv6) : null;
             PistonBlock.dropStacks(blockState, world, lv6, lv8);
+            if (!blockState.isIn(BlockTags.FIRE) && world.isClient()) {
+                world.syncWorldEvent(WorldEvents.BLOCK_BROKEN, lv6, PistonBlock.getRawIdFromState(blockState));
+            }
             world.setBlockState(lv6, Blocks.AIR.getDefaultState(), Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
             world.emitGameEvent(GameEvent.BLOCK_DESTROY, lv6, GameEvent.Emitter.of(blockState));
-            if (!blockState.isIn(BlockTags.FIRE)) {
-                world.addBlockBreakParticles(lv6, blockState);
-            }
             lvs[i++] = blockState;
         }
         for (j = list.size() - 1; j >= 0; --j) {
@@ -315,7 +293,7 @@ extends FacingBlock {
             lv6 = lv6.offset(lv5);
             map.remove(lv6);
             lv9 = (BlockState)Blocks.MOVING_PISTON.getDefaultState().with(FACING, dir);
-            world.setBlockState(lv6, lv9, Block.NO_REDRAW | Block.MOVED);
+            world.setBlockState(lv6, lv9, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.MOVED);
             world.addBlockEntity(PistonExtensionBlock.createBlockEntityPiston(lv6, lv9, (BlockState)list2.get(j), dir, extend, false));
             lvs[i++] = blockState;
         }
@@ -324,7 +302,7 @@ extends FacingBlock {
             BlockState lv11 = (BlockState)((BlockState)Blocks.PISTON_HEAD.getDefaultState().with(PistonHeadBlock.FACING, dir)).with(PistonHeadBlock.TYPE, lv10);
             BlockState blockState = (BlockState)((BlockState)Blocks.MOVING_PISTON.getDefaultState().with(PistonExtensionBlock.FACING, dir)).with(PistonExtensionBlock.TYPE, this.sticky ? PistonType.STICKY : PistonType.DEFAULT);
             map.remove(lv);
-            world.setBlockState(lv, blockState, Block.NO_REDRAW | Block.MOVED);
+            world.setBlockState(lv, blockState, Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK | Block.MOVED);
             world.addBlockEntity(PistonExtensionBlock.createBlockEntityPiston(lv, blockState, lv11, dir, true, true));
         }
         BlockState lv12 = Blocks.AIR.getDefaultState();
@@ -334,9 +312,9 @@ extends FacingBlock {
         for (Map.Entry entry : map.entrySet()) {
             BlockPos lv14 = (BlockPos)entry.getKey();
             BlockState lv15 = (BlockState)entry.getValue();
-            lv15.prepare(world, lv14, 2);
+            lv15.prepare(world, lv14, Block.NOTIFY_LISTENERS);
             lv12.updateNeighbors(world, lv14, Block.NOTIFY_LISTENERS);
-            lv12.prepare(world, lv14, 2);
+            lv12.prepare(world, lv14, Block.NOTIFY_LISTENERS);
         }
         WireOrientation lv16 = OrientationHelper.getEmissionOrientation(world, lv2.getMotionDirection(), null);
         i = 0;
@@ -344,7 +322,11 @@ extends FacingBlock {
         while (var16_28 >= 0) {
             lv9 = lvs[i++];
             BlockPos lv17 = list3.get((int)var16_28);
-            lv9.prepare(world, lv17, 2);
+            if (world instanceof ServerWorld) {
+                ServerWorld lv18 = (ServerWorld)world;
+                lv9.onStateReplaced(lv18, lv17, false);
+            }
+            lv9.prepare(world, lv17, Block.NOTIFY_LISTENERS);
             world.updateNeighborsAlways(lv17, lv9.getBlock(), lv16);
             --var16_28;
         }

@@ -9,31 +9,29 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTestBatch;
 import net.minecraft.test.GameTestState;
-import net.minecraft.test.StructureTestUtil;
 import net.minecraft.test.TestAttemptConfig;
-import net.minecraft.test.TestFunction;
-import net.minecraft.test.TestFunctions;
+import net.minecraft.test.TestEnvironmentDefinition;
+import net.minecraft.test.TestInstance;
 import net.minecraft.test.TestRunContext;
+import net.minecraft.util.BlockRotation;
 
 public class Batches {
     private static final int BATCH_SIZE = 50;
+    public static final Decorator DEFAULT_DECORATOR = (instance, world) -> Stream.of(new GameTestState(instance, BlockRotation.NONE, world, TestAttemptConfig.once()));
 
-    public static Collection<GameTestBatch> createBatches(Collection<TestFunction> testFunctions, ServerWorld world) {
-        Map<String, List<TestFunction>> map = testFunctions.stream().collect(Collectors.groupingBy(TestFunction::batchId));
+    public static List<GameTestBatch> batch(Collection<RegistryEntry.Reference<TestInstance>> instances, Decorator decorator, ServerWorld world) {
+        Map<RegistryEntry, List<GameTestState>> map = instances.stream().flatMap(instance -> decorator.decorate((RegistryEntry.Reference<TestInstance>)instance, world)).collect(Collectors.groupingBy(state -> state.getInstance().getEnvironment()));
         return map.entrySet().stream().flatMap(entry -> {
-            String string = (String)entry.getKey();
+            RegistryEntry lv = (RegistryEntry)entry.getKey();
             List list = (List)entry.getValue();
-            return Streams.mapWithIndex(Lists.partition(list, 50).stream(), (states, index) -> Batches.create(states.stream().map(testFunction -> Batches.createState(testFunction, 0, world)).toList(), string, index));
+            return Streams.mapWithIndex(Lists.partition(list, 50).stream(), (states, index) -> Batches.create(states, lv, (int)index));
         }).toList();
-    }
-
-    public static GameTestState createState(TestFunction testFunction, int rotationSteps, ServerWorld world) {
-        return new GameTestState(testFunction, StructureTestUtil.getRotation(rotationSteps), world, TestAttemptConfig.once());
     }
 
     public static TestRunContext.Batcher defaultBatcher() {
@@ -42,19 +40,22 @@ public class Batches {
 
     public static TestRunContext.Batcher batcher(int batchSize) {
         return states -> {
-            Map<String, List<GameTestState>> map = states.stream().filter(Objects::nonNull).collect(Collectors.groupingBy(state -> state.getTestFunction().batchId()));
+            Map<RegistryEntry, List<GameTestState>> map = states.stream().filter(Objects::nonNull).collect(Collectors.groupingBy(state -> state.getInstance().getEnvironment()));
             return map.entrySet().stream().flatMap(entry -> {
-                String string = (String)entry.getKey();
+                RegistryEntry lv = (RegistryEntry)entry.getKey();
                 List list = (List)entry.getValue();
-                return Streams.mapWithIndex(Lists.partition(list, batchSize).stream(), (states, index) -> Batches.create(List.copyOf(states), string, index));
+                return Streams.mapWithIndex(Lists.partition(list, batchSize).stream(), (states, index) -> Batches.create(List.copyOf(states), lv, (int)index));
             }).toList();
         };
     }
 
-    public static GameTestBatch create(Collection<GameTestState> states, String batchId, long index) {
-        Consumer<ServerWorld> consumer = TestFunctions.getBeforeBatchConsumer(batchId);
-        Consumer<ServerWorld> consumer2 = TestFunctions.getAfterBatchConsumer(batchId);
-        return new GameTestBatch(batchId + ":" + index, states, consumer, consumer2);
+    public static GameTestBatch create(Collection<GameTestState> states, RegistryEntry<TestEnvironmentDefinition> environment, int index) {
+        return new GameTestBatch(index, states, environment);
+    }
+
+    @FunctionalInterface
+    public static interface Decorator {
+        public Stream<GameTestState> decorate(RegistryEntry.Reference<TestInstance> var1, ServerWorld var2);
     }
 }
 

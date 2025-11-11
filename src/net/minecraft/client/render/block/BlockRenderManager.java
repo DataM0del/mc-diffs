@@ -7,6 +7,8 @@
  */
 package net.minecraft.client.render.block;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -21,10 +23,11 @@ import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockModels;
 import net.minecraft.client.render.block.FluidRenderer;
 import net.minecraft.client.render.block.entity.LoadedBlockEntityModels;
-import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BlockModelPart;
+import net.minecraft.client.render.model.BlockStateModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.fluid.FluidState;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.resource.SynchronousResourceReloader;
 import net.minecraft.util.crash.CrashException;
@@ -42,6 +45,7 @@ implements SynchronousResourceReloader {
     private final Supplier<LoadedBlockEntityModels> blockEntityModelsGetter;
     private final FluidRenderer fluidRenderer;
     private final Random random = Random.create();
+    private final List<BlockModelPart> parts = new ArrayList<BlockModelPart>();
     private final BlockColors blockColors;
 
     public BlockRenderManager(BlockModels models, Supplier<LoadedBlockEntityModels> blockEntityModelsGetter, BlockColors blockColors) {
@@ -60,14 +64,16 @@ implements SynchronousResourceReloader {
         if (state.getRenderType() != BlockRenderType.MODEL) {
             return;
         }
-        BakedModel lv = this.models.getModel(state);
-        long l = state.getRenderingSeed(pos);
-        this.blockModelRenderer.render(world, lv, state, pos, matrices, vertexConsumer, true, this.random, l, OverlayTexture.DEFAULT_UV);
+        BlockStateModel lv = this.models.getModel(state);
+        this.random.setSeed(state.getRenderingSeed(pos));
+        this.parts.clear();
+        lv.addParts(this.random, this.parts);
+        this.blockModelRenderer.render(world, this.parts, state, pos, matrices, vertexConsumer, true, OverlayTexture.DEFAULT_UV);
     }
 
-    public void renderBlock(BlockState state, BlockPos pos, BlockRenderView world, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, Random random) {
+    public void renderBlock(BlockState state, BlockPos pos, BlockRenderView world, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, List<BlockModelPart> parts) {
         try {
-            this.blockModelRenderer.render(world, this.getModel(state), state, pos, matrices, vertexConsumer, cull, random, state.getRenderingSeed(pos), OverlayTexture.DEFAULT_UV);
+            this.blockModelRenderer.render(world, parts, state, pos, matrices, vertexConsumer, cull, OverlayTexture.DEFAULT_UV);
         } catch (Throwable throwable) {
             CrashReport lv = CrashReport.create(throwable, "Tesselating block in world");
             CrashReportSection lv2 = lv.addElement("Block being tesselated");
@@ -82,7 +88,7 @@ implements SynchronousResourceReloader {
         } catch (Throwable throwable) {
             CrashReport lv = CrashReport.create(throwable, "Tesselating liquid in world");
             CrashReportSection lv2 = lv.addElement("Block being tesselated");
-            CrashReportSection.addBlockInfo(lv2, world, pos, null);
+            CrashReportSection.addBlockInfo(lv2, world, pos, blockState);
             throw new CrashException(lv);
         }
     }
@@ -91,7 +97,7 @@ implements SynchronousResourceReloader {
         return this.blockModelRenderer;
     }
 
-    public BakedModel getModel(BlockState state) {
+    public BlockStateModel getModel(BlockState state) {
         return this.models.getModel(state);
     }
 
@@ -100,13 +106,13 @@ implements SynchronousResourceReloader {
         if (lv == BlockRenderType.INVISIBLE) {
             return;
         }
-        BakedModel lv2 = this.getModel(state);
+        BlockStateModel lv2 = this.getModel(state);
         int k = this.blockColors.getColor(state, null, null, 0);
         float f = (float)(k >> 16 & 0xFF) / 255.0f;
         float g = (float)(k >> 8 & 0xFF) / 255.0f;
         float h = (float)(k & 0xFF) / 255.0f;
-        this.blockModelRenderer.render(matrices.peek(), vertexConsumers.getBuffer(RenderLayers.getEntityBlockLayer(state)), state, lv2, f, g, h, light, overlay);
-        this.blockEntityModelsGetter.get().render(state.getBlock(), ModelTransformationMode.NONE, matrices, vertexConsumers, light, overlay);
+        BlockModelRenderer.render(matrices.peek(), vertexConsumers.getBuffer(RenderLayers.getEntityBlockLayer(state)), lv2, f, g, h, light, overlay);
+        this.blockEntityModelsGetter.get().render(state.getBlock(), ItemDisplayContext.NONE, matrices, vertexConsumers, light, overlay);
     }
 
     @Override

@@ -19,15 +19,16 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import org.jetbrains.annotations.Nullable;
 
-public record ChatMessageS2CPacket(UUID sender, int index, @Nullable MessageSignatureData signature, MessageBody.Serialized body, @Nullable Text unsignedContent, FilterMask filterMask, MessageType.Parameters serializedParameters) implements Packet<ClientPlayPacketListener>
+public record ChatMessageS2CPacket(int globalIndex, UUID sender, int index, @Nullable MessageSignatureData signature, MessageBody.Serialized body, @Nullable Text unsignedContent, FilterMask filterMask, MessageType.Parameters serializedParameters) implements Packet<ClientPlayPacketListener>
 {
     public static final PacketCodec<RegistryByteBuf, ChatMessageS2CPacket> CODEC = Packet.createCodec(ChatMessageS2CPacket::write, ChatMessageS2CPacket::new);
 
     private ChatMessageS2CPacket(RegistryByteBuf buf) {
-        this(buf.readUuid(), buf.readVarInt(), buf.readNullable(MessageSignatureData::fromBuf), new MessageBody.Serialized(buf), PacketByteBuf.readNullable(buf, TextCodecs.UNLIMITED_REGISTRY_PACKET_CODEC), FilterMask.readMask(buf), (MessageType.Parameters)MessageType.Parameters.CODEC.decode(buf));
+        this(buf.readVarInt(), buf.readUuid(), buf.readVarInt(), buf.readNullable(MessageSignatureData::fromBuf), new MessageBody.Serialized(buf), PacketByteBuf.readNullable(buf, TextCodecs.UNLIMITED_REGISTRY_PACKET_CODEC), FilterMask.readMask(buf), (MessageType.Parameters)MessageType.Parameters.CODEC.decode(buf));
     }
 
     private void write(RegistryByteBuf buf) {
+        buf.writeVarInt(this.globalIndex);
         buf.writeUuid(this.sender);
         buf.writeVarInt(this.index);
         buf.writeNullable(this.signature, MessageSignatureData::write);

@@ -12,7 +12,7 @@ import java.nio.file.AccessDeniedException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import net.minecraft.util.PathUtil;
+import net.minecraft.util.path.PathUtil;
 
 public class SessionLock
 implements AutoCloseable {

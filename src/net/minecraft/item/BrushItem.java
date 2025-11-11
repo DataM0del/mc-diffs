@@ -128,7 +128,7 @@ extends Item {
         DustParticlesOffset lv3 = DustParticlesOffset.fromSide(userRotation, lv2);
         Vec3d lv4 = hitResult.getPos();
         for (int k = 0; k < j; ++k) {
-            world.addParticle(lv, lv4.x - (double)(lv2 == Direction.WEST ? 1.0E-6f : 0.0f), lv4.y, lv4.z - (double)(lv2 == Direction.NORTH ? 1.0E-6f : 0.0f), lv3.xd() * (double)i * 3.0 * world.getRandom().nextDouble(), 0.0, lv3.zd() * (double)i * 3.0 * world.getRandom().nextDouble());
+            world.addParticleClient(lv, lv4.x - (double)(lv2 == Direction.WEST ? 1.0E-6f : 0.0f), lv4.y, lv4.z - (double)(lv2 == Direction.NORTH ? 1.0E-6f : 0.0f), lv3.xd() * (double)i * 3.0 * world.getRandom().nextDouble(), 0.0, lv3.zd() * (double)i * 3.0 * world.getRandom().nextDouble());
         }
     }
 

@@ -30,7 +30,7 @@ public class TickDurationMonitor {
     }
 
     public Profiler nextProfiler() {
-        this.profiler = new ProfilerSystem(this.timeGetter, () -> this.tickCount, false);
+        this.profiler = new ProfilerSystem(this.timeGetter, () -> this.tickCount, () -> true);
         ++this.tickCount;
         return this.profiler;
     }

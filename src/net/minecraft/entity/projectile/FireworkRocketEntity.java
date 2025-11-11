@@ -10,6 +10,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FireworkExplosionComponent;
 import net.minecraft.component.type.FireworksComponent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.FlyingItemEntity;
@@ -25,7 +26,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
@@ -45,8 +48,11 @@ implements FlyingItemEntity {
     private static final TrackedData<ItemStack> ITEM = DataTracker.registerData(FireworkRocketEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
     private static final TrackedData<OptionalInt> SHOOTER_ENTITY_ID = DataTracker.registerData(FireworkRocketEntity.class, TrackedDataHandlerRegistry.OPTIONAL_INT);
     private static final TrackedData<Boolean> SHOT_AT_ANGLE = DataTracker.registerData(FireworkRocketEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private int life;
-    private int lifeTime;
+    private static final int DEFAULT_LIFE = 0;
+    private static final int DEFAULT_LIFE_TIME = 0;
+    private static final boolean DEFAULT_SHOT_AT_ANGLE = false;
+    private int life = 0;
+    private int lifeTime = 0;
     @Nullable
     private LivingEntity shooter;
 
@@ -156,7 +162,7 @@ implements FlyingItemEntity {
         }
         ++this.life;
         if (this.getWorld().isClient && this.life % 2 < 2) {
-            this.getWorld().addParticle(ParticleTypes.FIREWORK, this.getX(), this.getY(), this.getZ(), this.random.nextGaussian() * 0.05, -this.getVelocity().y * 0.5, this.random.nextGaussian() * 0.05);
+            this.getWorld().addParticleClient(ParticleTypes.FIREWORK, this.getX(), this.getY(), this.getZ(), this.random.nextGaussian() * 0.05, -this.getVelocity().y * 0.5, this.random.nextGaussian() * 0.05);
         }
         if (this.life > this.lifeTime && (world = this.getWorld()) instanceof ServerWorld) {
             ServerWorld lv5 = (ServerWorld)world;
@@ -184,7 +190,7 @@ implements FlyingItemEntity {
     @Override
     protected void onBlockHit(BlockHitResult blockHitResult) {
         BlockPos lv = new BlockPos(blockHitResult.getBlockPos());
-        this.getWorld().getBlockState(lv).onEntityCollision(this.getWorld(), lv, this);
+        this.getWorld().getBlockState(lv).onEntityCollision(this.getWorld(), lv, this, EntityCollisionHandler.DUMMY);
         World world = this.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
@@ -251,23 +257,19 @@ implements FlyingItemEntity {
         super.writeCustomDataToNbt(nbt);
         nbt.putInt("Life", this.life);
         nbt.putInt("LifeTime", this.lifeTime);
-        nbt.put("FireworksItem", this.getStack().toNbt(this.getRegistryManager()));
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        nbt.put("FireworksItem", ItemStack.CODEC, lv, this.getStack());
         nbt.putBoolean("ShotAtAngle", this.dataTracker.get(SHOT_AT_ANGLE));
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.life = nbt.getInt("Life");
-        this.lifeTime = nbt.getInt("LifeTime");
-        if (nbt.contains("FireworksItem", NbtElement.COMPOUND_TYPE)) {
-            this.dataTracker.set(ITEM, ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("FireworksItem")).orElseGet(FireworkRocketEntity::getDefaultStack));
-        } else {
-            this.dataTracker.set(ITEM, FireworkRocketEntity.getDefaultStack());
-        }
-        if (nbt.contains("ShotAtAngle")) {
-            this.dataTracker.set(SHOT_AT_ANGLE, nbt.getBoolean("ShotAtAngle"));
-        }
+        this.life = nbt.getInt("Life", 0);
+        this.lifeTime = nbt.getInt("LifeTime", 0);
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.dataTracker.set(ITEM, nbt.get("FireworksItem", ItemStack.CODEC, lv).orElse(FireworkRocketEntity.getDefaultStack()));
+        this.dataTracker.set(SHOT_AT_ANGLE, nbt.getBoolean("ShotAtAngle", false));
     }
 
     private List<FireworkExplosionComponent> getExplosions() {

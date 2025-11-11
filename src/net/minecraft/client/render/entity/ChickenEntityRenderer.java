@@ -7,31 +7,53 @@
  */
 package net.minecraft.client.render.entity;
 
+import com.google.common.collect.Maps;
+import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.entity.AgeableMobEntityRenderer;
+import net.minecraft.client.model.BabyModelPair;
+import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.model.ChickenEntityModel;
+import net.minecraft.client.render.entity.model.ColdChickenEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.ChickenEntityRenderState;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.texture.MissingSprite;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.passive.ChickenEntity;
+import net.minecraft.entity.passive.ChickenVariant;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 
 @Environment(value=EnvType.CLIENT)
 public class ChickenEntityRenderer
-extends AgeableMobEntityRenderer<ChickenEntity, ChickenEntityRenderState, ChickenEntityModel> {
-    private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/chicken.png");
+extends MobEntityRenderer<ChickenEntity, ChickenEntityRenderState, ChickenEntityModel> {
+    private final Map<ChickenVariant.Model, BabyModelPair<ChickenEntityModel>> babyModelPairMap;
 
     public ChickenEntityRenderer(EntityRendererFactory.Context arg) {
-        super(arg, new ChickenEntityModel(arg.getPart(EntityModelLayers.CHICKEN)), new ChickenEntityModel(arg.getPart(EntityModelLayers.CHICKEN_BABY)), 0.3f);
+        super(arg, new ChickenEntityModel(arg.getPart(EntityModelLayers.CHICKEN)), 0.3f);
+        this.babyModelPairMap = ChickenEntityRenderer.createBabyModelPairMap(arg);
+    }
+
+    private static Map<ChickenVariant.Model, BabyModelPair<ChickenEntityModel>> createBabyModelPairMap(EntityRendererFactory.Context context) {
+        return Maps.newEnumMap(Map.of(ChickenVariant.Model.NORMAL, new BabyModelPair<ChickenEntityModel>(new ChickenEntityModel(context.getPart(EntityModelLayers.CHICKEN)), new ChickenEntityModel(context.getPart(EntityModelLayers.CHICKEN_BABY))), ChickenVariant.Model.COLD, new BabyModelPair<ColdChickenEntityModel>(new ColdChickenEntityModel(context.getPart(EntityModelLayers.COLD_CHICKEN)), new ColdChickenEntityModel(context.getPart(EntityModelLayers.COLD_CHICKEN_BABY)))));
+    }
+
+    @Override
+    public void render(ChickenEntityRenderState arg, MatrixStack arg2, VertexConsumerProvider arg3, int i) {
+        if (arg.variant == null) {
+            return;
+        }
+        this.model = this.babyModelPairMap.get(arg.variant.modelAndTexture().model()).get(arg.baby);
+        super.render(arg, arg2, arg3, i);
     }
 
     @Override
     public Identifier getTexture(ChickenEntityRenderState arg) {
-        return TEXTURE;
+        return arg.variant == null ? MissingSprite.getMissingSpriteId() : arg.variant.modelAndTexture().asset().texturePath();
     }
 
     @Override
@@ -42,8 +64,9 @@ extends AgeableMobEntityRenderer<ChickenEntity, ChickenEntityRenderState, Chicke
     @Override
     public void updateRenderState(ChickenEntity arg, ChickenEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.flapProgress = MathHelper.lerp(f, arg.prevFlapProgress, arg.flapProgress);
-        arg2.maxWingDeviation = MathHelper.lerp(f, arg.prevMaxWingDeviation, arg.maxWingDeviation);
+        arg2.flapProgress = MathHelper.lerp(f, arg.lastFlapProgress, arg.flapProgress);
+        arg2.maxWingDeviation = MathHelper.lerp(f, arg.lastMaxWingDeviation, arg.maxWingDeviation);
+        arg2.variant = arg.getVariant().value();
     }
 
     @Override

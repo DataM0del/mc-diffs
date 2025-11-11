@@ -28,7 +28,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.collection.Weighted;
 import net.minecraft.util.collection.Weighting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.LongJumpUtil;
@@ -92,7 +91,7 @@ extends MultiTickTask<E> {
     @Override
     protected boolean shouldKeepRunning(ServerWorld arg, MobEntity arg2, long l) {
         boolean bl;
-        boolean bl2 = bl = this.startPos.isPresent() && this.startPos.get().equals(arg2.getPos()) && this.targetSearchTime > 0 && !arg2.isInsideWaterOrBubbleColumn() && (this.currentTarget != null || !this.potentialTargets.isEmpty());
+        boolean bl2 = bl = this.startPos.isPresent() && this.startPos.get().equals(arg2.getPos()) && this.targetSearchTime > 0 && !arg2.isTouchingWater() && (this.currentTarget != null || !this.potentialTargets.isEmpty());
         if (!bl && arg2.getBrain().getOptionalRegisteredMemory(MemoryModuleType.LONG_JUMP_MID_JUMP).isEmpty()) {
             arg2.getBrain().remember(MemoryModuleType.LONG_JUMP_COOLING_DOWN, this.cooldownRange.get(arg.random) / 2);
             arg2.getBrain().forget(MemoryModuleType.LOOK_TARGET);
@@ -137,7 +136,7 @@ extends MultiTickTask<E> {
             Target lv;
             BlockPos lv2;
             Optional<Target> optional = this.removeRandomTarget(world);
-            if (optional.isEmpty() || !this.canJumpTo(world, entity, lv2 = (lv = optional.get()).getPos()) || (lv4 = this.getJumpingVelocity((MobEntity)entity, lv3 = Vec3d.ofCenter(lv2))) == null) continue;
+            if (optional.isEmpty() || !this.canJumpTo(world, entity, lv2 = (lv = optional.get()).pos()) || (lv4 = this.getJumpingVelocity((MobEntity)entity, lv3 = Vec3d.ofCenter(lv2))) == null) continue;
             ((LivingEntity)entity).getBrain().remember(MemoryModuleType.LOOK_TARGET, new BlockPosLookTarget(lv2));
             EntityNavigation lv5 = ((MobEntity)entity).getNavigation();
             Path lv6 = lv5.findPathTo(lv2, 0, 8);
@@ -149,7 +148,7 @@ extends MultiTickTask<E> {
     }
 
     protected Optional<Target> removeRandomTarget(ServerWorld world) {
-        Optional<Target> optional = Weighting.getRandom(world.random, this.potentialTargets);
+        Optional<Target> optional = Weighting.getRandom(world.random, this.potentialTargets, Target::weight);
         optional.ifPresent(this.potentialTargets::remove);
         return optional;
     }
@@ -189,18 +188,7 @@ extends MultiTickTask<E> {
         this.run(world, (E)((MobEntity)entity), time);
     }
 
-    public static class Target
-    extends Weighted.Absent {
-        private final BlockPos pos;
-
-        public Target(BlockPos pos, int weight) {
-            super(weight);
-            this.pos = pos;
-        }
-
-        public BlockPos getPos() {
-            return this.pos;
-        }
+    public record Target(BlockPos pos, int weight) {
     }
 }
 

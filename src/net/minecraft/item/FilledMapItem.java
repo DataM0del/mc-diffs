@@ -6,7 +6,6 @@ package net.minecraft.item;
 import com.google.common.collect.Iterables;
 import com.google.common.collect.LinkedHashMultiset;
 import com.google.common.collect.Multisets;
-import java.util.List;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.MapColor;
@@ -14,6 +13,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.MapIdComponent;
 import net.minecraft.component.type.MapPostProcessingComponent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.item.Item;
@@ -21,15 +21,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.Items;
 import net.minecraft.item.map.MapState;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
@@ -49,7 +46,7 @@ extends Item {
         super(arg);
     }
 
-    public static ItemStack createMap(World world, int x, int z, byte scale, boolean showIcons, boolean unlimitedTracking) {
+    public static ItemStack createMap(ServerWorld world, int x, int z, byte scale, boolean showIcons, boolean unlimitedTracking) {
         ItemStack lv = new ItemStack(Items.FILLED_MAP);
         MapIdComponent lv2 = FilledMapItem.allocateMapId(world, x, z, scale, showIcons, unlimitedTracking, world.getRegistryKey());
         lv.set(DataComponentTypes.MAP_ID, lv2);
@@ -67,7 +64,7 @@ extends Item {
         return FilledMapItem.getMapState(lv, world);
     }
 
-    private static MapIdComponent allocateMapId(World world, int x, int z, int scale, boolean showIcons, boolean unlimitedTracking, RegistryKey<World> dimension) {
+    private static MapIdComponent allocateMapId(ServerWorld world, int x, int z, int scale, boolean showIcons, boolean unlimitedTracking, RegistryKey<World> dimension) {
         MapState lv = MapState.of(x, z, (byte)scale, showIcons, unlimitedTracking, dimension);
         MapIdComponent lv2 = world.increaseAndGetMapId();
         world.putMapState(lv2, lv);
@@ -239,11 +236,8 @@ extends Item {
     }
 
     @Override
-    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
-        if (world.isClient) {
-            return;
-        }
-        MapState lv = FilledMapItem.getMapState(stack, world);
+    public void inventoryTick(ItemStack stack, ServerWorld world, Entity entity, @Nullable EquipmentSlot slot) {
+        MapState lv = FilledMapItem.getMapState(stack, (World)world);
         if (lv == null) {
             return;
         }
@@ -251,7 +245,7 @@ extends Item {
             PlayerEntity lv2 = (PlayerEntity)entity;
             lv.update(lv2, stack);
         }
-        if (!lv.locked && (selected || entity instanceof PlayerEntity && ((PlayerEntity)entity).getOffHandStack() == stack)) {
+        if (!lv.locked && slot != null && slot.getType() == EquipmentSlot.Type.HAND) {
             this.updateColors(world, entity, lv);
         }
     }
@@ -262,19 +256,22 @@ extends Item {
         if (lv == null) {
             return;
         }
-        switch (lv) {
-            case LOCK: {
-                FilledMapItem.copyMap(world, stack);
-                break;
-            }
-            case SCALE: {
-                FilledMapItem.scale(stack, world);
+        if (world instanceof ServerWorld) {
+            ServerWorld lv2 = (ServerWorld)world;
+            switch (lv) {
+                case LOCK: {
+                    FilledMapItem.copyMap(stack, lv2);
+                    break;
+                }
+                case SCALE: {
+                    FilledMapItem.scale(stack, lv2);
+                }
             }
         }
     }
 
-    private static void scale(ItemStack map, World world) {
-        MapState lv = FilledMapItem.getMapState(map, world);
+    private static void scale(ItemStack map, ServerWorld world) {
+        MapState lv = FilledMapItem.getMapState(map, (World)world);
         if (lv != null) {
             MapIdComponent lv2 = world.increaseAndGetMapId();
             world.putMapState(lv2, lv.zoomOut());
@@ -282,41 +279,14 @@ extends Item {
         }
     }
 
-    public static void copyMap(World world, ItemStack stack) {
-        MapState lv = FilledMapItem.getMapState(stack, world);
+    private static void copyMap(ItemStack stack, ServerWorld world) {
+        MapState lv = FilledMapItem.getMapState(stack, (World)world);
         if (lv != null) {
             MapIdComponent lv2 = world.increaseAndGetMapId();
             MapState lv3 = lv.copy();
             world.putMapState(lv2, lv3);
             stack.set(DataComponentTypes.MAP_ID, lv2);
         }
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        MapIdComponent lv = stack.get(DataComponentTypes.MAP_ID);
-        MapState lv2 = lv != null ? context.getMapState(lv) : null;
-        MapPostProcessingComponent lv3 = stack.get(DataComponentTypes.MAP_POST_PROCESSING);
-        if (lv2 != null && (lv2.locked || lv3 == MapPostProcessingComponent.LOCK)) {
-            tooltip.add(Text.translatable("filled_map.locked", lv.id()).formatted(Formatting.GRAY));
-        }
-        if (type.isAdvanced()) {
-            if (lv2 != null) {
-                if (lv3 == null) {
-                    tooltip.add(FilledMapItem.getIdText(lv));
-                }
-                byte i = lv3 == MapPostProcessingComponent.SCALE ? (byte)1 : 0;
-                int j = Math.min(lv2.scale + i, 4);
-                tooltip.add(Text.translatable("filled_map.scale", 1 << j).formatted(Formatting.GRAY));
-                tooltip.add(Text.translatable("filled_map.level", j, 4).formatted(Formatting.GRAY));
-            } else {
-                tooltip.add(Text.translatable("filled_map.unknown").formatted(Formatting.GRAY));
-            }
-        }
-    }
-
-    public static Text getIdText(MapIdComponent id) {
-        return Text.translatable("filled_map.id", id.id()).formatted(Formatting.GRAY);
     }
 
     @Override

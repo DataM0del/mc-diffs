@@ -22,7 +22,6 @@ import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.WanderingTraderEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -30,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class TraderLlamaEntity
 extends LlamaEntity {
+    private static final int DEFAULT_DESPAWN_DELAY = 47999;
     private int despawnDelay = 47999;
 
     public TraderLlamaEntity(EntityType<? extends TraderLlamaEntity> arg, World arg2) {
@@ -44,7 +44,7 @@ extends LlamaEntity {
     @Override
     @Nullable
     protected LlamaEntity createChild() {
-        return EntityType.TRADER_LLAMA.create((World)this.getWorld(), SpawnReason.BREEDING);
+        return EntityType.TRADER_LLAMA.create(this.getWorld(), SpawnReason.BREEDING);
     }
 
     @Override
@@ -56,9 +56,7 @@ extends LlamaEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("DespawnDelay", NbtElement.NUMBER_TYPE)) {
-            this.despawnDelay = nbt.getInt("DespawnDelay");
-        }
+        this.despawnDelay = nbt.getInt("DespawnDelay", 47999);
     }
 
     @Override
@@ -86,7 +84,7 @@ extends LlamaEntity {
     @Override
     public void tickMovement() {
         super.tickMovement();
-        if (!((World)this.getWorld()).isClient) {
+        if (!this.getWorld().isClient) {
             this.tryDespawn();
         }
     }

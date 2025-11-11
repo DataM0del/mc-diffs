@@ -3,6 +3,7 @@
  */
 package net.minecraft.util.profiler;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import net.minecraft.util.profiler.DummyProfiler;
@@ -14,11 +15,13 @@ import net.minecraft.util.profiler.ReadableProfiler;
 public class TickTimeTracker {
     private final LongSupplier timeGetter;
     private final IntSupplier tickGetter;
+    private final BooleanSupplier timeoutDisabled;
     private ReadableProfiler profiler = DummyProfiler.INSTANCE;
 
-    public TickTimeTracker(LongSupplier timeGetter, IntSupplier tickGetter) {
+    public TickTimeTracker(LongSupplier timeGetter, IntSupplier tickGetter, BooleanSupplier timeoutDisabled) {
         this.timeGetter = timeGetter;
         this.tickGetter = tickGetter;
+        this.timeoutDisabled = timeoutDisabled;
     }
 
     public boolean isActive() {
@@ -30,7 +33,7 @@ public class TickTimeTracker {
     }
 
     public void enable() {
-        this.profiler = new ProfilerSystem(this.timeGetter, this.tickGetter, true);
+        this.profiler = new ProfilerSystem(this.timeGetter, this.tickGetter, this.timeoutDisabled);
     }
 
     public Profiler getProfiler() {

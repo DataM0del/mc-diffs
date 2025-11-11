@@ -72,11 +72,19 @@ public abstract class State<O, S> {
         return stringBuilder.toString();
     }
 
+    public final boolean equals(Object object) {
+        return super.equals(object);
+    }
+
+    public int hashCode() {
+        return super.hashCode();
+    }
+
     public Collection<Property<?>> getProperties() {
         return Collections.unmodifiableCollection(this.propertyMap.keySet());
     }
 
-    public <T extends Comparable<T>> boolean contains(Property<T> property) {
+    public boolean contains(Property<?> property) {
         return this.propertyMap.containsKey(property);
     }
 
@@ -97,7 +105,7 @@ public abstract class State<O, S> {
     }
 
     @Nullable
-    public <T extends Comparable<T>> T getNullable(Property<T> property) {
+    private <T extends Comparable<T>> T getNullable(Property<T> property) {
         Comparable<?> comparable = this.propertyMap.get(property);
         if (comparable == null) {
             return null;

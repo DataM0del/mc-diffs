@@ -4,6 +4,7 @@
 package net.minecraft.server.network;
 
 import com.google.common.collect.Lists;
+import com.google.common.collect.Streams;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import java.util.ArrayList;
@@ -11,6 +12,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.component.DataComponentTypes;
@@ -64,7 +67,8 @@ public class EntityTrackerEntry {
     private final Entity entity;
     private final int tickInterval;
     private final boolean alwaysUpdateVelocity;
-    private final Consumer<Packet<?>> receiver;
+    private final Consumer<Packet<?>> watchingSender;
+    private final BiConsumer<Packet<?>, List<UUID>> filteredWatchingSender;
     private final TrackedPosition trackedPos = new TrackedPosition();
     private byte lastYaw;
     private byte lastPitch;
@@ -78,12 +82,13 @@ public class EntityTrackerEntry {
     @Nullable
     private List<DataTracker.SerializedEntry<?>> changedEntries;
 
-    public EntityTrackerEntry(ServerWorld world, Entity entity, int tickInterval, boolean alwaysUpdateVelocity, Consumer<Packet<?>> receiver) {
+    public EntityTrackerEntry(ServerWorld world, Entity entity, int tickInterval, boolean alwaysUpdateVelocity, Consumer<Packet<?>> watchingSender, BiConsumer<Packet<?>, List<UUID>> filteredWatchingSender) {
         this.world = world;
-        this.receiver = receiver;
+        this.watchingSender = watchingSender;
         this.entity = entity;
         this.tickInterval = tickInterval;
         this.alwaysUpdateVelocity = alwaysUpdateVelocity;
+        this.filteredWatchingSender = filteredWatchingSender;
         this.trackedPos.setPos(entity.getSyncedPos());
         this.velocity = entity.getVelocity();
         this.lastYaw = MathHelper.packDegrees(entity.getYaw());
@@ -97,13 +102,8 @@ public class EntityTrackerEntry {
         Entity entity;
         List<Entity> list = this.entity.getPassengerList();
         if (!list.equals(this.lastPassengers)) {
-            this.receiver.accept(new EntityPassengersSetS2CPacket(this.entity));
-            EntityTrackerEntry.streamChangedPassengers(list, this.lastPassengers).forEach(passenger -> {
-                if (passenger instanceof ServerPlayerEntity) {
-                    ServerPlayerEntity lv = (ServerPlayerEntity)passenger;
-                    lv.networkHandler.requestTeleport(lv.getX(), lv.getY(), lv.getZ(), lv.getYaw(), lv.getPitch());
-                }
-            });
+            List<UUID> list2 = this.streamChangedPassengers(list).map(Entity::getUuid).toList();
+            this.filteredWatchingSender.accept(new EntityPassengersSetS2CPacket(this.entity), list2);
             this.lastPassengers = list;
         }
         if ((entity = this.entity) instanceof ItemFrameEntity) {
@@ -130,7 +130,7 @@ public class EntityTrackerEntry {
             boolean bl2 = bl = Math.abs(b - this.lastYaw) >= 1 || Math.abs(c - this.lastPitch) >= 1;
             if (this.entity.hasVehicle()) {
                 if (bl) {
-                    this.receiver.accept(new EntityS2CPacket.Rotate(this.entity.getId(), b, c, this.entity.isOnGround()));
+                    this.watchingSender.accept(new EntityS2CPacket.Rotate(this.entity.getId(), b, c, this.entity.isOnGround()));
                     this.lastYaw = b;
                     this.lastPitch = c;
                 }
@@ -181,13 +181,13 @@ public class EntityTrackerEntry {
                         Entity entity3 = this.entity;
                         if (entity3 instanceof ExplosiveProjectileEntity) {
                             ExplosiveProjectileEntity lv12 = (ExplosiveProjectileEntity)entity3;
-                            this.receiver.accept(new BundleS2CPacket((Iterable<Packet<? super ClientPlayPacketListener>>)List.of(new EntityVelocityUpdateS2CPacket(this.entity.getId(), this.velocity), new ProjectilePowerS2CPacket(lv12.getId(), lv12.accelerationPower))));
+                            this.watchingSender.accept(new BundleS2CPacket((Iterable<Packet<? super ClientPlayPacketListener>>)List.of(new EntityVelocityUpdateS2CPacket(this.entity.getId(), this.velocity), new ProjectilePowerS2CPacket(lv12.getId(), lv12.accelerationPower))));
                         } else {
-                            this.receiver.accept(new EntityVelocityUpdateS2CPacket(this.entity.getId(), this.velocity));
+                            this.watchingSender.accept(new EntityVelocityUpdateS2CPacket(this.entity.getId(), this.velocity));
                         }
                     }
                     if (lv10 != null) {
-                        this.receiver.accept(lv10);
+                        this.watchingSender.accept(lv10);
                     }
                     this.syncEntityData();
                     if (bl4) {
@@ -202,7 +202,7 @@ public class EntityTrackerEntry {
             }
             byte e = MathHelper.packDegrees(this.entity.getHeadYaw());
             if (Math.abs(e - this.lastHeadYaw) >= 1) {
-                this.receiver.accept(new EntitySetHeadYawS2CPacket(this.entity, e));
+                this.watchingSender.accept(new EntitySetHeadYawS2CPacket(this.entity, e));
                 this.lastHeadYaw = e;
             }
             this.entity.velocityDirty = false;
@@ -212,6 +212,10 @@ public class EntityTrackerEntry {
             this.entity.velocityModified = false;
             this.sendSyncPacket(new EntityVelocityUpdateS2CPacket(this.entity));
         }
+    }
+
+    private Stream<Entity> streamChangedPassengers(List<Entity> newPassengers) {
+        return Streams.concat(this.lastPassengers.stream().filter(passenger -> !newPassengers.contains(passenger)), newPassengers.stream().filter(passenger -> !this.lastPassengers.contains(passenger)));
     }
 
     private void tickExperimentalMinecart(ExperimentalMinecartController controller, byte yaw, byte pitch, boolean changedAngles) {
@@ -224,19 +228,15 @@ public class EntityTrackerEntry {
             boolean bl2 = this.trackedPos.subtract(lv2).lengthSquared() >= 7.62939453125E-6;
             boolean bl = bl3 = bl2 || this.trackingTick % 60 == 0;
             if (bl3 || changedAngles || d > 1.0E-7) {
-                this.receiver.accept(new MoveMinecartAlongTrackS2CPacket(this.entity.getId(), List.of(new ExperimentalMinecartController.Step(this.entity.getPos(), this.entity.getVelocity(), this.entity.getYaw(), this.entity.getPitch(), 1.0f))));
+                this.watchingSender.accept(new MoveMinecartAlongTrackS2CPacket(this.entity.getId(), List.of(new ExperimentalMinecartController.Step(this.entity.getPos(), this.entity.getVelocity(), this.entity.getYaw(), this.entity.getPitch(), 1.0f))));
             }
         } else {
-            this.receiver.accept(new MoveMinecartAlongTrackS2CPacket(this.entity.getId(), List.copyOf(controller.stagingLerpSteps)));
+            this.watchingSender.accept(new MoveMinecartAlongTrackS2CPacket(this.entity.getId(), List.copyOf(controller.stagingLerpSteps)));
             controller.stagingLerpSteps.clear();
         }
         this.lastYaw = yaw;
         this.lastPitch = pitch;
         this.trackedPos.setPos(this.entity.getPos());
-    }
-
-    private static Stream<Entity> streamChangedPassengers(List<Entity> passengers, List<Entity> lastPassengers) {
-        return lastPassengers.stream().filter(passenger -> !passengers.contains(passenger));
     }
 
     public void stopTracking(ServerPlayerEntity player) {
@@ -335,7 +335,7 @@ public class EntityTrackerEntry {
     }
 
     private void sendSyncPacket(Packet<?> packet) {
-        this.receiver.accept(packet);
+        this.watchingSender.accept(packet);
         if (this.entity instanceof ServerPlayerEntity) {
             ((ServerPlayerEntity)this.entity).networkHandler.sendPacket(packet);
         }

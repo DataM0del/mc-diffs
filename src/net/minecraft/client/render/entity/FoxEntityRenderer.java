@@ -46,7 +46,7 @@ extends AgeableMobEntityRenderer<FoxEntity, FoxEntityRenderState, FoxEntityModel
 
     @Override
     public Identifier getTexture(FoxEntityRenderState arg) {
-        if (arg.type == FoxEntity.Type.RED) {
+        if (arg.type == FoxEntity.Variant.RED) {
             return arg.sleeping ? SLEEPING_TEXTURE : TEXTURE;
         }
         return arg.sleeping ? SLEEPING_SNOW_TEXTURE : SNOW_TEXTURE;

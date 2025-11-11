@@ -11,6 +11,7 @@ import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.DynamicOps;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -18,8 +19,6 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
@@ -103,20 +102,20 @@ extends DataFix {
             dynamic2 = dynamic2.set("id", dynamic.createString(params));
         } else {
             dynamic2 = dynamic2.set("id", dynamic.createString(params.substring(0, i)));
-            NbtCompound lv = ParticleUnflatteningFix.tryParse(params.substring(i));
-            if (lv != null) {
-                dynamic2 = dynamic2.set("tag", new Dynamic<NbtCompound>(NbtOps.INSTANCE, lv).convert(dynamic.getOps()));
+            Dynamic dynamic3 = ParticleUnflatteningFix.tryParse(dynamic.getOps(), params.substring(i));
+            if (dynamic3 != null) {
+                dynamic2 = dynamic2.set("tag", dynamic3);
             }
         }
         return dynamic.set("item", dynamic2);
     }
 
     @Nullable
-    private static NbtCompound tryParse(String snbt) {
+    private static <T> Dynamic<T> tryParse(DynamicOps<T> dynamicOps, String string) {
         try {
-            return StringNbtReader.parse(snbt);
+            return new Dynamic<T>(dynamicOps, StringNbtReader.fromOps(dynamicOps).read(string));
         } catch (Exception exception) {
-            LOGGER.warn("Failed to parse tag: {}", (Object)snbt, (Object)exception);
+            LOGGER.warn("Failed to parse tag: {}", (Object)string, (Object)exception);
             return null;
         }
     }

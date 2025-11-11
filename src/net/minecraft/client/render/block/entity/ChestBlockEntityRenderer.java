@@ -33,6 +33,7 @@ import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 @Environment(value=EnvType.CLIENT)
@@ -55,7 +56,7 @@ implements BlockEntityRenderer<T> {
     }
 
     @Override
-    public void render(T entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+    public void render(T entity, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay, Vec3d cameraPos) {
         World lv = ((BlockEntity)entity).getWorld();
         boolean bl = lv != null;
         BlockState lv2 = bl ? ((BlockEntity)entity).getCachedState() : (BlockState)Blocks.CHEST.getDefaultState().with(ChestBlock.FACING, Direction.SOUTH);
@@ -72,7 +73,7 @@ implements BlockEntityRenderer<T> {
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-g));
         matrices.translate(-0.5f, -0.5f, -0.5f);
         DoubleBlockProperties.PropertySource<Object> lv6 = bl ? lv5.getBlockEntitySource(lv2, lv, ((BlockEntity)entity).getPos(), true) : DoubleBlockProperties.PropertyRetriever::getFallback;
-        float h = lv6.apply(ChestBlock.getAnimationProgressRetriever((LidOpenable)entity)).get(tickDelta);
+        float h = lv6.apply(ChestBlock.getAnimationProgressRetriever((LidOpenable)entity)).get(tickProgress);
         h = 1.0f - h;
         h = 1.0f - h * h * h;
         int k = ((Int2IntFunction)lv6.apply(new LightmapCoordinatesRetriever())).applyAsInt(light);

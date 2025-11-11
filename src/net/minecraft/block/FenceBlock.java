@@ -4,6 +4,7 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.function.Function;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -33,21 +34,21 @@ import net.minecraft.world.tick.ScheduledTickView;
 public class FenceBlock
 extends HorizontalConnectingBlock {
     public static final MapCodec<FenceBlock> CODEC = FenceBlock.createCodec(FenceBlock::new);
-    private final VoxelShape[] cullingShapes;
+    private final Function<BlockState, VoxelShape> cullingShapeFunction;
 
     public MapCodec<FenceBlock> getCodec() {
         return CODEC;
     }
 
     public FenceBlock(AbstractBlock.Settings arg) {
-        super(2.0f, 2.0f, 16.0f, 16.0f, 24.0f, arg);
+        super(4.0f, 16.0f, 4.0f, 16.0f, 24.0f, arg);
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(NORTH, false)).with(EAST, false)).with(SOUTH, false)).with(WEST, false)).with(WATERLOGGED, false));
-        this.cullingShapes = this.createShapes(2.0f, 1.0f, 16.0f, 6.0f, 15.0f);
+        this.cullingShapeFunction = this.createShapeFunction(4.0f, 16.0f, 2.0f, 6.0f, 15.0f);
     }
 
     @Override
     protected VoxelShape getCullingShape(BlockState state) {
-        return this.cullingShapes[this.getShapeIndex(state)];
+        return this.cullingShapeFunction.apply(state);
     }
 
     @Override

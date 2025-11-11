@@ -7,6 +7,8 @@
  */
 package net.minecraft.client.texture;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.ArrayList;
@@ -133,9 +135,9 @@ AutoCloseable {
         return new Animation(List.copyOf(list), k, metadata.interpolate());
     }
 
-    void upload(int x, int y, int unpackSkipPixels, int unpackSkipRows, NativeImage[] images) {
+    void upload(int x, int y, int unpackSkipPixels, int unpackSkipRows, NativeImage[] images, GpuTexture texture) {
         for (int m = 0; m < this.mipmapLevelsImages.length; ++m) {
-            images[m].upload(m, x >> m, y >> m, unpackSkipPixels >> m, unpackSkipRows >> m, this.width >> m, this.height >> m, false);
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, images[m], m, x >> m, y >> m, this.width >> m, this.height >> m, unpackSkipPixels >> m, unpackSkipRows >> m);
         }
     }
 
@@ -188,11 +190,11 @@ AutoCloseable {
         return ColorHelper.getAlpha(this.image.getColorArgb(l, m)) == 0;
     }
 
-    public void upload(int x, int y) {
+    public void upload(int x, int y, GpuTexture texture) {
         if (this.animation != null) {
-            this.animation.upload(x, y);
+            this.animation.upload(x, y, texture);
         } else {
-            this.upload(x, y, 0, 0, this.mipmapLevelsImages);
+            this.upload(x, y, 0, 0, this.mipmapLevelsImages, texture);
         }
     }
 
@@ -216,18 +218,18 @@ AutoCloseable {
             return frame / this.frameCount;
         }
 
-        void upload(int x, int y, int frame) {
+        void upload(int x, int y, int frame, GpuTexture texture) {
             int l = this.getFrameX(frame) * SpriteContents.this.width;
             int m = this.getFrameY(frame) * SpriteContents.this.height;
-            SpriteContents.this.upload(x, y, l, m, SpriteContents.this.mipmapLevelsImages);
+            SpriteContents.this.upload(x, y, l, m, SpriteContents.this.mipmapLevelsImages, texture);
         }
 
         public Animator createAnimator() {
             return new AnimatorImpl(SpriteContents.this, this, this.interpolation ? new Interpolation() : null);
         }
 
-        public void upload(int x, int y) {
-            this.upload(x, y, this.frames.get((int)0).index);
+        public void upload(int x, int y, GpuTexture texture) {
+            this.upload(x, y, this.frames.get((int)0).index, texture);
         }
 
         public IntStream getDistinctFrameCount() {
@@ -254,7 +256,7 @@ AutoCloseable {
         }
 
         @Override
-        public void tick(int x, int y) {
+        public void tick(int x, int y, GpuTexture texture) {
             ++this.currentTime;
             AnimationFrame lv = this.animation.frames.get(this.frame);
             if (this.currentTime >= lv.time) {
@@ -263,10 +265,10 @@ AutoCloseable {
                 this.currentTime = 0;
                 int l = this.animation.frames.get((int)this.frame).index;
                 if (k != l) {
-                    this.animation.upload(x, y, l);
+                    this.animation.upload(x, y, l, texture);
                 }
             } else if (this.interpolation != null) {
-                this.interpolation.apply(x, y, this);
+                this.interpolation.method_24128(x, y, this, texture);
             }
         }
 
@@ -292,13 +294,13 @@ AutoCloseable {
             }
         }
 
-        void apply(int x, int y, AnimatorImpl animator) {
-            Animation lv = animator.animation;
+        void method_24128(int i, int j, AnimatorImpl arg, GpuTexture gpuTexture) {
+            Animation lv = arg.animation;
             List<AnimationFrame> list = lv.frames;
-            AnimationFrame lv2 = list.get(animator.frame);
-            float f = (float)animator.currentTime / (float)lv2.time;
+            AnimationFrame lv2 = list.get(arg.frame);
+            float f = (float)arg.currentTime / (float)lv2.time;
             int k = lv2.index;
-            int l = list.get((int)((animator.frame + 1) % list.size())).index;
+            int l = list.get((int)((arg.frame + 1) % list.size())).index;
             if (k != l) {
                 for (int m = 0; m < this.images.length; ++m) {
                     int n = SpriteContents.this.width >> m;
@@ -311,7 +313,7 @@ AutoCloseable {
                         }
                     }
                 }
-                SpriteContents.this.upload(x, y, 0, 0, this.images);
+                SpriteContents.this.upload(i, j, 0, 0, this.images, gpuTexture);
             }
         }
 

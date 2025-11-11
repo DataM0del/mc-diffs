@@ -109,9 +109,6 @@ implements Angerable {
         if (this.getTarget() != null) {
             this.tickAngerPassing();
         }
-        if (this.hasAngerTime()) {
-            this.playerHitTimer = this.age;
-        }
         super.mobTick(world);
     }
 
@@ -150,9 +147,6 @@ implements Angerable {
         if (this.getTarget() == null && target != null) {
             this.angrySoundDelay = ANGRY_SOUND_DELAY_RANGE.get(this.random);
             this.angerPassingCooldown = ANGER_PASSING_COOLDOWN_RANGE.get(this.random);
-        }
-        if (target instanceof PlayerEntity) {
-            this.setAttacking((PlayerEntity)target);
         }
         super.setTarget(target);
     }

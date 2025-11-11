@@ -102,8 +102,8 @@ extends ProjectileEntity {
         this.setVelocity(lv);
         this.setYaw((float)(MathHelper.atan2(lv.x, lv.z) * 57.2957763671875));
         this.setPitch((float)(MathHelper.atan2(lv.y, lv.horizontalLength()) * 57.2957763671875));
-        this.prevYaw = this.getYaw();
-        this.prevPitch = this.getPitch();
+        this.lastYaw = this.getYaw();
+        this.lastPitch = this.getPitch();
     }
 
     @Override
@@ -136,10 +136,6 @@ extends ProjectileEntity {
     public boolean shouldRender(double distance) {
         double e = 64.0;
         return distance < 4096.0;
-    }
-
-    @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
     }
 
     @Override
@@ -436,7 +432,9 @@ extends ProjectileEntity {
 
     @Override
     public void handleStatus(byte status) {
-        if (status == EntityStatuses.PULL_HOOKED_ENTITY && this.getWorld().isClient && this.hookedEntity instanceof PlayerEntity && ((PlayerEntity)this.hookedEntity).isMainPlayer()) {
+        PlayerEntity lv;
+        Entity entity;
+        if (status == EntityStatuses.PULL_HOOKED_ENTITY && this.getWorld().isClient && (entity = this.hookedEntity) instanceof PlayerEntity && (lv = (PlayerEntity)entity).isMainPlayer()) {
             this.pullHookedEntity(this.hookedEntity);
         }
         super.handleStatus(status);
@@ -482,8 +480,9 @@ extends ProjectileEntity {
 
     @Nullable
     public PlayerEntity getPlayerOwner() {
+        PlayerEntity lv2;
         Entity lv = this.getOwner();
-        return lv instanceof PlayerEntity ? (PlayerEntity)lv : null;
+        return lv instanceof PlayerEntity ? (lv2 = (PlayerEntity)lv) : null;
     }
 
     @Nullable

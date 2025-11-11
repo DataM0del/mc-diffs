@@ -13,6 +13,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.StructureBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.block.entity.StructureBoxRendering;
 import net.minecraft.block.enums.StructureBlockMode;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -36,29 +37,45 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public class StructureBlockBlockEntity
-extends BlockEntity {
+extends BlockEntity
+implements StructureBoxRendering {
     private static final int field_31367 = 5;
     public static final int field_31364 = 48;
     public static final int field_31365 = 48;
     public static final String AUTHOR_KEY = "author";
+    private static final String DEFAULT_AUTHOR = "";
+    private static final String DEFAULT_METADATA = "";
+    private static final BlockPos DEFAULT_OFFSET = new BlockPos(0, 1, 0);
+    private static final Vec3i DEFAULT_SIZE = Vec3i.ZERO;
+    private static final BlockRotation DEFAULT_ROTATION = BlockRotation.NONE;
+    private static final BlockMirror DEFAULT_MIRROR = BlockMirror.NONE;
+    private static final boolean DEFAULT_IGNORE_ENTITIES = true;
+    private static final boolean DEFAULT_STRICT = false;
+    private static final boolean DEFAULT_POWERED = false;
+    private static final boolean DEFAULT_SHOW_AIR = false;
+    private static final boolean DEFAULT_SHOW_BOUNDING_BOX = true;
+    private static final float DEFAULT_INTEGRITY = 1.0f;
+    private static final long DEFAULT_SEED = 0L;
     @Nullable
     private Identifier templateName;
     private String author = "";
     private String metadata = "";
-    private BlockPos offset = new BlockPos(0, 1, 0);
-    private Vec3i size = Vec3i.ZERO;
+    private BlockPos offset = DEFAULT_OFFSET;
+    private Vec3i size = DEFAULT_SIZE;
     private BlockMirror mirror = BlockMirror.NONE;
     private BlockRotation rotation = BlockRotation.NONE;
     private StructureBlockMode mode;
     private boolean ignoreEntities = true;
-    private boolean powered;
-    private boolean showAir;
+    private boolean strict = false;
+    private boolean powered = false;
+    private boolean showAir = false;
     private boolean showBoundingBox = true;
     private float integrity = 1.0f;
-    private long seed;
+    private long seed = 0L;
 
     public StructureBlockBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityType.STRUCTURE_BLOCK, pos, state);
@@ -77,10 +94,11 @@ extends BlockEntity {
         nbt.putInt("sizeX", this.size.getX());
         nbt.putInt("sizeY", this.size.getY());
         nbt.putInt("sizeZ", this.size.getZ());
-        nbt.putString("rotation", this.rotation.toString());
-        nbt.putString("mirror", this.mirror.toString());
-        nbt.putString("mode", this.mode.toString());
+        nbt.put("rotation", BlockRotation.ENUM_NAME_CODEC, this.rotation);
+        nbt.put("mirror", BlockMirror.ENUM_NAME_CODEC, this.mirror);
+        nbt.put("mode", StructureBlockMode.CODEC, this.mode);
         nbt.putBoolean("ignoreEntities", this.ignoreEntities);
+        nbt.putBoolean("strict", this.strict);
         nbt.putBoolean("powered", this.powered);
         nbt.putBoolean("showair", this.showAir);
         nbt.putBoolean("showboundingbox", this.showBoundingBox);
@@ -91,38 +109,27 @@ extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.setTemplateName(nbt.getString("name"));
-        this.author = nbt.getString(AUTHOR_KEY);
-        this.metadata = nbt.getString("metadata");
-        int i = MathHelper.clamp(nbt.getInt("posX"), -48, 48);
-        int j = MathHelper.clamp(nbt.getInt("posY"), -48, 48);
-        int k = MathHelper.clamp(nbt.getInt("posZ"), -48, 48);
+        this.setTemplateName(nbt.getString("name", ""));
+        this.author = nbt.getString(AUTHOR_KEY, "");
+        this.metadata = nbt.getString("metadata", "");
+        int i = MathHelper.clamp(nbt.getInt("posX", DEFAULT_OFFSET.getX()), -48, 48);
+        int j = MathHelper.clamp(nbt.getInt("posY", DEFAULT_OFFSET.getY()), -48, 48);
+        int k = MathHelper.clamp(nbt.getInt("posZ", DEFAULT_OFFSET.getZ()), -48, 48);
         this.offset = new BlockPos(i, j, k);
-        int l = MathHelper.clamp(nbt.getInt("sizeX"), 0, 48);
-        int m = MathHelper.clamp(nbt.getInt("sizeY"), 0, 48);
-        int n = MathHelper.clamp(nbt.getInt("sizeZ"), 0, 48);
+        int l = MathHelper.clamp(nbt.getInt("sizeX", DEFAULT_SIZE.getX()), 0, 48);
+        int m = MathHelper.clamp(nbt.getInt("sizeY", DEFAULT_SIZE.getY()), 0, 48);
+        int n = MathHelper.clamp(nbt.getInt("sizeZ", DEFAULT_SIZE.getZ()), 0, 48);
         this.size = new Vec3i(l, m, n);
-        try {
-            this.rotation = BlockRotation.valueOf(nbt.getString("rotation"));
-        } catch (IllegalArgumentException illegalArgumentException) {
-            this.rotation = BlockRotation.NONE;
-        }
-        try {
-            this.mirror = BlockMirror.valueOf(nbt.getString("mirror"));
-        } catch (IllegalArgumentException illegalArgumentException) {
-            this.mirror = BlockMirror.NONE;
-        }
-        try {
-            this.mode = StructureBlockMode.valueOf(nbt.getString("mode"));
-        } catch (IllegalArgumentException illegalArgumentException) {
-            this.mode = StructureBlockMode.DATA;
-        }
-        this.ignoreEntities = nbt.getBoolean("ignoreEntities");
-        this.powered = nbt.getBoolean("powered");
-        this.showAir = nbt.getBoolean("showair");
-        this.showBoundingBox = nbt.getBoolean("showboundingbox");
-        this.integrity = nbt.contains("integrity") ? nbt.getFloat("integrity") : 1.0f;
-        this.seed = nbt.getLong("seed");
+        this.rotation = nbt.get("rotation", BlockRotation.ENUM_NAME_CODEC).orElse(DEFAULT_ROTATION);
+        this.mirror = nbt.get("mirror", BlockMirror.ENUM_NAME_CODEC).orElse(DEFAULT_MIRROR);
+        this.mode = nbt.get("mode", StructureBlockMode.CODEC).orElse(StructureBlockMode.DATA);
+        this.ignoreEntities = nbt.getBoolean("ignoreEntities", true);
+        this.strict = nbt.getBoolean("strict", false);
+        this.powered = nbt.getBoolean("powered", false);
+        this.showAir = nbt.getBoolean("showair", false);
+        this.showBoundingBox = nbt.getBoolean("showboundingbox", true);
+        this.integrity = nbt.getFloat("integrity", 1.0f);
+        this.seed = nbt.getLong("seed", 0L);
         this.updateBlockMode();
     }
 
@@ -232,8 +239,16 @@ extends BlockEntity {
         return this.ignoreEntities;
     }
 
+    public boolean isStrict() {
+        return this.strict;
+    }
+
     public void setIgnoreEntities(boolean ignoreEntities) {
         this.ignoreEntities = ignoreEntities;
+    }
+
+    public void setStrict(boolean bl) {
+        this.strict = bl;
     }
 
     public float getIntegrity() {
@@ -303,25 +318,30 @@ extends BlockEntity {
         return this.saveStructure(true);
     }
 
-    public boolean saveStructure(boolean interactive) {
-        StructureTemplate lv4;
-        if (this.templateName == null) {
+    public boolean saveStructure(boolean toDisk) {
+        World world;
+        if (this.templateName == null || !((world = this.world) instanceof ServerWorld)) {
             return false;
         }
-        BlockPos lv = this.getPos().add(this.offset);
-        ServerWorld lv2 = (ServerWorld)this.world;
-        StructureTemplateManager lv3 = lv2.getStructureTemplateManager();
+        ServerWorld lv = (ServerWorld)world;
+        BlockPos lv2 = this.getPos().add(this.offset);
+        return StructureBlockBlockEntity.saveStructure(lv, this.templateName, lv2, this.size, this.ignoreEntities, this.author, toDisk);
+    }
+
+    public static boolean saveStructure(ServerWorld world, Identifier templateId, BlockPos start, Vec3i size, boolean ignoreEntities, String author, boolean toDisk) {
+        StructureTemplate lv2;
+        StructureTemplateManager lv = world.getStructureTemplateManager();
         try {
-            lv4 = lv3.getTemplateOrBlank(this.templateName);
-        } catch (InvalidIdentifierException lv5) {
+            lv2 = lv.getTemplateOrBlank(templateId);
+        } catch (InvalidIdentifierException lv3) {
             return false;
         }
-        lv4.saveFromWorld(this.world, lv, this.size, !this.ignoreEntities, Blocks.STRUCTURE_VOID);
-        lv4.setAuthor(this.author);
-        if (interactive) {
+        lv2.saveFromWorld(world, start, size, !ignoreEntities, Blocks.STRUCTURE_VOID);
+        lv2.setAuthor(author);
+        if (toDisk) {
             try {
-                return lv3.saveTemplate(this.templateName);
-            } catch (InvalidIdentifierException lv5) {
+                return lv.saveTemplate(templateId);
+            } catch (InvalidIdentifierException lv3) {
                 return false;
             }
         }
@@ -383,12 +403,12 @@ extends BlockEntity {
 
     private void loadAndPlaceStructure(ServerWorld world, StructureTemplate template) {
         this.loadStructure(template);
-        StructurePlacementData lv = new StructurePlacementData().setMirror(this.mirror).setRotation(this.rotation).setIgnoreEntities(this.ignoreEntities);
+        StructurePlacementData lv = new StructurePlacementData().setMirror(this.mirror).setRotation(this.rotation).setIgnoreEntities(this.ignoreEntities).setUpdateNeighbors(this.strict);
         if (this.integrity < 1.0f) {
             lv.clearProcessors().addProcessor(new BlockRotStructureProcessor(MathHelper.clamp(this.integrity, 0.0f, 1.0f))).setRandom(StructureBlockBlockEntity.createRandom(this.seed));
         }
         BlockPos lv2 = this.getPos().add(this.offset);
-        template.place(world, lv2, lv2, lv, StructureBlockBlockEntity.createRandom(this.seed), 2);
+        template.place(world, lv2, lv2, lv, StructureBlockBlockEntity.createRandom(this.seed), Block.NOTIFY_LISTENERS | (this.strict ? Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS : 0));
     }
 
     public void unloadStructure() {
@@ -435,6 +455,164 @@ extends BlockEntity {
 
     public void setShowBoundingBox(boolean showBoundingBox) {
         this.showBoundingBox = showBoundingBox;
+    }
+
+    @Override
+    public StructureBoxRendering.RenderMode getRenderMode() {
+        if (this.mode != StructureBlockMode.SAVE && this.mode != StructureBlockMode.LOAD) {
+            return StructureBoxRendering.RenderMode.NONE;
+        }
+        if (this.mode == StructureBlockMode.SAVE && this.showAir) {
+            return StructureBoxRendering.RenderMode.BOX_AND_INVISIBLE_BLOCKS;
+        }
+        if (this.mode == StructureBlockMode.SAVE || this.showBoundingBox) {
+            return StructureBoxRendering.RenderMode.BOX;
+        }
+        return StructureBoxRendering.RenderMode.NONE;
+    }
+
+    @Override
+    public StructureBoxRendering.StructureBox getStructureBox() {
+        int q;
+        int p;
+        int o;
+        int m;
+        BlockPos lv = this.getOffset();
+        Vec3i lv2 = this.getSize();
+        int i = lv.getX();
+        int j = lv.getZ();
+        int k = lv.getY();
+        int l = k + lv2.getY();
+        return StructureBoxRendering.StructureBox.create(o, k, p, q, l, switch (this.rotation) {
+            case BlockRotation.CLOCKWISE_90 -> {
+                o = (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                }) < 0 ? i : i + 1;
+                p = m < 0 ? j + 1 : j;
+                q = o - (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                });
+                yield p + m;
+            }
+            case BlockRotation.CLOCKWISE_180 -> {
+                o = m < 0 ? i : i + 1;
+                p = (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                }) < 0 ? j : j + 1;
+                q = o - m;
+                yield p - (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                });
+            }
+            case BlockRotation.COUNTERCLOCKWISE_90 -> {
+                o = (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                }) < 0 ? i + 1 : i;
+                p = m < 0 ? j : j + 1;
+                q = o + (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                });
+                yield p - m;
+            }
+            default -> {
+                o = m < 0 ? i + 1 : i;
+                p = (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                }) < 0 ? j + 1 : j;
+                q = o + m;
+                yield p + (switch (this.mirror) {
+                    case BlockMirror.LEFT_RIGHT -> {
+                        m = lv2.getX();
+                        yield -lv2.getZ();
+                    }
+                    case BlockMirror.FRONT_BACK -> {
+                        m = -lv2.getX();
+                        yield lv2.getZ();
+                    }
+                    default -> {
+                        m = lv2.getX();
+                        yield lv2.getZ();
+                    }
+                });
+            }
+        });
     }
 
     public /* synthetic */ Packet toUpdatePacket() {

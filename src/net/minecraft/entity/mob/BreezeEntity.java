@@ -159,7 +159,7 @@ extends HostileEntity {
         Vec3d lv2 = this.getVelocity();
         Vec3d lv3 = this.getPos().add(lv2).add(0.0, 0.1f, 0.0);
         for (int i = 0; i < 3; ++i) {
-            this.getWorld().addParticle(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
         }
     }
 
@@ -175,7 +175,7 @@ extends HostileEntity {
             return;
         }
         for (int j = 0; j < count; ++j) {
-            this.getWorld().addParticle(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv3), lv2.x, lv2.y, lv2.z, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv3), lv2.x, lv2.y, lv2.z, 0.0, 0.0, 0.0);
         }
     }
 
@@ -184,13 +184,13 @@ extends HostileEntity {
         if (this.getTarget() != null && this.isOnGround()) {
             return;
         }
-        this.getWorld().playSoundFromEntity(this, this.getAmbientSound(), this.getSoundCategory(), 1.0f, 1.0f);
+        this.getWorld().playSoundFromEntityClient(this, this.getAmbientSound(), this.getSoundCategory(), 1.0f, 1.0f);
     }
 
     public void playWhirlSound() {
         float f = 0.7f + 0.4f * this.random.nextFloat();
         float g = 0.8f + 0.2f * this.random.nextFloat();
-        this.getWorld().playSoundFromEntity(this, SoundEvents.ENTITY_BREEZE_WHIRL, this.getSoundCategory(), g, f);
+        this.getWorld().playSoundFromEntityClient(this, SoundEvents.ENTITY_BREEZE_WHIRL, this.getSoundCategory(), g, f);
     }
 
     @Override
@@ -278,11 +278,11 @@ extends HostileEntity {
     }
 
     @Override
-    public boolean handleFallDamage(float fallDistance, float damageMultiplier, DamageSource damageSource) {
-        if (fallDistance > 3.0f) {
+    public boolean handleFallDamage(double fallDistance, float damagePerDistance, DamageSource damageSource) {
+        if (fallDistance > 3.0) {
             this.playSound(SoundEvents.ENTITY_BREEZE_LAND, 1.0f, 1.0f);
         }
-        return super.handleFallDamage(fallDistance, damageMultiplier, damageSource);
+        return super.handleFallDamage(fallDistance, damagePerDistance, damageSource);
     }
 
     @Override

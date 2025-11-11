@@ -111,7 +111,7 @@ public class LocateCommand {
         BlockPos lv = result.getFirst();
         int i = includeY ? MathHelper.floor(MathHelper.sqrt((float)currentPos.getSquaredDistance(lv))) : MathHelper.floor(LocateCommand.getDistance(currentPos.getX(), currentPos.getZ(), lv.getX(), lv.getZ()));
         String string3 = includeY ? String.valueOf(lv.getY()) : "~";
-        MutableText lv2 = Texts.bracketed(Text.translatable("chat.coordinates", lv.getX(), string3, lv.getZ())).styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + lv.getX() + " " + string3 + " " + lv.getZ())).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.translatable("chat.coordinates.tooltip"))));
+        MutableText lv2 = Texts.bracketed(Text.translatable("chat.coordinates", lv.getX(), string3, lv.getZ())).styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new ClickEvent.SuggestCommand("/tp @s " + lv.getX() + " " + string3 + " " + lv.getZ())).withHoverEvent(new HoverEvent.ShowText(Text.translatable("chat.coordinates.tooltip"))));
         source.sendFeedback(() -> Text.translatable(successMessage, entryString, lv2, i), false);
         LOGGER.info("Locating element " + entryString + " took " + timeTaken.toMillis() + " ms");
         return i;

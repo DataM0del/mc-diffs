@@ -12,12 +12,9 @@ import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
@@ -58,16 +55,10 @@ extends Inventory {
     }
 
     default public boolean readLootTable(NbtCompound nbt) {
-        if (nbt.contains(LOOT_TABLE_KEY, NbtElement.STRING_TYPE)) {
-            this.setLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.of(nbt.getString(LOOT_TABLE_KEY))));
-            if (nbt.contains(LOOT_TABLE_SEED_KEY, NbtElement.LONG_TYPE)) {
-                this.setLootTableSeed(nbt.getLong(LOOT_TABLE_SEED_KEY));
-            } else {
-                this.setLootTableSeed(0L);
-            }
-            return true;
-        }
-        return false;
+        RegistryKey lv = nbt.get(LOOT_TABLE_KEY, LootTable.TABLE_KEY).orElse(null);
+        this.setLootTable(lv);
+        this.setLootTableSeed(nbt.getLong(LOOT_TABLE_SEED_KEY, 0L));
+        return lv != null;
     }
 
     default public boolean writeLootTable(NbtCompound nbt) {
@@ -75,7 +66,7 @@ extends Inventory {
         if (lv == null) {
             return false;
         }
-        nbt.putString(LOOT_TABLE_KEY, lv.getValue().toString());
+        nbt.put(LOOT_TABLE_KEY, LootTable.TABLE_KEY, lv);
         long l = this.getLootTableSeed();
         if (l != 0L) {
             nbt.putLong(LOOT_TABLE_SEED_KEY, l);

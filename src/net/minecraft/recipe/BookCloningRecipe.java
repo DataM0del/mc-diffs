@@ -6,13 +6,12 @@ package net.minecraft.recipe;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.WrittenBookItem;
 import net.minecraft.recipe.RecipeSerializer;
 import net.minecraft.recipe.SpecialCraftingRecipe;
 import net.minecraft.recipe.book.CraftingRecipeCategory;
 import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.world.World;
 
@@ -32,14 +31,14 @@ extends SpecialCraftingRecipe {
         for (int i = 0; i < arg.size(); ++i) {
             ItemStack lv = arg.getStackInSlot(i);
             if (lv.isEmpty()) continue;
-            if (lv.isOf(Items.WRITTEN_BOOK)) {
+            if (lv.contains(DataComponentTypes.WRITTEN_BOOK_CONTENT)) {
                 if (bl2) {
                     return false;
                 }
                 bl2 = true;
                 continue;
             }
-            if (lv.isOf(Items.WRITABLE_BOOK)) {
+            if (lv.isIn(ItemTags.BOOK_CLONING_TARGET)) {
                 bl = true;
                 continue;
             }
@@ -55,14 +54,14 @@ extends SpecialCraftingRecipe {
         for (int j = 0; j < arg.size(); ++j) {
             ItemStack lv2 = arg.getStackInSlot(j);
             if (lv2.isEmpty()) continue;
-            if (lv2.isOf(Items.WRITTEN_BOOK)) {
+            if (lv2.contains(DataComponentTypes.WRITTEN_BOOK_CONTENT)) {
                 if (!lv.isEmpty()) {
                     return ItemStack.EMPTY;
                 }
                 lv = lv2;
                 continue;
             }
-            if (lv2.isOf(Items.WRITABLE_BOOK)) {
+            if (lv2.isIn(ItemTags.BOOK_CLONING_TARGET)) {
                 ++i;
                 continue;
             }
@@ -91,7 +90,7 @@ extends SpecialCraftingRecipe {
                 lv.set(i, lv3);
                 continue;
             }
-            if (!(lv2.getItem() instanceof WrittenBookItem)) continue;
+            if (!lv2.contains(DataComponentTypes.WRITTEN_BOOK_CONTENT)) continue;
             lv.set(i, lv2.copyWithCount(1));
             break;
         }

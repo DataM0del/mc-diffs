@@ -5,7 +5,6 @@ package net.minecraft.nbt.scanner;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.function.Consumer;
 import net.minecraft.nbt.NbtByte;
 import net.minecraft.nbt.NbtByteArray;
 import net.minecraft.nbt.NbtCompound;
@@ -26,22 +25,23 @@ import org.jetbrains.annotations.Nullable;
 
 public class NbtCollector
 implements NbtScanner {
-    private String currentKey = "";
-    @Nullable
-    private NbtElement root;
-    private final Deque<Consumer<NbtElement>> stack = new ArrayDeque<Consumer<NbtElement>>();
+    private final Deque<Node> queue = new ArrayDeque<Node>();
+
+    public NbtCollector() {
+        this.queue.addLast(new RootNode());
+    }
 
     @Nullable
     public NbtElement getRoot() {
-        return this.root;
+        return this.queue.getFirst().getValue();
     }
 
     protected int getDepth() {
-        return this.stack.size();
+        return this.queue.size() - 1;
     }
 
     private void append(NbtElement nbt) {
-        this.stack.getLast().accept(nbt);
+        this.queue.getLast().append(nbt);
     }
 
     @Override
@@ -128,45 +128,105 @@ implements NbtScanner {
 
     @Override
     public NbtScanner.NestedResult startSubNbt(NbtType<?> type, String key) {
-        this.currentKey = key;
+        this.queue.getLast().setKey(key);
         this.pushStack(type);
         return NbtScanner.NestedResult.ENTER;
     }
 
     private void pushStack(NbtType<?> type) {
         if (type == NbtList.TYPE) {
-            NbtList lv = new NbtList();
-            this.append(lv);
-            this.stack.addLast(lv::add);
+            this.queue.addLast(new ListNode());
         } else if (type == NbtCompound.TYPE) {
-            NbtCompound lv2 = new NbtCompound();
-            this.append(lv2);
-            this.stack.addLast(nbt -> lv2.put(this.currentKey, (NbtElement)nbt));
+            this.queue.addLast(new CompoundNode());
         }
     }
 
     @Override
     public NbtScanner.Result endNested() {
-        this.stack.removeLast();
+        Node lv = this.queue.removeLast();
+        NbtElement lv2 = lv.getValue();
+        if (lv2 != null) {
+            this.queue.getLast().append(lv2);
+        }
         return NbtScanner.Result.CONTINUE;
     }
 
     @Override
     public NbtScanner.Result start(NbtType<?> rootType) {
-        if (rootType == NbtList.TYPE) {
-            NbtList lv = new NbtList();
-            this.root = lv;
-            this.stack.addLast(lv::add);
-        } else if (rootType == NbtCompound.TYPE) {
-            NbtCompound lv2 = new NbtCompound();
-            this.root = lv2;
-            this.stack.addLast(nbt -> lv2.put(this.currentKey, (NbtElement)nbt));
-        } else {
-            this.stack.addLast(nbt -> {
-                this.root = nbt;
-            });
-        }
+        this.pushStack(rootType);
         return NbtScanner.Result.CONTINUE;
+    }
+
+    static class RootNode
+    implements Node {
+        @Nullable
+        private NbtElement value;
+
+        RootNode() {
+        }
+
+        @Override
+        public void append(NbtElement value) {
+            this.value = value;
+        }
+
+        @Override
+        @Nullable
+        public NbtElement getValue() {
+            return this.value;
+        }
+    }
+
+    static interface Node {
+        default public void setKey(String key) {
+        }
+
+        public void append(NbtElement var1);
+
+        @Nullable
+        public NbtElement getValue();
+    }
+
+    static class ListNode
+    implements Node {
+        private final NbtList value = new NbtList();
+
+        ListNode() {
+        }
+
+        @Override
+        public void append(NbtElement value) {
+            this.value.unwrapAndAdd(value);
+        }
+
+        @Override
+        public NbtElement getValue() {
+            return this.value;
+        }
+    }
+
+    static class CompoundNode
+    implements Node {
+        private final NbtCompound value = new NbtCompound();
+        private String key = "";
+
+        CompoundNode() {
+        }
+
+        @Override
+        public void setKey(String key) {
+            this.key = key;
+        }
+
+        @Override
+        public void append(NbtElement value) {
+            this.value.put(this.key, value);
+        }
+
+        @Override
+        public NbtElement getValue() {
+            return this.value;
+        }
     }
 }
 

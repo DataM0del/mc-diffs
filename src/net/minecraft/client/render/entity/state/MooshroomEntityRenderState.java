@@ -15,6 +15,6 @@ import net.minecraft.entity.passive.MooshroomEntity;
 @Environment(value=EnvType.CLIENT)
 public class MooshroomEntityRenderState
 extends LivingEntityRenderState {
-    public MooshroomEntity.Type type = MooshroomEntity.Type.RED;
+    public MooshroomEntity.Variant type = MooshroomEntity.Variant.RED;
 }
 

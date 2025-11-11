@@ -18,7 +18,10 @@ public record VehicleMoveC2SPacket(Vec3d position, float yaw, float pitch, boole
     public static final PacketCodec<PacketByteBuf, VehicleMoveC2SPacket> CODEC = PacketCodec.tuple(Vec3d.PACKET_CODEC, VehicleMoveC2SPacket::position, PacketCodecs.FLOAT, VehicleMoveC2SPacket::yaw, PacketCodecs.FLOAT, VehicleMoveC2SPacket::pitch, PacketCodecs.BOOLEAN, VehicleMoveC2SPacket::onGround, VehicleMoveC2SPacket::new);
 
     public static VehicleMoveC2SPacket fromVehicle(Entity vehicle) {
-        return new VehicleMoveC2SPacket(new Vec3d(vehicle.getLerpTargetX(), vehicle.getLerpTargetY(), vehicle.getLerpTargetZ()), vehicle.getYaw(), vehicle.getPitch(), vehicle.isOnGround());
+        if (vehicle.isInterpolating()) {
+            return new VehicleMoveC2SPacket(vehicle.getInterpolator().getLerpedPos(), vehicle.getInterpolator().getLerpedYaw(), vehicle.getInterpolator().getLerpedPitch(), vehicle.isOnGround());
+        }
+        return new VehicleMoveC2SPacket(vehicle.getPos(), vehicle.getYaw(), vehicle.getPitch(), vehicle.isOnGround());
     }
 
     @Override

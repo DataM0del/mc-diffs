@@ -23,29 +23,27 @@ extends MobEntity {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement()) {
-            if (this.isTouchingWater()) {
-                this.updateVelocity(0.02f, movementInput);
-                this.move(MovementType.SELF, this.getVelocity());
-                this.setVelocity(this.getVelocity().multiply(0.8f));
-            } else if (this.isInLava()) {
-                this.updateVelocity(0.02f, movementInput);
-                this.move(MovementType.SELF, this.getVelocity());
-                this.setVelocity(this.getVelocity().multiply(0.5));
-            } else {
-                float f = 0.91f;
-                if (this.isOnGround()) {
-                    f = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.91f;
-                }
-                float g = 0.16277137f / (f * f * f);
-                f = 0.91f;
-                if (this.isOnGround()) {
-                    f = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.91f;
-                }
-                this.updateVelocity(this.isOnGround() ? 0.1f * g : 0.02f, movementInput);
-                this.move(MovementType.SELF, this.getVelocity());
-                this.setVelocity(this.getVelocity().multiply(f));
+        if (this.isTouchingWater()) {
+            this.updateVelocity(0.02f, movementInput);
+            this.move(MovementType.SELF, this.getVelocity());
+            this.setVelocity(this.getVelocity().multiply(0.8f));
+        } else if (this.isInLava()) {
+            this.updateVelocity(0.02f, movementInput);
+            this.move(MovementType.SELF, this.getVelocity());
+            this.setVelocity(this.getVelocity().multiply(0.5));
+        } else {
+            float f = 0.91f;
+            if (this.isOnGround()) {
+                f = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.91f;
             }
+            float g = 0.16277137f / (f * f * f);
+            f = 0.91f;
+            if (this.isOnGround()) {
+                f = this.getWorld().getBlockState(this.getVelocityAffectingPos()).getBlock().getSlipperiness() * 0.91f;
+            }
+            this.updateVelocity(this.isOnGround() ? 0.1f * g : 0.02f, movementInput);
+            this.move(MovementType.SELF, this.getVelocity());
+            this.setVelocity(this.getVelocity().multiply(f));
         }
     }
 

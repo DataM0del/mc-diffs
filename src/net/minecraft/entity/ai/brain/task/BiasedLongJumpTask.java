@@ -51,7 +51,7 @@ extends LongJumpTask<E> {
             Optional<LongJumpTask.Target> optional = super.removeRandomTarget(world);
             if (!optional.isPresent()) continue;
             LongJumpTask.Target lv2 = optional.get();
-            if (world.getBlockState(lv.set((Vec3i)lv2.getPos(), Direction.DOWN)).isIn(this.favoredBlocks)) {
+            if (world.getBlockState(lv.set((Vec3i)lv2.pos(), Direction.DOWN)).isIn(this.favoredBlocks)) {
                 return optional;
             }
             this.unfavoredTargets.add(lv2);

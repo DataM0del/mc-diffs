@@ -29,10 +29,7 @@ import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.equipment.EquipmentAsset;
 import net.minecraft.item.equipment.trim.ArmorTrim;
-import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
@@ -60,7 +57,7 @@ public class EquipmentRenderer {
         if (list.isEmpty()) {
             return;
         }
-        int j = stack.isIn(ItemTags.DYEABLE) ? DyedColorComponent.getColor(stack, 0) : 0;
+        int j = DyedColorComponent.getColor(stack, 0);
         boolean bl = stack.hasGlint();
         for (EquipmentModel.Layer lv : list) {
             int k = EquipmentRenderer.getDyeColor(lv, j);
@@ -93,18 +90,8 @@ public class EquipmentRenderer {
 
     @Environment(value=EnvType.CLIENT)
     record TrimSpriteKey(ArmorTrim trim, EquipmentModel.LayerType layerType, RegistryKey<EquipmentAsset> equipmentAssetId) {
-        private static String getAssetName(RegistryEntry<ArmorTrimMaterial> material, RegistryKey<EquipmentAsset> assetKey) {
-            String string = material.value().overrideArmorAssets().get(assetKey);
-            if (string != null) {
-                return string;
-            }
-            return material.value().assetName();
-        }
-
         public Identifier getTexture() {
-            Identifier lv = this.trim.pattern().value().assetId();
-            String string = TrimSpriteKey.getAssetName(this.trim.material(), this.equipmentAssetId);
-            return lv.withPath(path -> "trims/entity/" + this.layerType.asString() + "/" + path + "_" + string);
+            return this.trim.getTextureId(this.layerType.getTrimsDirectory(), this.equipmentAssetId);
         }
     }
 }

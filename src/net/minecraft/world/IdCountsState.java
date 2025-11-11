@@ -3,50 +3,33 @@
  */
 package net.minecraft.world;
 
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.component.type.MapIdComponent;
 import net.minecraft.datafixer.DataFixTypes;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 
 public class IdCountsState
 extends PersistentState {
-    public static final String IDCOUNTS_KEY = "idcounts";
-    private final Object2IntMap<String> idCounts = new Object2IntOpenHashMap<String>();
-
-    public static PersistentState.Type<IdCountsState> getPersistentStateType() {
-        return new PersistentState.Type<IdCountsState>(IdCountsState::new, IdCountsState::fromNbt, DataFixTypes.SAVED_DATA_MAP_INDEX);
-    }
+    private static final int field_56476 = -1;
+    public static final Codec<IdCountsState> CODEC = RecordCodecBuilder.create(instance -> instance.group(Codec.INT.optionalFieldOf("map", -1).forGetter(state -> state.map)).apply((Applicative<IdCountsState, ?>)instance, IdCountsState::new));
+    public static final PersistentStateType<IdCountsState> STATE_TYPE = new PersistentStateType<IdCountsState>("idcounts", IdCountsState::new, CODEC, DataFixTypes.SAVED_DATA_MAP_INDEX);
+    private int map;
 
     public IdCountsState() {
-        this.idCounts.defaultReturnValue(-1);
+        this(-1);
     }
 
-    public static IdCountsState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        IdCountsState lv = new IdCountsState();
-        for (String string : nbt.getKeys()) {
-            if (!nbt.contains(string, NbtElement.NUMBER_TYPE)) continue;
-            lv.idCounts.put(string, nbt.getInt(string));
-        }
-        return lv;
+    public IdCountsState(int map) {
+        this.map = map;
     }
 
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        for (Object2IntMap.Entry entry : this.idCounts.object2IntEntrySet()) {
-            nbt.putInt((String)entry.getKey(), entry.getIntValue());
-        }
-        return nbt;
-    }
-
-    public MapIdComponent increaseAndGetMapId() {
-        int i = this.idCounts.getInt("map") + 1;
-        this.idCounts.put("map", i);
+    public MapIdComponent createNextMapId() {
+        MapIdComponent lv = new MapIdComponent(++this.map);
         this.markDirty();
-        return new MapIdComponent(i);
+        return lv;
     }
 }
 

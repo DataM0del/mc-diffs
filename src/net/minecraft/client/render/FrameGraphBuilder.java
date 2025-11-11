@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.render.RenderPass;
+import net.minecraft.client.render.FramePass;
 import net.minecraft.client.util.ClosableFactory;
 import net.minecraft.client.util.ObjectAllocator;
 import org.jetbrains.annotations.Nullable;
@@ -26,10 +26,10 @@ import org.jetbrains.annotations.Nullable;
 public class FrameGraphBuilder {
     private final List<ResourceNode<?>> resourceNodes = new ArrayList();
     private final List<ObjectNode<?>> objectNodes = new ArrayList();
-    private final List<FramePass> passes = new ArrayList<FramePass>();
+    private final List<FramePassImpl> passes = new ArrayList<FramePassImpl>();
 
-    public RenderPass createPass(String name) {
-        FramePass lv = new FramePass(this.passes.size(), name);
+    public FramePass createPass(String name) {
+        FramePassImpl lv = new FramePassImpl(this.passes.size(), name);
         this.passes.add(lv);
         return lv;
     }
@@ -44,7 +44,7 @@ public class FrameGraphBuilder {
         return this.createResourceNode((String)name, factory, null).handle;
     }
 
-    <T> ResourceNode<T> createResourceNode(String name, ClosableFactory<T> factory, @Nullable FramePass stageNode) {
+    <T> ResourceNode<T> createResourceNode(String name, ClosableFactory<T> factory, @Nullable FramePassImpl stageNode) {
         int i = this.resourceNodes.size();
         ResourceNode<T> lv = new ResourceNode<T>(i, name, stageNode, factory);
         this.resourceNodes.add(lv);
@@ -57,13 +57,13 @@ public class FrameGraphBuilder {
 
     public void run(ObjectAllocator allocator, Profiler profiler) {
         BitSet bitSet = this.collectPassesToVisit();
-        ArrayList<FramePass> list = new ArrayList<FramePass>(bitSet.cardinality());
+        ArrayList<FramePassImpl> list = new ArrayList<FramePassImpl>(bitSet.cardinality());
         BitSet bitSet2 = new BitSet(this.passes.size());
-        for (FramePass lv : this.passes) {
+        for (FramePassImpl lv : this.passes) {
             this.visit(lv, bitSet, bitSet2, list);
         }
         this.checkResources(list);
-        for (FramePass lv : list) {
+        for (FramePassImpl lv : list) {
             for (ResourceNode<?> lv2 : lv.resourcesToAcquire) {
                 profiler.acquire(lv2.name);
                 lv2.acquire(allocator);
@@ -83,24 +83,24 @@ public class FrameGraphBuilder {
     }
 
     private BitSet collectPassesToVisit() {
-        ArrayDeque<FramePass> deque = new ArrayDeque<FramePass>(this.passes.size());
+        ArrayDeque<FramePassImpl> deque = new ArrayDeque<FramePassImpl>(this.passes.size());
         BitSet bitSet = new BitSet(this.passes.size());
         for (Node node : this.objectNodes) {
-            FramePass lv2 = node.handle.from;
+            FramePassImpl lv2 = node.handle.from;
             if (lv2 == null) continue;
             this.markForVisit(lv2, bitSet, deque);
         }
-        for (FramePass framePass : this.passes) {
-            if (!framePass.toBeVisited) continue;
-            this.markForVisit(framePass, bitSet, deque);
+        for (FramePassImpl framePassImpl : this.passes) {
+            if (!framePassImpl.toBeVisited) continue;
+            this.markForVisit(framePassImpl, bitSet, deque);
         }
         return bitSet;
     }
 
-    private void markForVisit(FramePass pass, BitSet result, Deque<FramePass> deque) {
+    private void markForVisit(FramePassImpl pass, BitSet result, Deque<FramePassImpl> deque) {
         deque.add(pass);
         while (!deque.isEmpty()) {
-            FramePass lv = deque.poll();
+            FramePassImpl lv = deque.poll();
             if (result.get(lv.id)) continue;
             result.set(lv.id);
             int i = lv.requiredPassIds.nextSetBit(0);
@@ -111,7 +111,7 @@ public class FrameGraphBuilder {
         }
     }
 
-    private void visit(FramePass node, BitSet unvisited, BitSet visiting, List<FramePass> topologicalOrderOut) {
+    private void visit(FramePassImpl node, BitSet unvisited, BitSet visiting, List<FramePassImpl> topologicalOrderOut) {
         if (visiting.get(node.id)) {
             String string = visiting.stream().mapToObj(id -> this.passes.get((int)id).name).collect(Collectors.joining(", "));
             throw new IllegalStateException("Frame graph cycle detected between " + string);
@@ -139,13 +139,13 @@ public class FrameGraphBuilder {
         visiting.clear(node.id);
     }
 
-    private void checkResources(Collection<FramePass> passes) {
-        FramePass[] lvs = new FramePass[this.resourceNodes.size()];
-        for (FramePass lv : passes) {
+    private void checkResources(Collection<FramePassImpl> passes) {
+        FramePassImpl[] lvs = new FramePassImpl[this.resourceNodes.size()];
+        for (FramePassImpl lv : passes) {
             int i = lv.requiredResourceIds.nextSetBit(0);
             while (i >= 0) {
                 ResourceNode<?> lv2 = this.resourceNodes.get(i);
-                FramePass lv3 = lvs[i];
+                FramePassImpl lv3 = lvs[i];
                 lvs[i] = lv;
                 if (lv3 == null) {
                     lv.resourcesToAcquire.add(lv2);
@@ -159,8 +159,8 @@ public class FrameGraphBuilder {
     }
 
     @Environment(value=EnvType.CLIENT)
-    class FramePass
-    implements RenderPass {
+    class FramePassImpl
+    implements FramePass {
         final int id;
         final String name;
         final List<Handle<?>> transferredHandles = new ArrayList();
@@ -171,7 +171,7 @@ public class FrameGraphBuilder {
         final BitSet resourcesToRelease = new BitSet();
         boolean toBeVisited;
 
-        public FramePass(int id, String name) {
+        public FramePassImpl(int id, String name) {
             this.id = id;
             this.name = name;
         }
@@ -184,7 +184,7 @@ public class FrameGraphBuilder {
             }
         }
 
-        private void addRequired(FramePass child) {
+        private void addRequired(FramePassImpl child) {
             this.requiredPassIds.set(child.id);
         }
 
@@ -214,8 +214,8 @@ public class FrameGraphBuilder {
         }
 
         @Override
-        public void addRequired(RenderPass pass) {
-            this.requiredPassIds.set(((FramePass)pass).id);
+        public void addRequired(FramePass pass) {
+            this.requiredPassIds.set(((FramePassImpl)pass).id);
         }
 
         @Override
@@ -244,7 +244,7 @@ public class FrameGraphBuilder {
     extends Node<T> {
         private final T value;
 
-        public ObjectNode(String name, @Nullable FramePass parent, T value) {
+        public ObjectNode(String name, @Nullable FramePassImpl parent, T value) {
             super(name, parent);
             this.value = value;
         }
@@ -261,12 +261,12 @@ public class FrameGraphBuilder {
         final Node<T> parent;
         private final int id;
         @Nullable
-        final FramePass from;
+        final FramePassImpl from;
         final BitSet dependents = new BitSet();
         @Nullable
         private Handle<T> movedTo;
 
-        Handle(Node<T> parent, int id, @Nullable FramePass from) {
+        Handle(Node<T> parent, int id, @Nullable FramePassImpl from) {
             this.parent = parent;
             this.id = id;
             this.from = from;
@@ -277,7 +277,7 @@ public class FrameGraphBuilder {
             return this.parent.get();
         }
 
-        Handle<T> moveTo(FramePass pass) {
+        Handle<T> moveTo(FramePassImpl pass) {
             if (this.parent.handle != this) {
                 throw new IllegalStateException("Handle " + String.valueOf(this) + " is no longer valid, as its contents were moved into " + String.valueOf(this.movedTo));
             }
@@ -303,7 +303,7 @@ public class FrameGraphBuilder {
         @Nullable
         private T resource;
 
-        public ResourceNode(int id, String name, @Nullable FramePass from, ClosableFactory<T> factory) {
+        public ResourceNode(int id, String name, @Nullable FramePassImpl from, ClosableFactory<T> factory) {
             super(name, from);
             this.id = id;
             this.factory = factory;
@@ -352,7 +352,7 @@ public class FrameGraphBuilder {
         public final String name;
         public Handle<T> handle;
 
-        public Node(String name, @Nullable FramePass from) {
+        public Node(String name, @Nullable FramePassImpl from) {
             this.name = name;
             this.handle = new Handle(this, 0, from);
         }

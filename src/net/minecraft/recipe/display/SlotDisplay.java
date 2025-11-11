@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import net.minecraft.item.FuelRegistry;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.equipment.trim.ArmorTrimPattern;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -174,7 +175,7 @@ public interface SlotDisplay {
     public record ItemSlotDisplay(RegistryEntry<Item> item) implements SlotDisplay
     {
         public static final MapCodec<ItemSlotDisplay> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Item.ENTRY_CODEC.fieldOf("item")).forGetter(ItemSlotDisplay::item)).apply((Applicative<ItemSlotDisplay, ?>)instance, ItemSlotDisplay::new));
-        public static final PacketCodec<RegistryByteBuf, ItemSlotDisplay> PACKET_CODEC = PacketCodec.tuple(PacketCodecs.registryEntry(RegistryKeys.ITEM), ItemSlotDisplay::item, ItemSlotDisplay::new);
+        public static final PacketCodec<RegistryByteBuf, ItemSlotDisplay> PACKET_CODEC = PacketCodec.tuple(Item.ENTRY_PACKET_CODEC, ItemSlotDisplay::item, ItemSlotDisplay::new);
         public static final Serializer<ItemSlotDisplay> SERIALIZER = new Serializer<ItemSlotDisplay>(CODEC, PACKET_CODEC);
 
         public ItemSlotDisplay(Item item) {
@@ -200,10 +201,10 @@ public interface SlotDisplay {
         }
     }
 
-    public record SmithingTrimSlotDisplay(SlotDisplay base, SlotDisplay material, SlotDisplay pattern) implements SlotDisplay
+    public record SmithingTrimSlotDisplay(SlotDisplay base, SlotDisplay material, RegistryEntry<ArmorTrimPattern> pattern) implements SlotDisplay
     {
-        public static final MapCodec<SmithingTrimSlotDisplay> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)CODEC.fieldOf("base")).forGetter(SmithingTrimSlotDisplay::base), ((MapCodec)CODEC.fieldOf("material")).forGetter(SmithingTrimSlotDisplay::material), ((MapCodec)CODEC.fieldOf("pattern")).forGetter(SmithingTrimSlotDisplay::pattern)).apply((Applicative<SmithingTrimSlotDisplay, ?>)instance, SmithingTrimSlotDisplay::new));
-        public static final PacketCodec<RegistryByteBuf, SmithingTrimSlotDisplay> PACKET_CODEC = PacketCodec.tuple(PACKET_CODEC, SmithingTrimSlotDisplay::base, PACKET_CODEC, SmithingTrimSlotDisplay::material, PACKET_CODEC, SmithingTrimSlotDisplay::pattern, SmithingTrimSlotDisplay::new);
+        public static final MapCodec<SmithingTrimSlotDisplay> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)CODEC.fieldOf("base")).forGetter(SmithingTrimSlotDisplay::base), ((MapCodec)CODEC.fieldOf("material")).forGetter(SmithingTrimSlotDisplay::material), ((MapCodec)ArmorTrimPattern.ENTRY_CODEC.fieldOf("pattern")).forGetter(SmithingTrimSlotDisplay::pattern)).apply((Applicative<SmithingTrimSlotDisplay, ?>)instance, SmithingTrimSlotDisplay::new));
+        public static final PacketCodec<RegistryByteBuf, SmithingTrimSlotDisplay> PACKET_CODEC = PacketCodec.tuple(PACKET_CODEC, SmithingTrimSlotDisplay::base, PACKET_CODEC, SmithingTrimSlotDisplay::material, ArmorTrimPattern.ENTRY_PACKET_CODEC, SmithingTrimSlotDisplay::pattern, SmithingTrimSlotDisplay::new);
         public static final Serializer<SmithingTrimSlotDisplay> SERIALIZER = new Serializer<SmithingTrimSlotDisplay>(CODEC, PACKET_CODEC);
 
         public Serializer<SmithingTrimSlotDisplay> serializer() {
@@ -225,15 +226,10 @@ public interface SlotDisplay {
                     if (list2.isEmpty()) {
                         return Stream.empty();
                     }
-                    List<ItemStack> list3 = this.pattern.getStacks(parameters);
-                    if (list3.isEmpty()) {
-                        return Stream.empty();
-                    }
                     return Stream.generate(() -> {
                         ItemStack lv = (ItemStack)Util.getRandom(list, lv3);
                         ItemStack lv2 = (ItemStack)Util.getRandom(list2, lv3);
-                        ItemStack lv3 = (ItemStack)Util.getRandom(list3, lv3);
-                        return SmithingTrimRecipe.craft(lv2, lv, lv2, lv3);
+                        return SmithingTrimRecipe.craft(lv2, lv, lv2, this.pattern);
                     }).limit(256L).filter(stack -> !stack.isEmpty()).limit(16L).map(lv::toDisplayed);
                 }
             }

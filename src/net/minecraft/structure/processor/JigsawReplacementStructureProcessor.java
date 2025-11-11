@@ -40,7 +40,7 @@ extends StructureProcessor {
             LOGGER.warn("Jigsaw block at {} is missing nbt, will not replace", (Object)pos);
             return currentBlockInfo;
         }
-        String string = currentBlockInfo.nbt().getString("final_state");
+        String string = currentBlockInfo.nbt().getString("final_state", "minecraft:air");
         try {
             BlockArgumentParser.BlockResult lv2 = BlockArgumentParser.block(world.createCommandRegistryWrapper(RegistryKeys.BLOCK), string, true);
             lv3 = lv2.blockState();

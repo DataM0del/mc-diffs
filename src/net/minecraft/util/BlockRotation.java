@@ -4,25 +4,37 @@
 package net.minecraft.util;
 
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.List;
+import java.util.function.IntFunction;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.Util;
+import net.minecraft.util.dynamic.Codecs;
+import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.DirectionTransformation;
 import net.minecraft.util.math.random.Random;
 
 public enum BlockRotation implements StringIdentifiable
 {
-    NONE("none", DirectionTransformation.IDENTITY),
-    CLOCKWISE_90("clockwise_90", DirectionTransformation.ROT_90_Y_NEG),
-    CLOCKWISE_180("180", DirectionTransformation.ROT_180_FACE_XZ),
-    COUNTERCLOCKWISE_90("counterclockwise_90", DirectionTransformation.ROT_90_Y_POS);
+    NONE(0, "none", DirectionTransformation.IDENTITY),
+    CLOCKWISE_90(1, "clockwise_90", DirectionTransformation.ROT_90_Y_NEG),
+    CLOCKWISE_180(2, "180", DirectionTransformation.ROT_180_FACE_XZ),
+    COUNTERCLOCKWISE_90(3, "counterclockwise_90", DirectionTransformation.ROT_90_Y_POS);
 
+    public static final IntFunction<BlockRotation> INDEX_MAPPER;
     public static final Codec<BlockRotation> CODEC;
+    public static final PacketCodec<ByteBuf, BlockRotation> PACKET_CODEC;
+    @Deprecated
+    public static final Codec<BlockRotation> ENUM_NAME_CODEC;
+    private final int index;
     private final String id;
     private final DirectionTransformation directionTransformation;
 
-    private BlockRotation(String id, DirectionTransformation directionTransformation) {
+    private BlockRotation(int index, String id, DirectionTransformation directionTransformation) {
+        this.index = index;
         this.id = id;
         this.directionTransformation = directionTransformation;
     }
@@ -125,8 +137,15 @@ public enum BlockRotation implements StringIdentifiable
         return this.id;
     }
 
+    private int getIndex() {
+        return this.index;
+    }
+
     static {
+        INDEX_MAPPER = ValueLists.createIndexToValueFunction(BlockRotation::getIndex, BlockRotation.values(), ValueLists.OutOfBoundsHandling.WRAP);
         CODEC = StringIdentifiable.createCodec(BlockRotation::values);
+        PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, BlockRotation::getIndex);
+        ENUM_NAME_CODEC = Codecs.enumByName(BlockRotation::valueOf);
     }
 }
 

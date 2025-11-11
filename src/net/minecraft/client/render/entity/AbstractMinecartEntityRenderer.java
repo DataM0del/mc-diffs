@@ -38,6 +38,7 @@ import net.minecraft.util.math.Vec3d;
 public abstract class AbstractMinecartEntityRenderer<T extends AbstractMinecartEntity, S extends MinecartEntityRenderState>
 extends EntityRenderer<T, S> {
     private static final Identifier TEXTURE = Identifier.ofVanilla("textures/entity/minecart.png");
+    private static final float field_56953 = 0.75f;
     protected final MinecartEntityModel model;
     private final BlockRenderManager blockRenderManager;
 
@@ -69,7 +70,6 @@ extends EntityRenderer<T, S> {
         }
         if ((lv = ((MinecartEntityRenderState)arg).containedBlock).getRenderType() != BlockRenderType.INVISIBLE) {
             arg2.push();
-            float k = 0.75f;
             arg2.scale(0.75f, 0.75f, 0.75f);
             arg2.translate(-0.5f, (float)(((MinecartEntityRenderState)arg).blockOffset - 8) / 16.0f, 0.5f);
             arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(90.0f));
@@ -136,11 +136,11 @@ extends EntityRenderer<T, S> {
         ((MinecartEntityRenderState)arg2).containedBlock = ((AbstractMinecartEntity)arg).getContainedBlock();
     }
 
-    private static <T extends AbstractMinecartEntity, S extends MinecartEntityRenderState> void updateFromExperimentalController(T minecart, ExperimentalMinecartController controller, S state, float tickDelta) {
+    private static <T extends AbstractMinecartEntity, S extends MinecartEntityRenderState> void updateFromExperimentalController(T minecart, ExperimentalMinecartController controller, S state, float tickProgress) {
         if (controller.hasCurrentLerpSteps()) {
-            state.lerpedPos = controller.getLerpedPosition(tickDelta);
-            state.lerpedPitch = controller.getLerpedPitch(tickDelta);
-            state.lerpedYaw = controller.getLerpedYaw(tickDelta);
+            state.lerpedPos = controller.getLerpedPosition(tickProgress);
+            state.lerpedPitch = controller.getLerpedPitch(tickProgress);
+            state.lerpedYaw = controller.getLerpedYaw(tickProgress);
         } else {
             state.lerpedPos = null;
             state.lerpedPitch = minecart.getPitch();
@@ -148,18 +148,18 @@ extends EntityRenderer<T, S> {
         }
     }
 
-    private static <T extends AbstractMinecartEntity, S extends MinecartEntityRenderState> void updateFromDefaultController(T minecart, DefaultMinecartController controller, S state, float tickDelta) {
+    private static <T extends AbstractMinecartEntity, S extends MinecartEntityRenderState> void updateFromDefaultController(T minecart, DefaultMinecartController controller, S state, float tickProgress) {
         float g = 0.3f;
-        state.lerpedPitch = minecart.getLerpedPitch(tickDelta);
-        state.lerpedYaw = minecart.getLerpedYaw(tickDelta);
+        state.lerpedPitch = minecart.getLerpedPitch(tickProgress);
+        state.lerpedYaw = minecart.getLerpedYaw(tickProgress);
         double d = state.x;
         double e = state.y;
         double h = state.z;
         Vec3d lv = controller.snapPositionToRail(d, e, h);
         if (lv != null) {
             state.presentPos = lv;
-            Vec3d lv2 = controller.method_61619(d, e, h, 0.3f);
-            Vec3d lv3 = controller.method_61619(d, e, h, -0.3f);
+            Vec3d lv2 = controller.simulateMovement(d, e, h, 0.3f);
+            Vec3d lv3 = controller.simulateMovement(d, e, h, -0.3f);
             state.futurePos = Objects.requireNonNullElse(lv2, lv);
             state.pastPos = Objects.requireNonNullElse(lv3, lv);
         } else {
@@ -176,8 +176,8 @@ extends EntityRenderer<T, S> {
     @Override
     protected Box getBoundingBox(T arg) {
         Box lv = super.getBoundingBox(arg);
-        if (((AbstractMinecartEntity)arg).hasCustomBlock()) {
-            return lv.expand((double)Math.abs(((AbstractMinecartEntity)arg).getBlockOffset()) / 16.0);
+        if (!((AbstractMinecartEntity)arg).getContainedBlock().isAir()) {
+            return lv.stretch(0.0, (float)((AbstractMinecartEntity)arg).getBlockOffset() * 0.75f / 16.0f, 0.0);
         }
         return lv;
     }

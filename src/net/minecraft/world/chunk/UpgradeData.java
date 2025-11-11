@@ -6,6 +6,7 @@ package net.minecraft.world.chunk;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.ints.IntArrays;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ObjectSet;
@@ -13,9 +14,7 @@ import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -28,11 +27,8 @@ import net.minecraft.block.enums.ChestType;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.Fluids;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.Registries;
 import net.minecraft.state.property.Properties;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
@@ -54,6 +50,8 @@ public class UpgradeData {
     public static final UpgradeData NO_UPGRADE_DATA = new UpgradeData(EmptyBlockView.INSTANCE);
     private static final String INDICES_KEY = "Indices";
     private static final EightWayDirection[] EIGHT_WAYS = EightWayDirection.values();
+    private static final Codec<List<Tick<Block>>> BLOCK_TICKS_CODEC = Tick.createCodec(Registries.BLOCK.getCodec().orElse(Blocks.AIR)).listOf();
+    private static final Codec<List<Tick<Fluid>>> FLUID_TICKS_CODEC = Tick.createCodec(Registries.FLUID.getCodec().orElse(Fluids.EMPTY)).listOf();
     private final EnumSet<EightWayDirection> sidesToUpgrade = EnumSet.noneOf(EightWayDirection.class);
     private final List<Tick<Block>> blockTicks = Lists.newArrayList();
     private final List<Tick<Fluid>> fluidTicks = Lists.newArrayList();
@@ -67,21 +65,18 @@ public class UpgradeData {
 
     public UpgradeData(NbtCompound nbt, HeightLimitView world) {
         this(world);
-        if (nbt.contains(INDICES_KEY, NbtElement.COMPOUND_TYPE)) {
-            NbtCompound lv = nbt.getCompound(INDICES_KEY);
+        nbt.getCompound(INDICES_KEY).ifPresent(indices -> {
             for (int i = 0; i < this.centerIndicesToUpgrade.length; ++i) {
-                String string = String.valueOf(i);
-                if (!lv.contains(string, NbtElement.INT_ARRAY_TYPE)) continue;
-                this.centerIndicesToUpgrade[i] = lv.getIntArray(string);
+                this.centerIndicesToUpgrade[i] = indices.getIntArray(String.valueOf(i)).orElse(null);
             }
+        });
+        int i = nbt.getInt("Sides", 0);
+        for (EightWayDirection lv : EightWayDirection.values()) {
+            if ((i & 1 << lv.ordinal()) == 0) continue;
+            this.sidesToUpgrade.add(lv);
         }
-        int j = nbt.getInt("Sides");
-        for (EightWayDirection lv2 : EightWayDirection.values()) {
-            if ((j & 1 << lv2.ordinal()) == 0) continue;
-            this.sidesToUpgrade.add(lv2);
-        }
-        UpgradeData.addNeighborTicks(nbt, "neighbor_block_ticks", id -> Registries.BLOCK.getOptionalValue(Identifier.tryParse(id)).or(() -> Optional.of(Blocks.AIR)), this.blockTicks);
-        UpgradeData.addNeighborTicks(nbt, "neighbor_fluid_ticks", id -> Registries.FLUID.getOptionalValue(Identifier.tryParse(id)).or(() -> Optional.of(Fluids.EMPTY)), this.fluidTicks);
+        nbt.get("neighbor_block_ticks", BLOCK_TICKS_CODEC).ifPresent(this.blockTicks::addAll);
+        nbt.get("neighbor_fluid_ticks", FLUID_TICKS_CODEC).ifPresent(this.fluidTicks::addAll);
     }
 
     private UpgradeData(UpgradeData data) {
@@ -92,15 +87,6 @@ public class UpgradeData {
         for (int i = 0; i < data.centerIndicesToUpgrade.length; ++i) {
             int[] is = data.centerIndicesToUpgrade[i];
             this.centerIndicesToUpgrade[i] = is != null ? IntArrays.copy(is) : null;
-        }
-    }
-
-    private static <T> void addNeighborTicks(NbtCompound nbt, String key, Function<String, Optional<T>> nameToType, List<Tick<T>> ticks) {
-        if (nbt.contains(key, NbtElement.LIST_TYPE)) {
-            NbtList lv = nbt.getList(key, NbtElement.COMPOUND_TYPE);
-            for (NbtElement lv2 : lv) {
-                Tick.fromNbt((NbtCompound)lv2, nameToType).ifPresent(ticks::add);
-            }
         }
     }
 
@@ -203,7 +189,6 @@ public class UpgradeData {
     }
 
     public NbtCompound toNbt() {
-        NbtList lv4;
         int i;
         NbtCompound lv = new NbtCompound();
         NbtCompound lv2 = new NbtCompound();
@@ -221,14 +206,10 @@ public class UpgradeData {
         }
         lv.putByte("Sides", (byte)i);
         if (!this.blockTicks.isEmpty()) {
-            lv4 = new NbtList();
-            this.blockTicks.forEach(blockTick -> lv4.add(blockTick.toNbt(block -> Registries.BLOCK.getId((Block)block).toString())));
-            lv.put("neighbor_block_ticks", lv4);
+            lv.put("neighbor_block_ticks", BLOCK_TICKS_CODEC, this.blockTicks);
         }
         if (!this.fluidTicks.isEmpty()) {
-            lv4 = new NbtList();
-            this.fluidTicks.forEach(fluidTick -> lv4.add(fluidTick.toNbt(fluid -> Registries.FLUID.getId((Fluid)fluid).toString())));
-            lv.put("neighbor_fluid_ticks", lv4);
+            lv.put("neighbor_fluid_ticks", FLUID_TICKS_CODEC, this.fluidTicks);
         }
         return lv;
     }

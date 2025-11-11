@@ -19,7 +19,6 @@ import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.passive.CatEntity;
-import net.minecraft.entity.passive.CatVariant;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
@@ -45,7 +44,7 @@ extends AgeableMobEntityRenderer<CatEntity, CatEntityRenderState, CatEntityModel
     @Override
     public void updateRenderState(CatEntity arg, CatEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.texture = ((CatVariant)arg.getVariant().value()).texture();
+        arg2.texture = arg.getVariant().value().assetInfo().texturePath();
         arg2.inSneakingPose = arg.isInSneakingPose();
         arg2.sprinting = arg.isSprinting();
         arg2.inSittingPose = arg.isInSittingPose();

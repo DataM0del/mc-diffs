@@ -4,12 +4,13 @@
 package net.minecraft.block.entity;
 
 import com.google.common.collect.Lists;
+import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.objects.Reference2IntMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.BiConsumer;
+import java.util.Map;
 import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -36,12 +37,10 @@ import net.minecraft.recipe.ServerRecipeManager;
 import net.minecraft.recipe.input.SingleStackRecipeInput;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.screen.PropertyDelegate;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -68,6 +67,11 @@ RecipeInputProvider {
     public static final int PROPERTY_COUNT = 4;
     public static final int DEFAULT_COOK_TIME = 200;
     public static final int field_31295 = 2;
+    private static final Codec<Map<RegistryKey<Recipe<?>>, Integer>> CODEC = Codec.unboundedMap(Recipe.KEY_CODEC, Codec.INT);
+    private static final short DEFAULT_LIT_TIME_REMAINING = 0;
+    private static final short DEFAULT_LIT_TOTAL_TIME = 0;
+    private static final short DEFAULT_COOKING_TIME_SPENT = 0;
+    private static final short DEFAULT_COOKING_TOTAL_TIME = 0;
     protected DefaultedList<ItemStack> inventory = DefaultedList.ofSize(3, ItemStack.EMPTY);
     int litTimeRemaining;
     int litTotalTime;
@@ -138,14 +142,12 @@ RecipeInputProvider {
         super.readNbt(nbt, registries);
         this.inventory = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
         Inventories.readNbt(nbt, this.inventory, registries);
-        this.cookingTimeSpent = nbt.getShort("cooking_time_spent");
-        this.cookingTotalTime = nbt.getShort("cooking_total_time");
-        this.litTimeRemaining = nbt.getShort("lit_time_remaining");
-        this.litTotalTime = nbt.getShort("lit_total_time");
-        NbtCompound lv = nbt.getCompound("RecipesUsed");
-        for (String string : lv.getKeys()) {
-            this.recipesUsed.put(RegistryKey.of(RegistryKeys.RECIPE, Identifier.of(string)), lv.getInt(string));
-        }
+        this.cookingTimeSpent = nbt.getShort("cooking_time_spent", (short)0);
+        this.cookingTotalTime = nbt.getShort("cooking_total_time", (short)0);
+        this.litTimeRemaining = nbt.getShort("lit_time_remaining", (short)0);
+        this.litTotalTime = nbt.getShort("lit_total_time", (short)0);
+        this.recipesUsed.clear();
+        this.recipesUsed.putAll(nbt.get("RecipesUsed", CODEC).orElse(Map.of()));
     }
 
     @Override
@@ -156,9 +158,7 @@ RecipeInputProvider {
         nbt.putShort("lit_time_remaining", (short)this.litTimeRemaining);
         nbt.putShort("lit_total_time", (short)this.litTotalTime);
         Inventories.writeNbt(nbt, this.inventory, registries);
-        NbtCompound lv = new NbtCompound();
-        this.recipesUsed.forEach((BiConsumer<RegistryKey<Recipe<?>>, Integer>)((BiConsumer<RegistryKey, Integer>)(recipeKey, count) -> lv.putInt(recipeKey.getValue().toString(), (int)count)));
-        nbt.put("RecipesUsed", lv);
+        nbt.put("RecipesUsed", CODEC, this.recipesUsed);
     }
 
     public static void tick(ServerWorld world, BlockPos pos, BlockState state, AbstractFurnaceBlockEntity blockEntity) {
@@ -382,6 +382,16 @@ RecipeInputProvider {
     public void provideRecipeInputs(RecipeFinder finder) {
         for (ItemStack lv : this.inventory) {
             finder.addInput(lv);
+        }
+    }
+
+    @Override
+    public void onBlockReplaced(BlockPos pos, BlockState oldState) {
+        super.onBlockReplaced(pos, oldState);
+        World world = this.world;
+        if (world instanceof ServerWorld) {
+            ServerWorld lv = (ServerWorld)world;
+            this.getRecipesUsedAndDropExperience(lv, Vec3d.ofCenter(pos));
         }
     }
 }

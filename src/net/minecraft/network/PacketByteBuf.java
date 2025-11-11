@@ -309,34 +309,49 @@ extends ByteBuf {
         return is;
     }
 
-    public PacketByteBuf writeLongArray(long[] array) {
-        this.writeVarInt(array.length);
-        for (long l : array) {
-            this.writeLong(l);
-        }
+    public PacketByteBuf writeLongArray(long[] values) {
+        PacketByteBuf.writeLongArray(this, values);
         return this;
     }
 
+    public static void writeLongArray(ByteBuf buf, long[] values) {
+        VarInts.write(buf, values.length);
+        PacketByteBuf.writeFixedLengthLongArray(buf, values);
+    }
+
+    public PacketByteBuf writeFixedLengthLongArray(long[] values) {
+        PacketByteBuf.writeFixedLengthLongArray(this, values);
+        return this;
+    }
+
+    public static void writeFixedLengthLongArray(ByteBuf buf, long[] values) {
+        for (long l : values) {
+            buf.writeLong(l);
+        }
+    }
+
     public long[] readLongArray() {
-        return this.readLongArray(null);
+        return PacketByteBuf.readLongArray(this);
     }
 
-    public long[] readLongArray(@Nullable long[] toArray) {
-        return this.readLongArray(toArray, this.readableBytes() / 8);
+    public long[] readFixedLengthLongArray(long[] values) {
+        return PacketByteBuf.readFixedLengthLongArray(this, values);
     }
 
-    public long[] readLongArray(@Nullable long[] toArray, int maxSize) {
-        int j = this.readVarInt();
-        if (toArray == null || toArray.length != j) {
-            if (j > maxSize) {
-                throw new DecoderException("LongArray with size " + j + " is bigger than allowed " + maxSize);
-            }
-            toArray = new long[j];
+    public static long[] readLongArray(ByteBuf buf) {
+        int j;
+        int i = VarInts.read(buf);
+        if (i > (j = buf.readableBytes() / 8)) {
+            throw new DecoderException("LongArray with size " + i + " is bigger than allowed " + j);
         }
-        for (int k = 0; k < toArray.length; ++k) {
-            toArray[k] = this.readLong();
+        return PacketByteBuf.readFixedLengthLongArray(buf, new long[i]);
+    }
+
+    public static long[] readFixedLengthLongArray(ByteBuf buf, long[] values) {
+        for (int i = 0; i < values.length; ++i) {
+            values[i] = buf.readLong();
         }
-        return toArray;
+        return values;
     }
 
     public BlockPos readBlockPos() {

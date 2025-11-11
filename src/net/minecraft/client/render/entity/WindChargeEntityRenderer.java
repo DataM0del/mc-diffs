@@ -41,8 +41,8 @@ extends EntityRenderer<AbstractWindChargeEntity, EntityRenderState> {
         super.render(state, matrices, vertexConsumers, light);
     }
 
-    protected float getXOffset(float tickDelta) {
-        return tickDelta * 0.03f;
+    protected float getXOffset(float tickProgress) {
+        return tickProgress * 0.03f;
     }
 
     @Override

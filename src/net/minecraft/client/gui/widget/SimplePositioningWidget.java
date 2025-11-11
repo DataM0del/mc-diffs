@@ -23,8 +23,8 @@ import net.minecraft.util.math.MathHelper;
 public class SimplePositioningWidget
 extends WrapperWidget {
     private final List<Element> elements = new ArrayList<Element>();
-    private int minHeight;
     private int minWidth;
+    private int minHeight;
     private final Positioner mainPositioner = Positioner.create().relative(0.5f, 0.5f);
 
     public SimplePositioningWidget() {
@@ -44,13 +44,13 @@ extends WrapperWidget {
         return this.setMinWidth(minWidth).setMinHeight(minHeight);
     }
 
-    public SimplePositioningWidget setMinHeight(int minWidth) {
-        this.minWidth = minWidth;
+    public SimplePositioningWidget setMinHeight(int minHeight) {
+        this.minHeight = minHeight;
         return this;
     }
 
-    public SimplePositioningWidget setMinWidth(int minHeight) {
-        this.minHeight = minHeight;
+    public SimplePositioningWidget setMinWidth(int minWidth) {
+        this.minWidth = minWidth;
         return this;
     }
 
@@ -65,8 +65,8 @@ extends WrapperWidget {
     @Override
     public void refreshPositions() {
         super.refreshPositions();
-        int i = this.minHeight;
-        int j = this.minWidth;
+        int i = this.minWidth;
+        int j = this.minHeight;
         for (Element lv : this.elements) {
             i = Math.max(i, lv.getWidth());
             j = Math.max(j, lv.getHeight());

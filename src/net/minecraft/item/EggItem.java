@@ -22,7 +22,7 @@ import net.minecraft.world.World;
 public class EggItem
 extends Item
 implements ProjectileItem {
-    public static float POWER = 1.5f;
+    public static final float POWER = 1.5f;
 
     public EggItem(Item.Settings arg) {
         super(arg);
@@ -34,7 +34,7 @@ implements ProjectileItem {
         world.playSound(null, user.getX(), user.getY(), user.getZ(), SoundEvents.ENTITY_EGG_THROW, SoundCategory.PLAYERS, 0.5f, 0.4f / (world.getRandom().nextFloat() * 0.4f + 0.8f));
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
-            ProjectileEntity.spawnWithVelocity(EggEntity::new, lv2, lv, user, 0.0f, POWER, 1.0f);
+            ProjectileEntity.spawnWithVelocity(EggEntity::new, lv2, lv, user, 0.0f, 1.5f, 1.0f);
         }
         user.incrementStat(Stats.USED.getOrCreateStat(this));
         lv.decrementUnlessCreative(1, user);

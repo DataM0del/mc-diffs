@@ -4,10 +4,11 @@
 package net.minecraft.entity.passive;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Predicate;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.EntityData;
@@ -17,7 +18,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
+import net.minecraft.entity.Variants;
 import net.minecraft.entity.ai.goal.AnimalMateGoal;
 import net.minecraft.entity.ai.goal.AttackGoal;
 import net.minecraft.entity.ai.goal.CatSitOnBlockGoal;
@@ -40,34 +41,30 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.CatVariant;
+import net.minecraft.entity.passive.CatVariants;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.passive.RabbitEntity;
 import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.passive.TurtleEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.spawn.SpawnContext;
 import net.minecraft.item.DyeItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.LootTables;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.predicate.entity.EntityPredicates;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.CatVariantTags;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.registry.tag.StructureTags;
-import net.minecraft.registry.tag.TagKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -78,8 +75,7 @@ import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 public class CatEntity
-extends TameableEntity
-implements VariantHolder<RegistryEntry<CatVariant>> {
+extends TameableEntity {
     public static final double CROUCHING_SPEED = 0.6;
     public static final double NORMAL_SPEED = 0.8;
     public static final double SPRINTING_SPEED = 1.33;
@@ -87,18 +83,19 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
     private static final TrackedData<Boolean> IN_SLEEPING_POSE = DataTracker.registerData(CatEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> HEAD_DOWN = DataTracker.registerData(CatEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> COLLAR_COLOR = DataTracker.registerData(CatEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final RegistryKey<CatVariant> DEFAULT_VARIANT = CatVariant.BLACK;
+    private static final RegistryKey<CatVariant> DEFAULT_VARIANT = CatVariants.BLACK;
+    private static final DyeColor DEFAULT_COLLAR_COLOR = DyeColor.RED;
     @Nullable
     private CatFleeGoal<PlayerEntity> fleeGoal;
     @Nullable
     private net.minecraft.entity.ai.goal.TemptGoal temptGoal;
     private float sleepAnimation;
-    private float prevSleepAnimation;
+    private float lastSleepAnimation;
     private float tailCurlAnimation;
-    private float prevTailCurlAnimation;
+    private float lastTailCurlAnimation;
     private boolean nearSleepingPlayer;
     private float headDownAnimation;
-    private float prevHeadDownAnimation;
+    private float lastHeadDownAnimation;
 
     public CatEntity(EntityType<? extends CatEntity> arg, World arg2) {
         super((EntityType<? extends TameableEntity>)arg, arg2);
@@ -125,14 +122,44 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
         this.targetSelector.add(1, new UntamedActiveTargetGoal<TurtleEntity>(this, TurtleEntity.class, false, TurtleEntity.BABY_TURTLE_ON_LAND_FILTER));
     }
 
-    @Override
     public RegistryEntry<CatVariant> getVariant() {
         return this.dataTracker.get(CAT_VARIANT);
     }
 
+    private void setVariant(RegistryEntry<CatVariant> variant) {
+        this.dataTracker.set(CAT_VARIANT, variant);
+    }
+
     @Override
-    public void setVariant(RegistryEntry<CatVariant> arg) {
-        this.dataTracker.set(CAT_VARIANT, arg);
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.CAT_VARIANT) {
+            return CatEntity.castComponentValue(type, this.getVariant());
+        }
+        if (type == DataComponentTypes.CAT_COLLAR) {
+            return CatEntity.castComponentValue(type, this.getCollarColor());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.CAT_VARIANT);
+        this.copyComponentFrom(from, DataComponentTypes.CAT_COLLAR);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.CAT_VARIANT) {
+            this.setVariant(CatEntity.castComponentValue(DataComponentTypes.CAT_VARIANT, value));
+            return true;
+        }
+        if (type == DataComponentTypes.CAT_COLLAR) {
+            this.setCollarColor(CatEntity.castComponentValue(DataComponentTypes.CAT_COLLAR, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     public void setInSleepingPose(boolean sleeping) {
@@ -152,36 +179,34 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
     }
 
     public DyeColor getCollarColor() {
-        return DyeColor.byId(this.dataTracker.get(COLLAR_COLOR));
+        return DyeColor.byIndex(this.dataTracker.get(COLLAR_COLOR));
     }
 
     private void setCollarColor(DyeColor color) {
-        this.dataTracker.set(COLLAR_COLOR, color.getId());
+        this.dataTracker.set(COLLAR_COLOR, color.getIndex());
     }
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(CAT_VARIANT, Registries.CAT_VARIANT.getOrThrow(DEFAULT_VARIANT));
+        builder.add(CAT_VARIANT, Variants.getOrDefaultOrThrow(this.getRegistryManager(), DEFAULT_VARIANT));
         builder.add(IN_SLEEPING_POSE, false);
         builder.add(HEAD_DOWN, false);
-        builder.add(COLLAR_COLOR, DyeColor.RED.getId());
+        builder.add(COLLAR_COLOR, DEFAULT_COLLAR_COLOR.getIndex());
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putString("variant", this.getVariant().getKey().orElse(DEFAULT_VARIANT).getValue().toString());
-        nbt.putByte("CollarColor", (byte)this.getCollarColor().getId());
+        Variants.writeVariantToNbt(nbt, this.getVariant());
+        nbt.put("CollarColor", DyeColor.INDEX_CODEC, this.getCollarColor());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        Optional.ofNullable(Identifier.tryParse(nbt.getString("variant"))).map(id -> RegistryKey.of(RegistryKeys.CAT_VARIANT, id)).flatMap(Registries.CAT_VARIANT::getOptional).ifPresent(this::setVariant);
-        if (nbt.contains("CollarColor", NbtElement.NUMBER_TYPE)) {
-            this.setCollarColor(DyeColor.byId(nbt.getInt("CollarColor")));
-        }
+        Variants.readVariantFromNbt(nbt, this.getRegistryManager(), RegistryKeys.CAT_VARIANT).ifPresent(this::setVariant);
+        this.setCollarColor(nbt.get("CollarColor", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLLAR_COLOR));
     }
 
     @Override
@@ -279,8 +304,8 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
     }
 
     private void updateSleepAnimation() {
-        this.prevSleepAnimation = this.sleepAnimation;
-        this.prevTailCurlAnimation = this.tailCurlAnimation;
+        this.lastSleepAnimation = this.sleepAnimation;
+        this.lastTailCurlAnimation = this.tailCurlAnimation;
         if (this.isInSleepingPose()) {
             this.sleepAnimation = Math.min(1.0f, this.sleepAnimation + 0.15f);
             this.tailCurlAnimation = Math.min(1.0f, this.tailCurlAnimation + 0.08f);
@@ -291,20 +316,20 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
     }
 
     private void updateHeadDownAnimation() {
-        this.prevHeadDownAnimation = this.headDownAnimation;
+        this.lastHeadDownAnimation = this.headDownAnimation;
         this.headDownAnimation = this.isHeadDown() ? Math.min(1.0f, this.headDownAnimation + 0.1f) : Math.max(0.0f, this.headDownAnimation - 0.13f);
     }
 
-    public float getSleepAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevSleepAnimation, this.sleepAnimation);
+    public float getSleepAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastSleepAnimation, this.sleepAnimation);
     }
 
-    public float getTailCurlAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevTailCurlAnimation, this.tailCurlAnimation);
+    public float getTailCurlAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastTailCurlAnimation, this.tailCurlAnimation);
     }
 
-    public float getHeadDownAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.prevHeadDownAnimation, this.headDownAnimation);
+    public float getHeadDownAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastHeadDownAnimation, this.headDownAnimation);
     }
 
     @Override
@@ -314,12 +339,12 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
         if (lv != null && arg2 instanceof CatEntity) {
             CatEntity lv2 = (CatEntity)arg2;
             if (this.random.nextBoolean()) {
-                lv.setVariant((RegistryEntry<CatVariant>)this.getVariant());
+                lv.setVariant(this.getVariant());
             } else {
-                lv.setVariant((RegistryEntry<CatVariant>)lv2.getVariant());
+                lv.setVariant(lv2.getVariant());
             }
             if (this.isTamed()) {
-                lv.setOwnerUuid(this.getOwnerUuid());
+                lv.setOwner(this.getOwnerReference());
                 lv.setTamed(true, true);
                 DyeColor lv3 = this.getCollarColor();
                 DyeColor lv4 = lv2.getCollarColor();
@@ -345,14 +370,7 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         entityData = super.initialize(world, difficulty, spawnReason, entityData);
-        boolean bl = world.getMoonSize() > 0.9f;
-        TagKey<CatVariant> lv = bl ? CatVariantTags.FULL_MOON_SPAWNS : CatVariantTags.DEFAULT_SPAWNS;
-        Registries.CAT_VARIANT.getRandomEntry(lv, world.getRandom()).ifPresent(this::setVariant);
-        ServerWorld lv2 = world.toServerWorld();
-        if (lv2.getStructureAccessor().getStructureContaining(this.getBlockPos(), StructureTags.CATS_SPAWN_AS_BLACK).hasChildren()) {
-            this.setVariant((RegistryEntry<CatVariant>)Registries.CAT_VARIANT.getOrThrow(CatVariant.ALL_BLACK));
-            this.setPersistent();
-        }
+        CatVariants.select(this.random, this.getRegistryManager(), SpawnContext.of(world, this.getBlockPos())).ifPresent(this::setVariant);
         return entityData;
     }
 
@@ -368,7 +386,7 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
                     DyeItem lv3 = (DyeItem)lv2;
                     DyeColor lv4 = lv3.getColor();
                     if (lv4 != this.getCollarColor()) {
-                        if (!((World)this.getWorld()).isClient()) {
+                        if (!this.getWorld().isClient()) {
                             this.setCollarColor(lv4);
                             lv.decrementUnlessCreative(1, player);
                             this.setPersistent();
@@ -376,7 +394,7 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
                         return ActionResult.SUCCESS;
                     }
                 } else if (this.isBreedingItem(lv) && this.getHealth() < this.getMaxHealth()) {
-                    if (!((World)this.getWorld()).isClient()) {
+                    if (!this.getWorld().isClient()) {
                         this.eat(player, hand, lv);
                         FoodComponent lv5 = lv.get(DataComponentTypes.FOOD);
                         this.heal(lv5 != null ? (float)lv5.nutrition() : 1.0f);
@@ -391,7 +409,7 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
                 return lv62;
             }
         } else if (this.isBreedingItem(lv)) {
-            if (!((World)this.getWorld()).isClient()) {
+            if (!this.getWorld().isClient()) {
                 this.eat(player, hand, lv);
                 this.tryTame(player);
                 this.setPersistent();
@@ -433,11 +451,11 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
 
     private void tryTame(PlayerEntity player) {
         if (this.random.nextInt(3) == 0) {
-            this.setOwner(player);
+            this.setTamedBy(player);
             this.setSitting(true);
-            ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
         } else {
-            ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
+            this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_NEGATIVE_PLAYER_REACTION_PARTICLES);
         }
     }
 
@@ -450,16 +468,6 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
     @Nullable
     public /* synthetic */ PassiveEntity createChild(ServerWorld world, PassiveEntity entity) {
         return this.createChild(world, entity);
-    }
-
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
-    }
-
-    @Override
-    public /* synthetic */ void setVariant(Object variant) {
-        this.setVariant((RegistryEntry)variant);
     }
 
     static class TemptGoal
@@ -520,17 +528,18 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
             }
             LivingEntity lv = this.cat.getOwner();
             if (lv instanceof PlayerEntity) {
-                this.owner = (PlayerEntity)lv;
+                PlayerEntity lv2;
+                this.owner = lv2 = (PlayerEntity)lv;
                 if (!lv.isSleeping()) {
                     return false;
                 }
                 if (this.cat.squaredDistanceTo(this.owner) > 100.0) {
                     return false;
                 }
-                BlockPos lv2 = this.owner.getBlockPos();
-                BlockState lv3 = ((World)this.cat.getWorld()).getBlockState(lv2);
-                if (lv3.isIn(BlockTags.BEDS)) {
-                    this.bedPos = lv3.getOrEmpty(BedBlock.FACING).map(direction -> lv2.offset(direction.getOpposite())).orElseGet(() -> new BlockPos(lv2));
+                BlockPos lv3 = this.owner.getBlockPos();
+                BlockState lv4 = this.cat.getWorld().getBlockState(lv3);
+                if (lv4.isIn(BlockTags.BEDS)) {
+                    this.bedPos = lv4.getOrEmpty(BedBlock.FACING).map(direction -> lv3.offset(direction.getOpposite())).orElseGet(() -> new BlockPos(lv3));
                     return !this.cannotSleep();
                 }
             }
@@ -563,7 +572,7 @@ implements VariantHolder<RegistryEntry<CatVariant>> {
         public void stop() {
             this.cat.setInSleepingPose(false);
             float f = this.cat.getWorld().getSkyAngle(1.0f);
-            if (this.owner.getSleepTimer() >= 100 && (double)f > 0.77 && (double)f < 0.8 && (double)((World)this.cat.getWorld()).getRandom().nextFloat() < 0.7) {
+            if (this.owner.getSleepTimer() >= 100 && (double)f > 0.77 && (double)f < 0.8 && (double)this.cat.getWorld().getRandom().nextFloat() < 0.7) {
                 this.dropMorningGifts();
             }
             this.ticksOnBed = 0;

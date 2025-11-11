@@ -48,7 +48,7 @@ public class SpreadPlayersCommand {
         dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("spreadplayers").requires(source -> source.hasPermissionLevel(2))).then(CommandManager.argument("center", Vec2ArgumentType.vec2()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("spreadDistance", FloatArgumentType.floatArg(0.0f)).then((ArgumentBuilder<ServerCommandSource, ?>)((RequiredArgumentBuilder)CommandManager.argument("maxRange", FloatArgumentType.floatArg(1.0f)).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("respectTeams", BoolArgumentType.bool()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("targets", EntityArgumentType.entities()).executes(context -> SpreadPlayersCommand.execute((ServerCommandSource)context.getSource(), Vec2ArgumentType.getVec2(context, "center"), FloatArgumentType.getFloat(context, "spreadDistance"), FloatArgumentType.getFloat(context, "maxRange"), ((ServerCommandSource)context.getSource()).getWorld().getTopYInclusive() + 1, BoolArgumentType.getBool(context, "respectTeams"), EntityArgumentType.getEntities(context, "targets")))))).then(CommandManager.literal("under").then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("maxHeight", IntegerArgumentType.integer()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("respectTeams", BoolArgumentType.bool()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("targets", EntityArgumentType.entities()).executes(context -> SpreadPlayersCommand.execute((ServerCommandSource)context.getSource(), Vec2ArgumentType.getVec2(context, "center"), FloatArgumentType.getFloat(context, "spreadDistance"), FloatArgumentType.getFloat(context, "maxRange"), IntegerArgumentType.getInteger(context, "maxHeight"), BoolArgumentType.getBool(context, "respectTeams"), EntityArgumentType.getEntities(context, "targets")))))))))));
     }
 
-    private static int execute(ServerCommandSource source, Vec2f center, float spreadDistance, float maxRange, int maxY, boolean respectTeams, Collection<? extends Entity> players) throws CommandSyntaxException {
+    private static int execute(ServerCommandSource source, Vec2f center, float spreadDistance, float maxRange, int maxY, boolean respectTeams, Collection<? extends Entity> targets) throws CommandSyntaxException {
         ServerWorld lv = source.getWorld();
         int j = lv.getBottomY();
         if (maxY < j) {
@@ -59,9 +59,9 @@ public class SpreadPlayersCommand {
         double e = center.y - maxRange;
         double h = center.x + maxRange;
         double k = center.y + maxRange;
-        Pile[] lvs = SpreadPlayersCommand.makePiles(lv2, respectTeams ? SpreadPlayersCommand.getPileCountRespectingTeams(players) : players.size(), d, e, h, k);
+        Pile[] lvs = SpreadPlayersCommand.makePiles(lv2, respectTeams ? SpreadPlayersCommand.getPileCountRespectingTeams(targets) : targets.size(), d, e, h, k);
         SpreadPlayersCommand.spread(center, spreadDistance, lv, lv2, d, e, h, k, maxY, lvs, respectTeams);
-        double l = SpreadPlayersCommand.getMinDistance(players, lv, lvs, maxY, respectTeams);
+        double l = SpreadPlayersCommand.teleport(targets, lv, lvs, maxY, respectTeams);
         source.sendFeedback(() -> Text.translatable("commands.spreadplayers.success." + (respectTeams ? "teams" : "entities"), lvs.length, Float.valueOf(arg.x), Float.valueOf(arg.y), String.format(Locale.ROOT, "%.2f", l)), true);
         return lvs.length;
     }
@@ -132,7 +132,7 @@ public class SpreadPlayersCommand {
         }
     }
 
-    private static double getMinDistance(Collection<? extends Entity> entities, ServerWorld world, Pile[] piles, int maxY, boolean respectTeams) {
+    private static double teleport(Collection<? extends Entity> entities, ServerWorld world, Pile[] piles, int maxY, boolean respectTeams) {
         double d = 0.0;
         int j = 0;
         HashMap<Team, Pile> map = Maps.newHashMap();

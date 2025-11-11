@@ -73,7 +73,7 @@ implements AutoCloseable {
     }
 
     private void clear() {
-        this.closeGlyphAtlases();
+        this.glyphAtlases.clear();
         this.bakedGlyphCache.clear();
         this.glyphCache.clear();
         this.charactersByWidth.clear();
@@ -105,13 +105,6 @@ implements AutoCloseable {
 
     @Override
     public void close() {
-        this.closeGlyphAtlases();
-    }
-
-    private void closeGlyphAtlases() {
-        for (GlyphAtlasTexture lv : this.glyphAtlases) {
-            lv.close();
-        }
         this.glyphAtlases.clear();
     }
 
@@ -168,7 +161,7 @@ implements AutoCloseable {
         Identifier lv3 = this.id.withSuffixedPath("/" + this.glyphAtlases.size());
         boolean bl = c.hasColor();
         TextRenderLayerSet lv4 = bl ? TextRenderLayerSet.of(lv3) : TextRenderLayerSet.ofIntensity(lv3);
-        GlyphAtlasTexture lv5 = new GlyphAtlasTexture(lv4, bl);
+        GlyphAtlasTexture lv5 = new GlyphAtlasTexture(lv3::toString, lv4, bl);
         this.glyphAtlases.add(lv5);
         this.textureManager.registerTexture(lv3, lv5);
         BakedGlyph lv6 = lv5.bake(c);

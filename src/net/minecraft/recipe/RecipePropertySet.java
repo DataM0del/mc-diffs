@@ -15,7 +15,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.recipe.Ingredient;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 
@@ -28,7 +27,7 @@ public class RecipePropertySet {
     public static final RegistryKey<RecipePropertySet> BLAST_FURNACE_INPUT = RecipePropertySet.register("blast_furnace_input");
     public static final RegistryKey<RecipePropertySet> SMOKER_INPUT = RecipePropertySet.register("smoker_input");
     public static final RegistryKey<RecipePropertySet> CAMPFIRE_INPUT = RecipePropertySet.register("campfire_input");
-    public static final PacketCodec<RegistryByteBuf, RecipePropertySet> PACKET_CODEC = PacketCodecs.registryEntry(RegistryKeys.ITEM).collect(PacketCodecs.toList()).xmap(items -> new RecipePropertySet(Set.copyOf(items)), set -> List.copyOf(set.usableItems));
+    public static final PacketCodec<RegistryByteBuf, RecipePropertySet> PACKET_CODEC = Item.ENTRY_PACKET_CODEC.collect(PacketCodecs.toList()).xmap(items -> new RecipePropertySet(Set.copyOf(items)), set -> List.copyOf(set.usableItems));
     public static final RecipePropertySet EMPTY = new RecipePropertySet(Set.of());
     private final Set<RegistryEntry<Item>> usableItems;
 

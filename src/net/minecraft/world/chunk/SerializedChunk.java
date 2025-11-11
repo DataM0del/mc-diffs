@@ -3,7 +3,6 @@
  */
 package net.minecraft.world.chunk;
 
-import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
@@ -19,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -27,7 +27,6 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtException;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
@@ -82,6 +81,8 @@ import org.slf4j.Logger;
 
 public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, int minSectionY, long lastUpdateTime, long inhabitedTime, ChunkStatus chunkStatus, @Nullable BlendingData.Serialized blendingData, @Nullable BelowZeroRetrogen belowZeroRetrogen, UpgradeData upgradeData, @Nullable long[] carvingMask, Map<Heightmap.Type, long[]> heightmaps, Chunk.TickSchedulers packedTicks, ShortList[] postProcessingSections, boolean lightCorrect, List<SectionData> sectionData, List<NbtCompound> entities, List<NbtCompound> blockEntities, NbtCompound structureData) {
     private static final Codec<PalettedContainer<BlockState>> CODEC = PalettedContainer.createPalettedContainerCodec(Block.STATE_IDS, BlockState.CODEC, PalettedContainer.PaletteProvider.BLOCK_STATE, Blocks.AIR.getDefaultState());
+    private static final Codec<List<Tick<Block>>> BLOCK_TICKS_CODEC = Tick.createCodec(Registries.BLOCK.getCodec()).listOf();
+    private static final Codec<List<Tick<Fluid>>> FLUID_TICKS_CODEC = Tick.createCodec(Registries.FLUID.getCodec()).listOf();
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String UPGRADE_DATA_KEY = "UpgradeData";
     private static final String BLOCK_TICKS = "block_ticks";
@@ -96,61 +97,62 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
 
     @Nullable
     public static SerializedChunk fromNbt(HeightLimitView world, DynamicRegistryManager registryManager, NbtCompound nbt) {
-        if (!nbt.contains("Status", NbtElement.STRING_TYPE)) {
+        if (nbt.getString("Status").isEmpty()) {
             return null;
         }
-        ChunkPos lv = new ChunkPos(nbt.getInt(X_POS_KEY), nbt.getInt(Z_POS_KEY));
-        long l = nbt.getLong("LastUpdate");
-        long m = nbt.getLong("InhabitedTime");
-        ChunkStatus lv2 = ChunkStatus.byId(nbt.getString("Status"));
-        UpgradeData lv3 = nbt.contains(UPGRADE_DATA_KEY, NbtElement.COMPOUND_TYPE) ? new UpgradeData(nbt.getCompound(UPGRADE_DATA_KEY), world) : UpgradeData.NO_UPGRADE_DATA;
-        boolean bl = nbt.getBoolean(IS_LIGHT_ON_KEY);
-        BlendingData.Serialized lv4 = nbt.contains("blending_data", NbtElement.COMPOUND_TYPE) ? (BlendingData.Serialized)BlendingData.Serialized.CODEC.parse(NbtOps.INSTANCE, nbt.getCompound("blending_data")).resultOrPartial(LOGGER::error).orElse(null) : null;
-        BelowZeroRetrogen lv5 = nbt.contains("below_zero_retrogen", NbtElement.COMPOUND_TYPE) ? (BelowZeroRetrogen)BelowZeroRetrogen.CODEC.parse(NbtOps.INSTANCE, nbt.getCompound("below_zero_retrogen")).resultOrPartial(LOGGER::error).orElse(null) : null;
-        long[] ls = nbt.contains("carving_mask", NbtElement.LONG_ARRAY_TYPE) ? nbt.getLongArray("carving_mask") : null;
-        NbtCompound lv6 = nbt.getCompound(HEIGHTMAPS_KEY);
+        ChunkPos lv = new ChunkPos(nbt.getInt(X_POS_KEY, 0), nbt.getInt(Z_POS_KEY, 0));
+        long l = nbt.getLong("LastUpdate", 0L);
+        long m = nbt.getLong("InhabitedTime", 0L);
+        ChunkStatus lv2 = nbt.get("Status", ChunkStatus.CODEC).orElse(ChunkStatus.EMPTY);
+        UpgradeData lv3 = nbt.getCompound(UPGRADE_DATA_KEY).map(upgradeData -> new UpgradeData((NbtCompound)upgradeData, world)).orElse(UpgradeData.NO_UPGRADE_DATA);
+        boolean bl = nbt.getBoolean(IS_LIGHT_ON_KEY, false);
+        BlendingData.Serialized lv4 = nbt.get("blending_data", BlendingData.Serialized.CODEC).orElse(null);
+        BelowZeroRetrogen lv5 = nbt.get("below_zero_retrogen", BelowZeroRetrogen.CODEC).orElse(null);
+        long[] ls = nbt.getLongArray("carving_mask").orElse(null);
         EnumMap<Heightmap.Type, long[]> map = new EnumMap<Heightmap.Type, long[]>(Heightmap.Type.class);
-        for (Heightmap.Type lv7 : lv2.getHeightmapTypes()) {
-            String string = lv7.getName();
-            if (!lv6.contains(string, NbtElement.LONG_ARRAY_TYPE)) continue;
-            map.put(lv7, lv6.getLongArray(string));
-        }
-        List<Tick<Block>> list = Tick.tick(nbt.getList(BLOCK_TICKS, NbtElement.COMPOUND_TYPE), id -> Registries.BLOCK.getOptionalValue(Identifier.tryParse(id)), lv);
-        List<Tick<Fluid>> list2 = Tick.tick(nbt.getList(FLUID_TICKS, NbtElement.COMPOUND_TYPE), id -> Registries.FLUID.getOptionalValue(Identifier.tryParse(id)), lv);
-        Chunk.TickSchedulers lv8 = new Chunk.TickSchedulers(list, list2);
-        NbtList lv9 = nbt.getList("PostProcessing", NbtElement.LIST_TYPE);
-        ShortList[] shortLists = new ShortList[lv9.size()];
-        for (int i = 0; i < lv9.size(); ++i) {
-            NbtList lv10 = lv9.getList(i);
-            ShortArrayList shortList = new ShortArrayList(lv10.size());
-            for (int j = 0; j < lv10.size(); ++j) {
-                shortList.add(lv10.getShort(j));
+        nbt.getCompound(HEIGHTMAPS_KEY).ifPresent(heightmaps -> {
+            for (Heightmap.Type lv : lv2.getHeightmapTypes()) {
+                heightmaps.getLongArray(lv.getId()).ifPresent(heightmapType -> map.put(lv, (long[])heightmapType));
+            }
+        });
+        List<Tick<Block>> list = Tick.filter(nbt.get(BLOCK_TICKS, BLOCK_TICKS_CODEC).orElse(List.of()), lv);
+        List<Tick<Fluid>> list2 = Tick.filter(nbt.get(FLUID_TICKS, FLUID_TICKS_CODEC).orElse(List.of()), lv);
+        Chunk.TickSchedulers lv6 = new Chunk.TickSchedulers(list, list2);
+        NbtList lv7 = nbt.getListOrEmpty("PostProcessing");
+        ShortList[] shortLists = new ShortList[lv7.size()];
+        for (int i = 0; i < lv7.size(); ++i) {
+            NbtList lv8 = lv7.getListOrEmpty(i);
+            ShortArrayList shortList = new ShortArrayList(lv8.size());
+            for (int j = 0; j < lv8.size(); ++j) {
+                shortList.add(lv8.getShort(j, (short)0));
             }
             shortLists[i] = shortList;
         }
-        List<NbtCompound> list3 = Lists.transform(nbt.getList("entities", NbtElement.COMPOUND_TYPE), entity -> (NbtCompound)entity);
-        List<NbtCompound> list4 = Lists.transform(nbt.getList("block_entities", NbtElement.COMPOUND_TYPE), blockEntity -> (NbtCompound)blockEntity);
-        NbtCompound lv11 = nbt.getCompound("structures");
-        NbtList lv12 = nbt.getList(SECTIONS_KEY, NbtElement.COMPOUND_TYPE);
-        ArrayList<SectionData> list5 = new ArrayList<SectionData>(lv12.size());
-        RegistryWrapper.Impl lv13 = registryManager.getOrThrow(RegistryKeys.BIOME);
-        Codec<ReadableContainer<RegistryEntry<Biome>>> codec = SerializedChunk.createCodec((Registry<Biome>)lv13);
-        for (int k = 0; k < lv12.size(); ++k) {
-            ChunkSection lv17;
-            NbtCompound lv14 = lv12.getCompound(k);
-            byte n = lv14.getByte("Y");
+        List<NbtCompound> list3 = nbt.getList("entities").stream().flatMap(NbtList::streamCompounds).toList();
+        List<NbtCompound> list4 = nbt.getList("block_entities").stream().flatMap(NbtList::streamCompounds).toList();
+        NbtCompound lv9 = nbt.getCompoundOrEmpty("structures");
+        NbtList lv10 = nbt.getListOrEmpty(SECTIONS_KEY);
+        ArrayList<SectionData> list5 = new ArrayList<SectionData>(lv10.size());
+        RegistryWrapper.Impl lv11 = registryManager.getOrThrow(RegistryKeys.BIOME);
+        Codec<ReadableContainer<RegistryEntry<Biome>>> codec = SerializedChunk.createCodec((Registry<Biome>)lv11);
+        for (int k = 0; k < lv10.size(); ++k) {
+            ChunkSection lv15;
+            Optional<NbtCompound> optional = lv10.getCompound(k);
+            if (optional.isEmpty()) continue;
+            NbtCompound lv12 = optional.get();
+            byte n = lv12.getByte("Y", (byte)0);
             if (n >= world.getBottomSectionCoord() && n <= world.getTopSectionCoord()) {
-                PalettedContainer lv15 = lv14.contains("block_states", NbtElement.COMPOUND_TYPE) ? (PalettedContainer)CODEC.parse(NbtOps.INSTANCE, lv14.getCompound("block_states")).promotePartial(error -> SerializedChunk.logRecoverableError(lv, n, error)).getOrThrow(ChunkLoadingException::new) : new PalettedContainer(Block.STATE_IDS, Blocks.AIR.getDefaultState(), PalettedContainer.PaletteProvider.BLOCK_STATE);
-                ReadableContainer<RegistryEntry.Reference<Biome>> lv16 = lv14.contains("biomes", NbtElement.COMPOUND_TYPE) ? (ReadableContainer)codec.parse(NbtOps.INSTANCE, lv14.getCompound("biomes")).promotePartial(error -> SerializedChunk.logRecoverableError(lv, n, error)).getOrThrow(ChunkLoadingException::new) : new PalettedContainer<RegistryEntry.Reference<Biome>>(lv13.getIndexedEntries(), lv13.getOrThrow(BiomeKeys.PLAINS), PalettedContainer.PaletteProvider.BIOME);
-                lv17 = new ChunkSection(lv15, lv16);
+                PalettedContainer lv13 = lv12.getCompound("block_states").map(blockStates -> (PalettedContainer)CODEC.parse(NbtOps.INSTANCE, blockStates).promotePartial(error -> SerializedChunk.logRecoverableError(lv, n, error)).getOrThrow(ChunkLoadingException::new)).orElseGet(() -> new PalettedContainer<BlockState>(Block.STATE_IDS, Blocks.AIR.getDefaultState(), PalettedContainer.PaletteProvider.BLOCK_STATE));
+                ReadableContainer lv14 = lv12.getCompound("biomes").map(biomes -> (ReadableContainer)codec.parse(NbtOps.INSTANCE, biomes).promotePartial(error -> SerializedChunk.logRecoverableError(lv, n, error)).getOrThrow(ChunkLoadingException::new)).orElseGet(() -> new PalettedContainer<RegistryEntry.Reference<Biome>>(((Registry)lv11).getIndexedEntries(), ((Registry)lv11).getOrThrow(BiomeKeys.PLAINS), PalettedContainer.PaletteProvider.BIOME));
+                lv15 = new ChunkSection(lv13, lv14);
             } else {
-                lv17 = null;
+                lv15 = null;
             }
-            ChunkNibbleArray lv18 = lv14.contains(BLOCK_LIGHT_KEY, NbtElement.BYTE_ARRAY_TYPE) ? new ChunkNibbleArray(lv14.getByteArray(BLOCK_LIGHT_KEY)) : null;
-            ChunkNibbleArray lv19 = lv14.contains(SKY_LIGHT_KEY, NbtElement.BYTE_ARRAY_TYPE) ? new ChunkNibbleArray(lv14.getByteArray(SKY_LIGHT_KEY)) : null;
-            list5.add(new SectionData(n, lv17, lv18, lv19));
+            ChunkNibbleArray lv16 = lv12.getByteArray(BLOCK_LIGHT_KEY).map(ChunkNibbleArray::new).orElse(null);
+            ChunkNibbleArray lv17 = lv12.getByteArray(SKY_LIGHT_KEY).map(ChunkNibbleArray::new).orElse(null);
+            list5.add(new SectionData(n, lv15, lv16, lv17));
         }
-        return new SerializedChunk((Registry<Biome>)lv13, lv, world.getBottomSectionCoord(), l, m, lv2, lv4, lv5, lv3, ls, map, lv8, shortLists, bl, list5, list3, list4, lv11);
+        return new SerializedChunk((Registry<Biome>)lv11, lv, world.getBottomSectionCoord(), l, m, lv2, lv4, lv5, lv3, ls, map, lv6, shortLists, bl, list5, list3, list4, lv9);
     }
 
     public ProtoChunk convert(ServerWorld world, PointOfInterestStorage poiStorage, StorageKey key, ChunkPos expectedPos) {
@@ -301,12 +303,8 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
         lv.putLong("LastUpdate", this.lastUpdateTime);
         lv.putLong("InhabitedTime", this.inhabitedTime);
         lv.putString("Status", Registries.CHUNK_STATUS.getId(this.chunkStatus).toString());
-        if (this.blendingData != null) {
-            BlendingData.Serialized.CODEC.encodeStart(NbtOps.INSTANCE, this.blendingData).resultOrPartial(LOGGER::error).ifPresent(blendingData -> lv.put("blending_data", (NbtElement)blendingData));
-        }
-        if (this.belowZeroRetrogen != null) {
-            BelowZeroRetrogen.CODEC.encodeStart(NbtOps.INSTANCE, this.belowZeroRetrogen).resultOrPartial(LOGGER::error).ifPresent(belowZeroRetrogen -> lv.put("below_zero_retrogen", (NbtElement)belowZeroRetrogen));
-        }
+        lv.putNullable("blending_data", BlendingData.Serialized.CODEC, this.blendingData);
+        lv.putNullable("below_zero_retrogen", BelowZeroRetrogen.CODEC, this.belowZeroRetrogen);
         if (!this.upgradeData.isDone()) {
             lv.put(UPGRADE_DATA_KEY, this.upgradeData.toNbt());
         }
@@ -316,8 +314,8 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
             NbtCompound lv4 = new NbtCompound();
             ChunkSection lv5 = lv3.chunkSection;
             if (lv5 != null) {
-                lv4.put("block_states", CODEC.encodeStart(NbtOps.INSTANCE, lv5.getBlockStateContainer()).getOrThrow());
-                lv4.put("biomes", codec.encodeStart(NbtOps.INSTANCE, lv5.getBiomeContainer()).getOrThrow());
+                lv4.put("block_states", CODEC, lv5.getBlockStateContainer());
+                lv4.put("biomes", codec, lv5.getBiomeContainer());
             }
             if (lv3.blockLight != null) {
                 lv4.putByteArray(BLOCK_LIGHT_KEY, lv3.blockLight.asByteArray());
@@ -347,30 +345,19 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
         SerializedChunk.serializeTicks(lv, this.packedTicks);
         lv.put("PostProcessing", SerializedChunk.toNbt(this.postProcessingSections));
         NbtCompound lv8 = new NbtCompound();
-        this.heightmaps.forEach((type, values) -> lv8.put(type.getName(), new NbtLongArray((long[])values)));
+        this.heightmaps.forEach((type, values) -> lv8.put(type.getId(), new NbtLongArray((long[])values)));
         lv.put(HEIGHTMAPS_KEY, lv8);
         lv.put("structures", this.structureData);
         return lv;
     }
 
     private static void serializeTicks(NbtCompound nbt, Chunk.TickSchedulers schedulers) {
-        NbtList lv = new NbtList();
-        for (Tick<Block> lv2 : schedulers.blocks()) {
-            lv.add(lv2.toNbt(block -> Registries.BLOCK.getId((Block)block).toString()));
-        }
-        nbt.put(BLOCK_TICKS, lv);
-        NbtList lv3 = new NbtList();
-        for (Tick<Fluid> lv4 : schedulers.fluids()) {
-            lv3.add(lv4.toNbt(fluid -> Registries.FLUID.getId((Fluid)fluid).toString()));
-        }
-        nbt.put(FLUID_TICKS, lv3);
+        nbt.put(BLOCK_TICKS, BLOCK_TICKS_CODEC, schedulers.blocks());
+        nbt.put(FLUID_TICKS, FLUID_TICKS_CODEC, schedulers.fluids());
     }
 
-    public static ChunkType getChunkType(@Nullable NbtCompound nbt) {
-        if (nbt != null) {
-            return ChunkStatus.byId(nbt.getString("Status")).getChunkType();
-        }
-        return ChunkType.PROTOCHUNK;
+    public static ChunkStatus getChunkStatus(@Nullable NbtCompound nbt) {
+        return nbt != null ? nbt.get("Status", ChunkStatus.CODEC).orElse(ChunkStatus.EMPTY) : ChunkStatus.EMPTY;
     }
 
     @Nullable
@@ -383,12 +370,12 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
                 world.loadEntities(EntityType.streamFromNbt(entities, world, SpawnReason.LOAD));
             }
             for (NbtCompound lv : blockEntities) {
-                boolean bl = lv.getBoolean("keepPacked");
+                boolean bl = lv.getBoolean("keepPacked", false);
                 if (bl) {
                     chunk.addPendingBlockEntityNbt(lv);
                     continue;
                 }
-                BlockPos lv2 = BlockEntity.posFromNbt(lv);
+                BlockPos lv2 = BlockEntity.posFromNbt(chunk.getPos(), lv);
                 BlockEntity lv3 = BlockEntity.createFromNbt(lv2, chunk.getBlockState(lv2), lv, world.getRegistryManager());
                 if (lv3 == null) continue;
                 chunk.setBlockEntity(lv3);
@@ -409,7 +396,7 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
         for (Map.Entry<Structure, LongSet> entry2 : references.entrySet()) {
             if (entry2.getValue().isEmpty()) continue;
             Identifier lv6 = lv3.getId(entry2.getKey());
-            lv5.put(lv6.toString(), new NbtLongArray(entry2.getValue()));
+            lv5.putLongArray(lv6.toString(), entry2.getValue().toLongArray());
         }
         lv.put("References", lv5);
         return lv;
@@ -418,7 +405,7 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
     private static Map<Structure, StructureStart> readStructureStarts(StructureContext context, NbtCompound nbt, long worldSeed) {
         HashMap<Structure, StructureStart> map = Maps.newHashMap();
         RegistryWrapper.Impl lv = context.registryManager().getOrThrow(RegistryKeys.STRUCTURE);
-        NbtCompound lv2 = nbt.getCompound("starts");
+        NbtCompound lv2 = nbt.getCompoundOrEmpty("starts");
         for (String string : lv2.getKeys()) {
             Identifier lv3 = Identifier.tryParse(string);
             Structure lv4 = (Structure)lv.get(lv3);
@@ -426,7 +413,7 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
                 LOGGER.error("Unknown structure start: {}", (Object)lv3);
                 continue;
             }
-            StructureStart lv5 = StructureStart.fromNbt(context, lv2.getCompound(string), worldSeed);
+            StructureStart lv5 = StructureStart.fromNbt(context, lv2.getCompoundOrEmpty(string), worldSeed);
             if (lv5 == null) continue;
             map.put(lv4, lv5);
         }
@@ -436,25 +423,27 @@ public record SerializedChunk(Registry<Biome> biomeRegistry, ChunkPos chunkPos, 
     private static Map<Structure, LongSet> readStructureReferences(DynamicRegistryManager registryManager, ChunkPos pos, NbtCompound nbt) {
         HashMap<Structure, LongSet> map = Maps.newHashMap();
         RegistryWrapper.Impl lv = registryManager.getOrThrow(RegistryKeys.STRUCTURE);
-        NbtCompound lv2 = nbt.getCompound("References");
-        for (String string : lv2.getKeys()) {
-            Identifier lv3 = Identifier.tryParse(string);
-            Structure lv4 = (Structure)lv.get(lv3);
-            if (lv4 == null) {
-                LOGGER.warn("Found reference to unknown structure '{}' in chunk {}, discarding", (Object)lv3, (Object)pos);
-                continue;
+        NbtCompound lv2 = nbt.getCompoundOrEmpty("References");
+        lv2.forEach((id, chunkPos) -> {
+            Identifier lv = Identifier.tryParse(id);
+            Structure lv2 = (Structure)((Registry)lv).get(lv);
+            if (lv2 == null) {
+                LOGGER.warn("Found reference to unknown structure '{}' in chunk {}, discarding", (Object)lv, (Object)pos);
+                return;
             }
-            long[] ls = lv2.getLongArray(string);
-            if (ls.length == 0) continue;
-            map.put(lv4, new LongOpenHashSet(Arrays.stream(ls).filter(packedPos -> {
+            Optional<long[]> optional = chunkPos.asLongArray();
+            if (optional.isEmpty()) {
+                return;
+            }
+            map.put(lv2, new LongOpenHashSet(Arrays.stream(optional.get()).filter(packedPos -> {
                 ChunkPos lv = new ChunkPos(packedPos);
                 if (lv.getChebyshevDistance(pos) > 8) {
-                    LOGGER.warn("Found invalid structure reference [ {} @ {} ] for chunk {}.", lv3, lv, pos);
+                    LOGGER.warn("Found invalid structure reference [ {} @ {} ] for chunk {}.", lv, lv, pos);
                     return false;
                 }
                 return true;
             }).toArray()));
-        }
+        });
         return map;
     }
 

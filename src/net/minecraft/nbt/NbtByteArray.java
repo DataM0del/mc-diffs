@@ -7,7 +7,7 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.List;
+import java.util.Optional;
 import net.minecraft.nbt.AbstractNbtList;
 import net.minecraft.nbt.AbstractNbtNumber;
 import net.minecraft.nbt.NbtByte;
@@ -16,10 +16,11 @@ import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 import org.apache.commons.lang3.ArrayUtils;
 
-public class NbtByteArray
-extends AbstractNbtList<NbtByte> {
+public final class NbtByteArray
+implements AbstractNbtList {
     private static final int SIZE = 24;
     public static final NbtType<NbtByteArray> TYPE = new NbtType.OfVariableSize<NbtByteArray>(){
 
@@ -68,19 +69,6 @@ extends AbstractNbtList<NbtByte> {
         this.value = value;
     }
 
-    public NbtByteArray(List<Byte> value) {
-        this(NbtByteArray.toArray(value));
-    }
-
-    private static byte[] toArray(List<Byte> list) {
-        byte[] bs = new byte[list.size()];
-        for (int i = 0; i < list.size(); ++i) {
-            Byte byte_ = list.get(i);
-            bs[i] = byte_ == null ? (byte)0 : byte_;
-        }
-        return bs;
-    }
-
     @Override
     public void write(DataOutput output) throws IOException {
         output.writeInt(this.value.length);
@@ -103,7 +91,9 @@ extends AbstractNbtList<NbtByte> {
 
     @Override
     public String toString() {
-        return this.asString();
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitByteArray(this);
+        return lv.getString();
     }
 
     @Override
@@ -113,7 +103,6 @@ extends AbstractNbtList<NbtByte> {
         return new NbtByteArray(bs);
     }
 
-    @Override
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -121,7 +110,6 @@ extends AbstractNbtList<NbtByte> {
         return o instanceof NbtByteArray && Arrays.equals(this.value, ((NbtByteArray)o).value);
     }
 
-    @Override
     public int hashCode() {
         return Arrays.hashCode(this.value);
     }
@@ -140,26 +128,15 @@ extends AbstractNbtList<NbtByte> {
         return this.value.length;
     }
 
-    @Override
-    public NbtByte get(int i) {
+    public NbtByte method_10534(int i) {
         return NbtByte.of(this.value[i]);
-    }
-
-    @Override
-    public NbtByte set(int i, NbtByte arg) {
-        byte b = this.value[i];
-        this.value[i] = arg.byteValue();
-        return NbtByte.of(b);
-    }
-
-    public void method_10531(int i, NbtByte arg) {
-        this.value = ArrayUtils.add(this.value, i, arg.byteValue());
     }
 
     @Override
     public boolean setElement(int index, NbtElement element) {
         if (element instanceof AbstractNbtNumber) {
-            this.value[index] = ((AbstractNbtNumber)element).byteValue();
+            AbstractNbtNumber lv = (AbstractNbtNumber)element;
+            this.value[index] = lv.byteValue();
             return true;
         }
         return false;
@@ -168,7 +145,8 @@ extends AbstractNbtList<NbtByte> {
     @Override
     public boolean addElement(int index, NbtElement element) {
         if (element instanceof AbstractNbtNumber) {
-            this.value = ArrayUtils.add(this.value, index, ((AbstractNbtNumber)element).byteValue());
+            AbstractNbtNumber lv = (AbstractNbtNumber)element;
+            this.value = ArrayUtils.add(this.value, index, lv.byteValue());
             return true;
         }
         return false;
@@ -181,13 +159,13 @@ extends AbstractNbtList<NbtByte> {
     }
 
     @Override
-    public byte getHeldType() {
-        return NbtElement.BYTE_TYPE;
+    public void clear() {
+        this.value = new byte[0];
     }
 
     @Override
-    public void clear() {
-        this.value = new byte[0];
+    public Optional<byte[]> asByteArray() {
+        return Optional.of(this.value);
     }
 
     @Override
@@ -196,38 +174,13 @@ extends AbstractNbtList<NbtByte> {
     }
 
     @Override
+    public /* synthetic */ NbtElement get(int i) {
+        return this.method_10534(i);
+    }
+
+    @Override
     public /* synthetic */ NbtElement remove(int i) {
         return this.method_10536(i);
-    }
-
-    @Override
-    public /* synthetic */ void add(int i, NbtElement arg) {
-        this.method_10531(i, (NbtByte)arg);
-    }
-
-    @Override
-    public /* synthetic */ NbtElement set(int i, NbtElement arg) {
-        return this.set(i, (NbtByte)arg);
-    }
-
-    @Override
-    public /* synthetic */ Object remove(int i) {
-        return this.method_10536(i);
-    }
-
-    @Override
-    public /* synthetic */ void add(int i, Object object) {
-        this.method_10531(i, (NbtByte)object);
-    }
-
-    @Override
-    public /* synthetic */ Object set(int i, Object object) {
-        return this.set(i, (NbtByte)object);
-    }
-
-    @Override
-    public /* synthetic */ Object get(int index) {
-        return this.get(index);
     }
 }
 

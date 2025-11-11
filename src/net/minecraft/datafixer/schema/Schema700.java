@@ -7,7 +7,6 @@ import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.templates.TypeTemplate;
 import java.util.Map;
 import java.util.function.Supplier;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema700
 extends Schema {
@@ -18,7 +17,7 @@ extends Schema {
     @Override
     public Map<String, Supplier<TypeTemplate>> registerEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerEntities(schema);
-        schema.register(map, "ElderGuardian", () -> Schema100.targetItems(schema));
+        schema.registerSimple(map, "ElderGuardian");
         return map;
     }
 }

@@ -43,9 +43,7 @@ extends Block {
     public static final int MAX_BITES = 6;
     public static final IntProperty BITES = Properties.BITES;
     public static final int DEFAULT_COMPARATOR_OUTPUT = CakeBlock.getComparatorOutput(0);
-    protected static final float field_31047 = 1.0f;
-    protected static final float field_31048 = 2.0f;
-    protected static final VoxelShape[] BITES_TO_SHAPE = new VoxelShape[]{Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 8.0, 15.0), Block.createCuboidShape(3.0, 0.0, 1.0, 15.0, 8.0, 15.0), Block.createCuboidShape(5.0, 0.0, 1.0, 15.0, 8.0, 15.0), Block.createCuboidShape(7.0, 0.0, 1.0, 15.0, 8.0, 15.0), Block.createCuboidShape(9.0, 0.0, 1.0, 15.0, 8.0, 15.0), Block.createCuboidShape(11.0, 0.0, 1.0, 15.0, 8.0, 15.0), Block.createCuboidShape(13.0, 0.0, 1.0, 15.0, 8.0, 15.0)};
+    private static final VoxelShape[] SHAPES_BY_BITES = Block.createShapeArray(6, bites -> Block.createCuboidShape(1 + bites * 2, 0.0, 1.0, 15.0, 8.0, 15.0));
 
     public MapCodec<CakeBlock> getCodec() {
         return CODEC;
@@ -58,7 +56,7 @@ extends Block {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return BITES_TO_SHAPE[state.get(BITES)];
+        return SHAPES_BY_BITES[state.get(BITES)];
     }
 
     @Override

@@ -20,12 +20,11 @@ import net.minecraft.loot.entry.LootPoolEntryType;
 import net.minecraft.loot.entry.LootPoolEntryTypes;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 
 public class LootTableEntry
 extends LeafEntry {
-    public static final MapCodec<LootTableEntry> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.either(RegistryKey.createCodec(RegistryKeys.LOOT_TABLE), LootTable.CODEC).fieldOf("value")).forGetter(entry -> entry.value)).and(LootTableEntry.addLeafFields(instance)).apply(instance, LootTableEntry::new));
+    public static final MapCodec<LootTableEntry> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.either(LootTable.TABLE_KEY, LootTable.CODEC).fieldOf("value")).forGetter(entry -> entry.value)).and(LootTableEntry.addLeafFields(instance)).apply(instance, LootTableEntry::new));
     private final Either<RegistryKey<LootTable>, LootTable> value;
 
     private LootTableEntry(Either<RegistryKey<LootTable>, LootTable> value, int weight, int quality, List<LootCondition> conditions, List<LootFunction> functions) {

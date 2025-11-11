@@ -3,76 +3,88 @@
  */
 package net.minecraft.command;
 
-import com.google.common.collect.Maps;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.PersistentState;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.world.PersistentStateManager;
+import net.minecraft.world.PersistentStateType;
+import org.jetbrains.annotations.Nullable;
 
 public class DataCommandStorage {
     private static final String COMMAND_STORAGE_PREFIX = "command_storage_";
-    private final Map<String, PersistentState> storages = Maps.newHashMap();
+    private final Map<String, PersistentState> storages = new HashMap<String, PersistentState>();
     private final PersistentStateManager stateManager;
 
     public DataCommandStorage(PersistentStateManager stateManager) {
         this.stateManager = stateManager;
     }
 
-    private PersistentState createStorage(String namespace) {
-        PersistentState lv = new PersistentState();
-        this.storages.put(namespace, lv);
-        return lv;
-    }
-
-    private PersistentState.Type<PersistentState> getPersistentStateType(String namespace) {
-        return new PersistentState.Type<PersistentState>(() -> this.createStorage(namespace), (nbt, registries) -> this.createStorage(namespace).readNbt((NbtCompound)nbt), DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
-    }
-
     public NbtCompound get(Identifier id) {
-        String string = id.getNamespace();
-        PersistentState lv = this.stateManager.get(this.getPersistentStateType(string), DataCommandStorage.getSaveKey(string));
-        return lv != null ? lv.get(id.getPath()) : new NbtCompound();
+        PersistentState lv = this.getStorage(id.getNamespace());
+        if (lv != null) {
+            return lv.get(id.getPath());
+        }
+        return new NbtCompound();
+    }
+
+    @Nullable
+    private PersistentState getStorage(String namespace) {
+        PersistentState lv = this.storages.get(namespace);
+        if (lv != null) {
+            return lv;
+        }
+        PersistentState lv2 = this.stateManager.get(PersistentState.createStateType(namespace));
+        if (lv2 != null) {
+            this.storages.put(namespace, lv2);
+        }
+        return lv2;
+    }
+
+    private PersistentState getOrCreateStorage(String namespace) {
+        PersistentState lv = this.storages.get(namespace);
+        if (lv != null) {
+            return lv;
+        }
+        PersistentState lv2 = this.stateManager.getOrCreate(PersistentState.createStateType(namespace));
+        this.storages.put(namespace, lv2);
+        return lv2;
     }
 
     public void set(Identifier id, NbtCompound nbt) {
-        String string = id.getNamespace();
-        this.stateManager.getOrCreate(this.getPersistentStateType(string), DataCommandStorage.getSaveKey(string)).set(id.getPath(), nbt);
+        this.getOrCreateStorage(id.getNamespace()).set(id.getPath(), nbt);
     }
 
     public Stream<Identifier> getIds() {
         return this.storages.entrySet().stream().flatMap(entry -> ((PersistentState)entry.getValue()).getIds((String)entry.getKey()));
     }
 
-    private static String getSaveKey(String namespace) {
+    static String getSaveKey(String namespace) {
         return COMMAND_STORAGE_PREFIX + namespace;
     }
 
     static class PersistentState
     extends net.minecraft.world.PersistentState {
-        private static final String CONTENTS_KEY = "contents";
-        private final Map<String, NbtCompound> map = Maps.newHashMap();
+        public static final Codec<PersistentState> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.unboundedMap(Codecs.IDENTIFIER_PATH, NbtCompound.CODEC).fieldOf("contents")).forGetter(state -> state.map)).apply((Applicative<PersistentState, ?>)instance, PersistentState::new));
+        private final Map<String, NbtCompound> map;
 
-        PersistentState() {
+        private PersistentState(Map<String, NbtCompound> map) {
+            this.map = new HashMap<String, NbtCompound>(map);
         }
 
-        PersistentState readNbt(NbtCompound nbt) {
-            NbtCompound lv = nbt.getCompound(CONTENTS_KEY);
-            for (String string : lv.getKeys()) {
-                this.map.put(string, lv.getCompound(string));
-            }
-            return this;
+        private PersistentState() {
+            this(new HashMap<String, NbtCompound>());
         }
 
-        @Override
-        public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-            NbtCompound lv = new NbtCompound();
-            this.map.forEach((key, value) -> lv.put((String)key, value.copy()));
-            nbt.put(CONTENTS_KEY, lv);
-            return nbt;
+        public static PersistentStateType<PersistentState> createStateType(String id) {
+            return new PersistentStateType<PersistentState>(DataCommandStorage.getSaveKey(id), PersistentState::new, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE);
         }
 
         public NbtCompound get(String name) {

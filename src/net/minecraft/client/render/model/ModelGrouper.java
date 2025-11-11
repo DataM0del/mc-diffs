@@ -20,8 +20,8 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockRenderType;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.color.block.BlockColors;
+import net.minecraft.client.render.model.BlockStateModel;
 import net.minecraft.client.render.model.BlockStatesLoader;
-import net.minecraft.client.render.model.GroupableModel;
 import net.minecraft.state.property.Property;
 
 @Environment(value=EnvType.CLIENT)
@@ -29,13 +29,13 @@ public class ModelGrouper {
     static final int field_53673 = -1;
     private static final int field_53674 = 0;
 
-    public static Object2IntMap<BlockState> group(BlockColors colors, BlockStatesLoader.BlockStateDefinition definition) {
+    public static Object2IntMap<BlockState> group(BlockColors colors, BlockStatesLoader.LoadedModels definition) {
         HashMap map = new HashMap();
         HashMap map2 = new HashMap();
-        definition.models().forEach((modelId, model) -> {
-            List list = map.computeIfAbsent(model.state().getBlock(), block -> List.copyOf(colors.getProperties((Block)block)));
-            GroupKey lv = GroupKey.of(model.state(), model.model(), list);
-            map2.computeIfAbsent(lv, key -> Sets.newIdentityHashSet()).add(model.state());
+        definition.models().forEach((state, model) -> {
+            List list = map.computeIfAbsent(state.getBlock(), block -> List.copyOf(colors.getProperties((Block)block)));
+            GroupKey lv = GroupKey.of(state, model, list);
+            map2.computeIfAbsent(lv, key -> Sets.newIdentityHashSet()).add(state);
         });
         int i = 1;
         Object2IntOpenHashMap<BlockState> object2IntMap = new Object2IntOpenHashMap<BlockState>();
@@ -57,7 +57,7 @@ public class ModelGrouper {
 
     @Environment(value=EnvType.CLIENT)
     record GroupKey(Object equalityGroup, List<Object> coloringValues) {
-        public static GroupKey of(BlockState state, GroupableModel model, List<Property<?>> properties) {
+        public static GroupKey of(BlockState state, BlockStateModel.UnbakedGrouped model, List<Property<?>> properties) {
             List<Object> list2 = GroupKey.getColoringValues(state, properties);
             Object object = model.getEqualityGroup(state);
             return new GroupKey(object, list2);

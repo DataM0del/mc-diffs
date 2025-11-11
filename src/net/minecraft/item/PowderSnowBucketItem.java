@@ -6,6 +6,7 @@ package net.minecraft.item;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.BucketItem;
@@ -47,13 +48,13 @@ implements FluidModificationItem {
     }
 
     @Override
-    public boolean placeFluid(@Nullable PlayerEntity player, World world, BlockPos pos, @Nullable BlockHitResult hitResult) {
+    public boolean placeFluid(@Nullable LivingEntity user, World world, BlockPos pos, @Nullable BlockHitResult hitResult) {
         if (world.isInBuildLimit(pos) && world.isAir(pos)) {
             if (!world.isClient) {
                 world.setBlockState(pos, this.getBlock().getDefaultState(), Block.NOTIFY_ALL);
             }
-            world.emitGameEvent((Entity)player, GameEvent.FLUID_PLACE, pos);
-            world.playSound(player, pos, this.placeSound, SoundCategory.BLOCKS, 1.0f, 1.0f);
+            world.emitGameEvent((Entity)user, GameEvent.FLUID_PLACE, pos);
+            world.playSound((Entity)user, pos, this.placeSound, SoundCategory.BLOCKS, 1.0f, 1.0f);
             return true;
         }
         return false;

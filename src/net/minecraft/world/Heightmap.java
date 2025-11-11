@@ -5,18 +5,23 @@ package net.minecraft.world;
 
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LeavesBlock;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.collection.PackedIntegerArray;
 import net.minecraft.util.collection.PaletteStorage;
+import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.chunk.Chunk;
@@ -96,7 +101,7 @@ public class Heightmap {
         return this.get(Heightmap.toIndex(x, z));
     }
 
-    public int method_35334(int x, int z) {
+    public int getOneLower(int x, int z) {
         return this.get(Heightmap.toIndex(x, z)) - 1;
     }
 
@@ -128,26 +133,30 @@ public class Heightmap {
 
     public static enum Type implements StringIdentifiable
     {
-        WORLD_SURFACE_WG("WORLD_SURFACE_WG", Purpose.WORLDGEN, NOT_AIR),
-        WORLD_SURFACE("WORLD_SURFACE", Purpose.CLIENT, NOT_AIR),
-        OCEAN_FLOOR_WG("OCEAN_FLOOR_WG", Purpose.WORLDGEN, SUFFOCATES),
-        OCEAN_FLOOR("OCEAN_FLOOR", Purpose.LIVE_WORLD, SUFFOCATES),
-        MOTION_BLOCKING("MOTION_BLOCKING", Purpose.CLIENT, state -> state.blocksMovement() || !state.getFluidState().isEmpty()),
-        MOTION_BLOCKING_NO_LEAVES("MOTION_BLOCKING_NO_LEAVES", Purpose.LIVE_WORLD, state -> (state.blocksMovement() || !state.getFluidState().isEmpty()) && !(state.getBlock() instanceof LeavesBlock));
+        WORLD_SURFACE_WG(0, "WORLD_SURFACE_WG", Purpose.WORLDGEN, NOT_AIR),
+        WORLD_SURFACE(1, "WORLD_SURFACE", Purpose.CLIENT, NOT_AIR),
+        OCEAN_FLOOR_WG(2, "OCEAN_FLOOR_WG", Purpose.WORLDGEN, SUFFOCATES),
+        OCEAN_FLOOR(3, "OCEAN_FLOOR", Purpose.LIVE_WORLD, SUFFOCATES),
+        MOTION_BLOCKING(4, "MOTION_BLOCKING", Purpose.CLIENT, state -> state.blocksMovement() || !state.getFluidState().isEmpty()),
+        MOTION_BLOCKING_NO_LEAVES(5, "MOTION_BLOCKING_NO_LEAVES", Purpose.CLIENT, state -> (state.blocksMovement() || !state.getFluidState().isEmpty()) && !(state.getBlock() instanceof LeavesBlock));
 
         public static final Codec<Type> CODEC;
-        private final String name;
+        private static final IntFunction<Type> INDEX_MAPPER;
+        public static final PacketCodec<ByteBuf, Type> PACKET_CODEC;
+        private final int index;
+        private final String id;
         private final Purpose purpose;
         private final Predicate<BlockState> blockPredicate;
 
-        private Type(String name, Purpose purpose, Predicate<BlockState> blockPredicate) {
-            this.name = name;
+        private Type(int index, String id, Purpose purpose, Predicate<BlockState> blockPredicate) {
+            this.index = index;
+            this.id = id;
             this.purpose = purpose;
             this.blockPredicate = blockPredicate;
         }
 
-        public String getName() {
-            return this.name;
+        public String getId() {
+            return this.id;
         }
 
         public boolean shouldSendToClient() {
@@ -164,11 +173,13 @@ public class Heightmap {
 
         @Override
         public String asString() {
-            return this.name;
+            return this.id;
         }
 
         static {
             CODEC = StringIdentifiable.createCodec(Type::values);
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(type -> type.index, Type.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, type -> type.index);
         }
     }
 

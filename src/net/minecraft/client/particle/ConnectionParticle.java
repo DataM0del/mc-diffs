@@ -44,12 +44,12 @@ extends SpriteBillboardParticle {
         this.startX = x;
         this.startY = y;
         this.startZ = z;
-        this.prevPosX = x + velocityX;
-        this.prevPosY = y + velocityY;
-        this.prevPosZ = z + velocityZ;
-        this.x = this.prevPosX;
-        this.y = this.prevPosY;
-        this.z = this.prevPosZ;
+        this.lastX = x + velocityX;
+        this.lastY = y + velocityY;
+        this.lastZ = z + velocityZ;
+        this.x = this.lastX;
+        this.y = this.lastY;
+        this.z = this.lastZ;
         this.scale = 0.1f * (this.random.nextFloat() * 0.5f + 0.2f);
         float j = this.random.nextFloat() * 0.6f + 0.4f;
         this.red = 0.9f * j;
@@ -92,9 +92,9 @@ extends SpriteBillboardParticle {
 
     @Override
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;
@@ -110,9 +110,9 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-        this.setAlpha(this.dynamicAlpha.getAlpha(this.age, this.maxAge, tickDelta));
-        super.render(vertexConsumer, camera, tickDelta);
+    public void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
+        this.setAlpha(this.dynamicAlpha.getAlpha(this.age, this.maxAge, tickProgress));
+        super.render(vertexConsumer, camera, tickProgress);
     }
 
     @Environment(value=EnvType.CLIENT)

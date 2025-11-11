@@ -7,10 +7,10 @@ import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.DataFix;
 import com.mojang.datafixers.OpticFinder;
 import com.mojang.datafixers.TypeRewriteRule;
+import com.mojang.datafixers.Typed;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
 import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.OptionalDynamic;
 import java.util.Optional;
 import java.util.Set;
@@ -18,6 +18,7 @@ import java.util.function.Predicate;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.fix.TextFixes;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
+import net.minecraft.util.Util;
 
 public class ItemStackCustomNameToItemNameFix
 extends DataFix {
@@ -36,30 +37,32 @@ extends DataFix {
             Optional optional = itemStackTyped.getOptional(opticFinder);
             Optional<String> optional2 = optional.map(Pair::getSecond);
             if (optional2.filter(itemId -> itemId.equals("minecraft:white_banner")).isPresent()) {
-                return itemStackTyped.updateTyped(opticFinder2, typed -> typed.update(DSL.remainderFinder(), ItemStackCustomNameToItemNameFix::fixOminousBanner));
+                return itemStackTyped.updateTyped(opticFinder2, ItemStackCustomNameToItemNameFix::fixOminousBanner);
             }
             if (optional2.filter(itemId -> itemId.equals("minecraft:filled_map")).isPresent()) {
-                return itemStackTyped.updateTyped(opticFinder2, typed -> typed.update(DSL.remainderFinder(), ItemStackCustomNameToItemNameFix::fixExplorerMaps));
+                return itemStackTyped.updateTyped(opticFinder2, ItemStackCustomNameToItemNameFix::fixExplorerMaps);
             }
             return itemStackTyped;
         });
     }
 
-    private static <T> Dynamic<T> fixExplorerMaps(Dynamic<T> data) {
-        return ItemStackCustomNameToItemNameFix.fix(data, EXPLORER_MAP_NAMES::contains);
+    private static <T> Typed<T> fixExplorerMaps(Typed<T> typed) {
+        return ItemStackCustomNameToItemNameFix.fix(typed, EXPLORER_MAP_NAMES::contains);
     }
 
-    private static <T> Dynamic<T> fixOminousBanner(Dynamic<T> data) {
-        return ItemStackCustomNameToItemNameFix.fix(data, name -> name.equals("block.minecraft.ominous_banner"));
+    private static <T> Typed<T> fixOminousBanner(Typed<T> typed) {
+        return ItemStackCustomNameToItemNameFix.fix(typed, name -> name.equals("block.minecraft.ominous_banner"));
     }
 
-    private static <T> Dynamic<T> fix(Dynamic<T> data, Predicate<String> namePredicate) {
-        OptionalDynamic<T> optionalDynamic = data.get("minecraft:custom_name");
-        Optional<String> optional = optionalDynamic.asString().result().flatMap(TextFixes::getTranslate).filter(namePredicate);
-        if (optional.isPresent()) {
-            return data.renameField("minecraft:custom_name", "minecraft:item_name");
-        }
-        return data;
+    private static <T> Typed<T> fix(Typed<T> typed, Predicate<String> namePredicate) {
+        return Util.apply(typed, typed.getType(), dynamic -> {
+            OptionalDynamic optionalDynamic = dynamic.get("minecraft:custom_name");
+            Optional optional = optionalDynamic.asString().result().flatMap(TextFixes::getTranslate).filter(namePredicate);
+            if (optional.isPresent()) {
+                return dynamic.renameField("minecraft:custom_name", "minecraft:item_name");
+            }
+            return dynamic;
+        });
     }
 }
 

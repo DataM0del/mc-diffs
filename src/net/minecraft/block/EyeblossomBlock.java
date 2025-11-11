@@ -11,8 +11,10 @@ import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.CreakingHeartBlock;
 import net.minecraft.block.FlowerBlock;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
@@ -56,7 +58,7 @@ extends FlowerBlock {
     public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
         BlockState lv;
         if (this.state.isOpen() && random.nextInt(700) == 0 && (lv = world.getBlockState(pos.down())).isOf(Blocks.PALE_MOSS_BLOCK)) {
-            world.playSound(pos.getX(), (double)pos.getY(), (double)pos.getZ(), SoundEvents.BLOCK_EYEBLOSSOM_IDLE, SoundCategory.BLOCKS, 1.0f, 1.0f, false);
+            world.playSoundClient(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.BLOCK_EYEBLOSSOM_IDLE, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
         }
     }
 
@@ -80,7 +82,7 @@ extends FlowerBlock {
         if (!world.getDimension().natural()) {
             return false;
         }
-        if (world.isDay() != this.state.open) {
+        if (CreakingHeartBlock.isNightAndNatural(world) == this.state.open) {
             return false;
         }
         EyeblossomState lv = this.state.getOpposite();
@@ -99,7 +101,7 @@ extends FlowerBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (!world.isClient() && world.getDifficulty() != Difficulty.PEACEFUL && entity instanceof BeeEntity) {
             BeeEntity lv = (BeeEntity)entity;
             if (BeeEntity.isAttractive(state) && !lv.hasStatusEffect(StatusEffects.POISON)) {

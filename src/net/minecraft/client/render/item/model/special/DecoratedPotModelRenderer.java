@@ -18,8 +18,8 @@ import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -38,7 +38,7 @@ implements SpecialModelRenderer<Sherds> {
     }
 
     @Override
-    public void render(@Nullable Sherds arg, ModelTransformationMode arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
+    public void render(@Nullable Sherds arg, ItemDisplayContext arg2, MatrixStack arg3, VertexConsumerProvider arg4, int i, int j, boolean bl) {
         this.blockEntityRenderer.renderAsItem(arg3, arg4, i, j, Objects.requireNonNullElse(arg, Sherds.DEFAULT));
     }
 

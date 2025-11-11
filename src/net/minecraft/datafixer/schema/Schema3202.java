@@ -8,6 +8,7 @@ import com.mojang.datafixers.types.templates.TypeTemplate;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
+import net.minecraft.datafixer.schema.Schema99;
 
 public class Schema3202
 extends IdentifierNormalizingSchema {
@@ -18,7 +19,7 @@ extends IdentifierNormalizingSchema {
     @Override
     public Map<String, Supplier<TypeTemplate>> registerBlockEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerBlockEntities(schema);
-        schema.registerSimple(map, "minecraft:hanging_sign");
+        map.put("minecraft:hanging_sign", () -> Schema99.method_66194(schema));
         return map;
     }
 }

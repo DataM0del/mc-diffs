@@ -86,9 +86,9 @@ extends AbstractIterator<T> {
             VoxelShape lv3 = this.context.getCollisionShape(lv2, this.world, this.pos);
             if (lv3 == VoxelShapes.fullCube()) {
                 if (!this.box.intersects(i, j, k, (double)i + 1.0, (double)j + 1.0, (double)k + 1.0)) continue;
-                return this.resultFunction.apply(this.pos, lv3.offset(i, j, k));
+                return this.resultFunction.apply(this.pos, lv3.offset(this.pos));
             }
-            VoxelShape lv4 = lv3.offset(i, j, k);
+            VoxelShape lv4 = lv3.offset(this.pos);
             if (lv4.isEmpty() || !VoxelShapes.matchesAnywhere(lv4, this.boxShape, BooleanBiFunction.AND)) continue;
             return this.resultFunction.apply(this.pos, lv4);
         }

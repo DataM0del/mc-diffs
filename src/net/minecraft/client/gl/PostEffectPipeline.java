@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.gl;
 
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.Codec;
@@ -15,16 +16,17 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import java.lang.runtime.SwitchBootstraps;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gl.Defines;
-import net.minecraft.client.gl.ShaderProgramKey;
-import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.gl.UniformType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.dynamic.Codecs;
 
@@ -55,7 +57,7 @@ public record PostEffectPipeline(Map<Identifier, Targets> internalTargets, List<
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record Pass(Identifier programId, List<Input> inputs, Identifier outputTarget, List<Uniform> uniforms) {
+    public record Pass(Identifier vertexShaderId, Identifier fragmentShaderId, List<Input> inputs, Identifier outputTarget, List<Uniform> uniforms) {
         private static final Codec<List<Input>> INPUTS_CODEC = Input.CODEC.listOf().validate(inputs -> {
             ObjectArraySet set = new ObjectArraySet(inputs.size());
             for (Input lv : inputs) {
@@ -64,16 +66,38 @@ public record PostEffectPipeline(Map<Identifier, Targets> internalTargets, List<
             }
             return DataResult.success(inputs);
         });
-        public static final Codec<Pass> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("program")).forGetter(Pass::programId), INPUTS_CODEC.optionalFieldOf("inputs", List.of()).forGetter(Pass::inputs), ((MapCodec)Identifier.CODEC.fieldOf("output")).forGetter(Pass::outputTarget), Uniform.CODEC.listOf().optionalFieldOf("uniforms", List.of()).forGetter(Pass::uniforms)).apply((Applicative<Pass, ?>)instance, Pass::new));
+        public static final Codec<Pass> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("vertex_shader")).forGetter(Pass::vertexShaderId), ((MapCodec)Identifier.CODEC.fieldOf("fragment_shader")).forGetter(Pass::fragmentShaderId), INPUTS_CODEC.optionalFieldOf("inputs", List.of()).forGetter(Pass::inputs), ((MapCodec)Identifier.CODEC.fieldOf("output")).forGetter(Pass::outputTarget), Uniform.CODEC.listOf().optionalFieldOf("uniforms", List.of()).forGetter(Pass::uniforms)).apply((Applicative<Pass, ?>)instance, Pass::new));
 
-        public ShaderProgramKey getShaderProgramKey() {
-            return new ShaderProgramKey(this.programId, VertexFormats.POSITION, Defines.EMPTY);
+        public Stream<Identifier> streamTargets() {
+            Stream stream = this.inputs.stream().flatMap(input -> input.getTargetId().stream());
+            return Stream.concat(stream, Stream.of(this.outputTarget));
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public record Uniform(String name, List<Float> values) {
-        public static final Codec<Uniform> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("name")).forGetter(Uniform::name), ((MapCodec)Codec.FLOAT.sizeLimitedListOf(4).fieldOf("values")).forGetter(Uniform::values)).apply((Applicative<Uniform, ?>)instance, Uniform::new));
+    public record Uniform(String name, String type, Optional<List<Float>> values) {
+        public static final Codec<Uniform> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Codec.STRING.fieldOf("name")).forGetter(Uniform::name), ((MapCodec)Codec.STRING.fieldOf("type")).forGetter(Uniform::type), Codec.FLOAT.sizeLimitedListOf(4).optionalFieldOf("values").forGetter(Uniform::values)).apply((Applicative<Uniform, ?>)instance, Uniform::new));
+
+        public void apply(RenderPass pass) {
+            UniformType lv = UniformType.CODEC.byId(this.type);
+            if (this.values.isEmpty() || lv == null || this.values.get().isEmpty()) {
+                return;
+            }
+            List<Float> list = this.values.get();
+            if (lv.isIntegerData()) {
+                pass.setUniform(this.name, (int)list.getFirst().floatValue());
+            } else {
+                float[] fs = new float[lv.count()];
+                if (list.size() == 1) {
+                    Arrays.fill(fs, list.getFirst().floatValue());
+                } else {
+                    for (int i = 0; i < Math.min(list.size(), lv.count()); ++i) {
+                        fs[i] = list.get(i).floatValue();
+                    }
+                }
+                pass.setUniform(this.name, fs);
+            }
+        }
     }
 
     @Environment(value=EnvType.CLIENT)

@@ -42,15 +42,10 @@ extends PlayerEntity {
     }
 
     @Override
-    public boolean isSpectator() {
+    @Nullable
+    public GameMode getGameMode() {
         PlayerListEntry lv = this.getPlayerListEntry();
-        return lv != null && lv.getGameMode() == GameMode.SPECTATOR;
-    }
-
-    @Override
-    public boolean isCreative() {
-        PlayerListEntry lv = this.getPlayerListEntry();
-        return lv != null && lv.getGameMode() == GameMode.CREATIVE;
+        return lv != null ? lv.getGameMode() : null;
     }
 
     @Nullable
@@ -68,8 +63,8 @@ extends PlayerEntity {
         super.tick();
     }
 
-    public Vec3d lerpVelocity(float tickDelta) {
-        return this.lastVelocity.lerp(this.getVelocity(), tickDelta);
+    public Vec3d lerpVelocity(float tickProgress) {
+        return this.lastVelocity.lerp(this.getVelocity(), tickProgress);
     }
 
     public SkinTextures getSkinTextures() {

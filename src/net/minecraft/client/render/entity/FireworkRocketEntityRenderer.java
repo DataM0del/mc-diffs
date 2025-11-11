@@ -18,7 +18,7 @@ import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.FireworkRocketEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.math.RotationAxis;
 
 @Environment(value=EnvType.CLIENT)
@@ -54,7 +54,7 @@ extends EntityRenderer<FireworkRocketEntity, FireworkRocketEntityRenderState> {
     public void updateRenderState(FireworkRocketEntity arg, FireworkRocketEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
         arg2.shotAtAngle = arg.wasShotAtAngle();
-        this.itemModelManager.updateForNonLivingEntity(arg2.stack, arg.getStack(), ModelTransformationMode.GROUND, arg);
+        this.itemModelManager.updateForNonLivingEntity(arg2.stack, arg.getStack(), ItemDisplayContext.GROUND, arg);
     }
 
     @Override

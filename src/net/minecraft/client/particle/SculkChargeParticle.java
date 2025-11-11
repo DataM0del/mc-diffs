@@ -56,7 +56,7 @@ extends SpriteBillboardParticle {
             SculkChargeParticle lv = new SculkChargeParticle(arg2, d, e, f, g, h, i, this.spriteProvider);
             lv.setAlpha(1.0f);
             lv.setVelocity(g, h, i);
-            lv.prevAngle = arg.roll();
+            lv.lastAngle = arg.roll();
             lv.angle = arg.roll();
             lv.setMaxAge(arg2.random.nextInt(12) + 8);
             return lv;

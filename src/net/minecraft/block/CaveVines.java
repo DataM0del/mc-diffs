@@ -22,7 +22,7 @@ import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
 public interface CaveVines {
-    public static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    public static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 16.0);
     public static final BooleanProperty BERRIES = Properties.BERRIES;
 
     public static ActionResult pickBerries(@Nullable Entity picker, BlockState state, World world, BlockPos pos) {

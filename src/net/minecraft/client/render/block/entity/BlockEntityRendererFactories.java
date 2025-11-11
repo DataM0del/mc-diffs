@@ -36,6 +36,7 @@ import net.minecraft.client.render.block.entity.ShulkerBoxBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.SignBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.SkullBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.StructureBlockBlockEntityRenderer;
+import net.minecraft.client.render.block.entity.TestInstanceBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.TrialSpawnerBlockEntityRenderer;
 import net.minecraft.client.render.block.entity.VaultBlockEntityRenderer;
 import net.minecraft.registry.Registries;
@@ -76,6 +77,7 @@ public class BlockEntityRendererFactories {
         BlockEntityRendererFactories.register(BlockEntityType.SKULL, SkullBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.BANNER, BannerBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.STRUCTURE_BLOCK, StructureBlockBlockEntityRenderer::new);
+        BlockEntityRendererFactories.register(BlockEntityType.TEST_INSTANCE_BLOCK, TestInstanceBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.SHULKER_BOX, ShulkerBoxBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.BED, BedBlockEntityRenderer::new);
         BlockEntityRendererFactories.register(BlockEntityType.CONDUIT, ConduitBlockEntityRenderer::new);

@@ -7,7 +7,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.LandingBlock;
+import net.minecraft.block.Falling;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
@@ -24,7 +24,7 @@ import net.minecraft.world.tick.ScheduledTickView;
 
 public abstract class FallingBlock
 extends Block
-implements LandingBlock {
+implements Falling {
     public FallingBlock(AbstractBlock.Settings arg) {
         super(arg);
     }
@@ -70,8 +70,6 @@ implements LandingBlock {
         }
     }
 
-    public int getColor(BlockState state, BlockView world, BlockPos pos) {
-        return -16777216;
-    }
+    public abstract int getColor(BlockState var1, BlockView var2, BlockPos var3);
 }
 

@@ -7,7 +7,7 @@ import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.List;
+import java.util.Optional;
 import net.minecraft.nbt.AbstractNbtList;
 import net.minecraft.nbt.AbstractNbtNumber;
 import net.minecraft.nbt.NbtElement;
@@ -16,10 +16,11 @@ import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.nbt.NbtType;
 import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.nbt.visitor.NbtElementVisitor;
+import net.minecraft.nbt.visitor.StringNbtWriter;
 import org.apache.commons.lang3.ArrayUtils;
 
-public class NbtIntArray
-extends AbstractNbtList<NbtInt> {
+public final class NbtIntArray
+implements AbstractNbtList {
     private static final int SIZE = 24;
     public static final NbtType<NbtIntArray> TYPE = new NbtType.OfVariableSize<NbtIntArray>(){
 
@@ -70,19 +71,6 @@ extends AbstractNbtList<NbtInt> {
         this.value = value;
     }
 
-    public NbtIntArray(List<Integer> value) {
-        this(NbtIntArray.toArray(value));
-    }
-
-    private static int[] toArray(List<Integer> list) {
-        int[] is = new int[list.size()];
-        for (int i = 0; i < list.size(); ++i) {
-            Integer integer = list.get(i);
-            is[i] = integer == null ? 0 : integer;
-        }
-        return is;
-    }
-
     @Override
     public void write(DataOutput output) throws IOException {
         output.writeInt(this.value.length);
@@ -107,7 +95,9 @@ extends AbstractNbtList<NbtInt> {
 
     @Override
     public String toString() {
-        return this.asString();
+        StringNbtWriter lv = new StringNbtWriter();
+        lv.visitIntArray(this);
+        return lv.getString();
     }
 
     @Override
@@ -117,7 +107,6 @@ extends AbstractNbtList<NbtInt> {
         return new NbtIntArray(is);
     }
 
-    @Override
     public boolean equals(Object o) {
         if (this == o) {
             return true;
@@ -125,7 +114,6 @@ extends AbstractNbtList<NbtInt> {
         return o instanceof NbtIntArray && Arrays.equals(this.value, ((NbtIntArray)o).value);
     }
 
-    @Override
     public int hashCode() {
         return Arrays.hashCode(this.value);
     }
@@ -144,27 +132,15 @@ extends AbstractNbtList<NbtInt> {
         return this.value.length;
     }
 
-    @Override
-    public NbtInt get(int i) {
+    public NbtInt method_10534(int i) {
         return NbtInt.of(this.value[i]);
-    }
-
-    @Override
-    public NbtInt set(int i, NbtInt arg) {
-        int j = this.value[i];
-        this.value[i] = arg.intValue();
-        return NbtInt.of(j);
-    }
-
-    @Override
-    public void add(int i, NbtInt arg) {
-        this.value = ArrayUtils.add(this.value, i, arg.intValue());
     }
 
     @Override
     public boolean setElement(int index, NbtElement element) {
         if (element instanceof AbstractNbtNumber) {
-            this.value[index] = ((AbstractNbtNumber)element).intValue();
+            AbstractNbtNumber lv = (AbstractNbtNumber)element;
+            this.value[index] = lv.intValue();
             return true;
         }
         return false;
@@ -173,22 +149,17 @@ extends AbstractNbtList<NbtInt> {
     @Override
     public boolean addElement(int index, NbtElement element) {
         if (element instanceof AbstractNbtNumber) {
-            this.value = ArrayUtils.add(this.value, index, ((AbstractNbtNumber)element).intValue());
+            AbstractNbtNumber lv = (AbstractNbtNumber)element;
+            this.value = ArrayUtils.add(this.value, index, lv.intValue());
             return true;
         }
         return false;
     }
 
-    @Override
-    public NbtInt remove(int i) {
+    public NbtInt method_10536(int i) {
         int j = this.value[i];
         this.value = ArrayUtils.remove(this.value, i);
         return NbtInt.of(j);
-    }
-
-    @Override
-    public byte getHeldType() {
-        return NbtElement.INT_TYPE;
     }
 
     @Override
@@ -197,48 +168,28 @@ extends AbstractNbtList<NbtInt> {
     }
 
     @Override
+    public Optional<int[]> asIntArray() {
+        return Optional.of(this.value);
+    }
+
+    @Override
     public NbtScanner.Result doAccept(NbtScanner visitor) {
         return visitor.visitIntArray(this.value);
     }
 
     @Override
+    public /* synthetic */ NbtElement get(int i) {
+        return this.method_10534(i);
+    }
+
+    @Override
     public /* synthetic */ NbtElement remove(int i) {
-        return this.remove(i);
-    }
-
-    @Override
-    public /* synthetic */ void add(int i, NbtElement arg) {
-        this.add(i, (NbtInt)arg);
-    }
-
-    @Override
-    public /* synthetic */ NbtElement set(int i, NbtElement arg) {
-        return this.set(i, (NbtInt)arg);
+        return this.method_10536(i);
     }
 
     @Override
     public /* synthetic */ NbtElement copy() {
         return this.copy();
-    }
-
-    @Override
-    public /* synthetic */ Object remove(int i) {
-        return this.remove(i);
-    }
-
-    @Override
-    public /* synthetic */ void add(int i, Object object) {
-        this.add(i, (NbtInt)object);
-    }
-
-    @Override
-    public /* synthetic */ Object set(int i, Object object) {
-        return this.set(i, (NbtInt)object);
-    }
-
-    @Override
-    public /* synthetic */ Object get(int index) {
-        return this.get(index);
     }
 }
 

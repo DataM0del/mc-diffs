@@ -3,11 +3,13 @@
  */
 package net.minecraft.util;
 
+import com.google.common.base.Function;
 import com.google.common.base.Ticker;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
+import com.google.common.collect.Maps;
 import com.google.common.util.concurrent.MoreExecutors;
 import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.DataFixUtils;
@@ -66,7 +68,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -427,6 +428,10 @@ public class Util {
         return true;
     }
 
+    public static int nextCapacity(int current, int min) {
+        return (int)Math.max(Math.min((long)current + (long)(current >> 1), 0x7FFFFFF7L), (long)min);
+    }
+
     public static OperatingSystem getOperatingSystem() {
         String string = System.getProperty("os.name").toLowerCase(Locale.ROOT);
         if (string.contains("win")) {
@@ -513,12 +518,20 @@ public class Util {
         return object;
     }
 
-    public static <K extends Enum<K>, V> EnumMap<K, V> mapEnum(Class<K> enumClass, Function<K, V> mapper) {
+    public static <K extends Enum<K>, V> Map<K, V> mapEnum(Class<K> enumClass, java.util.function.Function<K, V> mapper) {
         EnumMap<Enum, V> enumMap = new EnumMap<Enum, V>(enumClass);
         for (Enum enum_ : (Enum[])enumClass.getEnumConstants()) {
             enumMap.put(enum_, mapper.apply(enum_));
         }
         return enumMap;
+    }
+
+    public static <K, V1, V2> Map<K, V2> transformMapValues(Map<K, V1> map, java.util.function.Function<? super V1, V2> transformer) {
+        return map.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> transformer.apply((Object)entry.getValue())));
+    }
+
+    public static <K, V1, V2> Map<K, V2> transformMapValuesLazy(Map<K, V1> map, Function<V1, V2> transformer) {
+        return Maps.transformValues(map, transformer);
     }
 
     public static <V> CompletableFuture<List<V>> combineSafe(List<? extends CompletableFuture<V>> futures) {
@@ -534,7 +547,7 @@ public class Util {
 
     public static <V> CompletableFuture<List<V>> combine(List<? extends CompletableFuture<? extends V>> futures) {
         CompletableFuture completableFuture = new CompletableFuture();
-        return Util.combine(futures, completableFuture::completeExceptionally).applyToEither((CompletionStage)completableFuture, Function.identity());
+        return Util.combine(futures, completableFuture::completeExceptionally).applyToEither((CompletionStage)completableFuture, java.util.function.Function.identity());
     }
 
     public static <V> CompletableFuture<List<V>> combineCancellable(List<? extends CompletableFuture<? extends V>> futures) {
@@ -545,7 +558,7 @@ public class Util {
                     completableFuture2.cancel(true);
                 }
             }
-        }).applyToEither((CompletionStage)completableFuture, Function.identity());
+        }).applyToEither((CompletionStage)completableFuture, java.util.function.Function.identity());
     }
 
     private static <V> CompletableFuture<List<V>> combine(List<? extends CompletableFuture<? extends V>> futures, Consumer<Throwable> exceptionHandler) {
@@ -838,12 +851,12 @@ public class Util {
         return string.toLowerCase(Locale.ROOT).chars().mapToObj(charCode -> predicate.test((char)charCode) ? Character.toString((char)charCode) : "_").collect(Collectors.joining());
     }
 
-    public static <K, V> CachedMapper<K, V> cachedMapper(Function<K, V> mapper) {
+    public static <K, V> CachedMapper<K, V> cachedMapper(java.util.function.Function<K, V> mapper) {
         return new CachedMapper<K, V>(mapper);
     }
 
-    public static <T, R> Function<T, R> memoize(final Function<T, R> function) {
-        return new Function<T, R>(){
+    public static <T, R> java.util.function.Function<T, R> memoize(final java.util.function.Function<T, R> function) {
+        return new java.util.function.Function<T, R>(){
             private final Map<T, R> cache = new ConcurrentHashMap();
 
             @Override
@@ -908,11 +921,11 @@ public class Util {
         }
     }
 
-    public static <T> CompletableFuture<T> waitAndApply(Function<Executor, CompletableFuture<T>> resultFactory) {
+    public static <T> CompletableFuture<T> waitAndApply(java.util.function.Function<Executor, CompletableFuture<T>> resultFactory) {
         return Util.waitAndApply(resultFactory, CompletableFuture::isDone);
     }
 
-    public static <T> T waitAndApply(Function<Executor, T> resultFactory, Predicate<T> donePredicate) {
+    public static <T> T waitAndApply(java.util.function.Function<Executor, T> resultFactory, Predicate<T> donePredicate) {
         int i;
         LinkedBlockingQueue blockingQueue = new LinkedBlockingQueue();
         T object = resultFactory.apply(blockingQueue::add);

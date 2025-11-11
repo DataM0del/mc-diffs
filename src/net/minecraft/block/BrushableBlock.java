@@ -10,8 +10,8 @@ import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.BlockWithEntity;
+import net.minecraft.block.Falling;
 import net.minecraft.block.FallingBlock;
-import net.minecraft.block.LandingBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BrushableBlockEntity;
 import net.minecraft.entity.Entity;
@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class BrushableBlock
 extends BlockWithEntity
-implements LandingBlock {
+implements Falling {
     public static final MapCodec<BrushableBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Registries.BLOCK.getCodec().fieldOf("turns_into")).forGetter(BrushableBlock::getBaseBlock), ((MapCodec)Registries.SOUND_EVENT.getCodec().fieldOf("brush_sound")).forGetter(BrushableBlock::getBrushingSound), ((MapCodec)Registries.SOUND_EVENT.getCodec().fieldOf("brush_completed_sound")).forGetter(BrushableBlock::getBrushingCompleteSound), BrushableBlock.createSettingsCodec()).apply((Applicative<BrushableBlock, ?>)instance, BrushableBlock::new));
     private static final IntProperty DUSTED = Properties.DUSTED;
     public static final int field_42773 = 2;
@@ -101,7 +101,7 @@ implements LandingBlock {
             double d = (double)pos.getX() + random.nextDouble();
             double e = (double)pos.getY() - 0.05;
             double f = (double)pos.getZ() + random.nextDouble();
-            world.addParticle(new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, state), d, e, f, 0.0, 0.0, 0.0);
+            world.addParticleClient(new BlockStateParticleEffect(ParticleTypes.FALLING_DUST, state), d, e, f, 0.0, 0.0, 0.0);
         }
     }
 

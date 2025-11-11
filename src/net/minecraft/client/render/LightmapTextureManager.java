@@ -7,23 +7,22 @@
  */
 package net.minecraft.client.render;
 
-import com.mojang.blaze3d.platform.GlConst;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import java.util.Objects;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.OptionalInt;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.Profiler;
@@ -38,7 +37,7 @@ implements AutoCloseable {
     public static final int MAX_SKY_LIGHT_COORDINATE = 0xF00000;
     public static final int MAX_BLOCK_LIGHT_COORDINATE = 240;
     private static final int field_53098 = 16;
-    private final SimpleFramebuffer lightmapFramebuffer;
+    private final GpuTexture glTexture;
     private boolean dirty;
     private float flickerIntensity;
     private final GameRenderer renderer;
@@ -47,15 +46,19 @@ implements AutoCloseable {
     public LightmapTextureManager(GameRenderer renderer, MinecraftClient client) {
         this.renderer = renderer;
         this.client = client;
-        this.lightmapFramebuffer = new SimpleFramebuffer(16, 16, false);
-        this.lightmapFramebuffer.setTexFilter(GlConst.GL_LINEAR);
-        this.lightmapFramebuffer.setClearColor(1.0f, 1.0f, 1.0f, 1.0f);
-        this.lightmapFramebuffer.clear();
+        GpuDevice gpuDevice = RenderSystem.getDevice();
+        this.glTexture = gpuDevice.createTexture("Light Texture", TextureFormat.RGBA8, 16, 16, 1);
+        this.glTexture.setTextureFilter(FilterMode.LINEAR, false);
+        gpuDevice.createCommandEncoder().clearColorTexture(this.glTexture, -1);
+    }
+
+    public GpuTexture getGlTexture() {
+        return this.glTexture;
     }
 
     @Override
     public void close() {
-        this.lightmapFramebuffer.delete();
+        this.glTexture.close();
     }
 
     public void tick() {
@@ -65,27 +68,19 @@ implements AutoCloseable {
     }
 
     public void disable() {
-        RenderSystem.setShaderTexture(2, 0);
+        RenderSystem.setShaderTexture(2, null);
     }
 
     public void enable() {
-        RenderSystem.setShaderTexture(2, this.lightmapFramebuffer.getColorAttachment());
+        RenderSystem.setShaderTexture(2, this.glTexture);
     }
 
-    private float getDarknessFactor(float delta) {
-        StatusEffectInstance lv = this.client.player.getStatusEffect(StatusEffects.DARKNESS);
-        if (lv != null) {
-            return lv.getFadeFactor(this.client.player, delta);
-        }
-        return 0.0f;
-    }
-
-    private float getDarkness(LivingEntity entity, float factor, float delta) {
+    private float getDarkness(LivingEntity entity, float factor, float tickProgress) {
         float h = 0.45f * factor;
-        return Math.max(0.0f, MathHelper.cos(((float)entity.age - delta) * (float)Math.PI * 0.025f) * h);
+        return Math.max(0.0f, MathHelper.cos(((float)entity.age - tickProgress) * (float)Math.PI * 0.025f) * h);
     }
 
-    public void update(float delta) {
+    public void update(float tickProgress) {
         if (!this.dirty) {
             return;
         }
@@ -99,33 +94,32 @@ implements AutoCloseable {
         float g = lv2.getSkyBrightness(1.0f);
         float h = lv2.getLightningTicksLeft() > 0 ? 1.0f : g * 0.95f + 0.05f;
         float i = this.client.options.getDarknessEffectScale().getValue().floatValue();
-        float j = this.getDarknessFactor(delta) * i;
-        float k = this.getDarkness(this.client.player, j, delta) * i;
+        float j = this.client.player.getEffectFadeFactor(StatusEffects.DARKNESS, tickProgress) * i;
+        float k = this.getDarkness(this.client.player, j, tickProgress) * i;
         float l = this.client.player.getUnderwaterVisibility();
-        float m = this.client.player.hasStatusEffect(StatusEffects.NIGHT_VISION) ? GameRenderer.getNightVisionStrength(this.client.player, delta) : (l > 0.0f && this.client.player.hasStatusEffect(StatusEffects.CONDUIT_POWER) ? l : 0.0f);
+        float m = this.client.player.hasStatusEffect(StatusEffects.NIGHT_VISION) ? GameRenderer.getNightVisionStrength(this.client.player, tickProgress) : (l > 0.0f && this.client.player.hasStatusEffect(StatusEffects.CONDUIT_POWER) ? l : 0.0f);
         Vector3f vector3f = new Vector3f(g, g, 1.0f).lerp(new Vector3f(1.0f, 1.0f, 1.0f), 0.35f);
         float n = this.flickerIntensity + 1.5f;
         float o = lv2.getDimension().ambientLight();
         boolean bl = lv2.getDimensionEffects().shouldBrightenLighting();
         float p = this.client.options.getGamma().getValue().floatValue();
-        ShaderProgram lv3 = Objects.requireNonNull(RenderSystem.setShader(ShaderProgramKeys.LIGHTMAP), "Lightmap shader not loaded");
-        lv3.getUniformOrDefault("AmbientLightFactor").set(o);
-        lv3.getUniformOrDefault("SkyFactor").set(h);
-        lv3.getUniformOrDefault("BlockFactor").set(n);
-        lv3.getUniformOrDefault("UseBrightLightmap").set(bl ? 1 : 0);
-        lv3.getUniformOrDefault("SkyLightColor").set(vector3f);
-        lv3.getUniformOrDefault("NightVisionFactor").set(m);
-        lv3.getUniformOrDefault("DarknessScale").set(k);
-        lv3.getUniformOrDefault("DarkenWorldFactor").set(this.renderer.getSkyDarkness(delta));
-        lv3.getUniformOrDefault("BrightnessFactor").set(Math.max(0.0f, p - j));
-        this.lightmapFramebuffer.beginWrite(true);
-        BufferBuilder lv4 = RenderSystem.renderThreadTesselator().begin(VertexFormat.DrawMode.QUADS, VertexFormats.BLIT_SCREEN);
-        lv4.vertex(0.0f, 0.0f, 0.0f);
-        lv4.vertex(1.0f, 0.0f, 0.0f);
-        lv4.vertex(1.0f, 1.0f, 0.0f);
-        lv4.vertex(0.0f, 1.0f, 0.0f);
-        BufferRenderer.drawWithGlobalProgram(lv4.end());
-        this.lightmapFramebuffer.endWrite();
+        RenderSystem.ShapeIndexBuffer lv3 = RenderSystem.getSequentialBuffer(VertexFormat.DrawMode.QUADS);
+        GpuBuffer gpuBuffer = lv3.getIndexBuffer(6);
+        try (RenderPass renderPass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(this.glTexture, OptionalInt.empty());){
+            renderPass.setPipeline(RenderPipelines.BILT_SCREEN_LIGHTMAP);
+            renderPass.setUniform("AmbientLightFactor", o);
+            renderPass.setUniform("SkyFactor", h);
+            renderPass.setUniform("BlockFactor", n);
+            renderPass.setUniform("UseBrightLightmap", bl ? 1 : 0);
+            renderPass.setUniform("SkyLightColor", vector3f.x, vector3f.y, vector3f.z);
+            renderPass.setUniform("NightVisionFactor", m);
+            renderPass.setUniform("DarknessScale", k);
+            renderPass.setUniform("DarkenWorldFactor", this.renderer.getSkyDarkness(tickProgress));
+            renderPass.setUniform("BrightnessFactor", Math.max(0.0f, p - j));
+            renderPass.setVertexBuffer(0, RenderSystem.getQuadVertexBuffer());
+            renderPass.setIndexBuffer(gpuBuffer, lv3.getIndexType());
+            renderPass.drawIndexed(0, 6);
+        }
         lv.pop();
     }
 

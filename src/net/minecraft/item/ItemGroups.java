@@ -14,15 +14,15 @@ import java.util.stream.Stream;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LightBlock;
 import net.minecraft.block.SuspiciousStewIngredient;
+import net.minecraft.block.TestBlock;
+import net.minecraft.block.enums.TestBlockMode;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.component.type.NbtComponent;
 import net.minecraft.component.type.OminousBottleAmplifierComponent;
 import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
 import net.minecraft.entity.decoration.painting.PaintingVariant;
 import net.minecraft.item.FireworkRocketItem;
 import net.minecraft.item.GoatHornItem;
@@ -824,6 +824,8 @@ public class ItemGroups {
             entries.add(Items.WARPED_FUNGUS);
             entries.add(Items.SHORT_GRASS);
             entries.add(Items.FERN);
+            entries.add(Items.SHORT_DRY_GRASS);
+            entries.add(Items.BUSH);
             entries.add(Items.DEAD_BUSH);
             entries.add(Items.DANDELION);
             entries.add(Items.POPPY);
@@ -838,11 +840,15 @@ public class ItemGroups {
             entries.add(Items.CORNFLOWER);
             entries.add(Items.LILY_OF_THE_VALLEY);
             entries.add(Items.TORCHFLOWER);
+            entries.add(Items.CACTUS_FLOWER);
             entries.add(Items.CLOSED_EYEBLOSSOM);
             entries.add(Items.OPEN_EYEBLOSSOM);
             entries.add(Items.WITHER_ROSE);
             entries.add(Items.PINK_PETALS);
+            entries.add(Items.WILDFLOWERS);
+            entries.add(Items.LEAF_LITTER);
             entries.add(Items.SPORE_BLOSSOM);
+            entries.add(Items.FIREFLY_BUSH);
             entries.add(Items.BAMBOO);
             entries.add(Items.SUGAR_CANE);
             entries.add(Items.CACTUS);
@@ -854,6 +860,7 @@ public class ItemGroups {
             entries.add(Items.VINE);
             entries.add(Items.TALL_GRASS);
             entries.add(Items.LARGE_FERN);
+            entries.add(Items.TALL_DRY_GRASS);
             entries.add(Items.SUNFLOWER);
             entries.add(Items.LILAC);
             entries.add(Items.ROSE_BUSH);
@@ -1375,6 +1382,8 @@ public class ItemGroups {
             entries.add(Items.END_CRYSTAL);
             entries.add(Items.SNOWBALL);
             entries.add(Items.EGG);
+            entries.add(Items.BROWN_EGG);
+            entries.add(Items.BLUE_EGG);
             entries.add(Items.WIND_CHARGE);
             entries.add(Items.BOW);
             entries.add(Items.CROSSBOW);
@@ -1461,6 +1470,8 @@ public class ItemGroups {
             entries.add(Items.FEATHER);
             entries.add(Items.SNOWBALL);
             entries.add(Items.EGG);
+            entries.add(Items.BROWN_EGG);
+            entries.add(Items.BLUE_EGG);
             entries.add(Items.LEATHER);
             entries.add(Items.RABBIT_HIDE);
             entries.add(Items.HONEYCOMB);
@@ -1544,8 +1555,8 @@ public class ItemGroups {
             entries.add(Items.BREWER_POTTERY_SHERD);
             entries.add(Items.BURN_POTTERY_SHERD);
             entries.add(Items.DANGER_POTTERY_SHERD);
-            entries.add(Items.FLOW_POTTERY_SHERD);
             entries.add(Items.EXPLORER_POTTERY_SHERD);
+            entries.add(Items.FLOW_POTTERY_SHERD);
             entries.add(Items.FRIEND_POTTERY_SHERD);
             entries.add(Items.GUSTER_POTTERY_SHERD);
             entries.add(Items.HEART_POTTERY_SHERD);
@@ -1587,7 +1598,7 @@ public class ItemGroups {
                 ItemGroups.addAllLevelEnchantedBooks(entries, registryWrapper, ItemGroup.StackVisibility.SEARCH_TAB_ONLY);
             });
         }).build());
-        Registry.register(registry, SPAWN_EGGS, ItemGroup.create(ItemGroup.Row.BOTTOM, 4).displayName(Text.translatable("itemGroup.spawnEggs")).icon(() -> new ItemStack(Items.PIG_SPAWN_EGG)).entries((displayContext, entries) -> {
+        Registry.register(registry, SPAWN_EGGS, ItemGroup.create(ItemGroup.Row.BOTTOM, 4).displayName(Text.translatable("itemGroup.spawnEggs")).icon(() -> new ItemStack(Items.CREEPER_SPAWN_EGG)).entries((displayContext, entries) -> {
             entries.add(Items.SPAWNER);
             entries.add(Items.TRIAL_SPAWNER);
             entries.add(Items.CREAKING_HEART);
@@ -1682,6 +1693,10 @@ public class ItemGroups {
                 entries.add(Items.STRUCTURE_VOID);
                 entries.add(Items.BARRIER);
                 entries.add(Items.DEBUG_STICK);
+                entries.add(Items.TEST_INSTANCE_BLOCK);
+                for (TestBlockMode lv : TestBlockMode.values()) {
+                    entries.add(TestBlock.applyBlockStateToStack(new ItemStack(Items.TEST_BLOCK), lv));
+                }
                 for (int i = 15; i >= 0; --i) {
                     entries.add(LightBlock.addNbtForLevel(new ItemStack(Items.LIGHT), i));
                 }
@@ -1751,11 +1766,10 @@ public class ItemGroups {
 
     private static void addPaintings(ItemGroup.Entries entries, RegistryWrapper.WrapperLookup registries, RegistryWrapper.Impl<PaintingVariant> registryWrapper, Predicate<RegistryEntry<PaintingVariant>> filter, ItemGroup.StackVisibility stackVisibility) {
         RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        registryWrapper.streamEntries().filter(filter).sorted(PAINTING_VARIANT_COMPARATOR).forEach(paintingVariantEntry -> {
-            NbtComponent lv = NbtComponent.DEFAULT.with(lv, PaintingEntity.VARIANT_MAP_CODEC, paintingVariantEntry).getOrThrow().apply(nbt -> nbt.putString("id", "minecraft:painting"));
-            ItemStack lv2 = new ItemStack(Items.PAINTING);
-            lv2.set(DataComponentTypes.ENTITY_DATA, lv);
-            entries.add(lv2, stackVisibility);
+        registryWrapper.streamEntries().filter(filter).sorted(PAINTING_VARIANT_COMPARATOR).forEach(arg3 -> {
+            ItemStack lv = new ItemStack(Items.PAINTING);
+            lv.set(DataComponentTypes.PAINTING_VARIANT, arg3);
+            entries.add(lv, stackVisibility);
         });
     }
 

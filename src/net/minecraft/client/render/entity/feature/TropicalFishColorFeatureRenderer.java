@@ -48,7 +48,7 @@ extends FeatureRenderer<TropicalFishEntityRenderState, EntityModel<TropicalFishE
 
     @Override
     public void render(MatrixStack arg, VertexConsumerProvider arg2, int i, TropicalFishEntityRenderState arg3, float f, float g) {
-        TropicalFishEntity.Variety lv = arg3.variety;
+        TropicalFishEntity.Pattern lv = arg3.variety;
         EntityModel lv2 = switch (lv.getSize()) {
             default -> throw new MatchException(null, null);
             case TropicalFishEntity.Size.SMALL -> this.smallModel;
@@ -56,18 +56,18 @@ extends FeatureRenderer<TropicalFishEntityRenderState, EntityModel<TropicalFishE
         };
         Identifier lv3 = switch (lv) {
             default -> throw new MatchException(null, null);
-            case TropicalFishEntity.Variety.KOB -> KOB_TEXTURE;
-            case TropicalFishEntity.Variety.SUNSTREAK -> SUNSTREAK_TEXTURE;
-            case TropicalFishEntity.Variety.SNOOPER -> SNOOPER_TEXTURE;
-            case TropicalFishEntity.Variety.DASHER -> DASHER_TEXTURE;
-            case TropicalFishEntity.Variety.BRINELY -> BRINELY_TEXTURE;
-            case TropicalFishEntity.Variety.SPOTTY -> SPOTTY_TEXTURE;
-            case TropicalFishEntity.Variety.FLOPPER -> FLOPPER_TEXTURE;
-            case TropicalFishEntity.Variety.STRIPEY -> STRIPEY_TEXTURE;
-            case TropicalFishEntity.Variety.GLITTER -> GLITTER_TEXTURE;
-            case TropicalFishEntity.Variety.BLOCKFISH -> BLOCKFISH_TEXTURE;
-            case TropicalFishEntity.Variety.BETTY -> BETTY_TEXTURE;
-            case TropicalFishEntity.Variety.CLAYFISH -> CLAYFISH_TEXTURE;
+            case TropicalFishEntity.Pattern.KOB -> KOB_TEXTURE;
+            case TropicalFishEntity.Pattern.SUNSTREAK -> SUNSTREAK_TEXTURE;
+            case TropicalFishEntity.Pattern.SNOOPER -> SNOOPER_TEXTURE;
+            case TropicalFishEntity.Pattern.DASHER -> DASHER_TEXTURE;
+            case TropicalFishEntity.Pattern.BRINELY -> BRINELY_TEXTURE;
+            case TropicalFishEntity.Pattern.SPOTTY -> SPOTTY_TEXTURE;
+            case TropicalFishEntity.Pattern.FLOPPER -> FLOPPER_TEXTURE;
+            case TropicalFishEntity.Pattern.STRIPEY -> STRIPEY_TEXTURE;
+            case TropicalFishEntity.Pattern.GLITTER -> GLITTER_TEXTURE;
+            case TropicalFishEntity.Pattern.BLOCKFISH -> BLOCKFISH_TEXTURE;
+            case TropicalFishEntity.Pattern.BETTY -> BETTY_TEXTURE;
+            case TropicalFishEntity.Pattern.CLAYFISH -> CLAYFISH_TEXTURE;
         };
         TropicalFishColorFeatureRenderer.render(lv2, lv3, arg, arg2, i, arg3, arg3.patternColor);
     }

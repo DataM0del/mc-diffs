@@ -113,12 +113,12 @@ implements ScreenHandlerProvider<T> {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         int n;
         ItemStack lv2;
         int k = this.x;
         int l = this.y;
-        super.render(context, mouseX, mouseY, delta);
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.getMatrices().push();
         context.getMatrices().translate(k, l, 0.0f);
         Slot lv = this.focusedSlot;
@@ -165,9 +165,9 @@ implements ScreenHandlerProvider<T> {
     }
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         this.renderInGameBackground(context);
-        this.drawBackground(context, delta, mouseX, mouseY);
+        this.drawBackground(context, deltaTicks, mouseX, mouseY);
     }
 
     @Override
@@ -311,7 +311,7 @@ implements ScreenHandlerProvider<T> {
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        boolean bl = this.client.options.pickItemKey.matchesMouse(button) && this.client.interactionManager.hasCreativeInventory();
+        boolean bl = this.client.options.pickItemKey.matchesMouse(button) && this.client.player.isInCreativeMode();
         Slot lv = this.getSlotAt(mouseX, mouseY);
         long l = Util.getMeasuringTimeMs();
         this.doubleClicking = this.lastClickedSlot == lv && l - this.lastButtonClickTime < 250L && this.lastClickedButton == button;

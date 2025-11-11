@@ -61,9 +61,12 @@ extends RaiderEntity {
     private static final float STUNNED_PARTICLE_RED = 0.49803922f;
     public static final int field_30486 = 10;
     public static final int field_30479 = 40;
-    private int attackTick;
-    private int stunTick;
-    private int roarTick;
+    private static final int DEFAULT_ATTACK_TICK = 0;
+    private static final int DEFAULT_STUN_TICK = 0;
+    private static final int DEFAULT_ROAR_TICK = 0;
+    private int attackTick = 0;
+    private int stunTick = 0;
+    private int roarTick = 0;
 
     public RavagerEntity(EntityType<? extends RavagerEntity> arg, World arg2) {
         super((EntityType<? extends RaiderEntity>)arg, arg2);
@@ -110,9 +113,9 @@ extends RaiderEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.attackTick = nbt.getInt("AttackTick");
-        this.stunTick = nbt.getInt("StunTick");
-        this.roarTick = nbt.getInt("RoarTick");
+        this.attackTick = nbt.getInt("AttackTick", 0);
+        this.stunTick = nbt.getInt("StunTick", 0);
+        this.roarTick = nbt.getInt("RoarTick", 0);
     }
 
     @Override
@@ -179,7 +182,7 @@ extends RaiderEntity {
             double d = this.getX() - (double)this.getWidth() * Math.sin(this.bodyYaw * ((float)Math.PI / 180)) + (this.random.nextDouble() * 0.6 - 0.3);
             double e = this.getY() + (double)this.getHeight() - 0.3;
             double f = this.getZ() + (double)this.getWidth() * Math.cos(this.bodyYaw * ((float)Math.PI / 180)) + (this.random.nextDouble() * 0.6 - 0.3);
-            this.getWorld().addParticle(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.49803922f, 0.5137255f, 0.57254905f), d, e, f, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(EntityEffectParticleEffect.create(ParticleTypes.ENTITY_EFFECT, 0.49803922f, 0.5137255f, 0.57254905f), d, e, f, 0.0, 0.0, 0.0);
         }
     }
 
@@ -236,7 +239,7 @@ extends RaiderEntity {
                     double d = this.random.nextGaussian() * 0.2;
                     double e = this.random.nextGaussian() * 0.2;
                     double f = this.random.nextGaussian() * 0.2;
-                    this.getWorld().addParticle(ParticleTypes.POOF, lv4.x, lv4.y, lv4.z, d, e, f);
+                    this.getWorld().addParticleClient(ParticleTypes.POOF, lv4.x, lv4.y, lv4.z, d, e, f);
                 }
             }
         }

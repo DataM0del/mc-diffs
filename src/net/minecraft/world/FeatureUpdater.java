@@ -12,10 +12,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.Util;
@@ -72,16 +72,16 @@ public class FeatureUpdater {
     }
 
     public NbtCompound getUpdatedReferences(NbtCompound nbt) {
-        NbtCompound lv = nbt.getCompound("Level");
-        ChunkPos lv2 = new ChunkPos(lv.getInt("xPos"), lv.getInt("zPos"));
+        NbtCompound lv = nbt.getCompoundOrEmpty("Level");
+        ChunkPos lv2 = new ChunkPos(lv.getInt("xPos", 0), lv.getInt("zPos", 0));
         if (this.needsUpdate(lv2.x, lv2.z)) {
             nbt = this.getUpdatedStarts(nbt, lv2);
         }
-        NbtCompound lv3 = lv.getCompound("Structures");
-        NbtCompound lv4 = lv3.getCompound("References");
+        NbtCompound lv3 = lv.getCompoundOrEmpty("Structures");
+        NbtCompound lv4 = lv3.getCompoundOrEmpty("References");
         for (String string : this.newNames) {
             boolean bl = NEW_STRUCTURE_NAMES.contains(string.toLowerCase(Locale.ROOT));
-            if (lv4.contains(string, NbtElement.LONG_ARRAY_TYPE) || !bl) continue;
+            if (lv4.getLongArray(string).isPresent() || !bl) continue;
             int i = 8;
             LongArrayList longList = new LongArrayList();
             for (int j = lv2.x - 8; j <= lv2.x + 8; ++j) {
@@ -90,7 +90,7 @@ public class FeatureUpdater {
                     longList.add(ChunkPos.toLong(j, k));
                 }
             }
-            lv4.putLongArray(string, longList);
+            lv4.putLongArray(string, longList.toLongArray());
         }
         lv3.put("References", lv4);
         lv.put("Structures", lv3);
@@ -117,9 +117,9 @@ public class FeatureUpdater {
     }
 
     private NbtCompound getUpdatedStarts(NbtCompound nbt, ChunkPos pos) {
-        NbtCompound lv = nbt.getCompound("Level");
-        NbtCompound lv2 = lv.getCompound("Structures");
-        NbtCompound lv3 = lv2.getCompound("Starts");
+        NbtCompound lv = nbt.getCompoundOrEmpty("Level");
+        NbtCompound lv2 = lv.getCompoundOrEmpty("Structures");
+        NbtCompound lv3 = lv2.getCompoundOrEmpty("Starts");
         for (String string : this.newNames) {
             NbtCompound lv4;
             Long2ObjectMap<NbtCompound> long2ObjectMap = this.featureIdToChunkNbt.get(string);
@@ -138,40 +138,43 @@ public class FeatureUpdater {
         if (persistentStateManager == null) {
             return;
         }
-        for (String string2 : this.oldNames) {
+        for (String string : this.oldNames) {
             NbtCompound lv = new NbtCompound();
             try {
-                lv = persistentStateManager.readNbt(string2, DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES, 1493).getCompound("data").getCompound("Features");
+                lv = persistentStateManager.readNbt(string, DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES, 1493).getCompoundOrEmpty("data").getCompoundOrEmpty("Features");
                 if (lv.isEmpty()) {
                     continue;
                 }
             } catch (IOException iOException) {
                 // empty catch block
             }
-            for (String string22 : lv.getKeys()) {
-                String string3;
-                String string4;
-                NbtCompound lv2 = lv.getCompound(string22);
-                long l = ChunkPos.toLong(lv2.getInt("ChunkX"), lv2.getInt("ChunkZ"));
-                NbtList lv3 = lv2.getList("Children", NbtElement.COMPOUND_TYPE);
-                if (!lv3.isEmpty() && (string4 = ANCIENT_TO_OLD.get(string3 = lv3.getCompound(0).getString("id"))) != null) {
-                    lv2.putString("id", string4);
+            lv.forEach((key, nbt) -> {
+                if (!(nbt instanceof NbtCompound)) {
+                    return;
                 }
-                string3 = lv2.getString("id");
-                this.featureIdToChunkNbt.computeIfAbsent(string3, string -> new Long2ObjectOpenHashMap()).put(l, lv2);
-            }
-            String string5 = string2 + "_index";
-            ChunkUpdateState lv4 = persistentStateManager.getOrCreate(ChunkUpdateState.getPersistentStateType(), string5);
-            if (lv4.getAll().isEmpty()) {
-                ChunkUpdateState lv5 = new ChunkUpdateState();
-                this.updateStates.put(string2, lv5);
-                for (String string6 : lv.getKeys()) {
-                    NbtCompound lv6 = lv.getCompound(string6);
-                    lv5.add(ChunkPos.toLong(lv6.getInt("ChunkX"), lv6.getInt("ChunkZ")));
+                NbtCompound lv = (NbtCompound)nbt;
+                long l = ChunkPos.toLong(lv.getInt("ChunkX", 0), lv.getInt("ChunkZ", 0));
+                NbtList lv2 = lv.getListOrEmpty("Children");
+                if (!lv2.isEmpty()) {
+                    Optional<String> optional = lv2.getCompound(0).flatMap(child -> child.getString("id"));
+                    optional.map(ANCIENT_TO_OLD::get).ifPresent(id -> lv.putString("id", (String)id));
                 }
+                lv.getString("id").ifPresent(id -> this.featureIdToChunkNbt.computeIfAbsent((String)id, featureId -> new Long2ObjectOpenHashMap()).put(l, lv));
+            });
+            String string2 = string + "_index";
+            ChunkUpdateState lv2 = persistentStateManager.getOrCreate(ChunkUpdateState.createStateType(string2));
+            if (lv2.getAll().isEmpty()) {
+                ChunkUpdateState lv3 = new ChunkUpdateState();
+                this.updateStates.put(string, lv3);
+                lv.forEach((key, nbt) -> {
+                    if (nbt instanceof NbtCompound) {
+                        NbtCompound lv = (NbtCompound)nbt;
+                        lv3.add(ChunkPos.toLong(lv.getInt("ChunkX", 0), lv.getInt("ChunkZ", 0)));
+                    }
+                });
                 continue;
             }
-            this.updateStates.put(string2, lv4);
+            this.updateStates.put(string, lv2);
         }
     }
 

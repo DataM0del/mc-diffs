@@ -3,7 +3,6 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.Maps;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -21,16 +20,12 @@ import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.mob.PiglinBrain;
 import net.minecraft.entity.mob.ShulkerEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.screen.ScreenHandler;
@@ -38,14 +33,12 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.stat.Stats;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.DyeColor;
-import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -59,22 +52,7 @@ import org.jetbrains.annotations.Nullable;
 public class ShulkerBoxBlock
 extends BlockWithEntity {
     public static final MapCodec<ShulkerBoxBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(DyeColor.CODEC.optionalFieldOf("color").forGetter(block -> Optional.ofNullable(block.color)), ShulkerBoxBlock.createSettingsCodec()).apply((Applicative<ShulkerBoxBlock, ?>)instance, (color, settings) -> new ShulkerBoxBlock(color.orElse(null), (AbstractBlock.Settings)settings)));
-    private static final Text UNKNOWN_CONTENTS_TEXT = Text.translatable("container.shulkerBox.unknownContents");
-    private static final float field_41075 = 1.0f;
-    private static final VoxelShape UP_SHAPE = Block.createCuboidShape(0.0, 15.0, 0.0, 16.0, 16.0, 16.0);
-    private static final VoxelShape DOWN_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 1.0, 16.0);
-    private static final VoxelShape WEST_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 1.0, 16.0, 16.0);
-    private static final VoxelShape EAST_SHAPE = Block.createCuboidShape(15.0, 0.0, 0.0, 16.0, 16.0, 16.0);
-    private static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 16.0, 1.0);
-    private static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(0.0, 0.0, 15.0, 16.0, 16.0, 16.0);
-    private static final Map<Direction, VoxelShape> SIDES_SHAPES = Util.make(Maps.newEnumMap(Direction.class), map -> {
-        map.put(Direction.NORTH, NORTH_SHAPE);
-        map.put(Direction.EAST, EAST_SHAPE);
-        map.put(Direction.SOUTH, SOUTH_SHAPE);
-        map.put(Direction.WEST, WEST_SHAPE);
-        map.put(Direction.UP, UP_SHAPE);
-        map.put(Direction.DOWN, DOWN_SHAPE);
-    });
+    public static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = VoxelShapes.createFacingShapeMap(Block.createCuboidZShape(16.0, 0.0, 1.0));
     public static final EnumProperty<Direction> FACING = FacingBlock.FACING;
     public static final Identifier CONTENTS_DYNAMIC_DROP_ID = Identifier.ofVanilla("contents");
     @Nullable
@@ -139,7 +117,7 @@ extends BlockWithEntity {
         BlockEntity lv = world.getBlockEntity(pos);
         if (lv instanceof ShulkerBoxBlockEntity) {
             ShulkerBoxBlockEntity lv2 = (ShulkerBoxBlockEntity)lv;
-            if (!world.isClient && player.isCreative() && !lv2.isEmpty()) {
+            if (!world.isClient && player.shouldSkipBlockDrops() && !lv2.isEmpty()) {
                 ItemStack lv3 = ShulkerBoxBlock.getItemStack(this.getColor());
                 lv3.applyComponentsFrom(lv.createComponentMap());
                 ItemEntity lv4 = new ItemEntity(world, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, lv3);
@@ -167,34 +145,8 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        BlockEntity lv = world.getBlockEntity(pos);
-        super.onStateReplaced(state, world, pos, newState, moved);
-        if (lv instanceof ShulkerBoxBlockEntity) {
-            world.updateComparators(pos, state.getBlock());
-        }
-    }
-
-    @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType options) {
-        super.appendTooltip(stack, context, tooltip, options);
-        if (stack.contains(DataComponentTypes.CONTAINER_LOOT)) {
-            tooltip.add(UNKNOWN_CONTENTS_TEXT);
-        }
-        int i = 0;
-        int j = 0;
-        for (ItemStack lv : stack.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).iterateNonEmpty()) {
-            ++j;
-            if (i > 4) continue;
-            ++i;
-            tooltip.add(Text.translatable("container.shulkerBox.itemCount", lv.getName(), lv.getCount()));
-        }
-        if (j - i > 0) {
-            tooltip.add(Text.translatable("container.shulkerBox.more", j - i).formatted(Formatting.ITALIC));
-        }
+    protected void onStateReplaced(BlockState state, ServerWorld world, BlockPos pos, boolean moved) {
+        ItemScatterer.onStateReplaced(state, world, pos);
     }
 
     @Override
@@ -202,7 +154,7 @@ extends BlockWithEntity {
         ShulkerBoxBlockEntity lv2;
         BlockEntity lv = world.getBlockEntity(pos);
         if (lv instanceof ShulkerBoxBlockEntity && !(lv2 = (ShulkerBoxBlockEntity)lv).suffocates()) {
-            return SIDES_SHAPES.get(state.get(FACING).getOpposite());
+            return SHAPES_BY_DIRECTION.get(state.get(FACING).getOpposite());
         }
         return VoxelShapes.fullCube();
     }

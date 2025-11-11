@@ -11,6 +11,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourceReload;
 import net.minecraft.resource.ResourceReloader;
 import net.minecraft.resource.SimpleResourceReload;
 import net.minecraft.util.Unit;
@@ -24,27 +25,40 @@ extends SimpleResourceReload<Summary> {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final Stopwatch reloadTimer = Stopwatch.createUnstarted();
 
-    public ProfiledResourceReload(ResourceManager manager, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage) {
-        super(prepareExecutor, applyExecutor, manager, reloaders, (arg, arg2, arg3, executor2, executor3) -> {
+    public static ResourceReload start(ResourceManager manager2, List<ResourceReloader> reloaders, Executor prepareExecutor, Executor applyExecutor, CompletableFuture<Unit> initialStage) {
+        ProfiledResourceReload lv = new ProfiledResourceReload(reloaders);
+        lv.start(prepareExecutor, applyExecutor, manager2, reloaders, (synchronizer, manager, reloader, prepare, apply) -> {
             AtomicLong atomicLong = new AtomicLong();
             AtomicLong atomicLong2 = new AtomicLong();
-            CompletableFuture<Void> completableFuture = arg3.reload(arg, arg2, ProfiledResourceReload.method_64141(executor2, atomicLong, arg3.getName()), ProfiledResourceReload.method_64141(executor3, atomicLong2, arg3.getName()));
-            return completableFuture.thenApplyAsync(void_ -> {
-                LOGGER.debug("Finished reloading {}", (Object)arg3.getName());
-                return new Summary(arg3.getName(), atomicLong, atomicLong2);
+            AtomicLong atomicLong3 = new AtomicLong();
+            AtomicLong atomicLong4 = new AtomicLong();
+            CompletableFuture<Void> completableFuture = reloader.reload(synchronizer, manager, ProfiledResourceReload.getProfiledExecutor(prepare, atomicLong, atomicLong2, reloader.getName()), ProfiledResourceReload.getProfiledExecutor(apply, atomicLong3, atomicLong4, reloader.getName()));
+            return completableFuture.thenApplyAsync(v -> {
+                LOGGER.debug("Finished reloading {}", (Object)reloader.getName());
+                return new Summary(reloader.getName(), atomicLong, atomicLong2, atomicLong3, atomicLong4);
             }, applyExecutor);
         }, initialStage);
-        this.reloadTimer.start();
-        this.applyStageFuture = this.applyStageFuture.thenApplyAsync(this::finish, applyExecutor);
+        return lv;
     }
 
-    private static Executor method_64141(Executor executor, AtomicLong atomicLong, String string) {
+    private ProfiledResourceReload(List<ResourceReloader> waitingReloaders) {
+        super(waitingReloaders);
+        this.reloadTimer.start();
+    }
+
+    @Override
+    protected CompletableFuture<List<Summary>> startAsync(Executor prepareExecutor, Executor applyExecutor, ResourceManager manager, List<ResourceReloader> reloaders, SimpleResourceReload.Factory<Summary> factory, CompletableFuture<?> initialStage) {
+        return super.startAsync(prepareExecutor, applyExecutor, manager, reloaders, factory, initialStage).thenApplyAsync(this::finish, applyExecutor);
+    }
+
+    private static Executor getProfiledExecutor(Executor executor, AtomicLong output, AtomicLong counter, String name) {
         return runnable -> executor.execute(() -> {
             Profiler lv = Profilers.get();
-            lv.push(string);
+            lv.push(name);
             long l = Util.getMeasuringTimeNano();
             runnable.run();
-            atomicLong.addAndGet(Util.getMeasuringTimeNano() - l);
+            output.addAndGet(Util.getMeasuringTimeNano() - l);
+            counter.incrementAndGet();
             lv.pop();
         });
     }
@@ -55,17 +69,20 @@ extends SimpleResourceReload<Summary> {
         LOGGER.info("Resource reload finished after {} ms", (Object)this.reloadTimer.elapsed(TimeUnit.MILLISECONDS));
         for (Summary lv : summaries) {
             long m = TimeUnit.NANOSECONDS.toMillis(lv.prepareTimeMs.get());
-            long n = TimeUnit.NANOSECONDS.toMillis(lv.applyTimeMs.get());
-            long o = m + n;
+            long n = lv.preparationCount.get();
+            long o = TimeUnit.NANOSECONDS.toMillis(lv.applyTimeMs.get());
+            long p = lv.reloadCount.get();
+            long q = m + o;
+            long r = n + p;
             String string = lv.name;
-            LOGGER.info("{} took approximately {} ms ({} ms preparing, {} ms applying)", string, o, m, n);
-            l += n;
+            LOGGER.info("{} took approximately {} tasks/{} ms ({} tasks/{} ms preparing, {} tasks/{} ms applying)", string, r, q, n, m, p, o);
+            l += o;
         }
         LOGGER.info("Total blocking time: {} ms", (Object)l);
         return summaries;
     }
 
-    public record Summary(String name, AtomicLong prepareTimeMs, AtomicLong applyTimeMs) {
+    public record Summary(String name, AtomicLong prepareTimeMs, AtomicLong preparationCount, AtomicLong applyTimeMs, AtomicLong reloadCount) {
     }
 }
 

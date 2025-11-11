@@ -18,7 +18,9 @@ import com.mojang.authlib.minecraft.UserApiService;
 import com.mojang.authlib.yggdrasil.ProfileActionType;
 import com.mojang.authlib.yggdrasil.ServicesKeyType;
 import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
-import com.mojang.blaze3d.platform.GlDebugInfo;
+import com.mojang.blaze3d.platform.GLX;
+import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.DataFixer;
 import com.mojang.jtracy.DiscontinuousFrame;
@@ -31,7 +33,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.runtime.SwitchBootstraps;
 import java.net.Proxy;
 import java.net.SocketAddress;
-import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
@@ -73,7 +74,6 @@ import net.minecraft.client.font.FontManager;
 import net.minecraft.client.font.FreeTypeUtil;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.GlDebug;
 import net.minecraft.client.gl.GlTimer;
 import net.minecraft.client.gl.ShaderLoader;
 import net.minecraft.client.gl.WindowFramebuffer;
@@ -121,7 +121,6 @@ import net.minecraft.client.particle.ParticleManager;
 import net.minecraft.client.realms.RealmsClient;
 import net.minecraft.client.realms.RealmsPeriodicCheckers;
 import net.minecraft.client.render.BufferBuilderStorage;
-import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Fog;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.MapRenderer;
@@ -137,9 +136,10 @@ import net.minecraft.client.render.entity.EntityRenderers;
 import net.minecraft.client.render.entity.equipment.EquipmentModelLoader;
 import net.minecraft.client.render.entity.model.LoadedEntityModels;
 import net.minecraft.client.render.item.ItemRenderer;
-import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedModelManager;
+import net.minecraft.client.render.model.BlockStateModel;
 import net.minecraft.client.resource.DefaultClientResourcePackProvider;
+import net.minecraft.client.resource.DryFoliageColormapResourceSupplier;
 import net.minecraft.client.resource.FoliageColormapResourceSupplier;
 import net.minecraft.client.resource.GrassColormapResourceSupplier;
 import net.minecraft.client.resource.PeriodicNotificationManager;
@@ -166,7 +166,6 @@ import net.minecraft.client.texture.MapTextureManager;
 import net.minecraft.client.texture.PaintingManager;
 import net.minecraft.client.texture.PlayerSkinProvider;
 import net.minecraft.client.texture.Sprite;
-import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.texture.StatusEffectSpriteManager;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.toast.SystemToast;
@@ -226,7 +225,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.ModStatus;
 import net.minecraft.util.Nullables;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.SystemDetails;
 import net.minecraft.util.TickDurationMonitor;
 import net.minecraft.util.TimeHelper;
@@ -235,7 +233,7 @@ import net.minecraft.util.Urls;
 import net.minecraft.util.UserCache;
 import net.minecraft.util.Util;
 import net.minecraft.util.ZipCompressor;
-import net.minecraft.util.collection.DataPool;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashMemoryReserve;
 import net.minecraft.util.crash.CrashReport;
@@ -246,6 +244,7 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.path.SymlinkFinder;
 import net.minecraft.util.profiler.DebugRecorder;
 import net.minecraft.util.profiler.DummyProfiler;
@@ -402,7 +401,7 @@ implements WindowEventHandler {
     @Nullable
     private TutorialToast socialInteractionsToast;
     private int trackingTick;
-    private final TickTimeTracker tickTimeTracker = new TickTimeTracker(Util.nanoTimeSupplier, () -> this.trackingTick);
+    private final TickTimeTracker tickTimeTracker;
     private Recorder recorder = DummyRecorder.INSTANCE;
     private final ResourceReloadLogger resourceReloadLogger = new ResourceReloadLogger();
     private long metricsSampleDuration;
@@ -459,12 +458,23 @@ implements WindowEventHandler {
         this.toastManager = new ToastManager(this);
         this.thread = Thread.currentThread();
         this.options = new GameOptions(this, this.runDirectory);
+        boolean bl = this.options.startedCleanly;
+        this.options.startedCleanly = false;
+        this.options.write();
         RenderSystem.setShaderGlintAlpha(this.options.getGlintStrength().getValue());
         this.running = true;
         this.tutorialManager = new TutorialManager(this, this.options);
         this.creativeHotbarStorage = new HotbarStorage(path, this.dataFixer);
         LOGGER.info("Backend library: {}", (Object)RenderSystem.getBackendDescription());
-        WindowSettings lv3 = this.options.overrideHeight > 0 && this.options.overrideWidth > 0 ? new WindowSettings(this.options.overrideWidth, this.options.overrideHeight, args.windowSettings.fullscreenWidth, args.windowSettings.fullscreenHeight, args.windowSettings.fullscreen) : args.windowSettings;
+        WindowSettings lv3 = args.windowSettings;
+        if (this.options.overrideHeight > 0 && this.options.overrideWidth > 0) {
+            lv3 = args.windowSettings.withDimensions(this.options.overrideWidth, this.options.overrideHeight);
+        }
+        if (!bl) {
+            lv3 = lv3.withFullscreen(false);
+            this.options.fullscreenResolution = null;
+            LOGGER.warn("Detected unexpected shutdown during last game startup: resetting fullscreen mode");
+        }
         Util.nanoTimeSupplier = RenderSystem.initBackendSystem();
         this.windowProvider = new WindowProvider(this);
         this.window = this.windowProvider.createWindow(lv3, this.options.fullscreenResolution, this.getWindowTitle());
@@ -490,10 +500,9 @@ implements WindowEventHandler {
         this.mouse.setup(this.window.getHandle());
         this.keyboard = new Keyboard(this);
         this.keyboard.setup(this.window.getHandle());
-        RenderSystem.initRenderer(this.options.glDebugVerbosity, false);
+        RenderSystem.initRenderer(this.window.getHandle(), this.options.glDebugVerbosity, false, (id, type) -> this.getShaderLoader().getSource((Identifier)id, (ShaderType)((Object)type)), args.game.renderDebugLabels);
+        LOGGER.info("Using optional rendering extensions: {}", (Object)String.join((CharSequence)", ", RenderSystem.getDevice().getEnabledExtensions()));
         this.framebuffer = new WindowFramebuffer(this.window.getFramebufferWidth(), this.window.getFramebufferHeight());
-        this.framebuffer.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-        this.framebuffer.clear();
         this.resourceManager = new ReloadableResourceManagerImpl(ResourceType.CLIENT_RESOURCES);
         this.resourcePackManager.scanPacks();
         this.options.addResourcePackProfilesToManager(this.resourcePackManager);
@@ -522,8 +531,9 @@ implements WindowEventHandler {
         this.onFontOptionsChanged();
         this.resourceManager.registerReloader(new GrassColormapResourceSupplier());
         this.resourceManager.registerReloader(new FoliageColormapResourceSupplier());
+        this.resourceManager.registerReloader(new DryFoliageColormapResourceSupplier());
         this.window.setPhase("Startup");
-        RenderSystem.setupDefaultState(0, 0, this.window.getFramebufferWidth(), this.window.getFramebufferHeight());
+        RenderSystem.setupDefaultState();
         this.window.setPhase("Post startup");
         this.blockColors = BlockColors.create();
         this.bakedModelManager = new BakedModelManager(this.textureManager, this.blockColors, this.options.getMipmapLevels().getValue());
@@ -573,14 +583,24 @@ implements WindowEventHandler {
         RenderSystem.setErrorCallback(this::handleGlErrorByDisableVsync);
         if (this.framebuffer.textureWidth != this.window.getFramebufferWidth() || this.framebuffer.textureHeight != this.window.getFramebufferHeight()) {
             StringBuilder stringBuilder = new StringBuilder("Recovering from unsupported resolution (" + this.window.getFramebufferWidth() + "x" + this.window.getFramebufferHeight() + ").\nPlease make sure you have up-to-date drivers (see aka.ms/mcdriver for instructions).");
-            if (GlDebug.isDebugMessageEnabled()) {
-                stringBuilder.append("\n\nReported GL debug messages:\n").append(String.join((CharSequence)"\n", GlDebug.collectDebugMessages()));
+            try {
+                GpuDevice gpuDevice = RenderSystem.getDevice();
+                List<String> list = gpuDevice.getLastDebugMessages();
+                if (!list.isEmpty()) {
+                    stringBuilder.append("\n\nReported GL debug messages:\n").append(String.join((CharSequence)"\n", list));
+                }
+            } catch (Throwable gpuDevice) {
+                // empty catch block
             }
             this.window.setWindowedSize(this.framebuffer.textureWidth, this.framebuffer.textureHeight);
             TinyFileDialogs.tinyfd_messageBox("Minecraft", stringBuilder.toString(), "ok", "error", false);
         } else if (this.options.getFullscreen().getValue().booleanValue() && !this.window.isFullscreen()) {
-            this.window.toggleFullscreen();
-            this.options.getFullscreen().setValue(this.window.isFullscreen());
+            if (bl) {
+                this.window.toggleFullscreen();
+                this.options.getFullscreen().setValue(this.window.isFullscreen());
+            } else {
+                this.options.getFullscreen().setValue(false);
+            }
         }
         this.window.setVsync(this.options.getEnableVsync().getValue());
         this.window.setRawMouseMotion(this.options.getRawMouseInput().getValue());
@@ -597,9 +617,9 @@ implements WindowEventHandler {
         TitleScreen.registerTextures(this.textureManager);
         SplashOverlay.init(this.textureManager);
         this.setScreen(new MessageScreen(Text.translatable("gui.loadingMinecraft")));
-        List<ResourcePack> list = this.resourcePackManager.createResourcePacks();
-        this.resourceReloadLogger.reload(ResourceReloadLogger.ReloadReason.INITIAL, list);
-        ResourceReload lv6 = this.resourceManager.reload(Util.getMainWorkerExecutor().named("resourceLoad"), this, COMPLETED_UNIT_FUTURE, list);
+        List<ResourcePack> list2 = this.resourcePackManager.createResourcePacks();
+        this.resourceReloadLogger.reload(ResourceReloadLogger.ReloadReason.INITIAL, list2);
+        ResourceReload lv6 = this.resourceManager.reload(Util.getMainWorkerExecutor().named("resourceLoad"), this, COMPLETED_UNIT_FUTURE, list2);
         GameLoadTimeEvent.INSTANCE.startTimer(TelemetryEventProperty.LOAD_TIME_LOADING_OVERLAY_MS);
         LoadingContext lv7 = new LoadingContext(lv5, args.quickPlay);
         this.setOverlay(new SplashOverlay(this, lv6, error -> Util.ifPresentOrElse(error, throwable -> this.handleResourceReloadException((Throwable)throwable, lv7), () -> {
@@ -611,6 +631,7 @@ implements WindowEventHandler {
         }), false));
         this.quickPlayLogger = QuickPlayLogger.create(args.quickPlay.path());
         this.inactivityFpsLimiter = new InactivityFpsLimiter(this.options, this);
+        this.tickTimeTracker = new TickTimeTracker(Util.nanoTimeSupplier, () -> this.trackingTick, this.inactivityFpsLimiter::shouldDisableProfilerTimeout);
         this.tracyFrameCapturer = TracyClient.isAvailable() && args.game.tracyEnabled ? new TracyFrameCapturer() : null;
     }
 
@@ -627,6 +648,8 @@ implements WindowEventHandler {
         GameLoadTimeEvent.INSTANCE.stopTimer(TelemetryEventProperty.LOAD_TIME_TOTAL_TIME_MS);
         GameLoadTimeEvent.INSTANCE.send(this.telemetryManager.getSender());
         runnable.run();
+        this.options.startedCleanly = true;
+        this.options.write();
     }
 
     public boolean isFinishedLoading() {
@@ -919,16 +942,16 @@ implements WindowEventHandler {
     private void checkGameData() {
         boolean bl = false;
         BlockModels lv = this.getBlockRenderManager().getModels();
-        BakedModel lv2 = lv.getModelManager().getMissingBlockModel();
+        BlockStateModel lv2 = lv.getModelManager().getMissingModel();
         for (Block lv3 : Registries.BLOCK) {
             for (BlockState lv4 : lv3.getStateManager().getStates()) {
-                BakedModel lv5;
+                BlockStateModel lv5;
                 if (lv4.getRenderType() != BlockRenderType.MODEL || (lv5 = lv.getModel(lv4)) != lv2) continue;
                 LOGGER.debug("Missing model for: {}", (Object)lv4);
                 bl = true;
             }
         }
-        Sprite lv6 = lv2.getParticleSprite();
+        Sprite lv6 = lv2.particleSprite();
         for (Block lv7 : Registries.BLOCK) {
             for (BlockState lv8 : lv7.getStateManager().getStates()) {
                 Sprite lv9 = lv.getModelParticleSprite(lv8);
@@ -1001,7 +1024,6 @@ implements WindowEventHandler {
         if (this.currentScreen != null) {
             this.currentScreen.onDisplayed();
         }
-        BufferRenderer.reset();
         if (screen != null) {
             this.mouse.unlockCursor();
             KeyBinding.unpressAll();
@@ -1073,6 +1095,7 @@ implements WindowEventHandler {
             }
             FreeTypeUtil.release();
             Util.shutdownExecutors();
+            RenderSystem.getDevice().close();
         } catch (Throwable throwable) {
             LOGGER.error("Shutdown failure!", throwable);
             throw throwable;
@@ -1111,7 +1134,9 @@ implements WindowEventHandler {
             lv.pop();
         }
         this.window.setPhase("Render");
-        lv.push("sound");
+        lv.push("gpuAsync");
+        RenderSystem.executePendingTasks();
+        lv.swap("sound");
         this.soundManager.updateListenerPosition(this.gameRenderer.getCamera());
         lv.swap("toasts");
         this.toastManager.update();
@@ -1126,12 +1151,10 @@ implements WindowEventHandler {
             bl2 = false;
             this.gpuUtilizationPercentage = 0.0;
         }
-        RenderSystem.clear(16640);
-        this.framebuffer.beginWrite(true);
+        Framebuffer lv2 = this.getFramebuffer();
+        RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(lv2.getColorAttachment(), 0, lv2.getDepthAttachment(), 1.0);
         RenderSystem.setShaderFog(Fog.DUMMY);
-        lv.push("display");
-        RenderSystem.enableCull();
-        lv.swap("mouse");
+        lv.push("mouse");
         this.mouse.tick();
         lv.pop();
         if (!this.skipGameRender) {
@@ -1140,9 +1163,8 @@ implements WindowEventHandler {
             lv.pop();
         }
         lv.push("blit");
-        this.framebuffer.endWrite();
         if (!this.window.hasZeroWidthOrHeight()) {
-            this.framebuffer.draw(this.window.getFramebufferWidth(), this.window.getFramebufferHeight());
+            lv2.blitToScreen();
         }
         this.renderTime = Util.getMeasuringTimeNano() - l;
         if (bl2) {
@@ -1153,7 +1175,7 @@ implements WindowEventHandler {
         lv.swap("updateDisplay");
         if (this.tracyFrameCapturer != null) {
             this.tracyFrameCapturer.upload();
-            this.tracyFrameCapturer.capture(this.framebuffer);
+            this.tracyFrameCapturer.capture(lv2);
         }
         this.window.swapBuffers(this.tracyFrameCapturer);
         int k = this.inactivityFpsLimiter.update();
@@ -1279,7 +1301,7 @@ implements WindowEventHandler {
             this.execute(() -> chatMessageSender.accept(Text.translatable("commands.debug.stopped", String.format(Locale.ROOT, "%.2f", d), i, String.format(Locale.ROOT, "%.2f", (double)i / d))));
         };
         Consumer<Path> consumer3 = path -> {
-            MutableText lv = Text.literal(path.toString()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, path.toFile().getParent())));
+            MutableText lv = Text.literal(path.toString()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent.OpenFile(path.getParent())));
             this.execute(() -> chatMessageSender.accept(Text.translatable("debug.profiling.stop", lv)));
         };
         SystemDetails lv = MinecraftClient.addSystemDetailsToCrashReport(new SystemDetails(), this, this.languageManager, this.gameVersion, this.options);
@@ -1479,7 +1501,7 @@ implements WindowEventHandler {
                             ActionResult.Success lv9 = (ActionResult.Success)lv8;
                             if (lv9.swingSource() == ActionResult.SwingSource.CLIENT) {
                                 this.player.swingHand(lv);
-                                if (!lv2.isEmpty() && (lv2.getCount() != i || this.interactionManager.hasCreativeInventory())) {
+                                if (!lv2.isEmpty() && (lv2.getCount() != i || this.player.isInCreativeMode())) {
                                     this.gameRenderer.firstPersonRenderer.resetEquipProgress(lv);
                                 }
                             }
@@ -1658,11 +1680,11 @@ implements WindowEventHandler {
                 this.inGameHud.getSpectatorHud().selectSlot(i);
                 continue;
             }
-            if (this.player.isCreative() && this.currentScreen == null && (bl2 || bl)) {
+            if (this.player.isInCreativeMode() && this.currentScreen == null && (bl2 || bl)) {
                 CreativeInventoryScreen.onHotbarKeyPress(this, i, bl2, bl);
                 continue;
             }
-            this.player.getInventory().selectedSlot = i;
+            this.player.getInventory().setSelectedSlot(i);
         }
         while (this.options.socialInteractionsKey.wasPressed()) {
             if (!this.isConnectedToServer()) {
@@ -2064,8 +2086,17 @@ implements WindowEventHandler {
         systemDetails.addSection("Backend API", RenderSystem::getApiDescription);
         systemDetails.addSection("Window size", () -> client != null ? arg.window.getFramebufferWidth() + "x" + arg.window.getFramebufferHeight() : "<not initialized>");
         systemDetails.addSection("GFLW Platform", Window::getGlfwPlatform);
-        systemDetails.addSection("GL Caps", RenderSystem::getCapsString);
-        systemDetails.addSection("GL debug messages", () -> GlDebug.isDebugMessageEnabled() ? String.join((CharSequence)"\n", GlDebug.collectDebugMessages()) : "<disabled>");
+        systemDetails.addSection("Render Extensions", () -> String.join((CharSequence)", ", RenderSystem.getDevice().getEnabledExtensions()));
+        systemDetails.addSection("GL debug messages", () -> {
+            GpuDevice gpuDevice = RenderSystem.tryGetDevice();
+            if (gpuDevice == null) {
+                return "<no renderer available>";
+            }
+            if (gpuDevice.isDebuggingEnabled()) {
+                return String.join((CharSequence)"\n", gpuDevice.getLastDebugMessages());
+            }
+            return "<debugging unavailable>";
+        });
         systemDetails.addSection("Is Modded", () -> MinecraftClient.getModStatus().getMessage());
         systemDetails.addSection("Universe", () -> client != null ? Long.toHexString(arg.UNIVERSE) : "404");
         systemDetails.addSection("Type", "Client (map_client.txt)");
@@ -2086,7 +2117,7 @@ implements WindowEventHandler {
         systemDetails.addSection("Locale", String.valueOf(Locale.getDefault()));
         systemDetails.addSection("System encoding", () -> System.getProperty("sun.jnu.encoding", "<not set>"));
         systemDetails.addSection("File encoding", () -> System.getProperty("file.encoding", "<not set>"));
-        systemDetails.addSection("CPU", GlDebugInfo::getCpuInfo);
+        systemDetails.addSection("CPU", GLX::_getCpuInfo);
         return systemDetails;
     }
 
@@ -2216,9 +2247,9 @@ implements WindowEventHandler {
             if (lv2.getRegistryKey() != World.NETHER && this.player.getAbilities().creativeMode && this.player.getAbilities().allowFlying) {
                 return new MusicInstance(MusicType.CREATIVE, f);
             }
-            Optional<DataPool<MusicSound>> optional = lv3.value().getMusic();
+            Optional<Pool<MusicSound>> optional = lv3.value().getMusic();
             if (optional.isPresent()) {
-                Optional<MusicSound> optional2 = optional.get().getDataOrEmpty(lv2.random);
+                Optional<MusicSound> optional2 = optional.get().getOrEmpty(lv2.random);
                 return new MusicInstance(optional2.orElse(null), f);
             }
             return new MusicInstance(MusicType.GAME, f);
@@ -2353,8 +2384,8 @@ implements WindowEventHandler {
         Framebuffer lv = this.getFramebuffer();
         float f = this.player.getPitch();
         float g = this.player.getYaw();
-        float h = this.player.prevPitch;
-        float m = this.player.prevYaw;
+        float h = this.player.lastPitch;
+        float m = this.player.lastYaw;
         this.gameRenderer.setBlockOutlineEnabled(false);
         try {
             this.gameRenderer.setRenderingPanorama(true);
@@ -2393,9 +2424,8 @@ implements WindowEventHandler {
                         this.player.setPitch(90.0f);
                     }
                 }
-                this.player.prevYaw = this.player.getYaw();
-                this.player.prevPitch = this.player.getPitch();
-                lv.beginWrite(true);
+                this.player.lastYaw = this.player.getYaw();
+                this.player.lastPitch = this.player.getPitch();
                 this.gameRenderer.renderWorld(RenderTickCounter.ONE);
                 try {
                     Thread.sleep(10L);
@@ -2404,7 +2434,7 @@ implements WindowEventHandler {
                 }
                 ScreenshotRecorder.saveScreenshot(directory, "panorama_" + n + ".png", lv, message -> {});
             }
-            MutableText lv2 = Text.literal(directory.getName()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, directory.getAbsolutePath())));
+            MutableText lv2 = Text.literal(directory.getName()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent.OpenFile(directory.getAbsoluteFile())));
             MutableText mutableText = Text.translatable("screenshot.success", lv2);
             return mutableText;
         } catch (Exception exception) {
@@ -2414,45 +2444,13 @@ implements WindowEventHandler {
         } finally {
             this.player.setPitch(f);
             this.player.setYaw(g);
-            this.player.prevPitch = h;
-            this.player.prevYaw = m;
+            this.player.lastPitch = h;
+            this.player.lastYaw = m;
             this.gameRenderer.setBlockOutlineEnabled(true);
             this.window.setFramebufferWidth(k);
             this.window.setFramebufferHeight(l);
             lv.resize(k, l);
             this.gameRenderer.setRenderingPanorama(false);
-            this.getFramebuffer().beginWrite(true);
-        }
-    }
-
-    private Text takeHugeScreenshot(File gameDirectory, int unitWidth, int unitHeight, int width, int height) {
-        try {
-            ByteBuffer byteBuffer = GlDebugInfo.allocateMemory(unitWidth * unitHeight * 3);
-            ScreenshotRecorder lv = new ScreenshotRecorder(gameDirectory, width, height, unitHeight);
-            float f = (float)width / (float)unitWidth;
-            float g = (float)height / (float)unitHeight;
-            float h = f > g ? f : g;
-            for (int m = (height - 1) / unitHeight * unitHeight; m >= 0; m -= unitHeight) {
-                for (int n = 0; n < width; n += unitWidth) {
-                    RenderSystem.setShaderTexture(0, SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-                    float o = (float)(width - unitWidth) / 2.0f * 2.0f - (float)(n * 2);
-                    float p = (float)(height - unitHeight) / 2.0f * 2.0f - (float)(m * 2);
-                    this.gameRenderer.renderWithZoom(h, o /= (float)unitWidth, p /= (float)unitHeight);
-                    byteBuffer.clear();
-                    RenderSystem.pixelStore(3333, 1);
-                    RenderSystem.pixelStore(3317, 1);
-                    RenderSystem.readPixels(0, 0, unitWidth, unitHeight, 32992, 5121, byteBuffer);
-                    lv.getIntoBuffer(byteBuffer, n, m, unitWidth, unitHeight);
-                }
-                lv.writeToStream();
-            }
-            File file2 = lv.finish();
-            GlDebugInfo.freeMemory(byteBuffer);
-            MutableText lv2 = Text.literal(file2.getName()).formatted(Formatting.UNDERLINE).styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE, file2.getAbsolutePath())));
-            return Text.translatable("screenshot.success", lv2);
-        } catch (Exception exception) {
-            LOGGER.warn("Couldn't save screenshot", exception);
-            return Text.translatable("screenshot.failure", exception.getMessage());
         }
     }
 

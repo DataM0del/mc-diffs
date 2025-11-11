@@ -11,14 +11,22 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipAppender;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.collection.DefaultedList;
 
-public final class ContainerComponent {
+public final class ContainerComponent
+implements TooltipAppender {
     private static final int ALL_SLOTS_EMPTY = -1;
     private static final int MAX_SLOTS = 256;
     public static final ContainerComponent DEFAULT = new ContainerComponent(DefaultedList.of());
@@ -131,6 +139,21 @@ public final class ContainerComponent {
 
     public int hashCode() {
         return this.hashCode;
+    }
+
+    @Override
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        int i = 0;
+        int j = 0;
+        for (ItemStack lv : this.iterateNonEmpty()) {
+            ++j;
+            if (i > 4) continue;
+            ++i;
+            textConsumer.accept(Text.translatable("item.container.item_count", lv.getName(), lv.getCount()));
+        }
+        if (j - i > 0) {
+            textConsumer.accept(Text.translatable("item.container.more_items", j - i).formatted(Formatting.ITALIC));
+        }
     }
 
     record Slot(int index, ItemStack item) {

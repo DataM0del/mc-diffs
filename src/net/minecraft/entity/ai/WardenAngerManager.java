@@ -36,8 +36,8 @@ public class WardenAngerManager {
     @VisibleForTesting
     protected static final int field_38733 = 2;
     @VisibleForTesting
-    protected static final int maxAnger = 150;
-    private static final int angerDecreasePerTick = 1;
+    protected static final int MAX_ANGER = 150;
+    private static final int ANGER_DECREASE_PER_TICK = 1;
     private int updateTimer = MathHelper.nextBetween(Random.create(), 0, 2);
     int primeAnger;
     private static final Codec<Pair<UUID, Integer>> SUSPECT_CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Uuids.INT_STREAM_CODEC.fieldOf("uuid")).forGetter(Pair::getFirst), ((MapCodec)Codecs.NON_NEGATIVE_INT.fieldOf("anger")).forGetter(Pair::getSecond)).apply((Applicative<Pair, ?>)instance, Pair::of));

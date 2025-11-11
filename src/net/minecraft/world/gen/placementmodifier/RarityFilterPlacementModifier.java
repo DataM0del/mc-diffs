@@ -13,7 +13,7 @@ import net.minecraft.world.gen.placementmodifier.PlacementModifierType;
 
 public class RarityFilterPlacementModifier
 extends AbstractConditionalPlacementModifier {
-    public static final MapCodec<RarityFilterPlacementModifier> MODIFIER_CODEC = ((MapCodec)Codecs.POSITIVE_INT.fieldOf("chance")).xmap(RarityFilterPlacementModifier::new, arg -> arg.chance);
+    public static final MapCodec<RarityFilterPlacementModifier> MODIFIER_CODEC = ((MapCodec)Codecs.POSITIVE_INT.fieldOf("chance")).xmap(RarityFilterPlacementModifier::new, placementModifier -> placementModifier.chance);
     private final int chance;
 
     private RarityFilterPlacementModifier(int chance) {

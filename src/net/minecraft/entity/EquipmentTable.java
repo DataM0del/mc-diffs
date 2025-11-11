@@ -16,7 +16,6 @@ import java.util.function.Function;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.loot.LootTable;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 
 public record EquipmentTable(RegistryKey<LootTable> lootTable, Map<EquipmentSlot, Float> slotDropChances) {
     public static final Codec<Map<EquipmentSlot, Float>> SLOT_DROP_CHANCES_CODEC = Codec.either(Codec.FLOAT, Codec.unboundedMap(EquipmentSlot.CODEC, Codec.FLOAT)).xmap(either -> either.map(EquipmentTable::createSlotDropChances, Function.identity()), map -> {
@@ -27,7 +26,7 @@ public record EquipmentTable(RegistryKey<LootTable> lootTable, Map<EquipmentSlot
         }
         return Either.right(map);
     });
-    public static final Codec<EquipmentTable> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)RegistryKey.createCodec(RegistryKeys.LOOT_TABLE).fieldOf("loot_table")).forGetter(EquipmentTable::lootTable), SLOT_DROP_CHANCES_CODEC.optionalFieldOf("slot_drop_chances", Map.of()).forGetter(EquipmentTable::slotDropChances)).apply((Applicative<EquipmentTable, ?>)instance, EquipmentTable::new));
+    public static final Codec<EquipmentTable> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)LootTable.TABLE_KEY.fieldOf("loot_table")).forGetter(EquipmentTable::lootTable), SLOT_DROP_CHANCES_CODEC.optionalFieldOf("slot_drop_chances", Map.of()).forGetter(EquipmentTable::slotDropChances)).apply((Applicative<EquipmentTable, ?>)instance, EquipmentTable::new));
 
     public EquipmentTable(RegistryKey<LootTable> lootTable, float slotDropChances) {
         this(lootTable, EquipmentTable.createSlotDropChances(slotDropChances));

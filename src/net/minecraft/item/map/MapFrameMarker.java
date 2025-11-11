@@ -3,53 +3,14 @@
  */
 package net.minecraft.item.map;
 
-import java.util.Optional;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
 
-public class MapFrameMarker {
-    private final BlockPos pos;
-    private final int rotation;
-    private final int entityId;
-
-    public MapFrameMarker(BlockPos pos, int rotation, int entityId) {
-        this.pos = pos;
-        this.rotation = rotation;
-        this.entityId = entityId;
-    }
-
-    @Nullable
-    public static MapFrameMarker fromNbt(NbtCompound nbt) {
-        Optional<BlockPos> optional = NbtHelper.toBlockPos(nbt, "pos");
-        if (optional.isEmpty()) {
-            return null;
-        }
-        int i = nbt.getInt("rotation");
-        int j = nbt.getInt("entity_id");
-        return new MapFrameMarker(optional.get(), i, j);
-    }
-
-    public NbtCompound toNbt() {
-        NbtCompound lv = new NbtCompound();
-        lv.put("pos", NbtHelper.fromBlockPos(this.pos));
-        lv.putInt("rotation", this.rotation);
-        lv.putInt("entity_id", this.entityId);
-        return lv;
-    }
-
-    public BlockPos getPos() {
-        return this.pos;
-    }
-
-    public int getRotation() {
-        return this.rotation;
-    }
-
-    public int getEntityId() {
-        return this.entityId;
-    }
+public record MapFrameMarker(BlockPos pos, int rotation, int entityId) {
+    public static final Codec<MapFrameMarker> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)BlockPos.CODEC.fieldOf("pos")).forGetter(MapFrameMarker::pos), ((MapCodec)Codec.INT.fieldOf("rotation")).forGetter(MapFrameMarker::rotation), ((MapCodec)Codec.INT.fieldOf("entity_id")).forGetter(MapFrameMarker::entityId)).apply((Applicative<MapFrameMarker, ?>)instance, MapFrameMarker::new));
 
     public String getKey() {
         return MapFrameMarker.getKey(this.pos);

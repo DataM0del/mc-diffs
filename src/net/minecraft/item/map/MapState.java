@@ -5,10 +5,14 @@ package net.minecraft.item.map;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
+import java.nio.ByteBuffer;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
@@ -30,28 +34,21 @@ import net.minecraft.item.map.MapDecoration;
 import net.minecraft.item.map.MapDecorationType;
 import net.minecraft.item.map.MapDecorationTypes;
 import net.minecraft.item.map.MapFrameMarker;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.MapUpdateS2CPacket;
 import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryOps;
-import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.PersistentState;
+import net.minecraft.world.PersistentStateType;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
-import net.minecraft.world.dimension.DimensionType;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -63,6 +60,7 @@ extends PersistentState {
     public static final int MAX_SCALE = 4;
     public static final int MAX_DECORATIONS = 256;
     private static final String FRAME_PREFIX = "frame-";
+    public static final Codec<MapState> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)World.CODEC.fieldOf("dimension")).forGetter(mapState -> mapState.dimension), ((MapCodec)Codec.INT.fieldOf("xCenter")).forGetter(mapState -> mapState.centerX), ((MapCodec)Codec.INT.fieldOf("zCenter")).forGetter(mapState -> mapState.centerZ), Codec.BYTE.optionalFieldOf("scale", (byte)0).forGetter(mapState -> mapState.scale), ((MapCodec)Codec.BYTE_BUFFER.fieldOf("colors")).forGetter(mapState -> ByteBuffer.wrap(mapState.colors)), Codec.BOOL.optionalFieldOf("trackingPosition", true).forGetter(mapState -> mapState.showDecorations), Codec.BOOL.optionalFieldOf("unlimitedTracking", false).forGetter(mapState -> mapState.unlimitedTracking), Codec.BOOL.optionalFieldOf("locked", false).forGetter(mapState -> mapState.locked), MapBannerMarker.CODEC.listOf().optionalFieldOf("banners", List.of()).forGetter(mapState -> List.copyOf(mapState.banners.values())), MapFrameMarker.CODEC.listOf().optionalFieldOf("frames", List.of()).forGetter(mapState -> List.copyOf(mapState.frames.values()))).apply((Applicative<MapState, ?>)instance, MapState::new));
     public final int centerX;
     public final int centerZ;
     public final RegistryKey<World> dimension;
@@ -78,10 +76,10 @@ extends PersistentState {
     private final Map<String, MapFrameMarker> frames = Maps.newHashMap();
     private int decorationCount;
 
-    public static PersistentState.Type<MapState> getPersistentStateType() {
-        return new PersistentState.Type<MapState>(() -> {
+    public static PersistentStateType<MapState> createStateType(MapIdComponent mapId) {
+        return new PersistentStateType<MapState>(mapId.asString(), () -> {
             throw new IllegalStateException("Should never create an empty map saved data");
-        }, MapState::fromNbt, DataFixTypes.SAVED_DATA_MAP_DATA);
+        }, CODEC, DataFixTypes.SAVED_DATA_MAP_DATA);
     }
 
     private MapState(int centerX, int centerZ, byte scale, boolean showDecorations, boolean unlimitedTracking, boolean locked, RegistryKey<World> dimension) {
@@ -92,6 +90,21 @@ extends PersistentState {
         this.showDecorations = showDecorations;
         this.unlimitedTracking = unlimitedTracking;
         this.locked = locked;
+    }
+
+    private MapState(RegistryKey<World> dimension, int centerX, int centerZ, byte scale, ByteBuffer colors, boolean showDecorations, boolean unlimitedTracking, boolean locked, List<MapBannerMarker> banners, List<MapFrameMarker> frames) {
+        this(centerX, centerZ, (byte)MathHelper.clamp(scale, 0, 4), showDecorations, unlimitedTracking, locked, dimension);
+        if (colors.array().length == 16384) {
+            this.colors = colors.array();
+        }
+        for (MapBannerMarker lv : banners) {
+            this.banners.put(lv.getKey(), lv);
+            this.addDecoration(lv.getDecorationType(), null, lv.getKey(), lv.pos().getX(), lv.pos().getZ(), 180.0, lv.name().orElse(null));
+        }
+        for (MapFrameMarker lv2 : frames) {
+            this.frames.put(lv2.getKey(), lv2);
+            this.addDecoration(MapDecorationTypes.FRAME, null, MapState.getFrameDecorationKey(lv2.entityId()), lv2.pos().getX(), lv2.pos().getZ(), lv2.rotation(), null);
+        }
     }
 
     public static MapState of(double centerX, double centerZ, byte scale, boolean showDecorations, boolean unlimitedTracking, RegistryKey<World> dimension) {
@@ -105,55 +118,6 @@ extends PersistentState {
 
     public static MapState of(byte scale, boolean locked, RegistryKey<World> dimension) {
         return new MapState(0, 0, scale, false, false, locked, dimension);
-    }
-
-    public static MapState fromNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        RegistryKey<World> lv = DimensionType.worldFromDimensionNbt(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt.get("dimension"))).resultOrPartial(LOGGER::error).orElseThrow(() -> new IllegalArgumentException("Invalid map dimension: " + String.valueOf(nbt.get("dimension"))));
-        int i = nbt.getInt("xCenter");
-        int j = nbt.getInt("zCenter");
-        byte b = (byte)MathHelper.clamp(nbt.getByte("scale"), 0, 4);
-        boolean bl = !nbt.contains("trackingPosition", NbtElement.BYTE_TYPE) || nbt.getBoolean("trackingPosition");
-        boolean bl2 = nbt.getBoolean("unlimitedTracking");
-        boolean bl3 = nbt.getBoolean("locked");
-        MapState lv2 = new MapState(i, j, b, bl, bl2, bl3, lv);
-        byte[] bs = nbt.getByteArray("colors");
-        if (bs.length == 16384) {
-            lv2.colors = bs;
-        }
-        RegistryOps<NbtElement> lv3 = registries.getOps(NbtOps.INSTANCE);
-        List list = MapBannerMarker.LIST_CODEC.parse(lv3, nbt.get("banners")).resultOrPartial(banner -> LOGGER.warn("Failed to parse map banner: '{}'", banner)).orElse(List.of());
-        for (MapBannerMarker lv4 : list) {
-            lv2.banners.put(lv4.getKey(), lv4);
-            lv2.addDecoration(lv4.getDecorationType(), null, lv4.getKey(), lv4.pos().getX(), lv4.pos().getZ(), 180.0, lv4.name().orElse(null));
-        }
-        NbtList lv5 = nbt.getList("frames", NbtElement.COMPOUND_TYPE);
-        for (int k = 0; k < lv5.size(); ++k) {
-            MapFrameMarker lv6 = MapFrameMarker.fromNbt(lv5.getCompound(k));
-            if (lv6 == null) continue;
-            lv2.frames.put(lv6.getKey(), lv6);
-            lv2.addDecoration(MapDecorationTypes.FRAME, null, MapState.getFrameDecorationKey(lv6.getEntityId()), lv6.getPos().getX(), lv6.getPos().getZ(), lv6.getRotation(), null);
-        }
-        return lv2;
-    }
-
-    @Override
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
-        Identifier.CODEC.encodeStart(NbtOps.INSTANCE, this.dimension.getValue()).resultOrPartial(LOGGER::error).ifPresent(dimension -> nbt.put("dimension", (NbtElement)dimension));
-        nbt.putInt("xCenter", this.centerX);
-        nbt.putInt("zCenter", this.centerZ);
-        nbt.putByte("scale", this.scale);
-        nbt.putByteArray("colors", this.colors);
-        nbt.putBoolean("trackingPosition", this.showDecorations);
-        nbt.putBoolean("unlimitedTracking", this.unlimitedTracking);
-        nbt.putBoolean("locked", this.locked);
-        RegistryOps<NbtElement> lv = registries.getOps(NbtOps.INSTANCE);
-        nbt.put("banners", MapBannerMarker.LIST_CODEC.encodeStart(lv, List.copyOf(this.banners.values())).getOrThrow());
-        NbtList lv2 = new NbtList();
-        for (MapFrameMarker lv3 : this.frames.values()) {
-            lv2.add(lv3.toNbt());
-        }
-        nbt.put("frames", lv2);
-        return nbt;
     }
 
     public MapState copy() {
@@ -207,16 +171,19 @@ extends PersistentState {
             ItemFrameEntity lv4 = stack.getFrame();
             BlockPos lv5 = lv4.getAttachedBlockPos();
             MapFrameMarker lv6 = this.frames.get(MapFrameMarker.getKey(lv5));
-            if (lv6 != null && lv4.getId() != lv6.getEntityId() && this.frames.containsKey(lv6.getKey())) {
-                this.removeDecoration(MapState.getFrameDecorationKey(lv6.getEntityId()));
+            if (lv6 != null && lv4.getId() != lv6.entityId() && this.frames.containsKey(lv6.getKey())) {
+                this.removeDecoration(MapState.getFrameDecorationKey(lv6.entityId()));
             }
             MapFrameMarker lv7 = new MapFrameMarker(lv5, lv4.getHorizontalFacing().getHorizontalQuarterTurns() * 90, lv4.getId());
             this.addDecoration(MapDecorationTypes.FRAME, player.getWorld(), MapState.getFrameDecorationKey(lv4.getId()), lv5.getX(), lv5.getZ(), lv4.getHorizontalFacing().getHorizontalQuarterTurns() * 90, null);
-            this.frames.put(lv7.getKey(), lv7);
+            MapFrameMarker lv8 = this.frames.put(lv7.getKey(), lv7);
+            if (!lv7.equals(lv8)) {
+                this.markDirty();
+            }
         }
-        MapDecorationsComponent lv8 = stack.getOrDefault(DataComponentTypes.MAP_DECORATIONS, MapDecorationsComponent.DEFAULT);
-        if (!this.decorations.keySet().containsAll(lv8.decorations().keySet())) {
-            lv8.decorations().forEach((id, decoration) -> {
+        MapDecorationsComponent lv9 = stack.getOrDefault(DataComponentTypes.MAP_DECORATIONS, MapDecorationsComponent.DEFAULT);
+        if (!this.decorations.keySet().containsAll(lv9.decorations().keySet())) {
+            lv9.decorations().forEach((id, decoration) -> {
                 if (!this.decorations.containsKey(id)) {
                     this.addDecoration(decoration.type(), player.getWorld(), (String)id, decoration.x(), decoration.z(), decoration.rotation(), null);
                 }
@@ -349,7 +316,6 @@ extends PersistentState {
     }
 
     private void markDecorationsDirty() {
-        this.markDirty();
         this.updateTrackers.forEach(PlayerUpdateTracker::markDecorationsDirty);
     }
 
@@ -377,11 +343,13 @@ extends PersistentState {
             }
             if (this.banners.remove(lv.getKey(), lv)) {
                 this.removeDecoration(lv.getKey());
+                this.markDirty();
                 return true;
             }
             if (!this.decorationCountNotLessThan(256)) {
                 this.banners.put(lv.getKey(), lv);
                 this.addDecoration(lv.getDecorationType(), world, lv.getKey(), d, e, 180.0, lv.name().orElse(null));
+                this.markDirty();
                 return true;
             }
         }
@@ -396,6 +364,7 @@ extends PersistentState {
             if (lv.pos().getX() != x || lv.pos().getZ() != z || lv.equals(lv2 = MapBannerMarker.fromWorldBlock(world, lv.pos()))) continue;
             iterator.remove();
             this.removeDecoration(lv.getKey());
+            this.markDirty();
         }
     }
 

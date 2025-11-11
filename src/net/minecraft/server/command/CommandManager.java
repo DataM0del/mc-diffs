@@ -215,6 +215,7 @@ public class CommandManager {
         TeamMsgCommand.register(this.dispatcher);
         TeleportCommand.register(this.dispatcher);
         TellRawCommand.register(this.dispatcher, commandRegistryAccess);
+        TestCommand.register(this.dispatcher, commandRegistryAccess);
         TickCommand.register(this.dispatcher);
         TimeCommand.register(this.dispatcher);
         TitleCommand.register(this.dispatcher, commandRegistryAccess);
@@ -225,7 +226,6 @@ public class CommandManager {
             JfrCommand.register(this.dispatcher);
         }
         if (SharedConstants.isDevelopment) {
-            TestCommand.register(this.dispatcher);
             RaidCommand.register(this.dispatcher, commandRegistryAccess);
             DebugPathCommand.register(this.dispatcher);
             DebugMobSpawningCommand.register(this.dispatcher);
@@ -290,7 +290,7 @@ public class CommandManager {
                     lv2.append("\n\n").append(stackTraceElements[i].getMethodName()).append("\n ").append(stackTraceElements[i].getFileName()).append(":").append(String.valueOf(stackTraceElements[i].getLineNumber()));
                 }
             }
-            lv.sendError(Text.translatable("command.failed").styled(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, lv2))));
+            lv.sendError(Text.translatable("command.failed").styled(style -> style.withHoverEvent(new HoverEvent.ShowText(lv2))));
             if (SharedConstants.isDevelopment) {
                 lv.sendError(Text.literal(Util.getInnermostMessage(exception)));
                 LOGGER.error("'/{}' threw an exception", (Object)command, (Object)exception);
@@ -309,7 +309,7 @@ public class CommandManager {
             source.sendError(Texts.toText(commandSyntaxException.getRawMessage()));
             if (commandSyntaxException.getInput() != null && commandSyntaxException.getCursor() >= 0) {
                 int i = Math.min(commandSyntaxException.getInput().length(), commandSyntaxException.getCursor());
-                MutableText lv = Text.empty().formatted(Formatting.GRAY).styled(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/" + command)));
+                MutableText lv = Text.empty().formatted(Formatting.GRAY).styled(style -> style.withClickEvent(new ClickEvent.SuggestCommand("/" + command)));
                 if (i > 10) {
                     lv.append(ScreenTexts.ELLIPSIS);
                 }

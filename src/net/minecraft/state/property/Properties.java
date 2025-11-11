@@ -10,6 +10,7 @@ import net.minecraft.block.enums.BlockFace;
 import net.minecraft.block.enums.BlockHalf;
 import net.minecraft.block.enums.ChestType;
 import net.minecraft.block.enums.ComparatorMode;
+import net.minecraft.block.enums.CreakingHeartState;
 import net.minecraft.block.enums.DoorHinge;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.block.enums.NoteBlockInstrument;
@@ -20,6 +21,7 @@ import net.minecraft.block.enums.SculkSensorPhase;
 import net.minecraft.block.enums.SlabType;
 import net.minecraft.block.enums.StairShape;
 import net.minecraft.block.enums.StructureBlockMode;
+import net.minecraft.block.enums.TestBlockMode;
 import net.minecraft.block.enums.Thickness;
 import net.minecraft.block.enums.Tilt;
 import net.minecraft.block.enums.TrialSpawnerState;
@@ -33,7 +35,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationPropertyHelper;
 
 public class Properties {
-    public static final BooleanProperty ACTIVE = BooleanProperty.of("active");
     public static final BooleanProperty ATTACHED = BooleanProperty.of("attached");
     public static final BooleanProperty BERRIES = BooleanProperty.of("berries");
     public static final BooleanProperty BLOOM = BooleanProperty.of("bloom");
@@ -81,6 +82,7 @@ public class Properties {
     public static final EnumProperty<Direction> HOPPER_FACING = EnumProperty.of("facing", Direction.class, facing -> facing != Direction.UP);
     public static final EnumProperty<Direction> HORIZONTAL_FACING = EnumProperty.of("facing", Direction.class, Direction.Type.HORIZONTAL);
     public static final IntProperty FLOWER_AMOUNT = IntProperty.of("flower_amount", 1, 4);
+    public static final IntProperty SEGMENT_AMOUNT = IntProperty.of("segment_amount", 1, 4);
     public static final EnumProperty<Orientation> ORIENTATION = EnumProperty.of("orientation", Orientation.class);
     public static final EnumProperty<BlockFace> BLOCK_FACE = EnumProperty.of("face", BlockFace.class);
     public static final EnumProperty<Attachment> ATTACHMENT = EnumProperty.of("attachment", Attachment.class);
@@ -166,6 +168,9 @@ public class Properties {
     public static final BooleanProperty CRAFTING = BooleanProperty.of("crafting");
     public static final EnumProperty<TrialSpawnerState> TRIAL_SPAWNER_STATE = EnumProperty.of("trial_spawner_state", TrialSpawnerState.class);
     public static final EnumProperty<VaultState> VAULT_STATE = EnumProperty.of("vault_state", VaultState.class);
+    public static final EnumProperty<CreakingHeartState> CREAKING_HEART_STATE = EnumProperty.of("creaking_heart_state", CreakingHeartState.class);
     public static final BooleanProperty OMINOUS = BooleanProperty.of("ominous");
+    public static final EnumProperty<TestBlockMode> TEST_BLOCK_MODE = EnumProperty.of("mode", TestBlockMode.class);
+    public static final BooleanProperty MAP = BooleanProperty.of("map");
 }
 

@@ -7,43 +7,64 @@
  */
 package net.minecraft.client.render.item.model;
 
+import com.google.common.base.Suppliers;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.HashSet;
 import java.util.List;
+import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.item.ItemModelManager;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.client.render.item.model.ItemModel;
 import net.minecraft.client.render.item.tint.TintSource;
 import net.minecraft.client.render.item.tint.TintSourceTypes;
-import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BakedQuad;
+import net.minecraft.client.render.model.BakedQuadFactory;
+import net.minecraft.client.render.model.BakedSimpleModel;
+import net.minecraft.client.render.model.Baker;
+import net.minecraft.client.render.model.ModelRotation;
+import net.minecraft.client.render.model.ModelSettings;
+import net.minecraft.client.render.model.ModelTextures;
 import net.minecraft.client.render.model.ResolvableModel;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 
 @Environment(value=EnvType.CLIENT)
 public class BasicItemModel
 implements ItemModel {
-    private final BakedModel model;
     private final List<TintSource> tints;
+    private final List<BakedQuad> quads;
+    private final Supplier<Vector3f[]> vector;
+    private final ModelSettings settings;
 
-    BasicItemModel(BakedModel model, List<TintSource> tints) {
-        this.model = model;
+    public BasicItemModel(List<TintSource> tints, List<BakedQuad> quads, ModelSettings settings) {
         this.tints = tints;
+        this.quads = quads;
+        this.settings = settings;
+        this.vector = Suppliers.memoize(() -> BasicItemModel.bakeQuads(this.quads));
+    }
+
+    public static Vector3f[] bakeQuads(List<BakedQuad> quads) {
+        HashSet set = new HashSet();
+        for (BakedQuad lv : quads) {
+            BakedQuadFactory.calculatePosition(lv.vertexData(), set::add);
+        }
+        return (Vector3f[])set.toArray(Vector3f[]::new);
     }
 
     @Override
-    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ModelTransformationMode transformationMode, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
+    public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed) {
         ItemRenderState.LayerRenderState lv = state.newLayer();
         if (stack.hasGlint()) {
             lv.setGlint(BasicItemModel.shouldUseSpecialGlint(stack) ? ItemRenderState.Glint.SPECIAL : ItemRenderState.Glint.STANDARD);
@@ -53,8 +74,10 @@ implements ItemModel {
         for (int k = 0; k < j; ++k) {
             is[k] = this.tints.get(k).getTint(stack, world, user);
         }
-        RenderLayer lv2 = RenderLayers.getItemLayer(stack);
-        lv.setModel(this.model, lv2);
+        lv.setVector(this.vector);
+        lv.setRenderLayer(RenderLayers.getItemLayer(stack));
+        this.settings.addSettings(lv, displayContext);
+        lv.getQuads().addAll(this.quads);
     }
 
     private static boolean shouldUseSpecialGlint(ItemStack stack) {
@@ -68,13 +91,17 @@ implements ItemModel {
 
         @Override
         public void resolve(ResolvableModel.Resolver resolver) {
-            resolver.resolve(this.model);
+            resolver.markDependency(this.model);
         }
 
         @Override
         public ItemModel bake(ItemModel.BakeContext context) {
-            BakedModel lv = context.bake(this.model);
-            return new BasicItemModel(lv, this.tints);
+            Baker lv = context.blockModelBaker();
+            BakedSimpleModel lv2 = lv.getModel(this.model);
+            ModelTextures lv3 = lv2.getTextures();
+            List<BakedQuad> list = lv2.bakeGeometry(lv3, lv, ModelRotation.X0_Y0).getAllQuads();
+            ModelSettings lv4 = ModelSettings.resolveSettings(lv, lv2, lv3);
+            return new BasicItemModel(this.tints, list, lv4);
         }
 
         public MapCodec<Unbaked> getCodec() {

@@ -42,7 +42,7 @@ public enum EntityPose {
     }
 
     static {
-        INDEX_TO_VALUE = ValueLists.createIdToValueFunction(EntityPose::getIndex, EntityPose.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        INDEX_TO_VALUE = ValueLists.createIndexToValueFunction(EntityPose::getIndex, EntityPose.values(), ValueLists.OutOfBoundsHandling.ZERO);
         PACKET_CODEC = PacketCodecs.indexed(INDEX_TO_VALUE, EntityPose::getIndex);
     }
 }

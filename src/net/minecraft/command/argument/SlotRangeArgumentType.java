@@ -14,11 +14,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.command.CommandSource;
+import net.minecraft.command.argument.ArgumentReaderUtils;
 import net.minecraft.inventory.SlotRange;
 import net.minecraft.inventory.SlotRanges;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
-import net.minecraft.util.JsonReaderUtils;
 
 public class SlotRangeArgumentType
 implements ArgumentType<SlotRange> {
@@ -35,7 +35,7 @@ implements ArgumentType<SlotRange> {
 
     @Override
     public SlotRange parse(StringReader stringReader) throws CommandSyntaxException {
-        String string = JsonReaderUtils.readWhileMatching(stringReader, c -> c != ' ');
+        String string = ArgumentReaderUtils.readWhileMatching(stringReader, c -> c != ' ');
         SlotRange lv = SlotRanges.fromName(string);
         if (lv == null) {
             throw UNKNOWN_SLOT_EXCEPTION.createWithContext(stringReader, string);

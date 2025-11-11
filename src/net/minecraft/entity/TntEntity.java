@@ -18,13 +18,14 @@ import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.BlockView;
+import net.minecraft.world.GameRules;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 import net.minecraft.world.explosion.Explosion;
@@ -36,8 +37,9 @@ extends Entity
 implements Ownable {
     private static final TrackedData<Integer> FUSE = DataTracker.registerData(TntEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<BlockState> BLOCK_STATE = DataTracker.registerData(TntEntity.class, TrackedDataHandlerRegistry.BLOCK_STATE);
-    private static final int DEFAULT_FUSE = 80;
+    private static final short DEFAULT_FUSE = 80;
     private static final float DEFAULT_EXPLOSION_POWER = 4.0f;
+    private static final BlockState DEFAULT_BLOCK_STATE = Blocks.TNT.getDefaultState();
     private static final String BLOCK_STATE_NBT_KEY = "block_state";
     public static final String FUSE_NBT_KEY = "fuse";
     private static final String EXPLOSION_POWER_NBT_KEY = "explosion_power";
@@ -75,16 +77,16 @@ implements Ownable {
         double g = world.random.nextDouble() * 6.2831854820251465;
         this.setVelocity(-Math.sin(g) * 0.02, 0.2f, -Math.cos(g) * 0.02);
         this.setFuse(80);
-        this.prevX = x;
-        this.prevY = y;
-        this.prevZ = z;
+        this.lastX = x;
+        this.lastY = y;
+        this.lastZ = z;
         this.causingEntity = igniter;
     }
 
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         builder.add(FUSE, 80);
-        builder.add(BLOCK_STATE, Blocks.TNT.getDefaultState());
+        builder.add(BLOCK_STATE, DEFAULT_BLOCK_STATE);
     }
 
     @Override
@@ -122,19 +124,24 @@ implements Ownable {
         } else {
             this.updateWaterState();
             if (this.getWorld().isClient) {
-                this.getWorld().addParticle(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 0.0, 0.0, 0.0);
             }
         }
     }
 
     private void explode() {
-        this.getWorld().createExplosion(this, Explosion.createDamageSource(this.getWorld(), this), this.teleported ? TELEPORTED_EXPLOSION_BEHAVIOR : null, this.getX(), this.getBodyY(0.0625), this.getZ(), this.explosionPower, false, World.ExplosionSourceType.TNT);
+        ServerWorld lv;
+        World world = this.getWorld();
+        if (world instanceof ServerWorld && (lv = (ServerWorld)world).getGameRules().getBoolean(GameRules.TNT_EXPLODES)) {
+            this.getWorld().createExplosion(this, Explosion.createDamageSource(this.getWorld(), this), this.teleported ? TELEPORTED_EXPLOSION_BEHAVIOR : null, this.getX(), this.getBodyY(0.0625), this.getZ(), this.explosionPower, false, World.ExplosionSourceType.TNT);
+        }
     }
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
         nbt.putShort(FUSE_NBT_KEY, (short)this.getFuse());
-        nbt.put(BLOCK_STATE_NBT_KEY, NbtHelper.fromBlockState(this.getBlockState()));
+        nbt.put(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv, this.getBlockState());
         if (this.explosionPower != 4.0f) {
             nbt.putFloat(EXPLOSION_POWER_NBT_KEY, this.explosionPower);
         }
@@ -142,13 +149,10 @@ implements Ownable {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setFuse(nbt.getShort(FUSE_NBT_KEY));
-        if (nbt.contains(BLOCK_STATE_NBT_KEY, NbtElement.COMPOUND_TYPE)) {
-            this.setBlockState(NbtHelper.toBlockState(this.getWorld().createCommandRegistryWrapper(RegistryKeys.BLOCK), nbt.getCompound(BLOCK_STATE_NBT_KEY)));
-        }
-        if (nbt.contains(EXPLOSION_POWER_NBT_KEY, NbtElement.NUMBER_TYPE)) {
-            this.explosionPower = MathHelper.clamp(nbt.getFloat(EXPLOSION_POWER_NBT_KEY), 0.0f, 128.0f);
-        }
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setFuse(nbt.getShort(FUSE_NBT_KEY, (short)80));
+        this.setBlockState(nbt.get(BLOCK_STATE_NBT_KEY, BlockState.CODEC, lv).orElse(DEFAULT_BLOCK_STATE));
+        this.explosionPower = MathHelper.clamp(nbt.getFloat(EXPLOSION_POWER_NBT_KEY, 4.0f), 0.0f, 128.0f);
     }
 
     @Override

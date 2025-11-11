@@ -10,7 +10,6 @@ package net.minecraft.client.data;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.BiConsumer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -48,10 +47,11 @@ import net.minecraft.client.render.item.tint.TintSource;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.Items;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.item.equipment.EquipmentAsset;
 import net.minecraft.item.equipment.EquipmentAssetKeys;
+import net.minecraft.item.equipment.trim.ArmorTrimAssets;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterials;
 import net.minecraft.registry.RegistryKey;
@@ -61,13 +61,17 @@ import net.minecraft.util.math.MathHelper;
 @Environment(value=EnvType.CLIENT)
 public class ItemModelGenerator {
     private static final TintSource UNTINTED = ItemModels.constantTintSource(-1);
-    private static final String HELMET = "helmet";
-    private static final String CHESTPLATE = "chestplate";
-    private static final String LEGGINGS = "leggings";
-    private static final String BOOTS = "boots";
-    private static final List<TrimMaterial> TRIM_MATERIALS = List.of(new TrimMaterial("quartz", ArmorTrimMaterials.QUARTZ, Map.of()), new TrimMaterial("iron", ArmorTrimMaterials.IRON, Map.of(EquipmentAssetKeys.IRON, "iron_darker")), new TrimMaterial("netherite", ArmorTrimMaterials.NETHERITE, Map.of(EquipmentAssetKeys.NETHERITE, "netherite_darker")), new TrimMaterial("redstone", ArmorTrimMaterials.REDSTONE, Map.of()), new TrimMaterial("copper", ArmorTrimMaterials.COPPER, Map.of()), new TrimMaterial("gold", ArmorTrimMaterials.GOLD, Map.of(EquipmentAssetKeys.GOLD, "gold_darker")), new TrimMaterial("emerald", ArmorTrimMaterials.EMERALD, Map.of()), new TrimMaterial("diamond", ArmorTrimMaterials.DIAMOND, Map.of(EquipmentAssetKeys.DIAMOND, "diamond_darker")), new TrimMaterial("lapis", ArmorTrimMaterials.LAPIS, Map.of()), new TrimMaterial("amethyst", ArmorTrimMaterials.AMETHYST, Map.of()), new TrimMaterial("resin", ArmorTrimMaterials.RESIN, Map.of()));
+    public static final Identifier HELMET_TRIM_ID_PREFIX = ItemModelGenerator.getTrimAssetIdPrefix("helmet");
+    public static final Identifier CHESTPLATE_TRIM_ID_PREFIX = ItemModelGenerator.getTrimAssetIdPrefix("chestplate");
+    public static final Identifier LEGGINGS_TRIM_ID_PREFIX = ItemModelGenerator.getTrimAssetIdPrefix("leggings");
+    public static final Identifier BOOTS_TRIM_ID_PREFIX = ItemModelGenerator.getTrimAssetIdPrefix("boots");
+    public static final List<TrimMaterial> TRIM_MATERIALS = List.of(new TrimMaterial(ArmorTrimAssets.QUARTZ, ArmorTrimMaterials.QUARTZ), new TrimMaterial(ArmorTrimAssets.IRON, ArmorTrimMaterials.IRON), new TrimMaterial(ArmorTrimAssets.NETHERITE, ArmorTrimMaterials.NETHERITE), new TrimMaterial(ArmorTrimAssets.REDSTONE, ArmorTrimMaterials.REDSTONE), new TrimMaterial(ArmorTrimAssets.COPPER, ArmorTrimMaterials.COPPER), new TrimMaterial(ArmorTrimAssets.GOLD, ArmorTrimMaterials.GOLD), new TrimMaterial(ArmorTrimAssets.EMERALD, ArmorTrimMaterials.EMERALD), new TrimMaterial(ArmorTrimAssets.DIAMOND, ArmorTrimMaterials.DIAMOND), new TrimMaterial(ArmorTrimAssets.LAPIS, ArmorTrimMaterials.LAPIS), new TrimMaterial(ArmorTrimAssets.AMETHYST, ArmorTrimMaterials.AMETHYST), new TrimMaterial(ArmorTrimAssets.RESIN, ArmorTrimMaterials.RESIN));
     private final ItemModelOutput output;
     private final BiConsumer<Identifier, ModelSupplier> modelCollector;
+
+    public static Identifier getTrimAssetIdPrefix(String prefix) {
+        return Identifier.ofVanilla("trims/items/" + prefix + "_trim");
+    }
 
     public ItemModelGenerator(ItemModelOutput output, BiConsumer<Identifier, ModelSupplier> modelCollector) {
         this.output = output;
@@ -153,7 +157,7 @@ public class ItemModelGenerator {
         Models.GENERATED_THREE_LAYERS.upload(id, TextureMap.layered(layer0, layer1, layer2), this.modelCollector);
     }
 
-    private void registerArmor(Item item, RegistryKey<EquipmentAsset> equipmentKey, String type, boolean dyeable) {
+    private void registerArmor(Item item, RegistryKey<EquipmentAsset> equipmentKey, Identifier trimIdPrefix, boolean dyeable) {
         ItemModel.Unbaked lv8;
         Identifier lv = ModelIds.getItemModelId(item);
         Identifier lv2 = TextureMap.getId(item);
@@ -161,8 +165,8 @@ public class ItemModelGenerator {
         ArrayList list = new ArrayList(TRIM_MATERIALS.size());
         for (TrimMaterial lv4 : TRIM_MATERIALS) {
             ItemModel.Unbaked lv7;
-            Identifier lv5 = lv.withSuffixedPath("_" + lv4.name() + "_trim");
-            Identifier lv6 = Identifier.ofVanilla("trims/items/" + type + "_trim_" + lv4.texture(equipmentKey));
+            Identifier lv5 = lv.withSuffixedPath("_" + lv4.assets().base().suffix() + "_trim");
+            Identifier lv6 = trimIdPrefix.withSuffixedPath("_" + lv4.assets().getAssetId(equipmentKey).suffix());
             if (dyeable) {
                 this.uploadArmor(lv5, lv2, lv3, lv6);
                 lv7 = ItemModels.tinted(lv5, new DyeTintSource(-6265536));
@@ -188,7 +192,7 @@ public class ItemModelGenerator {
         Identifier lv3 = this.uploadOpenBundleModel(item, Models.TEMPLATE_BUNDLE_OPEN_FRONT, "_open_front");
         ItemModel.Unbaked lv4 = ItemModels.composite(ItemModels.basic(lv2), new BundleSelectedItemModel.Unbaked(), ItemModels.basic(lv3));
         ItemModel.Unbaked lv5 = ItemModels.condition(new BundleHasSelectedItemProperty(), lv4, lv);
-        this.output.accept(item, ItemModels.select(new DisplayContextProperty(), lv, ItemModels.switchCase(ModelTransformationMode.GUI, lv5)));
+        this.output.accept(item, ItemModels.select(new DisplayContextProperty(), lv, ItemModels.switchCase(ItemDisplayContext.GUI, lv5)));
     }
 
     private Identifier uploadOpenBundleModel(Item item, Model model, String textureSuffix) {
@@ -211,7 +215,7 @@ public class ItemModelGenerator {
         ItemModel.Unbaked lv4 = ItemModels.basic(this.registerSubModel(item, "_pulling_2", Models.CROSSBOW));
         ItemModel.Unbaked lv5 = ItemModels.basic(this.registerSubModel(item, "_arrow", Models.CROSSBOW));
         ItemModel.Unbaked lv6 = ItemModels.basic(this.registerSubModel(item, "_firework", Models.CROSSBOW));
-        this.output.accept(item, ItemModels.condition(ItemModels.usingItemProperty(), ItemModels.rangeDispatch((NumericProperty)new CrossbowPullProperty(), lv2, ItemModels.rangeDispatchEntry(lv3, 0.58f), ItemModels.rangeDispatchEntry(lv4, 1.0f)), ItemModels.select(new ChargeTypeProperty(), lv, ItemModels.switchCase(CrossbowItem.ChargeType.ARROW, lv5), ItemModels.switchCase(CrossbowItem.ChargeType.ROCKET, lv6))));
+        this.output.accept(item, ItemModels.select(new ChargeTypeProperty(), ItemModels.condition(ItemModels.usingItemProperty(), ItemModels.rangeDispatch((NumericProperty)new CrossbowPullProperty(), lv2, ItemModels.rangeDispatchEntry(lv3, 0.58f), ItemModels.rangeDispatchEntry(lv4, 1.0f)), lv), ItemModels.switchCase(CrossbowItem.ChargeType.ARROW, lv5), ItemModels.switchCase(CrossbowItem.ChargeType.ROCKET, lv6)));
     }
 
     private void registerCondition(Item item, BooleanProperty property, ItemModel.Unbaked onTrue, ItemModel.Unbaked onFalse) {
@@ -251,7 +255,7 @@ public class ItemModelGenerator {
     }
 
     private static ItemModel.Unbaked createModelWithInHandVariant(ItemModel.Unbaked model, ItemModel.Unbaked inHandModel) {
-        return ItemModels.select(new DisplayContextProperty(), inHandModel, ItemModels.switchCase(List.of(ModelTransformationMode.GUI, ModelTransformationMode.GROUND, ModelTransformationMode.FIXED), model));
+        return ItemModels.select(new DisplayContextProperty(), inHandModel, ItemModels.switchCase(List.of(ItemDisplayContext.GUI, ItemDisplayContext.GROUND, ItemDisplayContext.FIXED), model));
     }
 
     private void registerWithInHandModel(Item item) {
@@ -285,11 +289,6 @@ public class ItemModelGenerator {
     private void registerDyeable(Item item, int defaultColor) {
         Identifier lv = this.upload(item, Models.GENERATED);
         this.output.accept(item, ItemModels.tinted(lv, new DyeTintSource(defaultColor)));
-    }
-
-    private void registerSpawnEgg(Item item, int shellColor, int spotsColor) {
-        Identifier lv = ModelIds.getMinecraftNamespacedItem("template_spawn_egg");
-        this.output.accept(item, ItemModels.tinted(lv, ItemModels.constantTintSource(shellColor), ItemModels.constantTintSource(spotsColor)));
     }
 
     private void registerWithDyeableOverlay(Item item) {
@@ -368,6 +367,8 @@ public class ItemModelGenerator {
         this.register(Items.DRAGON_BREATH, Models.GENERATED);
         this.register(Items.DRIED_KELP, Models.GENERATED);
         this.register(Items.EGG, Models.GENERATED);
+        this.register(Items.BLUE_EGG, Models.GENERATED);
+        this.register(Items.BROWN_EGG, Models.GENERATED);
         this.register(Items.EMERALD, Models.GENERATED);
         this.register(Items.ENCHANTED_BOOK, Models.GENERATED);
         this.register(Items.ENDER_EYE, Models.GENERATED);
@@ -564,31 +565,31 @@ public class ItemModelGenerator {
         this.register(Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE, Models.GENERATED);
         this.registerWithTextureSource(Items.DEBUG_STICK, Items.STICK, Models.HANDHELD);
         this.registerWithTextureSource(Items.ENCHANTED_GOLDEN_APPLE, Items.GOLDEN_APPLE, Models.GENERATED);
-        this.registerArmor(Items.TURTLE_HELMET, EquipmentAssetKeys.TURTLE_SCUTE, HELMET, false);
-        this.registerArmor(Items.LEATHER_HELMET, EquipmentAssetKeys.LEATHER, HELMET, true);
-        this.registerArmor(Items.LEATHER_CHESTPLATE, EquipmentAssetKeys.LEATHER, CHESTPLATE, true);
-        this.registerArmor(Items.LEATHER_LEGGINGS, EquipmentAssetKeys.LEATHER, LEGGINGS, true);
-        this.registerArmor(Items.LEATHER_BOOTS, EquipmentAssetKeys.LEATHER, BOOTS, true);
-        this.registerArmor(Items.CHAINMAIL_HELMET, EquipmentAssetKeys.CHAINMAIL, HELMET, false);
-        this.registerArmor(Items.CHAINMAIL_CHESTPLATE, EquipmentAssetKeys.CHAINMAIL, CHESTPLATE, false);
-        this.registerArmor(Items.CHAINMAIL_LEGGINGS, EquipmentAssetKeys.CHAINMAIL, LEGGINGS, false);
-        this.registerArmor(Items.CHAINMAIL_BOOTS, EquipmentAssetKeys.CHAINMAIL, BOOTS, false);
-        this.registerArmor(Items.IRON_HELMET, EquipmentAssetKeys.IRON, HELMET, false);
-        this.registerArmor(Items.IRON_CHESTPLATE, EquipmentAssetKeys.IRON, CHESTPLATE, false);
-        this.registerArmor(Items.IRON_LEGGINGS, EquipmentAssetKeys.IRON, LEGGINGS, false);
-        this.registerArmor(Items.IRON_BOOTS, EquipmentAssetKeys.IRON, BOOTS, false);
-        this.registerArmor(Items.DIAMOND_HELMET, EquipmentAssetKeys.DIAMOND, HELMET, false);
-        this.registerArmor(Items.DIAMOND_CHESTPLATE, EquipmentAssetKeys.DIAMOND, CHESTPLATE, false);
-        this.registerArmor(Items.DIAMOND_LEGGINGS, EquipmentAssetKeys.DIAMOND, LEGGINGS, false);
-        this.registerArmor(Items.DIAMOND_BOOTS, EquipmentAssetKeys.DIAMOND, BOOTS, false);
-        this.registerArmor(Items.GOLDEN_HELMET, EquipmentAssetKeys.GOLD, HELMET, false);
-        this.registerArmor(Items.GOLDEN_CHESTPLATE, EquipmentAssetKeys.GOLD, CHESTPLATE, false);
-        this.registerArmor(Items.GOLDEN_LEGGINGS, EquipmentAssetKeys.GOLD, LEGGINGS, false);
-        this.registerArmor(Items.GOLDEN_BOOTS, EquipmentAssetKeys.GOLD, BOOTS, false);
-        this.registerArmor(Items.NETHERITE_HELMET, EquipmentAssetKeys.NETHERITE, HELMET, false);
-        this.registerArmor(Items.NETHERITE_CHESTPLATE, EquipmentAssetKeys.NETHERITE, CHESTPLATE, false);
-        this.registerArmor(Items.NETHERITE_LEGGINGS, EquipmentAssetKeys.NETHERITE, LEGGINGS, false);
-        this.registerArmor(Items.NETHERITE_BOOTS, EquipmentAssetKeys.NETHERITE, BOOTS, false);
+        this.registerArmor(Items.TURTLE_HELMET, EquipmentAssetKeys.TURTLE_SCUTE, HELMET_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.LEATHER_HELMET, EquipmentAssetKeys.LEATHER, HELMET_TRIM_ID_PREFIX, true);
+        this.registerArmor(Items.LEATHER_CHESTPLATE, EquipmentAssetKeys.LEATHER, CHESTPLATE_TRIM_ID_PREFIX, true);
+        this.registerArmor(Items.LEATHER_LEGGINGS, EquipmentAssetKeys.LEATHER, LEGGINGS_TRIM_ID_PREFIX, true);
+        this.registerArmor(Items.LEATHER_BOOTS, EquipmentAssetKeys.LEATHER, BOOTS_TRIM_ID_PREFIX, true);
+        this.registerArmor(Items.CHAINMAIL_HELMET, EquipmentAssetKeys.CHAINMAIL, HELMET_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.CHAINMAIL_CHESTPLATE, EquipmentAssetKeys.CHAINMAIL, CHESTPLATE_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.CHAINMAIL_LEGGINGS, EquipmentAssetKeys.CHAINMAIL, LEGGINGS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.CHAINMAIL_BOOTS, EquipmentAssetKeys.CHAINMAIL, BOOTS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.IRON_HELMET, EquipmentAssetKeys.IRON, HELMET_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.IRON_CHESTPLATE, EquipmentAssetKeys.IRON, CHESTPLATE_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.IRON_LEGGINGS, EquipmentAssetKeys.IRON, LEGGINGS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.IRON_BOOTS, EquipmentAssetKeys.IRON, BOOTS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.DIAMOND_HELMET, EquipmentAssetKeys.DIAMOND, HELMET_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.DIAMOND_CHESTPLATE, EquipmentAssetKeys.DIAMOND, CHESTPLATE_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.DIAMOND_LEGGINGS, EquipmentAssetKeys.DIAMOND, LEGGINGS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.DIAMOND_BOOTS, EquipmentAssetKeys.DIAMOND, BOOTS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.GOLDEN_HELMET, EquipmentAssetKeys.GOLD, HELMET_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.GOLDEN_CHESTPLATE, EquipmentAssetKeys.GOLD, CHESTPLATE_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.GOLDEN_LEGGINGS, EquipmentAssetKeys.GOLD, LEGGINGS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.GOLDEN_BOOTS, EquipmentAssetKeys.GOLD, BOOTS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.NETHERITE_HELMET, EquipmentAssetKeys.NETHERITE, HELMET_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.NETHERITE_CHESTPLATE, EquipmentAssetKeys.NETHERITE, CHESTPLATE_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.NETHERITE_LEGGINGS, EquipmentAssetKeys.NETHERITE, LEGGINGS_TRIM_ID_PREFIX, false);
+        this.registerArmor(Items.NETHERITE_BOOTS, EquipmentAssetKeys.NETHERITE, BOOTS_TRIM_ID_PREFIX, false);
         this.registerDyeable(Items.LEATHER_HORSE_ARMOR, -6265536);
         this.register(Items.ANGLER_POTTERY_SHERD, Models.GENERATED);
         this.register(Items.ARCHER_POTTERY_SHERD, Models.GENERATED);
@@ -649,87 +650,87 @@ public class ItemModelGenerator {
         this.registerPotion(Items.POTION);
         this.registerPotion(Items.SPLASH_POTION);
         this.registerPotion(Items.LINGERING_POTION);
-        this.registerSpawnEgg(Items.ARMADILLO_SPAWN_EGG, 11366765, 0x824848);
-        this.registerSpawnEgg(Items.ALLAY_SPAWN_EGG, 56063, 44543);
-        this.registerSpawnEgg(Items.AXOLOTL_SPAWN_EGG, 16499171, 10890612);
-        this.registerSpawnEgg(Items.BAT_SPAWN_EGG, 4996656, 986895);
-        this.registerSpawnEgg(Items.BEE_SPAWN_EGG, 15582019, 4400155);
-        this.registerSpawnEgg(Items.BLAZE_SPAWN_EGG, 16167425, 16775294);
-        this.registerSpawnEgg(Items.BOGGED_SPAWN_EGG, 9084018, 3231003);
-        this.registerSpawnEgg(Items.BREEZE_SPAWN_EGG, 11506911, 9529055);
-        this.registerSpawnEgg(Items.CAT_SPAWN_EGG, 15714446, 9794134);
-        this.registerSpawnEgg(Items.CAMEL_SPAWN_EGG, 16565097, 13341495);
-        this.registerSpawnEgg(Items.CAVE_SPIDER_SPAWN_EGG, 803406, 11013646);
-        this.registerSpawnEgg(Items.CHICKEN_SPAWN_EGG, 0xA1A1A1, 0xFF0000);
-        this.registerSpawnEgg(Items.COD_SPAWN_EGG, 12691306, 15058059);
-        this.registerSpawnEgg(Items.COW_SPAWN_EGG, 4470310, 0xA1A1A1);
-        this.registerSpawnEgg(Items.CREEPER_SPAWN_EGG, 894731, 0);
-        this.registerSpawnEgg(Items.DOLPHIN_SPAWN_EGG, 2243405, 0xF9F9F9);
-        this.registerSpawnEgg(Items.DONKEY_SPAWN_EGG, 5457209, 8811878);
-        this.registerSpawnEgg(Items.DROWNED_SPAWN_EGG, 9433559, 7969893);
-        this.registerSpawnEgg(Items.ELDER_GUARDIAN_SPAWN_EGG, 13552826, 7632531);
-        this.registerSpawnEgg(Items.ENDER_DRAGON_SPAWN_EGG, 0x1C1C1C, 14711290);
-        this.registerSpawnEgg(Items.ENDERMAN_SPAWN_EGG, 0x161616, 0);
-        this.registerSpawnEgg(Items.ENDERMITE_SPAWN_EGG, 0x161616, 0x6E6E6E);
-        this.registerSpawnEgg(Items.EVOKER_SPAWN_EGG, 0x959B9B, 1973274);
-        this.registerSpawnEgg(Items.FOX_SPAWN_EGG, 14005919, 13396256);
-        this.registerSpawnEgg(Items.FROG_SPAWN_EGG, 13661252, 0xFFC77C);
-        this.registerSpawnEgg(Items.GHAST_SPAWN_EGG, 0xF9F9F9, 0xBCBCBC);
-        this.registerSpawnEgg(Items.GLOW_SQUID_SPAWN_EGG, 611926, 8778172);
-        this.registerSpawnEgg(Items.GOAT_SPAWN_EGG, 10851452, 5589310);
-        this.registerSpawnEgg(Items.GUARDIAN_SPAWN_EGG, 5931634, 15826224);
-        this.registerSpawnEgg(Items.HOGLIN_SPAWN_EGG, 13004373, 6251620);
-        this.registerSpawnEgg(Items.HORSE_SPAWN_EGG, 12623485, 0xEEE500);
-        this.registerSpawnEgg(Items.HUSK_SPAWN_EGG, 7958625, 15125652);
-        this.registerSpawnEgg(Items.IRON_GOLEM_SPAWN_EGG, 14405058, 7643954);
-        this.registerSpawnEgg(Items.LLAMA_SPAWN_EGG, 12623485, 10051392);
-        this.registerSpawnEgg(Items.MAGMA_CUBE_SPAWN_EGG, 0x340000, 0xFCFC00);
-        this.registerSpawnEgg(Items.MOOSHROOM_SPAWN_EGG, 10489616, 0xB7B7B7);
-        this.registerSpawnEgg(Items.MULE_SPAWN_EGG, 1769984, 5321501);
-        this.registerSpawnEgg(Items.OCELOT_SPAWN_EGG, 15720061, 5653556);
-        this.registerSpawnEgg(Items.PANDA_SPAWN_EGG, 0xE7E7E7, 0x1B1B22);
-        this.registerSpawnEgg(Items.PARROT_SPAWN_EGG, 894731, 0xFF0000);
-        this.registerSpawnEgg(Items.PHANTOM_SPAWN_EGG, 4411786, 0x88FF00);
-        this.registerSpawnEgg(Items.PIG_SPAWN_EGG, 15771042, 14377823);
-        this.registerSpawnEgg(Items.PIGLIN_SPAWN_EGG, 10051392, 16380836);
-        this.registerSpawnEgg(Items.PIGLIN_BRUTE_SPAWN_EGG, 5843472, 16380836);
-        this.registerSpawnEgg(Items.PILLAGER_SPAWN_EGG, 5451574, 0x959B9B);
-        this.registerSpawnEgg(Items.POLAR_BEAR_SPAWN_EGG, 0xEEEEDE, 14014157);
-        this.registerSpawnEgg(Items.PUFFERFISH_SPAWN_EGG, 16167425, 3654642);
-        this.registerSpawnEgg(Items.RABBIT_SPAWN_EGG, 10051392, 7555121);
-        this.registerSpawnEgg(Items.RAVAGER_SPAWN_EGG, 7697520, 5984329);
-        this.registerSpawnEgg(Items.SALMON_SPAWN_EGG, 10489616, 951412);
-        this.registerSpawnEgg(Items.SHEEP_SPAWN_EGG, 0xE7E7E7, 0xFFB5B5);
-        this.registerSpawnEgg(Items.SHULKER_SPAWN_EGG, 9725844, 5060690);
-        this.registerSpawnEgg(Items.SILVERFISH_SPAWN_EGG, 0x6E6E6E, 0x303030);
-        this.registerSpawnEgg(Items.SKELETON_SPAWN_EGG, 0xC1C1C1, 0x494949);
-        this.registerSpawnEgg(Items.SKELETON_HORSE_SPAWN_EGG, 6842447, 15066584);
-        this.registerSpawnEgg(Items.SLIME_SPAWN_EGG, 5349438, 8306542);
-        this.registerSpawnEgg(Items.SNIFFER_SPAWN_EGG, 8855049, 2468720);
-        this.registerSpawnEgg(Items.SNOW_GOLEM_SPAWN_EGG, 14283506, 8496292);
-        this.registerSpawnEgg(Items.SPIDER_SPAWN_EGG, 3419431, 11013646);
-        this.registerSpawnEgg(Items.SQUID_SPAWN_EGG, 2243405, 7375001);
-        this.registerSpawnEgg(Items.STRAY_SPAWN_EGG, 0x617677, 0xDDEAEA);
-        this.registerSpawnEgg(Items.STRIDER_SPAWN_EGG, 10236982, 0x4D494D);
-        this.registerSpawnEgg(Items.TADPOLE_SPAWN_EGG, 7164733, 1444352);
-        this.registerSpawnEgg(Items.TRADER_LLAMA_SPAWN_EGG, 15377456, 4547222);
-        this.registerSpawnEgg(Items.TROPICAL_FISH_SPAWN_EGG, 15690005, 0xFFF9EF);
-        this.registerSpawnEgg(Items.TURTLE_SPAWN_EGG, 0xE7E7E7, 44975);
-        this.registerSpawnEgg(Items.VEX_SPAWN_EGG, 8032420, 15265265);
-        this.registerSpawnEgg(Items.VILLAGER_SPAWN_EGG, 5651507, 12422002);
-        this.registerSpawnEgg(Items.VINDICATOR_SPAWN_EGG, 0x959B9B, 2580065);
-        this.registerSpawnEgg(Items.WANDERING_TRADER_SPAWN_EGG, 4547222, 15377456);
-        this.registerSpawnEgg(Items.WARDEN_SPAWN_EGG, 1001033, 3790560);
-        this.registerSpawnEgg(Items.WITCH_SPAWN_EGG, 0x340000, 5349438);
-        this.registerSpawnEgg(Items.WITHER_SPAWN_EGG, 0x141414, 5075616);
-        this.registerSpawnEgg(Items.WITHER_SKELETON_SPAWN_EGG, 0x141414, 0x474D4D);
-        this.registerSpawnEgg(Items.WOLF_SPAWN_EGG, 0xD7D3D3, 13545366);
-        this.registerSpawnEgg(Items.ZOGLIN_SPAWN_EGG, 13004373, 0xE6E6E6);
-        this.registerSpawnEgg(Items.CREAKING_SPAWN_EGG, 0x5F5F5F, 16545810);
-        this.registerSpawnEgg(Items.ZOMBIE_SPAWN_EGG, 44975, 7969893);
-        this.registerSpawnEgg(Items.ZOMBIE_HORSE_SPAWN_EGG, 3232308, 9945732);
-        this.registerSpawnEgg(Items.ZOMBIE_VILLAGER_SPAWN_EGG, 5651507, 7969893);
-        this.registerSpawnEgg(Items.ZOMBIFIED_PIGLIN_SPAWN_EGG, 15373203, 5009705);
+        this.register(Items.ARMADILLO_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ALLAY_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.AXOLOTL_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.BAT_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.BEE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.BLAZE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.BOGGED_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.BREEZE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.CAT_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.CAMEL_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.CAVE_SPIDER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.CHICKEN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.COD_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.COW_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.CREEPER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.DOLPHIN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.DONKEY_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.DROWNED_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ELDER_GUARDIAN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ENDER_DRAGON_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ENDERMAN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ENDERMITE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.EVOKER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.FOX_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.FROG_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.GHAST_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.GLOW_SQUID_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.GOAT_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.GUARDIAN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.HOGLIN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.HORSE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.HUSK_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.IRON_GOLEM_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.LLAMA_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.MAGMA_CUBE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.MOOSHROOM_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.MULE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.OCELOT_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PANDA_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PARROT_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PHANTOM_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PIG_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PIGLIN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PIGLIN_BRUTE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PILLAGER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.POLAR_BEAR_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.PUFFERFISH_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.RABBIT_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.RAVAGER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SALMON_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SHEEP_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SHULKER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SILVERFISH_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SKELETON_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SKELETON_HORSE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SLIME_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SNIFFER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SNOW_GOLEM_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SPIDER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.SQUID_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.STRAY_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.STRIDER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.TADPOLE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.TRADER_LLAMA_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.TROPICAL_FISH_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.TURTLE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.VEX_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.VILLAGER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.VINDICATOR_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.WANDERING_TRADER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.WARDEN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.WITCH_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.WITHER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.WITHER_SKELETON_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.WOLF_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ZOGLIN_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.CREAKING_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ZOMBIE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ZOMBIE_HORSE_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ZOMBIE_VILLAGER_SPAWN_EGG, Models.GENERATED);
+        this.register(Items.ZOMBIFIED_PIGLIN_SPAWN_EGG, Models.GENERATED);
         this.register(Items.AIR);
         this.register(Items.AMETHYST_CLUSTER);
         this.register(Items.SMALL_AMETHYST_BUD);
@@ -746,10 +747,7 @@ public class ItemModelGenerator {
     }
 
     @Environment(value=EnvType.CLIENT)
-    record TrimMaterial(String name, RegistryKey<ArmorTrimMaterial> materialKey, Map<RegistryKey<EquipmentAsset>, String> overrideArmorMaterials) {
-        public String texture(RegistryKey<EquipmentAsset> equipmentKey) {
-            return this.overrideArmorMaterials.getOrDefault(equipmentKey, this.name);
-        }
+    public record TrimMaterial(ArmorTrimAssets assets, RegistryKey<ArmorTrimMaterial> materialKey) {
     }
 }
 

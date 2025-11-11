@@ -48,7 +48,7 @@ extends ToggleButtonWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.textures == null) {
             return;
         }
@@ -68,7 +68,7 @@ extends ToggleButtonWidget {
         this.renderIcons(context);
         if (this.bounce > 0.0f) {
             context.getMatrices().pop();
-            this.bounce -= delta;
+            this.bounce -= deltaTicks;
         }
     }
 

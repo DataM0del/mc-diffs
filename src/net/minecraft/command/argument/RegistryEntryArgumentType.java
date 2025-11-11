@@ -11,6 +11,8 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.Dynamic;
+import com.mojang.serialization.DynamicOps;
 import java.util.Collection;
 import java.util.List;
 import net.minecraft.command.CommandRegistryAccess;
@@ -18,9 +20,7 @@ import net.minecraft.loot.LootTable;
 import net.minecraft.loot.condition.LootCondition;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.loot.function.LootFunctionTypes;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.NbtString;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
@@ -38,6 +38,7 @@ implements ArgumentType<RegistryEntry<T>> {
     private static final Collection<String> EXAMPLES = List.of("foo", "foo:bar", "012", "{}", "true");
     public static final DynamicCommandExceptionType FAILED_TO_PARSE_EXCEPTION = new DynamicCommandExceptionType(argument -> Text.stringifiedTranslatable("argument.resource_or_id.failed_to_parse", argument));
     private static final SimpleCommandExceptionType INVALID_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("argument.resource_or_id.invalid"));
+    private static final StringNbtReader<?> SNBT_READER = StringNbtReader.fromOps(NbtOps.INSTANCE);
     private final RegistryWrapper.WrapperLookup registries;
     private final boolean canLookupRegistry;
     private final Codec<RegistryEntry<T>> entryCodec;
@@ -79,28 +80,34 @@ implements ArgumentType<RegistryEntry<T>> {
     @Override
     @Nullable
     public RegistryEntry<T> parse(StringReader stringReader) throws CommandSyntaxException {
-        NbtElement lv = RegistryEntryArgumentType.parseAsNbt(stringReader);
+        return this.parse(stringReader, SNBT_READER);
+    }
+
+    @Override
+    @Nullable
+    private <O> RegistryEntry<T> parse(StringReader reader, StringNbtReader<O> snbtReader) throws CommandSyntaxException {
+        RegistryOps<O> lv = this.registries.getOps(snbtReader.getOps());
+        Dynamic<O> dynamic = RegistryEntryArgumentType.parseAsNbt(lv, snbtReader, reader);
         if (!this.canLookupRegistry) {
             return null;
         }
-        RegistryOps<NbtElement> lv2 = this.registries.getOps(NbtOps.INSTANCE);
-        return (RegistryEntry)this.entryCodec.parse(lv2, lv).getOrThrow(argument -> FAILED_TO_PARSE_EXCEPTION.createWithContext(stringReader, argument));
+        return (RegistryEntry)this.entryCodec.parse(dynamic).getOrThrow(argument -> FAILED_TO_PARSE_EXCEPTION.createWithContext(reader, argument));
     }
 
     @VisibleForTesting
-    static NbtElement parseAsNbt(StringReader stringReader) throws CommandSyntaxException {
-        int i = stringReader.getCursor();
-        NbtElement lv = new StringNbtReader(stringReader).parseElement();
-        if (RegistryEntryArgumentType.hasFinishedReading(stringReader)) {
-            return lv;
+    static <T> Dynamic<T> parseAsNbt(DynamicOps<T> ops, StringNbtReader<T> snbtReader, StringReader reader) throws CommandSyntaxException {
+        int i = reader.getCursor();
+        T object = snbtReader.readAsArgument(reader);
+        if (RegistryEntryArgumentType.hasFinishedReading(reader)) {
+            return new Dynamic<T>(ops, object);
         }
-        stringReader.setCursor(i);
-        Identifier lv2 = Identifier.fromCommandInput(stringReader);
-        if (RegistryEntryArgumentType.hasFinishedReading(stringReader)) {
-            return NbtString.of(lv2.toString());
+        reader.setCursor(i);
+        Identifier lv = Identifier.fromCommandInput(reader);
+        if (RegistryEntryArgumentType.hasFinishedReading(reader)) {
+            return new Dynamic<T>(ops, ops.createString(lv.toString()));
         }
-        stringReader.setCursor(i);
-        throw INVALID_EXCEPTION.createWithContext(stringReader);
+        reader.setCursor(i);
+        throw INVALID_EXCEPTION.createWithContext(reader);
     }
 
     private static boolean hasFinishedReading(StringReader stringReader) {

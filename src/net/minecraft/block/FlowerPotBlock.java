@@ -42,8 +42,7 @@ public class FlowerPotBlock
 extends Block {
     public static final MapCodec<FlowerPotBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Registries.BLOCK.getCodec().fieldOf("potted")).forGetter(block -> block.content), FlowerPotBlock.createSettingsCodec()).apply((Applicative<FlowerPotBlock, ?>)instance, FlowerPotBlock::new));
     private static final Map<Block, Block> CONTENT_TO_POTTED = Maps.newHashMap();
-    public static final float field_31095 = 3.0f;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 6.0, 11.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(6.0, 0.0, 6.0);
     private final Block content;
 
     public MapCodec<FlowerPotBlock> getCodec() {

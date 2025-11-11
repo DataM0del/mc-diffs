@@ -52,25 +52,25 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        return this.scale * MathHelper.clamp(((float)this.age + tickDelta) / (float)this.maxAge * 32.0f, 0.0f, 1.0f);
+    public float getSize(float tickProgress) {
+        return this.scale * MathHelper.clamp(((float)this.age + tickProgress) / (float)this.maxAge * 32.0f, 0.0f, 1.0f);
     }
 
     @Override
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.age++ >= this.maxAge) {
             this.markDead();
             return;
         }
         this.setSpriteForAge(this.spriteProvider);
-        this.prevAngle = this.angle;
+        this.lastAngle = this.angle;
         this.angle += (float)Math.PI * this.rotationSpeed * 2.0f;
         if (this.onGround) {
             this.angle = 0.0f;
-            this.prevAngle = 0.0f;
+            this.lastAngle = 0.0f;
         }
         this.move(this.velocityX, this.velocityY, this.velocityZ);
         this.velocityY -= (double)0.003f;

@@ -3,13 +3,13 @@
  */
 package net.minecraft.entity.passive;
 
-import java.util.UUID;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.advancement.criterion.Criteria;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
+import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Dismounting;
 import net.minecraft.entity.Entity;
@@ -20,9 +20,9 @@ import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.JumpingMount;
+import net.minecraft.entity.LazyEntityReference;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.RideableInventory;
-import net.minecraft.entity.Saddleable;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.Tameable;
 import net.minecraft.entity.ai.TargetPredicate;
@@ -47,23 +47,18 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.InventoryChangedListener;
 import net.minecraft.inventory.SimpleInventory;
-import net.minecraft.inventory.SingleStackInventory;
 import net.minecraft.inventory.StackReference;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.SimpleParticleType;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.server.ServerConfigHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.BlockSoundGroup;
-import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
@@ -76,8 +71,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec2f;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.world.CollisionView;
-import net.minecraft.world.EntityView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -86,12 +79,9 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class AbstractHorseEntity
 extends AnimalEntity
-implements InventoryChangedListener,
-RideableInventory,
+implements RideableInventory,
 Tameable,
-JumpingMount,
-Saddleable {
-    public static final int field_30413 = 400;
+JumpingMount {
     public static final int field_30414 = 499;
     public static final int field_30415 = 500;
     public static final double field_42647 = 0.15;
@@ -110,14 +100,15 @@ Saddleable {
     private static final TargetPredicate PARENT_HORSE_PREDICATE = TargetPredicate.createNonAttackable().setBaseMaxDistance(16.0).ignoreVisibility().setPredicate(IS_BRED_HORSE);
     private static final TrackedData<Byte> HORSE_FLAGS = DataTracker.registerData(AbstractHorseEntity.class, TrackedDataHandlerRegistry.BYTE);
     private static final int TAMED_FLAG = 2;
-    private static final int SADDLED_FLAG = 4;
     private static final int BRED_FLAG = 8;
     private static final int EATING_GRASS_FLAG = 16;
     private static final int ANGRY_FLAG = 32;
     private static final int EATING_FLAG = 64;
-    public static final int field_30416 = 0;
-    public static final int field_30418 = 1;
     public static final int field_52488 = 3;
+    private static final int DEFAULT_TEMPER = 0;
+    private static final boolean DEFAULT_EATING_GRASS = false;
+    private static final boolean DEFAULT_BRED = false;
+    private static final boolean DEFAULT_TAME = false;
     private int eatingGrassTicks;
     private int eatingTicks;
     private int angryTicks;
@@ -125,7 +116,7 @@ Saddleable {
     public int field_6958;
     protected boolean inAir;
     protected SimpleInventory items;
-    protected int temper;
+    protected int temper = 0;
     protected float jumpStrength;
     protected boolean jumping;
     private float eatingGrassAnimationProgress;
@@ -137,28 +128,7 @@ Saddleable {
     protected boolean playExtraHorseSounds = true;
     protected int soundTicks;
     @Nullable
-    private UUID ownerUuid;
-    private final Inventory armorInventory = new SingleStackInventory(){
-
-        @Override
-        public ItemStack getStack() {
-            return AbstractHorseEntity.this.getBodyArmor();
-        }
-
-        @Override
-        public void setStack(ItemStack stack) {
-            AbstractHorseEntity.this.equipBodyArmor(stack);
-        }
-
-        @Override
-        public void markDirty() {
-        }
-
-        @Override
-        public boolean canPlayerUse(PlayerEntity player) {
-            return player.getVehicle() == AbstractHorseEntity.this || player.canInteractWithEntity(AbstractHorseEntity.this, 4.0);
-        }
-    };
+    private LazyEntityReference<LivingEntity> ownerReference;
 
     protected AbstractHorseEntity(EntityType<? extends AbstractHorseEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
@@ -210,12 +180,12 @@ Saddleable {
 
     @Override
     @Nullable
-    public UUID getOwnerUuid() {
-        return this.ownerUuid;
+    public LazyEntityReference<LivingEntity> getOwnerReference() {
+        return this.ownerReference;
     }
 
-    public void setOwnerUuid(@Nullable UUID ownerUuid) {
-        this.ownerUuid = ownerUuid;
+    public void setOwner(@Nullable LivingEntity entity) {
+        this.ownerReference = entity != null ? new LazyEntityReference<LivingEntity>(entity) : null;
     }
 
     public boolean isInAir() {
@@ -255,13 +225,11 @@ Saddleable {
     }
 
     @Override
-    public boolean canBeSaddled() {
-        return this.isAlive() && !this.isBaby() && this.isTame();
-    }
-
-    @Override
-    public void saddle(ItemStack stack, @Nullable SoundCategory soundCategory) {
-        this.items.setStack(0, stack);
+    public boolean canUseSlot(EquipmentSlot slot) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return this.isAlive() && !this.isBaby() && this.isTame();
+        }
+        return super.canUseSlot(slot);
     }
 
     public void equipHorseArmor(PlayerEntity player, ItemStack stack) {
@@ -272,12 +240,7 @@ Saddleable {
 
     @Override
     protected boolean canDispenserEquipSlot(EquipmentSlot slot) {
-        return slot == EquipmentSlot.BODY && this.isTame() || super.canDispenserEquipSlot(slot);
-    }
-
-    @Override
-    public boolean isSaddled() {
-        return this.getHorseFlag(SADDLED_FLAG);
+        return (slot == EquipmentSlot.BODY || slot == EquipmentSlot.SADDLE) && this.isTame() || super.canDispenserEquipSlot(slot);
     }
 
     public int getTemper() {
@@ -303,25 +266,21 @@ Saddleable {
         SoundEvent lv;
         this.setEating();
         if (!this.isSilent() && (lv = this.getEatSound()) != null) {
-            ((World)this.getWorld()).playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), lv, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
     }
 
     @Override
-    public boolean handleFallDamage(float fallDistance, float damageMultiplier, DamageSource damageSource) {
+    public boolean handleFallDamage(double fallDistance, float damagePerDistance, DamageSource damageSource) {
         int i;
-        if (fallDistance > 1.0f) {
+        if (fallDistance > 1.0) {
             this.playSound(SoundEvents.ENTITY_HORSE_LAND, 0.4f, 1.0f);
         }
-        if ((i = this.computeFallDamage(fallDistance, damageMultiplier)) <= 0) {
+        if ((i = this.computeFallDamage(fallDistance, damagePerDistance)) <= 0) {
             return false;
         }
         this.serverDamage(damageSource, i);
-        if (this.hasPassengers()) {
-            for (Entity lv : this.getPassengersDeep()) {
-                lv.serverDamage(damageSource, i);
-            }
-        }
+        this.handleFallDamageForPassengers(fallDistance, damagePerDistance, damageSource);
         this.playBlockFallSound();
         return true;
     }
@@ -331,14 +290,13 @@ Saddleable {
     }
 
     public static int getInventorySize(int columns) {
-        return columns * 3 + 1;
+        return columns * 3;
     }
 
     protected void onChestedStatusChanged() {
         SimpleInventory lv = this.items;
         this.items = new SimpleInventory(this.getInventorySize());
         if (lv != null) {
-            lv.removeListener(this);
             int i = Math.min(lv.size(), this.items.size());
             for (int j = 0; j < i; ++j) {
                 ItemStack lv2 = lv.getStack(j);
@@ -346,24 +304,14 @@ Saddleable {
                 this.items.setStack(j, lv2.copy());
             }
         }
-        this.items.addListener(this);
-        this.updateSaddledFlag();
-    }
-
-    protected void updateSaddledFlag() {
-        if (((World)this.getWorld()).isClient) {
-            return;
-        }
-        this.setHorseFlag(SADDLED_FLAG, !this.items.getStack(0).isEmpty());
     }
 
     @Override
-    public void onInventoryChanged(Inventory sender) {
-        boolean bl = this.isSaddled();
-        this.updateSaddledFlag();
-        if (this.age > 20 && !bl && this.isSaddled()) {
-            this.playSound(this.getSaddleSound(), 0.5f, 1.0f);
+    protected RegistryEntry<SoundEvent> getEquipSound(EquipmentSlot slot, ItemStack stack, EquippableComponent equippableComponent) {
+        if (slot == EquipmentSlot.SADDLE) {
+            return SoundEvents.ENTITY_HORSE_SADDLE;
         }
+        return super.getEquipSound(slot, stack, equippableComponent);
     }
 
     @Override
@@ -394,7 +342,7 @@ Saddleable {
         if (state.isLiquid()) {
             return;
         }
-        BlockState lv = ((World)this.getWorld()).getBlockState(pos.up());
+        BlockState lv = this.getWorld().getBlockState(pos.up());
         BlockSoundGroup lv2 = state.getSoundGroup();
         if (lv.isOf(Blocks.SNOW)) {
             lv2 = lv.getSoundGroup();
@@ -446,7 +394,7 @@ Saddleable {
 
     @Override
     public void openInventory(PlayerEntity player) {
-        if (!((World)this.getWorld()).isClient && (!this.hasPassengers() || this.hasPassenger(player)) && this.isTame()) {
+        if (!this.getWorld().isClient && (!this.hasPassengers() || this.hasPassenger(player)) && this.isTame()) {
             player.openHorseInventory(this, this.items);
         }
     }
@@ -456,7 +404,7 @@ Saddleable {
         if (bl) {
             stack.decrementUnlessCreative(1, player);
         }
-        return bl || ((World)this.getWorld()).isClient ? ActionResult.SUCCESS_SERVER : ActionResult.PASS;
+        return bl || this.getWorld().isClient ? ActionResult.SUCCESS_SERVER : ActionResult.PASS;
     }
 
     protected boolean receiveFood(PlayerEntity player, ItemStack item) {
@@ -483,7 +431,7 @@ Saddleable {
             f = 4.0f;
             i = 60;
             j = 5;
-            if (!((World)this.getWorld()).isClient && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
+            if (!this.getWorld().isClient && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
                 bl = true;
                 this.lovePlayer(player);
             }
@@ -491,7 +439,7 @@ Saddleable {
             f = 10.0f;
             i = 240;
             j = 10;
-            if (!((World)this.getWorld()).isClient && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
+            if (!this.getWorld().isClient && this.isTame() && this.getBreedingAge() == 0 && !this.isInLove()) {
                 bl = true;
                 this.lovePlayer(player);
             }
@@ -501,13 +449,13 @@ Saddleable {
             bl = true;
         }
         if (this.isBaby() && i > 0) {
-            ((World)this.getWorld()).addParticle(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
-            if (!((World)this.getWorld()).isClient) {
+            this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+            if (!this.getWorld().isClient) {
                 this.growUp(i);
                 bl = true;
             }
         }
-        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || ((World)this.getWorld()).isClient)) {
+        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || this.getWorld().isClient)) {
             this.addTemper(j);
             bl = true;
         }
@@ -521,7 +469,7 @@ Saddleable {
     protected void putPlayerOnBack(PlayerEntity player) {
         this.setEatingGrass(false);
         this.setAngry(false);
-        if (!((World)this.getWorld()).isClient) {
+        if (!this.getWorld().isClient) {
             player.setYaw(this.getYaw());
             player.setPitch(this.getPitch());
             player.startRiding(this);
@@ -530,7 +478,7 @@ Saddleable {
 
     @Override
     public boolean isImmobile() {
-        return super.isImmobile() && this.hasPassengers() && this.isSaddled() || this.isEatingGrass() || this.isAngry();
+        return super.isImmobile() && this.hasPassengers() && this.hasSaddleEquipped() || this.isEatingGrass() || this.isAngry();
     }
 
     @Override
@@ -564,9 +512,9 @@ Saddleable {
                     this.wagTail();
                 }
                 super.tickMovement();
-                EntityView entityView = this.getWorld();
-                if (!(entityView instanceof ServerWorld)) break block8;
-                lv = (ServerWorld)entityView;
+                World world = this.getWorld();
+                if (!(world instanceof ServerWorld)) break block8;
+                lv = (ServerWorld)world;
                 if (this.isAlive()) break block9;
             }
             return;
@@ -604,7 +552,7 @@ Saddleable {
             this.eatingTicks = 0;
             this.setHorseFlag(EATING_FLAG, false);
         }
-        if (this.canMoveVoluntarily() && this.angryTicks > 0 && ++this.angryTicks > 20) {
+        if (this.canActVoluntarily() && this.angryTicks > 0 && ++this.angryTicks > 20) {
             this.angryTicks = 0;
             this.setAngry(false);
         }
@@ -682,7 +630,7 @@ Saddleable {
     }
 
     private void setEating() {
-        if (!((World)this.getWorld()).isClient) {
+        if (!this.getWorld().isClient) {
             this.eatingTicks = 1;
             this.setHorseFlag(EATING_FLAG, true);
         }
@@ -705,7 +653,7 @@ Saddleable {
     }
 
     public void updateAnger() {
-        if (this.shouldAmbientStand() && this.canMoveVoluntarily()) {
+        if (this.shouldAmbientStand() && this.canActVoluntarily()) {
             this.angryTicks = 1;
             this.setAngry(true);
         }
@@ -719,12 +667,12 @@ Saddleable {
     }
 
     public boolean bondWithPlayer(PlayerEntity player) {
-        this.setOwnerUuid(player.getUuid());
+        this.setOwner(player);
         this.setTame(true);
         if (player instanceof ServerPlayerEntity) {
             Criteria.TAME_ANIMAL.trigger((ServerPlayerEntity)player, this);
         }
-        ((World)this.getWorld()).sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
+        this.getWorld().sendEntityStatus(this, EntityStatuses.ADD_POSITIVE_PLAYER_REACTION_PARTICLES);
         return true;
     }
 
@@ -734,7 +682,7 @@ Saddleable {
         Vec2f lv = this.getControlledRotation(controllingPlayer);
         this.setRotation(lv.y, lv.x);
         this.bodyYaw = this.headYaw = this.getYaw();
-        this.prevYaw = this.headYaw;
+        this.lastYaw = this.headYaw;
         if (this.isLogicalSideForUpdatingMovement()) {
             if (movementInput.z <= 0.0) {
                 this.soundTicks = 0;
@@ -795,36 +743,19 @@ Saddleable {
         nbt.putBoolean("Bred", this.isBred());
         nbt.putInt("Temper", this.getTemper());
         nbt.putBoolean("Tame", this.isTame());
-        if (this.getOwnerUuid() != null) {
-            nbt.putUuid("Owner", this.getOwnerUuid());
-        }
-        if (!this.items.getStack(0).isEmpty()) {
-            nbt.put("SaddleItem", this.items.getStack(0).toNbt(this.getRegistryManager()));
+        if (this.ownerReference != null) {
+            this.ownerReference.writeNbt(nbt, "Owner");
         }
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        ItemStack lv;
-        UUID uUID;
         super.readCustomDataFromNbt(nbt);
-        this.setEatingGrass(nbt.getBoolean("EatingHaystack"));
-        this.setBred(nbt.getBoolean("Bred"));
-        this.setTemper(nbt.getInt("Temper"));
-        this.setTame(nbt.getBoolean("Tame"));
-        if (nbt.containsUuid("Owner")) {
-            uUID = nbt.getUuid("Owner");
-        } else {
-            String string = nbt.getString("Owner");
-            uUID = ServerConfigHandler.getPlayerUuidByName(this.getServer(), string);
-        }
-        if (uUID != null) {
-            this.setOwnerUuid(uUID);
-        }
-        if (nbt.contains("SaddleItem", NbtElement.COMPOUND_TYPE) && (lv = ItemStack.fromNbt(this.getRegistryManager(), nbt.getCompound("SaddleItem")).orElse(ItemStack.EMPTY)).isOf(Items.SADDLE)) {
-            this.items.setStack(0, lv);
-        }
-        this.updateSaddledFlag();
+        this.setEatingGrass(nbt.getBoolean("EatingHaystack", false));
+        this.setBred(nbt.getBoolean("Bred", false));
+        this.setTemper(nbt.getInt("Temper", 0));
+        this.setTame(nbt.getBoolean("Tame", false));
+        this.ownerReference = LazyEntityReference.fromNbtOrPlayerName(nbt, "Owner", this.getWorld());
     }
 
     @Override
@@ -875,21 +806,21 @@ Saddleable {
         return l;
     }
 
-    public float getEatingGrassAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastEatingGrassAnimationProgress, this.eatingGrassAnimationProgress);
+    public float getEatingGrassAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastEatingGrassAnimationProgress, this.eatingGrassAnimationProgress);
     }
 
-    public float getAngryAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastAngryAnimationProgress, this.angryAnimationProgress);
+    public float getAngryAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastAngryAnimationProgress, this.angryAnimationProgress);
     }
 
-    public float getEatingAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastEatingAnimationProgress, this.eatingAnimationProgress);
+    public float getEatingAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastEatingAnimationProgress, this.eatingAnimationProgress);
     }
 
     @Override
     public void setJumpStrength(int strength) {
-        if (!this.isSaddled()) {
+        if (!this.hasSaddleEquipped()) {
             return;
         }
         if (strength < 0) {
@@ -903,7 +834,7 @@ Saddleable {
 
     @Override
     public boolean canJump() {
-        return this.isSaddled();
+        return this.hasSaddleEquipped();
     }
 
     @Override
@@ -923,7 +854,7 @@ Saddleable {
             double d = this.random.nextGaussian() * 0.02;
             double e = this.random.nextGaussian() * 0.02;
             double f = this.random.nextGaussian() * 0.02;
-            ((World)this.getWorld()).addParticle(lv, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
+            this.getWorld().addParticleClient(lv, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), d, e, f);
         }
     }
 
@@ -965,29 +896,9 @@ Saddleable {
 
     @Override
     public StackReference getStackReference(int mappedIndex) {
-        int j = mappedIndex - 400;
-        if (j == 0) {
-            return new StackReference(){
-
-                @Override
-                public ItemStack get() {
-                    return AbstractHorseEntity.this.items.getStack(0);
-                }
-
-                @Override
-                public boolean set(ItemStack stack) {
-                    if (stack.isEmpty() || stack.isOf(Items.SADDLE)) {
-                        AbstractHorseEntity.this.items.setStack(0, stack);
-                        AbstractHorseEntity.this.updateSaddledFlag();
-                        return true;
-                    }
-                    return false;
-                }
-            };
-        }
-        int k = mappedIndex - 500 + 1;
-        if (k >= 1 && k < this.items.size()) {
-            return StackReference.of(this.items, k);
+        int j = mappedIndex - 500;
+        if (j >= 0 && j < this.items.size()) {
+            return StackReference.of(this.items, j);
         }
         return super.getStackReference(mappedIndex);
     }
@@ -996,7 +907,7 @@ Saddleable {
     @Nullable
     public LivingEntity getControllingPassenger() {
         Entity entity;
-        if (this.isSaddled() && (entity = this.getFirstPassenger()) instanceof PlayerEntity) {
+        if (this.hasSaddleEquipped() && (entity = this.getFirstPassenger()) instanceof PlayerEntity) {
             PlayerEntity lv = (PlayerEntity)entity;
             return lv;
         }
@@ -1018,7 +929,7 @@ Saddleable {
                 if (Dismounting.canDismountInBlock(h)) {
                     Box lv3 = passenger.getBoundingBox(lv2);
                     Vec3d lv4 = new Vec3d(d, (double)lv.getY() + h, f);
-                    if (Dismounting.canPlaceEntityAt((CollisionView)((Object)this.getWorld()), passenger, lv3.offset(lv4))) {
+                    if (Dismounting.canPlaceEntityAt(this.getWorld(), passenger, lv3.offset(lv4))) {
                         passenger.setPose(lv2);
                         return lv4;
                     }
@@ -1070,17 +981,8 @@ Saddleable {
         return super.getPassengerAttachmentPos(passenger, dimensions, scaleFactor).add(new Vec3d(0.0, 0.15 * (double)this.lastAngryAnimationProgress * (double)scaleFactor, -0.7 * (double)this.lastAngryAnimationProgress * (double)scaleFactor).rotateY(-this.getYaw() * ((float)Math.PI / 180)));
     }
 
-    public final Inventory getArmorInventory() {
-        return this.armorInventory;
-    }
-
     public int getInventoryColumns() {
         return 0;
-    }
-
-    @Override
-    public /* synthetic */ EntityView getWorld() {
-        return super.getWorld();
     }
 }
 

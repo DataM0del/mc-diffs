@@ -7,63 +7,157 @@
  */
 package net.minecraft.client.render.model.json;
 
-import com.google.common.base.MoreObjects;
+import com.google.common.base.Joiner;
 import com.google.common.base.Splitter;
+import com.google.common.collect.Lists;
+import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.model.json.MultipartModelSelector;
+import net.minecraft.client.render.model.json.MultipartModelCondition;
+import net.minecraft.state.State;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.Property;
 import net.minecraft.util.Util;
+import net.minecraft.util.dynamic.Codecs;
+import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
-public class SimpleMultipartModelSelector
-implements MultipartModelSelector {
-    private static final Splitter VALUE_SPLITTER = Splitter.on('|').omitEmptyStrings();
-    private final String key;
-    private final String valueString;
-
-    public SimpleMultipartModelSelector(String key, String valueString) {
-        this.key = key;
-        this.valueString = valueString;
-    }
+public record SimpleMultipartModelSelector(Map<String, Terms> tests) implements MultipartModelCondition
+{
+    static final Logger LOGGER = LogUtils.getLogger();
+    public static final Codec<SimpleMultipartModelSelector> CODEC = Codecs.nonEmptyMap(Codec.unboundedMap(Codec.STRING, Terms.VALUE_CODEC)).xmap(SimpleMultipartModelSelector::new, SimpleMultipartModelSelector::tests);
 
     @Override
-    public Predicate<BlockState> getPredicate(StateManager<Block, BlockState> arg) {
-        List<String> list;
-        boolean bl;
-        Property<?> lv = arg.getProperty(this.key);
+    public <O, S extends State<O, S>> Predicate<S> instantiate(StateManager<O, S> arg) {
+        ArrayList list = new ArrayList(this.tests.size());
+        this.tests.forEach((property, terms) -> list.add(SimpleMultipartModelSelector.init(arg, property, terms)));
+        return Util.allOf(list);
+    }
+
+    private static <O, S extends State<O, S>> Predicate<S> init(StateManager<O, S> stateManager, String property, Terms terms) {
+        Property<?> lv = stateManager.getProperty(property);
         if (lv == null) {
-            throw new RuntimeException(String.format(Locale.ROOT, "Unknown property '%s' on '%s'", this.key, arg.getOwner()));
+            throw new IllegalArgumentException(String.format(Locale.ROOT, "Unknown property '%s' on '%s'", property, stateManager.getOwner()));
         }
-        String string = this.valueString;
-        boolean bl2 = bl = !string.isEmpty() && string.charAt(0) == '!';
-        if (bl) {
-            string = string.substring(1);
-        }
-        if ((list = VALUE_SPLITTER.splitToList(string)).isEmpty()) {
-            throw new RuntimeException(String.format(Locale.ROOT, "Empty value '%s' for property '%s' on '%s'", this.valueString, this.key, arg.getOwner()));
-        }
-        Predicate<BlockState> predicate = list.size() == 1 ? this.createPredicate(arg, lv, string) : Util.anyOf(list.stream().map(value -> this.createPredicate(arg, lv, (String)value)).toList());
-        return bl ? predicate.negate() : predicate;
+        return terms.instantiate(stateManager.getOwner(), lv);
     }
 
-    private Predicate<BlockState> createPredicate(StateManager<Block, BlockState> stateFactory, Property<?> property, String valueString) {
-        Optional<?> optional = property.parse(valueString);
-        if (optional.isEmpty()) {
-            throw new RuntimeException(String.format(Locale.ROOT, "Unknown value '%s' for property '%s' on '%s' in '%s'", valueString, this.key, stateFactory.getOwner(), this.valueString));
+    @Environment(value=EnvType.CLIENT)
+    public record Terms(List<Term> entries) {
+        private static final char DELIMITER = '|';
+        private static final Joiner JOINER = Joiner.on('|');
+        private static final Splitter SPLITTER = Splitter.on('|');
+        private static final Codec<String> CODEC = Codec.either(Codec.INT, Codec.BOOL).flatComapMap(either -> either.map(String::valueOf, String::valueOf), string -> DataResult.error(() -> "This codec can't be used for encoding"));
+        public static final Codec<Terms> VALUE_CODEC = Codec.withAlternative(Codec.STRING, CODEC).comapFlatMap(Terms::tryParse, Terms::toString);
+
+        public Terms {
+            if (entries.isEmpty()) {
+                throw new IllegalArgumentException("Empty value for property");
+            }
         }
-        return state -> state.get(property).equals(optional.get());
+
+        public static DataResult<Terms> tryParse(String terms) {
+            List<Term> list = SPLITTER.splitToStream(terms).map(Term::parse).toList();
+            if (list.isEmpty()) {
+                return DataResult.error(() -> "Empty value for property");
+            }
+            for (Term lv : list) {
+                if (!lv.value.isEmpty()) continue;
+                return DataResult.error(() -> "Empty term in value '" + terms + "'");
+            }
+            return DataResult.success(new Terms(list));
+        }
+
+        @Override
+        public String toString() {
+            return JOINER.join(this.entries);
+        }
+
+        public <O, S extends State<O, S>, T extends Comparable<T>> Predicate<S> instantiate(O object, Property<T> property) {
+            ArrayList list2;
+            boolean bl;
+            Predicate predicate = Util.anyOf(Lists.transform(this.entries, term -> this.instantiate(object, property, (Term)term)));
+            ArrayList list = new ArrayList(property.getValues());
+            int i = list.size();
+            list.removeIf(predicate.negate());
+            int j = list.size();
+            if (j == 0) {
+                LOGGER.warn("Condition {} for property {} on {} is always false", this, property.getName(), object);
+                return state -> false;
+            }
+            int k = i - j;
+            if (k == 0) {
+                LOGGER.warn("Condition {} for property {} on {} is always true", this, property.getName(), object);
+                return state -> true;
+            }
+            if (j <= k) {
+                bl = false;
+                list2 = list;
+            } else {
+                bl = true;
+                ArrayList<T> list3 = new ArrayList<T>(property.getValues());
+                list3.removeIf(predicate);
+                list2 = list3;
+            }
+            if (list2.size() == 1) {
+                Comparable comparable = (Comparable)list2.getFirst();
+                return state -> {
+                    Object comparable2 = state.get(property);
+                    return comparable.equals(comparable2) ^ bl;
+                };
+            }
+            return state -> {
+                Object comparable = state.get(property);
+                return list2.contains(comparable) ^ bl;
+            };
+        }
+
+        private <T extends Comparable<T>> T parseValue(Object object, Property<T> property, String value) {
+            Optional<T> optional = property.parse(value);
+            if (optional.isEmpty()) {
+                throw new RuntimeException(String.format(Locale.ROOT, "Unknown value '%s' for property '%s' on '%s' in '%s'", value, property, object, this));
+            }
+            return (T)((Comparable)optional.get());
+        }
+
+        private <T extends Comparable<T>> Predicate<T> instantiate(Object object, Property<T> property, Term term) {
+            Object comparable = this.parseValue(object, property, term.value);
+            if (term.negated) {
+                return value -> !value.equals(comparable);
+            }
+            return value -> value.equals(comparable);
+        }
     }
 
-    public String toString() {
-        return MoreObjects.toStringHelper(this).add("key", this.key).add("value", this.valueString).toString();
+    @Environment(value=EnvType.CLIENT)
+    public record Term(String value, boolean negated) {
+        private static final String NEGATED_PREFIX = "!";
+
+        public Term {
+            if (value.isEmpty()) {
+                throw new IllegalArgumentException("Empty term");
+            }
+        }
+
+        public static Term parse(String value) {
+            if (value.startsWith(NEGATED_PREFIX)) {
+                return new Term(value.substring(1), true);
+            }
+            return new Term(value, false);
+        }
+
+        @Override
+        public String toString() {
+            return this.negated ? NEGATED_PREFIX + this.value : this.value;
+        }
     }
 }
 

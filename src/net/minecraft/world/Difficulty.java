@@ -58,7 +58,7 @@ public enum Difficulty implements StringIdentifiable
 
     static {
         CODEC = StringIdentifiable.createCodec(Difficulty::values);
-        BY_ID = ValueLists.createIdToValueFunction(Difficulty::getId, Difficulty.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(Difficulty::getId, Difficulty.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

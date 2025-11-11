@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity;
 
+import com.google.common.collect.ImmutableList;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
@@ -18,6 +19,8 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.state.EntityHitbox;
+import net.minecraft.client.render.entity.state.EntityHitboxAndView;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
@@ -25,6 +28,8 @@ import net.minecraft.entity.EntityAttachmentType;
 import net.minecraft.entity.Leashable;
 import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.entity.vehicle.ExperimentalMinecartController;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Colors;
 import net.minecraft.util.math.BlockPos;
@@ -50,8 +55,8 @@ public abstract class EntityRenderer<T extends Entity, S extends EntityRenderSta
         this.textRenderer = context.getTextRenderer();
     }
 
-    public final int getLight(T entity, float tickDelta) {
-        BlockPos lv = BlockPos.ofFloored(((Entity)entity).getClientCameraPosVec(tickDelta));
+    public final int getLight(T entity, float tickProgress) {
+        BlockPos lv = BlockPos.ofFloored(((Entity)entity).getClientCameraPosVec(tickProgress));
         return LightmapTextureManager.pack(this.getBlockLight(entity, lv), this.getSkyLight(entity, lv));
     }
 
@@ -196,31 +201,32 @@ public abstract class EntityRenderer<T extends Entity, S extends EntityRenderSta
 
     public abstract S createRenderState();
 
-    public final S getAndUpdateRenderState(T entity, float tickDelta) {
+    public final S getAndUpdateRenderState(T entity, float tickProgress) {
         S lv = this.state;
-        this.updateRenderState(entity, lv, tickDelta);
+        this.updateRenderState(entity, lv, tickProgress);
         return lv;
     }
 
-    public void updateRenderState(T entity, S state, float tickDelta) {
+    public void updateRenderState(T entity, S state, float tickProgress) {
         Entity lv4;
         boolean bl;
         ExperimentalMinecartController lv2;
         AbstractMinecartEntity lv;
         Object object;
-        ((EntityRenderState)state).x = MathHelper.lerp((double)tickDelta, ((Entity)entity).lastRenderX, ((Entity)entity).getX());
-        ((EntityRenderState)state).y = MathHelper.lerp((double)tickDelta, ((Entity)entity).lastRenderY, ((Entity)entity).getY());
-        ((EntityRenderState)state).z = MathHelper.lerp((double)tickDelta, ((Entity)entity).lastRenderZ, ((Entity)entity).getZ());
+        ((EntityRenderState)state).entityType = ((Entity)entity).getType();
+        ((EntityRenderState)state).x = MathHelper.lerp((double)tickProgress, ((Entity)entity).lastRenderX, ((Entity)entity).getX());
+        ((EntityRenderState)state).y = MathHelper.lerp((double)tickProgress, ((Entity)entity).lastRenderY, ((Entity)entity).getY());
+        ((EntityRenderState)state).z = MathHelper.lerp((double)tickProgress, ((Entity)entity).lastRenderZ, ((Entity)entity).getZ());
         ((EntityRenderState)state).invisible = ((Entity)entity).isInvisible();
-        ((EntityRenderState)state).age = (float)((Entity)entity).age + tickDelta;
+        ((EntityRenderState)state).age = (float)((Entity)entity).age + tickProgress;
         ((EntityRenderState)state).width = ((Entity)entity).getWidth();
         ((EntityRenderState)state).height = ((Entity)entity).getHeight();
         ((EntityRenderState)state).standingEyeHeight = ((Entity)entity).getStandingEyeHeight();
         if (((Entity)entity).hasVehicle() && (object = ((Entity)entity).getVehicle()) instanceof AbstractMinecartEntity && (object = (lv = (AbstractMinecartEntity)object).getController()) instanceof ExperimentalMinecartController && (lv2 = (ExperimentalMinecartController)object).hasCurrentLerpSteps()) {
-            double d = MathHelper.lerp((double)tickDelta, lv.lastRenderX, lv.getX());
-            double e = MathHelper.lerp((double)tickDelta, lv.lastRenderY, lv.getY());
-            double g = MathHelper.lerp((double)tickDelta, lv.lastRenderZ, lv.getZ());
-            ((EntityRenderState)state).positionOffset = lv2.getLerpedPosition(tickDelta).subtract(new Vec3d(d, e, g));
+            double d = MathHelper.lerp((double)tickProgress, lv.lastRenderX, lv.getX());
+            double e = MathHelper.lerp((double)tickProgress, lv.lastRenderY, lv.getY());
+            double g = MathHelper.lerp((double)tickProgress, lv.lastRenderZ, lv.getZ());
+            ((EntityRenderState)state).positionOffset = lv2.getLerpedPosition(tickProgress).subtract(new Vec3d(d, e, g));
         } else {
             ((EntityRenderState)state).positionOffset = null;
         }
@@ -228,7 +234,7 @@ public abstract class EntityRenderer<T extends Entity, S extends EntityRenderSta
         boolean bl2 = bl = ((EntityRenderState)state).squaredDistanceToCamera < 4096.0 && this.hasLabel(entity, ((EntityRenderState)state).squaredDistanceToCamera);
         if (bl) {
             ((EntityRenderState)state).displayName = this.getDisplayName(entity);
-            ((EntityRenderState)state).nameLabelPos = ((Entity)entity).getAttachments().getPointNullable(EntityAttachmentType.NAME_TAG, 0, ((Entity)entity).getLerpedYaw(tickDelta));
+            ((EntityRenderState)state).nameLabelPos = ((Entity)entity).getAttachments().getPointNullable(EntityAttachmentType.NAME_TAG, 0, ((Entity)entity).getLerpedYaw(tickProgress));
         } else {
             ((EntityRenderState)state).displayName = null;
         }
@@ -240,17 +246,17 @@ public abstract class EntityRenderer<T extends Entity, S extends EntityRenderSta
             v1 = lv4 = null;
         }
         if (lv4 != null) {
-            float h = ((Entity)entity).lerpYaw(tickDelta) * ((float)Math.PI / 180);
-            Vec3d lv5 = ((Entity)entity).getLeashOffset(tickDelta).rotateY(-h);
-            BlockPos lv6 = BlockPos.ofFloored(((Entity)entity).getCameraPosVec(tickDelta));
-            BlockPos lv7 = BlockPos.ofFloored(lv4.getCameraPosVec(tickDelta));
+            float h = ((Entity)entity).lerpYaw(tickProgress) * ((float)Math.PI / 180);
+            Vec3d lv5 = ((Entity)entity).getLeashOffset(tickProgress).rotateY(-h);
+            BlockPos lv6 = BlockPos.ofFloored(((Entity)entity).getCameraPosVec(tickProgress));
+            BlockPos lv7 = BlockPos.ofFloored(lv4.getCameraPosVec(tickProgress));
             if (((EntityRenderState)state).leashData == null) {
                 ((EntityRenderState)state).leashData = new EntityRenderState.LeashData();
             }
             EntityRenderState.LeashData lv8 = ((EntityRenderState)state).leashData;
             lv8.offset = lv5;
-            lv8.startPos = ((Entity)entity).getLerpedPos(tickDelta).add(lv5);
-            lv8.endPos = lv4.getLeashPos(tickDelta);
+            lv8.startPos = ((Entity)entity).getLerpedPos(tickProgress).add(lv5);
+            lv8.endPos = lv4.getLeashPos(tickProgress);
             lv8.leashedEntityBlockLight = this.getBlockLight(entity, lv6);
             lv8.leashHolderBlockLight = this.dispatcher.getRenderer(lv4).getBlockLight(lv4, lv7);
             lv8.leashedEntitySkyLight = ((Entity)entity).getWorld().getLightLevel(LightType.SKY, lv6);
@@ -259,6 +265,49 @@ public abstract class EntityRenderer<T extends Entity, S extends EntityRenderSta
             ((EntityRenderState)state).leashData = null;
         }
         ((EntityRenderState)state).onFire = ((Entity)entity).doesRenderOnFire();
+        MinecraftClient lv9 = MinecraftClient.getInstance();
+        if (lv9.getEntityRenderDispatcher().shouldRenderHitboxes() && !((EntityRenderState)state).invisible && !lv9.hasReducedDebugInfo()) {
+            this.updateDebugState(entity, state, tickProgress);
+        } else {
+            ((EntityRenderState)state).hitbox = null;
+            ((EntityRenderState)state).debugInfo = null;
+        }
+    }
+
+    private void updateDebugState(T entity, S state, float tickProgress) {
+        ((EntityRenderState)state).hitbox = this.createHitbox(entity, tickProgress, false);
+        ((EntityRenderState)state).debugInfo = null;
+    }
+
+    private EntityHitboxAndView createHitbox(T entity, float tickProgress, boolean green) {
+        ImmutableList.Builder<EntityHitbox> builder = new ImmutableList.Builder<EntityHitbox>();
+        Box lv = ((Entity)entity).getBoundingBox();
+        EntityHitbox lv2 = green ? new EntityHitbox(lv.minX - ((Entity)entity).getX(), lv.minY - ((Entity)entity).getY(), lv.minZ - ((Entity)entity).getZ(), lv.maxX - ((Entity)entity).getX(), lv.maxY - ((Entity)entity).getY(), lv.maxZ - ((Entity)entity).getZ(), 0.0f, 1.0f, 0.0f) : new EntityHitbox(lv.minX - ((Entity)entity).getX(), lv.minY - ((Entity)entity).getY(), lv.minZ - ((Entity)entity).getZ(), lv.maxX - ((Entity)entity).getX(), lv.maxY - ((Entity)entity).getY(), lv.maxZ - ((Entity)entity).getZ(), 1.0f, 1.0f, 1.0f);
+        builder.add((Object)lv2);
+        Entity lv3 = ((Entity)entity).getVehicle();
+        if (lv3 != null) {
+            float g = Math.min(lv3.getWidth(), ((Entity)entity).getWidth()) / 2.0f;
+            float h = 0.0625f;
+            Vec3d lv4 = lv3.getPassengerRidingPos((Entity)entity).subtract(((Entity)entity).getPos());
+            EntityHitbox lv5 = new EntityHitbox(lv4.x - (double)g, lv4.y, lv4.z - (double)g, lv4.x + (double)g, lv4.y + 0.0625, lv4.z + (double)g, 1.0f, 1.0f, 0.0f);
+            builder.add((Object)lv5);
+        }
+        this.appendHitboxes(entity, builder, tickProgress);
+        Vec3d lv6 = ((Entity)entity).getRotationVec(tickProgress);
+        return new EntityHitboxAndView(lv6.x, lv6.y, lv6.z, (ImmutableList<EntityHitbox>)builder.build());
+    }
+
+    protected void appendHitboxes(T entity, ImmutableList.Builder<EntityHitbox> builder, float tickProgress) {
+    }
+
+    @Nullable
+    private static Entity getServerEntity(Entity clientEntity) {
+        ServerWorld lv2;
+        IntegratedServer lv = MinecraftClient.getInstance().getServer();
+        if (lv != null && (lv2 = lv.getWorld(clientEntity.getWorld().getRegistryKey())) != null) {
+            return lv2.getEntityById(clientEntity.getId());
+        }
+        return null;
     }
 }
 

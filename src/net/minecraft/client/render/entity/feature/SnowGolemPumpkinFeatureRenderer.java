@@ -15,13 +15,14 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.block.BlockModelRenderer;
 import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRenderer;
 import net.minecraft.client.render.entity.feature.FeatureRendererContext;
 import net.minecraft.client.render.entity.model.SnowGolemEntityModel;
 import net.minecraft.client.render.entity.state.SnowGolemEntityRenderState;
-import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BlockStateModel;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
@@ -45,17 +46,17 @@ extends FeatureRenderer<SnowGolemEntityRenderState, SnowGolemEntityModel> {
             return;
         }
         arg.push();
-        ((SnowGolemEntityModel)this.getContextModel()).getHead().rotate(arg);
+        ((SnowGolemEntityModel)this.getContextModel()).getHead().applyTransform(arg);
         float h = 0.625f;
         arg.translate(0.0f, -0.34375f, 0.0f);
         arg.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f));
         arg.scale(0.625f, -0.625f, -0.625f);
         BlockState lv = Blocks.CARVED_PUMPKIN.getDefaultState();
-        BakedModel lv2 = this.blockRenderManager.getModel(lv);
+        BlockStateModel lv2 = this.blockRenderManager.getModel(lv);
         int j = LivingEntityRenderer.getOverlay(arg3, 0.0f);
         arg.translate(-0.5f, -0.5f, -0.5f);
         VertexConsumer lv3 = arg3.hasOutline && arg3.invisible ? arg2.getBuffer(RenderLayer.getOutline(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)) : arg2.getBuffer(RenderLayers.getEntityBlockLayer(lv));
-        this.blockRenderManager.getModelRenderer().render(arg.peek(), lv3, lv, lv2, 0.0f, 0.0f, 0.0f, i, j);
+        BlockModelRenderer.render(arg.peek(), lv3, lv2, 0.0f, 0.0f, 0.0f, i, j);
         arg.pop();
     }
 }

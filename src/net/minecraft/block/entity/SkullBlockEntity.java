@@ -8,7 +8,6 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.yggdrasil.ProfileResult;
-import com.mojang.logging.LogUtils;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,15 +19,16 @@ import net.minecraft.block.SkullBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextCodecs;
 import net.minecraft.util.ApiServices;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.StringHelper;
@@ -36,14 +36,12 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
 
 public class SkullBlockEntity
 extends BlockEntity {
     private static final String PROFILE_NBT_KEY = "profile";
     private static final String NOTE_BLOCK_SOUND_NBT_KEY = "note_block_sound";
     private static final String CUSTOM_NAME_NBT_KEY = "custom_name";
-    private static final Logger LOGGER = LogUtils.getLogger();
     @Nullable
     private static Executor currentExecutor;
     @Nullable
@@ -122,27 +120,17 @@ extends BlockEntity {
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
-        if (this.owner != null) {
-            nbt.put(PROFILE_NBT_KEY, ProfileComponent.CODEC.encodeStart(NbtOps.INSTANCE, this.owner).getOrThrow());
-        }
-        if (this.noteBlockSound != null) {
-            nbt.putString(NOTE_BLOCK_SOUND_NBT_KEY, this.noteBlockSound.toString());
-        }
-        if (this.customName != null) {
-            nbt.putString(CUSTOM_NAME_NBT_KEY, Text.Serialization.toJsonString(this.customName, registries));
-        }
+        nbt.putNullable(PROFILE_NBT_KEY, ProfileComponent.CODEC, this.owner);
+        nbt.putNullable(NOTE_BLOCK_SOUND_NBT_KEY, Identifier.CODEC, this.noteBlockSound);
+        nbt.putNullable(CUSTOM_NAME_NBT_KEY, TextCodecs.CODEC, registries.getOps(NbtOps.INSTANCE), this.customName);
     }
 
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        if (nbt.contains(PROFILE_NBT_KEY)) {
-            ProfileComponent.CODEC.parse(NbtOps.INSTANCE, nbt.get(PROFILE_NBT_KEY)).resultOrPartial(string -> LOGGER.error("Failed to load profile from player head: {}", string)).ifPresent(this::setOwner);
-        }
-        if (nbt.contains(NOTE_BLOCK_SOUND_NBT_KEY, NbtElement.STRING_TYPE)) {
-            this.noteBlockSound = Identifier.tryParse(nbt.getString(NOTE_BLOCK_SOUND_NBT_KEY));
-        }
-        this.customName = nbt.contains(CUSTOM_NAME_NBT_KEY, NbtElement.STRING_TYPE) ? SkullBlockEntity.tryParseCustomName(nbt.getString(CUSTOM_NAME_NBT_KEY), registries) : null;
+        this.setOwner(nbt.get(PROFILE_NBT_KEY, ProfileComponent.CODEC).orElse(null));
+        this.noteBlockSound = nbt.get(NOTE_BLOCK_SOUND_NBT_KEY, Identifier.CODEC).orElse(null);
+        this.customName = SkullBlockEntity.tryParseCustomName(nbt.get(CUSTOM_NAME_NBT_KEY), registries);
     }
 
     public static void tick(World world, BlockPos pos, BlockState state, SkullBlockEntity blockEntity) {
@@ -154,9 +142,9 @@ extends BlockEntity {
         }
     }
 
-    public float getPoweredTicks(float tickDelta) {
+    public float getPoweredTicks(float tickProgress) {
         if (this.powered) {
-            return (float)this.poweredTicks + tickDelta;
+            return (float)this.poweredTicks + tickProgress;
         }
         return this.poweredTicks;
     }
@@ -219,7 +207,7 @@ extends BlockEntity {
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         this.setOwner(components.get(DataComponentTypes.PROFILE));
         this.noteBlockSound = components.get(DataComponentTypes.NOTE_BLOCK_SOUND);

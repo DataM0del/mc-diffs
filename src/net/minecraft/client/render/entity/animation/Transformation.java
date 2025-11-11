@@ -41,7 +41,7 @@ public record Transformation(Target target, Keyframe[] keyframes) {
 
     @Environment(value=EnvType.CLIENT)
     public static class Targets {
-        public static final Target TRANSLATE = ModelPart::translate;
+        public static final Target MOVE_ORIGIN = ModelPart::moveOrigin;
         public static final Target ROTATE = ModelPart::rotate;
         public static final Target SCALE = ModelPart::scale;
     }

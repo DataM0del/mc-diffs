@@ -29,7 +29,7 @@ extends MobEntityRenderer<T, CreakingEntityRenderState, CreakingEntityModel> {
 
     public CreakingEntityRenderer(EntityRendererFactory.Context arg) {
         super(arg, new CreakingEntityModel(arg.getPart(EntityModelLayers.CREAKING)), 0.6f);
-        this.addFeature(new EmissiveFeatureRenderer<CreakingEntityRenderState, CreakingEntityModel>(this, EYES_TEXTURE, (state, tickDelta) -> 1.0f, CreakingEntityModel::getEmissiveParts, RenderLayer::getEyes, true));
+        this.addFeature(new EmissiveFeatureRenderer<CreakingEntityRenderState, CreakingEntityModel>(this, EYES_TEXTURE, (state, tickProgress) -> 1.0f, CreakingEntityModel::getEmissiveParts, RenderLayer::getEyes, true));
     }
 
     @Override

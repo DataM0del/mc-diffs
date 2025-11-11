@@ -4,13 +4,11 @@
 package net.minecraft.item;
 
 import java.util.List;
-import net.minecraft.block.BlockState;
 import net.minecraft.component.EnchantmentEffectComponentTypes;
 import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.ToolComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
@@ -31,7 +29,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.stat.Stats;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Position;
@@ -54,12 +51,7 @@ implements ProjectileItem {
     }
 
     public static ToolComponent createToolComponent() {
-        return new ToolComponent(List.of(), 1.0f, 2);
-    }
-
-    @Override
-    public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
-        return !miner.isCreative();
+        return new ToolComponent(List.of(), 1.0f, 2, false);
     }
 
     @Override
@@ -95,13 +87,12 @@ implements ProjectileItem {
             ServerWorld lv3 = (ServerWorld)world;
             stack.damage(1, lv);
             if (f == 0.0f) {
-                TridentEntity lv4 = ProjectileEntity.spawnWithVelocity(TridentEntity::new, lv3, stack, lv, 0.0f, 2.5f, 1.0f);
+                ItemStack lv4 = stack.splitUnlessCreative(1, lv);
+                TridentEntity lv5 = ProjectileEntity.spawnWithVelocity(TridentEntity::new, lv3, lv4, lv, 0.0f, 2.5f, 1.0f);
                 if (lv.isInCreativeMode()) {
-                    lv4.pickupType = PersistentProjectileEntity.PickupPermission.CREATIVE_ONLY;
-                } else {
-                    lv.getInventory().removeOne(stack);
+                    lv5.pickupType = PersistentProjectileEntity.PickupPermission.CREATIVE_ONLY;
                 }
-                world.playSoundFromEntity(null, lv4, lv2.value(), SoundCategory.PLAYERS, 1.0f, 1.0f);
+                world.playSoundFromEntity(null, lv5, lv2.value(), SoundCategory.PLAYERS, 1.0f, 1.0f);
                 return true;
             }
         }
@@ -135,16 +126,6 @@ implements ProjectileItem {
         }
         user.setCurrentHand(hand);
         return ActionResult.CONSUME;
-    }
-
-    @Override
-    public boolean postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        return true;
-    }
-
-    @Override
-    public void postDamageEntity(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        stack.damage(1, attacker, EquipmentSlot.MAINHAND);
     }
 
     @Override

@@ -61,7 +61,7 @@ extends EntityRenderer<OminousItemSpawnerEntity, ItemStackEntityRenderState> {
         }
         f = MathHelper.wrapDegrees(arg.age * 40.0f);
         arg2.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(f));
-        ItemEntityRenderer.renderStack(arg2, arg3, 0xF000F0, arg, this.random);
+        ItemEntityRenderer.render(arg2, arg3, 0xF000F0, arg, this.random);
         arg2.pop();
     }
 

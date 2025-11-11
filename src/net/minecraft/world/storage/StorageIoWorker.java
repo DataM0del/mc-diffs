@@ -119,10 +119,10 @@ AutoCloseable {
     }
 
     private boolean needsBlending(NbtCompound nbt) {
-        if (!nbt.contains("DataVersion", NbtElement.NUMBER_TYPE) || nbt.getInt("DataVersion") < 4185) {
+        if (nbt.getInt("DataVersion", 0) < 4295) {
             return true;
         }
-        return nbt.contains("blending_data", NbtElement.COMPOUND_TYPE);
+        return nbt.getCompound("blending_data").isPresent();
     }
 
     public CompletableFuture<Void> setResult(ChunkPos pos, @Nullable NbtCompound nbt) {

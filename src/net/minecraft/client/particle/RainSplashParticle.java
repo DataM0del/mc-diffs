@@ -42,9 +42,9 @@ extends SpriteBillboardParticle {
     public void tick() {
         BlockPos lv;
         double d;
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.maxAge-- <= 0) {
             this.markDead();
             return;

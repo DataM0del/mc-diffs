@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.Consumable;
@@ -27,6 +28,8 @@ import net.minecraft.entity.effect.StatusEffectUtil;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.tooltip.TooltipAppender;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
@@ -41,7 +44,8 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.world.World;
 
-public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Optional<Integer> customColor, List<StatusEffectInstance> customEffects, Optional<String> customName) implements Consumable
+public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Optional<Integer> customColor, List<StatusEffectInstance> customEffects, Optional<String> customName) implements Consumable,
+TooltipAppender
 {
     private final List<StatusEffectInstance> customEffects;
     public static final PotionContentsComponent DEFAULT = new PotionContentsComponent(Optional.empty(), Optional.empty(), List.of(), Optional.empty());
@@ -75,14 +79,14 @@ public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Op
         return Iterables.concat(this.potion.get().value().getEffects(), this.customEffects);
     }
 
-    public void forEachEffect(Consumer<StatusEffectInstance> effectConsumer) {
+    public void forEachEffect(Consumer<StatusEffectInstance> effectConsumer, float durationMultiplier) {
         if (this.potion.isPresent()) {
             for (StatusEffectInstance lv : this.potion.get().value().getEffects()) {
-                effectConsumer.accept(new StatusEffectInstance(lv));
+                effectConsumer.accept(lv.withScaledDuration(durationMultiplier));
             }
         }
         for (StatusEffectInstance lv : this.customEffects) {
-            effectConsumer.accept(new StatusEffectInstance(lv));
+            effectConsumer.accept(lv.withScaledDuration(durationMultiplier));
         }
     }
 
@@ -141,11 +145,7 @@ public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Op
         return Lists.transform(this.customEffects, StatusEffectInstance::new);
     }
 
-    public void buildTooltip(Consumer<Text> textConsumer, float durationMultiplier, float tickRate) {
-        PotionContentsComponent.buildTooltip(this.getEffects(), textConsumer, durationMultiplier, tickRate);
-    }
-
-    public void apply(LivingEntity user) {
+    public void apply(LivingEntity user, float durationMultiplier) {
         PlayerEntity lv2;
         World world = user.getWorld();
         if (!(world instanceof ServerWorld)) {
@@ -153,13 +153,13 @@ public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Op
         }
         ServerWorld lv = (ServerWorld)world;
         PlayerEntity lv3 = user instanceof PlayerEntity ? (lv2 = (PlayerEntity)user) : null;
-        this.forEachEffect(arg4 -> {
-            if (arg4.getEffectType().value().isInstant()) {
-                arg4.getEffectType().value().applyInstantEffect(lv, lv3, lv3, user, arg4.getAmplifier(), 1.0);
+        this.forEachEffect(effect -> {
+            if (effect.getEffectType().value().isInstant()) {
+                effect.getEffectType().value().applyInstantEffect(lv, lv3, lv3, user, effect.getAmplifier(), 1.0);
             } else {
-                user.addStatusEffect((StatusEffectInstance)arg4);
+                user.addStatusEffect((StatusEffectInstance)effect);
             }
-        });
+        }, durationMultiplier);
     }
 
     public static void buildTooltip(Iterable<StatusEffectInstance> effects, Consumer<Text> textConsumer, float durationMultiplier, float tickRate) {
@@ -167,16 +167,14 @@ public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Op
         boolean bl = true;
         for (StatusEffectInstance lv : effects) {
             bl = false;
-            MutableText lv2 = Text.translatable(lv.getTranslationKey());
-            RegistryEntry<StatusEffect> lv3 = lv.getEffectType();
-            lv3.value().forEachAttributeModifier(lv.getAmplifier(), (attribute, modifier) -> list.add(new Pair<RegistryEntry, EntityAttributeModifier>((RegistryEntry)attribute, (EntityAttributeModifier)modifier)));
-            if (lv.getAmplifier() > 0) {
-                lv2 = Text.translatable("potion.withAmplifier", lv2, Text.translatable("potion.potency." + lv.getAmplifier()));
-            }
+            RegistryEntry<StatusEffect> lv2 = lv.getEffectType();
+            int i = lv.getAmplifier();
+            lv2.value().forEachAttributeModifier(i, (attribute, modifier) -> list.add(new Pair<RegistryEntry, EntityAttributeModifier>((RegistryEntry)attribute, (EntityAttributeModifier)modifier)));
+            MutableText lv3 = PotionContentsComponent.getEffectText(lv2, i);
             if (!lv.isDurationBelow(20)) {
-                lv2 = Text.translatable("potion.withDuration", lv2, StatusEffectUtil.getDurationText(lv, durationMultiplier, tickRate));
+                lv3 = Text.translatable("potion.withDuration", lv3, StatusEffectUtil.getDurationText(lv, durationMultiplier, tickRate));
             }
-            textConsumer.accept(lv2.formatted(lv3.value().getCategory().getFormatting()));
+            textConsumer.accept(lv3.formatted(lv2.value().getCategory().getFormatting()));
         }
         if (bl) {
             textConsumer.accept(NONE_TEXT);
@@ -198,9 +196,22 @@ public record PotionContentsComponent(Optional<RegistryEntry<Potion>> potion, Op
         }
     }
 
+    public static MutableText getEffectText(RegistryEntry<StatusEffect> effect, int amplifier) {
+        MutableText lv = Text.translatable(effect.value().getTranslationKey());
+        if (amplifier > 0) {
+            return Text.translatable("potion.withAmplifier", lv, Text.translatable("potion.potency." + amplifier));
+        }
+        return lv;
+    }
+
     @Override
     public void onConsume(World world, LivingEntity user, ItemStack stack, ConsumableComponent consumable) {
-        this.apply(user);
+        this.apply(user, stack.getOrDefault(DataComponentTypes.POTION_DURATION_SCALE, Float.valueOf(1.0f)).floatValue());
+    }
+
+    @Override
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        PotionContentsComponent.buildTooltip(this.getEffects(), textConsumer, components.getOrDefault(DataComponentTypes.POTION_DURATION_SCALE, Float.valueOf(1.0f)).floatValue(), context.getUpdateTickRate());
     }
 }
 

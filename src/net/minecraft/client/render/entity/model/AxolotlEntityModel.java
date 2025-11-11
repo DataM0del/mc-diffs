@@ -55,22 +55,22 @@ extends EntityModel<AxolotlEntityRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 11).cuboid(-4.0f, -2.0f, -9.0f, 8.0f, 4.0f, 10.0f).uv(2, 17).cuboid(0.0f, -3.0f, -8.0f, 0.0f, 5.0f, 9.0f), ModelTransform.pivot(0.0f, 20.0f, 5.0f));
+        ModelPartData lv3 = lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 11).cuboid(-4.0f, -2.0f, -9.0f, 8.0f, 4.0f, 10.0f).uv(2, 17).cuboid(0.0f, -3.0f, -8.0f, 0.0f, 5.0f, 9.0f), ModelTransform.origin(0.0f, 20.0f, 5.0f));
         Dilation lv4 = new Dilation(0.001f);
-        ModelPartData lv5 = lv3.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 1).cuboid(-4.0f, -3.0f, -5.0f, 8.0f, 5.0f, 5.0f, lv4), ModelTransform.pivot(0.0f, 0.0f, -9.0f));
+        ModelPartData lv5 = lv3.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().uv(0, 1).cuboid(-4.0f, -3.0f, -5.0f, 8.0f, 5.0f, 5.0f, lv4), ModelTransform.origin(0.0f, 0.0f, -9.0f));
         ModelPartBuilder lv6 = ModelPartBuilder.create().uv(3, 37).cuboid(-4.0f, -3.0f, 0.0f, 8.0f, 3.0f, 0.0f, lv4);
         ModelPartBuilder lv7 = ModelPartBuilder.create().uv(0, 40).cuboid(-3.0f, -5.0f, 0.0f, 3.0f, 7.0f, 0.0f, lv4);
         ModelPartBuilder lv8 = ModelPartBuilder.create().uv(11, 40).cuboid(0.0f, -5.0f, 0.0f, 3.0f, 7.0f, 0.0f, lv4);
-        lv5.addChild(EntityModelPartNames.TOP_GILLS, lv6, ModelTransform.pivot(0.0f, -3.0f, -1.0f));
-        lv5.addChild(EntityModelPartNames.LEFT_GILLS, lv7, ModelTransform.pivot(-4.0f, 0.0f, -1.0f));
-        lv5.addChild(EntityModelPartNames.RIGHT_GILLS, lv8, ModelTransform.pivot(4.0f, 0.0f, -1.0f));
+        lv5.addChild(EntityModelPartNames.TOP_GILLS, lv6, ModelTransform.origin(0.0f, -3.0f, -1.0f));
+        lv5.addChild(EntityModelPartNames.LEFT_GILLS, lv7, ModelTransform.origin(-4.0f, 0.0f, -1.0f));
+        lv5.addChild(EntityModelPartNames.RIGHT_GILLS, lv8, ModelTransform.origin(4.0f, 0.0f, -1.0f));
         ModelPartBuilder lv9 = ModelPartBuilder.create().uv(2, 13).cuboid(-1.0f, 0.0f, 0.0f, 3.0f, 5.0f, 0.0f, lv4);
         ModelPartBuilder lv10 = ModelPartBuilder.create().uv(2, 13).cuboid(-2.0f, 0.0f, 0.0f, 3.0f, 5.0f, 0.0f, lv4);
-        lv3.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv10, ModelTransform.pivot(-3.5f, 1.0f, -1.0f));
-        lv3.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv9, ModelTransform.pivot(3.5f, 1.0f, -1.0f));
-        lv3.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv10, ModelTransform.pivot(-3.5f, 1.0f, -8.0f));
-        lv3.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv9, ModelTransform.pivot(3.5f, 1.0f, -8.0f));
-        lv3.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create().uv(2, 19).cuboid(0.0f, -3.0f, 0.0f, 0.0f, 5.0f, 12.0f), ModelTransform.pivot(0.0f, 0.0f, 1.0f));
+        lv3.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv10, ModelTransform.origin(-3.5f, 1.0f, -1.0f));
+        lv3.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv9, ModelTransform.origin(3.5f, 1.0f, -1.0f));
+        lv3.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv10, ModelTransform.origin(-3.5f, 1.0f, -8.0f));
+        lv3.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv9, ModelTransform.origin(3.5f, 1.0f, -8.0f));
+        lv3.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create().uv(2, 19).cuboid(0.0f, -3.0f, 0.0f, 0.0f, 5.0f, 12.0f), ModelTransform.origin(0.0f, 0.0f, 1.0f));
         return TexturedModelData.of(lv, 64, 64);
     }
 
@@ -83,7 +83,7 @@ extends EntityModel<AxolotlEntityRenderState> {
         float i = arg.isMovingValue;
         float j = 1.0f - i;
         float k = 1.0f - Math.min(h, i);
-        this.body.yaw += arg.yawDegrees * ((float)Math.PI / 180);
+        this.body.yaw += arg.relativeHeadYaw * ((float)Math.PI / 180);
         this.setMovingInWaterAngles(arg.age, arg.pitch, Math.min(i, g));
         this.setStandingInWaterAngles(arg.age, Math.min(j, g));
         this.setMovingOnGroundAngles(arg.age, Math.min(i, h));
@@ -152,7 +152,7 @@ extends EntityModel<AxolotlEntityRenderState> {
         float j = MathHelper.sin(h) * 0.15f;
         float k = (-0.15f + 0.075f * i) * g;
         this.body.pitch += k;
-        this.body.pivotY -= j * g;
+        this.body.originY -= j * g;
         this.head.pitch -= k;
         this.topGills.pitch += 0.2f * i * g;
         float l = (-0.3f * i - 0.19f) * g;
@@ -176,7 +176,7 @@ extends EntityModel<AxolotlEntityRenderState> {
         float l = 0.13f * j;
         this.body.pitch += (headPitch * ((float)Math.PI / 180) + l) * h;
         this.head.pitch -= l * 1.8f * h;
-        this.body.pivotY -= 0.45f * k * h;
+        this.body.originY -= 0.45f * k * h;
         this.topGills.pitch += (-0.5f * j - 0.8f) * h;
         float m = (0.3f * j + 0.9f) * h;
         this.leftGills.yaw += m;

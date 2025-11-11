@@ -161,11 +161,13 @@ public class CrashReportSection {
         return this.stackTrace;
     }
 
-    public static void addBlockInfo(CrashReportSection element, HeightLimitView world, BlockPos pos, @Nullable BlockState state) {
-        if (state != null) {
-            element.add("Block", state::toString);
-        }
-        element.add("Block location", () -> CrashReportSection.createPositionString(world, pos));
+    public static void addBlockInfo(CrashReportSection element, HeightLimitView world, BlockPos pos, BlockState state) {
+        element.add("Block", state::toString);
+        CrashReportSection.addBlockLocation(element, world, pos);
+    }
+
+    public static CrashReportSection addBlockLocation(CrashReportSection element, HeightLimitView world, BlockPos pos) {
+        return element.add("Block location", () -> CrashReportSection.createPositionString(world, pos));
     }
 
     static class Element {

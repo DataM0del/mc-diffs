@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema3689
 extends IdentifierNormalizingSchema {
@@ -21,7 +20,7 @@ extends IdentifierNormalizingSchema {
     @Override
     public Map<String, Supplier<TypeTemplate>> registerEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerEntities(schema);
-        schema.register(map, "minecraft:breeze", () -> Schema100.targetItems(schema));
+        schema.registerSimple(map, "minecraft:breeze");
         schema.registerSimple(map, "minecraft:wind_charge");
         schema.registerSimple(map, "minecraft:breeze_wind_charge");
         return map;

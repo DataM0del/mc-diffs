@@ -37,8 +37,7 @@ extends BlockWithEntity
 implements Waterloggable {
     public static final MapCodec<ConduitBlock> CODEC = ConduitBlock.createCodec(ConduitBlock::new);
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    private static final int field_31075 = 3;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(5.0, 5.0, 5.0, 11.0, 11.0, 11.0);
+    private static final VoxelShape SHAPE = Block.createCubeShape(6.0);
 
     public MapCodec<ConduitBlock> getCodec() {
         return CODEC;

@@ -17,7 +17,10 @@ extends DataFix {
 
     @Override
     public TypeRewriteRule makeRule() {
-        return this.fixTypeEverywhereTyped("OptionsMenuBlurrinessFix", this.getInputSchema().getType(TypeReferences.OPTIONS), optionsTyped -> optionsTyped.update(DSL.remainderFinder(), optionsDynamic -> optionsDynamic.update("menuBackgroundBlurriness", menuBackgroundBlurriness -> menuBackgroundBlurriness.createInt(this.update(menuBackgroundBlurriness.asString("0.5"))))));
+        return this.fixTypeEverywhereTyped("OptionsMenuBlurrinessFix", this.getInputSchema().getType(TypeReferences.OPTIONS), optionsTyped -> optionsTyped.update(DSL.remainderFinder(), optionsDynamic -> optionsDynamic.update("menuBackgroundBlurriness", dynamic -> {
+            int i = this.update(dynamic.asString("0.5"));
+            return dynamic.createString(String.valueOf(i));
+        })));
     }
 
     private int update(String value) {

@@ -38,8 +38,8 @@ extends AbstractSlowingParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
-        float g = ((float)this.age + tickDelta) / (float)this.maxAge;
+    public float getSize(float tickProgress) {
+        float g = ((float)this.age + tickProgress) / (float)this.maxAge;
         return this.scale * (1.0f - g * g * 0.5f);
     }
 

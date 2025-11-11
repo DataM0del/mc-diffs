@@ -36,7 +36,7 @@ extends SpriteBillboardParticle {
     }
 
     @Override
-    public float getSize(float tickDelta) {
+    public float getSize(float tickProgress) {
         return 0.5f;
     }
 

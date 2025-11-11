@@ -153,7 +153,7 @@ extends AlwaysSelectedEntryListWidget<ResourcePackEntry> {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             ResourcePackCompatibility lv = this.pack.getCompatibility();
             if (!lv.isCompatible()) {
                 int p = x + entryWidth - 3 - (this.widget.overflows() ? 7 : 0);

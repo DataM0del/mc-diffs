@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.entity.EntityAttachmentType;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
@@ -28,19 +29,13 @@ public class EntityAttachments {
     }
 
     public EntityAttachments scale(float xScale, float yScale, float zScale) {
-        EnumMap<EntityAttachmentType, List<Vec3d>> map = new EnumMap<EntityAttachmentType, List<Vec3d>>(EntityAttachmentType.class);
-        for (Map.Entry<EntityAttachmentType, List<Vec3d>> entry : this.points.entrySet()) {
-            map.put(entry.getKey(), EntityAttachments.scalePoints(entry.getValue(), xScale, yScale, zScale));
-        }
-        return new EntityAttachments(map);
-    }
-
-    private static List<Vec3d> scalePoints(List<Vec3d> points, float xScale, float yScale, float zScale) {
-        ArrayList<Vec3d> list2 = new ArrayList<Vec3d>(points.size());
-        for (Vec3d lv : points) {
-            list2.add(lv.multiply(xScale, yScale, zScale));
-        }
-        return list2;
+        return new EntityAttachments(Util.mapEnum(EntityAttachmentType.class, type -> {
+            ArrayList<Vec3d> list = new ArrayList<Vec3d>();
+            for (Vec3d lv : this.points.get(type)) {
+                list.add(lv.multiply(xScale, yScale, zScale));
+            }
+            return list;
+        }));
     }
 
     @Nullable
@@ -89,14 +84,10 @@ public class EntityAttachments {
         }
 
         public EntityAttachments build(float width, float height) {
-            EnumMap<EntityAttachmentType, List<Vec3d>> map = new EnumMap<EntityAttachmentType, List<Vec3d>>(EntityAttachmentType.class);
-            EntityAttachmentType[] entityAttachmentTypeArray = EntityAttachmentType.values();
-            int n = entityAttachmentTypeArray.length;
-            for (int i = 0; i < n; ++i) {
-                EntityAttachmentType lv;
-                List<Vec3d> list = this.points.get((Object)(lv = entityAttachmentTypeArray[i]));
-                map.put(lv, list != null ? List.copyOf(list) : lv.createPoint(width, height));
-            }
+            Map<EntityAttachmentType, List<Vec3d>> map = Util.mapEnum(EntityAttachmentType.class, type -> {
+                List<Vec3d> list = this.points.get(type);
+                return list == null ? type.createPoint(width, height) : List.copyOf(list);
+            });
             return new EntityAttachments(map);
         }
     }

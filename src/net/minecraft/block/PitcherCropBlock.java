@@ -4,6 +4,7 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.function.Function;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -14,18 +15,21 @@ import net.minecraft.block.ShapeContext;
 import net.minecraft.block.TallPlantBlock;
 import net.minecraft.block.enums.DoubleBlockHalf;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.RavagerEntity;
 import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.StateManager;
+import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.World;
@@ -37,16 +41,14 @@ public class PitcherCropBlock
 extends TallPlantBlock
 implements Fertilizable {
     public static final MapCodec<PitcherCropBlock> CODEC = PitcherCropBlock.createCodec(PitcherCropBlock::new);
-    public static final IntProperty AGE = Properties.AGE_4;
     public static final int field_43240 = 4;
+    public static final IntProperty AGE = Properties.AGE_4;
+    public static final EnumProperty<DoubleBlockHalf> HALF = TallPlantBlock.HALF;
     private static final int field_43241 = 3;
     private static final int field_43391 = 1;
-    private static final VoxelShape GROWN_UPPER_OUTLINE_SHAPE = Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 15.0, 13.0);
-    private static final VoxelShape GROWN_LOWER_OUTLINE_SHAPE = Block.createCuboidShape(3.0, -1.0, 3.0, 13.0, 16.0, 13.0);
-    private static final VoxelShape AGE_0_SHAPE = Block.createCuboidShape(5.0, -1.0, 5.0, 11.0, 3.0, 11.0);
-    private static final VoxelShape LOWER_COLLISION_SHAPE = Block.createCuboidShape(3.0, -1.0, 3.0, 13.0, 5.0, 13.0);
-    private static final VoxelShape[] UPPER_OUTLINE_SHAPES = new VoxelShape[]{Block.createCuboidShape(3.0, 0.0, 3.0, 13.0, 11.0, 13.0), GROWN_UPPER_OUTLINE_SHAPE};
-    private static final VoxelShape[] LOWER_OUTLINE_SHAPES = new VoxelShape[]{AGE_0_SHAPE, Block.createCuboidShape(3.0, -1.0, 3.0, 13.0, 14.0, 13.0), GROWN_LOWER_OUTLINE_SHAPE, GROWN_LOWER_OUTLINE_SHAPE, GROWN_LOWER_OUTLINE_SHAPE};
+    private static final VoxelShape AGE_0_SHAPE = Block.createColumnShape(6.0, -1.0, 3.0);
+    private static final VoxelShape LOWER_COLLISION_SHAPE = Block.createColumnShape(10.0, -1.0, 5.0);
+    private final Function<BlockState, VoxelShape> shapeFunction = this.createShapeFunction();
 
     public MapCodec<PitcherCropBlock> getCodec() {
         return CODEC;
@@ -54,6 +56,19 @@ implements Fertilizable {
 
     public PitcherCropBlock(AbstractBlock.Settings arg) {
         super(arg);
+    }
+
+    private Function<BlockState, VoxelShape> createShapeFunction() {
+        int[] is = new int[]{0, 9, 11, 22, 26};
+        return this.createShapeFunction(state -> {
+            int i = (state.get(AGE) == 0 ? 4 : 6) + is[state.get(AGE)];
+            int j = state.get(AGE) == 0 ? 6 : 10;
+            return switch (state.get(HALF)) {
+                default -> throw new MatchException(null, null);
+                case DoubleBlockHalf.LOWER -> Block.createColumnShape(j, -1.0, Math.min(16, -1 + i));
+                case DoubleBlockHalf.UPPER -> Block.createColumnShape(j, 0.0, Math.max(0, -1 + i - 16));
+            };
+        });
     }
 
     @Override
@@ -64,18 +79,15 @@ implements Fertilizable {
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return state.get(HALF) == DoubleBlockHalf.UPPER ? UPPER_OUTLINE_SHAPES[Math.min(Math.abs(4 - (state.get(AGE) + 1)), UPPER_OUTLINE_SHAPES.length - 1)] : LOWER_OUTLINE_SHAPES[state.get(AGE)];
+        return this.shapeFunction.apply(state);
     }
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        if (state.get(AGE) == 0) {
-            return AGE_0_SHAPE;
-        }
         if (state.get(HALF) == DoubleBlockHalf.LOWER) {
-            return LOWER_COLLISION_SHAPE;
+            return state.get(AGE) == 0 ? AGE_0_SHAPE : LOWER_COLLISION_SHAPE;
         }
-        return super.getCollisionShape(state, world, pos, context);
+        return VoxelShapes.empty();
     }
 
     @Override
@@ -106,14 +118,13 @@ implements Fertilizable {
     }
 
     @Override
-    public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    public void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
             if (entity instanceof RavagerEntity && lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) {
                 lv.breakBlock(pos, true, entity);
             }
         }
-        super.onEntityCollision(state, world, pos, entity);
     }
 
     @Override

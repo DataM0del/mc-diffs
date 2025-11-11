@@ -7,7 +7,7 @@ import com.google.common.collect.Lists;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -16,8 +16,8 @@ import java.util.Collections;
 import java.util.function.Predicate;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.pattern.CachedBlockPosition;
+import net.minecraft.command.ArgumentGetter;
 import net.minecraft.command.CommandRegistryAccess;
 import net.minecraft.command.argument.BlockPosArgumentType;
 import net.minecraft.command.argument.BlockPredicateArgumentType;
@@ -25,12 +25,11 @@ import net.minecraft.command.argument.BlockStateArgument;
 import net.minecraft.command.argument.BlockStateArgumentType;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.command.SetBlockCommand;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
-import net.minecraft.util.Clearable;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.GameRules;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,10 +39,14 @@ public class FillCommand {
     private static final SimpleCommandExceptionType FAILED_EXCEPTION = new SimpleCommandExceptionType(Text.translatable("commands.fill.failed"));
 
     public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess commandRegistryAccess) {
-        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("fill").requires(source -> source.hasPermissionLevel(2))).then(CommandManager.argument("from", BlockPosArgumentType.blockPos()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("to", BlockPosArgumentType.blockPos()).then((ArgumentBuilder<ServerCommandSource, ?>)((RequiredArgumentBuilder)((RequiredArgumentBuilder)((RequiredArgumentBuilder)((RequiredArgumentBuilder)((RequiredArgumentBuilder)CommandManager.argument("block", BlockStateArgumentType.blockState(commandRegistryAccess)).executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.REPLACE, null))).then(((LiteralArgumentBuilder)CommandManager.literal("replace").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.REPLACE, null))).then(CommandManager.argument("filter", BlockPredicateArgumentType.blockPredicate(commandRegistryAccess)).executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.REPLACE, BlockPredicateArgumentType.getBlockPredicate(context, "filter")))))).then(CommandManager.literal("keep").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.REPLACE, pos -> pos.getWorld().isAir(pos.getBlockPos()))))).then(CommandManager.literal("outline").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.OUTLINE, null)))).then(CommandManager.literal("hollow").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.HOLLOW, null)))).then(CommandManager.literal("destroy").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.DESTROY, null)))))));
+        dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal("fill").requires(source -> source.hasPermissionLevel(2))).then(CommandManager.argument("from", BlockPosArgumentType.blockPos()).then((ArgumentBuilder<ServerCommandSource, ?>)CommandManager.argument("to", BlockPosArgumentType.blockPos()).then((ArgumentBuilder<ServerCommandSource, ?>)((ArgumentBuilder)FillCommand.buildModeTree(commandRegistryAccess, CommandManager.argument("block", BlockStateArgumentType.blockState(commandRegistryAccess)), context -> BlockPosArgumentType.getLoadedBlockPos(context, "from"), context -> BlockPosArgumentType.getLoadedBlockPos(context, "to"), context -> BlockStateArgumentType.getBlockState(context, "block"), context -> null).then((ArgumentBuilder<ServerCommandSource, ?>)((LiteralArgumentBuilder)CommandManager.literal("replace").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.REPLACE, null, false))).then(FillCommand.buildModeTree(commandRegistryAccess, CommandManager.argument("filter", BlockPredicateArgumentType.blockPredicate(commandRegistryAccess)), context -> BlockPosArgumentType.getLoadedBlockPos(context, "from"), context -> BlockPosArgumentType.getLoadedBlockPos(context, "to"), context -> BlockStateArgumentType.getBlockState(context, "block"), context -> BlockPredicateArgumentType.getBlockPredicate(context, "filter"))))).then(CommandManager.literal("keep").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create(BlockPosArgumentType.getLoadedBlockPos(context, "from"), BlockPosArgumentType.getLoadedBlockPos(context, "to")), BlockStateArgumentType.getBlockState(context, "block"), Mode.REPLACE, pos -> pos.getWorld().isAir(pos.getBlockPos()), false)))))));
     }
 
-    private static int execute(ServerCommandSource source, BlockBox range, BlockStateArgument block, Mode mode, @Nullable Predicate<CachedBlockPosition> filter) throws CommandSyntaxException {
+    private static ArgumentBuilder<ServerCommandSource, ?> buildModeTree(CommandRegistryAccess registries, ArgumentBuilder<ServerCommandSource, ?> argumentBuilder, ArgumentGetter<CommandContext<ServerCommandSource>, BlockPos> from, ArgumentGetter<CommandContext<ServerCommandSource>, BlockPos> to, ArgumentGetter<CommandContext<ServerCommandSource>, BlockStateArgument> state, OptionalArgumentResolver<CommandContext<ServerCommandSource>, Predicate<CachedBlockPosition>> filter) {
+        return ((ArgumentBuilder)((ArgumentBuilder)((ArgumentBuilder)((ArgumentBuilder)argumentBuilder.executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create((Vec3i)from.apply(context), (Vec3i)to.apply(context)), (BlockStateArgument)state.apply(context), Mode.REPLACE, (Predicate)filter.apply(context), false))).then(CommandManager.literal("outline").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create((Vec3i)from.apply(context), (Vec3i)to.apply(context)), (BlockStateArgument)state.apply(context), Mode.OUTLINE, (Predicate)filter.apply(context), false)))).then(CommandManager.literal("hollow").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create((Vec3i)from.apply(context), (Vec3i)to.apply(context)), (BlockStateArgument)state.apply(context), Mode.HOLLOW, (Predicate)filter.apply(context), false)))).then(CommandManager.literal("destroy").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create((Vec3i)from.apply(context), (Vec3i)to.apply(context)), (BlockStateArgument)state.apply(context), Mode.DESTROY, (Predicate)filter.apply(context), false)))).then(CommandManager.literal("strict").executes(context -> FillCommand.execute((ServerCommandSource)context.getSource(), BlockBox.create((Vec3i)from.apply(context), (Vec3i)to.apply(context)), (BlockStateArgument)state.apply(context), Mode.REPLACE, (Predicate)filter.apply(context), true)));
+    }
+
+    private static int execute(ServerCommandSource source, BlockBox range, BlockStateArgument block, Mode mode, @Nullable Predicate<CachedBlockPosition> filter, boolean strict) throws CommandSyntaxException {
         int j;
         int i = range.getBlockCountX() * range.getBlockCountY() * range.getBlockCountZ();
         if (i > (j = source.getWorld().getGameRules().getInt(GameRules.COMMAND_MODIFICATION_BLOCK_LIMIT))) {
@@ -51,19 +54,35 @@ public class FillCommand {
         }
         ArrayList<BlockPos> list = Lists.newArrayList();
         ServerWorld lv = source.getWorld();
+        if (lv.isDebugWorld()) {
+            throw FAILED_EXCEPTION.create();
+        }
         int k = 0;
         for (BlockPos lv2 : BlockPos.iterate(range.getMinX(), range.getMinY(), range.getMinZ(), range.getMaxX(), range.getMaxY(), range.getMaxZ())) {
             BlockStateArgument lv3;
-            if (filter != null && !filter.test(new CachedBlockPosition(lv, lv2, true)) || (lv3 = mode.filter.filter(range, lv2, block, lv)) == null) continue;
-            BlockEntity lv4 = lv.getBlockEntity(lv2);
-            Clearable.clear(lv4);
-            if (!lv3.setBlockState(lv, lv2, Block.NOTIFY_LISTENERS)) continue;
-            list.add(lv2.toImmutable());
+            if (filter != null && !filter.test(new CachedBlockPosition(lv, lv2, true))) continue;
+            boolean bl2 = false;
+            if (mode.postProcessor.affect(lv, lv2)) {
+                bl2 = true;
+            }
+            if ((lv3 = mode.filter.filter(range, lv2, block, lv)) == null) {
+                if (!bl2) continue;
+                ++k;
+                continue;
+            }
+            if (!lv3.setBlockState(lv, lv2, Block.NOTIFY_LISTENERS | (strict ? Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS : Block.SKIP_BLOCK_ENTITY_REPLACED_CALLBACK))) {
+                if (!bl2) continue;
+                ++k;
+                continue;
+            }
+            if (!strict) {
+                list.add(lv2.toImmutable());
+            }
             ++k;
         }
         for (BlockPos lv2 : list) {
-            Block lv5 = lv.getBlockState(lv2).getBlock();
-            lv.updateNeighbors(lv2, lv5);
+            Block lv4 = lv.getBlockState(lv2).getBlock();
+            lv.updateNeighbors(lv2, lv4);
         }
         if (k == 0) {
             throw FAILED_EXCEPTION.create();
@@ -73,30 +92,50 @@ public class FillCommand {
         return k;
     }
 
+    @FunctionalInterface
+    static interface OptionalArgumentResolver<T, R> {
+        @Nullable
+        public R apply(T var1) throws CommandSyntaxException;
+    }
+
     static enum Mode {
-        REPLACE((range, pos, block, world) -> block),
-        OUTLINE((range, pos, block, world) -> {
+        REPLACE(PostProcessor.EMPTY, Filter.IDENTITY),
+        OUTLINE(PostProcessor.EMPTY, (range, pos, block, world) -> {
             if (pos.getX() == range.getMinX() || pos.getX() == range.getMaxX() || pos.getY() == range.getMinY() || pos.getY() == range.getMaxY() || pos.getZ() == range.getMinZ() || pos.getZ() == range.getMaxZ()) {
                 return block;
             }
             return null;
         }),
-        HOLLOW((range, pos, block, world) -> {
+        HOLLOW(PostProcessor.EMPTY, (range, pos, block, world) -> {
             if (pos.getX() == range.getMinX() || pos.getX() == range.getMaxX() || pos.getY() == range.getMinY() || pos.getY() == range.getMaxY() || pos.getZ() == range.getMinZ() || pos.getZ() == range.getMaxZ()) {
                 return block;
             }
             return AIR_BLOCK_ARGUMENT;
         }),
-        DESTROY((range, pos, block, world) -> {
-            world.breakBlock(pos, true);
-            return block;
-        });
+        DESTROY((world, pos) -> world.breakBlock(pos, true), Filter.IDENTITY);
 
-        public final SetBlockCommand.Filter filter;
+        public final Filter filter;
+        public final PostProcessor postProcessor;
 
-        private Mode(SetBlockCommand.Filter filter) {
+        private Mode(PostProcessor postProcessor, Filter filter) {
+            this.postProcessor = postProcessor;
             this.filter = filter;
         }
+    }
+
+    @FunctionalInterface
+    public static interface PostProcessor {
+        public static final PostProcessor EMPTY = (world, pos) -> false;
+
+        public boolean affect(ServerWorld var1, BlockPos var2);
+    }
+
+    @FunctionalInterface
+    public static interface Filter {
+        public static final Filter IDENTITY = (box, pos, block, world) -> block;
+
+        @Nullable
+        public BlockStateArgument filter(BlockBox var1, BlockPos var2, BlockStateArgument var3, ServerWorld var4);
     }
 }
 

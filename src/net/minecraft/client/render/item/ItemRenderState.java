@@ -7,25 +7,31 @@
  */
 package net.minecraft.client.render.item;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.render.item.model.special.SpecialModelRenderer;
-import net.minecraft.client.render.model.BakedModel;
+import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.render.model.json.Transformation;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.util.math.random.Random;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 @Environment(value=EnvType.CLIENT)
 public class ItemRenderState {
-    ModelTransformationMode modelTransformationMode = ModelTransformationMode.NONE;
-    boolean leftHand;
+    ItemDisplayContext displayContext = ItemDisplayContext.NONE;
     private int layerCount;
     private LayerRenderState[] layers = new LayerRenderState[]{new LayerRenderState()};
 
@@ -46,8 +52,7 @@ public class ItemRenderState {
     }
 
     public void clear() {
-        this.modelTransformationMode = ModelTransformationMode.NONE;
-        this.leftHand = false;
+        this.displayContext = ItemDisplayContext.NONE;
         for (int i = 0; i < this.layerCount; ++i) {
             this.layers[i].clear();
         }
@@ -62,12 +67,8 @@ public class ItemRenderState {
         return this.layerCount == 0;
     }
 
-    public boolean hasDepth() {
-        return this.getFirstLayer().hasDepth();
-    }
-
     public boolean isSideLit() {
-        return this.getFirstLayer().isSideLit();
+        return this.getFirstLayer().useLight;
     }
 
     @Nullable
@@ -75,15 +76,22 @@ public class ItemRenderState {
         if (this.layerCount == 0) {
             return null;
         }
-        BakedModel lv = this.layers[random.nextInt((int)this.layerCount)].model;
-        if (lv == null) {
-            return null;
-        }
-        return lv.getParticleSprite();
+        return this.layers[random.nextInt((int)this.layerCount)].particle;
     }
 
-    public Transformation getTransformation() {
-        return this.getFirstLayer().getTransformation();
+    public void load(Consumer<Vector3fc> posConsumer) {
+        Vector3f vector3f = new Vector3f();
+        MatrixStack.Entry lv = new MatrixStack.Entry();
+        for (int i = 0; i < this.layerCount; ++i) {
+            Vector3f[] vector3fs;
+            LayerRenderState lv2 = this.layers[i];
+            lv2.transform.apply(this.displayContext.isLeftHand(), lv);
+            Matrix4f matrix4f = lv.getPositionMatrix();
+            for (Vector3f vector3f2 : vector3fs = lv2.vector.get()) {
+                posConsumer.accept(vector3f.set(vector3f2).mulPosition(matrix4f));
+            }
+            lv.loadIdentity();
+        }
     }
 
     public void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
@@ -94,8 +102,13 @@ public class ItemRenderState {
 
     @Environment(value=EnvType.CLIENT)
     public class LayerRenderState {
+        private static final Vector3f[] EMPTY = new Vector3f[0];
+        public static final Supplier<Vector3f[]> DEFAULT = () -> EMPTY;
+        private final List<BakedQuad> quads = new ArrayList<BakedQuad>();
+        boolean useLight;
         @Nullable
-        BakedModel model;
+        Sprite particle;
+        Transformation transform = Transformation.IDENTITY;
         @Nullable
         private RenderLayer renderLayer;
         private Glint glint = Glint.NONE;
@@ -104,23 +117,46 @@ public class ItemRenderState {
         private SpecialModelRenderer<Object> specialModelType;
         @Nullable
         private Object data;
+        Supplier<Vector3f[]> vector = DEFAULT;
 
         public void clear() {
-            this.model = null;
+            this.quads.clear();
             this.renderLayer = null;
             this.glint = Glint.NONE;
             this.specialModelType = null;
             this.data = null;
             Arrays.fill(this.tints, -1);
+            this.useLight = false;
+            this.particle = null;
+            this.transform = Transformation.IDENTITY;
+            this.vector = DEFAULT;
         }
 
-        public void setModel(BakedModel model, RenderLayer renderLayer) {
-            this.model = model;
-            this.renderLayer = renderLayer;
+        public List<BakedQuad> getQuads() {
+            return this.quads;
         }
 
-        public <T> void setSpecialModel(SpecialModelRenderer<T> specialModelType, @Nullable T data, BakedModel model) {
-            this.model = model;
+        public void setRenderLayer(RenderLayer layer) {
+            this.renderLayer = layer;
+        }
+
+        public void setUseLight(boolean useLight) {
+            this.useLight = useLight;
+        }
+
+        public void setVector(Supplier<Vector3f[]> vector) {
+            this.vector = vector;
+        }
+
+        public void setParticle(Sprite particle) {
+            this.particle = particle;
+        }
+
+        public void setTransform(Transformation transform) {
+            this.transform = transform;
+        }
+
+        public <T> void setSpecialModel(SpecialModelRenderer<T> specialModelType, @Nullable T data) {
             this.specialModelType = LayerRenderState.eraseType(specialModelType);
             this.data = data;
         }
@@ -141,28 +177,15 @@ public class ItemRenderState {
             return this.tints;
         }
 
-        Transformation getTransformation() {
-            return this.model != null ? this.model.getTransformation().getTransformation(ItemRenderState.this.modelTransformationMode) : Transformation.IDENTITY;
-        }
-
         void render(MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
             matrices.push();
-            this.getTransformation().apply(ItemRenderState.this.leftHand, matrices);
-            matrices.translate(-0.5f, -0.5f, -0.5f);
+            this.transform.apply(ItemRenderState.this.displayContext.isLeftHand(), matrices.peek());
             if (this.specialModelType != null) {
-                this.specialModelType.render(this.data, ItemRenderState.this.modelTransformationMode, matrices, vertexConsumers, light, overlay, this.glint != Glint.NONE);
-            } else if (this.model != null) {
-                ItemRenderer.renderItem(ItemRenderState.this.modelTransformationMode, matrices, vertexConsumers, light, overlay, this.tints, this.model, this.renderLayer, this.glint);
+                this.specialModelType.render(this.data, ItemRenderState.this.displayContext, matrices, vertexConsumers, light, overlay, this.glint != Glint.NONE);
+            } else if (this.renderLayer != null) {
+                ItemRenderer.renderItem(ItemRenderState.this.displayContext, matrices, vertexConsumers, light, overlay, this.tints, this.quads, this.renderLayer, this.glint);
             }
             matrices.pop();
-        }
-
-        boolean hasDepth() {
-            return this.model != null && this.model.hasDepth();
-        }
-
-        boolean isSideLit() {
-            return this.model != null && this.model.isSideLit();
         }
     }
 

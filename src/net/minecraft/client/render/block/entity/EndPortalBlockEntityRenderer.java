@@ -18,6 +18,7 @@ import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
 @Environment(value=EnvType.CLIENT)
@@ -30,7 +31,7 @@ implements BlockEntityRenderer<T> {
     }
 
     @Override
-    public void render(T arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(T arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         Matrix4f matrix4f = arg2.peek().getPositionMatrix();
         this.renderSides(arg, matrix4f, arg3.getBuffer(this.getLayer()));
     }

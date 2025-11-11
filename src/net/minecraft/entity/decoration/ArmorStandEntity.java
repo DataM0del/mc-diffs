@@ -29,8 +29,6 @@ import net.minecraft.entity.vehicle.AbstractMinecartEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtList;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.DamageTypeTags;
@@ -40,7 +38,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
-import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.EulerAngle;
@@ -85,11 +82,15 @@ extends LivingEntity {
         AbstractMinecartEntity lv;
         return entity instanceof AbstractMinecartEntity && (lv = (AbstractMinecartEntity)entity).isRideable();
     };
-    private final DefaultedList<ItemStack> heldItems = DefaultedList.ofSize(2, ItemStack.EMPTY);
-    private final DefaultedList<ItemStack> armorItems = DefaultedList.ofSize(4, ItemStack.EMPTY);
-    private boolean invisible;
+    private static final boolean field_57644 = false;
+    private static final int DEFAULT_DISABLED_SLOTS = 0;
+    private static final boolean field_57646 = false;
+    private static final boolean field_57647 = false;
+    private static final boolean field_57648 = false;
+    private static final boolean field_57649 = false;
+    private boolean invisible = false;
     public long lastHitTime;
-    private int disabledSlots;
+    private int disabledSlots = 0;
     private EulerAngle headRotation = DEFAULT_HEAD_ROTATION;
     private EulerAngle bodyRotation = DEFAULT_BODY_ROTATION;
     private EulerAngle leftArmRotation = DEFAULT_LEFT_ARM_ROTATION;
@@ -124,8 +125,8 @@ extends LivingEntity {
     }
 
     @Override
-    public boolean canMoveVoluntarily() {
-        return super.canMoveVoluntarily() && this.canClip();
+    public boolean canActVoluntarily() {
+        return super.canActVoluntarily() && this.canClip();
     }
 
     @Override
@@ -141,60 +142,13 @@ extends LivingEntity {
     }
 
     @Override
-    public Iterable<ItemStack> getHandItems() {
-        return this.heldItems;
-    }
-
-    @Override
-    public Iterable<ItemStack> getArmorItems() {
-        return this.armorItems;
-    }
-
-    @Override
-    public ItemStack getEquippedStack(EquipmentSlot slot) {
-        switch (slot.getType()) {
-            case HAND: {
-                return this.heldItems.get(slot.getEntitySlotId());
-            }
-            case HUMANOID_ARMOR: {
-                return this.armorItems.get(slot.getEntitySlotId());
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    @Override
     public boolean canUseSlot(EquipmentSlot slot) {
-        return slot != EquipmentSlot.BODY && !this.isSlotDisabled(slot);
-    }
-
-    @Override
-    public void equipStack(EquipmentSlot slot, ItemStack stack) {
-        this.processEquippedStack(stack);
-        switch (slot.getType()) {
-            case HAND: {
-                this.onEquipStack(slot, this.heldItems.set(slot.getEntitySlotId(), stack), stack);
-                break;
-            }
-            case HUMANOID_ARMOR: {
-                this.onEquipStack(slot, this.armorItems.set(slot.getEntitySlotId(), stack), stack);
-            }
-        }
+        return slot != EquipmentSlot.BODY && slot != EquipmentSlot.SADDLE && !this.isSlotDisabled(slot);
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        NbtList lv = new NbtList();
-        for (ItemStack lv2 : this.armorItems) {
-            lv.add(lv2.toNbtAllowEmpty(this.getRegistryManager()));
-        }
-        nbt.put("ArmorItems", lv);
-        NbtList lv3 = new NbtList();
-        for (ItemStack lv4 : this.heldItems) {
-            lv3.add(lv4.toNbtAllowEmpty(this.getRegistryManager()));
-        }
-        nbt.put("HandItems", lv3);
         nbt.putBoolean("Invisible", this.isInvisible());
         nbt.putBoolean("Small", this.isSmall());
         nbt.putBoolean("ShowArms", this.shouldShowArms());
@@ -208,69 +162,45 @@ extends LivingEntity {
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        NbtCompound lv2;
-        int i;
-        NbtList lv;
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("ArmorItems", NbtElement.LIST_TYPE)) {
-            lv = nbt.getList("ArmorItems", NbtElement.COMPOUND_TYPE);
-            for (i = 0; i < this.armorItems.size(); ++i) {
-                lv2 = lv.getCompound(i);
-                this.armorItems.set(i, ItemStack.fromNbtOrEmpty(this.getRegistryManager(), lv2));
-            }
-        }
-        if (nbt.contains("HandItems", NbtElement.LIST_TYPE)) {
-            lv = nbt.getList("HandItems", NbtElement.COMPOUND_TYPE);
-            for (i = 0; i < this.heldItems.size(); ++i) {
-                lv2 = lv.getCompound(i);
-                this.heldItems.set(i, ItemStack.fromNbtOrEmpty(this.getRegistryManager(), lv2));
-            }
-        }
-        this.setInvisible(nbt.getBoolean("Invisible"));
-        this.setSmall(nbt.getBoolean("Small"));
-        this.setShowArms(nbt.getBoolean("ShowArms"));
-        this.disabledSlots = nbt.getInt("DisabledSlots");
-        this.setHideBasePlate(nbt.getBoolean("NoBasePlate"));
-        this.setMarker(nbt.getBoolean("Marker"));
+        this.setInvisible(nbt.getBoolean("Invisible", false));
+        this.setSmall(nbt.getBoolean("Small", false));
+        this.setShowArms(nbt.getBoolean("ShowArms", false));
+        this.disabledSlots = nbt.getInt("DisabledSlots", 0);
+        this.setHideBasePlate(nbt.getBoolean("NoBasePlate", false));
+        this.setMarker(nbt.getBoolean("Marker", false));
         this.noClip = !this.canClip();
-        NbtCompound lv3 = nbt.getCompound("Pose");
-        this.readPoseNbt(lv3);
+        this.readPoseNbt(nbt.getCompoundOrEmpty("Pose"));
     }
 
-    private void readPoseNbt(NbtCompound nbt) {
-        NbtList lv = nbt.getList("Head", NbtElement.FLOAT_TYPE);
-        this.setHeadRotation(lv.isEmpty() ? DEFAULT_HEAD_ROTATION : new EulerAngle(lv));
-        NbtList lv2 = nbt.getList("Body", NbtElement.FLOAT_TYPE);
-        this.setBodyRotation(lv2.isEmpty() ? DEFAULT_BODY_ROTATION : new EulerAngle(lv2));
-        NbtList lv3 = nbt.getList("LeftArm", NbtElement.FLOAT_TYPE);
-        this.setLeftArmRotation(lv3.isEmpty() ? DEFAULT_LEFT_ARM_ROTATION : new EulerAngle(lv3));
-        NbtList lv4 = nbt.getList("RightArm", NbtElement.FLOAT_TYPE);
-        this.setRightArmRotation(lv4.isEmpty() ? DEFAULT_RIGHT_ARM_ROTATION : new EulerAngle(lv4));
-        NbtList lv5 = nbt.getList("LeftLeg", NbtElement.FLOAT_TYPE);
-        this.setLeftLegRotation(lv5.isEmpty() ? DEFAULT_LEFT_LEG_ROTATION : new EulerAngle(lv5));
-        NbtList lv6 = nbt.getList("RightLeg", NbtElement.FLOAT_TYPE);
-        this.setRightLegRotation(lv6.isEmpty() ? DEFAULT_RIGHT_LEG_ROTATION : new EulerAngle(lv6));
+    private void readPoseNbt(NbtCompound arg) {
+        this.setHeadRotation(arg.get("Head", EulerAngle.CODEC).orElse(DEFAULT_HEAD_ROTATION));
+        this.setBodyRotation(arg.get("Body", EulerAngle.CODEC).orElse(DEFAULT_BODY_ROTATION));
+        this.setLeftArmRotation(arg.get("LeftArm", EulerAngle.CODEC).orElse(DEFAULT_LEFT_ARM_ROTATION));
+        this.setRightArmRotation(arg.get("RightArm", EulerAngle.CODEC).orElse(DEFAULT_RIGHT_ARM_ROTATION));
+        this.setLeftLegRotation(arg.get("LeftLeg", EulerAngle.CODEC).orElse(DEFAULT_LEFT_LEG_ROTATION));
+        this.setRightLegRotation(arg.get("RightLeg", EulerAngle.CODEC).orElse(DEFAULT_RIGHT_LEG_ROTATION));
     }
 
     private NbtCompound poseToNbt() {
         NbtCompound lv = new NbtCompound();
         if (!DEFAULT_HEAD_ROTATION.equals(this.headRotation)) {
-            lv.put("Head", this.headRotation.toNbt());
+            lv.put("Head", EulerAngle.CODEC, this.headRotation);
         }
         if (!DEFAULT_BODY_ROTATION.equals(this.bodyRotation)) {
-            lv.put("Body", this.bodyRotation.toNbt());
+            lv.put("Body", EulerAngle.CODEC, this.bodyRotation);
         }
         if (!DEFAULT_LEFT_ARM_ROTATION.equals(this.leftArmRotation)) {
-            lv.put("LeftArm", this.leftArmRotation.toNbt());
+            lv.put("LeftArm", EulerAngle.CODEC, this.leftArmRotation);
         }
         if (!DEFAULT_RIGHT_ARM_ROTATION.equals(this.rightArmRotation)) {
-            lv.put("RightArm", this.rightArmRotation.toNbt());
+            lv.put("RightArm", EulerAngle.CODEC, this.rightArmRotation);
         }
         if (!DEFAULT_LEFT_LEG_ROTATION.equals(this.leftLegRotation)) {
-            lv.put("LeftLeg", this.leftLegRotation.toNbt());
+            lv.put("LeftLeg", EulerAngle.CODEC, this.leftLegRotation);
         }
         if (!DEFAULT_RIGHT_LEG_ROTATION.equals(this.rightLegRotation)) {
-            lv.put("RightLeg", this.rightLegRotation.toNbt());
+            lv.put("RightLeg", EulerAngle.CODEC, this.rightLegRotation);
         }
         return lv;
     }
@@ -458,7 +388,7 @@ extends LivingEntity {
     public void handleStatus(byte status) {
         if (status == EntityStatuses.HIT_ARMOR_STAND) {
             if (this.getWorld().isClient) {
-                this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMOR_STAND_HIT, this.getSoundCategory(), 0.3f, 1.0f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ARMOR_STAND_HIT, this.getSoundCategory(), 0.3f, 1.0f, false);
                 this.lastHitTime = this.getWorld().getTime();
             }
         } else {
@@ -500,21 +430,12 @@ extends LivingEntity {
     }
 
     private void onBreak(ServerWorld world, DamageSource damageSource) {
-        ItemStack lv;
-        int i;
         this.playBreakSound();
         this.drop(world, damageSource);
-        for (i = 0; i < this.heldItems.size(); ++i) {
-            lv = this.heldItems.get(i);
-            if (lv.isEmpty()) continue;
-            Block.dropStack(this.getWorld(), this.getBlockPos().up(), lv);
-            this.heldItems.set(i, ItemStack.EMPTY);
-        }
-        for (i = 0; i < this.armorItems.size(); ++i) {
-            lv = this.armorItems.get(i);
-            if (lv.isEmpty()) continue;
-            Block.dropStack(this.getWorld(), this.getBlockPos().up(), lv);
-            this.armorItems.set(i, ItemStack.EMPTY);
+        for (EquipmentSlot lv : EquipmentSlot.VALUES) {
+            ItemStack lv2 = this.equipment.put(lv, ItemStack.EMPTY);
+            if (lv2.isEmpty()) continue;
+            Block.dropStack(this.getWorld(), this.getBlockPos().up(), lv2);
         }
     }
 
@@ -523,10 +444,9 @@ extends LivingEntity {
     }
 
     @Override
-    protected float turnHead(float bodyRotation, float headRotation) {
-        this.prevBodyYaw = this.prevYaw;
+    protected void turnHead(float bodyRotation) {
+        this.lastBodyYaw = this.lastYaw;
         this.bodyYaw = this.getYaw();
-        return 0.0f;
     }
 
     @Override
@@ -539,14 +459,14 @@ extends LivingEntity {
 
     @Override
     public void setBodyYaw(float bodyYaw) {
-        this.prevBodyYaw = this.prevYaw = bodyYaw;
-        this.prevHeadYaw = this.headYaw = bodyYaw;
+        this.lastBodyYaw = this.lastYaw = bodyYaw;
+        this.lastHeadYaw = this.headYaw = bodyYaw;
     }
 
     @Override
     public void setHeadYaw(float headYaw) {
-        this.prevBodyYaw = this.prevYaw = headYaw;
-        this.prevHeadYaw = this.headYaw = headYaw;
+        this.lastBodyYaw = this.lastYaw = headYaw;
+        this.lastHeadYaw = this.headYaw = headYaw;
     }
 
     @Override
@@ -717,9 +637,16 @@ extends LivingEntity {
         return super.canHit() && !this.isMarker();
     }
 
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
     @Override
     public boolean handleAttack(Entity attacker) {
-        return attacker instanceof PlayerEntity && !this.getWorld().canPlayerModifyAt((PlayerEntity)attacker, this.getBlockPos());
+        if (!(attacker instanceof PlayerEntity)) return false;
+        PlayerEntity lv = (PlayerEntity)attacker;
+        if (this.getWorld().canEntityModifyAt(lv, this.getBlockPos())) return false;
+        return true;
     }
 
     @Override
@@ -780,7 +707,7 @@ extends LivingEntity {
     }
 
     @Override
-    public Vec3d getClientCameraPosVec(float tickDelta) {
+    public Vec3d getClientCameraPosVec(float tickProgress) {
         if (this.isMarker()) {
             Box lv = this.getDimensions(false).getBoxAt(this.getPos());
             BlockPos lv2 = this.getBlockPos();
@@ -796,7 +723,7 @@ extends LivingEntity {
             }
             return Vec3d.ofCenter(lv2);
         }
-        return super.getClientCameraPosVec(tickDelta);
+        return super.getClientCameraPosVec(tickProgress);
     }
 
     @Override

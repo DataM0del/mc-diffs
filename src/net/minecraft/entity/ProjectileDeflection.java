@@ -16,7 +16,7 @@ public interface ProjectileDeflection {
         float f = 170.0f + random.nextFloat() * 20.0f;
         projectile.setVelocity(projectile.getVelocity().multiply(-0.5));
         projectile.setYaw(projectile.getYaw() + f);
-        projectile.prevYaw += f;
+        projectile.lastYaw += f;
         projectile.velocityDirty = true;
     };
     public static final ProjectileDeflection REDIRECTED = (projectile, hitEntity, random) -> {

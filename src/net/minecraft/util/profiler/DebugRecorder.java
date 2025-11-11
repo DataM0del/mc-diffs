@@ -53,13 +53,13 @@ implements Recorder {
     private DebugRecorder(SamplerSource samplerSource, LongSupplier timeGetter, Executor dumpExecutor, RecordDumper dumper, Consumer<ProfileResult> resultConsumer, Consumer<Path> dumpConsumer) {
         this.samplerSource = samplerSource;
         this.timeGetter = timeGetter;
-        this.timeTracker = new TickTimeTracker(timeGetter, () -> this.ticks);
+        this.timeTracker = new TickTimeTracker(timeGetter, () -> this.ticks, () -> false);
         this.dumpExecutor = dumpExecutor;
         this.dumper = dumper;
         this.resultConsumer = resultConsumer;
         this.dumpConsumer = globalDumpConsumer == null ? dumpConsumer : dumpConsumer.andThen(globalDumpConsumer);
         this.endTime = timeGetter.getAsLong() + TimeUnit.NANOSECONDS.convert(10L, TimeUnit.SECONDS);
-        this.profiler = new ProfilerSystem(this.timeGetter, () -> this.ticks, false);
+        this.profiler = new ProfilerSystem(this.timeGetter, () -> this.ticks, () -> true);
         this.timeTracker.enable();
     }
 
@@ -115,7 +115,7 @@ implements Recorder {
             this.dump(lv3);
             return;
         }
-        this.profiler = new ProfilerSystem(this.timeGetter, () -> this.ticks, false);
+        this.profiler = new ProfilerSystem(this.timeGetter, () -> this.ticks, () -> true);
     }
 
     @Override

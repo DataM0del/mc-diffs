@@ -33,7 +33,8 @@ import net.minecraft.world.WorldAccess;
 public class EndermiteEntity
 extends HostileEntity {
     private static final int DESPAWN_TIME = 2400;
-    private int lifeTime;
+    private static final int DEFAULT_LIFETIME = 0;
+    private int lifeTime = 0;
 
     public EndermiteEntity(EntityType<? extends EndermiteEntity> arg, World arg2) {
         super((EntityType<? extends HostileEntity>)arg, arg2);
@@ -84,7 +85,7 @@ extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.lifeTime = nbt.getInt("Lifetime");
+        this.lifeTime = nbt.getInt("Lifetime", 0);
     }
 
     @Override
@@ -110,7 +111,7 @@ extends HostileEntity {
         super.tickMovement();
         if (this.getWorld().isClient) {
             for (int i = 0; i < 2; ++i) {
-                this.getWorld().addParticle(ParticleTypes.PORTAL, this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), (this.random.nextDouble() - 0.5) * 2.0, -this.random.nextDouble(), (this.random.nextDouble() - 0.5) * 2.0);
+                this.getWorld().addParticleClient(ParticleTypes.PORTAL, this.getParticleX(0.5), this.getRandomBodyY(), this.getParticleZ(0.5), (this.random.nextDouble() - 0.5) * 2.0, -this.random.nextDouble(), (this.random.nextDouble() - 0.5) * 2.0);
             }
         } else {
             if (!this.isPersistent()) {

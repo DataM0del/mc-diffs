@@ -51,11 +51,11 @@ extends HeldItemFeatureRenderer<S, M> {
 
     private void renderSpyglass(ItemRenderState spyglassState, Arm arm, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
         matrices.push();
-        ((Model)this.getContextModel()).getRootPart().rotate(matrices);
+        ((Model)this.getContextModel()).getRootPart().applyTransform(matrices);
         ModelPart lv = ((ModelWithHead)this.getContextModel()).getHead();
         float f = lv.pitch;
         lv.pitch = MathHelper.clamp(lv.pitch, -0.5235988f, 1.5707964f);
-        lv.rotate(matrices);
+        lv.applyTransform(matrices);
         lv.pitch = f;
         HeadFeatureRenderer.translate(matrices, HeadFeatureRenderer.HeadTransformation.DEFAULT);
         boolean bl = arm == Arm.LEFT;

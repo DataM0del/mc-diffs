@@ -137,12 +137,12 @@ extends EntityRenderer<T, ST> {
         return -camera.getPitch();
     }
 
-    private static <T extends DisplayEntity> float lerpYaw(T entity, float delta) {
-        return entity.getLerpedYaw(delta);
+    private static <T extends DisplayEntity> float lerpYaw(T entity, float deltaTicks) {
+        return entity.getLerpedYaw(deltaTicks);
     }
 
-    private static <T extends DisplayEntity> float lerpPitch(T entity, float delta) {
-        return entity.getLerpedPitch(delta);
+    private static <T extends DisplayEntity> float lerpPitch(T entity, float deltaTicks) {
+        return entity.getLerpedPitch(deltaTicks);
     }
 
     protected abstract void render(ST var1, MatrixStack var2, VertexConsumerProvider var3, int var4, float var5);

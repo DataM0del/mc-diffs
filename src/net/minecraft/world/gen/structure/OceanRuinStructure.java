@@ -12,6 +12,7 @@ import net.minecraft.structure.OceanRuinGenerator;
 import net.minecraft.structure.StructurePiecesCollector;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.gen.structure.Structure;
@@ -53,6 +54,8 @@ extends Structure {
         COLD("cold");
 
         public static final Codec<BiomeTemperature> CODEC;
+        @Deprecated
+        public static final Codec<BiomeTemperature> ENUM_NAME_CODEC;
         private final String name;
 
         private BiomeTemperature(String name) {
@@ -70,6 +73,7 @@ extends Structure {
 
         static {
             CODEC = StringIdentifiable.createCodec(BiomeTemperature::values);
+            ENUM_NAME_CODEC = Codecs.enumByName(BiomeTemperature::valueOf);
         }
     }
 }

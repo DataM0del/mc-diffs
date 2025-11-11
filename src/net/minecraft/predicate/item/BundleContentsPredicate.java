@@ -12,7 +12,7 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BundleContentsComponent;
 import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.collection.CollectionPredicate;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.predicate.item.ItemPredicate;
 
 public record BundleContentsPredicate(Optional<CollectionPredicate<ItemStack, ItemPredicate>> items) implements ComponentSubPredicate<BundleContentsComponent>
@@ -25,8 +25,8 @@ public record BundleContentsPredicate(Optional<CollectionPredicate<ItemStack, It
     }
 
     @Override
-    public boolean test(ItemStack arg, BundleContentsComponent arg2) {
-        return !this.items.isPresent() || this.items.get().test(arg2.iterate());
+    public boolean test(BundleContentsComponent arg) {
+        return !this.items.isPresent() || this.items.get().test(arg.iterate());
     }
 }
 

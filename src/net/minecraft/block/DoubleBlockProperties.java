@@ -14,7 +14,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.WorldAccess;
 
 public class DoubleBlockProperties {
-    public static <S extends BlockEntity> PropertySource<S> toPropertySource(BlockEntityType<S> blockEntityType, Function<BlockState, Type> typeMapper, Function<BlockState, Direction> directionMapper, Property<Direction> arg2, BlockState state, WorldAccess world, BlockPos pos, BiPredicate<WorldAccess, BlockPos> fallbackTester) {
+    public static <S extends BlockEntity> PropertySource<S> toPropertySource(BlockEntityType<S> blockEntityType, Function<BlockState, Type> typeMapper, Function<BlockState, Direction> directionMapper, Property<Direction> facingProperty, BlockState state, WorldAccess world, BlockPos pos, BiPredicate<WorldAccess, BlockPos> fallbackTester) {
         Type lv5;
         boolean bl2;
         S lv = blockEntityType.get(world, pos);
@@ -32,7 +32,7 @@ public class DoubleBlockProperties {
         }
         BlockPos lv3 = pos.offset(directionMapper.apply(state));
         BlockState lv4 = world.getBlockState(lv3);
-        if (lv4.isOf(state.getBlock()) && (lv5 = typeMapper.apply(lv4)) != Type.SINGLE && lv2 != lv5 && lv4.get(arg2) == state.get(arg2)) {
+        if (lv4.isOf(state.getBlock()) && (lv5 = typeMapper.apply(lv4)) != Type.SINGLE && lv2 != lv5 && lv4.get(facingProperty) == state.get(facingProperty)) {
             if (fallbackTester.test(world, lv3)) {
                 return PropertyRetriever::getFallback;
             }

@@ -9,12 +9,14 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.test.GameTestException;
 import net.minecraft.test.GameTestState;
+import net.minecraft.test.TestException;
 import net.minecraft.test.TimedTask;
+import net.minecraft.text.Text;
 
 public class TimedTaskRunner {
     final GameTestState test;
     private final List<TimedTask> tasks = Lists.newArrayList();
-    private long tick;
+    private int tick;
 
     TimedTaskRunner(GameTestState gameTest) {
         this.test = gameTest;
@@ -42,8 +44,8 @@ public class TimedTaskRunner {
 
     public TimedTaskRunner expectMinDurationAndRun(int minDuration, Runnable task) {
         this.tasks.add(TimedTask.create(() -> {
-            if (this.test.getTick() < this.tick + (long)minDuration) {
-                throw new GameTestException("Test timed out before sequence completed");
+            if (this.test.getTick() < this.tick + minDuration) {
+                throw new GameTestException(Text.translatable("test.error.sequence.not_completed"), this.test.getTick());
             }
             this.tryRun(task);
         }));
@@ -52,9 +54,9 @@ public class TimedTaskRunner {
 
     public TimedTaskRunner expectMinDurationOrRun(int minDuration, Runnable task) {
         this.tasks.add(TimedTask.create(() -> {
-            if (this.test.getTick() < this.tick + (long)minDuration) {
+            if (this.test.getTick() < this.tick + minDuration) {
                 this.tryRun(task);
-                throw new GameTestException("Test timed out before sequence completed");
+                throw new GameTestException(Text.translatable("test.error.sequence.not_completed"), this.test.getTick());
             }
         }));
         return this;
@@ -64,8 +66,8 @@ public class TimedTaskRunner {
         this.tasks.add(TimedTask.create(this.test::completeIfSuccessful));
     }
 
-    public void fail(Supplier<Exception> exceptionSupplier) {
-        this.tasks.add(TimedTask.create(() -> this.test.fail((Throwable)exceptionSupplier.get())));
+    public void fail(Supplier<TestException> exceptionSupplier) {
+        this.tasks.add(TimedTask.create(() -> this.test.fail((TestException)exceptionSupplier.get())));
     }
 
     public Trigger createAndAddTrigger() {
@@ -74,7 +76,7 @@ public class TimedTaskRunner {
         return lv;
     }
 
-    public void runSilently(long tick) {
+    public void runSilently(int tick) {
         try {
             this.runTasks(tick);
         } catch (GameTestException gameTestException) {
@@ -82,7 +84,7 @@ public class TimedTaskRunner {
         }
     }
 
-    public void runReported(long tick) {
+    public void runReported(int tick) {
         try {
             this.runTasks(tick);
         } catch (GameTestException lv) {
@@ -98,39 +100,39 @@ public class TimedTaskRunner {
         }
     }
 
-    private void runTasks(long tick) {
+    private void runTasks(int tick) {
         Iterator<TimedTask> iterator = this.tasks.iterator();
         while (iterator.hasNext()) {
             TimedTask lv = iterator.next();
             lv.task.run();
             iterator.remove();
-            long m = tick - this.tick;
-            long n = this.tick;
+            int j = tick - this.tick;
+            int k = this.tick;
             this.tick = tick;
-            if (lv.duration == null || lv.duration == m) continue;
-            this.test.fail(new GameTestException("Succeeded in invalid tick: expected " + (n + lv.duration) + ", but current tick is " + tick));
+            if (lv.duration == null || lv.duration == (long)j) continue;
+            this.test.fail(new GameTestException(Text.translatable("test.error.sequence.invalid_tick", (long)k + lv.duration), tick));
             break;
         }
     }
 
     public class Trigger {
-        private static final long UNTRIGGERED_TICK = -1L;
-        private long triggeredTick = -1L;
+        private static final int UNTRIGGERED_TICK = -1;
+        private int triggeredTick = -1;
 
-        void trigger(long tick) {
-            if (this.triggeredTick != -1L) {
+        void trigger(int tick) {
+            if (this.triggeredTick != -1) {
                 throw new IllegalStateException("Condition already triggered at " + this.triggeredTick);
             }
             this.triggeredTick = tick;
         }
 
         public void checkTrigger() {
-            long l = TimedTaskRunner.this.test.getTick();
-            if (this.triggeredTick != l) {
-                if (this.triggeredTick == -1L) {
-                    throw new GameTestException("Condition not triggered (t=" + l + ")");
+            int i = TimedTaskRunner.this.test.getTick();
+            if (this.triggeredTick != i) {
+                if (this.triggeredTick == -1) {
+                    throw new GameTestException(Text.translatable("test.error.sequence.condition_not_triggered"), i);
                 }
-                throw new GameTestException("Condition triggered at " + this.triggeredTick + ", (t=" + l + ")");
+                throw new GameTestException(Text.translatable("test.error.sequence.condition_already_triggered", this.triggeredTick), i);
             }
         }
     }

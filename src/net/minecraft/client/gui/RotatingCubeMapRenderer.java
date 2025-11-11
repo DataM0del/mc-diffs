@@ -28,8 +28,8 @@ public class RotatingCubeMapRenderer {
         this.client = MinecraftClient.getInstance();
     }
 
-    public void render(DrawContext context, int width, int height, float alpha, float tickDelta) {
-        float h = this.client.getRenderTickCounter().getLastDuration();
+    public void render(DrawContext context, int width, int height, float alpha, float tickProgress) {
+        float h = this.client.getRenderTickCounter().getFixedDeltaTicks();
         float k = (float)((double)h * this.client.options.getPanoramaSpeed().getValue());
         this.pitch = RotatingCubeMapRenderer.wrapOnce(this.pitch + k * 0.1f, 360.0f);
         context.draw();

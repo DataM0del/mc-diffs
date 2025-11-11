@@ -41,7 +41,12 @@ extends Slot {
 
     @Override
     public boolean canInsert(ItemStack stack) {
-        return this.equipmentSlot == this.entity.getPreferredEquipmentSlot(stack);
+        return this.entity.canEquip(stack, this.equipmentSlot);
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return this.entity.canUseSlot(this.equipmentSlot);
     }
 
     @Override

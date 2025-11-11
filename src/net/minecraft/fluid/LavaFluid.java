@@ -9,6 +9,9 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.FluidBlock;
+import net.minecraft.entity.CollisionEvent;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.fluid.FlowableFluid;
 import net.minecraft.fluid.Fluid;
 import net.minecraft.fluid.FluidState;
@@ -61,11 +64,11 @@ extends FlowableFluid {
                 double d = (double)pos.getX() + random.nextDouble();
                 double e = (double)pos.getY() + 1.0;
                 double f = (double)pos.getZ() + random.nextDouble();
-                world.addParticle(ParticleTypes.LAVA, d, e, f, 0.0, 0.0, 0.0);
-                world.playSound(d, e, f, SoundEvents.BLOCK_LAVA_POP, SoundCategory.BLOCKS, 0.2f + random.nextFloat() * 0.2f, 0.9f + random.nextFloat() * 0.15f, false);
+                world.addParticleClient(ParticleTypes.LAVA, d, e, f, 0.0, 0.0, 0.0);
+                world.playSoundClient(d, e, f, SoundEvents.BLOCK_LAVA_POP, SoundCategory.AMBIENT, 0.2f + random.nextFloat() * 0.2f, 0.9f + random.nextFloat() * 0.15f, false);
             }
             if (random.nextInt(200) == 0) {
-                world.playSound(pos.getX(), (double)pos.getY(), (double)pos.getZ(), SoundEvents.BLOCK_LAVA_AMBIENT, SoundCategory.BLOCKS, 0.2f + random.nextFloat() * 0.2f, 0.9f + random.nextFloat() * 0.15f, false);
+                world.playSoundClient(pos.getX(), pos.getY(), pos.getZ(), SoundEvents.BLOCK_LAVA_AMBIENT, SoundCategory.AMBIENT, 0.2f + random.nextFloat() * 0.2f, 0.9f + random.nextFloat() * 0.15f, false);
             }
         }
     }
@@ -73,6 +76,9 @@ extends FlowableFluid {
     @Override
     public void onRandomTick(ServerWorld world, BlockPos pos, FluidState state, Random random) {
         if (!world.getGameRules().getBoolean(GameRules.DO_FIRE_TICK)) {
+            return;
+        }
+        if (!world.getGameRules().getBoolean(GameRules.ALLOW_FIRE_TICKS_AWAY_FROM_PLAYER) && !world.shouldTickBlockAt(pos)) {
             return;
         }
         int i = random.nextInt(3);
@@ -101,6 +107,12 @@ extends FlowableFluid {
                 world.setBlockState(lv3.up(), AbstractFireBlock.getState(world, lv3));
             }
         }
+    }
+
+    @Override
+    protected void onEntityCollision(World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+        handler.addEvent(CollisionEvent.LAVA_IGNITE);
+        handler.addPostCallback(CollisionEvent.LAVA_IGNITE, Entity::setOnFireFromLava);
     }
 
     private boolean canLightFire(WorldView world, BlockPos pos) {

@@ -26,7 +26,7 @@ public enum MapPostProcessingComponent {
     }
 
     static {
-        ID_TO_VALUE = ValueLists.createIdToValueFunction(MapPostProcessingComponent::getId, MapPostProcessingComponent.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        ID_TO_VALUE = ValueLists.createIndexToValueFunction(MapPostProcessingComponent::getId, MapPostProcessingComponent.values(), ValueLists.OutOfBoundsHandling.ZERO);
         PACKET_CODEC = PacketCodecs.indexed(ID_TO_VALUE, MapPostProcessingComponent::getId);
     }
 }

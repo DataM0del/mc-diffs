@@ -41,7 +41,7 @@ implements TestCompletionListener {
     private Element addTestCase(GameTestState test, String name) {
         Element element = this.document.createElement("testcase");
         element.setAttribute("name", name);
-        element.setAttribute("classname", test.getTemplateName());
+        element.setAttribute("classname", test.getStructure().toString());
         element.setAttribute("time", String.valueOf((double)test.getElapsedMilliseconds() / 1000.0));
         this.testSuiteElement.appendChild(element);
         return element;
@@ -49,17 +49,17 @@ implements TestCompletionListener {
 
     @Override
     public void onTestFailed(GameTestState test) {
-        String string = test.getTemplatePath();
+        String string = test.getId().toString();
         String string2 = test.getThrowable().getMessage();
         Element element = this.document.createElement(test.isRequired() ? "failure" : "skipped");
-        element.setAttribute("message", "(" + test.getOrigin().toShortString() + ") " + string2);
+        element.setAttribute("message", "(" + test.getPos().toShortString() + ") " + string2);
         Element element2 = this.addTestCase(test, string);
         element2.appendChild(element);
     }
 
     @Override
     public void onTestPassed(GameTestState test) {
-        String string = test.getTemplatePath();
+        String string = test.getId().toString();
         this.addTestCase(test, string);
     }
 

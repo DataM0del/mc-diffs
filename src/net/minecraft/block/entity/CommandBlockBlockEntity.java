@@ -10,6 +10,7 @@ import net.minecraft.block.CommandBlock;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.component.ComponentMap;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryWrapper;
@@ -23,9 +24,12 @@ import net.minecraft.world.CommandBlockExecutor;
 
 public class CommandBlockBlockEntity
 extends BlockEntity {
-    private boolean powered;
-    private boolean auto;
-    private boolean conditionMet;
+    private static final boolean DEFAULT_POWERED = false;
+    private static final boolean DEFAULT_AUTO = false;
+    private static final boolean DEFAULT_CONDITION_MET = false;
+    private boolean powered = false;
+    private boolean auto = false;
+    private boolean conditionMet = false;
     private final CommandBlockExecutor commandExecutor = new CommandBlockExecutor(){
 
         @Override
@@ -79,9 +83,9 @@ extends BlockEntity {
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
         this.commandExecutor.readNbt(nbt, registries);
-        this.powered = nbt.getBoolean("powered");
-        this.conditionMet = nbt.getBoolean("conditionMet");
-        this.setAuto(nbt.getBoolean("auto"));
+        this.powered = nbt.getBoolean("powered", false);
+        this.conditionMet = nbt.getBoolean("conditionMet", false);
+        this.setAuto(nbt.getBoolean("auto", false));
     }
 
     public CommandBlockExecutor getCommandExecutor() {
@@ -160,7 +164,7 @@ extends BlockEntity {
     }
 
     @Override
-    protected void readComponents(BlockEntity.ComponentsAccess components) {
+    protected void readComponents(ComponentsAccess components) {
         super.readComponents(components);
         this.commandExecutor.setCustomName(components.get(DataComponentTypes.CUSTOM_NAME));
     }

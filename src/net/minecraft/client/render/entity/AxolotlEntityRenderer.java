@@ -28,7 +28,7 @@ public class AxolotlEntityRenderer
 extends AgeableMobEntityRenderer<AxolotlEntity, AxolotlEntityRenderState, AxolotlEntityModel> {
     private static final Map<AxolotlEntity.Variant, Identifier> TEXTURES = Util.make(Maps.newHashMap(), variants -> {
         for (AxolotlEntity.Variant lv : AxolotlEntity.Variant.values()) {
-            variants.put(lv, Identifier.ofVanilla(String.format(Locale.ROOT, "textures/entity/axolotl/axolotl_%s.png", lv.getName())));
+            variants.put(lv, Identifier.ofVanilla(String.format(Locale.ROOT, "textures/entity/axolotl/axolotl_%s.png", lv.getId())));
         }
     });
 

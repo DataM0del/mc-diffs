@@ -3,13 +3,17 @@
  */
 package net.minecraft.scoreboard;
 
-import java.util.Arrays;
+import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.Collection;
-import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.function.IntFunction;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.function.ValueLists;
 import org.jetbrains.annotations.Nullable;
 
 public abstract class AbstractTeam {
@@ -38,65 +42,71 @@ public abstract class AbstractTeam {
 
     public abstract CollisionRule getCollisionRule();
 
-    public static enum CollisionRule {
+    public static enum CollisionRule implements StringIdentifiable
+    {
         ALWAYS("always", 0),
         NEVER("never", 1),
         PUSH_OTHER_TEAMS("pushOtherTeams", 2),
         PUSH_OWN_TEAM("pushOwnTeam", 3);
 
-        private static final Map<String, CollisionRule> COLLISION_RULES;
+        public static final Codec<CollisionRule> CODEC;
+        private static final IntFunction<CollisionRule> INDEX_MAPPER;
+        public static final PacketCodec<ByteBuf, CollisionRule> PACKET_CODEC;
         public final String name;
-        public final int value;
+        public final int index;
 
-        @Nullable
-        public static CollisionRule getRule(String name) {
-            return COLLISION_RULES.get(name);
-        }
-
-        private CollisionRule(String name, int value) {
+        private CollisionRule(String name, int index) {
             this.name = name;
-            this.value = value;
+            this.index = index;
         }
 
         public Text getDisplayName() {
             return Text.translatable("team.collision." + this.name);
         }
 
+        @Override
+        public String asString() {
+            return this.name;
+        }
+
         static {
-            COLLISION_RULES = Arrays.stream(CollisionRule.values()).collect(Collectors.toMap(collisionRule -> collisionRule.name, arg -> arg));
+            CODEC = StringIdentifiable.createCodec(CollisionRule::values);
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(collisionRule -> collisionRule.index, CollisionRule.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, collisionRule -> collisionRule.index);
         }
     }
 
-    public static enum VisibilityRule {
+    public static enum VisibilityRule implements StringIdentifiable
+    {
         ALWAYS("always", 0),
         NEVER("never", 1),
         HIDE_FOR_OTHER_TEAMS("hideForOtherTeams", 2),
         HIDE_FOR_OWN_TEAM("hideForOwnTeam", 3);
 
-        private static final Map<String, VisibilityRule> VISIBILITY_RULES;
+        public static final Codec<VisibilityRule> CODEC;
+        private static final IntFunction<VisibilityRule> INDEX_MAPPER;
+        public static final PacketCodec<ByteBuf, VisibilityRule> PACKET_CODEC;
         public final String name;
-        public final int value;
+        public final int index;
 
-        public static String[] getKeys() {
-            return VISIBILITY_RULES.keySet().toArray(new String[0]);
-        }
-
-        @Nullable
-        public static VisibilityRule getRule(String name) {
-            return VISIBILITY_RULES.get(name);
-        }
-
-        private VisibilityRule(String name, int value) {
+        private VisibilityRule(String name, int index) {
             this.name = name;
-            this.value = value;
+            this.index = index;
         }
 
         public Text getDisplayName() {
             return Text.translatable("team.visibility." + this.name);
         }
 
+        @Override
+        public String asString() {
+            return this.name;
+        }
+
         static {
-            VISIBILITY_RULES = Arrays.stream(VisibilityRule.values()).collect(Collectors.toMap(visibilityRule -> visibilityRule.name, arg -> arg));
+            CODEC = StringIdentifiable.createCodec(VisibilityRule::values);
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(visibilityRule -> visibilityRule.index, VisibilityRule.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, visibilityRule -> visibilityRule.index);
         }
     }
 }

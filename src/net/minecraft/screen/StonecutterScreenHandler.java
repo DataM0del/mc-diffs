@@ -74,7 +74,7 @@ extends ScreenHandler {
 
             @Override
             public void onTakeItem(PlayerEntity player, ItemStack stack) {
-                stack.onCraftByPlayer(player.getWorld(), player, stack.getCount());
+                stack.onCraftByPlayer(player, stack.getCount());
                 StonecutterScreenHandler.this.output.unlockLastRecipe(player, this.getInputStacks());
                 ItemStack lv = StonecutterScreenHandler.this.inputSlot.takeStack(1);
                 if (!lv.isEmpty()) {
@@ -191,7 +191,7 @@ extends ScreenHandler {
             Item lv4 = lv3.getItem();
             lv = lv3.copy();
             if (slot == 1) {
-                lv4.onCraftByPlayer(lv3, player.getWorld(), player);
+                lv4.onCraftByPlayer(lv3, player);
                 if (!this.insertItem(lv3, 2, 38, true)) {
                     return ItemStack.EMPTY;
                 }

@@ -16,11 +16,12 @@ import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.render.item.ItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class CampfireBlockEntityRenderer
@@ -33,7 +34,7 @@ implements BlockEntityRenderer<CampfireBlockEntity> {
     }
 
     @Override
-    public void render(CampfireBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(CampfireBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         Direction lv = arg.getCachedState().get(CampfireBlock.FACING);
         DefaultedList<ItemStack> lv2 = arg.getItemsBeingCooked();
         int k = (int)arg.getPos().asLong();
@@ -48,7 +49,7 @@ implements BlockEntityRenderer<CampfireBlockEntity> {
             arg2.multiply(RotationAxis.POSITIVE_X.rotationDegrees(90.0f));
             arg2.translate(-0.3125f, -0.3125f, 0.0f);
             arg2.scale(0.375f, 0.375f, 0.375f);
-            this.itemRenderer.renderItem(lv3, ModelTransformationMode.FIXED, i, j, arg2, arg3, arg.getWorld(), k + l);
+            this.itemRenderer.renderItem(lv3, ItemDisplayContext.FIXED, i, j, arg2, arg3, arg.getWorld(), k + l);
             arg2.pop();
         }
     }

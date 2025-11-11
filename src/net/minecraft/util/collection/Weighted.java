@@ -4,46 +4,38 @@
 package net.minecraft.util.collection;
 
 import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.util.collection.Weight;
+import java.util.function.Function;
+import net.minecraft.SharedConstants;
+import net.minecraft.util.Util;
+import net.minecraft.util.dynamic.Codecs;
+import org.slf4j.Logger;
 
-public interface Weighted {
-    public Weight getWeight();
+public record Weighted<T>(T value, int weight) {
+    private static final Logger LOGGER = LogUtils.getLogger();
 
-    public static <T> Present<T> of(T data, int weight) {
-        return new Present<T>(data, Weight.of(weight));
-    }
-
-    public record Present<T>(T data, Weight weight) implements Weighted
-    {
-        @Override
-        public Weight getWeight() {
-            return this.weight;
+    public Weighted {
+        if (weight < 0) {
+            throw Util.getFatalOrPause(new IllegalArgumentException("Weight should be >= 0"));
         }
-
-        public static <E> Codec<Present<E>> createCodec(Codec<E> dataCodec) {
-            return RecordCodecBuilder.create(instance -> instance.group(((MapCodec)dataCodec.fieldOf("data")).forGetter(Present::data), ((MapCodec)Weight.CODEC.fieldOf("weight")).forGetter(Present::weight)).apply((Applicative<Present, ?>)instance, Present::new));
+        if (weight == 0 && SharedConstants.isDevelopment) {
+            LOGGER.warn("Found 0 weight, make sure this is intentional!");
         }
     }
 
-    public static class Absent
-    implements Weighted {
-        private final Weight weight;
+    public static <E> Codec<Weighted<E>> createCodec(Codec<E> dataCodec) {
+        return Weighted.createCodec(dataCodec.fieldOf("data"));
+    }
 
-        public Absent(int weight) {
-            this.weight = Weight.of(weight);
-        }
+    public static <E> Codec<Weighted<E>> createCodec(MapCodec<E> dataCodec) {
+        return RecordCodecBuilder.create(instance -> instance.group(dataCodec.forGetter(Weighted::value), ((MapCodec)Codecs.NON_NEGATIVE_INT.fieldOf("weight")).forGetter(Weighted::weight)).apply((Applicative<Weighted, ?>)instance, Weighted::new));
+    }
 
-        public Absent(Weight weight) {
-            this.weight = weight;
-        }
-
-        @Override
-        public Weight getWeight() {
-            return this.weight;
-        }
+    public <U> Weighted<U> transform(Function<T, U> function) {
+        return new Weighted<U>(function.apply(this.value()), this.weight);
     }
 }
 

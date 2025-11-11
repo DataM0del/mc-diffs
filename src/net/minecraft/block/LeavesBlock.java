@@ -32,22 +32,21 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
 
-public class LeavesBlock
+public abstract class LeavesBlock
 extends Block
 implements Waterloggable {
-    public static final MapCodec<LeavesBlock> CODEC = LeavesBlock.createCodec(LeavesBlock::new);
     public static final int MAX_DISTANCE = 7;
     public static final IntProperty DISTANCE = Properties.DISTANCE_1_7;
     public static final BooleanProperty PERSISTENT = Properties.PERSISTENT;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
+    protected final float leafParticleChance;
     private static final int field_31112 = 1;
 
-    public MapCodec<? extends LeavesBlock> getCodec() {
-        return CODEC;
-    }
+    public abstract MapCodec<? extends LeavesBlock> getCodec();
 
-    public LeavesBlock(AbstractBlock.Settings arg) {
-        super(arg);
+    public LeavesBlock(float leafParticleChance, AbstractBlock.Settings settings) {
+        super(settings);
+        this.leafParticleChance = leafParticleChance;
         this.setDefaultState((BlockState)((BlockState)((BlockState)((BlockState)this.stateManager.getDefaultState()).with(DISTANCE, 7)).with(PERSISTENT, false)).with(WATERLOGGED, false));
     }
 
@@ -130,19 +129,37 @@ implements Waterloggable {
 
     @Override
     public void randomDisplayTick(BlockState state, World world, BlockPos pos, Random random) {
+        super.randomDisplayTick(state, world, pos, random);
+        BlockPos lv = pos.down();
+        BlockState lv2 = world.getBlockState(lv);
+        LeavesBlock.spawnWaterParticle(world, pos, random, lv2, lv);
+        this.spawnLeafParticle(world, pos, random, lv2, lv);
+    }
+
+    private static void spawnWaterParticle(World world, BlockPos pos, Random random, BlockState state, BlockPos posBelow) {
         if (!world.hasRain(pos.up())) {
             return;
         }
         if (random.nextInt(15) != 1) {
             return;
         }
-        BlockPos lv = pos.down();
-        BlockState lv2 = world.getBlockState(lv);
-        if (lv2.isOpaque() && lv2.isSideSolidFullSquare(world, lv, Direction.UP)) {
+        if (state.isOpaque() && state.isSideSolidFullSquare(world, posBelow, Direction.UP)) {
             return;
         }
         ParticleUtil.spawnParticle(world, pos, random, ParticleTypes.DRIPPING_WATER);
     }
+
+    private void spawnLeafParticle(World world, BlockPos pos, Random random, BlockState state, BlockPos posBelow) {
+        if (random.nextFloat() >= this.leafParticleChance) {
+            return;
+        }
+        if (LeavesBlock.isFaceFullSquare(state.getCollisionShape(world, posBelow), Direction.UP)) {
+            return;
+        }
+        this.spawnLeafParticle(world, pos, random);
+    }
+
+    protected abstract void spawnLeafParticle(World var1, BlockPos var2, Random var3);
 
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {

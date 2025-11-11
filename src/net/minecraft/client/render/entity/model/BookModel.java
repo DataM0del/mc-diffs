@@ -47,8 +47,8 @@ extends Model {
     public static TexturedModelData getTexturedModelData() {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
-        lv2.addChild(EntityModelPartNames.LEFT_LID, ModelPartBuilder.create().uv(0, 0).cuboid(-6.0f, -5.0f, -0.005f, 6.0f, 10.0f, 0.005f), ModelTransform.pivot(0.0f, 0.0f, -1.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_LID, ModelPartBuilder.create().uv(16, 0).cuboid(0.0f, -5.0f, -0.005f, 6.0f, 10.0f, 0.005f), ModelTransform.pivot(0.0f, 0.0f, 1.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_LID, ModelPartBuilder.create().uv(0, 0).cuboid(-6.0f, -5.0f, -0.005f, 6.0f, 10.0f, 0.005f), ModelTransform.origin(0.0f, 0.0f, -1.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_LID, ModelPartBuilder.create().uv(16, 0).cuboid(0.0f, -5.0f, -0.005f, 6.0f, 10.0f, 0.005f), ModelTransform.origin(0.0f, 0.0f, 1.0f));
         lv2.addChild("seam", ModelPartBuilder.create().uv(12, 0).cuboid(-1.0f, -5.0f, 0.0f, 2.0f, 10.0f, 0.005f), ModelTransform.rotation(0.0f, 1.5707964f, 0.0f));
         lv2.addChild(LEFT_PAGES, ModelPartBuilder.create().uv(0, 10).cuboid(0.0f, -4.0f, -0.99f, 5.0f, 8.0f, 1.0f), ModelTransform.NONE);
         lv2.addChild(RIGHT_PAGES, ModelPartBuilder.create().uv(12, 10).cuboid(0.0f, -4.0f, -0.01f, 5.0f, 8.0f, 1.0f), ModelTransform.NONE);
@@ -66,10 +66,10 @@ extends Model {
         this.rightPages.yaw = -j;
         this.leftFlippingPage.yaw = j - j * 2.0f * leftFlipAmount;
         this.rightFlippingPage.yaw = j - j * 2.0f * rightFlipAmount;
-        this.leftPages.pivotX = MathHelper.sin(j);
-        this.rightPages.pivotX = MathHelper.sin(j);
-        this.leftFlippingPage.pivotX = MathHelper.sin(j);
-        this.rightFlippingPage.pivotX = MathHelper.sin(j);
+        this.leftPages.originX = MathHelper.sin(j);
+        this.rightPages.originX = MathHelper.sin(j);
+        this.leftFlippingPage.originX = MathHelper.sin(j);
+        this.rightFlippingPage.originX = MathHelper.sin(j);
     }
 }
 

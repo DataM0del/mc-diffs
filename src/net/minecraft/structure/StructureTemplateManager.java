@@ -22,7 +22,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.attribute.FileAttribute;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,12 +42,12 @@ import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.structure.StructureTemplate;
-import net.minecraft.test.StructureTestUtil;
+import net.minecraft.test.TestInstanceUtil;
 import net.minecraft.util.FixedBufferInputStream;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.InvalidIdentifierException;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.WorldSavePath;
+import net.minecraft.util.path.PathUtil;
 import net.minecraft.world.level.storage.LevelStorage;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
@@ -126,16 +125,15 @@ public class StructureTemplateManager {
     }
 
     private Optional<StructureTemplate> loadTemplateFromGameTestFile(Identifier id) {
-        return this.loadTemplateFromSnbt(id, Paths.get(StructureTestUtil.testStructuresDirectoryName, new String[0]));
+        return this.loadTemplateFromSnbt(id, TestInstanceUtil.testStructuresDirectoryName);
     }
 
     private Stream<Identifier> streamTemplatesFromGameTestFile() {
-        Path path = Paths.get(StructureTestUtil.testStructuresDirectoryName, new String[0]);
-        if (!Files.isDirectory(path, new LinkOption[0])) {
+        if (!Files.isDirectory(TestInstanceUtil.testStructuresDirectoryName, new LinkOption[0])) {
             return Stream.empty();
         }
         ArrayList list = new ArrayList();
-        this.streamTemplates(path, "minecraft", SNBT_FILE_EXTENSION, list::add);
+        this.streamTemplates(TestInstanceUtil.testStructuresDirectoryName, "minecraft", SNBT_FILE_EXTENSION, list::add);
         return list.stream();
     }
 

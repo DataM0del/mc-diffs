@@ -19,9 +19,9 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.util.dynamic.Codecs;
 
-public record ToolComponent(List<Rule> rules, float defaultMiningSpeed, int damagePerBlock) {
-    public static final Codec<ToolComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Rule.CODEC.listOf().fieldOf("rules")).forGetter(ToolComponent::rules), Codec.FLOAT.optionalFieldOf("default_mining_speed", Float.valueOf(1.0f)).forGetter(ToolComponent::defaultMiningSpeed), Codecs.NON_NEGATIVE_INT.optionalFieldOf("damage_per_block", 1).forGetter(ToolComponent::damagePerBlock)).apply((Applicative<ToolComponent, ?>)instance, ToolComponent::new));
-    public static final PacketCodec<RegistryByteBuf, ToolComponent> PACKET_CODEC = PacketCodec.tuple(Rule.PACKET_CODEC.collect(PacketCodecs.toList()), ToolComponent::rules, PacketCodecs.FLOAT, ToolComponent::defaultMiningSpeed, PacketCodecs.VAR_INT, ToolComponent::damagePerBlock, ToolComponent::new);
+public record ToolComponent(List<Rule> rules, float defaultMiningSpeed, int damagePerBlock, boolean canDestroyBlocksInCreative) {
+    public static final Codec<ToolComponent> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)Rule.CODEC.listOf().fieldOf("rules")).forGetter(ToolComponent::rules), Codec.FLOAT.optionalFieldOf("default_mining_speed", Float.valueOf(1.0f)).forGetter(ToolComponent::defaultMiningSpeed), Codecs.NON_NEGATIVE_INT.optionalFieldOf("damage_per_block", 1).forGetter(ToolComponent::damagePerBlock), Codec.BOOL.optionalFieldOf("can_destroy_blocks_in_creative", true).forGetter(ToolComponent::canDestroyBlocksInCreative)).apply((Applicative<ToolComponent, ?>)instance, ToolComponent::new));
+    public static final PacketCodec<RegistryByteBuf, ToolComponent> PACKET_CODEC = PacketCodec.tuple(Rule.PACKET_CODEC.collect(PacketCodecs.toList()), ToolComponent::rules, PacketCodecs.FLOAT, ToolComponent::defaultMiningSpeed, PacketCodecs.VAR_INT, ToolComponent::damagePerBlock, PacketCodecs.BOOLEAN, ToolComponent::canDestroyBlocksInCreative, ToolComponent::new);
 
     public float getSpeed(BlockState state) {
         for (Rule lv : this.rules) {

@@ -3,6 +3,7 @@
  */
 package net.minecraft.inventory;
 
+import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.block.entity.BlockEntity;
@@ -14,7 +15,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
 public interface Inventory
-extends Clearable {
+extends Clearable,
+Iterable<ItemStack> {
     public static final float DEFAULT_MAX_INTERACTION_RANGE = 4.0f;
 
     public int size();
@@ -57,8 +59,7 @@ extends Clearable {
 
     default public int count(Item item) {
         int i = 0;
-        for (int j = 0; j < this.size(); ++j) {
-            ItemStack lv = this.getStack(j);
+        for (ItemStack lv : this) {
             if (!lv.getItem().equals(item)) continue;
             i += lv.getCount();
         }
@@ -70,8 +71,7 @@ extends Clearable {
     }
 
     default public boolean containsAny(Predicate<ItemStack> predicate) {
-        for (int i = 0; i < this.size(); ++i) {
-            ItemStack lv = this.getStack(i);
+        for (ItemStack lv : this) {
             if (!predicate.test(lv)) continue;
             return true;
         }
@@ -92,6 +92,41 @@ extends Clearable {
             return false;
         }
         return player.canInteractWithBlockAt(lv2, range);
+    }
+
+    @Override
+    default public java.util.Iterator<ItemStack> iterator() {
+        return new Iterator(this);
+    }
+
+    public static class Iterator
+    implements java.util.Iterator<ItemStack> {
+        private final Inventory inventory;
+        private int index;
+        private final int size;
+
+        public Iterator(Inventory inventory) {
+            this.inventory = inventory;
+            this.size = inventory.size();
+        }
+
+        @Override
+        public boolean hasNext() {
+            return this.index < this.size;
+        }
+
+        @Override
+        public ItemStack next() {
+            if (!this.hasNext()) {
+                throw new NoSuchElementException();
+            }
+            return this.inventory.getStack(this.index++);
+        }
+
+        @Override
+        public /* synthetic */ Object next() {
+            return this.next();
+        }
     }
 }
 

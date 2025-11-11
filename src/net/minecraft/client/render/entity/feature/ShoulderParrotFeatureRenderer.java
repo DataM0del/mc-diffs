@@ -51,9 +51,9 @@ extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
         matrices.push();
         matrices.translate(left ? 0.4f : -0.4f, state.isInSneakingPose ? -1.3f : -1.5f, 0.0f);
         this.parrotState.age = state.age;
-        this.parrotState.limbFrequency = state.limbFrequency;
-        this.parrotState.limbAmplitudeMultiplier = state.limbAmplitudeMultiplier;
-        this.parrotState.yawDegrees = headYaw;
+        this.parrotState.limbSwingAnimationProgress = state.limbSwingAnimationProgress;
+        this.parrotState.limbSwingAmplitude = state.limbSwingAmplitude;
+        this.parrotState.relativeHeadYaw = headYaw;
         this.parrotState.pitch = headPitch;
         this.model.setAngles(this.parrotState);
         this.model.render(matrices, vertexConsumers.getBuffer(this.model.getLayer(ParrotEntityRenderer.getTexture(parrotVariant))), light, OverlayTexture.DEFAULT_UV);

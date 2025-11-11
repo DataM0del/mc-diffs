@@ -14,9 +14,11 @@ import net.minecraft.client.model.ModelData;
 @FunctionalInterface
 @Environment(value=EnvType.CLIENT)
 public interface ModelTransformer {
-    public static ModelTransformer scaling(float f) {
-        float g = 24.016f * (1.0f - f);
-        return arg2 -> arg2.transform(arg -> arg.scaled(f).addPivot(0.0f, g, 0.0f));
+    public static final ModelTransformer NO_OP = data -> data;
+
+    public static ModelTransformer scaling(float scale) {
+        float g = 24.016f * (1.0f - scale);
+        return data -> data.transform(transform -> transform.scaled(scale).moveOrigin(0.0f, g, 0.0f));
     }
 
     public ModelData apply(ModelData var1);

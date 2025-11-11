@@ -9,7 +9,6 @@ package net.minecraft.client.render.block;
 
 import it.unimi.dsi.fastutil.longs.Long2FloatLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
-import java.util.BitSet;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -19,26 +18,25 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.render.model.BakedModel;
 import net.minecraft.client.render.model.BakedQuad;
+import net.minecraft.client.render.model.BlockModelPart;
+import net.minecraft.client.render.model.BlockStateModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockRenderView;
-import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class BlockModelRenderer {
-    private static final int field_32782 = 0;
-    private static final int field_32783 = 1;
-    static final Direction[] DIRECTIONS = Direction.values();
+    private static final Direction[] DIRECTIONS = Direction.values();
     private final BlockColors colors;
     private static final int BRIGHTNESS_CACHE_MAX_SIZE = 100;
     static final ThreadLocal<BrightnessCache> BRIGHTNESS_CACHE = ThreadLocal.withInitial(BrightnessCache::new);
@@ -47,14 +45,17 @@ public class BlockModelRenderer {
         this.colors = colors;
     }
 
-    public void render(BlockRenderView world, BakedModel model, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, Random random, long seed, int overlay) {
-        boolean bl2 = MinecraftClient.isAmbientOcclusionEnabled() && state.getLuminance() == 0 && model.useAmbientOcclusion();
+    public void render(BlockRenderView world, List<BlockModelPart> parts, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, int overlay) {
+        if (parts.isEmpty()) {
+            return;
+        }
+        boolean bl2 = MinecraftClient.isAmbientOcclusionEnabled() && state.getLuminance() == 0 && parts.getFirst().useAmbientOcclusion();
         matrices.translate(state.getModelOffset(pos));
         try {
             if (bl2) {
-                this.renderSmooth(world, model, state, pos, matrices, vertexConsumer, cull, random, seed, overlay);
+                this.renderSmooth(world, parts, state, pos, matrices, vertexConsumer, cull, overlay);
             } else {
-                this.renderFlat(world, model, state, pos, matrices, vertexConsumer, cull, random, seed, overlay);
+                this.renderFlat(world, parts, state, pos, matrices, vertexConsumer, cull, overlay);
             }
         } catch (Throwable throwable) {
             CrashReport lv = CrashReport.create(throwable, "Tesselating block model");
@@ -65,80 +66,114 @@ public class BlockModelRenderer {
         }
     }
 
-    public void renderSmooth(BlockRenderView world, BakedModel model, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, Random random, long seed, int overlay) {
-        float[] fs = new float[DIRECTIONS.length * 2];
-        BitSet bitSet = new BitSet(3);
+    private static boolean shouldDrawFace(BlockRenderView world, BlockState state, boolean cull, Direction side, BlockPos pos) {
+        if (!cull) {
+            return true;
+        }
+        BlockState lv = world.getBlockState(pos);
+        return Block.shouldDrawSide(state, lv, side);
+    }
+
+    public void renderSmooth(BlockRenderView world, List<BlockModelPart> parts, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, int overlay) {
         AmbientOcclusionCalculator lv = new AmbientOcclusionCalculator();
-        BlockPos.Mutable lv2 = pos.mutableCopy();
-        for (Direction lv3 : DIRECTIONS) {
-            random.setSeed(seed);
-            List<BakedQuad> list = model.getQuads(state, lv3, random);
-            if (list.isEmpty()) continue;
-            lv2.set((Vec3i)pos, lv3);
-            if (cull && !Block.shouldDrawSide(state, world.getBlockState(lv2), lv3)) continue;
-            this.renderQuadsSmooth(world, state, pos, matrices, vertexConsumer, list, fs, bitSet, lv, overlay);
-        }
-        random.setSeed(seed);
-        List<BakedQuad> list2 = model.getQuads(state, null, random);
-        if (!list2.isEmpty()) {
-            this.renderQuadsSmooth(world, state, pos, matrices, vertexConsumer, list2, fs, bitSet, lv, overlay);
-        }
-    }
-
-    public void renderFlat(BlockRenderView world, BakedModel model, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, Random random, long seed, int overlay) {
-        BitSet bitSet = new BitSet(3);
-        BlockPos.Mutable lv = pos.mutableCopy();
-        for (Direction lv2 : DIRECTIONS) {
-            random.setSeed(seed);
-            List<BakedQuad> list = model.getQuads(state, lv2, random);
-            if (list.isEmpty()) continue;
-            lv.set((Vec3i)pos, lv2);
-            if (cull && !Block.shouldDrawSide(state, world.getBlockState(lv), lv2)) continue;
-            int j = WorldRenderer.getLightmapCoordinates(world, state, lv);
-            this.renderQuadsFlat(world, state, pos, j, overlay, false, matrices, vertexConsumer, list, bitSet);
-        }
-        random.setSeed(seed);
-        List<BakedQuad> list2 = model.getQuads(state, null, random);
-        if (!list2.isEmpty()) {
-            this.renderQuadsFlat(world, state, pos, -1, overlay, true, matrices, vertexConsumer, list2, bitSet);
+        int j = 0;
+        int k = 0;
+        for (BlockModelPart lv2 : parts) {
+            for (Direction lv3 : DIRECTIONS) {
+                List<BakedQuad> list2;
+                boolean bl3;
+                int l = 1 << lv3.ordinal();
+                boolean bl2 = (j & l) == 1;
+                boolean bl = bl3 = (k & l) == 1;
+                if (bl2 && !bl3 || (list2 = lv2.getQuads(lv3)).isEmpty()) continue;
+                if (!bl2) {
+                    bl3 = BlockModelRenderer.shouldDrawFace(world, state, cull, lv3, lv.pos.set((Vec3i)pos, lv3));
+                    j |= l;
+                    if (bl3) {
+                        k |= l;
+                    }
+                }
+                if (!bl3) continue;
+                this.renderQuadsSmooth(world, state, pos, matrices, vertexConsumer, list2, lv, overlay);
+            }
+            List<BakedQuad> list3 = lv2.getQuads(null);
+            if (list3.isEmpty()) continue;
+            this.renderQuadsSmooth(world, state, pos, matrices, vertexConsumer, list3, lv, overlay);
         }
     }
 
-    private void renderQuadsSmooth(BlockRenderView world, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, List<BakedQuad> quads, float[] box, BitSet flags, AmbientOcclusionCalculator ambientOcclusionCalculator, int overlay) {
+    public void renderFlat(BlockRenderView world, List<BlockModelPart> parts, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, boolean cull, int overlay) {
+        LightmapCache lv = new LightmapCache();
+        int j = 0;
+        int k = 0;
+        for (BlockModelPart lv2 : parts) {
+            for (Direction lv3 : DIRECTIONS) {
+                List<BakedQuad> list2;
+                boolean bl3;
+                int l = 1 << lv3.ordinal();
+                boolean bl2 = (j & l) == 1;
+                boolean bl = bl3 = (k & l) == 1;
+                if (bl2 && !bl3 || (list2 = lv2.getQuads(lv3)).isEmpty()) continue;
+                BlockPos.Mutable lv4 = lv.pos.set((Vec3i)pos, lv3);
+                if (!bl2) {
+                    bl3 = BlockModelRenderer.shouldDrawFace(world, state, cull, lv3, lv4);
+                    j |= l;
+                    if (bl3) {
+                        k |= l;
+                    }
+                }
+                if (!bl3) continue;
+                int m = lv.brightnessCache.getInt(state, world, lv4);
+                this.renderQuadsFlat(world, state, pos, m, overlay, false, matrices, vertexConsumer, list2, lv);
+            }
+            List<BakedQuad> list3 = lv2.getQuads(null);
+            if (list3.isEmpty()) continue;
+            this.renderQuadsFlat(world, state, pos, -1, overlay, true, matrices, vertexConsumer, list3, lv);
+        }
+    }
+
+    private void renderQuadsSmooth(BlockRenderView world, BlockState state, BlockPos pos, MatrixStack matrices, VertexConsumer vertexConsumer, List<BakedQuad> quads, AmbientOcclusionCalculator ambientOcclusionCalculator, int overlay) {
         for (BakedQuad lv : quads) {
-            this.getQuadDimensions(world, state, pos, lv.getVertexData(), lv.getFace(), box, flags);
-            ambientOcclusionCalculator.apply(world, state, pos, lv.getFace(), box, flags, lv.hasShade());
-            this.renderQuad(world, state, pos, vertexConsumer, matrices.peek(), lv, ambientOcclusionCalculator.brightness[0], ambientOcclusionCalculator.brightness[1], ambientOcclusionCalculator.brightness[2], ambientOcclusionCalculator.brightness[3], ambientOcclusionCalculator.light[0], ambientOcclusionCalculator.light[1], ambientOcclusionCalculator.light[2], ambientOcclusionCalculator.light[3], overlay);
+            BlockModelRenderer.getQuadDimensions(world, state, pos, lv.vertexData(), lv.face(), ambientOcclusionCalculator);
+            ambientOcclusionCalculator.apply(world, state, pos, lv.face(), lv.shade());
+            this.renderQuad(world, state, pos, vertexConsumer, matrices.peek(), lv, ambientOcclusionCalculator, overlay);
         }
     }
 
-    private void renderQuad(BlockRenderView world, BlockState state, BlockPos pos, VertexConsumer vertexConsumer, MatrixStack.Entry matrixEntry, BakedQuad quad, float brightness0, float brightness1, float brightness2, float brightness3, int light0, int light1, int light2, int light3, int overlay) {
-        float r;
-        float q;
-        float p;
-        if (quad.hasTint()) {
-            int o = this.colors.getColor(state, world, pos, quad.getTintIndex());
-            p = (float)(o >> 16 & 0xFF) / 255.0f;
-            q = (float)(o >> 8 & 0xFF) / 255.0f;
-            r = (float)(o & 0xFF) / 255.0f;
+    private void renderQuad(BlockRenderView world, BlockState state, BlockPos pos, VertexConsumer vertexConsumer, MatrixStack.Entry matrixEntry, BakedQuad quad, LightmapCache lightmap, int i) {
+        float h;
+        float g;
+        float f;
+        int j = quad.tintIndex();
+        if (j != -1) {
+            int k;
+            if (lightmap.field_58164 == j) {
+                k = lightmap.field_58165;
+            } else {
+                k = this.colors.getColor(state, world, pos, j);
+                lightmap.field_58164 = j;
+                lightmap.field_58165 = k;
+            }
+            f = ColorHelper.getRedFloat(k);
+            g = ColorHelper.getGreenFloat(k);
+            h = ColorHelper.getBlueFloat(k);
         } else {
-            p = 1.0f;
-            q = 1.0f;
-            r = 1.0f;
+            f = 1.0f;
+            g = 1.0f;
+            h = 1.0f;
         }
-        vertexConsumer.quad(matrixEntry, quad, new float[]{brightness0, brightness1, brightness2, brightness3}, p, q, r, 1.0f, new int[]{light0, light1, light2, light3}, overlay, true);
+        vertexConsumer.quad(matrixEntry, quad, lightmap.fs, f, g, h, 1.0f, lightmap.is, i, true);
     }
 
-    private void getQuadDimensions(BlockRenderView world, BlockState state, BlockPos pos, int[] vertexData, Direction face, @Nullable float[] box, BitSet flags) {
+    private static void getQuadDimensions(BlockRenderView world, BlockState state, BlockPos pos, int[] vertexData, Direction face, LightmapCache lightmap) {
         float m;
-        int l;
         float f = 32.0f;
         float g = 32.0f;
         float h = 32.0f;
         float i = -32.0f;
         float j = -32.0f;
         float k = -32.0f;
-        for (l = 0; l < 4; ++l) {
+        for (int l = 0; l < 4; ++l) {
             m = Float.intBitsToFloat(vertexData[l * 8]);
             float n = Float.intBitsToFloat(vertexData[l * 8 + 1]);
             float o = Float.intBitsToFloat(vertexData[l * 8 + 2]);
@@ -149,77 +184,102 @@ public class BlockModelRenderer {
             j = Math.max(j, n);
             k = Math.max(k, o);
         }
-        if (box != null) {
-            box[Direction.WEST.getId()] = f;
-            box[Direction.EAST.getId()] = i;
-            box[Direction.DOWN.getId()] = g;
-            box[Direction.UP.getId()] = j;
-            box[Direction.NORTH.getId()] = h;
-            box[Direction.SOUTH.getId()] = k;
-            l = DIRECTIONS.length;
-            box[Direction.WEST.getId() + l] = 1.0f - f;
-            box[Direction.EAST.getId() + l] = 1.0f - i;
-            box[Direction.DOWN.getId() + l] = 1.0f - g;
-            box[Direction.UP.getId() + l] = 1.0f - j;
-            box[Direction.NORTH.getId() + l] = 1.0f - h;
-            box[Direction.SOUTH.getId() + l] = 1.0f - k;
+        if (lightmap instanceof AmbientOcclusionCalculator) {
+            AmbientOcclusionCalculator lv = (AmbientOcclusionCalculator)lightmap;
+            lv.field_58158[NeighborOrientation.WEST.index] = f;
+            lv.field_58158[NeighborOrientation.EAST.index] = i;
+            lv.field_58158[NeighborOrientation.DOWN.index] = g;
+            lv.field_58158[NeighborOrientation.UP.index] = j;
+            lv.field_58158[NeighborOrientation.NORTH.index] = h;
+            lv.field_58158[NeighborOrientation.SOUTH.index] = k;
+            lv.field_58158[NeighborOrientation.FLIP_WEST.index] = 1.0f - f;
+            lv.field_58158[NeighborOrientation.FLIP_EAST.index] = 1.0f - i;
+            lv.field_58158[NeighborOrientation.FLIP_DOWN.index] = 1.0f - g;
+            lv.field_58158[NeighborOrientation.FLIP_UP.index] = 1.0f - j;
+            lv.field_58158[NeighborOrientation.FLIP_NORTH.index] = 1.0f - h;
+            lv.field_58158[NeighborOrientation.FLIP_SOUTH.index] = 1.0f - k;
         }
         float p = 1.0E-4f;
         m = 0.9999f;
-        switch (face) {
-            case DOWN: {
-                flags.set(1, f >= 1.0E-4f || h >= 1.0E-4f || i <= 0.9999f || k <= 0.9999f);
-                flags.set(0, g == j && (g < 1.0E-4f || state.isFullCube(world, pos)));
-                break;
+        lightmap.field_58161 = switch (face) {
+            default -> throw new MatchException(null, null);
+            case Direction.DOWN, Direction.UP -> {
+                if (f >= 1.0E-4f || h >= 1.0E-4f || i <= 0.9999f || k <= 0.9999f) {
+                    yield true;
+                }
+                yield false;
             }
-            case UP: {
-                flags.set(1, f >= 1.0E-4f || h >= 1.0E-4f || i <= 0.9999f || k <= 0.9999f);
-                flags.set(0, g == j && (j > 0.9999f || state.isFullCube(world, pos)));
-                break;
+            case Direction.NORTH, Direction.SOUTH -> {
+                if (f >= 1.0E-4f || g >= 1.0E-4f || i <= 0.9999f || j <= 0.9999f) {
+                    yield true;
+                }
+                yield false;
             }
-            case NORTH: {
-                flags.set(1, f >= 1.0E-4f || g >= 1.0E-4f || i <= 0.9999f || j <= 0.9999f);
-                flags.set(0, h == k && (h < 1.0E-4f || state.isFullCube(world, pos)));
-                break;
+            case Direction.WEST, Direction.EAST -> g >= 1.0E-4f || h >= 1.0E-4f || j <= 0.9999f || k <= 0.9999f;
+        };
+        lightmap.field_58160 = switch (face) {
+            default -> throw new MatchException(null, null);
+            case Direction.DOWN -> {
+                if (g == j && (g < 1.0E-4f || state.isFullCube(world, pos))) {
+                    yield true;
+                }
+                yield false;
             }
-            case SOUTH: {
-                flags.set(1, f >= 1.0E-4f || g >= 1.0E-4f || i <= 0.9999f || j <= 0.9999f);
-                flags.set(0, h == k && (k > 0.9999f || state.isFullCube(world, pos)));
-                break;
+            case Direction.UP -> {
+                if (g == j && (j > 0.9999f || state.isFullCube(world, pos))) {
+                    yield true;
+                }
+                yield false;
             }
-            case WEST: {
-                flags.set(1, g >= 1.0E-4f || h >= 1.0E-4f || j <= 0.9999f || k <= 0.9999f);
-                flags.set(0, f == i && (f < 1.0E-4f || state.isFullCube(world, pos)));
-                break;
+            case Direction.NORTH -> {
+                if (h == k && (h < 1.0E-4f || state.isFullCube(world, pos))) {
+                    yield true;
+                }
+                yield false;
             }
-            case EAST: {
-                flags.set(1, g >= 1.0E-4f || h >= 1.0E-4f || j <= 0.9999f || k <= 0.9999f);
-                flags.set(0, f == i && (i > 0.9999f || state.isFullCube(world, pos)));
+            case Direction.SOUTH -> {
+                if (h == k && (k > 0.9999f || state.isFullCube(world, pos))) {
+                    yield true;
+                }
+                yield false;
             }
-        }
+            case Direction.WEST -> {
+                if (f == i && (f < 1.0E-4f || state.isFullCube(world, pos))) {
+                    yield true;
+                }
+                yield false;
+            }
+            case Direction.EAST -> f == i && (i > 0.9999f || state.isFullCube(world, pos));
+        };
     }
 
-    private void renderQuadsFlat(BlockRenderView world, BlockState state, BlockPos pos, int light, int overlay, boolean useWorldLight, MatrixStack matrices, VertexConsumer vertexConsumer, List<BakedQuad> quads, BitSet flags) {
+    private void renderQuadsFlat(BlockRenderView world, BlockState state, BlockPos pos, int light, int overlay, boolean useWorldLight, MatrixStack matrices, VertexConsumer vertexConsumer, List<BakedQuad> quads, LightmapCache lightmap) {
         for (BakedQuad lv : quads) {
+            float f;
             if (useWorldLight) {
-                this.getQuadDimensions(world, state, pos, lv.getVertexData(), lv.getFace(), null, flags);
-                BlockPos lv2 = flags.get(0) ? pos.offset(lv.getFace()) : pos;
-                light = WorldRenderer.getLightmapCoordinates(world, state, lv2);
+                BlockModelRenderer.getQuadDimensions(world, state, pos, lv.vertexData(), lv.face(), lightmap);
+                BlockPos lv2 = lightmap.field_58160 ? lightmap.pos.set((Vec3i)pos, lv.face()) : pos;
+                light = lightmap.brightnessCache.getInt(state, world, lv2);
             }
-            float f = world.getBrightness(lv.getFace(), lv.hasShade());
-            this.renderQuad(world, state, pos, vertexConsumer, matrices.peek(), lv, f, f, f, f, light, light, light, light, overlay);
+            lightmap.fs[0] = f = world.getBrightness(lv.face(), lv.shade());
+            lightmap.fs[1] = f;
+            lightmap.fs[2] = f;
+            lightmap.fs[3] = f;
+            lightmap.is[0] = light;
+            lightmap.is[1] = light;
+            lightmap.is[2] = light;
+            lightmap.is[3] = light;
+            this.renderQuad(world, state, pos, vertexConsumer, matrices.peek(), lv, lightmap, overlay);
         }
     }
 
-    public void render(MatrixStack.Entry entry, VertexConsumer vertexConsumer, @Nullable BlockState state, BakedModel bakedModel, float red, float green, float blue, int light, int overlay) {
-        Random lv = Random.create();
-        long l = 42L;
-        for (Direction lv2 : DIRECTIONS) {
-            lv.setSeed(42L);
-            BlockModelRenderer.renderQuads(entry, vertexConsumer, red, green, blue, bakedModel.getQuads(state, lv2, lv), light, overlay);
+    public static void render(MatrixStack.Entry entry, VertexConsumer vertexConsumer, BlockStateModel model, float red, float green, float blue, int light, int overlay) {
+        for (BlockModelPart lv : model.getParts(Random.create(42L))) {
+            for (Direction lv2 : DIRECTIONS) {
+                BlockModelRenderer.renderQuads(entry, vertexConsumer, red, green, blue, lv.getQuads(lv2), light, overlay);
+            }
+            BlockModelRenderer.renderQuads(entry, vertexConsumer, red, green, blue, lv.getQuads(null), light, overlay);
         }
-        lv.setSeed(42L);
-        BlockModelRenderer.renderQuads(entry, vertexConsumer, red, green, blue, bakedModel.getQuads(state, null, lv), light, overlay);
     }
 
     private static void renderQuads(MatrixStack.Entry entry, VertexConsumer vertexConsumer, float red, float green, float blue, List<BakedQuad> quads, int light, int overlay) {
@@ -249,11 +309,11 @@ public class BlockModelRenderer {
     }
 
     @Environment(value=EnvType.CLIENT)
-    static class AmbientOcclusionCalculator {
-        final float[] brightness = new float[4];
-        final int[] light = new int[4];
+    static class AmbientOcclusionCalculator
+    extends LightmapCache {
+        final float[] field_58158 = new float[NeighborOrientation.size];
 
-        public void apply(BlockRenderView world, BlockState state, BlockPos pos, Direction arg4, float[] fs, BitSet bitSet, boolean bl) {
+        public void apply(BlockRenderView world, BlockState state, BlockPos pos, Direction arg4, boolean bl) {
             float x;
             int u;
             float t;
@@ -263,136 +323,135 @@ public class BlockModelRenderer {
             float p;
             int o;
             float n;
-            BlockState lv13;
+            BlockState lv12;
             boolean bl5;
-            BlockPos lv = bitSet.get(0) ? pos.offset(arg4) : pos;
+            BlockPos lv = this.field_58160 ? pos.offset(arg4) : pos;
             NeighborData lv2 = NeighborData.getData(arg4);
-            BlockPos.Mutable lv3 = new BlockPos.Mutable();
-            BrightnessCache lv4 = BRIGHTNESS_CACHE.get();
+            BlockPos.Mutable lv3 = this.pos;
             lv3.set((Vec3i)lv, lv2.faces[0]);
-            BlockState lv5 = world.getBlockState(lv3);
-            int i = lv4.getInt(lv5, world, lv3);
-            float f = lv4.getFloat(lv5, world, lv3);
+            BlockState lv4 = world.getBlockState(lv3);
+            int i = this.brightnessCache.getInt(lv4, world, lv3);
+            float f = this.brightnessCache.getFloat(lv4, world, lv3);
             lv3.set((Vec3i)lv, lv2.faces[1]);
-            BlockState lv6 = world.getBlockState(lv3);
-            int j = lv4.getInt(lv6, world, lv3);
-            float g = lv4.getFloat(lv6, world, lv3);
+            BlockState lv5 = world.getBlockState(lv3);
+            int j = this.brightnessCache.getInt(lv5, world, lv3);
+            float g = this.brightnessCache.getFloat(lv5, world, lv3);
             lv3.set((Vec3i)lv, lv2.faces[2]);
-            BlockState lv7 = world.getBlockState(lv3);
-            int k = lv4.getInt(lv7, world, lv3);
-            float h = lv4.getFloat(lv7, world, lv3);
+            BlockState lv6 = world.getBlockState(lv3);
+            int k = this.brightnessCache.getInt(lv6, world, lv3);
+            float h = this.brightnessCache.getFloat(lv6, world, lv3);
             lv3.set((Vec3i)lv, lv2.faces[3]);
-            BlockState lv8 = world.getBlockState(lv3);
-            int l = lv4.getInt(lv8, world, lv3);
-            float m = lv4.getFloat(lv8, world, lv3);
-            BlockState lv9 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[0]).move(arg4));
-            boolean bl2 = !lv9.shouldBlockVision(world, lv3) || lv9.getOpacity() == 0;
-            BlockState lv10 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[1]).move(arg4));
-            boolean bl3 = !lv10.shouldBlockVision(world, lv3) || lv10.getOpacity() == 0;
-            BlockState lv11 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[2]).move(arg4));
-            boolean bl4 = !lv11.shouldBlockVision(world, lv3) || lv11.getOpacity() == 0;
-            BlockState lv12 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[3]).move(arg4));
-            boolean bl6 = bl5 = !lv12.shouldBlockVision(world, lv3) || lv12.getOpacity() == 0;
+            BlockState lv7 = world.getBlockState(lv3);
+            int l = this.brightnessCache.getInt(lv7, world, lv3);
+            float m = this.brightnessCache.getFloat(lv7, world, lv3);
+            BlockState lv8 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[0]).move(arg4));
+            boolean bl2 = !lv8.shouldBlockVision(world, lv3) || lv8.getOpacity() == 0;
+            BlockState lv9 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[1]).move(arg4));
+            boolean bl3 = !lv9.shouldBlockVision(world, lv3) || lv9.getOpacity() == 0;
+            BlockState lv10 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[2]).move(arg4));
+            boolean bl4 = !lv10.shouldBlockVision(world, lv3) || lv10.getOpacity() == 0;
+            BlockState lv11 = world.getBlockState(lv3.set((Vec3i)lv, lv2.faces[3]).move(arg4));
+            boolean bl6 = bl5 = !lv11.shouldBlockVision(world, lv3) || lv11.getOpacity() == 0;
             if (bl4 || bl2) {
                 lv3.set((Vec3i)lv, lv2.faces[0]).move(lv2.faces[2]);
-                lv13 = world.getBlockState(lv3);
-                n = lv4.getFloat(lv13, world, lv3);
-                o = lv4.getInt(lv13, world, lv3);
+                lv12 = world.getBlockState(lv3);
+                n = this.brightnessCache.getFloat(lv12, world, lv3);
+                o = this.brightnessCache.getInt(lv12, world, lv3);
             } else {
                 n = f;
                 o = i;
             }
             if (bl5 || bl2) {
                 lv3.set((Vec3i)lv, lv2.faces[0]).move(lv2.faces[3]);
-                lv13 = world.getBlockState(lv3);
-                p = lv4.getFloat(lv13, world, lv3);
-                q = lv4.getInt(lv13, world, lv3);
+                lv12 = world.getBlockState(lv3);
+                p = this.brightnessCache.getFloat(lv12, world, lv3);
+                q = this.brightnessCache.getInt(lv12, world, lv3);
             } else {
                 p = f;
                 q = i;
             }
             if (bl4 || bl3) {
                 lv3.set((Vec3i)lv, lv2.faces[1]).move(lv2.faces[2]);
-                lv13 = world.getBlockState(lv3);
-                r = lv4.getFloat(lv13, world, lv3);
-                s = lv4.getInt(lv13, world, lv3);
+                lv12 = world.getBlockState(lv3);
+                r = this.brightnessCache.getFloat(lv12, world, lv3);
+                s = this.brightnessCache.getInt(lv12, world, lv3);
             } else {
                 r = f;
                 s = i;
             }
             if (bl5 || bl3) {
                 lv3.set((Vec3i)lv, lv2.faces[1]).move(lv2.faces[3]);
-                lv13 = world.getBlockState(lv3);
-                t = lv4.getFloat(lv13, world, lv3);
-                u = lv4.getInt(lv13, world, lv3);
+                lv12 = world.getBlockState(lv3);
+                t = this.brightnessCache.getFloat(lv12, world, lv3);
+                u = this.brightnessCache.getInt(lv12, world, lv3);
             } else {
                 t = f;
                 u = i;
             }
-            int v = lv4.getInt(state, world, pos);
+            int v = this.brightnessCache.getInt(state, world, pos);
             lv3.set((Vec3i)pos, arg4);
-            BlockState lv14 = world.getBlockState(lv3);
-            if (bitSet.get(0) || !lv14.isOpaqueFullCube()) {
-                v = lv4.getInt(lv14, world, lv3);
+            BlockState lv13 = world.getBlockState(lv3);
+            if (this.field_58160 || !lv13.isOpaqueFullCube()) {
+                v = this.brightnessCache.getInt(lv13, world, lv3);
             }
-            float w = bitSet.get(0) ? lv4.getFloat(world.getBlockState(lv), world, lv) : lv4.getFloat(world.getBlockState(pos), world, pos);
-            Translation lv15 = Translation.getTranslations(arg4);
-            if (!bitSet.get(1) || !lv2.nonCubicWeight) {
+            float w = this.field_58160 ? this.brightnessCache.getFloat(world.getBlockState(lv), world, lv) : this.brightnessCache.getFloat(world.getBlockState(pos), world, pos);
+            Translation lv14 = Translation.getTranslations(arg4);
+            if (!this.field_58161 || !lv2.nonCubicWeight) {
                 x = (m + f + p + w) * 0.25f;
                 y = (h + f + n + w) * 0.25f;
                 z = (h + g + r + w) * 0.25f;
                 aa = (m + g + t + w) * 0.25f;
-                this.light[lv15.firstCorner] = this.getAmbientOcclusionBrightness(l, i, q, v);
-                this.light[lv15.secondCorner] = this.getAmbientOcclusionBrightness(k, i, o, v);
-                this.light[lv15.thirdCorner] = this.getAmbientOcclusionBrightness(k, j, s, v);
-                this.light[lv15.fourthCorner] = this.getAmbientOcclusionBrightness(l, j, u, v);
-                this.brightness[lv15.firstCorner] = x;
-                this.brightness[lv15.secondCorner] = y;
-                this.brightness[lv15.thirdCorner] = z;
-                this.brightness[lv15.fourthCorner] = aa;
+                this.is[lv14.firstCorner] = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(l, i, q, v);
+                this.is[lv14.secondCorner] = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(k, i, o, v);
+                this.is[lv14.thirdCorner] = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(k, j, s, v);
+                this.is[lv14.fourthCorner] = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(l, j, u, v);
+                this.fs[lv14.firstCorner] = x;
+                this.fs[lv14.secondCorner] = y;
+                this.fs[lv14.thirdCorner] = z;
+                this.fs[lv14.fourthCorner] = aa;
             } else {
                 x = (m + f + p + w) * 0.25f;
                 y = (h + f + n + w) * 0.25f;
                 z = (h + g + r + w) * 0.25f;
                 aa = (m + g + t + w) * 0.25f;
-                float ab = fs[lv2.field_4192[0].shape] * fs[lv2.field_4192[1].shape];
-                float ac = fs[lv2.field_4192[2].shape] * fs[lv2.field_4192[3].shape];
-                float ad = fs[lv2.field_4192[4].shape] * fs[lv2.field_4192[5].shape];
-                float ae = fs[lv2.field_4192[6].shape] * fs[lv2.field_4192[7].shape];
-                float af = fs[lv2.field_4185[0].shape] * fs[lv2.field_4185[1].shape];
-                float ag = fs[lv2.field_4185[2].shape] * fs[lv2.field_4185[3].shape];
-                float ah = fs[lv2.field_4185[4].shape] * fs[lv2.field_4185[5].shape];
-                float ai = fs[lv2.field_4185[6].shape] * fs[lv2.field_4185[7].shape];
-                float aj = fs[lv2.field_4180[0].shape] * fs[lv2.field_4180[1].shape];
-                float ak = fs[lv2.field_4180[2].shape] * fs[lv2.field_4180[3].shape];
-                float al = fs[lv2.field_4180[4].shape] * fs[lv2.field_4180[5].shape];
-                float am = fs[lv2.field_4180[6].shape] * fs[lv2.field_4180[7].shape];
-                float an = fs[lv2.field_4188[0].shape] * fs[lv2.field_4188[1].shape];
-                float ao = fs[lv2.field_4188[2].shape] * fs[lv2.field_4188[3].shape];
-                float ap = fs[lv2.field_4188[4].shape] * fs[lv2.field_4188[5].shape];
-                float aq = fs[lv2.field_4188[6].shape] * fs[lv2.field_4188[7].shape];
-                this.brightness[lv15.firstCorner] = Math.clamp(x * ab + y * ac + z * ad + aa * ae, 0.0f, 1.0f);
-                this.brightness[lv15.secondCorner] = Math.clamp(x * af + y * ag + z * ah + aa * ai, 0.0f, 1.0f);
-                this.brightness[lv15.thirdCorner] = Math.clamp(x * aj + y * ak + z * al + aa * am, 0.0f, 1.0f);
-                this.brightness[lv15.fourthCorner] = Math.clamp(x * an + y * ao + z * ap + aa * aq, 0.0f, 1.0f);
-                int ar = this.getAmbientOcclusionBrightness(l, i, q, v);
-                int as = this.getAmbientOcclusionBrightness(k, i, o, v);
-                int at = this.getAmbientOcclusionBrightness(k, j, s, v);
-                int au = this.getAmbientOcclusionBrightness(l, j, u, v);
-                this.light[lv15.firstCorner] = this.getBrightness(ar, as, at, au, ab, ac, ad, ae);
-                this.light[lv15.secondCorner] = this.getBrightness(ar, as, at, au, af, ag, ah, ai);
-                this.light[lv15.thirdCorner] = this.getBrightness(ar, as, at, au, aj, ak, al, am);
-                this.light[lv15.fourthCorner] = this.getBrightness(ar, as, at, au, an, ao, ap, aq);
+                float ab = this.field_58158[lv2.field_4192[0].index] * this.field_58158[lv2.field_4192[1].index];
+                float ac = this.field_58158[lv2.field_4192[2].index] * this.field_58158[lv2.field_4192[3].index];
+                float ad = this.field_58158[lv2.field_4192[4].index] * this.field_58158[lv2.field_4192[5].index];
+                float ae = this.field_58158[lv2.field_4192[6].index] * this.field_58158[lv2.field_4192[7].index];
+                float af = this.field_58158[lv2.field_4185[0].index] * this.field_58158[lv2.field_4185[1].index];
+                float ag = this.field_58158[lv2.field_4185[2].index] * this.field_58158[lv2.field_4185[3].index];
+                float ah = this.field_58158[lv2.field_4185[4].index] * this.field_58158[lv2.field_4185[5].index];
+                float ai = this.field_58158[lv2.field_4185[6].index] * this.field_58158[lv2.field_4185[7].index];
+                float aj = this.field_58158[lv2.field_4180[0].index] * this.field_58158[lv2.field_4180[1].index];
+                float ak = this.field_58158[lv2.field_4180[2].index] * this.field_58158[lv2.field_4180[3].index];
+                float al = this.field_58158[lv2.field_4180[4].index] * this.field_58158[lv2.field_4180[5].index];
+                float am = this.field_58158[lv2.field_4180[6].index] * this.field_58158[lv2.field_4180[7].index];
+                float an = this.field_58158[lv2.field_4188[0].index] * this.field_58158[lv2.field_4188[1].index];
+                float ao = this.field_58158[lv2.field_4188[2].index] * this.field_58158[lv2.field_4188[3].index];
+                float ap = this.field_58158[lv2.field_4188[4].index] * this.field_58158[lv2.field_4188[5].index];
+                float aq = this.field_58158[lv2.field_4188[6].index] * this.field_58158[lv2.field_4188[7].index];
+                this.fs[lv14.firstCorner] = Math.clamp(x * ab + y * ac + z * ad + aa * ae, 0.0f, 1.0f);
+                this.fs[lv14.secondCorner] = Math.clamp(x * af + y * ag + z * ah + aa * ai, 0.0f, 1.0f);
+                this.fs[lv14.thirdCorner] = Math.clamp(x * aj + y * ak + z * al + aa * am, 0.0f, 1.0f);
+                this.fs[lv14.fourthCorner] = Math.clamp(x * an + y * ao + z * ap + aa * aq, 0.0f, 1.0f);
+                int ar = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(l, i, q, v);
+                int as = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(k, i, o, v);
+                int at = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(k, j, s, v);
+                int au = AmbientOcclusionCalculator.getAmbientOcclusionBrightness(l, j, u, v);
+                this.is[lv14.firstCorner] = AmbientOcclusionCalculator.getBrightness(ar, as, at, au, ab, ac, ad, ae);
+                this.is[lv14.secondCorner] = AmbientOcclusionCalculator.getBrightness(ar, as, at, au, af, ag, ah, ai);
+                this.is[lv14.thirdCorner] = AmbientOcclusionCalculator.getBrightness(ar, as, at, au, aj, ak, al, am);
+                this.is[lv14.fourthCorner] = AmbientOcclusionCalculator.getBrightness(ar, as, at, au, an, ao, ap, aq);
             }
             x = world.getBrightness(arg4, bl);
             int av = 0;
-            while (av < this.brightness.length) {
+            while (av < this.fs.length) {
                 int n2 = av++;
-                this.brightness[n2] = this.brightness[n2] * x;
+                this.fs[n2] = this.fs[n2] * x;
             }
         }
 
-        private int getAmbientOcclusionBrightness(int i, int j, int k, int l) {
+        private static int getAmbientOcclusionBrightness(int i, int j, int k, int l) {
             if (i == 0) {
                 i = l;
             }
@@ -405,10 +464,25 @@ public class BlockModelRenderer {
             return i + j + k + l >> 2 & 0xFF00FF;
         }
 
-        private int getBrightness(int i, int j, int k, int l, float f, float g, float h, float m) {
+        private static int getBrightness(int i, int j, int k, int l, float f, float g, float h, float m) {
             int n = (int)((float)(i >> 16 & 0xFF) * f + (float)(j >> 16 & 0xFF) * g + (float)(k >> 16 & 0xFF) * h + (float)(l >> 16 & 0xFF) * m) & 0xFF;
             int o = (int)((float)(i & 0xFF) * f + (float)(j & 0xFF) * g + (float)(k & 0xFF) * h + (float)(l & 0xFF) * m) & 0xFF;
             return n << 16 | o;
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    static class LightmapCache {
+        public final BlockPos.Mutable pos = new BlockPos.Mutable();
+        public boolean field_58160;
+        public boolean field_58161;
+        public final float[] fs = new float[4];
+        public final int[] is = new int[4];
+        public int field_58164 = -1;
+        public int field_58165;
+        public final BrightnessCache brightnessCache = BRIGHTNESS_CACHE.get();
+
+        LightmapCache() {
         }
     }
 
@@ -435,6 +509,19 @@ public class BlockModelRenderer {
             long2FloatLinkedOpenHashMap.defaultReturnValue(Float.NaN);
             return long2FloatLinkedOpenHashMap;
         });
+        private final WorldRenderer.BrightnessGetter brightnessCache = (world, pos) -> {
+            long l = pos.asLong();
+            int i = this.intCache.get(l);
+            if (i != Integer.MAX_VALUE) {
+                return i;
+            }
+            int j = WorldRenderer.BrightnessGetter.DEFAULT.packedBrightness(world, pos);
+            if (this.intCache.size() == 100) {
+                this.intCache.removeFirstInt();
+            }
+            this.intCache.put(l, j);
+            return j;
+        };
 
         private BrightnessCache() {
         }
@@ -450,19 +537,7 @@ public class BlockModelRenderer {
         }
 
         public int getInt(BlockState state, BlockRenderView world, BlockPos pos) {
-            int i;
-            long l = pos.asLong();
-            if (this.enabled && (i = this.intCache.get(l)) != Integer.MAX_VALUE) {
-                return i;
-            }
-            i = WorldRenderer.getLightmapCoordinates(world, state, pos);
-            if (this.enabled) {
-                if (this.intCache.size() == 100) {
-                    this.intCache.removeFirstInt();
-                }
-                this.intCache.put(l, i);
-            }
-            return i;
+            return WorldRenderer.getLightmapCoordinates(this.enabled ? this.brightnessCache : WorldRenderer.BrightnessGetter.DEFAULT, world, state, pos);
         }
 
         public float getFloat(BlockState state, BlockRenderView blockView, BlockPos pos) {
@@ -479,6 +554,33 @@ public class BlockModelRenderer {
                 this.floatCache.put(l, f);
             }
             return f;
+        }
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    protected static enum NeighborOrientation {
+        DOWN(0),
+        UP(1),
+        NORTH(2),
+        SOUTH(3),
+        WEST(4),
+        EAST(5),
+        FLIP_DOWN(6),
+        FLIP_UP(7),
+        FLIP_NORTH(8),
+        FLIP_SOUTH(9),
+        FLIP_WEST(10),
+        FLIP_EAST(11);
+
+        public static final int size;
+        final int index;
+
+        private NeighborOrientation(int index) {
+            this.index = index;
+        }
+
+        static {
+            size = NeighborOrientation.values().length;
         }
     }
 
@@ -509,40 +611,18 @@ public class BlockModelRenderer {
         }
 
         public static NeighborData getData(Direction direction) {
-            return VALUES[direction.getId()];
+            return VALUES[direction.getIndex()];
         }
 
         static {
             VALUES = Util.make(new NeighborData[6], values -> {
-                values[Direction.DOWN.getId()] = DOWN;
-                values[Direction.UP.getId()] = UP;
-                values[Direction.NORTH.getId()] = NORTH;
-                values[Direction.SOUTH.getId()] = SOUTH;
-                values[Direction.WEST.getId()] = WEST;
-                values[Direction.EAST.getId()] = EAST;
+                values[Direction.DOWN.getIndex()] = DOWN;
+                values[Direction.UP.getIndex()] = UP;
+                values[Direction.NORTH.getIndex()] = NORTH;
+                values[Direction.SOUTH.getIndex()] = SOUTH;
+                values[Direction.WEST.getIndex()] = WEST;
+                values[Direction.EAST.getIndex()] = EAST;
             });
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    protected static enum NeighborOrientation {
-        DOWN(Direction.DOWN, false),
-        UP(Direction.UP, false),
-        NORTH(Direction.NORTH, false),
-        SOUTH(Direction.SOUTH, false),
-        WEST(Direction.WEST, false),
-        EAST(Direction.EAST, false),
-        FLIP_DOWN(Direction.DOWN, true),
-        FLIP_UP(Direction.UP, true),
-        FLIP_NORTH(Direction.NORTH, true),
-        FLIP_SOUTH(Direction.SOUTH, true),
-        FLIP_WEST(Direction.WEST, true),
-        FLIP_EAST(Direction.EAST, true);
-
-        final int shape;
-
-        private NeighborOrientation(Direction direction, boolean flip) {
-            this.shape = direction.getId() + (flip ? DIRECTIONS.length : 0);
         }
     }
 
@@ -569,17 +649,17 @@ public class BlockModelRenderer {
         }
 
         public static Translation getTranslations(Direction direction) {
-            return VALUES[direction.getId()];
+            return VALUES[direction.getIndex()];
         }
 
         static {
             VALUES = Util.make(new Translation[6], values -> {
-                values[Direction.DOWN.getId()] = DOWN;
-                values[Direction.UP.getId()] = UP;
-                values[Direction.NORTH.getId()] = NORTH;
-                values[Direction.SOUTH.getId()] = SOUTH;
-                values[Direction.WEST.getId()] = WEST;
-                values[Direction.EAST.getId()] = EAST;
+                values[Direction.DOWN.getIndex()] = DOWN;
+                values[Direction.UP.getIndex()] = UP;
+                values[Direction.NORTH.getIndex()] = NORTH;
+                values[Direction.SOUTH.getIndex()] = SOUTH;
+                values[Direction.WEST.getIndex()] = WEST;
+                values[Direction.EAST.getIndex()] = EAST;
             });
         }
     }

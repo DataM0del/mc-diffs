@@ -6,19 +6,25 @@ package net.minecraft.block.entity;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.item.tooltip.TooltipAppender;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.screen.ScreenTexts;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
-public record Sherds(Optional<Item> back, Optional<Item> left, Optional<Item> right, Optional<Item> front) {
+public record Sherds(Optional<Item> back, Optional<Item> left, Optional<Item> right, Optional<Item> front) implements TooltipAppender
+{
     public static final Sherds DEFAULT = new Sherds(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     public static final Codec<Sherds> CODEC = Registries.ITEM.getCodec().sizeLimitedListOf(4).xmap(Sherds::new, Sherds::toList);
     public static final PacketCodec<RegistryByteBuf, Sherds> PACKET_CODEC = PacketCodecs.registryValue(RegistryKeys.ITEM).collect(PacketCodecs.toList(4)).xmap(Sherds::new, Sherds::toList);
@@ -39,23 +45,24 @@ public record Sherds(Optional<Item> back, Optional<Item> left, Optional<Item> ri
         return lv == Items.BRICK ? Optional.empty() : Optional.of(lv);
     }
 
-    public NbtCompound toNbt(NbtCompound nbt) {
-        if (this.equals(DEFAULT)) {
-            return nbt;
-        }
-        nbt.put("sherds", CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow());
-        return nbt;
-    }
-
     public List<Item> toList() {
         return Stream.of(this.back, this.left, this.right, this.front).map(item -> item.orElse(Items.BRICK)).toList();
     }
 
-    public static Sherds fromNbt(@Nullable NbtCompound nbt) {
-        if (nbt == null || !nbt.contains("sherds")) {
-            return DEFAULT;
+    @Override
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
+        if (this.equals(DEFAULT)) {
+            return;
         }
-        return CODEC.parse(NbtOps.INSTANCE, nbt.get("sherds")).result().orElse(DEFAULT);
+        textConsumer.accept(ScreenTexts.EMPTY);
+        Sherds.appendSherdTooltip(textConsumer, this.front);
+        Sherds.appendSherdTooltip(textConsumer, this.left);
+        Sherds.appendSherdTooltip(textConsumer, this.right);
+        Sherds.appendSherdTooltip(textConsumer, this.back);
+    }
+
+    private static void appendSherdTooltip(Consumer<Text> textConsumer, Optional<Item> sherdItem) {
+        textConsumer.accept(new ItemStack(sherdItem.orElse(Items.BRICK), 1).getName().copyContentOnly().formatted(Formatting.GRAY));
     }
 }
 

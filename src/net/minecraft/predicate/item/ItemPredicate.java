@@ -3,28 +3,25 @@
  */
 package net.minecraft.predicate.item;
 
-import com.google.common.collect.ImmutableMap;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
-import net.minecraft.predicate.ComponentPredicate;
 import net.minecraft.predicate.NumberRange;
-import net.minecraft.predicate.item.ItemSubPredicate;
+import net.minecraft.predicate.component.ComponentsPredicate;
 import net.minecraft.registry.RegistryCodecs;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.TagKey;
 
-public record ItemPredicate(Optional<RegistryEntryList<Item>> items, NumberRange.IntRange count, ComponentPredicate components, Map<ItemSubPredicate.Type<?>, ItemSubPredicate> subPredicates) implements Predicate<ItemStack>
+public record ItemPredicate(Optional<RegistryEntryList<Item>> items, NumberRange.IntRange count, ComponentsPredicate components) implements Predicate<ItemStack>
 {
-    public static final Codec<ItemPredicate> CODEC = RecordCodecBuilder.create(instance -> instance.group(RegistryCodecs.entryList(RegistryKeys.ITEM).optionalFieldOf("items").forGetter(ItemPredicate::items), NumberRange.IntRange.CODEC.optionalFieldOf("count", NumberRange.IntRange.ANY).forGetter(ItemPredicate::count), ComponentPredicate.CODEC.optionalFieldOf("components", ComponentPredicate.EMPTY).forGetter(ItemPredicate::components), ItemSubPredicate.PREDICATES_MAP_CODEC.optionalFieldOf("predicates", Map.of()).forGetter(ItemPredicate::subPredicates)).apply((Applicative<ItemPredicate, ?>)instance, ItemPredicate::new));
+    public static final Codec<ItemPredicate> CODEC = RecordCodecBuilder.create(instance -> instance.group(RegistryCodecs.entryList(RegistryKeys.ITEM).optionalFieldOf("items").forGetter(ItemPredicate::items), NumberRange.IntRange.CODEC.optionalFieldOf("count", NumberRange.IntRange.ANY).forGetter(ItemPredicate::count), ComponentsPredicate.CODEC.forGetter(ItemPredicate::components)).apply((Applicative<ItemPredicate, ?>)instance, ItemPredicate::new));
 
     @Override
     public boolean test(ItemStack stack) {
@@ -34,14 +31,7 @@ public record ItemPredicate(Optional<RegistryEntryList<Item>> items, NumberRange
         if (!this.count.test(stack.getCount())) {
             return false;
         }
-        if (!this.components.test(stack)) {
-            return false;
-        }
-        for (ItemSubPredicate lv : this.subPredicates.values()) {
-            if (lv.test(stack)) continue;
-            return false;
-        }
-        return true;
+        return this.components.test(stack);
     }
 
     @Override
@@ -52,11 +42,7 @@ public record ItemPredicate(Optional<RegistryEntryList<Item>> items, NumberRange
     public static class Builder {
         private Optional<RegistryEntryList<Item>> item = Optional.empty();
         private NumberRange.IntRange count = NumberRange.IntRange.ANY;
-        private ComponentPredicate componentPredicate = ComponentPredicate.EMPTY;
-        private final ImmutableMap.Builder<ItemSubPredicate.Type<?>, ItemSubPredicate> subPredicates = ImmutableMap.builder();
-
-        private Builder() {
-        }
+        private ComponentsPredicate components = ComponentsPredicate.EMPTY;
 
         public static Builder create() {
             return new Builder();
@@ -77,18 +63,13 @@ public record ItemPredicate(Optional<RegistryEntryList<Item>> items, NumberRange
             return this;
         }
 
-        public <T extends ItemSubPredicate> Builder subPredicate(ItemSubPredicate.Type<T> type, T subPredicate) {
-            this.subPredicates.put(type, subPredicate);
-            return this;
-        }
-
-        public Builder component(ComponentPredicate componentPredicate) {
-            this.componentPredicate = componentPredicate;
+        public Builder components(ComponentsPredicate components) {
+            this.components = components;
             return this;
         }
 
         public ItemPredicate build() {
-            return new ItemPredicate(this.item, this.count, this.componentPredicate, this.subPredicates.build());
+            return new ItemPredicate(this.item, this.count, this.components);
         }
     }
 }

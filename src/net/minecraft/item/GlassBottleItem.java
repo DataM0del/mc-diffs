@@ -56,11 +56,11 @@ extends Item {
         }
         if (lv4.getType() == HitResult.Type.BLOCK) {
             BlockPos lv5 = lv4.getBlockPos();
-            if (!world.canPlayerModifyAt(user, lv5)) {
+            if (!world.canEntityModifyAt(user, lv5)) {
                 return ActionResult.PASS;
             }
             if (world.getFluidState(lv5).isIn(FluidTags.WATER)) {
-                world.playSound(user, user.getX(), user.getY(), user.getZ(), SoundEvents.ITEM_BOTTLE_FILL, SoundCategory.NEUTRAL, 1.0f, 1.0f);
+                world.playSound((Entity)user, user.getX(), user.getY(), user.getZ(), SoundEvents.ITEM_BOTTLE_FILL, SoundCategory.NEUTRAL, 1.0f, 1.0f);
                 world.emitGameEvent((Entity)user, GameEvent.FLUID_PICKUP, lv5);
                 return ActionResult.SUCCESS.withNewHandStack(this.fill(lv, user, PotionContentsComponent.createStack(Items.POTION, Potions.WATER)));
             }

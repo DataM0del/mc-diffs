@@ -8,10 +8,9 @@ import java.util.Optional;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
-import net.minecraft.predicate.item.ComponentSubPredicate;
-import net.minecraft.predicate.item.ItemSubPredicate;
+import net.minecraft.predicate.component.ComponentPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.registry.RegistryCodecs;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -27,12 +26,12 @@ public record PotionContentsPredicate(RegistryEntryList<Potion> potions) impleme
     }
 
     @Override
-    public boolean test(ItemStack arg, PotionContentsComponent arg2) {
-        Optional<RegistryEntry<Potion>> optional = arg2.potion();
+    public boolean test(PotionContentsComponent arg) {
+        Optional<RegistryEntry<Potion>> optional = arg.potion();
         return !optional.isEmpty() && this.potions.contains(optional.get());
     }
 
-    public static ItemSubPredicate potionContents(RegistryEntryList<Potion> potions) {
+    public static ComponentPredicate potionContents(RegistryEntryList<Potion> potions) {
         return new PotionContentsPredicate(potions);
     }
 }

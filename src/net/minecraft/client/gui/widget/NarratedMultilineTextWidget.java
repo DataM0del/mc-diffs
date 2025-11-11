@@ -52,7 +52,7 @@ extends MultilineTextWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         if (this.isFocused() || this.alwaysShowBorders) {
             int k = this.getX() - this.margin;
             int l = this.getY() - this.margin;
@@ -62,7 +62,7 @@ extends MultilineTextWidget {
             context.fill(k + 1, l, k + m, l + n, Colors.BLACK);
             context.drawBorder(k, l, m, n, o);
         }
-        super.renderWidget(context, mouseX, mouseY, delta);
+        super.renderWidget(context, mouseX, mouseY, deltaTicks);
     }
 
     @Override

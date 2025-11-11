@@ -37,6 +37,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationPropertyHelper;
+import net.minecraft.util.math.Vec3d;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -77,7 +78,7 @@ implements BlockEntityRenderer<SkullBlockEntity> {
     }
 
     @Override
-    public void render(SkullBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(SkullBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         float g = arg.getPoweredTicks(f);
         BlockState lv = arg.getCachedState();
         boolean bl = lv.getBlock() instanceof WallSkullBlock;

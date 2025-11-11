@@ -20,8 +20,8 @@ public class ChestLidAnimator {
         }
     }
 
-    public float getProgress(float delta) {
-        return MathHelper.lerp(delta, this.lastProgress, this.progress);
+    public float getProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastProgress, this.progress);
     }
 
     public void setOpen(boolean open) {

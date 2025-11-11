@@ -5,7 +5,6 @@ package net.minecraft.structure;
 
 import com.google.common.collect.Lists;
 import com.mojang.datafixers.kinds.Applicative;
-import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.MapCodec;
@@ -52,11 +51,9 @@ import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
-import org.slf4j.Logger;
 
 public class RuinedPortalStructurePiece
 extends SimpleStructurePiece {
-    private static final Logger LOGGER = LogUtils.getLogger();
     private static final float field_31620 = 0.3f;
     private static final float field_31621 = 0.07f;
     private static final float field_31622 = 0.2f;
@@ -71,23 +68,23 @@ extends SimpleStructurePiece {
 
     public RuinedPortalStructurePiece(StructureTemplateManager manager, NbtCompound nbt) {
         super(StructurePieceType.RUINED_PORTAL, nbt, manager, id -> RuinedPortalStructurePiece.createPlacementData(manager, nbt, id));
-        this.verticalPlacement = VerticalPlacement.getFromId(nbt.getString("VerticalPlacement"));
-        this.properties = (Properties)Properties.CODEC.parse(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt.get("Properties"))).getPartialOrThrow();
+        this.verticalPlacement = nbt.get("VerticalPlacement", VerticalPlacement.CODEC).orElseThrow();
+        this.properties = nbt.get("Properties", Properties.CODEC).orElseThrow();
     }
 
     @Override
     protected void writeNbt(StructureContext context, NbtCompound nbt) {
         super.writeNbt(context, nbt);
-        nbt.putString("Rotation", this.placementData.getRotation().name());
-        nbt.putString("Mirror", this.placementData.getMirror().name());
-        nbt.putString("VerticalPlacement", this.verticalPlacement.getId());
-        Properties.CODEC.encodeStart(NbtOps.INSTANCE, this.properties).resultOrPartial(LOGGER::error).ifPresent(arg2 -> nbt.put("Properties", (NbtElement)arg2));
+        nbt.put("Rotation", BlockRotation.ENUM_NAME_CODEC, this.placementData.getRotation());
+        nbt.put("Mirror", BlockMirror.ENUM_NAME_CODEC, this.placementData.getMirror());
+        nbt.put("VerticalPlacement", VerticalPlacement.CODEC, this.verticalPlacement);
+        nbt.put("Properties", Properties.CODEC, this.properties);
     }
 
     private static StructurePlacementData createPlacementData(StructureTemplateManager manager, NbtCompound nbt, Identifier id) {
         StructureTemplate lv = manager.getTemplateOrBlank(id);
         BlockPos lv2 = new BlockPos(lv.getSize().getX() / 2, 0, lv.getSize().getZ() / 2);
-        return RuinedPortalStructurePiece.createPlacementData(BlockMirror.valueOf(nbt.getString("Mirror")), BlockRotation.valueOf(nbt.getString("Rotation")), VerticalPlacement.getFromId(nbt.getString("VerticalPlacement")), lv2, (Properties)Properties.CODEC.parse(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt.get("Properties"))).getPartialOrThrow());
+        return RuinedPortalStructurePiece.createPlacementData(nbt.get("Mirror", BlockMirror.ENUM_NAME_CODEC).orElseThrow(), nbt.get("Rotation", BlockRotation.ENUM_NAME_CODEC).orElseThrow(), nbt.get("VerticalPlacement", VerticalPlacement.CODEC).orElseThrow(), lv2, (Properties)Properties.CODEC.parse(new Dynamic<NbtElement>(NbtOps.INSTANCE, nbt.get("Properties"))).getPartialOrThrow());
     }
 
     private static StructurePlacementData createPlacementData(BlockMirror mirror, BlockRotation rotation, VerticalPlacement verticalPlacement, BlockPos pos, Properties properties) {
@@ -253,7 +250,7 @@ extends SimpleStructurePiece {
         UNDERGROUND("underground"),
         IN_NETHER("in_nether");
 
-        public static final StringIdentifiable.EnumCodec<VerticalPlacement> CODEC;
+        public static final Codec<VerticalPlacement> CODEC;
         private final String id;
 
         private VerticalPlacement(String id) {
@@ -262,10 +259,6 @@ extends SimpleStructurePiece {
 
         public String getId() {
             return this.id;
-        }
-
-        public static VerticalPlacement getFromId(String id) {
-            return CODEC.byId(id);
         }
 
         @Override

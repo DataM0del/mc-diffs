@@ -38,7 +38,7 @@ public class StatusEffects {
     public static final RegistryEntry<StatusEffect> INSTANT_HEALTH = StatusEffects.register("instant_health", new InstantHealthOrDamageStatusEffect(StatusEffectCategory.BENEFICIAL, 16262179, false));
     public static final RegistryEntry<StatusEffect> INSTANT_DAMAGE = StatusEffects.register("instant_damage", new InstantHealthOrDamageStatusEffect(StatusEffectCategory.HARMFUL, 11101546, true));
     public static final RegistryEntry<StatusEffect> JUMP_BOOST = StatusEffects.register("jump_boost", new StatusEffect(StatusEffectCategory.BENEFICIAL, 16646020).addAttributeModifier(EntityAttributes.SAFE_FALL_DISTANCE, Identifier.ofVanilla("effect.jump_boost"), 1.0, EntityAttributeModifier.Operation.ADD_VALUE));
-    public static final RegistryEntry<StatusEffect> NAUSEA = StatusEffects.register("nausea", new StatusEffect(StatusEffectCategory.HARMFUL, 5578058));
+    public static final RegistryEntry<StatusEffect> NAUSEA = StatusEffects.register("nausea", new StatusEffect(StatusEffectCategory.HARMFUL, 5578058).fadeTicks(150, 20, 60));
     public static final RegistryEntry<StatusEffect> REGENERATION = StatusEffects.register("regeneration", new RegenerationStatusEffect(StatusEffectCategory.BENEFICIAL, 13458603));
     public static final RegistryEntry<StatusEffect> RESISTANCE = StatusEffects.register("resistance", new StatusEffect(StatusEffectCategory.BENEFICIAL, 9520880));
     public static final RegistryEntry<StatusEffect> FIRE_RESISTANCE = StatusEffects.register("fire_resistance", new StatusEffect(StatusEffectCategory.BENEFICIAL, 0xFF9900));

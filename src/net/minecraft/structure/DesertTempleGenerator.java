@@ -37,10 +37,10 @@ extends ShiftableStructurePiece {
 
     public DesertTempleGenerator(NbtCompound nbt) {
         super(StructurePieceType.DESERT_TEMPLE, nbt);
-        this.hasPlacedChest[0] = nbt.getBoolean("hasPlacedChest0");
-        this.hasPlacedChest[1] = nbt.getBoolean("hasPlacedChest1");
-        this.hasPlacedChest[2] = nbt.getBoolean("hasPlacedChest2");
-        this.hasPlacedChest[3] = nbt.getBoolean("hasPlacedChest3");
+        this.hasPlacedChest[0] = nbt.getBoolean("hasPlacedChest0", false);
+        this.hasPlacedChest[1] = nbt.getBoolean("hasPlacedChest1", false);
+        this.hasPlacedChest[2] = nbt.getBoolean("hasPlacedChest2", false);
+        this.hasPlacedChest[3] = nbt.getBoolean("hasPlacedChest3", false);
     }
 
     @Override

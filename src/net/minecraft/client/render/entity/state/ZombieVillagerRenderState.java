@@ -12,16 +12,17 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.entity.state.VillagerDataRenderState;
 import net.minecraft.client.render.entity.state.ZombieEntityRenderState;
 import net.minecraft.village.VillagerData;
-import net.minecraft.village.VillagerProfession;
-import net.minecraft.village.VillagerType;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class ZombieVillagerRenderState
 extends ZombieEntityRenderState
 implements VillagerDataRenderState {
-    public VillagerData villagerData = new VillagerData(VillagerType.PLAINS, VillagerProfession.NONE, 1);
+    @Nullable
+    public VillagerData villagerData;
 
     @Override
+    @Nullable
     public VillagerData getVillagerData() {
         return this.villagerData;
     }

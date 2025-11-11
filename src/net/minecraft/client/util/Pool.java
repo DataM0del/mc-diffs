@@ -40,10 +40,16 @@ AutoCloseable {
 
     @Override
     public <T> T acquire(ClosableFactory<T> factory) {
+        T object = this.acquireUnprepared(factory);
+        factory.prepare(object);
+        return object;
+    }
+
+    private <T> T acquireUnprepared(ClosableFactory<T> factory) {
         Iterator<Entry<?>> iterator = this.entries.iterator();
         while (iterator.hasNext()) {
             Entry<?> lv = iterator.next();
-            if (!lv.factory.equals(factory)) continue;
+            if (!factory.equals(lv.factory)) continue;
             iterator.remove();
             return lv.object;
         }

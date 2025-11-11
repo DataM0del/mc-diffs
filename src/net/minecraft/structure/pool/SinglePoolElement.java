@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.enums.StructureBlockMode;
 import net.minecraft.nbt.NbtCompound;
@@ -97,7 +98,7 @@ extends StructurePoolElement {
         for (StructureTemplate.StructureBlockInfo lv2 : list) {
             StructureBlockMode lv4;
             NbtCompound lv3 = lv2.nbt();
-            if (lv3 == null || (lv4 = StructureBlockMode.valueOf(lv3.getString("mode"))) != StructureBlockMode.DATA) continue;
+            if (lv3 == null || (lv4 = lv3.get("mode", StructureBlockMode.CODEC).orElseThrow()) != StructureBlockMode.DATA) continue;
             list2.add(lv2);
         }
         return list2;
@@ -126,7 +127,7 @@ extends StructurePoolElement {
     public boolean generate(StructureTemplateManager structureTemplateManager, StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, BlockPos pos, BlockPos pivot, BlockRotation rotation, BlockBox box, Random random, StructureLiquidSettings liquidSettings, boolean keepJigsaws) {
         StructurePlacementData lv2;
         StructureTemplate lv = this.getStructure(structureTemplateManager);
-        if (lv.place(world, pos, pivot, lv2 = this.createPlacementData(rotation, box, liquidSettings, keepJigsaws), random, 18)) {
+        if (lv.place(world, pos, pivot, lv2 = this.createPlacementData(rotation, box, liquidSettings, keepJigsaws), random, Block.NOTIFY_LISTENERS | Block.FORCE_STATE)) {
             List<StructureTemplate.StructureBlockInfo> list = StructureTemplate.process(world, pos, pivot, lv2, this.getDataStructureBlocks(structureTemplateManager, pos, rotation, false));
             for (StructureTemplate.StructureBlockInfo lv3 : list) {
                 this.method_16756(world, lv3, pos, rotation, random, box);
@@ -160,6 +161,11 @@ extends StructurePoolElement {
 
     public String toString() {
         return "Single[" + String.valueOf(this.location) + "]";
+    }
+
+    @VisibleForTesting
+    public Identifier getIdOrThrow() {
+        return this.location.orThrow();
     }
 }
 

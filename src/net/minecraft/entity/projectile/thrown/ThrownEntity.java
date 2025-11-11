@@ -5,6 +5,7 @@ package net.minecraft.entity.projectile.thrown;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -67,7 +68,7 @@ extends ProjectileEntity {
         if (this.isTouchingWater()) {
             for (int i = 0; i < 4; ++i) {
                 float f = 0.25f;
-                this.getWorld().addParticle(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
+                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
             }
             g = 0.8f;
         } else {
@@ -81,7 +82,7 @@ extends ProjectileEntity {
             for (BlockPos lv : BlockPos.iterate(this.getBoundingBox())) {
                 BlockState lv2 = this.getWorld().getBlockState(lv);
                 if (!lv2.isOf(Blocks.BUBBLE_COLUMN)) continue;
-                lv2.onEntityCollision(this.getWorld(), lv, this);
+                lv2.onEntityCollision(this.getWorld(), lv, this, EntityCollisionHandler.DUMMY);
             }
         }
     }

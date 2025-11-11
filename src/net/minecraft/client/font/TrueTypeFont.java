@@ -7,6 +7,8 @@
  */
 package net.minecraft.client.font;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.nio.ByteBuffer;
@@ -205,13 +207,12 @@ implements Font {
                 }
 
                 @Override
-                public void upload(int x, int y) {
-                    NativeImage lv = new NativeImage(NativeImage.Format.LUMINANCE, TtfGlyph.this.width, TtfGlyph.this.height, false);
+                public void upload(int x, int y, GpuTexture texture) {
                     FT_Face fT_Face = TrueTypeFont.this.getInfo();
-                    if (lv.makeGlyphBitmapSubpixel(fT_Face, TtfGlyph.this.glyphIndex)) {
-                        lv.upload(0, x, y, 0, 0, TtfGlyph.this.width, TtfGlyph.this.height, true);
-                    } else {
-                        lv.close();
+                    try (NativeImage lv = new NativeImage(NativeImage.Format.LUMINANCE, TtfGlyph.this.width, TtfGlyph.this.height, false);){
+                        if (lv.makeGlyphBitmapSubpixel(fT_Face, TtfGlyph.this.glyphIndex)) {
+                            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, lv, 0, x, y, TtfGlyph.this.width, TtfGlyph.this.height, 0, 0);
+                        }
                     }
                 }
 

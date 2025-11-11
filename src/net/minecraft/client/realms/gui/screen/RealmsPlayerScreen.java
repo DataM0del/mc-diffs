@@ -169,6 +169,7 @@ extends RealmsScreen {
                 LOGGER.error("Couldn't op the user", lv2);
             }
             this.refreshOpButtonsVisibility();
+            this.setFocused(this.deopButton);
         }
 
         private void deop(int index) {
@@ -180,6 +181,7 @@ extends RealmsScreen {
                 LOGGER.error("Couldn't deop the user", lv2);
             }
             this.refreshOpButtonsVisibility();
+            this.setFocused(this.opButton);
         }
 
         private void uninvite(int index) {
@@ -232,7 +234,7 @@ extends RealmsScreen {
         }
 
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
             int p = !this.playerInfo.isAccepted() ? -6250336 : (this.playerInfo.isOnline() ? 0x7FFF7F : Colors.WHITE);
             int q = y + entryHeight / 2 - 16;
             RealmsUtil.drawPlayerHead(context, x, q, 32, this.playerInfo.getUuid());
@@ -241,12 +243,12 @@ extends RealmsScreen {
             int s = y + entryHeight / 2 - 10;
             int t = x + entryWidth - this.uninviteButton.getWidth();
             this.uninviteButton.setPosition(t, s);
-            this.uninviteButton.render(context, mouseX, mouseY, tickDelta);
+            this.uninviteButton.render(context, mouseX, mouseY, tickProgress);
             int u = t - this.getOpButton().getWidth() - 8;
             this.opButton.setPosition(u, s);
-            this.opButton.render(context, mouseX, mouseY, tickDelta);
+            this.opButton.render(context, mouseX, mouseY, tickProgress);
             this.deopButton.setPosition(u, s);
-            this.deopButton.render(context, mouseX, mouseY, tickDelta);
+            this.deopButton.render(context, mouseX, mouseY, tickProgress);
         }
     }
 }

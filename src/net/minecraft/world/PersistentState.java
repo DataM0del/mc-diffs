@@ -3,17 +3,12 @@
  */
 package net.minecraft.world;
 
-import java.util.function.BiFunction;
-import java.util.function.Supplier;
-import net.minecraft.datafixer.DataFixTypes;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.registry.RegistryWrapper;
+import java.util.Objects;
+import net.minecraft.server.world.ServerWorld;
+import org.jetbrains.annotations.Nullable;
 
 public abstract class PersistentState {
     private boolean dirty;
-
-    public abstract NbtCompound writeNbt(NbtCompound var1, RegistryWrapper.WrapperLookup var2);
 
     public void markDirty() {
         this.setDirty(true);
@@ -27,15 +22,19 @@ public abstract class PersistentState {
         return this.dirty;
     }
 
-    public NbtCompound toNbt(RegistryWrapper.WrapperLookup registries) {
-        NbtCompound lv = new NbtCompound();
-        lv.put("data", this.writeNbt(new NbtCompound(), registries));
-        NbtHelper.putDataVersion(lv);
-        this.setDirty(false);
-        return lv;
-    }
+    public record Context(@Nullable ServerWorld world, long worldSeed) {
+        public Context(ServerWorld world) {
+            this(world, world.getSeed());
+        }
 
-    public record Type<T extends PersistentState>(Supplier<T> constructor, BiFunction<NbtCompound, RegistryWrapper.WrapperLookup, T> deserializer, DataFixTypes type) {
+        public ServerWorld getWorldOrThrow() {
+            return Objects.requireNonNull(this.world);
+        }
+
+        @Nullable
+        public ServerWorld world() {
+            return this.world;
+        }
     }
 }
 

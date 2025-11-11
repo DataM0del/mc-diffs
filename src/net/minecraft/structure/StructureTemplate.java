@@ -34,16 +34,17 @@ import net.minecraft.fluid.FluidState;
 import net.minecraft.inventory.LootableInventory;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtDouble;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtInt;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryEntryLookup;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.structure.StructurePlacementData;
+import net.minecraft.structure.pool.StructurePool;
+import net.minecraft.structure.pool.StructurePools;
 import net.minecraft.structure.processor.StructureProcessor;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
-import net.minecraft.util.Clearable;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.IdList;
 import net.minecraft.util.math.BlockBox;
@@ -222,9 +223,7 @@ public class StructureTemplate {
             FluidState fluidState = placementData.shouldApplyWaterlogging() ? world.getFluidState(lv3) : null;
             BlockState lv5 = lv2.state.mirror(placementData.getMirror()).rotate(placementData.getRotation());
             if (lv2.nbt != null) {
-                lv6 = world.getBlockEntity(lv3);
-                Clearable.clear(lv6);
-                world.setBlockState(lv3, Blocks.BARRIER.getDefaultState(), Block.NO_REDRAW | Block.FORCE_STATE);
+                world.setBlockState(lv3, Blocks.BARRIER.getDefaultState(), Block.FORCE_STATE_AND_SKIP_CALLBACKS_AND_DROPS | Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
             }
             if (!world.setBlockState(lv3, lv5, flags)) continue;
             j = Math.min(j, lv3.getX());
@@ -565,51 +564,44 @@ public class StructureTemplate {
     }
 
     public void readNbt(RegistryEntryLookup<Block> blockLookup, NbtCompound nbt) {
-        int i;
-        NbtList lv3;
         this.blockInfoLists.clear();
         this.entities.clear();
-        NbtList lv = nbt.getList(SIZE_KEY, NbtElement.INT_TYPE);
-        this.size = new Vec3i(lv.getInt(0), lv.getInt(1), lv.getInt(2));
-        NbtList lv2 = nbt.getList(BLOCKS_KEY, NbtElement.COMPOUND_TYPE);
-        if (nbt.contains(PALETTES_KEY, NbtElement.LIST_TYPE)) {
-            lv3 = nbt.getList(PALETTES_KEY, NbtElement.LIST_TYPE);
-            for (i = 0; i < lv3.size(); ++i) {
-                this.loadPalettedBlockInfo(blockLookup, lv3.getList(i), lv2);
+        NbtList lv = nbt.getListOrEmpty(SIZE_KEY);
+        this.size = new Vec3i(lv.getInt(0, 0), lv.getInt(1, 0), lv.getInt(2, 0));
+        NbtList lv2 = nbt.getListOrEmpty(BLOCKS_KEY);
+        Optional<NbtList> optional = nbt.getList(PALETTES_KEY);
+        if (optional.isPresent()) {
+            for (int i = 0; i < optional.get().size(); ++i) {
+                this.loadPalettedBlockInfo(blockLookup, optional.get().getListOrEmpty(i), lv2);
             }
         } else {
-            this.loadPalettedBlockInfo(blockLookup, nbt.getList(PALETTE_KEY, NbtElement.COMPOUND_TYPE), lv2);
+            this.loadPalettedBlockInfo(blockLookup, nbt.getListOrEmpty(PALETTE_KEY), lv2);
         }
-        lv3 = nbt.getList(ENTITIES_KEY, NbtElement.COMPOUND_TYPE);
-        for (i = 0; i < lv3.size(); ++i) {
-            NbtCompound lv4 = lv3.getCompound(i);
-            NbtList lv5 = lv4.getList("pos", NbtElement.DOUBLE_TYPE);
-            Vec3d lv6 = new Vec3d(lv5.getDouble(0), lv5.getDouble(1), lv5.getDouble(2));
-            NbtList lv7 = lv4.getList(ENTITIES_BLOCK_POS_KEY, NbtElement.INT_TYPE);
-            BlockPos lv8 = new BlockPos(lv7.getInt(0), lv7.getInt(1), lv7.getInt(2));
-            if (!lv4.contains("nbt")) continue;
-            NbtCompound lv9 = lv4.getCompound("nbt");
-            this.entities.add(new StructureEntityInfo(lv6, lv8, lv9));
-        }
+        nbt.getListOrEmpty(ENTITIES_KEY).streamCompounds().forEach(arg -> {
+            NbtList lv = arg.getListOrEmpty("pos");
+            Vec3d lv2 = new Vec3d(lv.getDouble(0, 0.0), lv.getDouble(1, 0.0), lv.getDouble(2, 0.0));
+            NbtList lv3 = arg.getListOrEmpty(ENTITIES_BLOCK_POS_KEY);
+            BlockPos lv4 = new BlockPos(lv3.getInt(0, 0), lv3.getInt(1, 0), lv3.getInt(2, 0));
+            arg.getCompound("nbt").ifPresent(arg3 -> this.entities.add(new StructureEntityInfo(lv2, lv4, (NbtCompound)arg3)));
+        });
     }
 
     private void loadPalettedBlockInfo(RegistryEntryLookup<Block> blockLookup, NbtList palette, NbtList blocks) {
         Palette lv = new Palette();
         for (int i = 0; i < palette.size(); ++i) {
-            lv.set(NbtHelper.toBlockState(blockLookup, palette.getCompound(i)), i);
+            lv.set(NbtHelper.toBlockState(blockLookup, palette.getCompoundOrEmpty(i)), i);
         }
         ArrayList<StructureBlockInfo> list = Lists.newArrayList();
         ArrayList<StructureBlockInfo> list2 = Lists.newArrayList();
         ArrayList<StructureBlockInfo> list3 = Lists.newArrayList();
-        for (int j = 0; j < blocks.size(); ++j) {
-            NbtCompound lv2 = blocks.getCompound(j);
-            NbtList lv3 = lv2.getList("pos", NbtElement.INT_TYPE);
-            BlockPos lv4 = new BlockPos(lv3.getInt(0), lv3.getInt(1), lv3.getInt(2));
-            BlockState lv5 = lv.getState(lv2.getInt(BLOCKS_STATE_KEY));
-            NbtCompound lv6 = lv2.contains("nbt") ? lv2.getCompound("nbt") : null;
-            StructureBlockInfo lv7 = new StructureBlockInfo(lv4, lv5, lv6);
-            StructureTemplate.categorize(lv7, list, list2, list3);
-        }
+        blocks.streamCompounds().forEach(arg2 -> {
+            NbtList lv = arg2.getListOrEmpty("pos");
+            BlockPos lv2 = new BlockPos(lv.getInt(0, 0), lv.getInt(1, 0), lv.getInt(2, 0));
+            BlockState lv3 = lv.getState(arg2.getInt(BLOCKS_STATE_KEY, 0));
+            NbtCompound lv4 = arg2.getCompound("nbt").orElse(null);
+            StructureBlockInfo lv5 = new StructureBlockInfo(lv2, lv3, lv4);
+            StructureTemplate.categorize(lv5, list, list2, list3);
+        });
         List<StructureBlockInfo> list4 = StructureTemplate.combineSorted(list, list2, list3);
         this.blockInfoLists.add(new PalettedBlockInfoList(list4));
     }
@@ -631,7 +623,11 @@ public class StructureTemplate {
     }
 
     public static JigsawBlockEntity.Joint readJoint(NbtCompound nbt, BlockState state) {
-        return JigsawBlockEntity.Joint.CODEC.byId(nbt.getString("joint"), () -> JigsawBlock.getFacing(state).getAxis().isHorizontal() ? JigsawBlockEntity.Joint.ALIGNED : JigsawBlockEntity.Joint.ROLLABLE);
+        return nbt.get("joint", JigsawBlockEntity.Joint.CODEC).orElseGet(() -> StructureTemplate.getJointFromFacing(state));
+    }
+
+    public static JigsawBlockEntity.Joint getJointFromFacing(BlockState state) {
+        return JigsawBlock.getFacing(state).getAxis().isHorizontal() ? JigsawBlockEntity.Joint.ALIGNED : JigsawBlockEntity.Joint.ROLLABLE;
     }
 
     public record StructureBlockInfo(BlockPos pos, BlockState state, @Nullable NbtCompound nbt) {
@@ -684,15 +680,15 @@ public class StructureTemplate {
         }
     }
 
-    public record JigsawBlockInfo(StructureBlockInfo info, JigsawBlockEntity.Joint jointType, Identifier name, Identifier pool, Identifier target, int placementPriority, int selectionPriority) {
+    public record JigsawBlockInfo(StructureBlockInfo info, JigsawBlockEntity.Joint jointType, Identifier name, RegistryKey<StructurePool> pool, Identifier target, int placementPriority, int selectionPriority) {
         public static JigsawBlockInfo of(StructureBlockInfo structureBlockInfo) {
             NbtCompound lv = Objects.requireNonNull(structureBlockInfo.nbt(), () -> String.valueOf(structureBlockInfo) + " nbt was null");
-            return new JigsawBlockInfo(structureBlockInfo, StructureTemplate.readJoint(lv, structureBlockInfo.state()), Identifier.of(lv.getString("name")), Identifier.of(lv.getString("pool")), Identifier.of(lv.getString("target")), lv.getInt("placement_priority"), lv.getInt("selection_priority"));
+            return new JigsawBlockInfo(structureBlockInfo, StructureTemplate.readJoint(lv, structureBlockInfo.state()), lv.get("name", Identifier.CODEC).orElse(JigsawBlockEntity.DEFAULT_NAME), lv.get("pool", JigsawBlockEntity.STRUCTURE_POOL_KEY_CODEC).orElse(StructurePools.EMPTY), lv.get("target", Identifier.CODEC).orElse(JigsawBlockEntity.DEFAULT_NAME), lv.getInt("placement_priority", 0), lv.getInt("selection_priority", 0));
         }
 
         @Override
         public String toString() {
-            return String.format(Locale.ROOT, "<JigsawBlockInfo | %s | %s | name: %s | pool: %s | target: %s | placement: %d | selection: %d | %s>", this.info.pos, this.info.state, this.name, this.pool, this.target, this.placementPriority, this.selectionPriority, this.info.nbt);
+            return String.format(Locale.ROOT, "<JigsawBlockInfo | %s | %s | name: %s | pool: %s | target: %s | placement: %d | selection: %d | %s>", this.info.pos, this.info.state, this.name, this.pool.getValue(), this.target, this.placementPriority, this.selectionPriority, this.info.nbt);
         }
 
         public JigsawBlockInfo withInfo(StructureBlockInfo structureBlockInfo) {

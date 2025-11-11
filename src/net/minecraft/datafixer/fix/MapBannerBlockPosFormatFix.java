@@ -5,9 +5,11 @@ package net.minecraft.datafixer.fix;
 
 import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.DataFix;
+import com.mojang.datafixers.OpticFinder;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.schemas.Schema;
-import com.mojang.serialization.Dynamic;
+import com.mojang.datafixers.types.Type;
+import com.mojang.datafixers.types.templates.List;
 import net.minecraft.datafixer.FixUtil;
 import net.minecraft.datafixer.TypeReferences;
 
@@ -17,13 +19,13 @@ extends DataFix {
         super(outputSchema, false);
     }
 
-    private static <T> Dynamic<T> update(Dynamic<T> mapDataDynamic) {
-        return mapDataDynamic.update("banners", banners -> banners.createList(banners.asStream().map(banner -> banner.update("Pos", FixUtil::fixBlockPos))));
-    }
-
     @Override
     protected TypeRewriteRule makeRule() {
-        return this.fixTypeEverywhereTyped("MapBannerBlockPosFormatFix", this.getInputSchema().getType(TypeReferences.SAVED_DATA_MAP_DATA), mapDatTyped -> mapDatTyped.update(DSL.remainderFinder(), mapDatDynamic -> mapDatDynamic.update("data", MapBannerBlockPosFormatFix::update)));
+        Type<?> type = this.getInputSchema().getType(TypeReferences.SAVED_DATA_MAP_DATA);
+        OpticFinder<?> opticFinder = type.findField("data");
+        OpticFinder<?> opticFinder2 = opticFinder.type().findField("banners");
+        OpticFinder opticFinder3 = DSL.typeFinder(((List.ListType)opticFinder2.type()).getElement());
+        return this.fixTypeEverywhereTyped("MapBannerBlockPosFormatFix", type, typed2 -> typed2.updateTyped(opticFinder, typed -> typed.updateTyped(opticFinder2, typed2 -> typed2.updateTyped(opticFinder3, typed -> typed.update(DSL.remainderFinder(), dynamic -> dynamic.update("Pos", FixUtil::fixBlockPos))))));
     }
 }
 

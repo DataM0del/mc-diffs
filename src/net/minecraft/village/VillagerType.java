@@ -4,26 +4,32 @@
 package net.minecraft.village;
 
 import com.google.common.collect.Maps;
+import com.mojang.serialization.Codec;
 import java.util.Map;
-import net.minecraft.registry.Registries;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.entry.RegistryFixedCodec;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.BiomeKeys;
 
 public final class VillagerType {
-    public static final VillagerType DESERT = VillagerType.create("desert");
-    public static final VillagerType JUNGLE = VillagerType.create("jungle");
-    public static final VillagerType PLAINS = VillagerType.create("plains");
-    public static final VillagerType SAVANNA = VillagerType.create("savanna");
-    public static final VillagerType SNOW = VillagerType.create("snow");
-    public static final VillagerType SWAMP = VillagerType.create("swamp");
-    public static final VillagerType TAIGA = VillagerType.create("taiga");
-    private final String name;
-    private static final Map<RegistryKey<Biome>, VillagerType> BIOME_TO_TYPE = Util.make(Maps.newHashMap(), map -> {
+    public static final RegistryKey<VillagerType> DESERT = VillagerType.of("desert");
+    public static final RegistryKey<VillagerType> JUNGLE = VillagerType.of("jungle");
+    public static final RegistryKey<VillagerType> PLAINS = VillagerType.of("plains");
+    public static final RegistryKey<VillagerType> SAVANNA = VillagerType.of("savanna");
+    public static final RegistryKey<VillagerType> SNOW = VillagerType.of("snow");
+    public static final RegistryKey<VillagerType> SWAMP = VillagerType.of("swamp");
+    public static final RegistryKey<VillagerType> TAIGA = VillagerType.of("taiga");
+    public static final Codec<RegistryEntry<VillagerType>> CODEC = RegistryFixedCodec.of(RegistryKeys.VILLAGER_TYPE);
+    public static final PacketCodec<RegistryByteBuf, RegistryEntry<VillagerType>> PACKET_CODEC = PacketCodecs.registryEntry(RegistryKeys.VILLAGER_TYPE);
+    private static final Map<RegistryKey<Biome>, RegistryKey<VillagerType>> BIOME_TO_TYPE = Util.make(Maps.newHashMap(), map -> {
         map.put(BiomeKeys.BADLANDS, DESERT);
         map.put(BiomeKeys.DESERT, DESERT);
         map.put(BiomeKeys.ERODED_BADLANDS, DESERT);
@@ -55,19 +61,25 @@ public final class VillagerType {
         map.put(BiomeKeys.WINDSWEPT_FOREST, TAIGA);
     });
 
-    private VillagerType(String name) {
-        this.name = name;
+    private static RegistryKey<VillagerType> of(String id) {
+        return RegistryKey.of(RegistryKeys.VILLAGER_TYPE, Identifier.ofVanilla(id));
     }
 
-    public String toString() {
-        return this.name;
+    private static VillagerType create(Registry<VillagerType> registry, RegistryKey<VillagerType> key) {
+        return Registry.register(registry, key, new VillagerType());
     }
 
-    private static VillagerType create(String id) {
-        return Registry.register(Registries.VILLAGER_TYPE, Identifier.ofVanilla(id), new VillagerType(id));
+    public static VillagerType registerAndGetDefault(Registry<VillagerType> registry) {
+        VillagerType.create(registry, DESERT);
+        VillagerType.create(registry, JUNGLE);
+        VillagerType.create(registry, PLAINS);
+        VillagerType.create(registry, SAVANNA);
+        VillagerType.create(registry, SNOW);
+        VillagerType.create(registry, SWAMP);
+        return VillagerType.create(registry, TAIGA);
     }
 
-    public static VillagerType forBiome(RegistryEntry<Biome> biomeEntry) {
+    public static RegistryKey<VillagerType> forBiome(RegistryEntry<Biome> biomeEntry) {
         return biomeEntry.getKey().map(BIOME_TO_TYPE::get).orElse(PLAINS);
     }
 }

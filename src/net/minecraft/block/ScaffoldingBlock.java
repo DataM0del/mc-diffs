@@ -36,14 +36,14 @@ extends Block
 implements Waterloggable {
     public static final MapCodec<ScaffoldingBlock> CODEC = ScaffoldingBlock.createCodec(ScaffoldingBlock::new);
     private static final int field_31238 = 1;
-    private static final VoxelShape NORMAL_OUTLINE_SHAPE;
-    private static final VoxelShape BOTTOM_OUTLINE_SHAPE;
-    private static final VoxelShape COLLISION_SHAPE;
-    private static final VoxelShape OUTLINE_SHAPE;
+    private static final VoxelShape NORMAL_OUTLINE_SHAPE = VoxelShapes.union(Block.createColumnShape(16.0, 14.0, 16.0), VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidShape(0.0, 0.0, 0.0, 2.0, 16.0, 2.0)).values().stream().reduce(VoxelShapes.empty(), VoxelShapes::union));
+    private static final VoxelShape COLLISION_SHAPE = Block.createColumnShape(16.0, 0.0, 2.0);
+    private static final VoxelShape BOTTOM_OUTLINE_SHAPE = VoxelShapes.union(NORMAL_OUTLINE_SHAPE, COLLISION_SHAPE, VoxelShapes.createHorizontalFacingShapeMap(Block.createCuboidZShape(16.0, 0.0, 2.0, 0.0, 2.0)).values().stream().reduce(VoxelShapes.empty(), VoxelShapes::union));
+    private static final VoxelShape OUTLINE_SHAPE = VoxelShapes.fullCube().offset(0.0, -1.0, 0.0).simplify();
     public static final int MAX_DISTANCE = 7;
-    public static final IntProperty DISTANCE;
-    public static final BooleanProperty WATERLOGGED;
-    public static final BooleanProperty BOTTOM;
+    public static final IntProperty DISTANCE = Properties.DISTANCE_0_7;
+    public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
+    public static final BooleanProperty BOTTOM = Properties.BOTTOM;
 
     public MapCodec<ScaffoldingBlock> getCodec() {
         return CODEC;
@@ -125,6 +125,9 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        if (context.isPlacement()) {
+            return VoxelShapes.empty();
+        }
         if (!context.isAbove(VoxelShapes.fullCube(), pos, true) || context.isDescending()) {
             if (state.get(DISTANCE) != 0 && state.get(BOTTOM).booleanValue() && context.isAbove(OUTLINE_SHAPE, pos, true)) {
                 return COLLISION_SHAPE;
@@ -161,25 +164,6 @@ implements Waterloggable {
         while (iterator.hasNext() && (!(lv4 = world.getBlockState(lv.set((Vec3i)pos, lv3 = iterator.next()))).isOf(Blocks.SCAFFOLDING) || (i = Math.min(i, lv4.get(DISTANCE) + 1)) != 1)) {
         }
         return i;
-    }
-
-    static {
-        COLLISION_SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 16.0);
-        OUTLINE_SHAPE = VoxelShapes.fullCube().offset(0.0, -1.0, 0.0);
-        DISTANCE = Properties.DISTANCE_0_7;
-        WATERLOGGED = Properties.WATERLOGGED;
-        BOTTOM = Properties.BOTTOM;
-        VoxelShape lv = Block.createCuboidShape(0.0, 14.0, 0.0, 16.0, 16.0, 16.0);
-        VoxelShape lv2 = Block.createCuboidShape(0.0, 0.0, 0.0, 2.0, 16.0, 2.0);
-        VoxelShape lv3 = Block.createCuboidShape(14.0, 0.0, 0.0, 16.0, 16.0, 2.0);
-        VoxelShape lv4 = Block.createCuboidShape(0.0, 0.0, 14.0, 2.0, 16.0, 16.0);
-        VoxelShape lv5 = Block.createCuboidShape(14.0, 0.0, 14.0, 16.0, 16.0, 16.0);
-        NORMAL_OUTLINE_SHAPE = VoxelShapes.union(lv, lv2, lv3, lv4, lv5);
-        VoxelShape lv6 = Block.createCuboidShape(0.0, 0.0, 0.0, 2.0, 2.0, 16.0);
-        VoxelShape lv7 = Block.createCuboidShape(14.0, 0.0, 0.0, 16.0, 2.0, 16.0);
-        VoxelShape lv8 = Block.createCuboidShape(0.0, 0.0, 14.0, 16.0, 2.0, 16.0);
-        VoxelShape lv9 = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 2.0, 2.0);
-        BOTTOM_OUTLINE_SHAPE = VoxelShapes.union(COLLISION_SHAPE, NORMAL_OUTLINE_SHAPE, lv7, lv6, lv9, lv8);
     }
 }
 

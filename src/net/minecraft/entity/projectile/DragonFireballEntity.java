@@ -48,6 +48,7 @@ extends ExplosiveProjectileEntity {
             lv.setRadius(3.0f);
             lv.setDuration(600);
             lv.setRadiusGrowth((7.0f - lv.getRadius()) / (float)lv.getDuration());
+            lv.setPotionDurationScale(0.25f);
             lv.addEffect(new StatusEffectInstance(StatusEffects.INSTANT_DAMAGE, 1, 1));
             if (!list.isEmpty()) {
                 for (LivingEntity lv3 : list) {

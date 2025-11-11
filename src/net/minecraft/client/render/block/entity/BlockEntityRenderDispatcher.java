@@ -17,7 +17,6 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.item.ItemModelManager;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.WorldRenderer;
@@ -35,6 +34,7 @@ import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,7 +74,7 @@ implements SynchronousResourceReloader {
         this.crosshairTarget = crosshairTarget;
     }
 
-    public <E extends BlockEntity> void render(E blockEntity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers) {
+    public <E extends BlockEntity> void render(E blockEntity, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers) {
         BlockEntityRenderer<E> lv = this.get(blockEntity);
         if (lv == null) {
             return;
@@ -86,7 +86,7 @@ implements SynchronousResourceReloader {
             return;
         }
         try {
-            BlockEntityRenderDispatcher.render(lv, blockEntity, tickDelta, matrices, vertexConsumers);
+            BlockEntityRenderDispatcher.render(lv, blockEntity, tickProgress, matrices, vertexConsumers, this.camera.getPos());
         } catch (Throwable throwable) {
             CrashReport lv2 = CrashReport.create(throwable, "Rendering Block Entity");
             CrashReportSection lv3 = lv2.addElement("Block Entity Details");
@@ -95,10 +95,10 @@ implements SynchronousResourceReloader {
         }
     }
 
-    private static <T extends BlockEntity> void render(BlockEntityRenderer<T> renderer, T blockEntity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers) {
+    private static <T extends BlockEntity> void render(BlockEntityRenderer<T> renderer, T blockEntity, float tickProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, Vec3d cameraPos) {
         World lv = blockEntity.getWorld();
-        int i = lv != null ? WorldRenderer.getLightmapCoordinates(lv, blockEntity.getPos()) : LightmapTextureManager.MAX_LIGHT_COORDINATE;
-        renderer.render(blockEntity, tickDelta, matrices, vertexConsumers, i, OverlayTexture.DEFAULT_UV);
+        int i = lv != null ? WorldRenderer.getLightmapCoordinates(lv, blockEntity.getPos()) : 0xF000F0;
+        renderer.render(blockEntity, tickProgress, matrices, vertexConsumers, i, OverlayTexture.DEFAULT_UV, cameraPos);
     }
 
     public void setWorld(@Nullable World world) {

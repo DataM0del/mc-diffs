@@ -8,7 +8,6 @@ import com.mojang.datafixers.types.templates.TypeTemplate;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
-import net.minecraft.datafixer.schema.Schema100;
 
 public class Schema2509
 extends IdentifierNormalizingSchema {
@@ -20,7 +19,7 @@ extends IdentifierNormalizingSchema {
     public Map<String, Supplier<TypeTemplate>> registerEntities(Schema schema) {
         Map<String, Supplier<TypeTemplate>> map = super.registerEntities(schema);
         map.remove("minecraft:zombie_pigman");
-        schema.register(map, "minecraft:zombified_piglin", () -> Schema100.targetItems(schema));
+        schema.registerSimple(map, "minecraft:zombified_piglin");
         return map;
     }
 }

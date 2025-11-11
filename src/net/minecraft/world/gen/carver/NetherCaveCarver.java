@@ -46,7 +46,7 @@ extends CaveCarver {
     protected boolean carveAtPoint(CarverContext arg, CaveCarverConfig arg2, Chunk arg3, Function<BlockPos, RegistryEntry<Biome>> function, CarvingMask arg4, BlockPos.Mutable arg5, BlockPos.Mutable arg6, AquiferSampler arg7, MutableBoolean mutableBoolean) {
         if (this.canAlwaysCarveBlock(arg2, arg3.getBlockState(arg5))) {
             BlockState lv = arg5.getY() <= arg.getMinY() + 31 ? LAVA.getBlockState() : CAVE_AIR;
-            arg3.setBlockState(arg5, lv, false);
+            arg3.setBlockState(arg5, lv);
             return true;
         }
         return false;

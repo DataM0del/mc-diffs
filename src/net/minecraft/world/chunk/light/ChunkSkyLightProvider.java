@@ -26,9 +26,9 @@ public final class ChunkSkyLightProvider
 extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
     private static final long field_44743 = ChunkLightProvider.class_8531.packWithAllDirectionsSet(15);
     private static final long field_44744 = ChunkLightProvider.class_8531.packWithOneDirectionCleared(15, Direction.UP);
-    private static final long field_44745 = ChunkLightProvider.class_8531.method_51574(15, false, Direction.UP);
+    private static final long field_44745 = ChunkLightProvider.class_8531.packWithOneDirectionCleared(15, false, Direction.UP);
     private final BlockPos.Mutable field_44746 = new BlockPos.Mutable();
-    private final ChunkSkyLight field_44747;
+    private final ChunkSkyLight defaultSkyLight;
 
     public ChunkSkyLightProvider(ChunkProvider chunkProvider) {
         this(chunkProvider, new SkyLightStorage(chunkProvider));
@@ -37,23 +37,23 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
     @VisibleForTesting
     protected ChunkSkyLightProvider(ChunkProvider chunkProvider, SkyLightStorage lightStorage) {
         super(chunkProvider, lightStorage);
-        this.field_44747 = new ChunkSkyLight(chunkProvider.getWorld());
+        this.defaultSkyLight = new ChunkSkyLight(chunkProvider.getWorld());
     }
 
-    private static boolean method_51584(int i) {
-        return i == 15;
+    private static boolean isMaxLightLevel(int lightLevel) {
+        return lightLevel == 15;
     }
 
-    private int method_51585(int x, int z, int k) {
-        ChunkSkyLight lv = this.method_51589(ChunkSectionPos.getSectionCoord(x), ChunkSectionPos.getSectionCoord(z));
+    private int getSkyLightOrDefault(int x, int z, int defaultValue) {
+        ChunkSkyLight lv = this.getSkyLight(ChunkSectionPos.getSectionCoord(x), ChunkSectionPos.getSectionCoord(z));
         if (lv == null) {
-            return k;
+            return defaultValue;
         }
         return lv.get(ChunkSectionPos.getLocalCoord(x), ChunkSectionPos.getLocalCoord(z));
     }
 
     @Nullable
-    private ChunkSkyLight method_51589(int chunkX, int chunkZ) {
+    private ChunkSkyLight getSkyLight(int chunkX, int chunkZ) {
         LightSourceView lv = this.chunkProvider.getChunk(chunkX, chunkZ);
         return lv != null ? lv.getChunkSkyLight() : null;
     }
@@ -66,7 +66,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
         int j = BlockPos.unpackLongY(l);
         int k = BlockPos.unpackLongZ(l);
         long m = ChunkSectionPos.fromBlockPos(l);
-        int n2 = n = ((SkyLightStorage)this.lightStorage).isSectionInEnabledColumn(m) ? this.method_51585(i, k, Integer.MAX_VALUE) : Integer.MAX_VALUE;
+        int n2 = n = ((SkyLightStorage)this.lightStorage).isSectionInEnabledColumn(m) ? this.getSkyLightOrDefault(i, k, Integer.MAX_VALUE) : Integer.MAX_VALUE;
         if (n != Integer.MAX_VALUE) {
             this.method_51590(i, k, n);
         }
@@ -108,7 +108,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                 int r = q + 15;
                 for (int s = Math.min(r, o); s >= q; --s) {
                     long t = BlockPos.asLong(x, s, z);
-                    if (!ChunkSkyLightProvider.method_51584(((SkyLightStorage)this.lightStorage).get(t))) {
+                    if (!ChunkSkyLightProvider.isMaxLightLevel(((SkyLightStorage)this.lightStorage).get(t))) {
                         return;
                     }
                     ((SkyLightStorage)this.lightStorage).set(t, 0);
@@ -119,10 +119,10 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
         }
     }
 
-    private void method_51591(int i, int j, int k, int l) {
-        int m = ChunkSectionPos.getSectionCoord(i);
-        int n = ChunkSectionPos.getSectionCoord(j);
-        int o = Math.max(Math.max(this.method_51585(i - 1, j, Integer.MIN_VALUE), this.method_51585(i + 1, j, Integer.MIN_VALUE)), Math.max(this.method_51585(i, j - 1, Integer.MIN_VALUE), this.method_51585(i, j + 1, Integer.MIN_VALUE)));
+    private void method_51591(int x, int z, int k, int l) {
+        int m = ChunkSectionPos.getSectionCoord(x);
+        int n = ChunkSectionPos.getSectionCoord(z);
+        int o = Math.max(Math.max(this.getSkyLightOrDefault(x - 1, z, Integer.MIN_VALUE), this.getSkyLightOrDefault(x + 1, z, Integer.MIN_VALUE)), Math.max(this.getSkyLightOrDefault(x, z - 1, Integer.MIN_VALUE), this.getSkyLightOrDefault(x, z + 1, Integer.MIN_VALUE)));
         int p = Math.max(k, l);
         long q = ChunkSectionPos.asLong(m, ChunkSectionPos.getSectionCoord(p), n);
         while (!((SkyLightStorage)this.lightStorage).isAtOrAboveTopmostSection(q)) {
@@ -130,8 +130,8 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                 int r = ChunkSectionPos.getBlockCoord(ChunkSectionPos.unpackY(q));
                 int s = r + 15;
                 for (int t = Math.max(r, p); t <= s; ++t) {
-                    long u = BlockPos.asLong(i, t, j);
-                    if (ChunkSkyLightProvider.method_51584(((SkyLightStorage)this.lightStorage).get(u))) {
+                    long u = BlockPos.asLong(x, t, z);
+                    if (ChunkSkyLightProvider.isMaxLightLevel(((SkyLightStorage)this.lightStorage).get(u))) {
                         return;
                     }
                     ((SkyLightStorage)this.lightStorage).set(u, 15);
@@ -162,7 +162,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
             if (this.shapesCoverFullCube(lv, lv3, lv2)) continue;
             ((SkyLightStorage)this.lightStorage).set(n, p);
             if (p > 1) {
-                this.method_51566(n, ChunkLightProvider.class_8531.method_51574(p, ChunkSkyLightProvider.isTrivialForLighting(lv3), lv2.getOpposite()));
+                this.method_51566(n, ChunkLightProvider.class_8531.packWithOneDirectionCleared(p, ChunkSkyLightProvider.isTrivialForLighting(lv3), lv2.getOpposite()));
             }
             this.method_51587(n, lv2, p, true, j);
         }
@@ -234,7 +234,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
                 if (bl) {
                     ((SkyLightStorage)this.lightStorage).set(u, lightLevel);
                     if (lightLevel <= 1) continue;
-                    this.method_51566(u, ChunkLightProvider.class_8531.method_51574(lightLevel, true, direction.getOpposite()));
+                    this.method_51566(u, ChunkLightProvider.class_8531.packWithOneDirectionCleared(lightLevel, true, direction.getOpposite()));
                     continue;
                 }
                 ((SkyLightStorage)this.lightStorage).set(u, 0);
@@ -278,7 +278,7 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
     public void setColumnEnabled(ChunkPos pos, boolean retainData) {
         super.setColumnEnabled(pos, retainData);
         if (retainData) {
-            ChunkSkyLight lv = Objects.requireNonNullElse(this.method_51589(pos.x, pos.z), this.field_44747);
+            ChunkSkyLight lv = Objects.requireNonNullElse(this.getSkyLight(pos.x, pos.z), this.defaultSkyLight);
             int i = lv.getMaxSurfaceY() - 1;
             int j = ChunkSectionPos.getSectionCoord(i) + 1;
             long l = ChunkSectionPos.withZeroY(pos.x, pos.z);
@@ -296,11 +296,11 @@ extends ChunkLightProvider<SkyLightStorage.Data, SkyLightStorage> {
     public void propagateLight(ChunkPos chunkPos) {
         long l = ChunkSectionPos.withZeroY(chunkPos.x, chunkPos.z);
         ((SkyLightStorage)this.lightStorage).setColumnEnabled(l, true);
-        ChunkSkyLight lv = Objects.requireNonNullElse(this.method_51589(chunkPos.x, chunkPos.z), this.field_44747);
-        ChunkSkyLight lv2 = Objects.requireNonNullElse(this.method_51589(chunkPos.x, chunkPos.z - 1), this.field_44747);
-        ChunkSkyLight lv3 = Objects.requireNonNullElse(this.method_51589(chunkPos.x, chunkPos.z + 1), this.field_44747);
-        ChunkSkyLight lv4 = Objects.requireNonNullElse(this.method_51589(chunkPos.x - 1, chunkPos.z), this.field_44747);
-        ChunkSkyLight lv5 = Objects.requireNonNullElse(this.method_51589(chunkPos.x + 1, chunkPos.z), this.field_44747);
+        ChunkSkyLight lv = Objects.requireNonNullElse(this.getSkyLight(chunkPos.x, chunkPos.z), this.defaultSkyLight);
+        ChunkSkyLight lv2 = Objects.requireNonNullElse(this.getSkyLight(chunkPos.x, chunkPos.z - 1), this.defaultSkyLight);
+        ChunkSkyLight lv3 = Objects.requireNonNullElse(this.getSkyLight(chunkPos.x, chunkPos.z + 1), this.defaultSkyLight);
+        ChunkSkyLight lv4 = Objects.requireNonNullElse(this.getSkyLight(chunkPos.x - 1, chunkPos.z), this.defaultSkyLight);
+        ChunkSkyLight lv5 = Objects.requireNonNullElse(this.getSkyLight(chunkPos.x + 1, chunkPos.z), this.defaultSkyLight);
         int i = ((SkyLightStorage)this.lightStorage).getTopSectionForColumn(l);
         int j = ((SkyLightStorage)this.lightStorage).getMinSectionY();
         int k = ChunkSectionPos.getBlockCoord(chunkPos.x);

@@ -11,13 +11,14 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.Framebuffer;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class SimpleFramebuffer
 extends Framebuffer {
-    public SimpleFramebuffer(int width, int height, boolean useDepth) {
-        super(useDepth);
-        RenderSystem.assertOnRenderThreadOrInit();
+    public SimpleFramebuffer(@Nullable String name, int width, int height, boolean useDepthAttachment) {
+        super(name, useDepthAttachment);
+        RenderSystem.assertOnRenderThread();
         this.resize(width, height);
     }
 }

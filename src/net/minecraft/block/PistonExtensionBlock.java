@@ -72,17 +72,6 @@ extends BlockWithEntity {
     }
 
     @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        BlockEntity lv = world.getBlockEntity(pos);
-        if (lv instanceof PistonBlockEntity) {
-            ((PistonBlockEntity)lv).finish();
-        }
-    }
-
-    @Override
     public void onBroken(WorldAccess world, BlockPos pos, BlockState state) {
         BlockPos lv = pos.offset(state.get(FACING).getOpposite());
         BlockState lv2 = world.getBlockState(lv);

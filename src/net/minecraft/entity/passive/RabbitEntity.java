@@ -4,17 +4,20 @@
 package net.minecraft.entity.passive;
 
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.function.IntFunction;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.CarrotsBlock;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
 import net.minecraft.entity.ai.control.JumpControl;
 import net.minecraft.entity.ai.control.MoveControl;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
@@ -44,6 +47,8 @@ import net.minecraft.entity.passive.WolfEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.registry.tag.BlockTags;
@@ -73,14 +78,14 @@ import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
 public class RabbitEntity
-extends AnimalEntity
-implements VariantHolder<RabbitType> {
+extends AnimalEntity {
     public static final double field_30356 = 0.6;
     public static final double field_30357 = 0.8;
     public static final double field_30358 = 1.0;
     public static final double ESCAPE_DANGER_SPEED = 2.2;
     public static final double MELEE_ATTACK_SPEED = 1.4;
-    private static final TrackedData<Integer> RABBIT_TYPE = DataTracker.registerData(RabbitEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Integer> VARIANT = DataTracker.registerData(RabbitEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final int DEFAULT_MORE_CARROT_TICKS = 0;
     private static final Identifier KILLER_BUNNY = Identifier.ofVanilla("killer_bunny");
     private static final int field_51585 = 3;
     private static final int field_51586 = 5;
@@ -91,7 +96,7 @@ implements VariantHolder<RabbitType> {
     private int jumpDuration;
     private boolean lastOnGround;
     private int ticksUntilJump;
-    int moreCarrotTicks;
+    int moreCarrotTicks = 0;
 
     public RabbitEntity(EntityType<? extends RabbitEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
@@ -147,11 +152,11 @@ implements VariantHolder<RabbitType> {
         }
     }
 
-    public float getJumpProgress(float delta) {
+    public float getJumpProgress(float tickProgress) {
         if (this.jumpDuration == 0) {
             return 0.0f;
         }
-        return ((float)this.jumpTicks + delta) / (float)this.jumpDuration;
+        return ((float)this.jumpTicks + tickProgress) / (float)this.jumpDuration;
     }
 
     public void setSpeed(double speed) {
@@ -176,7 +181,7 @@ implements VariantHolder<RabbitType> {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(RABBIT_TYPE, RabbitType.BROWN.id);
+        builder.add(VARIANT, Variant.DEFAULT.index);
     }
 
     @Override
@@ -197,7 +202,7 @@ implements VariantHolder<RabbitType> {
                 this.setJumping(false);
                 this.scheduleJump();
             }
-            if (this.getVariant() == RabbitType.EVIL && this.ticksUntilJump == 0 && (lv = this.getTarget()) != null && this.squaredDistanceTo(lv) < 16.0) {
+            if (this.getVariant() == Variant.EVIL && this.ticksUntilJump == 0 && (lv = this.getTarget()) != null && this.squaredDistanceTo(lv) < 16.0) {
                 this.lookTowards(lv.getX(), lv.getZ());
                 this.moveControl.moveTo(lv.getX(), lv.getY(), lv.getZ(), this.moveControl.getSpeed());
                 this.startJump();
@@ -265,15 +270,15 @@ implements VariantHolder<RabbitType> {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt("RabbitType", this.getVariant().id);
+        nbt.put("RabbitType", Variant.INDEX_CODEC, this.getVariant());
         nbt.putInt("MoreCarrotTicks", this.moreCarrotTicks);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setVariant(RabbitType.byId(nbt.getInt("RabbitType")));
-        this.moreCarrotTicks = nbt.getInt("MoreCarrotTicks");
+        this.setVariant(nbt.get("RabbitType", Variant.INDEX_CODEC).orElse(Variant.DEFAULT));
+        this.moreCarrotTicks = nbt.getInt("MoreCarrotTicks", 0);
     }
 
     protected SoundEvent getJumpSound() {
@@ -297,14 +302,14 @@ implements VariantHolder<RabbitType> {
 
     @Override
     public void playAttackSound() {
-        if (this.getVariant() == RabbitType.EVIL) {
+        if (this.getVariant() == Variant.EVIL) {
             this.playSound(SoundEvents.ENTITY_RABBIT_ATTACK, 1.0f, (this.random.nextFloat() - this.random.nextFloat()) * 0.2f + 1.0f);
         }
     }
 
     @Override
     public SoundCategory getSoundCategory() {
-        return this.getVariant() == RabbitType.EVIL ? SoundCategory.HOSTILE : SoundCategory.NEUTRAL;
+        return this.getVariant() == Variant.EVIL ? SoundCategory.HOSTILE : SoundCategory.NEUTRAL;
     }
 
     /*
@@ -317,7 +322,7 @@ implements VariantHolder<RabbitType> {
             block3: {
                 lv = EntityType.RABBIT.create(arg, SpawnReason.BREEDING);
                 if (lv == null) break block2;
-                lv2 = RabbitEntity.getTypeFromPos(arg, this.getBlockPos());
+                lv2 = RabbitEntity.getVariantFromPos(arg, this.getBlockPos());
                 if (this.random.nextInt(20) == 0) break block3;
                 if (!(arg2 instanceof RabbitEntity)) ** GOTO lbl-1000
                 lv3 = (RabbitEntity)arg2;
@@ -340,14 +345,12 @@ implements VariantHolder<RabbitType> {
         return stack.isIn(ItemTags.RABBIT_FOOD);
     }
 
-    @Override
-    public RabbitType getVariant() {
-        return RabbitType.byId(this.dataTracker.get(RABBIT_TYPE));
+    public Variant getVariant() {
+        return Variant.byIndex(this.dataTracker.get(VARIANT));
     }
 
-    @Override
-    public void setVariant(RabbitType arg) {
-        if (arg == RabbitType.EVIL) {
+    private void setVariant(Variant variant) {
+        if (variant == Variant.EVIL) {
             this.getAttributeInstance(EntityAttributes.ARMOR).setBaseValue(8.0);
             this.goalSelector.add(4, new MeleeAttackGoal(this, 1.4, true));
             this.targetSelector.add(1, new RevengeGoal(this, new Class[0]).setGroupRevenge(new Class[0]));
@@ -360,15 +363,39 @@ implements VariantHolder<RabbitType> {
         } else {
             this.getAttributeInstance(EntityAttributes.ATTACK_DAMAGE).removeModifier(KILLER_BUNNY_ATTACK_DAMAGE_MODIFIER_ID);
         }
-        this.dataTracker.set(RABBIT_TYPE, arg.id);
+        this.dataTracker.set(VARIANT, variant.index);
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.RABBIT_VARIANT) {
+            return RabbitEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.RABBIT_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.RABBIT_VARIANT) {
+            this.setVariant(RabbitEntity.castComponentValue(DataComponentTypes.RABBIT_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     @Override
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
-        RabbitType lv = RabbitEntity.getTypeFromPos(world, this.getBlockPos());
+        Variant lv = RabbitEntity.getVariantFromPos(world, this.getBlockPos());
         if (entityData instanceof RabbitData) {
-            lv = ((RabbitData)entityData).type;
+            lv = ((RabbitData)entityData).variant;
         } else {
             entityData = new RabbitData(lv);
         }
@@ -376,16 +403,16 @@ implements VariantHolder<RabbitType> {
         return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
-    private static RabbitType getTypeFromPos(WorldAccess world, BlockPos pos) {
+    private static Variant getVariantFromPos(WorldAccess world, BlockPos pos) {
         RegistryEntry<Biome> lv = world.getBiome(pos);
         int i = world.getRandom().nextInt(100);
         if (lv.isIn(BiomeTags.SPAWNS_WHITE_RABBITS)) {
-            return i < 80 ? RabbitType.WHITE : RabbitType.WHITE_SPLOTCHED;
+            return i < 80 ? Variant.WHITE : Variant.WHITE_SPLOTCHED;
         }
         if (lv.isIn(BiomeTags.SPAWNS_GOLD_RABBITS)) {
-            return RabbitType.GOLD;
+            return Variant.GOLD;
         }
-        return i < 50 ? RabbitType.BROWN : (i < 90 ? RabbitType.SALT : RabbitType.BLACK);
+        return i < 50 ? Variant.BROWN : (i < 90 ? Variant.SALT : Variant.BLACK);
     }
 
     public static boolean canSpawn(EntityType<RabbitEntity> entity, WorldAccess world, SpawnReason spawnReason, BlockPos pos, Random random) {
@@ -416,11 +443,6 @@ implements VariantHolder<RabbitType> {
     @Nullable
     public /* synthetic */ PassiveEntity createChild(ServerWorld world, PassiveEntity entity) {
         return this.createChild(world, entity);
-    }
-
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
     }
 
     public static class RabbitJumpControl
@@ -513,7 +535,7 @@ implements VariantHolder<RabbitType> {
 
         @Override
         public boolean canStart() {
-            return this.rabbit.getVariant() != RabbitType.EVIL && super.canStart();
+            return this.rabbit.getVariant() != Variant.EVIL && super.canStart();
         }
     }
 
@@ -582,7 +604,7 @@ implements VariantHolder<RabbitType> {
         }
     }
 
-    public static enum RabbitType implements StringIdentifiable
+    public static enum Variant implements StringIdentifiable
     {
         BROWN(0, "brown"),
         WHITE(1, "white"),
@@ -592,42 +614,49 @@ implements VariantHolder<RabbitType> {
         SALT(5, "salt"),
         EVIL(99, "evil");
 
-        private static final IntFunction<RabbitType> BY_ID;
-        public static final Codec<RabbitType> CODEC;
-        final int id;
-        private final String name;
+        public static final Variant DEFAULT;
+        private static final IntFunction<Variant> INDEX_MAPPER;
+        public static final Codec<Variant> CODEC;
+        @Deprecated
+        public static final Codec<Variant> INDEX_CODEC;
+        public static final PacketCodec<ByteBuf, Variant> PACKET_CODEC;
+        final int index;
+        private final String id;
 
-        private RabbitType(int id, String name) {
+        private Variant(int index, String id) {
+            this.index = index;
             this.id = id;
-            this.name = name;
         }
 
         @Override
         public String asString() {
-            return this.name;
-        }
-
-        public int getId() {
             return this.id;
         }
 
-        public static RabbitType byId(int id) {
-            return BY_ID.apply(id);
+        public int getIndex() {
+            return this.index;
+        }
+
+        public static Variant byIndex(int index) {
+            return INDEX_MAPPER.apply(index);
         }
 
         static {
-            BY_ID = ValueLists.createIdToValueFunction(RabbitType::getId, RabbitType.values(), BROWN);
-            CODEC = StringIdentifiable.createCodec(RabbitType::values);
+            DEFAULT = BROWN;
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(Variant::getIndex, Variant.values(), DEFAULT);
+            CODEC = StringIdentifiable.createCodec(Variant::values);
+            INDEX_CODEC = Codec.INT.xmap(INDEX_MAPPER::apply, Variant::getIndex);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, Variant::getIndex);
         }
     }
 
     public static class RabbitData
     extends PassiveEntity.PassiveData {
-        public final RabbitType type;
+        public final Variant variant;
 
-        public RabbitData(RabbitType type) {
+        public RabbitData(Variant variant) {
             super(1.0f);
-            this.type = type;
+            this.variant = variant;
         }
     }
 }

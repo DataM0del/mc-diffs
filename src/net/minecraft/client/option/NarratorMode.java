@@ -50,7 +50,7 @@ public enum NarratorMode {
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(NarratorMode::getId, NarratorMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
+        BY_ID = ValueLists.createIndexToValueFunction(NarratorMode::getId, NarratorMode.values(), ValueLists.OutOfBoundsHandling.WRAP);
     }
 }
 

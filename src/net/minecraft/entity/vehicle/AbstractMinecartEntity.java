@@ -9,8 +9,8 @@ import com.google.common.collect.Maps;
 import com.mojang.datafixers.util.Pair;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.block.AbstractRailBlock;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.PoweredRailBlock;
@@ -22,6 +22,7 @@ import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
+import net.minecraft.entity.PositionInterpolator;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
@@ -36,8 +37,9 @@ import net.minecraft.entity.vehicle.MinecartController;
 import net.minecraft.entity.vehicle.VehicleEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtHelper;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.server.world.ServerWorld;
@@ -55,15 +57,15 @@ import org.jetbrains.annotations.Nullable;
 public abstract class AbstractMinecartEntity
 extends VehicleEntity {
     private static final Vec3d VILLAGER_PASSENGER_ATTACHMENT_POS = new Vec3d(0.0, 0.0, 0.0);
-    private static final TrackedData<Integer> CUSTOM_BLOCK_ID = DataTracker.registerData(AbstractMinecartEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Integer> CUSTOM_BLOCK_OFFSET = DataTracker.registerData(AbstractMinecartEntity.class, TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Boolean> CUSTOM_BLOCK_PRESENT = DataTracker.registerData(AbstractMinecartEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Optional<BlockState>> CUSTOM_BLOCK_STATE = DataTracker.registerData(AbstractMinecartEntity.class, TrackedDataHandlerRegistry.OPTIONAL_BLOCK_STATE);
+    private static final TrackedData<Integer> BLOCK_OFFSET = DataTracker.registerData(AbstractMinecartEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final ImmutableMap<EntityPose, ImmutableList<Integer>> DISMOUNT_FREE_Y_SPACES_NEEDED = ImmutableMap.of(EntityPose.STANDING, ImmutableList.of(Integer.valueOf(0), Integer.valueOf(1), Integer.valueOf(-1)), EntityPose.CROUCHING, ImmutableList.of(Integer.valueOf(0), Integer.valueOf(1), Integer.valueOf(-1)), EntityPose.SWIMMING, ImmutableList.of(Integer.valueOf(0), Integer.valueOf(1)));
     protected static final float VELOCITY_SLOWDOWN_MULTIPLIER = 0.95f;
+    private static final boolean DEFAULT_YAW_FLIPPED = false;
     private boolean onRail;
-    private boolean yawFlipped;
+    private boolean yawFlipped = false;
     private final MinecartController controller;
-    private static final Map<RailShape, Pair<Vec3i, Vec3i>> ADJACENT_RAIL_POSITIONS_BY_SHAPE = Util.make(Maps.newEnumMap(RailShape.class), map -> {
+    private static final Map<RailShape, Pair<Vec3i, Vec3i>> ADJACENT_RAIL_POSITIONS_BY_SHAPE = Maps.newEnumMap(Util.make(() -> {
         Vec3i lv = Direction.WEST.getVector();
         Vec3i lv2 = Direction.EAST.getVector();
         Vec3i lv3 = Direction.NORTH.getVector();
@@ -72,17 +74,8 @@ extends VehicleEntity {
         Vec3i lv6 = lv2.down();
         Vec3i lv7 = lv3.down();
         Vec3i lv8 = lv4.down();
-        map.put(RailShape.NORTH_SOUTH, Pair.of(lv3, lv4));
-        map.put(RailShape.EAST_WEST, Pair.of(lv, lv2));
-        map.put(RailShape.ASCENDING_EAST, Pair.of(lv5, lv2));
-        map.put(RailShape.ASCENDING_WEST, Pair.of(lv, lv6));
-        map.put(RailShape.ASCENDING_NORTH, Pair.of(lv3, lv8));
-        map.put(RailShape.ASCENDING_SOUTH, Pair.of(lv7, lv4));
-        map.put(RailShape.SOUTH_EAST, Pair.of(lv4, lv2));
-        map.put(RailShape.SOUTH_WEST, Pair.of(lv4, lv));
-        map.put(RailShape.NORTH_WEST, Pair.of(lv3, lv));
-        map.put(RailShape.NORTH_EAST, Pair.of(lv3, lv2));
-    });
+        return ImmutableMap.of(RailShape.NORTH_SOUTH, Pair.of(lv3, lv4), RailShape.EAST_WEST, Pair.of(lv, lv2), RailShape.ASCENDING_EAST, Pair.of(lv5, lv2), RailShape.ASCENDING_WEST, Pair.of(lv, lv6), RailShape.ASCENDING_NORTH, Pair.of(lv3, lv8), RailShape.ASCENDING_SOUTH, Pair.of(lv7, lv4), RailShape.SOUTH_EAST, Pair.of(lv4, lv2), RailShape.SOUTH_WEST, Pair.of(lv4, lv), RailShape.NORTH_WEST, Pair.of(lv3, lv), RailShape.NORTH_EAST, Pair.of(lv3, lv2));
+    }));
 
     protected AbstractMinecartEntity(EntityType<?> arg, World arg2) {
         super(arg, arg2);
@@ -97,9 +90,9 @@ extends VehicleEntity {
 
     public void initPosition(double x, double y, double z) {
         this.setPosition(x, y, z);
-        this.prevX = x;
-        this.prevY = y;
-        this.prevZ = z;
+        this.lastX = x;
+        this.lastY = y;
+        this.lastZ = z;
     }
 
     @Nullable
@@ -131,9 +124,8 @@ extends VehicleEntity {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(CUSTOM_BLOCK_ID, Block.getRawIdFromState(Blocks.AIR.getDefaultState()));
-        builder.add(CUSTOM_BLOCK_OFFSET, 6);
-        builder.add(CUSTOM_BLOCK_PRESENT, false);
+        builder.add(CUSTOM_BLOCK_STATE, Optional.empty());
+        builder.add(BLOCK_OFFSET, this.getDefaultBlockOffset());
     }
 
     @Override
@@ -250,8 +242,9 @@ extends VehicleEntity {
         this.controller.tick();
         this.updateWaterState();
         if (this.isInLava()) {
+            this.igniteByLava();
             this.setOnFireFromLava();
-            this.fallDistance *= 0.5f;
+            this.fallDistance *= 0.5;
         }
         this.firstUpdate = false;
     }
@@ -308,38 +301,8 @@ extends VehicleEntity {
     }
 
     @Override
-    public void resetLerp() {
-        this.controller.resetLerp();
-    }
-
-    @Override
-    public void updateTrackedPositionAndAngles(double x, double y, double z, float yaw, float pitch, int interpolationSteps) {
-        this.controller.setPos(x, y, z, yaw, pitch, interpolationSteps);
-    }
-
-    @Override
-    public double getLerpTargetX() {
-        return this.controller.getLerpTargetX();
-    }
-
-    @Override
-    public double getLerpTargetY() {
-        return this.controller.getLerpTargetY();
-    }
-
-    @Override
-    public double getLerpTargetZ() {
-        return this.controller.getLerpTargetZ();
-    }
-
-    @Override
-    public float getLerpTargetPitch() {
-        return this.controller.getLerpTargetPitch();
-    }
-
-    @Override
-    public float getLerpTargetYaw() {
-        return this.controller.getLerpTargetYaw();
+    public PositionInterpolator getInterpolator() {
+        return this.controller.getInterpolator();
     }
 
     @Override
@@ -451,20 +414,22 @@ extends VehicleEntity {
 
     @Override
     protected void readCustomDataFromNbt(NbtCompound nbt) {
-        if (nbt.getBoolean("CustomDisplayTile")) {
-            this.setCustomBlock(NbtHelper.toBlockState(this.getWorld().createCommandRegistryWrapper(RegistryKeys.BLOCK), nbt.getCompound("DisplayState")));
-            this.setCustomBlockOffset(nbt.getInt("DisplayOffset"));
-        }
-        this.yawFlipped = nbt.getBoolean("FlippedRotation");
-        this.firstUpdate = nbt.getBoolean("HasTicked");
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setCustomBlockState(nbt.get("DisplayState", BlockState.CODEC, lv));
+        this.setBlockOffset(nbt.getInt("DisplayOffset", this.getDefaultBlockOffset()));
+        this.yawFlipped = nbt.getBoolean("FlippedRotation", false);
+        this.firstUpdate = nbt.getBoolean("HasTicked", false);
     }
 
     @Override
     protected void writeCustomDataToNbt(NbtCompound nbt) {
-        if (this.hasCustomBlock()) {
-            nbt.putBoolean("CustomDisplayTile", true);
-            nbt.put("DisplayState", NbtHelper.fromBlockState(this.getContainedBlock()));
-            nbt.putInt("DisplayOffset", this.getBlockOffset());
+        this.getCustomBlockState().ifPresent(state -> {
+            RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put("DisplayState", BlockState.CODEC, lv, state);
+        });
+        int i = this.getBlockOffset();
+        if (i != this.getDefaultBlockOffset()) {
+            nbt.putInt("DisplayOffset", i);
         }
         nbt.putBoolean("FlippedRotation", this.yawFlipped);
         nbt.putBoolean("HasTicked", this.firstUpdate);
@@ -545,10 +510,11 @@ extends VehicleEntity {
     }
 
     public BlockState getContainedBlock() {
-        if (!this.hasCustomBlock()) {
-            return this.getDefaultContainedBlock();
-        }
-        return Block.getStateFromRawId(this.getDataTracker().get(CUSTOM_BLOCK_ID));
+        return this.getCustomBlockState().orElseGet(this::getDefaultContainedBlock);
+    }
+
+    private Optional<BlockState> getCustomBlockState() {
+        return this.getDataTracker().get(CUSTOM_BLOCK_STATE);
     }
 
     public BlockState getDefaultContainedBlock() {
@@ -556,32 +522,19 @@ extends VehicleEntity {
     }
 
     public int getBlockOffset() {
-        if (!this.hasCustomBlock()) {
-            return this.getDefaultBlockOffset();
-        }
-        return this.getDataTracker().get(CUSTOM_BLOCK_OFFSET);
+        return this.getDataTracker().get(BLOCK_OFFSET);
     }
 
     public int getDefaultBlockOffset() {
         return 6;
     }
 
-    public void setCustomBlock(BlockState state) {
-        this.getDataTracker().set(CUSTOM_BLOCK_ID, Block.getRawIdFromState(state));
-        this.setCustomBlockPresent(true);
+    public void setCustomBlockState(Optional<BlockState> customBlockState) {
+        this.getDataTracker().set(CUSTOM_BLOCK_STATE, customBlockState);
     }
 
-    public void setCustomBlockOffset(int offset) {
-        this.getDataTracker().set(CUSTOM_BLOCK_OFFSET, offset);
-        this.setCustomBlockPresent(true);
-    }
-
-    public boolean hasCustomBlock() {
-        return this.getDataTracker().get(CUSTOM_BLOCK_PRESENT);
-    }
-
-    public void setCustomBlockPresent(boolean present) {
-        this.getDataTracker().set(CUSTOM_BLOCK_PRESENT, present);
+    public void setBlockOffset(int offset) {
+        this.getDataTracker().set(BLOCK_OFFSET, offset);
     }
 
     public static boolean areMinecartImprovementsEnabled(World world) {

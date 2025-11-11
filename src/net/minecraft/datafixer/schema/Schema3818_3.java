@@ -31,6 +31,10 @@ extends IdentifierNormalizingSchema {
         sequencedMap.put("minecraft:entity_data", () -> TypeReferences.ENTITY_TREE.in(schema));
         sequencedMap.put("minecraft:pot_decorations", () -> DSL.list(TypeReferences.ITEM_NAME.in(schema)));
         sequencedMap.put("minecraft:food", () -> DSL.optionalFields("using_converts_to", TypeReferences.ITEM_STACK.in(schema)));
+        sequencedMap.put("minecraft:custom_name", () -> TypeReferences.TEXT_COMPONENT.in(schema));
+        sequencedMap.put("minecraft:item_name", () -> TypeReferences.TEXT_COMPONENT.in(schema));
+        sequencedMap.put("minecraft:lore", () -> DSL.list(TypeReferences.TEXT_COMPONENT.in(schema)));
+        sequencedMap.put("minecraft:written_book_content", () -> DSL.optionalFields("pages", DSL.list(DSL.or(DSL.optionalFields("raw", TypeReferences.TEXT_COMPONENT.in(schema), "filtered", TypeReferences.TEXT_COMPONENT.in(schema)), TypeReferences.TEXT_COMPONENT.in(schema)))));
         return sequencedMap;
     }
 

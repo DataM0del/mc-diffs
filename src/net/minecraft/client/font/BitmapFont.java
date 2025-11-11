@@ -7,6 +7,8 @@
  */
 package net.minecraft.client.font;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.datafixers.util.Either;
 import com.mojang.logging.LogUtils;
@@ -96,8 +98,8 @@ implements Font {
                 }
 
                 @Override
-                public void upload(int x, int y) {
-                    image.upload(0, x, y, x, y, width, height, false);
+                public void upload(int x, int y, GpuTexture texture) {
+                    RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image, 0, x, y, width, height, x, y);
                 }
 
                 @Override

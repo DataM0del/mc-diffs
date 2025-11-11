@@ -53,8 +53,8 @@ extends StructurePiece {
     public SimpleStructurePiece(StructurePieceType type, NbtCompound nbt, StructureTemplateManager structureTemplateManager, Function<Identifier, StructurePlacementData> placementDataGetter) {
         super(type, nbt);
         this.setOrientation(Direction.NORTH);
-        this.templateIdString = nbt.getString("Template");
-        this.pos = new BlockPos(nbt.getInt("TPX"), nbt.getInt("TPY"), nbt.getInt("TPZ"));
+        this.templateIdString = nbt.getString("Template", "");
+        this.pos = new BlockPos(nbt.getInt("TPX", 0), nbt.getInt("TPY", 0), nbt.getInt("TPZ", 0));
         Identifier lv = this.getId();
         this.template = structureTemplateManager.getTemplateOrBlank(lv);
         this.placementData = placementDataGetter.apply(lv);
@@ -77,17 +77,17 @@ extends StructurePiece {
     public void generate(StructureWorldAccess world, StructureAccessor structureAccessor, ChunkGenerator chunkGenerator, Random random, BlockBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
         this.placementData.setBoundingBox(chunkBox);
         this.boundingBox = this.template.calculateBoundingBox(this.placementData, this.pos);
-        if (this.template.place(world, this.pos, pivot, this.placementData, random, 2)) {
+        if (this.template.place(world, this.pos, pivot, this.placementData, random, Block.NOTIFY_LISTENERS)) {
             List<StructureTemplate.StructureBlockInfo> list = this.template.getInfosForBlock(this.pos, this.placementData, Blocks.STRUCTURE_BLOCK);
             for (StructureTemplate.StructureBlockInfo lv : list) {
                 StructureBlockMode lv2;
-                if (lv.nbt() == null || (lv2 = StructureBlockMode.valueOf(lv.nbt().getString("mode"))) != StructureBlockMode.DATA) continue;
-                this.handleMetadata(lv.nbt().getString("metadata"), lv.pos(), world, random, chunkBox);
+                if (lv.nbt() == null || (lv2 = lv.nbt().get("mode", StructureBlockMode.CODEC).orElseThrow()) != StructureBlockMode.DATA) continue;
+                this.handleMetadata(lv.nbt().getString("metadata", ""), lv.pos(), world, random, chunkBox);
             }
             List<StructureTemplate.StructureBlockInfo> list2 = this.template.getInfosForBlock(this.pos, this.placementData, Blocks.JIGSAW);
             for (StructureTemplate.StructureBlockInfo lv3 : list2) {
                 if (lv3.nbt() == null) continue;
-                String string = lv3.nbt().getString("final_state");
+                String string = lv3.nbt().getString("final_state", "minecraft:air");
                 BlockState lv4 = Blocks.AIR.getDefaultState();
                 try {
                     lv4 = BlockArgumentParser.block(world.createCommandRegistryWrapper(RegistryKeys.BLOCK), string, true).blockState();

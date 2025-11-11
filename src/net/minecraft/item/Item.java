@@ -8,10 +8,10 @@ import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.SharedConstants;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -20,6 +20,7 @@ import net.minecraft.component.ComponentMap;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.AttributeModifiersComponent;
+import net.minecraft.component.type.BlocksAttacksComponent;
 import net.minecraft.component.type.ConsumableComponent;
 import net.minecraft.component.type.ConsumableComponents;
 import net.minecraft.component.type.DamageResistantComponent;
@@ -28,11 +29,14 @@ import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.component.type.JukeboxPlayableComponent;
 import net.minecraft.component.type.MapIdComponent;
+import net.minecraft.component.type.ProvidesTrimMaterialComponent;
 import net.minecraft.component.type.RepairableComponent;
 import net.minecraft.component.type.ToolComponent;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.component.type.UseCooldownComponent;
 import net.minecraft.component.type.UseRemainderComponent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
@@ -43,19 +47,29 @@ import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
 import net.minecraft.item.Items;
+import net.minecraft.item.ToolMaterial;
 import net.minecraft.item.consume.UseAction;
+import net.minecraft.item.equipment.ArmorMaterial;
+import net.minecraft.item.equipment.EquipmentType;
+import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.map.MapState;
 import net.minecraft.item.tooltip.TooltipData;
 import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeyedValue;
-import net.minecraft.registry.RegistryPair;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.LazyRegistryEntryReference;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
+import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.resource.featuretoggle.FeatureFlag;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
@@ -63,7 +77,7 @@ import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.resource.featuretoggle.ToggleableFeature;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.screen.slot.Slot;
-import net.minecraft.sound.SoundEvent;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
@@ -85,6 +99,7 @@ public class Item
 implements ToggleableFeature,
 ItemConvertible {
     public static final Codec<RegistryEntry<Item>> ENTRY_CODEC = Registries.ITEM.getEntryCodec().validate(entry -> entry.matches(Items.AIR.getRegistryEntry()) ? DataResult.error(() -> "Item must not be minecraft:air") : DataResult.success(entry));
+    public static final PacketCodec<RegistryByteBuf, RegistryEntry<Item>> ENTRY_PACKET_CODEC = PacketCodecs.registryEntry(RegistryKeys.ITEM);
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final Map<Block, Item> BLOCK_ITEMS = Maps.newHashMap();
     public static final Identifier BASE_ATTACK_DAMAGE_MODIFIER_ID = Identifier.ofVanilla("base_attack_damage");
@@ -92,6 +107,7 @@ ItemConvertible {
     public static final int DEFAULT_MAX_COUNT = 64;
     public static final int MAX_MAX_COUNT = 99;
     public static final int ITEM_BAR_STEPS = 13;
+    protected static final int DEFAULT_BLOCKS_ATTACKS_MAX_USE_TIME = 72000;
     private final RegistryEntry.Reference<Item> registryEntry = Registries.ITEM.createEntry(this);
     private final ComponentMap components;
     @Nullable
@@ -145,7 +161,17 @@ ItemConvertible {
     public void postProcessComponents(ItemStack stack) {
     }
 
-    public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
+    /*
+     * Enabled force condition propagation
+     * Lifted jumps to return sites
+     */
+    public boolean canMine(ItemStack stack, BlockState state, World world, BlockPos pos, LivingEntity user) {
+        ToolComponent lv = stack.get(DataComponentTypes.TOOL);
+        if (lv == null) return true;
+        if (lv.canDestroyBlocksInCreative()) return true;
+        if (!(user instanceof PlayerEntity)) return true;
+        PlayerEntity lv2 = (PlayerEntity)user;
+        if (lv2.getAbilities().creativeMode) return false;
         return true;
     }
 
@@ -172,6 +198,11 @@ ItemConvertible {
         EquippableComponent lv3 = lv.get(DataComponentTypes.EQUIPPABLE);
         if (lv3 != null && lv3.swappable()) {
             return lv3.equip(lv, user);
+        }
+        BlocksAttacksComponent lv4 = lv.get(DataComponentTypes.BLOCKS_ATTACKS);
+        if (lv4 != null) {
+            user.setCurrentHand(hand);
+            return ActionResult.CONSUME;
         }
         return ActionResult.PASS;
     }
@@ -215,8 +246,7 @@ ItemConvertible {
         return null;
     }
 
-    public boolean postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        return false;
+    public void postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
     }
 
     public void postDamageEntity(ItemStack stack, LivingEntity target, LivingEntity attacker) {
@@ -250,11 +280,11 @@ ItemConvertible {
         return this.recipeRemainder == null ? ItemStack.EMPTY : new ItemStack(this.recipeRemainder);
     }
 
-    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
+    public void inventoryTick(ItemStack stack, ServerWorld world, Entity entity, @Nullable EquipmentSlot slot) {
     }
 
-    public void onCraftByPlayer(ItemStack stack, World world, PlayerEntity player) {
-        this.onCraft(stack, world);
+    public void onCraftByPlayer(ItemStack stack, PlayerEntity player) {
+        this.onCraft(stack, player.getWorld());
     }
 
     public void onCraft(ItemStack stack, World world) {
@@ -265,6 +295,10 @@ ItemConvertible {
         if (lv != null) {
             return lv.useAction();
         }
+        BlocksAttacksComponent lv2 = stack.get(DataComponentTypes.BLOCKS_ATTACKS);
+        if (lv2 != null) {
+            return UseAction.BLOCK;
+        }
         return UseAction.NONE;
     }
 
@@ -273,6 +307,10 @@ ItemConvertible {
         if (lv != null) {
             return lv.getConsumeTicks();
         }
+        BlocksAttacksComponent lv2 = stack.get(DataComponentTypes.BLOCKS_ATTACKS);
+        if (lv2 != null) {
+            return 72000;
+        }
         return 0;
     }
 
@@ -280,7 +318,8 @@ ItemConvertible {
         return false;
     }
 
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
+    @Deprecated
+    public void appendTooltip(ItemStack stack, TooltipContext context, TooltipDisplayComponent displayComponent, Consumer<Text> textConsumer, TooltipType type) {
     }
 
     public Optional<TooltipData> getTooltipData(ItemStack stack) {
@@ -316,10 +355,6 @@ ItemConvertible {
 
     public ItemStack getDefaultStack() {
         return new ItemStack(this);
-    }
-
-    public SoundEvent getBreakSound() {
-        return SoundEvents.ENTITY_ITEM_BREAK;
     }
 
     public boolean canBeNested() {
@@ -388,7 +423,7 @@ ItemConvertible {
         }
 
         public Settings jukeboxPlayable(RegistryKey<JukeboxSong> songKey) {
-            return this.component(DataComponentTypes.JUKEBOX_PLAYABLE, new JukeboxPlayableComponent(new RegistryPair<JukeboxSong>(songKey), true));
+            return this.component(DataComponentTypes.JUKEBOX_PLAYABLE, new JukeboxPlayableComponent(new LazyRegistryEntryReference<JukeboxSong>(songKey)));
         }
 
         public Settings enchantable(int enchantability) {
@@ -410,6 +445,47 @@ ItemConvertible {
 
         public Settings equippableUnswappable(EquipmentSlot slot) {
             return this.component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(slot).swappable(false).build());
+        }
+
+        public Settings tool(ToolMaterial material, TagKey<Block> effectiveBlocks, float attackDamage, float attackSpeed, float disableBlockingForSeconds) {
+            return material.applyToolSettings(this, effectiveBlocks, attackDamage, attackSpeed, disableBlockingForSeconds);
+        }
+
+        public Settings pickaxe(ToolMaterial material, float attackDamage, float attackSpeed) {
+            return this.tool(material, BlockTags.PICKAXE_MINEABLE, attackDamage, attackSpeed, 0.0f);
+        }
+
+        public Settings axe(ToolMaterial material, float attackDamage, float attackSpeed) {
+            return this.tool(material, BlockTags.AXE_MINEABLE, attackDamage, attackSpeed, 5.0f);
+        }
+
+        public Settings hoe(ToolMaterial material, float attackDamage, float attackSpeed) {
+            return this.tool(material, BlockTags.HOE_MINEABLE, attackDamage, attackSpeed, 0.0f);
+        }
+
+        public Settings shovel(ToolMaterial material, float attackDamage, float attackSpeed) {
+            return this.tool(material, BlockTags.SHOVEL_MINEABLE, attackDamage, attackSpeed, 0.0f);
+        }
+
+        public Settings sword(ToolMaterial material, float attackDamage, float attackSpeed) {
+            return material.applySwordSettings(this, attackDamage, attackSpeed);
+        }
+
+        public Settings armor(ArmorMaterial material, EquipmentType type) {
+            return this.maxDamage(type.getMaxDamage(material.durability())).attributeModifiers(material.createAttributeModifiers(type)).enchantable(material.enchantmentValue()).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(type.getEquipmentSlot()).equipSound(material.equipSound()).model(material.assetId()).build()).repairable(material.repairIngredient());
+        }
+
+        public Settings wolfArmor(ArmorMaterial material) {
+            return this.maxDamage(EquipmentType.BODY.getMaxDamage(material.durability())).attributeModifiers(material.createAttributeModifiers(EquipmentType.BODY)).repairable(material.repairIngredient()).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(EquipmentSlot.BODY).equipSound(material.equipSound()).model(material.assetId()).allowedEntities(RegistryEntryList.of(EntityType.WOLF.getRegistryEntry())).build()).component(DataComponentTypes.BREAK_SOUND, SoundEvents.ITEM_WOLF_ARMOR_BREAK).maxCount(1);
+        }
+
+        public Settings horseArmor(ArmorMaterial material) {
+            RegistryEntryLookup<EntityType<?>> lv = Registries.createEntryLookup(Registries.ENTITY_TYPE);
+            return this.attributeModifiers(material.createAttributeModifiers(EquipmentType.BODY)).component(DataComponentTypes.EQUIPPABLE, EquippableComponent.builder(EquipmentSlot.BODY).equipSound(SoundEvents.ENTITY_HORSE_ARMOR).model(material.assetId()).allowedEntities(lv.getOrThrow(EntityTypeTags.CAN_WEAR_HORSE_ARMOR)).damageOnHurt(false).build()).maxCount(1);
+        }
+
+        public Settings trimMaterial(RegistryKey<ArmorTrimMaterial> trimMaterial) {
+            return this.component(DataComponentTypes.PROVIDES_TRIM_MATERIAL, new ProvidesTrimMaterialComponent(trimMaterial));
         }
 
         public Settings requires(FeatureFlag ... features) {

@@ -6,7 +6,6 @@ package net.minecraft.entity.player;
 import net.minecraft.component.type.FoodComponent;
 import net.minecraft.entity.player.HungerConstants;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.MathHelper;
@@ -14,6 +13,8 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameRules;
 
 public class HungerManager {
+    private static final int DEFAULT_FOOD_TICK_TIMER = 0;
+    private static final float DEFAULT_EXHAUSTION = 0.0f;
     private int foodLevel = 20;
     private float saturationLevel = 5.0f;
     private float exhaustion;
@@ -73,12 +74,10 @@ public class HungerManager {
     }
 
     public void readNbt(NbtCompound nbt) {
-        if (nbt.contains("foodLevel", NbtElement.NUMBER_TYPE)) {
-            this.foodLevel = nbt.getInt("foodLevel");
-            this.foodTickTimer = nbt.getInt("foodTickTimer");
-            this.saturationLevel = nbt.getFloat("foodSaturationLevel");
-            this.exhaustion = nbt.getFloat("foodExhaustionLevel");
-        }
+        this.foodLevel = nbt.getInt("foodLevel", 20);
+        this.foodTickTimer = nbt.getInt("foodTickTimer", 0);
+        this.saturationLevel = nbt.getFloat("foodSaturationLevel", 5.0f);
+        this.exhaustion = nbt.getFloat("foodExhaustionLevel", 0.0f);
     }
 
     public void writeNbt(NbtCompound nbt) {

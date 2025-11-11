@@ -13,6 +13,8 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicLike;
 import java.util.Comparator;
 import java.util.Map;
@@ -39,6 +41,7 @@ public class GameRules {
     static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<Key<?>, Type<?>> RULE_TYPES = Maps.newTreeMap(Comparator.comparing(key -> key.name));
     public static final Key<BooleanRule> DO_FIRE_TICK = GameRules.register("doFireTick", Category.UPDATES, BooleanRule.create(true));
+    public static final Key<BooleanRule> ALLOW_FIRE_TICKS_AWAY_FROM_PLAYER = GameRules.register("allowFireTicksAwayFromPlayer", Category.UPDATES, BooleanRule.create(false));
     public static final Key<BooleanRule> DO_MOB_GRIEFING = GameRules.register("mobGriefing", Category.MOBS, BooleanRule.create(true));
     public static final Key<BooleanRule> KEEP_INVENTORY = GameRules.register("keepInventory", Category.PLAYER, BooleanRule.create(false));
     public static final Key<BooleanRule> DO_MOB_SPAWNING = GameRules.register("doMobSpawning", Category.SPAWNING, BooleanRule.create(true));
@@ -107,8 +110,17 @@ public class GameRules {
         ServerWorld lv = server.getOverworld();
         lv.setSpawnPos(lv.getSpawnPos(), lv.getSpawnAngle());
     }));
+    public static final Key<BooleanRule> TNT_EXPLODES = GameRules.register("tntExplodes", Category.MISC, BooleanRule.create(true));
     private final Map<Key<?>, Rule<?>> rules;
     private final FeatureSet enabledFeatures;
+
+    public static <T extends Rule<T>> Type<T> getRuleType(Key<T> key) {
+        return RULE_TYPES.get(key);
+    }
+
+    public static <T extends Rule<T>> Codec<Key<T>> createKeyCodec(Class<T> ruleClass) {
+        return Codec.STRING.comapFlatMap(string -> RULE_TYPES.entrySet().stream().filter(ruleType -> ((Type)ruleType.getValue()).ruleClass == ruleClass).map(Map.Entry::getKey).filter(key -> key.getName().equals(string)).map(arg -> arg).findFirst().map(DataResult::success).orElseGet(() -> DataResult.error(() -> "Invalid game rule ID for type: " + string)), Key::getName);
+    }
 
     private static <T extends Rule<T>> Key<T> register(String name, Category category, Type<T> type) {
         Key lv = new Key(name, category);
@@ -189,6 +201,40 @@ public class GameRules {
         return this.get(rule).get();
     }
 
+    public static class Type<T extends Rule<T>> {
+        final Supplier<ArgumentType<?>> argumentType;
+        private final Function<Type<T>, T> ruleFactory;
+        final BiConsumer<MinecraftServer, T> changeCallback;
+        private final Acceptor<T> ruleAcceptor;
+        final Class<T> ruleClass;
+        final FeatureSet requiredFeatures;
+
+        Type(Supplier<ArgumentType<?>> argumentType, Function<Type<T>, T> ruleFactory, BiConsumer<MinecraftServer, T> changeCallback, Acceptor<T> ruleAcceptor, Class<T> ruleClass, FeatureSet requiredFeatures) {
+            this.argumentType = argumentType;
+            this.ruleFactory = ruleFactory;
+            this.changeCallback = changeCallback;
+            this.ruleAcceptor = ruleAcceptor;
+            this.ruleClass = ruleClass;
+            this.requiredFeatures = requiredFeatures;
+        }
+
+        public RequiredArgumentBuilder<ServerCommandSource, ?> argument(String name) {
+            return CommandManager.argument(name, this.argumentType.get());
+        }
+
+        public T createRule() {
+            return (T)((Rule)this.ruleFactory.apply(this));
+        }
+
+        public void accept(Visitor consumer, Key<T> key) {
+            this.ruleAcceptor.call(consumer, key, this);
+        }
+
+        public FeatureSet getRequiredFeatures() {
+            return this.requiredFeatures;
+        }
+    }
+
     public static final class Key<T extends Rule<T>> {
         final String name;
         private final Category category;
@@ -246,38 +292,6 @@ public class GameRules {
         }
     }
 
-    public static class Type<T extends Rule<T>> {
-        final Supplier<ArgumentType<?>> argumentType;
-        private final Function<Type<T>, T> ruleFactory;
-        final BiConsumer<MinecraftServer, T> changeCallback;
-        private final Acceptor<T> ruleAcceptor;
-        final FeatureSet requiredFeatures;
-
-        Type(Supplier<ArgumentType<?>> argumentType, Function<Type<T>, T> ruleFactory, BiConsumer<MinecraftServer, T> changeCallback, Acceptor<T> ruleAcceptor, FeatureSet requiredFeatures) {
-            this.argumentType = argumentType;
-            this.ruleFactory = ruleFactory;
-            this.changeCallback = changeCallback;
-            this.ruleAcceptor = ruleAcceptor;
-            this.requiredFeatures = requiredFeatures;
-        }
-
-        public RequiredArgumentBuilder<ServerCommandSource, ?> argument(String name) {
-            return CommandManager.argument(name, this.argumentType.get());
-        }
-
-        public T createRule() {
-            return (T)((Rule)this.ruleFactory.apply(this));
-        }
-
-        public void accept(Visitor consumer, Key<T> key) {
-            this.ruleAcceptor.call(consumer, key, this);
-        }
-
-        public FeatureSet getRequiredFeatures() {
-            return this.requiredFeatures;
-        }
-    }
-
     public static abstract class Rule<T extends Rule<T>> {
         protected final Type<T> type;
 
@@ -331,7 +345,7 @@ public class GameRules {
         private boolean value;
 
         static Type<BooleanRule> create(boolean initialValue, BiConsumer<MinecraftServer, BooleanRule> changeCallback) {
-            return new Type<BooleanRule>(BoolArgumentType::bool, type -> new BooleanRule((Type<BooleanRule>)type, initialValue), changeCallback, Visitor::visitBoolean, FeatureSet.empty());
+            return new Type<BooleanRule>(BoolArgumentType::bool, type -> new BooleanRule((Type<BooleanRule>)type, initialValue), changeCallback, Visitor::visitBoolean, BooleanRule.class, FeatureSet.empty());
         }
 
         static Type<BooleanRule> create(boolean initialValue) {
@@ -404,11 +418,11 @@ public class GameRules {
         private int value;
 
         private static Type<IntRule> create(int initialValue, BiConsumer<MinecraftServer, IntRule> changeCallback) {
-            return new Type<IntRule>(IntegerArgumentType::integer, type -> new IntRule((Type<IntRule>)type, initialValue), changeCallback, Visitor::visitInt, FeatureSet.empty());
+            return new Type<IntRule>(IntegerArgumentType::integer, type -> new IntRule((Type<IntRule>)type, initialValue), changeCallback, Visitor::visitInt, IntRule.class, FeatureSet.empty());
         }
 
         static Type<IntRule> create(int initialValue, int min, int max, FeatureSet requiredFeatures, BiConsumer<MinecraftServer, IntRule> changeCallback) {
-            return new Type<IntRule>(() -> IntegerArgumentType.integer(min, max), type -> new IntRule((Type<IntRule>)type, initialValue), changeCallback, Visitor::visitInt, requiredFeatures);
+            return new Type<IntRule>(() -> IntegerArgumentType.integer(min, max), type -> new IntRule((Type<IntRule>)type, initialValue), changeCallback, Visitor::visitInt, IntRule.class, requiredFeatures);
         }
 
         static Type<IntRule> create(int initialValue) {

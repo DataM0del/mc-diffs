@@ -16,9 +16,9 @@ import net.minecraft.world.BlockView;
 public class ColoredFallingBlock
 extends FallingBlock {
     public static final MapCodec<ColoredFallingBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)ColorCode.CODEC.fieldOf("falling_dust_color")).forGetter(block -> block.color), ColoredFallingBlock.createSettingsCodec()).apply((Applicative<ColoredFallingBlock, ?>)instance, ColoredFallingBlock::new));
-    private final ColorCode color;
+    protected final ColorCode color;
 
-    public MapCodec<ColoredFallingBlock> getCodec() {
+    public MapCodec<? extends ColoredFallingBlock> getCodec() {
         return CODEC;
     }
 

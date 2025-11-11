@@ -29,8 +29,6 @@ import net.minecraft.client.texture.SpriteContents;
 import net.minecraft.client.texture.SpriteDimensions;
 import net.minecraft.client.texture.SpriteOpener;
 import net.minecraft.client.texture.atlas.AtlasSource;
-import net.minecraft.client.texture.atlas.AtlasSourceManager;
-import net.minecraft.client.texture.atlas.AtlasSourceType;
 import net.minecraft.client.texture.atlas.AtlasSprite;
 import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceManager;
@@ -41,18 +39,14 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
-public class PalettedPermutationsAtlasSource
-implements AtlasSource {
+public record PalettedPermutationsAtlasSource(List<Identifier> textures, Identifier paletteKey, Map<String, Identifier> permutations, String separator) implements AtlasSource
+{
     static final Logger LOGGER = LogUtils.getLogger();
-    public static final MapCodec<PalettedPermutationsAtlasSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.list(Identifier.CODEC).fieldOf("textures")).forGetter(source -> source.textures), ((MapCodec)Identifier.CODEC.fieldOf("palette_key")).forGetter(source -> source.paletteKey), ((MapCodec)Codec.unboundedMap(Codec.STRING, Identifier.CODEC).fieldOf("permutations")).forGetter(source -> source.permutations)).apply((Applicative<PalettedPermutationsAtlasSource, ?>)instance, PalettedPermutationsAtlasSource::new));
-    private final List<Identifier> textures;
-    private final Map<String, Identifier> permutations;
-    private final Identifier paletteKey;
+    public static final String DEFAULT_SEPARATOR = "_";
+    public static final MapCodec<PalettedPermutationsAtlasSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.list(Identifier.CODEC).fieldOf("textures")).forGetter(PalettedPermutationsAtlasSource::textures), ((MapCodec)Identifier.CODEC.fieldOf("palette_key")).forGetter(PalettedPermutationsAtlasSource::paletteKey), ((MapCodec)Codec.unboundedMap(Codec.STRING, Identifier.CODEC).fieldOf("permutations")).forGetter(PalettedPermutationsAtlasSource::permutations), Codec.STRING.optionalFieldOf("separator", DEFAULT_SEPARATOR).forGetter(PalettedPermutationsAtlasSource::separator)).apply((Applicative<PalettedPermutationsAtlasSource, ?>)instance, PalettedPermutationsAtlasSource::new));
 
-    private PalettedPermutationsAtlasSource(List<Identifier> textures, Identifier paletteKey, Map<String, Identifier> permutations) {
-        this.textures = textures;
-        this.permutations = permutations;
-        this.paletteKey = paletteKey;
+    public PalettedPermutationsAtlasSource(List<Identifier> textures, Identifier paletteKey, Map<String, Identifier> permutations) {
+        this(textures, paletteKey, permutations, DEFAULT_SEPARATOR);
     }
 
     @Override
@@ -69,7 +63,7 @@ implements AtlasSource {
             }
             AtlasSprite lv3 = new AtlasSprite(lv2, optional.get(), map.size());
             for (Map.Entry entry : map.entrySet()) {
-                Identifier lv4 = lv.withSuffixedPath("_" + (String)entry.getKey());
+                Identifier lv4 = lv.withSuffixedPath(this.separator + (String)entry.getKey());
                 regions.add(lv4, new PalettedSpriteRegion(lv3, (java.util.function.Supplier)entry.getValue(), lv4));
             }
         }
@@ -131,9 +125,8 @@ implements AtlasSource {
         }
     }
 
-    @Override
-    public AtlasSourceType getType() {
-        return AtlasSourceManager.PALETTED_PERMUTATIONS;
+    public MapCodec<PalettedPermutationsAtlasSource> getCodec() {
+        return CODEC;
     }
 
     @Environment(value=EnvType.CLIENT)

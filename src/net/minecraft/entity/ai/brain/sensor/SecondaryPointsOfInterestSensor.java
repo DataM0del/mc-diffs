@@ -35,7 +35,7 @@ extends Sensor<VillagerEntity> {
             for (int k = -2; k <= 2; ++k) {
                 for (int l = -4; l <= 4; ++l) {
                     BlockPos lv3 = lv2.add(j, k, l);
-                    if (!arg2.getVillagerData().getProfession().secondaryJobSites().contains(arg.getBlockState(lv3).getBlock())) continue;
+                    if (!arg2.getVillagerData().profession().value().secondaryJobSites().contains(arg.getBlockState(lv3).getBlock())) continue;
                     list.add(GlobalPos.create(lv, lv3));
                 }
             }

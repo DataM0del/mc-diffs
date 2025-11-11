@@ -37,7 +37,7 @@ extends BlockView {
 
     default public boolean canPlace(BlockState state, BlockPos pos, ShapeContext context) {
         VoxelShape lv = state.getCollisionShape(this, pos, context);
-        return lv.isEmpty() || this.doesNotIntersectEntities(null, lv.offset(pos.getX(), pos.getY(), pos.getZ()));
+        return lv.isEmpty() || this.doesNotIntersectEntities(null, lv.offset(pos));
     }
 
     default public boolean doesNotIntersectEntities(Entity entity) {

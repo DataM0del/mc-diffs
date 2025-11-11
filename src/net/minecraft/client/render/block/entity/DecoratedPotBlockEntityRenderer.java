@@ -36,6 +36,7 @@ import net.minecraft.item.Item;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class DecoratedPotBlockEntityRenderer
@@ -104,7 +105,7 @@ implements BlockEntityRenderer<DecoratedPotBlockEntity> {
     }
 
     @Override
-    public void render(DecoratedPotBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(DecoratedPotBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         float g;
         arg2.push();
         Direction lv = arg.getHorizontalFacing();

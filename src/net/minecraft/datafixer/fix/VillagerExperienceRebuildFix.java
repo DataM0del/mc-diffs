@@ -25,8 +25,8 @@ extends DataFix {
         return LEVEL_TO_EXPERIENCE[MathHelper.clamp(level - 1, 0, LEVEL_TO_EXPERIENCE.length - 1)];
     }
 
-    public VillagerExperienceRebuildFix(Schema outputSchema, boolean changesTyped) {
-        super(outputSchema, changesTyped);
+    public VillagerExperienceRebuildFix(Schema schema, boolean bl) {
+        super(schema, bl);
     }
 
     @Override

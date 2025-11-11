@@ -80,7 +80,10 @@ public class RenderLayers {
         map.put(Blocks.COBWEB, lv3);
         map.put(Blocks.SHORT_GRASS, lv3);
         map.put(Blocks.FERN, lv3);
+        map.put(Blocks.BUSH, lv3);
         map.put(Blocks.DEAD_BUSH, lv3);
+        map.put(Blocks.SHORT_DRY_GRASS, lv3);
+        map.put(Blocks.TALL_DRY_GRASS, lv3);
         map.put(Blocks.SEAGRASS, lv3);
         map.put(Blocks.TALL_SEAGRASS, lv3);
         map.put(Blocks.DANDELION, lv3);
@@ -295,6 +298,8 @@ public class RenderLayers {
         map.put(Blocks.FLOWERING_AZALEA, lv3);
         map.put(Blocks.AZALEA, lv3);
         map.put(Blocks.PINK_PETALS, lv3);
+        map.put(Blocks.WILDFLOWERS, lv3);
+        map.put(Blocks.LEAF_LITTER, lv3);
         map.put(Blocks.BIG_DRIPLEAF, lv3);
         map.put(Blocks.BIG_DRIPLEAF_STEM, lv3);
         map.put(Blocks.SMALL_DRIPLEAF, lv3);
@@ -313,6 +318,8 @@ public class RenderLayers {
         map.put(Blocks.WAXED_EXPOSED_COPPER_GRATE, lv3);
         map.put(Blocks.WAXED_WEATHERED_COPPER_GRATE, lv3);
         map.put(Blocks.WAXED_OXIDIZED_COPPER_GRATE, lv3);
+        map.put(Blocks.FIREFLY_BUSH, lv3);
+        map.put(Blocks.CACTUS_FLOWER, lv3);
         RenderLayer lv4 = RenderLayer.getTranslucent();
         map.put(Blocks.ICE, lv4);
         map.put(Blocks.NETHER_PORTAL, lv4);

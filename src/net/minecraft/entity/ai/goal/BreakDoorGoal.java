@@ -16,7 +16,7 @@ extends DoorInteractGoal {
     private static final int MIN_MAX_PROGRESS = 240;
     private final Predicate<Difficulty> difficultySufficientPredicate;
     protected int breakProgress;
-    protected int prevBreakProgress = -1;
+    protected int lastBreakProgress = -1;
     protected int maxProgress = -1;
 
     public BreakDoorGoal(MobEntity mob, Predicate<Difficulty> difficultySufficientPredicate) {
@@ -72,9 +72,9 @@ extends DoorInteractGoal {
         }
         ++this.breakProgress;
         int i = (int)((float)this.breakProgress / (float)this.getMaxProgress() * 10.0f);
-        if (i != this.prevBreakProgress) {
+        if (i != this.lastBreakProgress) {
             this.mob.getWorld().setBlockBreakingInfo(this.mob.getId(), this.doorPos, i);
-            this.prevBreakProgress = i;
+            this.lastBreakProgress = i;
         }
         if (this.breakProgress == this.getMaxProgress() && this.isDifficultySufficient(this.mob.getWorld().getDifficulty())) {
             this.mob.getWorld().removeBlock(this.doorPos, false);

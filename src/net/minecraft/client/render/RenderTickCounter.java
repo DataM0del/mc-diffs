@@ -16,11 +16,11 @@ public interface RenderTickCounter {
     public static final RenderTickCounter ZERO = new Constant(0.0f);
     public static final RenderTickCounter ONE = new Constant(1.0f);
 
-    public float getLastFrameDuration();
+    public float getDynamicDeltaTicks();
 
-    public float getTickDelta(boolean var1);
+    public float getTickProgress(boolean var1);
 
-    public float getLastDuration();
+    public float getFixedDeltaTicks();
 
     @Environment(value=EnvType.CLIENT)
     public static class Constant
@@ -32,17 +32,17 @@ public interface RenderTickCounter {
         }
 
         @Override
-        public float getLastFrameDuration() {
+        public float getDynamicDeltaTicks() {
             return this.value;
         }
 
         @Override
-        public float getTickDelta(boolean ignoreFreeze) {
+        public float getTickProgress(boolean ignoreFreeze) {
             return this.value;
         }
 
         @Override
-        public float getLastDuration() {
+        public float getFixedDeltaTicks() {
             return this.value;
         }
     }
@@ -50,11 +50,11 @@ public interface RenderTickCounter {
     @Environment(value=EnvType.CLIENT)
     public static class Dynamic
     implements RenderTickCounter {
-        private float lastFrameDuration;
-        private float tickDelta;
-        private float lastDuration;
-        private float tickDeltaBeforePause;
-        private long prevTimeMillis;
+        private float dynamicDeltaTicks;
+        private float tickProgress;
+        private float fixedDeltaTicks;
+        private float tickProgressBeforePause;
+        private long lastTimeMillis;
         private long timeMillis;
         private final float tickTime;
         private final FloatUnaryOperator targetMillisPerTick;
@@ -63,7 +63,7 @@ public interface RenderTickCounter {
 
         public Dynamic(float tps, long timeMillis, FloatUnaryOperator targetMillisPerTick) {
             this.tickTime = 1000.0f / tps;
-            this.timeMillis = this.prevTimeMillis = timeMillis;
+            this.timeMillis = this.lastTimeMillis = timeMillis;
             this.targetMillisPerTick = targetMillisPerTick;
         }
 
@@ -76,16 +76,16 @@ public interface RenderTickCounter {
         }
 
         private int beginRenderTick(long timeMillis) {
-            this.lastFrameDuration = (float)(timeMillis - this.prevTimeMillis) / this.targetMillisPerTick.apply(this.tickTime);
-            this.prevTimeMillis = timeMillis;
-            this.tickDelta += this.lastFrameDuration;
-            int i = (int)this.tickDelta;
-            this.tickDelta -= (float)i;
+            this.dynamicDeltaTicks = (float)(timeMillis - this.lastTimeMillis) / this.targetMillisPerTick.apply(this.tickTime);
+            this.lastTimeMillis = timeMillis;
+            this.tickProgress += this.dynamicDeltaTicks;
+            int i = (int)this.tickProgress;
+            this.tickProgress -= (float)i;
             return i;
         }
 
         private void setTimeMillis(long timeMillis) {
-            this.lastDuration = (float)(timeMillis - this.timeMillis) / this.tickTime;
+            this.fixedDeltaTicks = (float)(timeMillis - this.timeMillis) / this.tickTime;
             this.timeMillis = timeMillis;
         }
 
@@ -99,14 +99,14 @@ public interface RenderTickCounter {
 
         private void tickPaused() {
             if (!this.paused) {
-                this.tickDeltaBeforePause = this.tickDelta;
+                this.tickProgressBeforePause = this.tickProgress;
             }
             this.paused = true;
         }
 
         private void tickUnpaused() {
             if (this.paused) {
-                this.tickDelta = this.tickDeltaBeforePause;
+                this.tickProgress = this.tickProgressBeforePause;
             }
             this.paused = false;
         }
@@ -116,24 +116,24 @@ public interface RenderTickCounter {
         }
 
         @Override
-        public float getLastFrameDuration() {
-            return this.lastFrameDuration;
+        public float getDynamicDeltaTicks() {
+            return this.dynamicDeltaTicks;
         }
 
         @Override
-        public float getTickDelta(boolean ignoreFreeze) {
+        public float getTickProgress(boolean ignoreFreeze) {
             if (!ignoreFreeze && this.tickFrozen) {
                 return 1.0f;
             }
-            return this.paused ? this.tickDeltaBeforePause : this.tickDelta;
+            return this.paused ? this.tickProgressBeforePause : this.tickProgress;
         }
 
         @Override
-        public float getLastDuration() {
-            if (this.lastDuration > 7.0f) {
+        public float getFixedDeltaTicks() {
+            if (this.fixedDeltaTicks > 7.0f) {
                 return 0.5f;
             }
-            return this.lastDuration;
+            return this.fixedDeltaTicks;
         }
     }
 }

@@ -7,6 +7,7 @@
  */
 package net.minecraft.client.render.entity;
 
+import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockRenderType;
@@ -20,6 +21,7 @@ import net.minecraft.client.render.entity.EntityRenderer;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.FallingBlockEntityRenderState;
+import net.minecraft.client.render.model.BlockModelPart;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.util.math.BlockPos;
@@ -52,7 +54,8 @@ extends EntityRenderer<FallingBlockEntity, FallingBlockEntityRenderState> {
         }
         arg2.push();
         arg2.translate(-0.5, 0.0, -0.5);
-        this.blockRenderManager.getModelRenderer().render(arg, this.blockRenderManager.getModel(lv), lv, arg.currentPos, arg2, arg3.getBuffer(RenderLayers.getMovingBlockLayer(lv)), false, Random.create(), lv.getRenderingSeed(arg.fallingBlockPos), OverlayTexture.DEFAULT_UV);
+        List<BlockModelPart> list = this.blockRenderManager.getModel(lv).getParts(Random.create(lv.getRenderingSeed(arg.fallingBlockPos)));
+        this.blockRenderManager.getModelRenderer().render(arg, list, lv, arg.currentPos, arg2, arg3.getBuffer(RenderLayers.getMovingBlockLayer(lv)), false, OverlayTexture.DEFAULT_UV);
         arg2.pop();
         super.render(arg, arg2, arg3, i);
     }

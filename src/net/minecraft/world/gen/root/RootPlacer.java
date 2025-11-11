@@ -30,7 +30,7 @@ public abstract class RootPlacer {
     protected final BlockStateProvider rootProvider;
     protected final Optional<AboveRootPlacement> aboveRootPlacement;
 
-    protected static <P extends RootPlacer> Products.P3<RecordCodecBuilder.Mu<P>, IntProvider, BlockStateProvider, Optional<AboveRootPlacement>> method_43182(RecordCodecBuilder.Instance<P> instance) {
+    protected static <P extends RootPlacer> Products.P3<RecordCodecBuilder.Mu<P>, IntProvider, BlockStateProvider, Optional<AboveRootPlacement>> createCodecParts(RecordCodecBuilder.Instance<P> instance) {
         return instance.group(((MapCodec)IntProvider.VALUE_CODEC.fieldOf("trunk_offset_y")).forGetter(rootPlacer -> rootPlacer.trunkOffsetY), ((MapCodec)BlockStateProvider.TYPE_CODEC.fieldOf("root_provider")).forGetter(rootPlacer -> rootPlacer.rootProvider), AboveRootPlacement.CODEC.optionalFieldOf("above_root_placement").forGetter(rootPlacer -> rootPlacer.aboveRootPlacement));
     }
 

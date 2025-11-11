@@ -4,6 +4,9 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -22,6 +25,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
@@ -34,19 +38,7 @@ implements Fertilizable {
     public static final MapCodec<CocoaBlock> CODEC = CocoaBlock.createCodec(CocoaBlock::new);
     public static final int MAX_AGE = 2;
     public static final IntProperty AGE = Properties.AGE_2;
-    protected static final int field_31062 = 4;
-    protected static final int field_31063 = 5;
-    protected static final int field_31064 = 2;
-    protected static final int field_31065 = 6;
-    protected static final int field_31066 = 7;
-    protected static final int field_31067 = 3;
-    protected static final int field_31068 = 8;
-    protected static final int field_31069 = 9;
-    protected static final int field_31070 = 4;
-    protected static final VoxelShape[] AGE_TO_EAST_SHAPE = new VoxelShape[]{Block.createCuboidShape(11.0, 7.0, 6.0, 15.0, 12.0, 10.0), Block.createCuboidShape(9.0, 5.0, 5.0, 15.0, 12.0, 11.0), Block.createCuboidShape(7.0, 3.0, 4.0, 15.0, 12.0, 12.0)};
-    protected static final VoxelShape[] AGE_TO_WEST_SHAPE = new VoxelShape[]{Block.createCuboidShape(1.0, 7.0, 6.0, 5.0, 12.0, 10.0), Block.createCuboidShape(1.0, 5.0, 5.0, 7.0, 12.0, 11.0), Block.createCuboidShape(1.0, 3.0, 4.0, 9.0, 12.0, 12.0)};
-    protected static final VoxelShape[] AGE_TO_NORTH_SHAPE = new VoxelShape[]{Block.createCuboidShape(6.0, 7.0, 1.0, 10.0, 12.0, 5.0), Block.createCuboidShape(5.0, 5.0, 1.0, 11.0, 12.0, 7.0), Block.createCuboidShape(4.0, 3.0, 1.0, 12.0, 12.0, 9.0)};
-    protected static final VoxelShape[] AGE_TO_SOUTH_SHAPE = new VoxelShape[]{Block.createCuboidShape(6.0, 7.0, 11.0, 10.0, 12.0, 15.0), Block.createCuboidShape(5.0, 5.0, 9.0, 11.0, 12.0, 15.0), Block.createCuboidShape(4.0, 3.0, 7.0, 12.0, 12.0, 15.0)};
+    private static final List<Map<Direction, VoxelShape>> SHAPES = IntStream.rangeClosed(0, 2).mapToObj(age -> VoxelShapes.createHorizontalFacingShapeMap(Block.createColumnShape(4 + age * 2, 7 - age * 2, 12.0).offset(0.0, 0.0, (double)(age - 5) / 16.0).simplify())).toList();
 
     public MapCodec<CocoaBlock> getCodec() {
         return CODEC;
@@ -78,20 +70,7 @@ implements Fertilizable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        int i = state.get(AGE);
-        switch ((Direction)state.get(FACING)) {
-            case SOUTH: {
-                return AGE_TO_SOUTH_SHAPE[i];
-            }
-            default: {
-                return AGE_TO_NORTH_SHAPE[i];
-            }
-            case WEST: {
-                return AGE_TO_WEST_SHAPE[i];
-            }
-            case EAST: 
-        }
-        return AGE_TO_EAST_SHAPE[i];
+        return SHAPES.get(state.get(AGE)).get(state.get(FACING));
     }
 
     @Override

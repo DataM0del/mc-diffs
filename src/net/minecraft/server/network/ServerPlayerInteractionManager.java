@@ -140,12 +140,12 @@ public class ServerPlayerInteractionManager {
             return;
         }
         if (action == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK) {
-            if (!this.world.canPlayerModifyAt(this.player, pos)) {
+            if (!this.world.canEntityModifyAt(this.player, pos)) {
                 this.player.networkHandler.sendPacket(new BlockUpdateS2CPacket(pos, this.world.getBlockState(pos)));
                 this.onBlockBreakingAction(pos, false, sequence, "may not interact");
                 return;
             }
-            if (this.isCreative()) {
+            if (this.player.getAbilities().creativeMode) {
                 this.finishMining(pos, sequence, "creative destroy");
                 return;
             }
@@ -220,7 +220,7 @@ public class ServerPlayerInteractionManager {
 
     public boolean tryBreakBlock(BlockPos pos) {
         BlockState lv = this.world.getBlockState(pos);
-        if (!this.player.getMainHandStack().getItem().canMine(lv, this.world, pos, this.player)) {
+        if (!this.player.getMainHandStack().canMine(lv, this.world, pos, this.player)) {
             return false;
         }
         BlockEntity lv2 = this.world.getBlockEntity(pos);
@@ -237,7 +237,7 @@ public class ServerPlayerInteractionManager {
         if (bl) {
             lv3.onBroken(this.world, pos, lv4);
         }
-        if (this.isCreative()) {
+        if (this.player.shouldSkipBlockDrops()) {
             return true;
         }
         ItemStack lv5 = this.player.getMainHandStack();
@@ -318,7 +318,7 @@ public class ServerPlayerInteractionManager {
             return ActionResult.PASS;
         }
         ItemUsageContext lv7 = new ItemUsageContext(player, hand, hitResult);
-        if (this.isCreative()) {
+        if (player.isInCreativeMode()) {
             int i = stack.getCount();
             lv6 = stack.useOnBlock(lv7);
             stack.setCount(i);

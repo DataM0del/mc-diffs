@@ -6,6 +6,7 @@ package net.minecraft.component.type;
 import com.mojang.serialization.Codec;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.type.Consumable;
 import net.minecraft.component.type.ConsumableComponent;
 import net.minecraft.component.type.PotionContentsComponent;
@@ -38,9 +39,9 @@ TooltipAppender
     }
 
     @Override
-    public void appendTooltip(Item.TooltipContext context, Consumer<Text> tooltip, TooltipType type) {
+    public void appendTooltip(Item.TooltipContext context, Consumer<Text> textConsumer, TooltipType type, ComponentsAccess components) {
         List<StatusEffectInstance> list = List.of(new StatusEffectInstance(StatusEffects.BAD_OMEN, 120000, this.value, false, false, true));
-        PotionContentsComponent.buildTooltip(list, tooltip, 1.0f, context.getUpdateTickRate());
+        PotionContentsComponent.buildTooltip(list, textConsumer, 1.0f, context.getUpdateTickRate());
     }
 }
 

@@ -3,13 +3,14 @@
  */
 package net.minecraft.util.math;
 
+import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.nbt.NbtFloat;
-import net.minecraft.nbt.NbtList;
+import java.util.List;
 import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Util;
 
-public class EulerAngle {
+public record EulerAngle(float pitch, float yaw, float roll) {
+    public static final Codec<EulerAngle> CODEC = Codec.FLOAT.listOf().comapFlatMap(list -> Util.decodeFixedLengthList(list, 3).map(angles -> new EulerAngle(((Float)angles.get(0)).floatValue(), ((Float)angles.get(1)).floatValue(), ((Float)angles.get(2)).floatValue())), angle -> List.of(Float.valueOf(angle.pitch()), Float.valueOf(angle.yaw()), Float.valueOf(angle.roll())));
     public static final PacketCodec<ByteBuf, EulerAngle> PACKET_CODEC = new PacketCodec<ByteBuf, EulerAngle>(){
 
         @Override
@@ -34,58 +35,11 @@ public class EulerAngle {
             return this.decode((ByteBuf)object);
         }
     };
-    protected final float pitch;
-    protected final float yaw;
-    protected final float roll;
 
-    public EulerAngle(float pitch, float yaw, float roll) {
-        this.pitch = Float.isInfinite(pitch) || Float.isNaN(pitch) ? 0.0f : pitch % 360.0f;
-        this.yaw = Float.isInfinite(yaw) || Float.isNaN(yaw) ? 0.0f : yaw % 360.0f;
-        this.roll = Float.isInfinite(roll) || Float.isNaN(roll) ? 0.0f : roll % 360.0f;
-    }
-
-    public EulerAngle(NbtList serialized) {
-        this(serialized.getFloat(0), serialized.getFloat(1), serialized.getFloat(2));
-    }
-
-    public NbtList toNbt() {
-        NbtList lv = new NbtList();
-        lv.add(NbtFloat.of(this.pitch));
-        lv.add(NbtFloat.of(this.yaw));
-        lv.add(NbtFloat.of(this.roll));
-        return lv;
-    }
-
-    public boolean equals(Object o) {
-        if (!(o instanceof EulerAngle)) {
-            return false;
-        }
-        EulerAngle lv = (EulerAngle)o;
-        return this.pitch == lv.pitch && this.yaw == lv.yaw && this.roll == lv.roll;
-    }
-
-    public float getPitch() {
-        return this.pitch;
-    }
-
-    public float getYaw() {
-        return this.yaw;
-    }
-
-    public float getRoll() {
-        return this.roll;
-    }
-
-    public float getWrappedPitch() {
-        return MathHelper.wrapDegrees(this.pitch);
-    }
-
-    public float getWrappedYaw() {
-        return MathHelper.wrapDegrees(this.yaw);
-    }
-
-    public float getWrappedRoll() {
-        return MathHelper.wrapDegrees(this.roll);
+    public EulerAngle {
+        f = Float.isInfinite(f) || Float.isNaN(f) ? 0.0f : f % 360.0f;
+        g = Float.isInfinite(g) || Float.isNaN(g) ? 0.0f : g % 360.0f;
+        h = Float.isInfinite(h) || Float.isNaN(h) ? 0.0f : h % 360.0f;
     }
 }
 

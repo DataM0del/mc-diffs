@@ -19,6 +19,7 @@ import net.minecraft.client.texture.SpriteLoader;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
@@ -45,10 +46,7 @@ implements AutoCloseable {
     }
 
     public Map<Identifier, CompletableFuture<AtlasPreparation>> reload(ResourceManager resourceManager, int mipmapLevels, Executor executor) {
-        return this.atlases.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, entry -> {
-            Atlas lv = (Atlas)entry.getValue();
-            return SpriteLoader.fromAtlas(lv.atlas).load(resourceManager, lv.atlasInfoLocation, mipmapLevels, executor).thenApply(stitchResult -> new AtlasPreparation(arg.atlas, (SpriteLoader.StitchResult)stitchResult));
-        }));
+        return Util.transformMapValues(this.atlases, arg2 -> SpriteLoader.fromAtlas(arg2.atlas).load(resourceManager, arg2.atlasInfoLocation, mipmapLevels, executor).thenApply(stitchResult -> new AtlasPreparation(arg.atlas, (SpriteLoader.StitchResult)stitchResult)));
     }
 
     @Environment(value=EnvType.CLIENT)

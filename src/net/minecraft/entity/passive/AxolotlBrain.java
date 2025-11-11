@@ -78,7 +78,7 @@ public class AxolotlBrain {
     }
 
     private static void addIdleActivities(Brain<AxolotlEntity> brain) {
-        brain.setTaskList(Activity.IDLE, ImmutableList.of(Pair.of(0, LookAtMobWithIntervalTask.follow(EntityType.PLAYER, 6.0f, UniformIntProvider.create(30, 60))), Pair.of(1, new BreedTask(EntityType.AXOLOTL, 0.2f, 2)), Pair.of(2, new RandomTask(ImmutableList.of(Pair.of(new TemptTask(AxolotlBrain::getTemptedSpeed), 1), Pair.of(WalkTowardsClosestAdultTask.create(WALK_TOWARD_ADULT_RANGE, AxolotlBrain::getAdultFollowingSpeed), 1)))), Pair.of(3, UpdateAttackTargetTask.create(AxolotlBrain::getAttackTarget)), Pair.of(3, SeekWaterTask.create(6, 0.15f)), Pair.of(4, new CompositeTask(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryModuleState.VALUE_ABSENT), ImmutableSet.of(), CompositeTask.Order.ORDERED, CompositeTask.RunMode.TRY_ALL, ImmutableList.of(Pair.of(StrollTask.createDynamicRadius(0.5f), 2), Pair.of(StrollTask.create(0.15f, false), 2), Pair.of(GoToLookTargetTask.create(AxolotlBrain::canGoToLookTarget, AxolotlBrain::getTemptedSpeed, 3), 3), Pair.of(TaskTriggerer.predicate(Entity::isInsideWaterOrBubbleColumn), 5), Pair.of(TaskTriggerer.predicate(Entity::isOnGround), 5))))));
+        brain.setTaskList(Activity.IDLE, ImmutableList.of(Pair.of(0, LookAtMobWithIntervalTask.follow(EntityType.PLAYER, 6.0f, UniformIntProvider.create(30, 60))), Pair.of(1, new BreedTask(EntityType.AXOLOTL, 0.2f, 2)), Pair.of(2, new RandomTask(ImmutableList.of(Pair.of(new TemptTask(AxolotlBrain::getTemptedSpeed), 1), Pair.of(WalkTowardsClosestAdultTask.create(WALK_TOWARD_ADULT_RANGE, AxolotlBrain::getAdultFollowingSpeed), 1)))), Pair.of(3, UpdateAttackTargetTask.create(AxolotlBrain::getAttackTarget)), Pair.of(3, SeekWaterTask.create(6, 0.15f)), Pair.of(4, new CompositeTask(ImmutableMap.of(MemoryModuleType.WALK_TARGET, MemoryModuleState.VALUE_ABSENT), ImmutableSet.of(), CompositeTask.Order.ORDERED, CompositeTask.RunMode.TRY_ALL, ImmutableList.of(Pair.of(StrollTask.createDynamicRadius(0.5f), 2), Pair.of(StrollTask.create(0.15f, false), 2), Pair.of(GoToLookTargetTask.create(AxolotlBrain::canGoToLookTarget, AxolotlBrain::getTemptedSpeed, 3), 3), Pair.of(TaskTriggerer.predicate(Entity::isTouchingWater), 5), Pair.of(TaskTriggerer.predicate(Entity::isOnGround), 5))))));
     }
 
     private static boolean canGoToLookTarget(LivingEntity entity) {
@@ -86,7 +86,7 @@ public class AxolotlBrain {
         Optional<LookTarget> optional = entity.getBrain().getOptionalRegisteredMemory(MemoryModuleType.LOOK_TARGET);
         if (optional.isPresent()) {
             BlockPos lv2 = optional.get().getBlockPos();
-            return lv.isWater(lv2) == entity.isInsideWaterOrBubbleColumn();
+            return lv.isWater(lv2) == entity.isTouchingWater();
         }
         return false;
     }
@@ -103,15 +103,15 @@ public class AxolotlBrain {
     }
 
     private static float getTargetApproachingSpeed(LivingEntity entity) {
-        return entity.isInsideWaterOrBubbleColumn() ? 0.6f : 0.15f;
+        return entity.isTouchingWater() ? 0.6f : 0.15f;
     }
 
     private static float getAdultFollowingSpeed(LivingEntity entity) {
-        return entity.isInsideWaterOrBubbleColumn() ? 0.6f : 0.15f;
+        return entity.isTouchingWater() ? 0.6f : 0.15f;
     }
 
     private static float getTemptedSpeed(LivingEntity entity) {
-        return entity.isInsideWaterOrBubbleColumn() ? 0.5f : 0.15f;
+        return entity.isTouchingWater() ? 0.5f : 0.15f;
     }
 
     private static Optional<? extends LivingEntity> getAttackTarget(ServerWorld world, AxolotlEntity axolotl) {

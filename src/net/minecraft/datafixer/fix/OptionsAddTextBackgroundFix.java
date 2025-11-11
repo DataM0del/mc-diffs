@@ -12,13 +12,16 @@ import net.minecraft.datafixer.TypeReferences;
 
 public class OptionsAddTextBackgroundFix
 extends DataFix {
-    public OptionsAddTextBackgroundFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType);
+    public OptionsAddTextBackgroundFix(Schema schema, boolean bl) {
+        super(schema, bl);
     }
 
     @Override
     public TypeRewriteRule makeRule() {
-        return this.fixTypeEverywhereTyped("OptionsAddTextBackgroundFix", this.getInputSchema().getType(TypeReferences.OPTIONS), optionsTyped -> optionsTyped.update(DSL.remainderFinder(), optionsDynamic -> DataFixUtils.orElse(optionsDynamic.get("chatOpacity").asString().map(string -> optionsDynamic.set("textBackgroundOpacity", optionsDynamic.createDouble(this.convertToTextBackgroundOpacity((String)string)))).result(), optionsDynamic)));
+        return this.fixTypeEverywhereTyped("OptionsAddTextBackgroundFix", this.getInputSchema().getType(TypeReferences.OPTIONS), optionsTyped -> optionsTyped.update(DSL.remainderFinder(), optionsDynamic -> DataFixUtils.orElse(optionsDynamic.get("chatOpacity").asString().map(string -> {
+            double d = this.convertToTextBackgroundOpacity((String)string);
+            return optionsDynamic.set("textBackgroundOpacity", optionsDynamic.createString(String.valueOf(d)));
+        }).result(), optionsDynamic)));
     }
 
     private double convertToTextBackgroundOpacity(String chatOpacity) {

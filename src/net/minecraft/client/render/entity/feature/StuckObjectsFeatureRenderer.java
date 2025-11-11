@@ -59,7 +59,7 @@ extends FeatureRenderer<PlayerEntityRenderState, M> {
             arg.push();
             ModelPart lv2 = ((PlayerEntityModel)this.getContextModel()).getRandomPart(lv);
             ModelPart.Cuboid lv3 = lv2.getRandomCuboid(lv);
-            lv2.rotate(arg);
+            lv2.applyTransform(arg);
             float h = lv.nextFloat();
             float l = lv.nextFloat();
             float m = lv.nextFloat();

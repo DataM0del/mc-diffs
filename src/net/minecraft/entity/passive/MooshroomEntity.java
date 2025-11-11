@@ -3,11 +3,16 @@
  */
 package net.minecraft.entity.passive;
 
+import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.IntFunction;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.SuspiciousStewIngredient;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.SuspiciousStewEffectsComponent;
 import net.minecraft.entity.EntityType;
@@ -15,12 +20,11 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.Shearable;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
 import net.minecraft.entity.conversion.EntityConversionContext;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.passive.CowEntity;
+import net.minecraft.entity.passive.AbstractCowEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -28,8 +32,8 @@ import net.minecraft.item.ItemUsage;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTables;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
@@ -39,6 +43,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
@@ -48,10 +53,9 @@ import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
 public class MooshroomEntity
-extends CowEntity
-implements Shearable,
-VariantHolder<Type> {
-    private static final TrackedData<String> TYPE = DataTracker.registerData(MooshroomEntity.class, TrackedDataHandlerRegistry.STRING);
+extends AbstractCowEntity
+implements Shearable {
+    private static final TrackedData<Integer> VARIANT = DataTracker.registerData(MooshroomEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final int MUTATION_CHANCE = 1024;
     private static final String STEW_EFFECTS_NBT_KEY = "stew_effects";
     @Nullable
@@ -60,7 +64,7 @@ VariantHolder<Type> {
     private UUID lightningId;
 
     public MooshroomEntity(EntityType<? extends MooshroomEntity> arg, World arg2) {
-        super((EntityType<? extends CowEntity>)arg, arg2);
+        super((EntityType<? extends AbstractCowEntity>)arg, arg2);
     }
 
     @Override
@@ -79,7 +83,7 @@ VariantHolder<Type> {
     public void onStruckByLightning(ServerWorld world, LightningEntity lightning) {
         UUID uUID = lightning.getUuid();
         if (!uUID.equals(this.lightningId)) {
-            this.setVariant(this.getVariant() == Type.RED ? Type.BROWN : Type.RED);
+            this.setVariant(this.getVariant() == Variant.RED ? Variant.BROWN : Variant.RED);
             this.lightningId = uUID;
             this.playSound(SoundEvents.ENTITY_MOOSHROOM_CONVERT, 2.0f, 1.0f);
         }
@@ -88,7 +92,7 @@ VariantHolder<Type> {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(TYPE, Type.RED.name);
+        builder.add(VARIANT, Variant.DEFAULT.index);
     }
 
     @Override
@@ -121,19 +125,19 @@ VariantHolder<Type> {
             }
             return ActionResult.SUCCESS;
         }
-        if (this.getVariant() == Type.BROWN) {
+        if (this.getVariant() == Variant.BROWN) {
             Optional<SuspiciousStewEffectsComponent> optional = this.getStewEffectFrom(lv);
             if (optional.isEmpty()) {
                 return super.interactMob(player, hand);
             }
             if (this.stewEffects != null) {
                 for (int i = 0; i < 2; ++i) {
-                    this.getWorld().addParticle(ParticleTypes.SMOKE, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
+                    this.getWorld().addParticleClient(ParticleTypes.SMOKE, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
                 }
             } else {
                 lv.decrementUnlessCreative(1, player);
                 for (int i = 0; i < 4; ++i) {
-                    this.getWorld().addParticle(ParticleTypes.EFFECT, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
+                    this.getWorld().addParticleClient(ParticleTypes.EFFECT, this.getX() + this.random.nextDouble() / 2.0, this.getBodyY(0.5), this.getZ() + this.random.nextDouble() / 2.0, 0.0, this.random.nextDouble() / 5.0, 0.0);
                 }
                 this.stewEffects = optional.get();
                 this.playSound(SoundEvents.ENTITY_MOOSHROOM_EAT, 2.0f, 1.0f);
@@ -164,21 +168,15 @@ VariantHolder<Type> {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putString("Type", this.getVariant().asString());
-        if (this.stewEffects != null) {
-            SuspiciousStewEffectsComponent.CODEC.encodeStart(NbtOps.INSTANCE, this.stewEffects).ifSuccess(stewEffects -> nbt.put(STEW_EFFECTS_NBT_KEY, (NbtElement)stewEffects));
-        }
+        nbt.put("Type", Variant.CODEC, this.getVariant());
+        nbt.putNullable(STEW_EFFECTS_NBT_KEY, SuspiciousStewEffectsComponent.CODEC, this.stewEffects);
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setVariant(Type.fromName(nbt.getString("Type")));
-        if (nbt.contains(STEW_EFFECTS_NBT_KEY, NbtElement.LIST_TYPE)) {
-            SuspiciousStewEffectsComponent.CODEC.parse(NbtOps.INSTANCE, nbt.get(STEW_EFFECTS_NBT_KEY)).ifSuccess(stewEffects -> {
-                this.stewEffects = stewEffects;
-            });
-        }
+        this.setVariant(nbt.get("Type", Variant.CODEC).orElse(Variant.DEFAULT));
+        this.stewEffects = nbt.get(STEW_EFFECTS_NBT_KEY, SuspiciousStewEffectsComponent.CODEC).orElse(null);
     }
 
     private Optional<SuspiciousStewEffectsComponent> getStewEffectFrom(ItemStack flower) {
@@ -189,14 +187,36 @@ VariantHolder<Type> {
         return Optional.empty();
     }
 
-    @Override
-    public void setVariant(Type arg) {
-        this.dataTracker.set(TYPE, arg.name);
+    private void setVariant(Variant variant) {
+        this.dataTracker.set(VARIANT, variant.index);
+    }
+
+    public Variant getVariant() {
+        return Variant.fromIndex(this.dataTracker.get(VARIANT));
     }
 
     @Override
-    public Type getVariant() {
-        return Type.fromName(this.dataTracker.get(TYPE));
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.MOOSHROOM_VARIANT) {
+            return MooshroomEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.MOOSHROOM_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.MOOSHROOM_VARIANT) {
+            this.setVariant(MooshroomEntity.castComponentValue(DataComponentTypes.MOOSHROOM_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     @Override
@@ -204,22 +224,16 @@ VariantHolder<Type> {
     public MooshroomEntity createChild(ServerWorld arg, PassiveEntity arg2) {
         MooshroomEntity lv = EntityType.MOOSHROOM.create(arg, SpawnReason.BREEDING);
         if (lv != null) {
-            lv.setVariant(this.chooseBabyType((MooshroomEntity)arg2));
+            lv.setVariant(this.chooseBabyVariant((MooshroomEntity)arg2));
         }
         return lv;
     }
 
-    private Type chooseBabyType(MooshroomEntity mooshroom) {
-        Type lv2;
-        Type lv = this.getVariant();
-        Type lv3 = lv == (lv2 = mooshroom.getVariant()) && this.random.nextInt(1024) == 0 ? (lv == Type.BROWN ? Type.RED : Type.BROWN) : (this.random.nextBoolean() ? lv : lv2);
+    private Variant chooseBabyVariant(MooshroomEntity mooshroom) {
+        Variant lv2;
+        Variant lv = this.getVariant();
+        Variant lv3 = lv == (lv2 = mooshroom.getVariant()) && this.random.nextInt(1024) == 0 ? (lv == Variant.BROWN ? Variant.RED : Variant.BROWN) : (this.random.nextBoolean() ? lv : lv2);
         return lv3;
-    }
-
-    @Override
-    @Nullable
-    public /* synthetic */ CowEntity createChild(ServerWorld arg, PassiveEntity arg2) {
-        return this.createChild(arg, arg2);
     }
 
     @Override
@@ -228,22 +242,22 @@ VariantHolder<Type> {
         return this.createChild(world, entity);
     }
 
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
-    }
-
-    public static enum Type implements StringIdentifiable
+    public static enum Variant implements StringIdentifiable
     {
-        RED("red", Blocks.RED_MUSHROOM.getDefaultState()),
-        BROWN("brown", Blocks.BROWN_MUSHROOM.getDefaultState());
+        RED("red", 0, Blocks.RED_MUSHROOM.getDefaultState()),
+        BROWN("brown", 1, Blocks.BROWN_MUSHROOM.getDefaultState());
 
-        public static final StringIdentifiable.EnumCodec<Type> CODEC;
-        final String name;
+        public static final Variant DEFAULT;
+        public static final Codec<Variant> CODEC;
+        private static final IntFunction<Variant> INDEX_MAPPER;
+        public static final PacketCodec<ByteBuf, Variant> PACKET_CODEC;
+        private final String name;
+        final int index;
         private final BlockState mushroom;
 
-        private Type(String name, BlockState mushroom) {
+        private Variant(String name, int index, BlockState mushroom) {
             this.name = name;
+            this.index = index;
             this.mushroom = mushroom;
         }
 
@@ -256,12 +270,19 @@ VariantHolder<Type> {
             return this.name;
         }
 
-        static Type fromName(String name) {
-            return CODEC.byId(name, RED);
+        private int getIndex() {
+            return this.index;
+        }
+
+        static Variant fromIndex(int index) {
+            return INDEX_MAPPER.apply(index);
         }
 
         static {
-            CODEC = StringIdentifiable.createCodec(Type::values);
+            DEFAULT = RED;
+            CODEC = StringIdentifiable.createCodec(Variant::values);
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(Variant::getIndex, Variant.values(), ValueLists.OutOfBoundsHandling.CLAMP);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, Variant::getIndex);
         }
     }
 }

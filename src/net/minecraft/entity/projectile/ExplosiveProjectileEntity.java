@@ -11,7 +11,6 @@ import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
@@ -23,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 
 public abstract class ExplosiveProjectileEntity
 extends ProjectileEntity {
-    public static final double field_51891 = 0.1;
+    public static final double DEFAULT_ACCELERATION_POWER = 0.1;
     public static final double field_51892 = 0.5;
     public double accelerationPower = 0.1;
 
@@ -96,7 +95,7 @@ extends ProjectileEntity {
         if (this.isTouchingWater()) {
             for (int i = 0; i < 4; ++i) {
                 float f = 0.25f;
-                this.getWorld().addParticle(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
+                this.getWorld().addParticleClient(ParticleTypes.BUBBLE, lv2.x - lv.x * 0.25, lv2.y - lv.y * 0.25, lv2.z - lv.z * 0.25, lv.x, lv.y, lv.z);
             }
             g = this.getDragInWater();
         } else {
@@ -109,7 +108,7 @@ extends ProjectileEntity {
         ParticleEffect lv = this.getParticleType();
         Vec3d lv2 = this.getPos();
         if (lv != null) {
-            this.getWorld().addParticle(lv, lv2.x, lv2.y + 0.5, lv2.z, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(lv, lv2.x, lv2.y + 0.5, lv2.z, 0.0, 0.0, 0.0);
         }
     }
 
@@ -149,9 +148,7 @@ extends ProjectileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains("acceleration_power", NbtElement.DOUBLE_TYPE)) {
-            this.accelerationPower = nbt.getDouble("acceleration_power");
-        }
+        this.accelerationPower = nbt.getDouble("acceleration_power", 0.1);
     }
 
     @Override

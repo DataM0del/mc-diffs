@@ -16,7 +16,7 @@ import net.minecraft.structure.pool.StructurePools;
 import net.minecraft.structure.pool.alias.DirectStructurePoolAliasBinding;
 import net.minecraft.structure.pool.alias.RandomGroupStructurePoolAliasBinding;
 import net.minecraft.structure.pool.alias.RandomStructurePoolAliasBinding;
-import net.minecraft.util.collection.DataPool;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.math.random.Random;
 
 public interface StructurePoolAliasBinding {
@@ -34,17 +34,17 @@ public interface StructurePoolAliasBinding {
         return new DirectStructurePoolAliasBinding(alias, target);
     }
 
-    public static RandomStructurePoolAliasBinding random(String alias, DataPool<String> targets) {
-        DataPool.Builder lv = DataPool.builder();
-        targets.getEntries().forEach(target -> lv.add(StructurePools.ofVanilla((String)target.data()), target.getWeight().getValue()));
+    public static RandomStructurePoolAliasBinding random(String alias, Pool<String> targets) {
+        Pool.Builder lv = Pool.builder();
+        targets.getEntries().forEach(target -> lv.add(StructurePools.ofVanilla((String)target.value()), target.weight()));
         return StructurePoolAliasBinding.random(StructurePools.ofVanilla(alias), lv.build());
     }
 
-    public static RandomStructurePoolAliasBinding random(RegistryKey<StructurePool> alias, DataPool<RegistryKey<StructurePool>> targets) {
+    public static RandomStructurePoolAliasBinding random(RegistryKey<StructurePool> alias, Pool<RegistryKey<StructurePool>> targets) {
         return new RandomStructurePoolAliasBinding(alias, targets);
     }
 
-    public static RandomGroupStructurePoolAliasBinding randomGroup(DataPool<List<StructurePoolAliasBinding>> groups) {
+    public static RandomGroupStructurePoolAliasBinding randomGroup(Pool<List<StructurePoolAliasBinding>> groups) {
         return new RandomGroupStructurePoolAliasBinding(groups);
     }
 

@@ -11,7 +11,6 @@ import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
-import it.unimi.dsi.fastutil.longs.LongSets;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -31,7 +30,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -109,7 +107,6 @@ import net.minecraft.util.CsvWriter;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.ProgressListener;
 import net.minecraft.util.TypeFilter;
-import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
@@ -136,7 +133,6 @@ import net.minecraft.village.raid.Raid;
 import net.minecraft.village.raid.RaidManager;
 import net.minecraft.world.EntityList;
 import net.minecraft.world.EntityLookupView;
-import net.minecraft.world.ForcedChunkState;
 import net.minecraft.world.GameRules;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.IdCountsState;
@@ -243,7 +239,7 @@ StructureWorldAccess {
         this.calculateAmbientDarkness();
         this.initWeatherGradients();
         this.getWorldBorder().setMaxRadius(server.getMaxWorldBorderRadius());
-        this.raidManager = this.getPersistentStateManager().getOrCreate(RaidManager.getPersistentStateType(this), RaidManager.nameFor(this.getDimensionEntry()));
+        this.raidManager = this.getPersistentStateManager().getOrCreate(RaidManager.getPersistentStateType(this.getDimensionEntry()));
         if (!server.isSingleplayer()) {
             properties.setGameMode(server.getDefaultGameMode());
         }
@@ -253,7 +249,7 @@ StructureWorldAccess {
         this.enderDragonFight = this.getRegistryKey() == World.END && this.getDimensionEntry().matchesKey(DimensionTypes.THE_END) ? new EnderDragonFight(this, m, server.getSaveProperties().getDragonFight()) : null;
         this.sleepManager = new SleepManager();
         this.gameEventDispatchManager = new GameEventDispatchManager(this);
-        this.randomSequences = Objects.requireNonNullElseGet(randomSequencesState, () -> this.getPersistentStateManager().getOrCreate(RandomSequencesState.getPersistentStateType(m), "random_sequences"));
+        this.randomSequences = Objects.requireNonNullElseGet(randomSequencesState, () -> this.getPersistentStateManager().getOrCreate(RandomSequencesState.STATE_TYPE));
     }
 
     @Deprecated
@@ -319,7 +315,7 @@ StructureWorldAccess {
         }
         lv.swap("raid");
         if (bl) {
-            this.raidManager.tick();
+            this.raidManager.tick(this);
         }
         lv.swap("chunkSource");
         this.getChunkManager().tick(shouldKeepTicking, true);
@@ -350,7 +346,7 @@ StructureWorldAccess {
                 lv.push("checkDespawn");
                 entity.checkDespawn();
                 lv.pop();
-                if (!(entity instanceof ServerPlayerEntity) && !this.chunkManager.chunkLoadingManager.getTicketManager().shouldTickEntities(entity.getChunkPos().toLong())) {
+                if (!(entity instanceof ServerPlayerEntity) && !this.chunkManager.chunkLoadingManager.getLevelManager().shouldTickEntities(entity.getChunkPos().toLong())) {
                     return;
                 }
                 Entity lv = entity.getVehicle();
@@ -375,7 +371,7 @@ StructureWorldAccess {
 
     @Override
     public boolean shouldTickBlocksInChunk(long chunkPos) {
-        return this.chunkManager.chunkLoadingManager.getTicketManager().shouldTickBlocks(chunkPos);
+        return this.chunkManager.chunkLoadingManager.getLevelManager().shouldTickBlocks(chunkPos);
     }
 
     protected void tickTime() {
@@ -408,14 +404,50 @@ StructureWorldAccess {
     }
 
     public void tickChunk(WorldChunk chunk, int randomTickSpeed) {
-        BlockPos lv3;
         ChunkPos lv = chunk.getPos();
-        boolean bl = this.isRaining();
         int j = lv.getStartX();
         int k = lv.getStartZ();
         Profiler lv2 = Profilers.get();
+        lv2.push("iceandsnow");
+        for (int l = 0; l < randomTickSpeed; ++l) {
+            if (this.random.nextInt(48) != 0) continue;
+            this.tickIceAndSnow(this.getRandomPosInChunk(j, 0, k, 15));
+        }
+        lv2.swap("tickBlocks");
+        if (randomTickSpeed > 0) {
+            ChunkSection[] lvs = chunk.getSectionArray();
+            for (int m = 0; m < lvs.length; ++m) {
+                ChunkSection lv3 = lvs[m];
+                if (!lv3.hasRandomTicks()) continue;
+                int n = chunk.sectionIndexToCoord(m);
+                int o = ChunkSectionPos.getBlockCoord(n);
+                for (int p = 0; p < randomTickSpeed; ++p) {
+                    FluidState lv6;
+                    BlockPos lv4 = this.getRandomPosInChunk(j, o, k, 15);
+                    lv2.push("randomTick");
+                    BlockState lv5 = lv3.getBlockState(lv4.getX() - j, lv4.getY() - o, lv4.getZ() - k);
+                    if (lv5.hasRandomTicks()) {
+                        lv5.randomTick(this, lv4, this.random);
+                    }
+                    if ((lv6 = lv5.getFluidState()).hasRandomTicks()) {
+                        lv6.onRandomTick(this, lv4, this.random);
+                    }
+                    lv2.pop();
+                }
+            }
+        }
+        lv2.pop();
+    }
+
+    public void tickThunder(WorldChunk chunk) {
+        BlockPos lv3;
+        ChunkPos lv = chunk.getPos();
+        boolean bl = this.isRaining();
+        int i = lv.getStartX();
+        int j = lv.getStartZ();
+        Profiler lv2 = Profilers.get();
         lv2.push("thunder");
-        if (bl && this.isThundering() && this.random.nextInt(100000) == 0 && this.hasRain(lv3 = this.getLightningPos(this.getRandomPosInChunk(j, 0, k, 15)))) {
+        if (bl && this.isThundering() && this.random.nextInt(100000) == 0 && this.hasRain(lv3 = this.getLightningPos(this.getRandomPosInChunk(i, 0, j, 15)))) {
             LightningEntity lv6;
             SkeletonHorseEntity lv5;
             boolean bl2;
@@ -431,34 +463,6 @@ StructureWorldAccess {
                 lv6.refreshPositionAfterTeleport(Vec3d.ofBottomCenter(lv3));
                 lv6.setCosmetic(bl2);
                 this.spawnEntity(lv6);
-            }
-        }
-        lv2.swap("iceandsnow");
-        for (int l = 0; l < randomTickSpeed; ++l) {
-            if (this.random.nextInt(48) != 0) continue;
-            this.tickIceAndSnow(this.getRandomPosInChunk(j, 0, k, 15));
-        }
-        lv2.swap("tickBlocks");
-        if (randomTickSpeed > 0) {
-            ChunkSection[] lvs = chunk.getSectionArray();
-            for (int m = 0; m < lvs.length; ++m) {
-                ChunkSection lv7 = lvs[m];
-                if (!lv7.hasRandomTicks()) continue;
-                int n = chunk.sectionIndexToCoord(m);
-                int o = ChunkSectionPos.getBlockCoord(n);
-                for (int p = 0; p < randomTickSpeed; ++p) {
-                    FluidState lv10;
-                    BlockPos lv8 = this.getRandomPosInChunk(j, o, k, 15);
-                    lv2.push("randomTick");
-                    BlockState lv9 = lv7.getBlockState(lv8.getX() - j, lv8.getY() - o, lv8.getZ() - k);
-                    if (lv9.hasRandomTicks()) {
-                        lv9.randomTick(this, lv8, this.random);
-                    }
-                    if ((lv10 = lv9.getFluidState()).hasRandomTicks()) {
-                        lv10.onRandomTick(this, lv8, this.random);
-                    }
-                    lv2.pop();
-                }
             }
         }
         lv2.pop();
@@ -587,17 +591,17 @@ StructureWorldAccess {
                 this.worldProperties.setThundering(bl2);
                 this.worldProperties.setRaining(bl3);
             }
-            this.thunderGradientPrev = this.thunderGradient;
+            this.lastThunderGradient = this.thunderGradient;
             this.thunderGradient = this.properties.isThundering() ? (this.thunderGradient += 0.01f) : (this.thunderGradient -= 0.01f);
             this.thunderGradient = MathHelper.clamp(this.thunderGradient, 0.0f, 1.0f);
-            this.rainGradientPrev = this.rainGradient;
+            this.lastRainGradient = this.rainGradient;
             this.rainGradient = this.properties.isRaining() ? (this.rainGradient += 0.01f) : (this.rainGradient -= 0.01f);
             this.rainGradient = MathHelper.clamp(this.rainGradient, 0.0f, 1.0f);
         }
-        if (this.rainGradientPrev != this.rainGradient) {
+        if (this.lastRainGradient != this.rainGradient) {
             this.server.getPlayerManager().sendToDimension(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.RAIN_GRADIENT_CHANGED, this.rainGradient), this.getRegistryKey());
         }
-        if (this.thunderGradientPrev != this.thunderGradient) {
+        if (this.lastThunderGradient != this.thunderGradient) {
             this.server.getPlayerManager().sendToDimension(new GameStateChangeS2CPacket(GameStateChangeS2CPacket.THUNDER_GRADIENT_CHANGED, this.thunderGradient), this.getRegistryKey());
         }
         if (bl != this.isRaining()) {
@@ -672,8 +676,9 @@ StructureWorldAccess {
     }
 
     @Override
-    public boolean canPlayerModifyAt(PlayerEntity player, BlockPos pos) {
-        return !this.server.isSpawnProtected(this, pos, player) && this.getWorldBorder().contains(pos);
+    public boolean canEntityModifyAt(Entity entity, BlockPos pos) {
+        PlayerEntity lv;
+        return !(entity instanceof PlayerEntity) || !this.server.isSpawnProtected(this, pos, lv = (PlayerEntity)entity) && this.getWorldBorder().contains(pos);
     }
 
     public void save(@Nullable ProgressListener progressListener, boolean flush, boolean savingDisabled) {
@@ -785,7 +790,7 @@ StructureWorldAccess {
     }
 
     private void addPlayer(ServerPlayerEntity player) {
-        Entity lv = this.getEntityLookup().get(player.getUuid());
+        Entity lv = this.getEntity(player.getUuid());
         if (lv != null) {
             LOGGER.warn("Force-added player with duplicate UUID {}", (Object)player.getUuid());
             lv.detach();
@@ -831,13 +836,15 @@ StructureWorldAccess {
     }
 
     @Override
-    public void playSound(@Nullable PlayerEntity source, double x, double y, double z, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
-        this.server.getPlayerManager().sendToAround(source, x, y, z, sound.value().getDistanceToTravel(volume), this.getRegistryKey(), new PlaySoundS2CPacket(sound, category, x, y, z, volume, pitch, seed));
+    public void playSound(@Nullable Entity source, double x, double y, double z, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
+        PlayerEntity lv;
+        this.server.getPlayerManager().sendToAround(source instanceof PlayerEntity ? (lv = (PlayerEntity)source) : null, x, y, z, sound.value().getDistanceToTravel(volume), this.getRegistryKey(), new PlaySoundS2CPacket(sound, category, x, y, z, volume, pitch, seed));
     }
 
     @Override
-    public void playSoundFromEntity(@Nullable PlayerEntity source, Entity entity, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
-        this.server.getPlayerManager().sendToAround(source, entity.getX(), entity.getY(), entity.getZ(), sound.value().getDistanceToTravel(volume), this.getRegistryKey(), new PlaySoundFromEntityS2CPacket(sound, category, entity, volume, pitch, seed));
+    public void playSoundFromEntity(@Nullable Entity source, Entity entity, RegistryEntry<SoundEvent> sound, SoundCategory category, float volume, float pitch, long seed) {
+        PlayerEntity lv;
+        this.server.getPlayerManager().sendToAround(source instanceof PlayerEntity ? (lv = (PlayerEntity)source) : null, entity.getX(), entity.getY(), entity.getZ(), sound.value().getDistanceToTravel(volume), this.getRegistryKey(), new PlaySoundFromEntityS2CPacket(sound, category, entity, volume, pitch, seed));
     }
 
     @Override
@@ -864,8 +871,9 @@ StructureWorldAccess {
     }
 
     @Override
-    public void syncWorldEvent(@Nullable PlayerEntity player, int eventId, BlockPos pos, int data) {
-        this.server.getPlayerManager().sendToAround(player, pos.getX(), pos.getY(), pos.getZ(), 64.0, this.getRegistryKey(), new WorldEventS2CPacket(eventId, pos, data, false));
+    public void syncWorldEvent(@Nullable Entity source, int eventId, BlockPos pos, int data) {
+        PlayerEntity lv;
+        this.server.getPlayerManager().sendToAround(source instanceof PlayerEntity ? (lv = (PlayerEntity)source) : null, pos.getX(), pos.getY(), pos.getZ(), 64.0, this.getRegistryKey(), new WorldEventS2CPacket(eventId, pos, data, false));
     }
 
     public int getLogicalHeight() {
@@ -910,7 +918,7 @@ StructureWorldAccess {
     }
 
     @Override
-    public void updateNeighborsAlways(BlockPos pos, Block block) {
+    public void updateNeighbors(BlockPos pos, Block block) {
         this.updateNeighborsAlways(pos, block, OrientationHelper.getEmissionOrientation(this, null, null));
     }
 
@@ -1066,14 +1074,9 @@ StructureWorldAccess {
         return this.getEntityLookup().get(id);
     }
 
-    @Nullable
-    public Entity getEntity(UUID uuid) {
-        return this.getEntityLookup().get(uuid);
-    }
-
     @Deprecated
     @Nullable
-    public Entity getDragonPart(int id) {
+    public Entity getEntityOrDragonPart(int id) {
         Entity lv = this.getEntityLookup().get(id);
         if (lv != null) {
             return lv;
@@ -1126,17 +1129,15 @@ StructureWorldAccess {
     @Override
     @Nullable
     public MapState getMapState(MapIdComponent id) {
-        return this.getServer().getOverworld().getPersistentStateManager().get(MapState.getPersistentStateType(), id.asString());
+        return this.getServer().getOverworld().getPersistentStateManager().get(MapState.createStateType(id));
     }
 
-    @Override
     public void putMapState(MapIdComponent id, MapState state) {
-        this.getServer().getOverworld().getPersistentStateManager().set(id.asString(), state);
+        this.getServer().getOverworld().getPersistentStateManager().set(MapState.createStateType(id), state);
     }
 
-    @Override
     public MapIdComponent increaseAndGetMapId() {
-        return this.getServer().getOverworld().getPersistentStateManager().getOrCreate(IdCountsState.getPersistentStateType(), "idcounts").increaseAndGetMapId();
+        return this.getServer().getOverworld().getPersistentStateManager().getOrCreate(IdCountsState.STATE_TYPE).createNextMapId();
     }
 
     public void setSpawnPos(BlockPos pos, float angle) {
@@ -1148,35 +1149,22 @@ StructureWorldAccess {
             this.getServer().getPlayerManager().sendToAll(new PlayerSpawnPositionS2CPacket(pos, angle));
         }
         if (this.spawnChunkRadius > 1) {
-            this.getChunkManager().removeTicket(ChunkTicketType.START, new ChunkPos(lv), this.spawnChunkRadius, Unit.INSTANCE);
+            this.getChunkManager().removeTicket(ChunkTicketType.START, new ChunkPos(lv), this.spawnChunkRadius);
         }
         if ((i = this.getGameRules().getInt(GameRules.SPAWN_CHUNK_RADIUS) + 1) > 1) {
-            this.getChunkManager().addTicket(ChunkTicketType.START, new ChunkPos(pos), i, Unit.INSTANCE);
+            this.getChunkManager().addTicket(ChunkTicketType.START, new ChunkPos(pos), i);
         }
         this.spawnChunkRadius = i;
     }
 
     public LongSet getForcedChunks() {
-        ForcedChunkState lv = this.getPersistentStateManager().get(ForcedChunkState.getPersistentStateType(), "chunks");
-        return lv != null ? LongSets.unmodifiable(lv.getChunks()) : LongSets.EMPTY_SET;
+        return this.chunkManager.getForcedChunks();
     }
 
     public boolean setChunkForced(int x, int z, boolean forced) {
-        boolean bl2;
-        ForcedChunkState lv = this.getPersistentStateManager().getOrCreate(ForcedChunkState.getPersistentStateType(), "chunks");
-        ChunkPos lv2 = new ChunkPos(x, z);
-        long l = lv2.toLong();
-        if (forced) {
-            bl2 = lv.getChunks().add(l);
-            if (bl2) {
-                this.getChunk(x, z);
-            }
-        } else {
-            bl2 = lv.getChunks().remove(l);
-        }
-        lv.setDirty(bl2);
-        if (bl2) {
-            this.getChunkManager().setChunkForced(lv2, forced);
+        boolean bl2 = this.chunkManager.setChunkForced(new ChunkPos(x, z), forced);
+        if (forced && bl2) {
+            this.getChunk(x, z);
         }
         return bl2;
     }
@@ -1186,10 +1174,10 @@ StructureWorldAccess {
     }
 
     @Override
-    public void onBlockChanged(BlockPos pos, BlockState oldBlock, BlockState newBlock) {
+    public void onBlockStateChanged(BlockPos pos, BlockState oldState, BlockState newState) {
         Optional<RegistryEntry<PointOfInterestType>> optional2;
-        Optional<RegistryEntry<PointOfInterestType>> optional = PointOfInterestTypes.getTypeForState(oldBlock);
-        if (Objects.equals(optional, optional2 = PointOfInterestTypes.getTypeForState(newBlock))) {
+        Optional<RegistryEntry<PointOfInterestType>> optional = PointOfInterestTypes.getTypeForState(oldState);
+        if (Objects.equals(optional, optional2 = PointOfInterestTypes.getTypeForState(newState))) {
             return;
         }
         BlockPos lv = pos.toImmutable();
@@ -1246,7 +1234,7 @@ StructureWorldAccess {
     public void dump(Path path) throws IOException {
         ServerChunkLoadingManager lv = this.getChunkManager().chunkLoadingManager;
         try (BufferedWriter writer = Files.newBufferedWriter(path.resolve("stats.txt"), new OpenOption[0]);){
-            writer.write(String.format(Locale.ROOT, "spawning_chunks: %d\n", lv.getTicketManager().getTickedChunkCount()));
+            writer.write(String.format(Locale.ROOT, "spawning_chunks: %d\n", lv.getLevelManager().getTickedChunkCount()));
             SpawnHelper.Info lv2 = this.getChunkManager().getSpawnInfo();
             if (lv2 != null) {
                 for (Object2IntMap.Entry entry : lv2.getGroupToCount().object2IntEntrySet()) {
@@ -1257,7 +1245,7 @@ StructureWorldAccess {
             writer.write(String.format(Locale.ROOT, "block_entity_tickers: %d\n", this.blockEntityTickers.size()));
             writer.write(String.format(Locale.ROOT, "block_ticks: %d\n", ((WorldTickScheduler)this.getBlockTickScheduler()).getTickCount()));
             writer.write(String.format(Locale.ROOT, "fluid_ticks: %d\n", ((WorldTickScheduler)this.getFluidTickScheduler()).getTickCount()));
-            writer.write("distance_manager: " + lv.getTicketManager().toDumpString() + "\n");
+            writer.write("distance_manager: " + lv.getLevelManager().toDumpString() + "\n");
             writer.write(String.format(Locale.ROOT, "pending_tasks: %d\n", this.getChunkManager().getPendingTasks()));
         }
         CrashReport lv3 = new CrashReport("Level dump", new Exception("dummy"));
@@ -1303,13 +1291,6 @@ StructureWorldAccess {
     @VisibleForTesting
     public void clearUpdatesInArea(BlockBox box) {
         this.syncedBlockEventQueue.removeIf(event -> box.contains(event.pos()));
-    }
-
-    @Override
-    public void updateNeighbors(BlockPos pos, Block block) {
-        if (!this.isDebugWorld()) {
-            this.updateNeighborsAlways(pos, block);
-        }
     }
 
     @Override
@@ -1402,20 +1383,28 @@ StructureWorldAccess {
         return this.entityManager.isLoaded(chunkPos);
     }
 
-    private boolean isTickingFutureReady(long chunkPos) {
+    public boolean isTickingFutureReady(long chunkPos) {
         return this.isChunkLoaded(chunkPos) && this.chunkManager.isTickingFutureReady(chunkPos);
     }
 
-    public boolean shouldTickEntity(BlockPos pos) {
-        return this.entityManager.shouldTick(pos) && this.chunkManager.chunkLoadingManager.getTicketManager().shouldTickEntities(ChunkPos.toLong(pos));
+    public boolean shouldTickEntityAt(BlockPos pos) {
+        return this.entityManager.shouldTick(pos) && this.chunkManager.chunkLoadingManager.getLevelManager().shouldTickEntities(ChunkPos.toLong(pos));
     }
 
-    public boolean shouldTick(BlockPos pos) {
-        return this.entityManager.shouldTick(pos);
+    public boolean shouldTickTestAt(ChunkPos pos) {
+        return this.entityManager.shouldTickTest(pos) && this.entityManager.isLoaded(pos.toLong());
     }
 
-    public boolean shouldTick(ChunkPos pos) {
-        return this.entityManager.shouldTick(pos);
+    public boolean shouldTickBlockAt(BlockPos pos) {
+        return this.shouldTickChunkAt(new ChunkPos(pos));
+    }
+
+    public boolean shouldTickChunkAt(ChunkPos pos) {
+        return this.chunkManager.chunkLoadingManager.shouldTick(pos);
+    }
+
+    public boolean canSpawnEntitiesAt(ChunkPos pos) {
+        return this.entityManager.shouldTick(pos) && this.getWorldBorder().contains(pos);
     }
 
     @Override

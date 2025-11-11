@@ -69,6 +69,7 @@ implements Monster {
     private static final float TAKEOFF_THRESHOLD = 0.25f;
     private static final String DRAGON_DEATH_TIME_KEY = "DragonDeathTime";
     private static final String DRAGON_PHASE_KEY = "DragonPhase";
+    private static final int DEFAULT_TICKS_SINCE_DEATH = 0;
     public final EnderDragonFrameTracker frameTracker = new EnderDragonFrameTracker();
     private final EnderDragonPart[] parts;
     public final EnderDragonPart head;
@@ -79,10 +80,10 @@ implements Monster {
     private final EnderDragonPart tail3;
     private final EnderDragonPart rightWing;
     private final EnderDragonPart leftWing;
-    public float prevWingPosition;
+    public float lastWingPosition;
     public float wingPosition;
     public boolean slowedDownByBlock;
-    public int ticksSinceDeath;
+    public int ticksSinceDeath = 0;
     public float yawAcceleration;
     @Nullable
     public EndCrystalEntity connectedCrystal;
@@ -131,14 +132,14 @@ implements Monster {
     @Override
     public boolean isFlappingWings() {
         float f = MathHelper.cos(this.wingPosition * ((float)Math.PI * 2));
-        float g = MathHelper.cos(this.prevWingPosition * ((float)Math.PI * 2));
+        float g = MathHelper.cos(this.lastWingPosition * ((float)Math.PI * 2));
         return g <= -0.3f && f >= -0.3f;
     }
 
     @Override
     public void addFlapEffects() {
         if (this.getWorld().isClient && !this.isSilent()) {
-            this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_FLAP, this.getSoundCategory(), 5.0f, 0.8f + this.random.nextFloat() * 0.3f, false);
+            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_FLAP, this.getSoundCategory(), 5.0f, 0.8f + this.random.nextFloat() * 0.3f, false);
         }
     }
 
@@ -160,19 +161,19 @@ implements Monster {
         if (this.getWorld().isClient) {
             this.setHealth(this.getHealth());
             if (!this.isSilent() && !this.phaseManager.getCurrent().isSittingOrHovering() && --this.ticksUntilNextGrowl < 0) {
-                this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_GROWL, this.getSoundCategory(), 2.5f, 0.8f + this.random.nextFloat() * 0.3f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_ENDER_DRAGON_GROWL, this.getSoundCategory(), 2.5f, 0.8f + this.random.nextFloat() * 0.3f, false);
                 this.ticksUntilNextGrowl = 200 + this.random.nextInt(200);
             }
         }
         if (this.fight == null && (world = this.getWorld()) instanceof ServerWorld && (lv2 = (lv = (ServerWorld)world).getEnderDragonFight()) != null && this.getUuid().equals(lv2.getDragonUuid())) {
             this.fight = lv2;
         }
-        this.prevWingPosition = this.wingPosition;
+        this.lastWingPosition = this.wingPosition;
         if (this.isDead()) {
             float f = (this.random.nextFloat() - 0.5f) * 8.0f;
             float g = (this.random.nextFloat() - 0.5f) * 4.0f;
             float h = (this.random.nextFloat() - 0.5f) * 8.0f;
-            this.getWorld().addParticle(ParticleTypes.EXPLOSION, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.EXPLOSION, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h, 0.0, 0.0, 0.0);
             return;
         }
         this.tickWithEndCrystals();
@@ -187,10 +188,7 @@ implements Monster {
         this.frameTracker.tick(this.getY(), this.getYaw());
         World world2 = this.getWorld();
         if (!(world2 instanceof ServerWorld)) {
-            if (this.bodyTrackingIncrements > 0) {
-                this.lerpPosAndRotation(this.bodyTrackingIncrements, this.serverX, this.serverY, this.serverZ, this.serverYaw, this.serverPitch);
-                --this.bodyTrackingIncrements;
-            }
+            this.interpolator.tick();
             this.phaseManager.getCurrent().clientTick();
         } else {
             Vec3d lv6;
@@ -296,9 +294,9 @@ implements Monster {
             }
         }
         for (int aa = 0; aa < this.parts.length; ++aa) {
-            this.parts[aa].prevX = lvs[aa].x;
-            this.parts[aa].prevY = lvs[aa].y;
-            this.parts[aa].prevZ = lvs[aa].z;
+            this.parts[aa].lastX = lvs[aa].x;
+            this.parts[aa].lastY = lvs[aa].y;
+            this.parts[aa].lastZ = lvs[aa].z;
             this.parts[aa].lastRenderX = lvs[aa].x;
             this.parts[aa].lastRenderY = lvs[aa].y;
             this.parts[aa].lastRenderZ = lvs[aa].z;
@@ -460,7 +458,7 @@ implements Monster {
             float f = (this.random.nextFloat() - 0.5f) * 8.0f;
             float g = (this.random.nextFloat() - 0.5f) * 4.0f;
             float h2 = (this.random.nextFloat() - 0.5f) * 8.0f;
-            this.getWorld().addParticle(ParticleTypes.EXPLOSION_EMITTER, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h2, 0.0, 0.0, 0.0);
+            this.getWorld().addParticleClient(ParticleTypes.EXPLOSION_EMITTER, this.getX() + (double)f, this.getY() + 2.0 + (double)g, this.getZ() + (double)h2, 0.0, 0.0, 0.0);
         }
         int i = 500;
         if (this.fight != null && !this.fight.hasPreviouslyKilled()) {
@@ -652,12 +650,8 @@ implements Monster {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains(DRAGON_PHASE_KEY)) {
-            this.phaseManager.setPhase(PhaseType.getFromId(nbt.getInt(DRAGON_PHASE_KEY)));
-        }
-        if (nbt.contains(DRAGON_DEATH_TIME_KEY)) {
-            this.ticksSinceDeath = nbt.getInt(DRAGON_DEATH_TIME_KEY);
-        }
+        nbt.getInt(DRAGON_PHASE_KEY).ifPresent(phase -> this.phaseManager.setPhase(PhaseType.getFromId(phase)));
+        this.ticksSinceDeath = nbt.getInt(DRAGON_DEATH_TIME_KEY, 0);
     }
 
     @Override
@@ -693,7 +687,7 @@ implements Monster {
         return 5.0f;
     }
 
-    public Vec3d getRotationVectorFromPhase(float tickDelta) {
+    public Vec3d getRotationVectorFromPhase(float tickProgress) {
         Vec3d lv4;
         Phase lv = this.phaseManager.getCurrent();
         PhaseType<? extends Phase> lv2 = lv.getType();
@@ -704,26 +698,28 @@ implements Monster {
             float i = this.getPitch();
             float j = 1.5f;
             this.setPitch(-h * 1.5f * 5.0f);
-            lv4 = this.getRotationVec(tickDelta);
+            lv4 = this.getRotationVec(tickProgress);
             this.setPitch(i);
         } else if (lv.isSittingOrHovering()) {
             float k = this.getPitch();
             float g = 1.5f;
             this.setPitch(-45.0f);
-            lv4 = this.getRotationVec(tickDelta);
+            lv4 = this.getRotationVec(tickProgress);
             this.setPitch(k);
         } else {
-            lv4 = this.getRotationVec(tickDelta);
+            lv4 = this.getRotationVec(tickProgress);
         }
         return lv4;
     }
 
     public void crystalDestroyed(ServerWorld world, EndCrystalEntity crystal, BlockPos pos, DamageSource source) {
-        PlayerEntity lv = source.getAttacker() instanceof PlayerEntity ? (PlayerEntity)source.getAttacker() : world.getClosestPlayer(CLOSE_PLAYER_PREDICATE, pos.getX(), pos.getY(), pos.getZ());
+        PlayerEntity lv;
+        Entity entity = source.getAttacker();
+        PlayerEntity lv2 = entity instanceof PlayerEntity ? (lv = (PlayerEntity)entity) : world.getClosestPlayer(CLOSE_PLAYER_PREDICATE, pos.getX(), pos.getY(), pos.getZ());
         if (crystal == this.connectedCrystal) {
-            this.damagePart(world, this.head, this.getDamageSources().explosion(crystal, lv), 10.0f);
+            this.damagePart(world, this.head, this.getDamageSources().explosion(crystal, lv2), 10.0f);
         }
-        this.phaseManager.getCurrent().crystalDestroyed(crystal, pos, source, lv);
+        this.phaseManager.getCurrent().crystalDestroyed(crystal, pos, source, lv2);
     }
 
     @Override

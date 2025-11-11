@@ -124,7 +124,7 @@ public class EnchantmentHelper {
 
     public static ItemStack getEnchantedBookWith(EnchantmentLevelEntry entry) {
         ItemStack lv = new ItemStack(Items.ENCHANTED_BOOK);
-        lv.addEnchantment(entry.enchantment, entry.level);
+        lv.addEnchantment(entry.enchantment(), entry.level());
         return lv;
     }
 
@@ -450,7 +450,7 @@ public class EnchantmentHelper {
             stack = new ItemStack(Items.ENCHANTED_BOOK);
         }
         for (EnchantmentLevelEntry lv : list) {
-            stack.addEnchantment(lv.enchantment, lv.level);
+            stack.addEnchantment(lv.enchantment(), lv.level());
         }
         return stack;
     }
@@ -465,13 +465,13 @@ public class EnchantmentHelper {
         float f = (random.nextFloat() + random.nextFloat() - 1.0f) * 0.15f;
         List<EnchantmentLevelEntry> list2 = EnchantmentHelper.getPossibleEntries(level = MathHelper.clamp(Math.round((float)level + (float)level * f), 1, Integer.MAX_VALUE), stack, possibleEnchantments);
         if (!list2.isEmpty()) {
-            Weighting.getRandom(random, list2).ifPresent(list::add);
+            Weighting.getRandom(random, list2, EnchantmentLevelEntry::getWeight).ifPresent(list::add);
             while (random.nextInt(50) <= level) {
                 if (!list.isEmpty()) {
                     EnchantmentHelper.removeConflicts(list2, Util.getLast(list));
                 }
                 if (list2.isEmpty()) break;
-                Weighting.getRandom(random, list2).ifPresent(list::add);
+                Weighting.getRandom(random, list2, EnchantmentLevelEntry::getWeight).ifPresent(list::add);
                 level /= 2;
             }
         }
@@ -479,7 +479,7 @@ public class EnchantmentHelper {
     }
 
     public static void removeConflicts(List<EnchantmentLevelEntry> possibleEntries, EnchantmentLevelEntry pickedEntry) {
-        possibleEntries.removeIf(entry -> !Enchantment.canBeCombined(arg.enchantment, entry.enchantment));
+        possibleEntries.removeIf(entry -> !Enchantment.canBeCombined(pickedEntry.enchantment(), entry.enchantment()));
     }
 
     public static boolean isCompatible(Collection<RegistryEntry<Enchantment>> existing, RegistryEntry<Enchantment> candidate) {

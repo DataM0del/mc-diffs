@@ -37,7 +37,6 @@ import net.minecraft.entity.raid.RaiderEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
@@ -55,7 +54,8 @@ public class VindicatorEntity
 extends IllagerEntity {
     private static final String JOHNNY_KEY = "Johnny";
     static final Predicate<Difficulty> DIFFICULTY_ALLOWS_DOOR_BREAKING_PREDICATE = difficulty -> difficulty == Difficulty.NORMAL || difficulty == Difficulty.HARD;
-    boolean johnny;
+    private static final boolean DEFAULT_JOHNNY = false;
+    boolean johnny = false;
 
     public VindicatorEntity(EntityType<? extends VindicatorEntity> arg, World arg2) {
         super((EntityType<? extends IllagerEntity>)arg, arg2);
@@ -115,9 +115,7 @@ extends IllagerEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        if (nbt.contains(JOHNNY_KEY, NbtElement.NUMBER_TYPE)) {
-            this.johnny = nbt.getBoolean(JOHNNY_KEY);
-        }
+        this.johnny = nbt.getBoolean(JOHNNY_KEY, false);
     }
 
     @Override

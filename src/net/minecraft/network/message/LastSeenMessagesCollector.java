@@ -66,7 +66,7 @@ public class LastSeenMessagesCollector {
             this.acknowledgedMessages[k] = lv.unmarkAsPending();
         }
         LastSeenMessageList lv2 = new LastSeenMessageList(objectList);
-        LastSeenMessageList.Acknowledgment lv3 = new LastSeenMessageList.Acknowledgment(i, bitSet);
+        LastSeenMessageList.Acknowledgment lv3 = new LastSeenMessageList.Acknowledgment(i, bitSet, lv2.calculateChecksum());
         return new LastSeenMessages(lv2, lv3);
     }
 

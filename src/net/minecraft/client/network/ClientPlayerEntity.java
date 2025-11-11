@@ -23,6 +23,8 @@ import net.minecraft.block.entity.HangingSignBlockEntity;
 import net.minecraft.block.entity.JigsawBlockEntity;
 import net.minecraft.block.entity.SignBlockEntity;
 import net.minecraft.block.entity.StructureBlockBlockEntity;
+import net.minecraft.block.entity.TestBlockEntity;
+import net.minecraft.block.entity.TestInstanceBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.CreditsScreen;
 import net.minecraft.client.gui.screen.DeathScreen;
@@ -35,6 +37,8 @@ import net.minecraft.client.gui.screen.ingame.JigsawBlockScreen;
 import net.minecraft.client.gui.screen.ingame.MinecartCommandBlockScreen;
 import net.minecraft.client.gui.screen.ingame.SignEditScreen;
 import net.minecraft.client.gui.screen.ingame.StructureBlockScreen;
+import net.minecraft.client.gui.screen.ingame.TestBlockScreen;
+import net.minecraft.client.gui.screen.ingame.TestInstanceBlockScreen;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
@@ -54,13 +58,10 @@ import net.minecraft.component.type.WritableBookContentComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.entity.EntityStatuses;
-import net.minecraft.entity.EntityType;
 import net.minecraft.entity.JumpingMount;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.player.PlayerAbilities;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
@@ -78,7 +79,6 @@ import net.minecraft.network.packet.c2s.play.UpdatePlayerAbilitiesC2SPacket;
 import net.minecraft.network.packet.c2s.play.VehicleMoveC2SPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.recipe.NetworkRecipeId;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -119,11 +119,11 @@ extends AbstractClientPlayerEntity {
     private final Cooldown itemDropCooldown = new Cooldown(20, 1280);
     private final List<ClientPlayerTickable> tickables = Lists.newArrayList();
     private int clientPermissionLevel = 0;
-    private double lastX;
-    private double lastBaseY;
-    private double lastZ;
-    private float lastYaw;
-    private float lastPitch;
+    private double lastXClient;
+    private double lastYClient;
+    private double lastZClient;
+    private float lastYawClient;
+    private float lastPitchClient;
     private boolean lastOnGround;
     private boolean lastHorizontalCollision;
     private boolean inSneakingPose;
@@ -142,7 +142,7 @@ extends AbstractClientPlayerEntity {
     private int field_3938;
     private float mountJumpStrength;
     public float nauseaIntensity;
-    public float prevNauseaIntensity;
+    public float lastNauseaIntensity;
     private boolean usingItem;
     @Nullable
     private Hand activeHand;
@@ -190,14 +190,14 @@ extends AbstractClientPlayerEntity {
     }
 
     @Override
-    public float getPitch(float tickDelta) {
+    public float getPitch(float tickProgress) {
         return this.getPitch();
     }
 
     @Override
-    public float getYaw(float tickDelta) {
+    public float getYaw(float tickProgress) {
         if (this.hasVehicle()) {
-            return super.getYaw(tickDelta);
+            return super.getYaw(tickProgress);
         }
         return this.getYaw();
     }
@@ -242,32 +242,32 @@ extends AbstractClientPlayerEntity {
         this.sendSprintingPacket();
         if (this.isCamera()) {
             boolean bl2;
-            double d = this.getX() - this.lastX;
-            double e = this.getY() - this.lastBaseY;
-            double f = this.getZ() - this.lastZ;
-            double g = this.getYaw() - this.lastYaw;
-            double h = this.getPitch() - this.lastPitch;
+            double d = this.getX() - this.lastXClient;
+            double e = this.getY() - this.lastYClient;
+            double f = this.getZ() - this.lastZClient;
+            double g = this.getYaw() - this.lastYawClient;
+            double h = this.getPitch() - this.lastPitchClient;
             ++this.ticksSinceLastPositionPacketSent;
             boolean bl = MathHelper.squaredMagnitude(d, e, f) > MathHelper.square(2.0E-4) || this.ticksSinceLastPositionPacketSent >= 20;
             boolean bl3 = bl2 = g != 0.0 || h != 0.0;
             if (bl && bl2) {
-                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(this.getX(), this.getY(), this.getZ(), this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision));
+                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(this.getPos(), this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision));
             } else if (bl) {
-                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(this.getX(), this.getY(), this.getZ(), this.isOnGround(), this.horizontalCollision));
+                this.networkHandler.sendPacket(new PlayerMoveC2SPacket.PositionAndOnGround(this.getPos(), this.isOnGround(), this.horizontalCollision));
             } else if (bl2) {
                 this.networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(this.getYaw(), this.getPitch(), this.isOnGround(), this.horizontalCollision));
             } else if (this.lastOnGround != this.isOnGround() || this.lastHorizontalCollision != this.horizontalCollision) {
                 this.networkHandler.sendPacket(new PlayerMoveC2SPacket.OnGroundOnly(this.isOnGround(), this.horizontalCollision));
             }
             if (bl) {
-                this.lastX = this.getX();
-                this.lastBaseY = this.getY();
-                this.lastZ = this.getZ();
+                this.lastXClient = this.getX();
+                this.lastYClient = this.getY();
+                this.lastZClient = this.getZ();
                 this.ticksSinceLastPositionPacketSent = 0;
             }
             if (bl2) {
-                this.lastYaw = this.getYaw();
-                this.lastPitch = this.getPitch();
+                this.lastYawClient = this.getYaw();
+                this.lastPitchClient = this.getPitch();
             }
             this.lastOnGround = this.isOnGround();
             this.lastHorizontalCollision = this.horizontalCollision;
@@ -467,17 +467,12 @@ extends AbstractClientPlayerEntity {
 
     @Override
     public void playSound(SoundEvent sound, float volume, float pitch) {
-        this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), sound, this.getSoundCategory(), volume, pitch, false);
+        this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), sound, this.getSoundCategory(), volume, pitch, false);
     }
 
     @Override
     public void playSoundToPlayer(SoundEvent sound, SoundCategory category, float volume, float pitch) {
-        this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), sound, category, volume, pitch, false);
-    }
-
-    @Override
-    public boolean canMoveVoluntarily() {
-        return true;
+        this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), sound, category, volume, pitch, false);
     }
 
     @Override
@@ -567,6 +562,16 @@ extends AbstractClientPlayerEntity {
     }
 
     @Override
+    public void openTestBlockScreen(TestBlockEntity testBlock) {
+        this.client.setScreen(new TestBlockScreen(testBlock));
+    }
+
+    @Override
+    public void openTestInstanceBlockScreen(TestInstanceBlockEntity testInstanceBlock) {
+        this.client.setScreen(new TestInstanceBlockScreen(testInstanceBlock));
+    }
+
+    @Override
     public void openJigsawScreen(JigsawBlockEntity jigsaw) {
         this.client.setScreen(new JigsawBlockScreen(jigsaw));
     }
@@ -604,17 +609,52 @@ extends AbstractClientPlayerEntity {
     }
 
     @Override
-    public void tickNewAi() {
-        super.tickNewAi();
+    public void tickMovementInput() {
         if (this.isCamera()) {
-            this.sidewaysSpeed = this.input.movementSideways;
-            this.forwardSpeed = this.input.movementForward;
+            Vec2f lv = this.applyMovementSpeedFactors(this.input.getMovementInput());
+            this.sidewaysSpeed = lv.x;
+            this.forwardSpeed = lv.y;
             this.jumping = this.input.playerInput.jump();
             this.lastRenderYaw = this.renderYaw;
             this.lastRenderPitch = this.renderPitch;
             this.renderPitch += (this.getPitch() - this.renderPitch) * 0.5f;
             this.renderYaw += (this.getYaw() - this.renderYaw) * 0.5f;
+        } else {
+            super.tickMovementInput();
         }
+    }
+
+    private Vec2f applyMovementSpeedFactors(Vec2f input) {
+        if (input.lengthSquared() == 0.0f) {
+            return input;
+        }
+        Vec2f lv = input.multiply(0.98f);
+        if (this.isUsingItem() && !this.hasVehicle()) {
+            lv = lv.multiply(0.2f);
+        }
+        if (this.shouldSlowDown()) {
+            float f = (float)this.getAttributeValue(EntityAttributes.SNEAKING_SPEED);
+            lv = lv.multiply(f);
+        }
+        return ClientPlayerEntity.applyDirectionalMovementSpeedFactors(lv);
+    }
+
+    private static Vec2f applyDirectionalMovementSpeedFactors(Vec2f vec) {
+        float f = vec.length();
+        if (f <= 0.0f) {
+            return vec;
+        }
+        Vec2f lv = vec.multiply(1.0f / f);
+        float g = ClientPlayerEntity.getDirectionalMovementSpeedMultiplier(lv);
+        float h = Math.min(f * g, 1.0f);
+        return lv.multiply(h);
+    }
+
+    private static float getDirectionalMovementSpeedMultiplier(Vec2f vec) {
+        float f = Math.abs(vec.x);
+        float g = Math.abs(vec.y);
+        float h = g > f ? f / g : g / f;
+        return MathHelper.sqrt(1.0f + MathHelper.square(h));
     }
 
     protected boolean isCamera() {
@@ -639,8 +679,6 @@ extends AbstractClientPlayerEntity {
     public void tickMovement() {
         JumpingMount lv2;
         int i;
-        boolean bl8;
-        boolean bl7;
         if (this.ticksLeftToDoubleTapSprint > 0) {
             --this.ticksLeftToDoubleTapSprint;
         }
@@ -650,24 +688,11 @@ extends AbstractClientPlayerEntity {
         }
         boolean bl = this.input.playerInput.jump();
         boolean bl2 = this.input.playerInput.sneak();
-        boolean bl3 = this.isWalking();
+        boolean bl3 = this.input.hasForwardMovement();
         PlayerAbilities lv = this.getAbilities();
         this.inSneakingPose = !lv.flying && !this.isSwimming() && !this.hasVehicle() && this.canChangeIntoPose(EntityPose.CROUCHING) && (this.isSneaking() || !this.isSleeping() && !this.canChangeIntoPose(EntityPose.STANDING));
         this.input.tick();
         this.client.getTutorialManager().onMovement(this.input);
-        if (this.shouldStopSprinting()) {
-            this.setSprinting(false);
-        }
-        if (this.isUsingItem() && !this.hasVehicle()) {
-            this.input.movementSideways *= 0.2f;
-            this.input.movementForward *= 0.2f;
-            this.ticksLeftToDoubleTapSprint = 0;
-        }
-        if (this.shouldSlowDown()) {
-            float f = (float)this.getAttributeValue(EntityAttributes.SNEAKING_SPEED);
-            this.input.movementSideways *= f;
-            this.input.movementForward *= f;
-        }
         boolean bl4 = false;
         if (this.ticksToNextAutoJump > 0) {
             --this.ticksToNextAutoJump;
@@ -680,57 +705,53 @@ extends AbstractClientPlayerEntity {
             this.pushOutOfBlocks(this.getX() + (double)this.getWidth() * 0.35, this.getZ() - (double)this.getWidth() * 0.35);
             this.pushOutOfBlocks(this.getX() + (double)this.getWidth() * 0.35, this.getZ() + (double)this.getWidth() * 0.35);
         }
-        if (bl2) {
+        if (bl2 || this.isUsingItem() && !this.hasVehicle() || this.input.playerInput.backward()) {
             this.ticksLeftToDoubleTapSprint = 0;
         }
-        boolean bl5 = this.canStartSprinting();
-        boolean bl6 = this.hasVehicle() ? this.getVehicle().isOnGround() : this.isOnGround();
-        boolean bl9 = bl7 = !bl2 && !bl3;
-        if ((bl6 || this.isSubmergedInWater()) && bl7 && bl5) {
-            if (this.ticksLeftToDoubleTapSprint > 0 || this.client.options.sprintKey.isPressed()) {
+        if (this.canStartSprinting()) {
+            if (!bl3) {
+                if (this.ticksLeftToDoubleTapSprint > 0) {
+                    this.setSprinting(true);
+                } else {
+                    this.ticksLeftToDoubleTapSprint = 7;
+                }
+            }
+            if (this.input.playerInput.sprint()) {
                 this.setSprinting(true);
-            } else {
-                this.ticksLeftToDoubleTapSprint = 7;
             }
         }
-        if ((!this.isTouchingWater() || this.isSubmergedInWater()) && bl5 && this.client.options.sprintKey.isPressed()) {
-            this.setSprinting(true);
-        }
         if (this.isSprinting()) {
-            boolean bl92;
-            bl8 = !this.input.hasForwardMovement() || !this.canSprint();
-            boolean bl10 = bl92 = bl8 || this.horizontalCollision && !this.collidedSoftly || this.isTouchingWater() && !this.isSubmergedInWater();
             if (this.isSwimming()) {
-                if (!this.isOnGround() && !this.input.playerInput.sneak() && bl8 || !this.isTouchingWater()) {
+                if (this.shouldStopSwimSprinting()) {
                     this.setSprinting(false);
                 }
-            } else if (bl92) {
+            } else if (this.shouldStopSprinting()) {
                 this.setSprinting(false);
             }
         }
-        bl8 = false;
+        boolean bl5 = false;
         if (lv.allowFlying) {
             if (this.client.interactionManager.isFlyingLocked()) {
                 if (!lv.flying) {
                     lv.flying = true;
-                    bl8 = true;
+                    bl5 = true;
                     this.sendAbilitiesUpdate();
                 }
             } else if (!bl && this.input.playerInput.jump() && !bl4) {
                 if (this.abilityResyncCountdown == 0) {
                     this.abilityResyncCountdown = 7;
                 } else if (!this.isSwimming()) {
-                    boolean bl11 = lv.flying = !lv.flying;
+                    boolean bl6 = lv.flying = !lv.flying;
                     if (lv.flying && this.isOnGround()) {
                         this.jump();
                     }
-                    bl8 = true;
+                    bl5 = true;
                     this.sendAbilitiesUpdate();
                     this.abilityResyncCountdown = 0;
                 }
             }
         }
-        if (this.input.playerInput.jump() && !bl8 && !bl && !this.isClimbing() && this.checkGliding()) {
+        if (this.input.playerInput.jump() && !bl5 && !bl && !this.isClimbing() && this.checkGliding()) {
             this.networkHandler.sendPacket(new ClientCommandC2SPacket(this, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
         }
         this.falling = this.isGliding();
@@ -785,11 +806,11 @@ extends AbstractClientPlayerEntity {
     }
 
     private boolean shouldStopSprinting() {
-        return this.isGliding() || this.isBlind() || this.shouldSlowDown() || this.hasVehicle() && !this.isRidingCamel() || this.isUsingItem() && !this.hasVehicle() && !this.isSubmergedInWater();
+        return this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || !this.input.hasForwardMovement() || !this.canSprint() || this.horizontalCollision && !this.collidedSoftly || this.isTouchingWater() && !this.isSubmergedInWater();
     }
 
-    private boolean isRidingCamel() {
-        return this.getVehicle() != null && this.getVehicle().getType() == EntityType.CAMEL;
+    private boolean shouldStopSwimSprinting() {
+        return this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || !this.isTouchingWater() || !this.input.hasForwardMovement() && !this.isOnGround() && !this.input.playerInput.sneak() || !this.canSprint();
     }
 
     private boolean isBlind() {
@@ -809,7 +830,7 @@ extends AbstractClientPlayerEntity {
     }
 
     private void tickNausea(boolean fromPortalEffect) {
-        this.prevNauseaIntensity = this.nauseaIntensity;
+        this.lastNauseaIntensity = this.nauseaIntensity;
         float f = 0.0f;
         if (fromPortalEffect && this.portalManager != null && this.portalManager.isInPortal()) {
             if (!(this.client.currentScreen == null || this.client.currentScreen.shouldPause() || this.client.currentScreen instanceof DeathScreen || this.client.currentScreen instanceof CreditsScreen)) {
@@ -823,8 +844,6 @@ extends AbstractClientPlayerEntity {
             }
             f = 0.0125f;
             this.portalManager.setInPortal(false);
-        } else if (this.hasStatusEffect(StatusEffects.NAUSEA) && !this.getStatusEffect(StatusEffects.NAUSEA).isDurationBelow(60)) {
-            f = 0.006666667f;
         } else if (this.nauseaIntensity > 0.0f) {
             f = -0.05f;
         }
@@ -845,16 +864,6 @@ extends AbstractClientPlayerEntity {
 
     public boolean isRiding() {
         return this.riding;
-    }
-
-    @Override
-    @Nullable
-    public StatusEffectInstance removeStatusEffectInternal(RegistryEntry<StatusEffect> effect) {
-        if (effect.matches(StatusEffects.NAUSEA)) {
-            this.prevNauseaIntensity = 0.0f;
-            this.nauseaIntensity = 0.0f;
-        }
-        return super.removeStatusEffectInternal(effect);
     }
 
     @Override
@@ -996,21 +1005,15 @@ extends AbstractClientPlayerEntity {
     }
 
     private boolean hasMovementInput() {
-        Vec2f lv = this.input.getMovementInput();
-        return lv.x != 0.0f || lv.y != 0.0f;
+        return this.input.getMovementInput().lengthSquared() > 0.0f;
     }
 
     private boolean canStartSprinting() {
-        return !(this.isSprinting() || !this.isWalking() || !this.canSprint() || this.isUsingItem() || this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || this.isGliding() || this.shouldSlowDown() && !this.isSubmergedInWater());
+        return !(this.isSprinting() || !this.input.hasForwardMovement() || !this.canSprint() || this.isUsingItem() || this.isBlind() || this.hasVehicle() && !this.canVehicleSprint(this.getVehicle()) || this.isGliding() && !this.isSubmergedInWater() || this.shouldSlowDown() && !this.isSubmergedInWater() || this.isTouchingWater() && !this.isSubmergedInWater());
     }
 
     private boolean canVehicleSprint(Entity vehicle) {
         return vehicle.canSprintAsVehicle() && vehicle.isLogicalSideForUpdatingMovement();
-    }
-
-    private boolean isWalking() {
-        double d = 0.8;
-        return this.isSubmergedInWater() ? this.input.hasForwardMovement() : (double)this.input.movementForward >= 0.8;
     }
 
     private boolean canSprint() {
@@ -1050,25 +1053,25 @@ extends AbstractClientPlayerEntity {
             return this.isSubmergedInWater;
         }
         if (!bl && bl2) {
-            this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_ENTER, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
+            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_ENTER, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
             this.client.getSoundManager().play(new AmbientSoundLoops.Underwater(this));
         }
         if (bl && !bl2) {
-            this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_EXIT, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
+            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.AMBIENT_UNDERWATER_EXIT, SoundCategory.AMBIENT, 1.0f, 1.0f, false);
         }
         return this.isSubmergedInWater;
     }
 
     @Override
-    public Vec3d getLeashPos(float delta) {
+    public Vec3d getLeashPos(float tickProgress) {
         if (this.client.options.getPerspective().isFirstPerson()) {
-            float g = MathHelper.lerp(delta * 0.5f, this.getYaw(), this.prevYaw) * ((float)Math.PI / 180);
-            float h = MathHelper.lerp(delta * 0.5f, this.getPitch(), this.prevPitch) * ((float)Math.PI / 180);
+            float g = MathHelper.lerp(tickProgress * 0.5f, this.getYaw(), this.lastYaw) * ((float)Math.PI / 180);
+            float h = MathHelper.lerp(tickProgress * 0.5f, this.getPitch(), this.lastPitch) * ((float)Math.PI / 180);
             double d = this.getMainArm() == Arm.RIGHT ? -1.0 : 1.0;
             Vec3d lv = new Vec3d(0.39 * d, -0.6, 0.3);
-            return lv.rotateX(-h).rotateY(-g).add(this.getCameraPosVec(delta));
+            return lv.rotateX(-h).rotateY(-g).add(this.getCameraPosVec(tickProgress));
         }
-        return super.getLeashPos(delta);
+        return super.getLeashPos(tickProgress);
     }
 
     @Override

@@ -11,6 +11,7 @@ import net.minecraft.block.IceBlock;
 import net.minecraft.block.PlantBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
@@ -23,7 +24,7 @@ import net.minecraft.world.World;
 public class LilyPadBlock
 extends PlantBlock {
     public static final MapCodec<LilyPadBlock> CODEC = LilyPadBlock.createCodec(LilyPadBlock::new);
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 1.5, 15.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 1.5);
 
     public MapCodec<LilyPadBlock> getCodec() {
         return CODEC;
@@ -34,8 +35,8 @@ extends PlantBlock {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
-        super.onEntityCollision(state, world, pos, entity);
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
+        super.onEntityCollision(state, world, pos, entity, handler);
         if (world instanceof ServerWorld && entity instanceof AbstractBoatEntity) {
             world.breakBlock(new BlockPos(pos), true, entity);
         }

@@ -46,7 +46,7 @@ public enum UseAction implements StringIdentifiable
     }
 
     static {
-        BY_ID = ValueLists.createIdToValueFunction(UseAction::getId, UseAction.values(), ValueLists.OutOfBoundsHandling.ZERO);
+        BY_ID = ValueLists.createIndexToValueFunction(UseAction::getId, UseAction.values(), ValueLists.OutOfBoundsHandling.ZERO);
         CODEC = StringIdentifiable.createCodec(UseAction::values);
         PACKET_CODEC = PacketCodecs.indexed(BY_ID, UseAction::getId);
     }

@@ -72,12 +72,12 @@ extends ValueObject {
         return new RealmsWorldOptions(true, true, 0, false, 2, 0, false, false, "", "", DEFAULT_COMPATIBILITY);
     }
 
-    public static RealmsWorldOptions create(GameMode gameMode, Difficulty difficulty, boolean hardcore, String version, String slotName) {
-        return new RealmsWorldOptions(true, true, 0, false, difficulty.getId(), gameMode.getId(), hardcore, false, slotName, version, DEFAULT_COMPATIBILITY);
+    public static RealmsWorldOptions create(GameMode gameMode, boolean commandBlocks, Difficulty difficulty, boolean hardcore, String version, String slotName) {
+        return new RealmsWorldOptions(true, true, 0, commandBlocks, difficulty.getId(), gameMode.getIndex(), hardcore, false, slotName, version, DEFAULT_COMPATIBILITY);
     }
 
-    public static RealmsWorldOptions create(LevelInfo levelInfo, String version) {
-        return RealmsWorldOptions.create(levelInfo.getGameMode(), levelInfo.getDifficulty(), levelInfo.isHardcore(), version, levelInfo.getLevelName());
+    public static RealmsWorldOptions create(LevelInfo levelInfo, boolean commandBlocks, String version) {
+        return RealmsWorldOptions.create(levelInfo.getGameMode(), commandBlocks, levelInfo.getDifficulty(), levelInfo.isHardcore(), version, levelInfo.getLevelName());
     }
 
     public static RealmsWorldOptions getEmptyDefaults() {

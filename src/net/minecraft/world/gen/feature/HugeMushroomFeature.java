@@ -24,8 +24,14 @@ extends Feature<HugeMushroomFeatureConfig> {
     protected void generateStem(WorldAccess world, Random random, BlockPos pos, HugeMushroomFeatureConfig config, int height, BlockPos.Mutable mutablePos) {
         for (int j = 0; j < height; ++j) {
             mutablePos.set(pos).move(Direction.UP, j);
-            if (world.getBlockState(mutablePos).isOpaqueFullCube()) continue;
-            this.setBlockState(world, mutablePos, config.stemProvider.get(random, pos));
+            this.generateStem(world, mutablePos, config.stemProvider.get(random, pos));
+        }
+    }
+
+    protected void generateStem(WorldAccess world, BlockPos.Mutable pos, BlockState state) {
+        BlockState lv = world.getBlockState(pos);
+        if (lv.isAir() || lv.isIn(BlockTags.REPLACEABLE_BY_MUSHROOMS)) {
+            this.setBlockState(world, pos, state);
         }
     }
 

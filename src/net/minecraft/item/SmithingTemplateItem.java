@@ -4,6 +4,8 @@
 package net.minecraft.item;
 
 import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.component.type.TooltipDisplayComponent;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
@@ -86,14 +88,13 @@ extends Item {
     }
 
     @Override
-    public void appendTooltip(ItemStack stack, Item.TooltipContext context, List<Text> tooltip, TooltipType type) {
-        super.appendTooltip(stack, context, tooltip, type);
-        tooltip.add(SMITHING_TEMPLATE_TEXT);
-        tooltip.add(ScreenTexts.EMPTY);
-        tooltip.add(APPLIES_TO_TEXT);
-        tooltip.add(ScreenTexts.space().append(this.appliesToText));
-        tooltip.add(INGREDIENTS_TEXT);
-        tooltip.add(ScreenTexts.space().append(this.ingredientsText));
+    public void appendTooltip(ItemStack stack, Item.TooltipContext context, TooltipDisplayComponent displayComponent, Consumer<Text> textConsumer, TooltipType type) {
+        textConsumer.accept(SMITHING_TEMPLATE_TEXT);
+        textConsumer.accept(ScreenTexts.EMPTY);
+        textConsumer.accept(APPLIES_TO_TEXT);
+        textConsumer.accept(ScreenTexts.space().append(this.appliesToText));
+        textConsumer.accept(INGREDIENTS_TEXT);
+        textConsumer.accept(ScreenTexts.space().append(this.ingredientsText));
     }
 
     public Text getBaseSlotDescription() {

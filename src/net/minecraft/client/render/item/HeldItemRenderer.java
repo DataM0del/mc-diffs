@@ -32,9 +32,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerModelPart;
 import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.FilledMapItem;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.item.ShieldItem;
 import net.minecraft.item.map.MapState;
 import net.minecraft.util.Arm;
@@ -125,9 +125,9 @@ public class HeldItemRenderer {
     private ItemStack mainHand = ItemStack.EMPTY;
     private ItemStack offHand = ItemStack.EMPTY;
     private float equipProgressMainHand;
-    private float prevEquipProgressMainHand;
+    private float lastEquipProgressMainHand;
     private float equipProgressOffHand;
-    private float prevEquipProgressOffHand;
+    private float lastEquipProgressOffHand;
     private final EntityRenderDispatcher entityRenderDispatcher;
     private final ItemRenderer itemRenderer;
     private final ItemModelManager itemModelManager;
@@ -139,15 +139,15 @@ public class HeldItemRenderer {
         this.itemModelManager = itemModelManager;
     }
 
-    public void renderItem(LivingEntity entity, ItemStack stack, ModelTransformationMode renderMode, boolean leftHanded, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    public void renderItem(LivingEntity entity, ItemStack stack, ItemDisplayContext renderMode, MatrixStack matrices, VertexConsumerProvider vertexConsumer, int light) {
         if (stack.isEmpty()) {
             return;
         }
-        this.itemRenderer.renderItem(entity, stack, renderMode, leftHanded, matrices, vertexConsumers, entity.getWorld(), light, OverlayTexture.DEFAULT_UV, entity.getId() + renderMode.ordinal());
+        this.itemRenderer.renderItem(entity, stack, renderMode, matrices, vertexConsumer, entity.getWorld(), light, OverlayTexture.DEFAULT_UV, entity.getId() + renderMode.ordinal());
     }
 
-    private float getMapAngle(float tickDelta) {
-        float g = 1.0f - tickDelta / 45.0f + 0.1f;
+    private float getMapAngle(float tickProgress) {
+        float g = 1.0f - tickProgress / 45.0f + 0.1f;
         g = MathHelper.clamp(g, 0.0f, 1.0f);
         g = -MathHelper.cos(g * (float)Math.PI) * 0.5f + 0.5f;
         return g;
@@ -263,9 +263,9 @@ public class HeldItemRenderer {
         }
     }
 
-    private void applyEatOrDrinkTransformation(MatrixStack matrices, float tickDelta, Arm arm, ItemStack stack, PlayerEntity player) {
+    private void applyEatOrDrinkTransformation(MatrixStack matrices, float tickProgress, Arm arm, ItemStack stack, PlayerEntity player) {
         float i;
-        float g = (float)player.getItemUseTimeLeft() - tickDelta + 1.0f;
+        float g = (float)player.getItemUseTimeLeft() - tickProgress + 1.0f;
         float h = g / (float)stack.getMaxUseTime(player);
         if (h < 0.8f) {
             i = MathHelper.abs(MathHelper.cos(g / 4.0f * (float)Math.PI) * 0.1f);
@@ -279,10 +279,10 @@ public class HeldItemRenderer {
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)j * i * 30.0f));
     }
 
-    private void applyBrushTransformation(MatrixStack matrices, float tickDelta, Arm arm, ItemStack stack, PlayerEntity player, float equipProgress) {
+    private void applyBrushTransformation(MatrixStack matrices, float tickProgress, Arm arm, ItemStack stack, PlayerEntity player, float equipProgress) {
         this.applyEquipOffset(matrices, arm, equipProgress);
         float h = player.getItemUseTimeLeft() % 10;
-        float i = h - tickDelta + 1.0f;
+        float i = h - tickProgress + 1.0f;
         float j = 1.0f - i / 10.0f;
         float k = -90.0f;
         float l = 60.0f;
@@ -320,26 +320,26 @@ public class HeldItemRenderer {
         matrices.translate((float)i * 0.56f, -0.52f + equipProgress * -0.6f, -0.72f);
     }
 
-    public void renderItem(float tickDelta, MatrixStack matrices, VertexConsumerProvider.Immediate vertexConsumers, ClientPlayerEntity player, int light) {
+    public void renderItem(float tickProgress, MatrixStack matrices, VertexConsumerProvider.Immediate vertexConsumers, ClientPlayerEntity player, int light) {
         float m;
         float l;
-        float g = player.getHandSwingProgress(tickDelta);
+        float g = player.getHandSwingProgress(tickProgress);
         Hand lv = MoreObjects.firstNonNull(player.preferredHand, Hand.MAIN_HAND);
-        float h = player.getLerpedPitch(tickDelta);
+        float h = player.getLerpedPitch(tickProgress);
         HandRenderType lv2 = HeldItemRenderer.getHandRenderType(player);
-        float j = MathHelper.lerp(tickDelta, player.lastRenderPitch, player.renderPitch);
-        float k = MathHelper.lerp(tickDelta, player.lastRenderYaw, player.renderYaw);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((player.getPitch(tickDelta) - j) * 0.1f));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((player.getYaw(tickDelta) - k) * 0.1f));
+        float j = MathHelper.lerp(tickProgress, player.lastRenderPitch, player.renderPitch);
+        float k = MathHelper.lerp(tickProgress, player.lastRenderYaw, player.renderYaw);
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((player.getPitch(tickProgress) - j) * 0.1f));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((player.getYaw(tickProgress) - k) * 0.1f));
         if (lv2.renderMainHand) {
             l = lv == Hand.MAIN_HAND ? g : 0.0f;
-            m = 1.0f - MathHelper.lerp(tickDelta, this.prevEquipProgressMainHand, this.equipProgressMainHand);
-            this.renderFirstPersonItem(player, tickDelta, h, Hand.MAIN_HAND, l, this.mainHand, m, matrices, vertexConsumers, light);
+            m = 1.0f - MathHelper.lerp(tickProgress, this.lastEquipProgressMainHand, this.equipProgressMainHand);
+            this.renderFirstPersonItem(player, tickProgress, h, Hand.MAIN_HAND, l, this.mainHand, m, matrices, vertexConsumers, light);
         }
         if (lv2.renderOffHand) {
             l = lv == Hand.OFF_HAND ? g : 0.0f;
-            m = 1.0f - MathHelper.lerp(tickDelta, this.prevEquipProgressOffHand, this.equipProgressOffHand);
-            this.renderFirstPersonItem(player, tickDelta, h, Hand.OFF_HAND, l, this.offHand, m, matrices, vertexConsumers, light);
+            m = 1.0f - MathHelper.lerp(tickProgress, this.lastEquipProgressOffHand, this.equipProgressOffHand);
+            this.renderFirstPersonItem(player, tickProgress, h, Hand.OFF_HAND, l, this.offHand, m, matrices, vertexConsumers, light);
         }
         vertexConsumers.draw();
     }
@@ -376,7 +376,7 @@ public class HeldItemRenderer {
         return stack.isOf(Items.CROSSBOW) && CrossbowItem.isCharged(stack);
     }
 
-    private void renderFirstPersonItem(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
+    private void renderFirstPersonItem(AbstractClientPlayerEntity player, float tickProgress, float pitch, Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light) {
         if (player.isUsingSpyglass()) {
             return;
         }
@@ -398,13 +398,13 @@ public class HeldItemRenderer {
             boolean bl2 = CrossbowItem.isCharged(item);
             boolean bl3 = lv == Arm.RIGHT;
             int n = k = bl3 ? 1 : -1;
-            if (player.isUsingItem() && player.getItemUseTimeLeft() > 0 && player.getActiveHand() == hand) {
+            if (player.isUsingItem() && player.getItemUseTimeLeft() > 0 && player.getActiveHand() == hand && !bl2) {
                 this.applyEquipOffset(matrices, lv, equipProgress);
                 matrices.translate((float)k * -0.4785682f, -0.094387f, 0.05731531f);
                 matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-11.935f));
                 matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)k * 65.3f));
                 matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)k * -9.785f));
-                float l = (float)item.getMaxUseTime(player) - ((float)player.getItemUseTimeLeft() - tickDelta + 1.0f);
+                float l = (float)item.getMaxUseTime(player) - ((float)player.getItemUseTimeLeft() - tickProgress + 1.0f);
                 float m = l / (float)CrossbowItem.getPullTime(item, player);
                 if (m > 1.0f) {
                     m = 1.0f;
@@ -425,7 +425,7 @@ public class HeldItemRenderer {
                     matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)k * 10.0f));
                 }
             }
-            this.renderItem(player, item, bl3 ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND, !bl3, matrices, vertexConsumers, light);
+            this.renderItem(player, item, bl3 ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, matrices, vertexConsumers, light);
         } else {
             int q;
             boolean bl2 = lv == Arm.RIGHT;
@@ -438,7 +438,7 @@ public class HeldItemRenderer {
                     }
                     case EAT: 
                     case DRINK: {
-                        this.applyEatOrDrinkTransformation(matrices, tickDelta, lv, item, player);
+                        this.applyEatOrDrinkTransformation(matrices, tickProgress, lv, item, player);
                         this.applyEquipOffset(matrices, lv, equipProgress);
                         break;
                     }
@@ -457,7 +457,7 @@ public class HeldItemRenderer {
                         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-13.935f));
                         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)q * 35.3f));
                         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)q * -9.785f));
-                        float r = (float)item.getMaxUseTime(player) - ((float)player.getItemUseTimeLeft() - tickDelta + 1.0f);
+                        float r = (float)item.getMaxUseTime(player) - ((float)player.getItemUseTimeLeft() - tickProgress + 1.0f);
                         float l = r / 20.0f;
                         l = (l * l + l * 2.0f) / 3.0f;
                         if (l > 1.0f) {
@@ -480,7 +480,7 @@ public class HeldItemRenderer {
                         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-55.0f));
                         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float)q * 35.3f));
                         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)q * -9.785f));
-                        float r = (float)item.getMaxUseTime(player) - ((float)player.getItemUseTimeLeft() - tickDelta + 1.0f);
+                        float r = (float)item.getMaxUseTime(player) - ((float)player.getItemUseTimeLeft() - tickProgress + 1.0f);
                         float l = r / 10.0f;
                         if (l > 1.0f) {
                             l = 1.0f;
@@ -497,7 +497,7 @@ public class HeldItemRenderer {
                         break;
                     }
                     case BRUSH: {
-                        this.applyBrushTransformation(matrices, tickDelta, lv, item, player, equipProgress);
+                        this.applyBrushTransformation(matrices, tickProgress, lv, item, player, equipProgress);
                         break;
                     }
                     case BUNDLE: {
@@ -512,7 +512,7 @@ public class HeldItemRenderer {
             } else {
                 this.swingArm(swingProgress, equipProgress, matrices, q, lv);
             }
-            this.renderItem(player, item, bl2 ? ModelTransformationMode.FIRST_PERSON_RIGHT_HAND : ModelTransformationMode.FIRST_PERSON_LEFT_HAND, !bl2, matrices, vertexConsumers, light);
+            this.renderItem(player, item, bl2 ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, matrices, vertexConsumers, light);
         }
         matrices.pop();
     }
@@ -534,8 +534,8 @@ public class HeldItemRenderer {
     }
 
     public void updateHeldItems() {
-        this.prevEquipProgressMainHand = this.equipProgressMainHand;
-        this.prevEquipProgressOffHand = this.equipProgressOffHand;
+        this.lastEquipProgressMainHand = this.equipProgressMainHand;
+        this.lastEquipProgressOffHand = this.equipProgressOffHand;
         ClientPlayerEntity lv = this.client.player;
         ItemStack lv2 = lv.getMainHandStack();
         ItemStack lv3 = lv.getOffHandStack();

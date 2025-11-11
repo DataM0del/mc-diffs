@@ -68,8 +68,8 @@ extends BipedEntityModel<S> {
     @Override
     public void setAngles(S arg) {
         super.setAngles(arg);
-        float f = ((BipedEntityRenderState)arg).limbFrequency;
-        float g = ((BipedEntityRenderState)arg).limbAmplitudeMultiplier;
+        float f = ((BipedEntityRenderState)arg).limbSwingAnimationProgress;
+        float g = ((BipedEntityRenderState)arg).limbSwingAmplitude;
         float h = 0.5235988f;
         float i = ((BipedEntityRenderState)arg).age * 0.1f + f * 0.5f;
         float j = 0.08f + g * 0.4f;

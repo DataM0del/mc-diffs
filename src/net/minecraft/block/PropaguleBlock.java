@@ -24,7 +24,6 @@ import net.minecraft.state.property.IntProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
@@ -39,7 +38,8 @@ implements Waterloggable {
     public static final MapCodec<PropaguleBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)SaplingGenerator.CODEC.fieldOf("tree")).forGetter(block -> block.generator), PropaguleBlock.createSettingsCodec()).apply((Applicative<PropaguleBlock, ?>)instance, PropaguleBlock::new));
     public static final IntProperty AGE = Properties.AGE_4;
     public static final int field_37589 = 4;
-    private static final VoxelShape[] SHAPES = new VoxelShape[]{Block.createCuboidShape(7.0, 13.0, 7.0, 9.0, 16.0, 9.0), Block.createCuboidShape(7.0, 10.0, 7.0, 9.0, 16.0, 9.0), Block.createCuboidShape(7.0, 7.0, 7.0, 9.0, 16.0, 9.0), Block.createCuboidShape(7.0, 3.0, 7.0, 9.0, 16.0, 9.0), Block.createCuboidShape(7.0, 0.0, 7.0, 9.0, 16.0, 9.0)};
+    private static final int[] MIN_Y_BY_AGE = new int[]{13, 10, 7, 3, 0};
+    private static final VoxelShape[] SHAPES_BY_AGE = Block.createShapeArray(4, age -> Block.createColumnShape(2.0, MIN_Y_BY_AGE[age], 16.0));
     private static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final BooleanProperty HANGING = Properties.HANGING;
 
@@ -72,9 +72,8 @@ implements Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        Vec3d lv = state.getModelOffset(pos);
-        VoxelShape lv2 = state.get(HANGING) == false ? SHAPES[4] : SHAPES[state.get(AGE)];
-        return lv2.offset(lv.x, lv.y, lv.z);
+        int i = state.get(HANGING) != false ? state.get(AGE) : 4;
+        return SHAPES_BY_AGE[i].offset(state.getModelOffset(pos));
     }
 
     @Override

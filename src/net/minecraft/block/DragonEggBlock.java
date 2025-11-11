@@ -24,7 +24,7 @@ import net.minecraft.world.border.WorldBorder;
 public class DragonEggBlock
 extends FallingBlock {
     public static final MapCodec<DragonEggBlock> CODEC = DragonEggBlock.createCodec(DragonEggBlock::new);
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 16.0, 15.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(14.0, 0.0, 16.0);
 
     public MapCodec<DragonEggBlock> getCodec() {
         return CODEC;
@@ -64,7 +64,7 @@ extends FallingBlock {
                     double e = MathHelper.lerp(d, (double)lv2.getX(), (double)pos.getX()) + (world.random.nextDouble() - 0.5) + 0.5;
                     double k = MathHelper.lerp(d, (double)lv2.getY(), (double)pos.getY()) + world.random.nextDouble() - 0.5;
                     double l = MathHelper.lerp(d, (double)lv2.getZ(), (double)pos.getZ()) + (world.random.nextDouble() - 0.5) + 0.5;
-                    world.addParticle(ParticleTypes.PORTAL, e, k, l, f, g, h);
+                    world.addParticleClient(ParticleTypes.PORTAL, e, k, l, f, g, h);
                 }
             } else {
                 world.setBlockState(lv2, state, Block.NOTIFY_LISTENERS);
@@ -82,6 +82,11 @@ extends FallingBlock {
     @Override
     protected boolean canPathfindThrough(BlockState state, NavigationType type) {
         return false;
+    }
+
+    @Override
+    public int getColor(BlockState state, BlockView world, BlockPos pos) {
+        return -16777216;
     }
 }
 

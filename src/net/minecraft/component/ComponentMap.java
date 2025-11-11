@@ -22,10 +22,12 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import net.minecraft.component.Component;
 import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
 import org.jetbrains.annotations.Nullable;
 
 public interface ComponentMap
-extends Iterable<Component<?>> {
+extends Iterable<Component<?>>,
+ComponentsAccess {
     public static final ComponentMap EMPTY = new ComponentMap(){
 
         @Override
@@ -89,29 +91,15 @@ extends Iterable<Component<?>> {
         return new Builder();
     }
 
-    @Nullable
-    public <T> T get(ComponentType<? extends T> var1);
-
     public Set<ComponentType<?>> getTypes();
 
     default public boolean contains(ComponentType<?> type) {
         return this.get(type) != null;
     }
 
-    default public <T> T getOrDefault(ComponentType<? extends T> type, T fallback) {
-        T object2 = this.get(type);
-        return object2 != null ? object2 : fallback;
-    }
-
-    @Nullable
-    default public <T> Component<T> copy(ComponentType<T> type) {
-        T object = this.get(type);
-        return object != null ? new Component<T>(type, object) : null;
-    }
-
     @Override
     default public Iterator<Component<?>> iterator() {
-        return Iterators.transform(this.getTypes().iterator(), type -> Objects.requireNonNull(this.copy((ComponentType)type)));
+        return Iterators.transform(this.getTypes().iterator(), type -> Objects.requireNonNull(this.getTyped(type)));
     }
 
     default public Stream<Component<?>> stream() {

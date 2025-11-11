@@ -5,20 +5,17 @@ package net.minecraft.item;
 
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
 import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.component.type.ToolComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
@@ -26,7 +23,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
@@ -51,16 +47,11 @@ extends Item {
     }
 
     public static ToolComponent createToolComponent() {
-        return new ToolComponent(List.of(), 1.0f, 2);
+        return new ToolComponent(List.of(), 1.0f, 2, false);
     }
 
     @Override
-    public boolean canMine(BlockState state, World world, BlockPos pos, PlayerEntity miner) {
-        return !miner.isCreative();
-    }
-
-    @Override
-    public boolean postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+    public void postHit(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (MaceItem.shouldDealAdditionalDamage(attacker)) {
             ServerPlayerEntity lv2;
             ServerWorld lv = (ServerWorld)attacker.getWorld();
@@ -76,14 +67,13 @@ extends Item {
                     lv2 = (ServerPlayerEntity)attacker;
                     lv2.setSpawnExtraParticlesOnFall(true);
                 }
-                SoundEvent lv3 = attacker.fallDistance > 5.0f ? SoundEvents.ITEM_MACE_SMASH_GROUND_HEAVY : SoundEvents.ITEM_MACE_SMASH_GROUND;
+                SoundEvent lv3 = attacker.fallDistance > 5.0 ? SoundEvents.ITEM_MACE_SMASH_GROUND_HEAVY : SoundEvents.ITEM_MACE_SMASH_GROUND;
                 lv.playSound(null, attacker.getX(), attacker.getY(), attacker.getZ(), lv3, attacker.getSoundCategory(), 1.0f, 1.0f);
             } else {
                 lv.playSound(null, attacker.getX(), attacker.getY(), attacker.getZ(), SoundEvents.ITEM_MACE_SMASH_AIR, attacker.getSoundCategory(), 1.0f, 1.0f);
             }
             MaceItem.knockbackNearbyEntities(lv, attacker, target);
         }
-        return true;
     }
 
     private Vec3d getCurrentExplosionImpactPos(ServerPlayerEntity player) {
@@ -95,7 +85,6 @@ extends Item {
 
     @Override
     public void postDamageEntity(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        stack.damage(1, attacker, EquipmentSlot.MAINHAND);
         if (MaceItem.shouldDealAdditionalDamage(attacker)) {
             attacker.onLanding();
         }
@@ -111,16 +100,16 @@ extends Item {
         if (!MaceItem.shouldDealAdditionalDamage(lv)) {
             return 0.0f;
         }
-        float g = 3.0f;
-        float h = 8.0f;
-        float i = lv.fallDistance;
-        float j = i <= 3.0f ? 4.0f * i : (i <= 8.0f ? 12.0f + 2.0f * (i - 3.0f) : 22.0f + i - 8.0f);
+        double d = 3.0;
+        double e = 8.0;
+        double g = lv.fallDistance;
+        double h = g <= 3.0 ? 4.0 * g : (g <= 8.0 ? 12.0 + 2.0 * (g - 3.0) : 22.0 + g - 8.0);
         World world = lv.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld lv2 = (ServerWorld)world;
-            return j + EnchantmentHelper.getSmashDamagePerFallenBlock(lv2, lv.getWeaponStack(), target, damageSource, 0.0f) * i;
+            return (float)(h + (double)EnchantmentHelper.getSmashDamagePerFallenBlock(lv2, lv.getWeaponStack(), target, damageSource, 0.0f) * g);
         }
-        return j;
+        return (float)h;
     }
 
     private static void knockbackNearbyEntities(World world, Entity attacker, Entity attacked) {
@@ -140,25 +129,15 @@ extends Item {
     }
 
     private static Predicate<LivingEntity> getKnockbackPredicate(Entity attacker, Entity attacked) {
-        return entity -> {
-            ArmorStandEntity lv2;
-            TameableEntity lv;
-            boolean bl = !entity.isSpectator();
-            boolean bl2 = entity != attacker && entity != attacked;
-            boolean bl3 = !attacker.isTeammate((Entity)entity);
-            boolean bl4 = !(entity instanceof TameableEntity && (lv = (TameableEntity)entity).isTamed() && attacker.getUuid().equals(lv.getOwnerUuid()));
-            boolean bl5 = !(entity instanceof ArmorStandEntity) || !(lv2 = (ArmorStandEntity)entity).isMarker();
-            boolean bl6 = attacked.squaredDistanceTo((Entity)entity) <= Math.pow(3.5, 2.0);
-            return bl && bl2 && bl3 && bl4 && bl5 && bl6;
-        };
+        return arg_0 -> MaceItem.method_58661(attacker, attacked, arg_0);
     }
 
     private static double getKnockback(Entity attacker, LivingEntity attacked, Vec3d distance) {
-        return (3.5 - distance.length()) * (double)0.7f * (double)(attacker.fallDistance > 5.0f ? 2 : 1) * (1.0 - attacked.getAttributeValue(EntityAttributes.KNOCKBACK_RESISTANCE));
+        return (3.5 - distance.length()) * (double)0.7f * (double)(attacker.fallDistance > 5.0 ? 2 : 1) * (1.0 - attacked.getAttributeValue(EntityAttributes.KNOCKBACK_RESISTANCE));
     }
 
     public static boolean shouldDealAdditionalDamage(LivingEntity attacker) {
-        return attacker.fallDistance > 1.5f && !attacker.isGliding();
+        return attacker.fallDistance > 1.5 && !attacker.isGliding();
     }
 
     @Override
@@ -168,6 +147,31 @@ extends Item {
             return user.getDamageSources().maceSmash(user);
         }
         return super.getDamageSource(user);
+    }
+
+    /*
+     * Unable to fully structure code
+     */
+    private static /* synthetic */ boolean method_58661(Entity arg, Entity arg2, LivingEntity entity) {
+        bl = entity.isSpectator() == false;
+        bl2 = entity != arg && entity != arg2;
+        v0 = bl3 = arg.isTeammate(entity) == false;
+        if (!(entity instanceof TameableEntity)) ** GOTO lbl-1000
+        lv = (TameableEntity)entity;
+        if (!(arg2 instanceof LivingEntity)) ** GOTO lbl-1000
+        lv2 = (LivingEntity)arg2;
+        if (lv.isTamed() && lv.isOwner(lv2)) {
+            v1 = true;
+        } else lbl-1000:
+        // 3 sources
+
+        {
+            v1 = false;
+        }
+        bl4 = v1 == false;
+        bl5 = entity instanceof ArmorStandEntity == false || (lv3 = (ArmorStandEntity)entity).isMarker() == false;
+        bl6 = arg2.squaredDistanceTo(entity) <= Math.pow(3.5, 2.0);
+        return bl != false && bl2 != false && bl3 != false && bl4 != false && bl5 != false && bl6 != false;
     }
 }
 

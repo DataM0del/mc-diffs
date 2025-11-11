@@ -25,6 +25,7 @@ import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
 
 @Environment(value=EnvType.CLIENT)
 public class ShulkerBoxBlockEntityRenderer
@@ -40,7 +41,7 @@ implements BlockEntityRenderer<ShulkerBoxBlockEntity> {
     }
 
     @Override
-    public void render(ShulkerBoxBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j) {
+    public void render(ShulkerBoxBlockEntity arg, float f, MatrixStack arg2, VertexConsumerProvider arg3, int i, int j, Vec3d arg4) {
         Direction lv = arg.getCachedState().get(ShulkerBoxBlock.FACING, Direction.UP);
         DyeColor lv2 = arg.getColor();
         SpriteIdentifier lv3 = lv2 == null ? TexturedRenderLayers.SHULKER_TEXTURE_ID : TexturedRenderLayers.getShulkerBoxTextureId(lv2);
@@ -73,7 +74,7 @@ implements BlockEntityRenderer<ShulkerBoxBlockEntity> {
         }
 
         public void animateLid(float openness) {
-            this.lid.setPivot(0.0f, 24.0f - openness * 0.5f * 16.0f, 0.0f);
+            this.lid.setOrigin(0.0f, 24.0f - openness * 0.5f * 16.0f, 0.0f);
             this.lid.yaw = 270.0f * openness * ((float)Math.PI / 180);
         }
     }

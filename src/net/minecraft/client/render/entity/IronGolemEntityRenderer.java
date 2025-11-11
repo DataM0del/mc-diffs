@@ -55,11 +55,11 @@ extends MobEntityRenderer<IronGolemEntity, IronGolemEntityRenderState, IronGolem
     @Override
     protected void setupTransforms(IronGolemEntityRenderState arg, MatrixStack arg2, float f, float g) {
         super.setupTransforms(arg, arg2, f, g);
-        if ((double)arg.limbAmplitudeMultiplier < 0.01) {
+        if ((double)arg.limbSwingAmplitude < 0.01) {
             return;
         }
         float h = 13.0f;
-        float i = arg.limbFrequency + 6.0f;
+        float i = arg.limbSwingAnimationProgress + 6.0f;
         float j = (Math.abs(i % 13.0f - 6.5f) - 3.25f) / 3.25f;
         arg2.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(6.5f * j));
     }

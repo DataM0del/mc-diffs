@@ -37,7 +37,7 @@ extends NoRenderParticle {
                 double d = this.x + (this.random.nextDouble() - this.random.nextDouble()) * this.deviation;
                 double e = this.y + (this.random.nextDouble() - this.random.nextDouble()) * this.deviation;
                 double f = this.z + (this.random.nextDouble() - this.random.nextDouble()) * this.deviation;
-                this.world.addParticle(ParticleTypes.GUST, d, e, f, (float)this.age / (float)this.maxAge, 0.0, 0.0);
+                this.world.addParticleClient(ParticleTypes.GUST, d, e, f, (float)this.age / (float)this.maxAge, 0.0, 0.0);
             }
         }
         if (this.age++ == this.maxAge) {

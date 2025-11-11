@@ -139,7 +139,7 @@ extends Block {
         if (lv.canBePitched()) {
             int k = state.get(NOTE);
             f = NoteBlock.getNotePitch(k);
-            world.addParticle(ParticleTypes.NOTE, (double)pos.getX() + 0.5, (double)pos.getY() + 1.2, (double)pos.getZ() + 0.5, (double)k / 24.0, 0.0, 0.0);
+            world.addParticleClient(ParticleTypes.NOTE, (double)pos.getX() + 0.5, (double)pos.getY() + 1.2, (double)pos.getZ() + 0.5, (double)k / 24.0, 0.0, 0.0);
         } else {
             f = 1.0f;
         }

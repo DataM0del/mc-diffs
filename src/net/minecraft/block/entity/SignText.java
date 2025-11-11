@@ -23,7 +23,7 @@ import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 
 public class SignText {
-    private static final Codec<Text[]> MESSAGES_CODEC = TextCodecs.STRINGIFIED_CODEC.listOf().comapFlatMap(messages -> Util.decodeFixedLengthList(messages, 4).map(Text[]::new), messages -> List.of(messages[0], messages[1], messages[2], messages[3]));
+    private static final Codec<Text[]> MESSAGES_CODEC = TextCodecs.CODEC.listOf().comapFlatMap(messages -> Util.decodeFixedLengthList(messages, 4).map(Text[]::new), messages -> List.of(messages[0], messages[1], messages[2], messages[3]));
     public static final Codec<SignText> CODEC = RecordCodecBuilder.create(instance -> instance.group(((MapCodec)MESSAGES_CODEC.fieldOf("messages")).forGetter(signText -> signText.messages), MESSAGES_CODEC.lenientOptionalFieldOf("filtered_messages").forGetter(SignText::getFilteredMessages), ((MapCodec)DyeColor.CODEC.fieldOf("color")).orElse(DyeColor.BLACK).forGetter(signText -> signText.color), ((MapCodec)Codec.BOOL.fieldOf("has_glowing_text")).orElse(false).forGetter(signText -> signText.glowing)).apply((Applicative<SignText, ?>)instance, SignText::create));
     public static final int field_43299 = 4;
     private final Text[] messages;

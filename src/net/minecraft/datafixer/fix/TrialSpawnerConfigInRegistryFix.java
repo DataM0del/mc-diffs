@@ -83,29 +83,29 @@ extends ChoiceFix {
 
         private static NbtCompound parse(String nbt) {
             try {
-                return StringNbtReader.parse(nbt);
+                return StringNbtReader.readCompound(nbt);
             } catch (CommandSyntaxException commandSyntaxException) {
                 throw new IllegalArgumentException("Failed to parse Trial Spawner NBT config: " + nbt, commandSyntaxException);
             }
         }
 
         private static NbtCompound removeDefaults(NbtCompound nbt) {
-            if (nbt.getInt("spawn_range") == 4) {
+            if (nbt.getInt("spawn_range", 0) == 4) {
                 nbt.remove("spawn_range");
             }
-            if (nbt.getFloat("total_mobs") == 6.0f) {
+            if (nbt.getFloat("total_mobs", 0.0f) == 6.0f) {
                 nbt.remove("total_mobs");
             }
-            if (nbt.getFloat("simultaneous_mobs") == 2.0f) {
+            if (nbt.getFloat("simultaneous_mobs", 0.0f) == 2.0f) {
                 nbt.remove("simultaneous_mobs");
             }
-            if (nbt.getFloat("total_mobs_added_per_player") == 2.0f) {
+            if (nbt.getFloat("total_mobs_added_per_player", 0.0f) == 2.0f) {
                 nbt.remove("total_mobs_added_per_player");
             }
-            if (nbt.getFloat("simultaneous_mobs_added_per_player") == 1.0f) {
+            if (nbt.getFloat("simultaneous_mobs_added_per_player", 0.0f) == 1.0f) {
                 nbt.remove("simultaneous_mobs_added_per_player");
             }
-            if (nbt.getInt("ticks_between_spawn") == 40) {
+            if (nbt.getInt("ticks_between_spawn", 0) == 40) {
                 nbt.remove("ticks_between_spawn");
             }
             return nbt;

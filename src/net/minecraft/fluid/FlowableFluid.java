@@ -367,7 +367,7 @@ extends Fluid {
                 fluidState = lv;
                 blockState = Blocks.AIR.getDefaultState();
                 world.setBlockState(pos, blockState, Block.NOTIFY_ALL);
-            } else if (!lv.equals(fluidState)) {
+            } else if (lv != fluidState) {
                 fluidState = lv;
                 blockState = fluidState.getBlockState();
                 world.setBlockState(pos, blockState, Block.NOTIFY_ALL);

@@ -21,12 +21,13 @@ import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
+import net.minecraft.util.Urls;
 import org.jetbrains.annotations.Nullable;
 
 public class DamageTracker {
     public static final int DAMAGE_COOLDOWN = 100;
     public static final int ATTACK_DAMAGE_COOLDOWN = 300;
-    private static final Style INTENTIONAL_GAME_DESIGN_ISSUE_LINK_STYLE = Style.EMPTY.withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, "https://bugs.mojang.com/browse/MCPE-28723")).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal("MCPE-28723")));
+    private static final Style INTENTIONAL_GAME_DESIGN_ISSUE_LINK_STYLE = Style.EMPTY.withClickEvent(new ClickEvent.OpenUrl(Urls.INTENTIONAL_GAME_DESIGN_ISSUE)).withHoverEvent(new HoverEvent.ShowText(Text.literal("MCPE-28723")));
     private final List<DamageRecord> recentDamage = Lists.newArrayList();
     private final LivingEntity entity;
     private int ageOnLastDamage;
@@ -42,7 +43,7 @@ public class DamageTracker {
     public void onDamage(DamageSource damageSource, float damage) {
         this.update();
         FallLocation lv = FallLocation.fromEntity(this.entity);
-        DamageRecord lv2 = new DamageRecord(damageSource, damage, lv, this.entity.fallDistance);
+        DamageRecord lv2 = new DamageRecord(damageSource, damage, lv, (float)this.entity.fallDistance);
         this.recentDamage.add(lv2);
         this.ageOnLastDamage = this.entity.age;
         this.hasDamage = true;

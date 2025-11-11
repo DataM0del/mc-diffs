@@ -10,7 +10,7 @@ package net.minecraft.client.render.entity.model;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.model.ModelPart;
-import net.minecraft.client.render.entity.model.CrossbowPosing;
+import net.minecraft.client.render.entity.model.ArmPosing;
 import net.minecraft.client.render.entity.model.PiglinBaseEntityModel;
 import net.minecraft.client.render.entity.state.PiglinEntityRenderState;
 import net.minecraft.entity.mob.PiglinActivity;
@@ -34,19 +34,19 @@ extends PiglinBaseEntityModel<PiglinEntityRenderState> {
             float h = arg.age / 60.0f;
             this.rightEar.roll = 0.5235988f + (float)Math.PI / 180 * MathHelper.sin(h * 30.0f) * 10.0f;
             this.leftEar.roll = -0.5235988f - (float)Math.PI / 180 * MathHelper.cos(h * 30.0f) * 10.0f;
-            this.head.pivotX += MathHelper.sin(h * 10.0f);
-            this.head.pivotY += MathHelper.sin(h * 40.0f) + 0.4f;
+            this.head.originX += MathHelper.sin(h * 10.0f);
+            this.head.originY += MathHelper.sin(h * 40.0f) + 0.4f;
             this.rightArm.roll = (float)Math.PI / 180 * (70.0f + MathHelper.cos(h * 40.0f) * 10.0f);
             this.leftArm.roll = this.rightArm.roll * -1.0f;
-            this.rightArm.pivotY += MathHelper.sin(h * 40.0f) * 0.5f - 0.5f;
-            this.leftArm.pivotY += MathHelper.sin(h * 40.0f) * 0.5f + 0.5f;
-            this.body.pivotY += MathHelper.sin(h * 40.0f) * 0.35f;
+            this.rightArm.originY += MathHelper.sin(h * 40.0f) * 0.5f - 0.5f;
+            this.leftArm.originY += MathHelper.sin(h * 40.0f) * 0.5f + 0.5f;
+            this.body.originY += MathHelper.sin(h * 40.0f) * 0.35f;
         } else if (lv == PiglinActivity.ATTACKING_WITH_MELEE_WEAPON && g == 0.0f) {
             this.rotateMainArm(arg);
         } else if (lv == PiglinActivity.CROSSBOW_HOLD) {
-            CrossbowPosing.hold(this.rightArm, this.leftArm, this.head, arg.mainArm == Arm.RIGHT);
+            ArmPosing.hold(this.rightArm, this.leftArm, this.head, arg.mainArm == Arm.RIGHT);
         } else if (lv == PiglinActivity.CROSSBOW_CHARGE) {
-            CrossbowPosing.charge(this.rightArm, this.leftArm, arg.piglinCrossbowPullTime, arg.itemUseTime, arg.mainArm == Arm.RIGHT);
+            ArmPosing.charge(this.rightArm, this.leftArm, arg.piglinCrossbowPullTime, arg.itemUseTime, arg.mainArm == Arm.RIGHT);
         } else if (lv == PiglinActivity.ADMIRING_ITEM) {
             this.head.pitch = 0.5f;
             this.head.yaw = 0.0f;
@@ -64,7 +64,7 @@ extends PiglinBaseEntityModel<PiglinEntityRenderState> {
     protected void animateArms(PiglinEntityRenderState arg, float f) {
         float g = arg.handSwingProgress;
         if (g > 0.0f && arg.activity == PiglinActivity.ATTACKING_WITH_MELEE_WEAPON) {
-            CrossbowPosing.meleeAttack(this.rightArm, this.leftArm, arg.mainArm, g, arg.age);
+            ArmPosing.meleeAttack(this.rightArm, this.leftArm, arg.mainArm, g, arg.age);
             return;
         }
         super.animateArms(arg, f);

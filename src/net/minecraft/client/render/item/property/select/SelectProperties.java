@@ -11,6 +11,7 @@ import com.mojang.serialization.Codec;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.item.property.select.ChargeTypeProperty;
+import net.minecraft.client.render.item.property.select.ComponentSelectProperty;
 import net.minecraft.client.render.item.property.select.ContextDimensionProperty;
 import net.minecraft.client.render.item.property.select.ContextEntityTypeProperty;
 import net.minecraft.client.render.item.property.select.CustomModelDataStringProperty;
@@ -38,6 +39,7 @@ public class SelectProperties {
         ID_MAPPER.put(Identifier.ofVanilla("local_time"), LocalTimeProperty.TYPE);
         ID_MAPPER.put(Identifier.ofVanilla("context_entity_type"), ContextEntityTypeProperty.TYPE);
         ID_MAPPER.put(Identifier.ofVanilla("context_dimension"), ContextDimensionProperty.TYPE);
+        ID_MAPPER.put(Identifier.ofVanilla("component"), ComponentSelectProperty.getTypeInstance());
     }
 }
 

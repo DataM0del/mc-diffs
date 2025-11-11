@@ -55,7 +55,7 @@ extends ProjectileEntity {
             this.discard();
             return;
         }
-        if (this.isInsideWaterOrBubbleColumn()) {
+        if (this.isTouchingWater()) {
             this.discard();
             return;
         }
@@ -100,7 +100,7 @@ extends ProjectileEntity {
         double f = packet.getVelocityZ();
         for (int i = 0; i < 7; ++i) {
             double g = 0.4 + 0.1 * (double)i;
-            this.getWorld().addParticle(ParticleTypes.SPIT, this.getX(), this.getY(), this.getZ(), d * g, e, f * g);
+            this.getWorld().addParticleClient(ParticleTypes.SPIT, this.getX(), this.getY(), this.getZ(), d * g, e, f * g);
         }
         this.setVelocity(d, e, f);
     }

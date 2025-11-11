@@ -25,6 +25,7 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Uuids;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
@@ -60,14 +61,14 @@ extends BlockEntity {
     @Override
     protected void readNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.readNbt(nbt, registries);
-        this.targetUuid = nbt.containsUuid("Target") ? nbt.getUuid("Target") : null;
+        this.targetUuid = nbt.get("Target", Uuids.INT_STREAM_CODEC).orElse(null);
     }
 
     @Override
     protected void writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
         super.writeNbt(nbt, registries);
         if (this.targetEntity != null) {
-            nbt.putUuid("Target", this.targetEntity.getUuid());
+            nbt.put("Target", Uuids.INT_STREAM_CODEC, this.targetEntity.getUuid());
         }
     }
 
@@ -241,7 +242,7 @@ extends BlockEntity {
             f = -0.5f + lv.nextFloat() + (float)lv4.getX();
             float g = -2.0f + lv.nextFloat() + (float)lv4.getY();
             float h = -0.5f + lv.nextFloat() + (float)lv4.getZ();
-            world.addParticle(ParticleTypes.NAUTILUS, lv2.x, lv2.y, lv2.z, f, g, h);
+            world.addParticleClient(ParticleTypes.NAUTILUS, lv2.x, lv2.y, lv2.z, f, g, h);
         }
         if (entity != null) {
             Vec3d lv5 = new Vec3d(entity.getX(), entity.getEyeY(), entity.getZ());
@@ -249,7 +250,7 @@ extends BlockEntity {
             float k = -1.0f + lv.nextFloat() * entity.getHeight();
             f = (-0.5f + lv.nextFloat()) * (3.0f + entity.getWidth());
             Vec3d lv6 = new Vec3d(j, k, f);
-            world.addParticle(ParticleTypes.NAUTILUS, lv5.x, lv5.y, lv5.z, lv6.x, lv6.y, lv6.z);
+            world.addParticleClient(ParticleTypes.NAUTILUS, lv5.x, lv5.y, lv5.z, lv6.x, lv6.y, lv6.z);
         }
     }
 
@@ -265,8 +266,8 @@ extends BlockEntity {
         this.eyeOpen = eyeOpen;
     }
 
-    public float getRotation(float tickDelta) {
-        return (this.ticksActive + tickDelta) * -0.0375f;
+    public float getRotation(float tickProgress) {
+        return (this.ticksActive + tickProgress) * -0.0375f;
     }
 
     public /* synthetic */ Packet toUpdatePacket() {

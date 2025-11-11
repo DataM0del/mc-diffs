@@ -3,6 +3,7 @@
  */
 package net.minecraft.entity.passive;
 
+import com.mojang.serialization.Codec;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -228,15 +229,15 @@ extends AnimalEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putString("MainGene", this.getMainGene().asString());
-        nbt.putString("HiddenGene", this.getHiddenGene().asString());
+        nbt.put("MainGene", Gene.CODEC, this.getMainGene());
+        nbt.put("HiddenGene", Gene.CODEC, this.getHiddenGene());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setMainGene(Gene.byName(nbt.getString("MainGene")));
-        this.setHiddenGene(Gene.byName(nbt.getString("HiddenGene")));
+        this.setMainGene(nbt.get("MainGene", Gene.CODEC).orElse(Gene.NORMAL));
+        this.setHiddenGene(nbt.get("HiddenGene", Gene.CODEC).orElse(Gene.NORMAL));
     }
 
     @Override
@@ -411,7 +412,7 @@ extends AnimalEntity {
                 Vec3d lv2 = new Vec3d(((double)this.random.nextFloat() - 0.5) * 0.8, d, 1.0 + ((double)this.random.nextFloat() - 0.5) * 0.4);
                 lv2 = lv2.rotateY(-this.bodyYaw * ((float)Math.PI / 180));
                 lv2 = lv2.add(this.getX(), this.getEyeY() + 1.0, this.getZ());
-                this.getWorld().addParticle(new ItemStackParticleEffect(ParticleTypes.ITEM, this.getEquippedStack(EquipmentSlot.MAINHAND)), lv2.x, lv2.y, lv2.z, lv.x, lv.y + 0.05, lv.z);
+                this.getWorld().addParticleClient(new ItemStackParticleEffect(ParticleTypes.ITEM, this.getEquippedStack(EquipmentSlot.MAINHAND)), lv2.x, lv2.y, lv2.z, lv.x, lv.y + 0.05, lv.z);
             }
         }
     }
@@ -431,16 +432,16 @@ extends AnimalEntity {
         this.rollOverAnimationProgress = this.isPlaying() ? Math.min(1.0f, this.rollOverAnimationProgress + 0.15f) : Math.max(0.0f, this.rollOverAnimationProgress - 0.19f);
     }
 
-    public float getSittingAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastSittingAnimationProgress, this.sittingAnimationProgress);
+    public float getSittingAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastSittingAnimationProgress, this.sittingAnimationProgress);
     }
 
-    public float getLieOnBackAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastLieOnBackAnimationProgress, this.lieOnBackAnimationProgress);
+    public float getLieOnBackAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastLieOnBackAnimationProgress, this.lieOnBackAnimationProgress);
     }
 
-    public float getRollOverAnimationProgress(float tickDelta) {
-        return MathHelper.lerp(tickDelta, this.lastRollOverAnimationProgress, this.rollOverAnimationProgress);
+    public float getRollOverAnimationProgress(float tickProgress) {
+        return MathHelper.lerp(tickProgress, this.lastRollOverAnimationProgress, this.rollOverAnimationProgress);
     }
 
     private void updatePlaying() {
@@ -468,7 +469,7 @@ extends AnimalEntity {
         ServerWorld lv4;
         Vec3d lv = this.getVelocity();
         World lv2 = this.getWorld();
-        lv2.addParticle(ParticleTypes.SNEEZE, this.getX() - (double)(this.getWidth() + 1.0f) * 0.5 * (double)MathHelper.sin(this.bodyYaw * ((float)Math.PI / 180)), this.getEyeY() - (double)0.1f, this.getZ() + (double)(this.getWidth() + 1.0f) * 0.5 * (double)MathHelper.cos(this.bodyYaw * ((float)Math.PI / 180)), lv.x, 0.0, lv.z);
+        lv2.addParticleClient(ParticleTypes.SNEEZE, this.getX() - (double)(this.getWidth() + 1.0f) * 0.5 * (double)MathHelper.sin(this.bodyYaw * ((float)Math.PI / 180)), this.getEyeY() - (double)0.1f, this.getZ() + (double)(this.getWidth() + 1.0f) * 0.5 * (double)MathHelper.cos(this.bodyYaw * ((float)Math.PI / 180)), lv.x, 0.0, lv.z);
         this.playSound(SoundEvents.ENTITY_PANDA_SNEEZE, 1.0f, 1.0f);
         List<PandaEntity> list = lv2.getNonSpectatingEntities(PandaEntity.class, this.getBoundingBox().expand(10.0));
         for (PandaEntity lv3 : list) {
@@ -487,7 +488,7 @@ extends AnimalEntity {
             this.triggerItemPickedUpByEntityCriteria(itemEntity);
             ItemStack lv = itemEntity.getStack();
             this.equipStack(EquipmentSlot.MAINHAND, lv);
-            this.updateDropChances(EquipmentSlot.MAINHAND);
+            this.setDropGuaranteed(EquipmentSlot.MAINHAND);
             this.sendPickup(itemEntity, lv.getCount());
             itemEntity.discard();
         }
@@ -678,7 +679,7 @@ extends AnimalEntity {
         WEAK(5, "weak", true),
         AGGRESSIVE(6, "aggressive", false);
 
-        public static final StringIdentifiable.EnumCodec<Gene> CODEC;
+        public static final Codec<Gene> CODEC;
         private static final IntFunction<Gene> BY_ID;
         private static final int field_30350 = 6;
         private final int id;
@@ -718,10 +719,6 @@ extends AnimalEntity {
             return BY_ID.apply(id);
         }
 
-        public static Gene byName(String name) {
-            return CODEC.byId(name, NORMAL);
-        }
-
         public static Gene createRandom(Random random) {
             int i = random.nextInt(16);
             if (i == 0) {
@@ -747,7 +744,7 @@ extends AnimalEntity {
 
         static {
             CODEC = StringIdentifiable.createCodec(Gene::values);
-            BY_ID = ValueLists.createIdToValueFunction(Gene::getId, Gene.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            BY_ID = ValueLists.createIndexToValueFunction(Gene::getId, Gene.values(), ValueLists.OutOfBoundsHandling.ZERO);
         }
     }
 
@@ -787,7 +784,7 @@ extends AnimalEntity {
                     if (this.nextAskPlayerForBambooAge <= this.panda.age) {
                         this.panda.setAskForBambooTicks(32);
                         this.nextAskPlayerForBambooAge = this.panda.age + 600;
-                        if (this.panda.canMoveVoluntarily()) {
+                        if (this.panda.canActVoluntarily()) {
                             PlayerEntity lv = this.world.getClosestPlayer(ASK_FOR_BAMBOO_TARGET, this.panda);
                             this.panda.lookAtPlayerGoal.setTarget(lv);
                         }

@@ -40,11 +40,11 @@ public class WorkStationCompetitionTask {
 
     private static boolean isUsingWorkStationAt(GlobalPos pos, RegistryEntry<PointOfInterestType> poiType, VillagerEntity villager) {
         Optional<GlobalPos> optional = villager.getBrain().getOptionalRegisteredMemory(MemoryModuleType.JOB_SITE);
-        return optional.isPresent() && pos.equals(optional.get()) && WorkStationCompetitionTask.isCompletedWorkStation(poiType, villager.getVillagerData().getProfession());
+        return optional.isPresent() && pos.equals(optional.get()) && WorkStationCompetitionTask.isCompletedWorkStation(poiType, villager.getVillagerData().profession());
     }
 
-    private static boolean isCompletedWorkStation(RegistryEntry<PointOfInterestType> poiType, VillagerProfession profession) {
-        return profession.heldWorkstation().test(poiType);
+    private static boolean isCompletedWorkStation(RegistryEntry<PointOfInterestType> poiType, RegistryEntry<VillagerProfession> profession) {
+        return profession.value().heldWorkstation().test(poiType);
     }
 }
 

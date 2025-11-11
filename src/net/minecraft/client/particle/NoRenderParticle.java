@@ -27,7 +27,7 @@ extends Particle {
     }
 
     @Override
-    public final void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+    public final void render(VertexConsumer vertexConsumer, Camera camera, float tickProgress) {
     }
 
     @Override

@@ -35,7 +35,9 @@ extends Goal {
         boolean bl = false;
         for (AbstractBoatEntity lv : list) {
             LivingEntity lv2 = lv.getControllingPassenger();
-            if (!(lv2 instanceof PlayerEntity) || !(MathHelper.abs(((PlayerEntity)lv2).sidewaysSpeed) > 0.0f) && !(MathHelper.abs(((PlayerEntity)lv2).forwardSpeed) > 0.0f)) continue;
+            if (!(lv2 instanceof PlayerEntity)) continue;
+            PlayerEntity lv3 = (PlayerEntity)lv2;
+            if (!(MathHelper.abs(lv3.sidewaysSpeed) > 0.0f) && !(MathHelper.abs(lv3.forwardSpeed) > 0.0f)) continue;
             bl = true;
             break;
         }

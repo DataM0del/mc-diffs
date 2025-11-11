@@ -7,45 +7,45 @@
  */
 package net.minecraft.client.data;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableMap;
-import com.google.common.collect.Maps;
-import java.util.Collections;
+import com.mojang.datafixers.util.Function3;
+import com.mojang.datafixers.util.Function4;
+import com.mojang.datafixers.util.Function5;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.data.BlockStateVariant;
 import net.minecraft.client.data.PropertiesMap;
+import net.minecraft.client.render.model.json.ModelVariantOperator;
+import net.minecraft.client.render.model.json.WeightedVariant;
 import net.minecraft.state.property.Property;
 
 @Environment(value=EnvType.CLIENT)
-public abstract class BlockStateVariantMap {
-    private final Map<PropertiesMap, List<BlockStateVariant>> variants = Maps.newHashMap();
+public abstract class BlockStateVariantMap<V> {
+    private final Map<PropertiesMap, V> variants = new HashMap<PropertiesMap, V>();
 
-    protected void register(PropertiesMap condition, List<BlockStateVariant> possibleVariants) {
-        List<BlockStateVariant> list2 = this.variants.put(condition, possibleVariants);
-        if (list2 != null) {
-            throw new IllegalStateException("Value " + String.valueOf(condition) + " is already defined");
+    protected void register(PropertiesMap properties, V variant) {
+        V object2 = this.variants.put(properties, variant);
+        if (object2 != null) {
+            throw new IllegalStateException("Value " + String.valueOf(properties) + " is already defined");
         }
     }
 
-    Map<PropertiesMap, List<BlockStateVariant>> getVariants() {
-        this.checkAllPropertyDefinitions();
-        return ImmutableMap.copyOf(this.variants);
+    Map<PropertiesMap, V> getVariants() {
+        this.validate();
+        return Map.copyOf(this.variants);
     }
 
-    private void checkAllPropertyDefinitions() {
+    private void validate() {
         List<Property<?>> list = this.getProperties();
-        Stream<PropertiesMap> stream = Stream.of(PropertiesMap.empty());
+        Stream<PropertiesMap> stream = Stream.of(PropertiesMap.EMPTY);
         for (Property<?> lv : list) {
             stream = stream.flatMap(propertiesMap -> lv.stream().map(propertiesMap::withValue));
         }
-        List list2 = stream.filter(propertiesMap -> !this.variants.containsKey(propertiesMap)).collect(Collectors.toList());
+        List<PropertiesMap> list2 = stream.filter(propertiesMap -> !this.variants.containsKey(propertiesMap)).toList();
         if (!list2.isEmpty()) {
             throw new IllegalStateException("Missing definition for properties: " + String.valueOf(list2));
         }
@@ -53,29 +53,49 @@ public abstract class BlockStateVariantMap {
 
     abstract List<Property<?>> getProperties();
 
-    public static <T1 extends Comparable<T1>> SingleProperty<T1> create(Property<T1> property) {
-        return new SingleProperty<T1>(property);
+    public static <T1 extends Comparable<T1>> SingleProperty<WeightedVariant, T1> models(Property<T1> property) {
+        return new SingleProperty(property);
     }
 
-    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>> DoubleProperty<T1, T2> create(Property<T1> first, Property<T2> second) {
-        return new DoubleProperty<T1, T2>(first, second);
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>> DoubleProperty<WeightedVariant, T1, T2> models(Property<T1> property1, Property<T2> property2) {
+        return new DoubleProperty(property1, property2);
     }
 
-    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>> TripleProperty<T1, T2, T3> create(Property<T1> first, Property<T2> second, Property<T3> third) {
-        return new TripleProperty<T1, T2, T3>(first, second, third);
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>> TripleProperty<WeightedVariant, T1, T2, T3> models(Property<T1> property1, Property<T2> property2, Property<T3> property3) {
+        return new TripleProperty(property1, property2, property3);
     }
 
-    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>> QuadrupleProperty<T1, T2, T3, T4> create(Property<T1> first, Property<T2> second, Property<T3> third, Property<T4> fourth) {
-        return new QuadrupleProperty<T1, T2, T3, T4>(first, second, third, fourth);
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>> QuadrupleProperty<WeightedVariant, T1, T2, T3, T4> models(Property<T1> property1, Property<T2> property2, Property<T3> property3, Property<T4> property4) {
+        return new QuadrupleProperty(property1, property2, property3, property4);
     }
 
-    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>, T5 extends Comparable<T5>> QuintupleProperty<T1, T2, T3, T4, T5> create(Property<T1> first, Property<T2> second, Property<T3> third, Property<T4> fourth, Property<T5> fifth) {
-        return new QuintupleProperty<T1, T2, T3, T4, T5>(first, second, third, fourth, fifth);
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>, T5 extends Comparable<T5>> QuintupleProperty<WeightedVariant, T1, T2, T3, T4, T5> models(Property<T1> property1, Property<T2> property2, Property<T3> property3, Property<T4> property4, Property<T5> property5) {
+        return new QuintupleProperty(property1, property2, property3, property4, property5);
+    }
+
+    public static <T1 extends Comparable<T1>> SingleProperty<ModelVariantOperator, T1> operations(Property<T1> property) {
+        return new SingleProperty(property);
+    }
+
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>> DoubleProperty<ModelVariantOperator, T1, T2> operations(Property<T1> property1, Property<T2> property2) {
+        return new DoubleProperty(property1, property2);
+    }
+
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>> TripleProperty<ModelVariantOperator, T1, T2, T3> operations(Property<T1> property1, Property<T2> property2, Property<T3> property3) {
+        return new TripleProperty(property1, property2, property3);
+    }
+
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>> QuadrupleProperty<ModelVariantOperator, T1, T2, T3, T4> operations(Property<T1> property1, Property<T2> property2, Property<T3> property3, Property<T4> property4) {
+        return new QuadrupleProperty(property1, property2, property3, property4);
+    }
+
+    public static <T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>, T5 extends Comparable<T5>> QuintupleProperty<ModelVariantOperator, T1, T2, T3, T4, T5> operations(Property<T1> property1, Property<T2> property2, Property<T3> property3, Property<T4> property4, Property<T5> property5) {
+        return new QuintupleProperty(property1, property2, property3, property4, property5);
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class SingleProperty<T1 extends Comparable<T1>>
-    extends BlockStateVariantMap {
+    public static class SingleProperty<V, T1 extends Comparable<T1>>
+    extends BlockStateVariantMap<V> {
         private final Property<T1> property;
 
         SingleProperty(Property<T1> property) {
@@ -84,33 +104,24 @@ public abstract class BlockStateVariantMap {
 
         @Override
         public List<Property<?>> getProperties() {
-            return ImmutableList.of(this.property);
+            return List.of(this.property);
         }
 
-        public SingleProperty<T1> register(T1 value, List<BlockStateVariant> variants) {
-            PropertiesMap lv = PropertiesMap.withValues(this.property.createValue(value));
-            this.register(lv, variants);
+        public SingleProperty<V, T1> register(T1 property, V variant) {
+            PropertiesMap lv = PropertiesMap.withValues(this.property.createValue(property));
+            this.register(lv, variant);
             return this;
         }
 
-        public SingleProperty<T1> register(T1 value, BlockStateVariant variant) {
-            return this.register(value, Collections.singletonList(variant));
-        }
-
-        public BlockStateVariantMap register(Function<T1, BlockStateVariant> variantFactory) {
-            this.property.getValues().forEach(value -> this.register(value, (BlockStateVariant)variantFactory.apply(value)));
-            return this;
-        }
-
-        public BlockStateVariantMap registerVariants(Function<T1, List<BlockStateVariant>> variantFactory) {
-            this.property.getValues().forEach(value -> this.register(value, (List<BlockStateVariant>)((List)variantFactory.apply(value))));
+        public BlockStateVariantMap<V> generate(Function<T1, V> variantFactory) {
+            this.property.getValues().forEach(value -> this.register(value, variantFactory.apply(value)));
             return this;
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class DoubleProperty<T1 extends Comparable<T1>, T2 extends Comparable<T2>>
-    extends BlockStateVariantMap {
+    public static class DoubleProperty<V, T1 extends Comparable<T1>, T2 extends Comparable<T2>>
+    extends BlockStateVariantMap<V> {
         private final Property<T1> first;
         private final Property<T2> second;
 
@@ -121,33 +132,24 @@ public abstract class BlockStateVariantMap {
 
         @Override
         public List<Property<?>> getProperties() {
-            return ImmutableList.of(this.first, this.second);
+            return List.of(this.first, this.second);
         }
 
-        public DoubleProperty<T1, T2> register(T1 firstValue, T2 secondValue, List<BlockStateVariant> variants) {
-            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstValue), this.second.createValue(secondValue));
-            this.register(lv, variants);
+        public DoubleProperty<V, T1, T2> register(T1 firstProperty, T2 secondProperty, V variant) {
+            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstProperty), this.second.createValue(secondProperty));
+            this.register(lv, variant);
             return this;
         }
 
-        public DoubleProperty<T1, T2> register(T1 firstValue, T2 secondValue, BlockStateVariant variant) {
-            return this.register(firstValue, secondValue, Collections.singletonList(variant));
-        }
-
-        public BlockStateVariantMap register(BiFunction<T1, T2, BlockStateVariant> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.register(firstValue, secondValue, (BlockStateVariant)variantFactory.apply(firstValue, secondValue))));
-            return this;
-        }
-
-        public BlockStateVariantMap registerVariants(BiFunction<T1, T2, List<BlockStateVariant>> variantsFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.register(firstValue, secondValue, (List)variantsFactory.apply(firstValue, secondValue))));
+        public BlockStateVariantMap<V> generate(BiFunction<T1, T2, V> variantFactory) {
+            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.register(firstValue, secondValue, variantFactory.apply(firstValue, secondValue))));
             return this;
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class TripleProperty<T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>>
-    extends BlockStateVariantMap {
+    public static class TripleProperty<V, T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>>
+    extends BlockStateVariantMap<V> {
         private final Property<T1> first;
         private final Property<T2> second;
         private final Property<T3> third;
@@ -160,33 +162,24 @@ public abstract class BlockStateVariantMap {
 
         @Override
         public List<Property<?>> getProperties() {
-            return ImmutableList.of(this.first, this.second, this.third);
+            return List.of(this.first, this.second, this.third);
         }
 
-        public TripleProperty<T1, T2, T3> register(T1 firstValue, T2 secondValue, T3 thirdValue, List<BlockStateVariant> variants) {
-            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstValue), this.second.createValue(secondValue), this.third.createValue(thirdValue));
-            this.register(lv, variants);
+        public TripleProperty<V, T1, T2, T3> register(T1 firstProperty, T2 secondProperty, T3 thirdProperty, V variant) {
+            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstProperty), this.second.createValue(secondProperty), this.third.createValue(thirdProperty));
+            this.register(lv, variant);
             return this;
         }
 
-        public TripleProperty<T1, T2, T3> register(T1 firstValue, T2 secondValue, T3 thirdValue, BlockStateVariant variant) {
-            return this.register(firstValue, secondValue, thirdValue, Collections.singletonList(variant));
-        }
-
-        public BlockStateVariantMap register(TriFunction<T1, T2, T3, BlockStateVariant> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.register(firstValue, secondValue, thirdValue, (BlockStateVariant)variantFactory.apply(firstValue, secondValue, thirdValue)))));
-            return this;
-        }
-
-        public BlockStateVariantMap registerVariants(TriFunction<T1, T2, T3, List<BlockStateVariant>> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.register(firstValue, secondValue, thirdValue, (List)variantFactory.apply(firstValue, secondValue, thirdValue)))));
+        public BlockStateVariantMap<V> generate(Function3<T1, T2, T3, V> variantFactory) {
+            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.register(firstValue, secondValue, thirdValue, variantFactory.apply(firstValue, secondValue, thirdValue)))));
             return this;
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class QuadrupleProperty<T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>>
-    extends BlockStateVariantMap {
+    public static class QuadrupleProperty<V, T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>>
+    extends BlockStateVariantMap<V> {
         private final Property<T1> first;
         private final Property<T2> second;
         private final Property<T3> third;
@@ -201,33 +194,24 @@ public abstract class BlockStateVariantMap {
 
         @Override
         public List<Property<?>> getProperties() {
-            return ImmutableList.of(this.first, this.second, this.third, this.fourth);
+            return List.of(this.first, this.second, this.third, this.fourth);
         }
 
-        public QuadrupleProperty<T1, T2, T3, T4> register(T1 firstValue, T2 secondValue, T3 thirdValue, T4 fourthValue, List<BlockStateVariant> variants) {
-            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstValue), this.second.createValue(secondValue), this.third.createValue(thirdValue), this.fourth.createValue(fourthValue));
-            this.register(lv, variants);
+        public QuadrupleProperty<V, T1, T2, T3, T4> register(T1 firstProperty, T2 secondProperty, T3 thirdProperty, T4 fourthProperty, V variant) {
+            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstProperty), this.second.createValue(secondProperty), this.third.createValue(thirdProperty), this.fourth.createValue(fourthProperty));
+            this.register(lv, variant);
             return this;
         }
 
-        public QuadrupleProperty<T1, T2, T3, T4> register(T1 firstValue, T2 secondValue, T3 thirdValue, T4 fourthValue, BlockStateVariant variant) {
-            return this.register(firstValue, secondValue, thirdValue, fourthValue, Collections.singletonList(variant));
-        }
-
-        public BlockStateVariantMap register(QuadFunction<T1, T2, T3, T4, BlockStateVariant> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.fourth.getValues().forEach(fourthValue -> this.register(firstValue, secondValue, thirdValue, fourthValue, (BlockStateVariant)variantFactory.apply(firstValue, secondValue, thirdValue, fourthValue))))));
-            return this;
-        }
-
-        public BlockStateVariantMap registerVariants(QuadFunction<T1, T2, T3, T4, List<BlockStateVariant>> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.fourth.getValues().forEach(fourthValue -> this.register(firstValue, secondValue, thirdValue, fourthValue, (List)variantFactory.apply(firstValue, secondValue, thirdValue, fourthValue))))));
+        public BlockStateVariantMap<V> generate(Function4<T1, T2, T3, T4, V> variantFactory) {
+            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.fourth.getValues().forEach(fourthValue -> this.register(firstValue, secondValue, thirdValue, fourthValue, variantFactory.apply(firstValue, secondValue, thirdValue, fourthValue))))));
             return this;
         }
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class QuintupleProperty<T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>, T5 extends Comparable<T5>>
-    extends BlockStateVariantMap {
+    public static class QuintupleProperty<V, T1 extends Comparable<T1>, T2 extends Comparable<T2>, T3 extends Comparable<T3>, T4 extends Comparable<T4>, T5 extends Comparable<T5>>
+    extends BlockStateVariantMap<V> {
         private final Property<T1> first;
         private final Property<T2> second;
         private final Property<T3> third;
@@ -244,46 +228,19 @@ public abstract class BlockStateVariantMap {
 
         @Override
         public List<Property<?>> getProperties() {
-            return ImmutableList.of(this.first, this.second, this.third, this.fourth, this.fifth);
+            return List.of(this.first, this.second, this.third, this.fourth, this.fifth);
         }
 
-        public QuintupleProperty<T1, T2, T3, T4, T5> register(T1 firstValue, T2 secondValue, T3 thirdValue, T4 fourthValue, T5 fifthValue, List<BlockStateVariant> variants) {
-            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstValue), this.second.createValue(secondValue), this.third.createValue(thirdValue), this.fourth.createValue(fourthValue), this.fifth.createValue(fifthValue));
-            this.register(lv, variants);
+        public QuintupleProperty<V, T1, T2, T3, T4, T5> register(T1 firstProperty, T2 secondProperty, T3 thirdProperty, T4 fourthProperty, T5 fifthProperty, V variant) {
+            PropertiesMap lv = PropertiesMap.withValues(this.first.createValue(firstProperty), this.second.createValue(secondProperty), this.third.createValue(thirdProperty), this.fourth.createValue(fourthProperty), this.fifth.createValue(fifthProperty));
+            this.register(lv, variant);
             return this;
         }
 
-        public QuintupleProperty<T1, T2, T3, T4, T5> register(T1 firstValue, T2 secondValue, T3 thirdValue, T4 fourthValue, T5 fifthValue, BlockStateVariant variant) {
-            return this.register(firstValue, secondValue, thirdValue, fourthValue, fifthValue, Collections.singletonList(variant));
-        }
-
-        public BlockStateVariantMap register(QuintFunction<T1, T2, T3, T4, T5, BlockStateVariant> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.fourth.getValues().forEach(fourthValue -> this.fifth.getValues().forEach(fifthValue -> this.register(firstValue, secondValue, thirdValue, fourthValue, fifthValue, (BlockStateVariant)variantFactory.apply(firstValue, secondValue, thirdValue, fourthValue, fifthValue)))))));
+        public BlockStateVariantMap<V> generate(Function5<T1, T2, T3, T4, T5, V> variantFactory) {
+            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.fourth.getValues().forEach(fourthValue -> this.fifth.getValues().forEach(fifthValue -> this.register(firstValue, secondValue, thirdValue, fourthValue, fifthValue, variantFactory.apply(firstValue, secondValue, thirdValue, fourthValue, fifthValue)))))));
             return this;
         }
-
-        public BlockStateVariantMap registerVariants(QuintFunction<T1, T2, T3, T4, T5, List<BlockStateVariant>> variantFactory) {
-            this.first.getValues().forEach(firstValue -> this.second.getValues().forEach(secondValue -> this.third.getValues().forEach(thirdValue -> this.fourth.getValues().forEach(fourthValue -> this.fifth.getValues().forEach(fifthValue -> this.register(firstValue, secondValue, thirdValue, fourthValue, fifthValue, (List)variantFactory.apply(firstValue, secondValue, thirdValue, fourthValue, fifthValue)))))));
-            return this;
-        }
-    }
-
-    @FunctionalInterface
-    @Environment(value=EnvType.CLIENT)
-    public static interface QuintFunction<P1, P2, P3, P4, P5, R> {
-        public R apply(P1 var1, P2 var2, P3 var3, P4 var4, P5 var5);
-    }
-
-    @FunctionalInterface
-    @Environment(value=EnvType.CLIENT)
-    public static interface QuadFunction<P1, P2, P3, P4, R> {
-        public R apply(P1 var1, P2 var2, P3 var3, P4 var4);
-    }
-
-    @FunctionalInterface
-    @Environment(value=EnvType.CLIENT)
-    public static interface TriFunction<P1, P2, P3, R> {
-        public R apply(P1 var1, P2 var2, P3 var3);
     }
 }
 

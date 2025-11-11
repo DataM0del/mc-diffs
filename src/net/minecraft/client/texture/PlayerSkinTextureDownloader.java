@@ -24,9 +24,9 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
+import net.minecraft.util.path.PathUtil;
 import org.slf4j.Logger;
 
 @Environment(value=EnvType.CLIENT)
@@ -90,7 +90,7 @@ public class PlayerSkinTextureDownloader {
     private static CompletableFuture<Identifier> registerTexture(Identifier textureId, NativeImage image) {
         MinecraftClient lv = MinecraftClient.getInstance();
         return CompletableFuture.supplyAsync(() -> {
-            lv.getTextureManager().registerTexture(textureId, new NativeImageBackedTexture(image));
+            lv.getTextureManager().registerTexture(textureId, new NativeImageBackedTexture(textureId::toString, image));
             return textureId;
         }, lv);
     }

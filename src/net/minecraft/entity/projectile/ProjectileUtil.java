@@ -119,7 +119,7 @@ public final class ProjectileUtil {
         return new EntityHitResult(lv, (Vec3d)optional.get());
     }
 
-    public static void setRotationFromVelocity(Entity entity, float delta) {
+    public static void setRotationFromVelocity(Entity entity, float tickProgress) {
         Vec3d lv = entity.getVelocity();
         if (lv.lengthSquared() == 0.0) {
             return;
@@ -127,20 +127,20 @@ public final class ProjectileUtil {
         double d = lv.horizontalLength();
         entity.setYaw((float)(MathHelper.atan2(lv.z, lv.x) * 57.2957763671875) + 90.0f);
         entity.setPitch((float)(MathHelper.atan2(d, lv.y) * 57.2957763671875) - 90.0f);
-        while (entity.getPitch() - entity.prevPitch < -180.0f) {
-            entity.prevPitch -= 360.0f;
+        while (entity.getPitch() - entity.lastPitch < -180.0f) {
+            entity.lastPitch -= 360.0f;
         }
-        while (entity.getPitch() - entity.prevPitch >= 180.0f) {
-            entity.prevPitch += 360.0f;
+        while (entity.getPitch() - entity.lastPitch >= 180.0f) {
+            entity.lastPitch += 360.0f;
         }
-        while (entity.getYaw() - entity.prevYaw < -180.0f) {
-            entity.prevYaw -= 360.0f;
+        while (entity.getYaw() - entity.lastYaw < -180.0f) {
+            entity.lastYaw -= 360.0f;
         }
-        while (entity.getYaw() - entity.prevYaw >= 180.0f) {
-            entity.prevYaw += 360.0f;
+        while (entity.getYaw() - entity.lastYaw >= 180.0f) {
+            entity.lastYaw += 360.0f;
         }
-        entity.setPitch(MathHelper.lerp(delta, entity.prevPitch, entity.getPitch()));
-        entity.setYaw(MathHelper.lerp(delta, entity.prevYaw, entity.getYaw()));
+        entity.setPitch(MathHelper.lerp(tickProgress, entity.lastPitch, entity.getPitch()));
+        entity.setYaw(MathHelper.lerp(tickProgress, entity.lastYaw, entity.getYaw()));
     }
 
     public static Hand getHandPossiblyHolding(LivingEntity entity, Item item) {

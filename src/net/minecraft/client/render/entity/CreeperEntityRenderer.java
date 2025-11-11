@@ -66,7 +66,7 @@ extends MobEntityRenderer<CreeperEntity, CreeperEntityRenderState, CreeperEntity
     @Override
     public void updateRenderState(CreeperEntity arg, CreeperEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
-        arg2.fuseTime = arg.getClientFuseTime(f);
+        arg2.fuseTime = arg.getLerpedFuseTime(f);
         arg2.charged = arg.isCharged();
     }
 

@@ -4,6 +4,7 @@
 package net.minecraft.block;
 
 import com.mojang.serialization.MapCodec;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.BigDripleafBlock;
@@ -26,6 +27,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockLocating;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
@@ -39,11 +41,7 @@ implements Fertilizable,
 Waterloggable {
     public static final MapCodec<BigDripleafStemBlock> CODEC = BigDripleafStemBlock.createCodec(BigDripleafStemBlock::new);
     private static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
-    private static final int field_31021 = 6;
-    protected static final VoxelShape NORTH_SHAPE = Block.createCuboidShape(5.0, 0.0, 9.0, 11.0, 16.0, 15.0);
-    protected static final VoxelShape SOUTH_SHAPE = Block.createCuboidShape(5.0, 0.0, 1.0, 11.0, 16.0, 7.0);
-    protected static final VoxelShape EAST_SHAPE = Block.createCuboidShape(1.0, 0.0, 5.0, 7.0, 16.0, 11.0);
-    protected static final VoxelShape WEST_SHAPE = Block.createCuboidShape(9.0, 0.0, 5.0, 15.0, 16.0, 11.0);
+    private static final Map<Direction, VoxelShape> SHAPES_BY_DIRECTION = VoxelShapes.createHorizontalFacingShapeMap(Block.createColumnShape(6.0, 0.0, 16.0).offset(0.0, 0.0, 0.25).simplify());
 
     public MapCodec<BigDripleafStemBlock> getCodec() {
         return CODEC;
@@ -56,19 +54,7 @@ Waterloggable {
 
     @Override
     protected VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        switch ((Direction)state.get(FACING)) {
-            case SOUTH: {
-                return SOUTH_SHAPE;
-            }
-            default: {
-                return NORTH_SHAPE;
-            }
-            case WEST: {
-                return WEST_SHAPE;
-            }
-            case EAST: 
-        }
-        return EAST_SHAPE;
+        return SHAPES_BY_DIRECTION.get(state.get(FACING));
     }
 
     @Override

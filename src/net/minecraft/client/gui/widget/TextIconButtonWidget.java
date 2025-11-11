@@ -97,8 +97,8 @@ extends ButtonWidget {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.renderWidget(context, mouseX, mouseY, delta);
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+            super.renderWidget(context, mouseX, mouseY, deltaTicks);
             int k = this.getX() + this.getWidth() - this.textureWidth - 2;
             int l = this.getY() + this.getHeight() / 2 - this.textureHeight / 2;
             context.drawGuiTexture(RenderLayer::getGuiTextured, this.texture, k, l, this.textureWidth, this.textureHeight);
@@ -121,8 +121,8 @@ extends ButtonWidget {
         }
 
         @Override
-        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-            super.renderWidget(context, mouseX, mouseY, delta);
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+            super.renderWidget(context, mouseX, mouseY, deltaTicks);
             int k = this.getX() + this.getWidth() / 2 - this.textureWidth / 2;
             int l = this.getY() + this.getHeight() / 2 - this.textureHeight / 2;
             context.drawGuiTexture(RenderLayer::getGuiTextured, this.texture, k, l, this.textureWidth, this.textureHeight);

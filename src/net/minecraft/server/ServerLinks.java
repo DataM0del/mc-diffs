@@ -63,7 +63,7 @@ public record ServerLinks(List<Entry> entries) {
         }
 
         static {
-            FROM_ID = ValueLists.createIdToValueFunction(known -> known.id, Known.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            FROM_ID = ValueLists.createIndexToValueFunction(known -> known.id, Known.values(), ValueLists.OutOfBoundsHandling.ZERO);
             CODEC = PacketCodecs.indexed(FROM_ID, known -> known.id);
         }
     }

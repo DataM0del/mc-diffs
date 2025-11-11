@@ -15,8 +15,8 @@ import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.Arm;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,12 +26,12 @@ public record FishingRodCastProperty() implements BooleanProperty
     public static final MapCodec<FishingRodCastProperty> CODEC = MapCodec.unit(new FishingRodCastProperty());
 
     @Override
-    public boolean getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ModelTransformationMode modelTransformationMode) {
-        if (user instanceof PlayerEntity) {
-            PlayerEntity lv = (PlayerEntity)user;
+    public boolean test(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity entity, int seed, ItemDisplayContext displayContext) {
+        if (entity instanceof PlayerEntity) {
+            PlayerEntity lv = (PlayerEntity)entity;
             if (lv.fishHook != null) {
                 Arm lv2 = FishingBobberEntityRenderer.getArmHoldingRod(lv);
-                return user.getStackInArm(lv2) == stack;
+                return entity.getStackInArm(lv2) == stack;
             }
         }
         return false;

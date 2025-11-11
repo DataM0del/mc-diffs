@@ -13,8 +13,8 @@ import net.minecraft.datafixer.TypeReferences;
 
 public class CauldronRenameFix
 extends DataFix {
-    public CauldronRenameFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType);
+    public CauldronRenameFix(Schema schema, boolean bl) {
+        super(schema, bl);
     }
 
     private static Dynamic<?> rename(Dynamic<?> cauldronDynamic) {

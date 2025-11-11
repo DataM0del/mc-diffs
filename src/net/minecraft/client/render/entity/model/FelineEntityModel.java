@@ -61,16 +61,16 @@ extends EntityModel<T> {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         Dilation lv3 = new Dilation(-0.02f);
-        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().cuboid("main", -2.5f, -2.0f, -3.0f, 5.0f, 4.0f, 5.0f, dilation).cuboid(EntityModelPartNames.NOSE, -1.5f, -0.001f, -4.0f, 3, 2, 2, dilation, 0, 24).cuboid("ear1", -2.0f, -3.0f, 0.0f, 1, 1, 2, dilation, 0, 10).cuboid("ear2", 1.0f, -3.0f, 0.0f, 1, 1, 2, dilation, 6, 10), ModelTransform.pivot(0.0f, 15.0f, -9.0f));
+        lv2.addChild(EntityModelPartNames.HEAD, ModelPartBuilder.create().cuboid("main", -2.5f, -2.0f, -3.0f, 5.0f, 4.0f, 5.0f, dilation).cuboid(EntityModelPartNames.NOSE, -1.5f, -0.001f, -4.0f, 3, 2, 2, dilation, 0, 24).cuboid("ear1", -2.0f, -3.0f, 0.0f, 1, 1, 2, dilation, 0, 10).cuboid("ear2", 1.0f, -3.0f, 0.0f, 1, 1, 2, dilation, 6, 10), ModelTransform.origin(0.0f, 15.0f, -9.0f));
         lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(20, 0).cuboid(-2.0f, 3.0f, -8.0f, 4.0f, 16.0f, 6.0f, dilation), ModelTransform.of(0.0f, 12.0f, -10.0f, 1.5707964f, 0.0f, 0.0f));
         lv2.addChild(TAIL1, ModelPartBuilder.create().uv(0, 15).cuboid(-0.5f, 0.0f, 0.0f, 1.0f, 8.0f, 1.0f, dilation), ModelTransform.of(0.0f, 15.0f, 8.0f, 0.9f, 0.0f, 0.0f));
-        lv2.addChild(TAIL2, ModelPartBuilder.create().uv(4, 15).cuboid(-0.5f, 0.0f, 0.0f, 1.0f, 8.0f, 1.0f, lv3), ModelTransform.pivot(0.0f, 20.0f, 14.0f));
+        lv2.addChild(TAIL2, ModelPartBuilder.create().uv(4, 15).cuboid(-0.5f, 0.0f, 0.0f, 1.0f, 8.0f, 1.0f, lv3), ModelTransform.origin(0.0f, 20.0f, 14.0f));
         ModelPartBuilder lv4 = ModelPartBuilder.create().uv(8, 13).cuboid(-1.0f, 0.0f, 1.0f, 2.0f, 6.0f, 2.0f, dilation);
-        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv4, ModelTransform.pivot(1.1f, 18.0f, 5.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv4, ModelTransform.pivot(-1.1f, 18.0f, 5.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_HIND_LEG, lv4, ModelTransform.origin(1.1f, 18.0f, 5.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_HIND_LEG, lv4, ModelTransform.origin(-1.1f, 18.0f, 5.0f));
         ModelPartBuilder lv5 = ModelPartBuilder.create().uv(40, 0).cuboid(-1.0f, 0.0f, 0.0f, 2.0f, 10.0f, 2.0f, dilation);
-        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv5, ModelTransform.pivot(1.2f, 14.1f, -5.0f));
-        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv5, ModelTransform.pivot(-1.2f, 14.1f, -5.0f));
+        lv2.addChild(EntityModelPartNames.LEFT_FRONT_LEG, lv5, ModelTransform.origin(1.2f, 14.1f, -5.0f));
+        lv2.addChild(EntityModelPartNames.RIGHT_FRONT_LEG, lv5, ModelTransform.origin(-1.2f, 14.1f, -5.0f));
         return lv;
     }
 
@@ -79,25 +79,25 @@ extends EntityModel<T> {
         super.setAngles(arg);
         float f = ((FelineEntityRenderState)arg).ageScale;
         if (((FelineEntityRenderState)arg).inSneakingPose) {
-            this.body.pivotY += 1.0f * f;
-            this.head.pivotY += 2.0f * f;
-            this.upperTail.pivotY += 1.0f * f;
-            this.lowerTail.pivotY += -4.0f * f;
-            this.lowerTail.pivotZ += 2.0f * f;
+            this.body.originY += 1.0f * f;
+            this.head.originY += 2.0f * f;
+            this.upperTail.originY += 1.0f * f;
+            this.lowerTail.originY += -4.0f * f;
+            this.lowerTail.originZ += 2.0f * f;
             this.upperTail.pitch = 1.5707964f;
             this.lowerTail.pitch = 1.5707964f;
         } else if (((FelineEntityRenderState)arg).sprinting) {
-            this.lowerTail.pivotY = this.upperTail.pivotY;
-            this.lowerTail.pivotZ += 2.0f * f;
+            this.lowerTail.originY = this.upperTail.originY;
+            this.lowerTail.originZ += 2.0f * f;
             this.upperTail.pitch = 1.5707964f;
             this.lowerTail.pitch = 1.5707964f;
         }
         this.head.pitch = ((FelineEntityRenderState)arg).pitch * ((float)Math.PI / 180);
-        this.head.yaw = ((FelineEntityRenderState)arg).yawDegrees * ((float)Math.PI / 180);
+        this.head.yaw = ((FelineEntityRenderState)arg).relativeHeadYaw * ((float)Math.PI / 180);
         if (!((FelineEntityRenderState)arg).inSittingPose) {
             this.body.pitch = 1.5707964f;
-            float g = ((FelineEntityRenderState)arg).limbAmplitudeMultiplier;
-            float h = ((FelineEntityRenderState)arg).limbFrequency;
+            float g = ((FelineEntityRenderState)arg).limbSwingAmplitude;
+            float h = ((FelineEntityRenderState)arg).limbSwingAnimationProgress;
             if (((FelineEntityRenderState)arg).sprinting) {
                 this.leftHindLeg.pitch = MathHelper.cos(h * 0.6662f) * g;
                 this.rightHindLeg.pitch = MathHelper.cos(h * 0.6662f + 0.3f) * g;
@@ -114,28 +114,28 @@ extends EntityModel<T> {
         }
         if (((FelineEntityRenderState)arg).inSittingPose) {
             this.body.pitch = 0.7853982f;
-            this.body.pivotY += -4.0f * f;
-            this.body.pivotZ += 5.0f * f;
-            this.head.pivotY += -3.3f * f;
-            this.head.pivotZ += 1.0f * f;
-            this.upperTail.pivotY += 8.0f * f;
-            this.upperTail.pivotZ += -2.0f * f;
-            this.lowerTail.pivotY += 2.0f * f;
-            this.lowerTail.pivotZ += -0.8f * f;
+            this.body.originY += -4.0f * f;
+            this.body.originZ += 5.0f * f;
+            this.head.originY += -3.3f * f;
+            this.head.originZ += 1.0f * f;
+            this.upperTail.originY += 8.0f * f;
+            this.upperTail.originZ += -2.0f * f;
+            this.lowerTail.originY += 2.0f * f;
+            this.lowerTail.originZ += -0.8f * f;
             this.upperTail.pitch = 1.7278761f;
             this.lowerTail.pitch = 2.670354f;
             this.leftFrontLeg.pitch = -0.15707964f;
-            this.leftFrontLeg.pivotY += 2.0f * f;
-            this.leftFrontLeg.pivotZ -= 2.0f * f;
+            this.leftFrontLeg.originY += 2.0f * f;
+            this.leftFrontLeg.originZ -= 2.0f * f;
             this.rightFrontLeg.pitch = -0.15707964f;
-            this.rightFrontLeg.pivotY += 2.0f * f;
-            this.rightFrontLeg.pivotZ -= 2.0f * f;
+            this.rightFrontLeg.originY += 2.0f * f;
+            this.rightFrontLeg.originZ -= 2.0f * f;
             this.leftHindLeg.pitch = -1.5707964f;
-            this.leftHindLeg.pivotY += 3.0f * f;
-            this.leftHindLeg.pivotZ -= 4.0f * f;
+            this.leftHindLeg.originY += 3.0f * f;
+            this.leftHindLeg.originZ -= 4.0f * f;
             this.rightHindLeg.pitch = -1.5707964f;
-            this.rightHindLeg.pivotY += 3.0f * f;
-            this.rightHindLeg.pivotZ -= 4.0f * f;
+            this.rightHindLeg.originY += 3.0f * f;
+            this.rightHindLeg.originZ -= 4.0f * f;
         }
         if (((FelineEntityRenderState)arg).sleepAnimationProgress > 0.0f) {
             this.head.roll = MathHelper.lerpAngleDegrees(((FelineEntityRenderState)arg).sleepAnimationProgress, this.head.roll, -1.2707963f);
@@ -143,12 +143,12 @@ extends EntityModel<T> {
             this.leftFrontLeg.pitch = -1.2707963f;
             this.rightFrontLeg.pitch = -0.47079635f;
             this.rightFrontLeg.roll = -0.2f;
-            this.rightFrontLeg.pivotX += f;
+            this.rightFrontLeg.originX += f;
             this.leftHindLeg.pitch = -0.4f;
             this.rightHindLeg.pitch = 0.5f;
             this.rightHindLeg.roll = -0.5f;
-            this.rightHindLeg.pivotX += 0.8f * f;
-            this.rightHindLeg.pivotY += 2.0f * f;
+            this.rightHindLeg.originX += 0.8f * f;
+            this.rightHindLeg.originY += 2.0f * f;
             this.upperTail.pitch = MathHelper.lerpAngleDegrees(((FelineEntityRenderState)arg).tailCurlAnimationProgress, this.upperTail.pitch, 0.8f);
             this.lowerTail.pitch = MathHelper.lerpAngleDegrees(((FelineEntityRenderState)arg).tailCurlAnimationProgress, this.lowerTail.pitch, -0.4f);
         }

@@ -3,11 +3,11 @@
  */
 package net.minecraft.entity.passive;
 
-import com.google.common.collect.Maps;
-import java.util.Arrays;
 import java.util.Map;
-import java.util.stream.Collectors;
 import net.minecraft.block.BlockState;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EntityData;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
@@ -31,11 +31,13 @@ import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
+import net.minecraft.entity.passive.SheepColors;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.LootTables;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -44,13 +46,14 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.Biome;
 import net.minecraft.world.event.GameEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -59,7 +62,9 @@ extends AnimalEntity
 implements Shearable {
     private static final int MAX_GRASS_TIMER = 40;
     private static final TrackedData<Byte> COLOR = DataTracker.registerData(SheepEntity.class, TrackedDataHandlerRegistry.BYTE);
-    private static final Map<DyeColor, Integer> COLORS = Maps.newEnumMap(Arrays.stream(DyeColor.values()).collect(Collectors.toMap(color -> color, SheepEntity::getDyedColor)));
+    private static final Map<DyeColor, Integer> COLORS = Util.mapEnum(DyeColor.class, SheepEntity::getDyedColor);
+    private static final DyeColor DEFAULT_COLOR = DyeColor.WHITE;
+    private static final boolean DEFAULT_SHEARED = false;
     private int eatGrassTimer;
     private EatGrassGoal eatGrassGoal;
 
@@ -132,7 +137,7 @@ implements Shearable {
         }
     }
 
-    public float getNeckAngle(float delta) {
+    public float getNeckAngle(float tickProgress) {
         if (this.eatGrassTimer <= 0) {
             return 0.0f;
         }
@@ -140,20 +145,20 @@ implements Shearable {
             return 1.0f;
         }
         if (this.eatGrassTimer < 4) {
-            return ((float)this.eatGrassTimer - delta) / 4.0f;
+            return ((float)this.eatGrassTimer - tickProgress) / 4.0f;
         }
-        return -((float)(this.eatGrassTimer - 40) - delta) / 4.0f;
+        return -((float)(this.eatGrassTimer - 40) - tickProgress) / 4.0f;
     }
 
-    public float getHeadAngle(float delta) {
+    public float getHeadAngle(float tickProgress) {
         if (this.eatGrassTimer > 4 && this.eatGrassTimer <= 36) {
-            float g = ((float)(this.eatGrassTimer - 4) - delta) / 32.0f;
+            float g = ((float)(this.eatGrassTimer - 4) - tickProgress) / 32.0f;
             return 0.62831855f + 0.21991149f * MathHelper.sin(g * 28.7f);
         }
         if (this.eatGrassTimer > 0) {
             return 0.62831855f;
         }
-        return this.getPitch() * ((float)Math.PI / 180);
+        return this.getLerpedPitch(tickProgress) * ((float)Math.PI / 180);
     }
 
     @Override
@@ -176,11 +181,11 @@ implements Shearable {
     }
 
     @Override
-    public void sheared(ServerWorld world, SoundCategory shearedSoundCategory, ItemStack shears) {
-        world.playSoundFromEntity(null, this, SoundEvents.ENTITY_SHEEP_SHEAR, shearedSoundCategory, 1.0f, 1.0f);
-        this.forEachShearedItem(world, LootTables.SHEEP_SHEARING, shears, (arg, arg2) -> {
-            for (int i = 0; i < arg2.getCount(); ++i) {
-                ItemEntity lv = this.dropStack((ServerWorld)arg, arg2.copyWithCount(1), 1.0f);
+    public void sheared(ServerWorld world2, SoundCategory shearedSoundCategory, ItemStack shears) {
+        world2.playSoundFromEntity(null, this, SoundEvents.ENTITY_SHEEP_SHEAR, shearedSoundCategory, 1.0f, 1.0f);
+        this.forEachShearedItem(world2, LootTables.SHEEP_SHEARING, shears, (world, stack) -> {
+            for (int i = 0; i < stack.getCount(); ++i) {
+                ItemEntity lv = this.dropStack((ServerWorld)world, stack.copyWithCount(1), 1.0f);
                 if (lv == null) continue;
                 lv.setVelocity(lv.getVelocity().add((this.random.nextFloat() - this.random.nextFloat()) * 0.1f, this.random.nextFloat() * 0.05f, (this.random.nextFloat() - this.random.nextFloat()) * 0.1f));
             }
@@ -197,14 +202,14 @@ implements Shearable {
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         nbt.putBoolean("Sheared", this.isSheared());
-        nbt.putByte("Color", (byte)this.getColor().getId());
+        nbt.put("Color", DyeColor.INDEX_CODEC, this.getColor());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setSheared(nbt.getBoolean("Sheared"));
-        this.setColor(DyeColor.byId(nbt.getByte("Color")));
+        this.setSheared(nbt.getBoolean("Sheared", false));
+        this.setColor(nbt.get("Color", DyeColor.INDEX_CODEC).orElse(DEFAULT_COLOR));
     }
 
     @Override
@@ -228,12 +233,36 @@ implements Shearable {
     }
 
     public DyeColor getColor() {
-        return DyeColor.byId(this.dataTracker.get(COLOR) & 0xF);
+        return DyeColor.byIndex(this.dataTracker.get(COLOR) & 0xF);
     }
 
     public void setColor(DyeColor color) {
         byte b = this.dataTracker.get(COLOR);
-        this.dataTracker.set(COLOR, (byte)(b & 0xF0 | color.getId() & 0xF));
+        this.dataTracker.set(COLOR, (byte)(b & 0xF0 | color.getIndex() & 0xF));
+    }
+
+    @Override
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.SHEEP_COLOR) {
+            return SheepEntity.castComponentValue(type, this.getColor());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.SHEEP_COLOR);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.SHEEP_COLOR) {
+            this.setColor(SheepEntity.castComponentValue(DataComponentTypes.SHEEP_COLOR, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     public boolean isSheared() {
@@ -249,24 +278,9 @@ implements Shearable {
         }
     }
 
-    public static DyeColor generateDefaultColor(Random random) {
-        int i = random.nextInt(100);
-        if (i < 5) {
-            return DyeColor.BLACK;
-        }
-        if (i < 10) {
-            return DyeColor.GRAY;
-        }
-        if (i < 15) {
-            return DyeColor.LIGHT_GRAY;
-        }
-        if (i < 18) {
-            return DyeColor.BROWN;
-        }
-        if (random.nextInt(500) == 0) {
-            return DyeColor.PINK;
-        }
-        return DyeColor.WHITE;
+    public static DyeColor selectSpawnColor(ServerWorldAccess world, BlockPos pos) {
+        RegistryEntry<Biome> lv = world.getBiome(pos);
+        return SheepColors.select(lv, world.getRandom());
     }
 
     @Override
@@ -293,7 +307,7 @@ implements Shearable {
     @Override
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
-        this.setColor(SheepEntity.generateDefaultColor(world.getRandom()));
+        this.setColor(SheepEntity.selectSpawnColor(world, this.getBlockPos()));
         return super.initialize(world, difficulty, spawnReason, entityData);
     }
 

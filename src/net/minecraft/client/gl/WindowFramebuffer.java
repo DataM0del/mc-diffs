@@ -8,15 +8,18 @@
 package net.minecraft.client.gl;
 
 import com.google.common.collect.ImmutableList;
-import com.mojang.blaze3d.platform.GlConst;
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.textures.GpuTexture;
+import com.mojang.blaze3d.textures.TextureFormat;
 import java.util.List;
 import java.util.Objects;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.util.TextureAllocationException;
+import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)
 public class WindowFramebuffer
@@ -26,69 +29,60 @@ extends Framebuffer {
     static final Size DEFAULT = new Size(854, 480);
 
     public WindowFramebuffer(int width, int height) {
-        super(true);
+        super("Main", true);
         this.init(width, height);
     }
 
     private void init(int width, int height) {
         Size lv = this.findSuitableSize(width, height);
-        this.fbo = GlStateManager.glGenFramebuffers();
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, this.fbo);
-        GlStateManager._bindTexture(this.colorAttachment);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_COLOR_ATTACHMENT0, GlConst.GL_TEXTURE_2D, this.colorAttachment, 0);
-        GlStateManager._bindTexture(this.depthAttachment);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_COMPARE_MODE, 0);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MIN_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_MAG_FILTER, GlConst.GL_NEAREST);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_S, GlConst.GL_CLAMP_TO_EDGE);
-        GlStateManager._texParameter(GlConst.GL_TEXTURE_2D, GlConst.GL_TEXTURE_WRAP_T, GlConst.GL_CLAMP_TO_EDGE);
-        GlStateManager._glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GlConst.GL_DEPTH_ATTACHMENT, GlConst.GL_TEXTURE_2D, this.depthAttachment, 0);
-        GlStateManager._bindTexture(0);
+        if (this.colorAttachment == null || this.depthAttachment == null) {
+            throw new IllegalStateException("Missing color and/or depth textures");
+        }
+        this.colorAttachment.setTextureFilter(FilterMode.NEAREST, false);
+        this.colorAttachment.setAddressMode(AddressMode.CLAMP_TO_EDGE);
+        this.colorAttachment.setTextureFilter(FilterMode.NEAREST, false);
+        this.colorAttachment.setAddressMode(AddressMode.CLAMP_TO_EDGE);
         this.viewportWidth = lv.width;
         this.viewportHeight = lv.height;
         this.textureWidth = lv.width;
         this.textureHeight = lv.height;
-        this.checkFramebufferStatus();
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0);
     }
 
     private Size findSuitableSize(int width, int height) {
-        RenderSystem.assertOnRenderThreadOrInit();
-        this.colorAttachment = TextureUtil.generateTextureId();
-        this.depthAttachment = TextureUtil.generateTextureId();
-        Attachment lv = Attachment.NONE;
-        for (Size lv2 : Size.findCompatible(width, height)) {
-            lv = Attachment.NONE;
-            if (this.supportsColor(lv2)) {
-                lv = lv.with(Attachment.COLOR);
+        RenderSystem.assertOnRenderThread();
+        for (Size lv : Size.findCompatible(width, height)) {
+            if (this.colorAttachment != null) {
+                this.colorAttachment.close();
+                this.colorAttachment = null;
             }
-            if (this.supportsDepth(lv2)) {
-                lv = lv.with(Attachment.DEPTH);
+            if (this.depthAttachment != null) {
+                this.depthAttachment.close();
+                this.depthAttachment = null;
             }
-            if (lv != Attachment.COLOR_DEPTH) continue;
-            return lv2;
+            this.colorAttachment = this.createColorAttachment(lv);
+            this.depthAttachment = this.createDepthAttachment(lv);
+            if (this.colorAttachment == null || this.depthAttachment == null) continue;
+            return lv;
         }
-        throw new RuntimeException("Unrecoverable GL_OUT_OF_MEMORY (allocated attachments = " + lv.name() + ")");
+        throw new RuntimeException("Unrecoverable GL_OUT_OF_MEMORY (" + (this.colorAttachment == null ? "missing color" : "have color") + ", " + (this.depthAttachment == null ? "missing depth" : "have depth") + ")");
     }
 
-    private boolean supportsColor(Size size) {
-        RenderSystem.assertOnRenderThreadOrInit();
-        GlStateManager._getError();
-        GlStateManager._bindTexture(this.colorAttachment);
-        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GlConst.GL_RGBA8, size.width, size.height, 0, GlConst.GL_RGBA, GlConst.GL_UNSIGNED_BYTE, null);
-        return GlStateManager._getError() != GlConst.GL_OUT_OF_MEMORY;
+    @Nullable
+    private GpuTexture createColorAttachment(Size size) {
+        try {
+            return RenderSystem.getDevice().createTexture(() -> this.name + " / Color", TextureFormat.RGBA8, size.width, size.height, 1);
+        } catch (TextureAllocationException lv) {
+            return null;
+        }
     }
 
-    private boolean supportsDepth(Size size) {
-        RenderSystem.assertOnRenderThreadOrInit();
-        GlStateManager._getError();
-        GlStateManager._bindTexture(this.depthAttachment);
-        GlStateManager._texImage2D(GlConst.GL_TEXTURE_2D, 0, GlConst.GL_DEPTH_COMPONENT, size.width, size.height, 0, GlConst.GL_DEPTH_COMPONENT, GlConst.GL_FLOAT, null);
-        return GlStateManager._getError() != GlConst.GL_OUT_OF_MEMORY;
+    @Nullable
+    private GpuTexture createDepthAttachment(Size size) {
+        try {
+            return RenderSystem.getDevice().createTexture(() -> this.name + " / Depth", TextureFormat.DEPTH32, size.width, size.height, 1);
+        } catch (TextureAllocationException lv) {
+            return null;
+        }
     }
 
     @Environment(value=EnvType.CLIENT)
@@ -102,8 +96,8 @@ extends Framebuffer {
         }
 
         static List<Size> findCompatible(int width, int height) {
-            RenderSystem.assertOnRenderThreadOrInit();
-            int k = RenderSystem.maxSupportedTextureSize();
+            RenderSystem.assertOnRenderThread();
+            int k = RenderSystem.getDevice().getMaxTextureSize();
             if (width <= 0 || width > k || height <= 0 || height > k) {
                 return ImmutableList.of(DEFAULT);
             }
@@ -127,24 +121,6 @@ extends Framebuffer {
 
         public String toString() {
             return this.width + "x" + this.height;
-        }
-    }
-
-    @Environment(value=EnvType.CLIENT)
-    static enum Attachment {
-        NONE,
-        COLOR,
-        DEPTH,
-        COLOR_DEPTH;
-
-        private static final Attachment[] VALUES;
-
-        Attachment with(Attachment other) {
-            return VALUES[this.ordinal() | other.ordinal()];
-        }
-
-        static {
-            VALUES = Attachment.values();
         }
     }
 }

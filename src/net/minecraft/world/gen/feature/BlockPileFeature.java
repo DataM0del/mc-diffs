@@ -57,7 +57,7 @@ extends Feature<BlockPileFeatureConfig> {
 
     private void addPileBlock(WorldAccess world, BlockPos pos, Random random, BlockPileFeatureConfig config) {
         if (world.isAir(pos) && this.canPlace(world, pos, random)) {
-            world.setBlockState(pos, config.stateProvider.get(random, pos), Block.NO_REDRAW);
+            world.setBlockState(pos, config.stateProvider.get(random, pos), Block.SKIP_REDRAW_AND_BLOCK_ENTITY_REPLACED_CALLBACK);
         }
     }
 }

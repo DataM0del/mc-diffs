@@ -4,9 +4,13 @@
 package net.minecraft.entity.passive;
 
 import com.mojang.serialization.Codec;
+import io.netty.buffer.ByteBuf;
 import java.util.function.IntFunction;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.ComponentsAccess;
+import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAttachmentType;
 import net.minecraft.entity.EntityAttachments;
@@ -17,7 +21,6 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.SpawnReason;
-import net.minecraft.entity.VariantHolder;
 import net.minecraft.entity.ai.RangedAttackMob;
 import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.ai.goal.AnimalMateGoal;
@@ -48,6 +51,8 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.server.world.ServerWorld;
@@ -59,7 +64,6 @@ import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
-import net.minecraft.world.EntityView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
@@ -67,8 +71,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class LlamaEntity
 extends AbstractDonkeyEntity
-implements VariantHolder<Variant>,
-RangedAttackMob {
+implements RangedAttackMob {
     private static final int MAX_STRENGTH = 5;
     private static final TrackedData<Integer> STRENGTH = DataTracker.registerData(LlamaEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private static final TrackedData<Integer> VARIANT = DataTracker.registerData(LlamaEntity.class, TrackedDataHandlerRegistry.INTEGER);
@@ -104,15 +107,15 @@ RangedAttackMob {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt("Variant", this.getVariant().id);
+        nbt.put("Variant", Variant.INDEX_CODEC, this.getVariant());
         nbt.putInt("Strength", this.getStrength());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        this.setStrength(nbt.getInt("Strength"));
+        this.setStrength(nbt.getInt("Strength", 0));
         super.readCustomDataFromNbt(nbt);
-        this.setVariant(Variant.byId(nbt.getInt("Variant")));
+        this.setVariant(nbt.get("Variant", Variant.INDEX_CODEC).orElse(Variant.DEFAULT));
     }
 
     @Override
@@ -143,14 +146,36 @@ RangedAttackMob {
         builder.add(VARIANT, 0);
     }
 
-    @Override
     public Variant getVariant() {
-        return Variant.byId(this.dataTracker.get(VARIANT));
+        return Variant.byIndex(this.dataTracker.get(VARIANT));
+    }
+
+    private void setVariant(Variant variant) {
+        this.dataTracker.set(VARIANT, variant.index);
     }
 
     @Override
-    public void setVariant(Variant arg) {
-        this.dataTracker.set(VARIANT, arg.id);
+    @Nullable
+    public <T> T get(ComponentType<? extends T> type) {
+        if (type == DataComponentTypes.LLAMA_VARIANT) {
+            return LlamaEntity.castComponentValue(type, this.getVariant());
+        }
+        return super.get(type);
+    }
+
+    @Override
+    protected void copyComponentsFrom(ComponentsAccess from) {
+        this.copyComponentFrom(from, DataComponentTypes.LLAMA_VARIANT);
+        super.copyComponentsFrom(from);
+    }
+
+    @Override
+    protected <T> boolean setApplicableComponent(ComponentType<T> type, T value) {
+        if (type == DataComponentTypes.LLAMA_VARIANT) {
+            this.setVariant(LlamaEntity.castComponentValue(DataComponentTypes.LLAMA_VARIANT, value));
+            return true;
+        }
+        return super.setApplicableComponent(type, value);
     }
 
     @Override
@@ -183,20 +208,18 @@ RangedAttackMob {
             bl = true;
         }
         if (this.isBaby() && i > 0) {
-            ((World)this.getWorld()).addParticle(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
-            if (!((World)this.getWorld()).isClient) {
+            this.getWorld().addParticleClient(ParticleTypes.HAPPY_VILLAGER, this.getParticleX(1.0), this.getRandomBodyY() + 0.5, this.getParticleZ(1.0), 0.0, 0.0, 0.0);
+            if (!this.getWorld().isClient) {
                 this.growUp(i);
+                bl = true;
             }
-            bl = true;
         }
-        if (j > 0 && (bl || !this.isTame()) && this.getTemper() < this.getMaxTemper()) {
+        if (!(j <= 0 || !bl && this.isTame() || this.getTemper() >= this.getMaxTemper() || this.getWorld().isClient)) {
+            this.addTemper(j);
             bl = true;
-            if (!((World)this.getWorld()).isClient) {
-                this.addTemper(j);
-            }
         }
         if (bl && !this.isSilent() && (lv = this.getEatSound()) != null) {
-            ((World)this.getWorld()).playSound(null, this.getX(), this.getY(), this.getZ(), this.getEatSound(), this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), this.getEatSound(), this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
         return bl;
     }
@@ -274,11 +297,6 @@ RangedAttackMob {
     }
 
     @Override
-    public boolean canBeSaddled() {
-        return false;
-    }
-
-    @Override
     public int getMaxTemper() {
         return 30;
     }
@@ -307,22 +325,22 @@ RangedAttackMob {
 
     @Nullable
     protected LlamaEntity createChild() {
-        return EntityType.LLAMA.create((World)this.getWorld(), SpawnReason.BREEDING);
+        return EntityType.LLAMA.create(this.getWorld(), SpawnReason.BREEDING);
     }
 
     private void spitAt(LivingEntity target) {
-        LlamaSpitEntity lv = new LlamaSpitEntity((World)this.getWorld(), this);
+        LlamaSpitEntity lv = new LlamaSpitEntity(this.getWorld(), this);
         double d = target.getX() - this.getX();
         double e = target.getBodyY(0.3333333333333333) - lv.getY();
         double f = target.getZ() - this.getZ();
         double g = Math.sqrt(d * d + f * f) * (double)0.2f;
-        EntityView entityView = this.getWorld();
-        if (entityView instanceof ServerWorld) {
-            ServerWorld lv2 = (ServerWorld)entityView;
+        World world = this.getWorld();
+        if (world instanceof ServerWorld) {
+            ServerWorld lv2 = (ServerWorld)world;
             ProjectileEntity.spawnWithVelocity(lv, lv2, ItemStack.EMPTY, d, e + g, f, 1.5f, 10.0f);
         }
         if (!this.isSilent()) {
-            ((World)this.getWorld()).playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LLAMA_SPIT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
+            this.getWorld().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_LLAMA_SPIT, this.getSoundCategory(), 1.0f, 1.0f + (this.random.nextFloat() - this.random.nextFloat()) * 0.2f);
         }
         this.spit = true;
     }
@@ -332,18 +350,14 @@ RangedAttackMob {
     }
 
     @Override
-    public boolean handleFallDamage(float fallDistance, float damageMultiplier, DamageSource damageSource) {
-        int i = this.computeFallDamage(fallDistance, damageMultiplier);
+    public boolean handleFallDamage(double fallDistance, float damagePerDistance, DamageSource damageSource) {
+        int i = this.computeFallDamage(fallDistance, damagePerDistance);
         if (i <= 0) {
             return false;
         }
-        if (fallDistance >= 6.0f) {
+        if (fallDistance >= 6.0) {
             this.serverDamage(damageSource, i);
-            if (this.hasPassengers()) {
-                for (Entity lv : this.getPassengersDeep()) {
-                    lv.serverDamage(damageSource, i);
-                }
-            }
+            this.handleFallDamageForPassengers(fallDistance, damagePerDistance, damageSource);
         }
         this.playBlockFallSound();
         return true;
@@ -417,11 +431,6 @@ RangedAttackMob {
         return this.createChild(world, entity);
     }
 
-    @Override
-    public /* synthetic */ Object getVariant() {
-        return this.getVariant();
-    }
-
     public static enum Variant implements StringIdentifiable
     {
         CREAMY(0, "creamy"),
@@ -429,32 +438,39 @@ RangedAttackMob {
         BROWN(2, "brown"),
         GRAY(3, "gray");
 
+        public static final Variant DEFAULT;
+        private static final IntFunction<Variant> INDEX_MAPPER;
         public static final Codec<Variant> CODEC;
-        private static final IntFunction<Variant> BY_ID;
-        final int id;
-        private final String name;
+        @Deprecated
+        public static final Codec<Variant> INDEX_CODEC;
+        public static final PacketCodec<ByteBuf, Variant> PACKET_CODEC;
+        final int index;
+        private final String id;
 
-        private Variant(int id, String name) {
+        private Variant(int index, String id) {
+            this.index = index;
             this.id = id;
-            this.name = name;
         }
 
         public int getIndex() {
-            return this.id;
+            return this.index;
         }
 
-        public static Variant byId(int id) {
-            return BY_ID.apply(id);
+        public static Variant byIndex(int index) {
+            return INDEX_MAPPER.apply(index);
         }
 
         @Override
         public String asString() {
-            return this.name;
+            return this.id;
         }
 
         static {
+            DEFAULT = CREAMY;
+            INDEX_MAPPER = ValueLists.createIndexToValueFunction(Variant::getIndex, Variant.values(), ValueLists.OutOfBoundsHandling.CLAMP);
             CODEC = StringIdentifiable.createCodec(Variant::values);
-            BY_ID = ValueLists.createIdToValueFunction(Variant::getIndex, Variant.values(), ValueLists.OutOfBoundsHandling.CLAMP);
+            INDEX_CODEC = Codec.INT.xmap(INDEX_MAPPER::apply, Variant::getIndex);
+            PACKET_CODEC = PacketCodecs.indexed(INDEX_MAPPER, Variant::getIndex);
         }
     }
 

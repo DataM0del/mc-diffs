@@ -26,7 +26,7 @@ import net.minecraft.sound.MusicSound;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.Util;
-import net.minecraft.util.collection.DataPool;
+import net.minecraft.util.collection.Pool;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.noise.OctaveSimplexNoiseSampler;
@@ -37,6 +37,7 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.biome.BiomeEffects;
 import net.minecraft.world.biome.BiomeParticleConfig;
+import net.minecraft.world.biome.DryFoliageColors;
 import net.minecraft.world.biome.FoliageColors;
 import net.minecraft.world.biome.GenerationSettings;
 import net.minecraft.world.biome.GrassColors;
@@ -174,8 +175,16 @@ public final class Biome {
     }
 
     public int getGrassColorAt(double x, double z) {
-        int i = this.effects.getGrassColor().orElseGet(this::getDefaultGrassColor);
+        int i = this.getGrassColor();
         return this.effects.getGrassColorModifier().getModifiedGrassColor(x, z, i);
+    }
+
+    private int getGrassColor() {
+        Optional<Integer> optional = this.effects.getGrassColor();
+        if (optional.isPresent()) {
+            return optional.get();
+        }
+        return this.getDefaultGrassColor();
     }
 
     private int getDefaultGrassColor() {
@@ -192,6 +201,16 @@ public final class Biome {
         double d = MathHelper.clamp(this.weather.temperature, 0.0f, 1.0f);
         double e = MathHelper.clamp(this.weather.downfall, 0.0f, 1.0f);
         return FoliageColors.getColor(d, e);
+    }
+
+    public int getDryFoliageColor() {
+        return this.effects.getDryFoliageColor().orElseGet(this::getDefaultDryFoliageColor);
+    }
+
+    private int getDefaultDryFoliageColor() {
+        double d = MathHelper.clamp(this.weather.temperature, 0.0f, 1.0f);
+        double e = MathHelper.clamp(this.weather.downfall, 0.0f, 1.0f);
+        return DryFoliageColors.getColor(d, e);
     }
 
     public float getTemperature() {
@@ -226,7 +245,7 @@ public final class Biome {
         return this.effects.getAdditionsSound();
     }
 
-    public Optional<DataPool<MusicSound>> getMusic() {
+    public Optional<Pool<MusicSound>> getMusic() {
         return this.effects.getMusic();
     }
 

@@ -4,6 +4,7 @@
 package net.minecraft.data.recipe;
 
 import com.google.common.collect.ImmutableList;
+import com.mojang.datafixers.util.Pair;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -29,6 +30,8 @@ import net.minecraft.item.DyeItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.Items;
+import net.minecraft.item.equipment.trim.ArmorTrimPattern;
+import net.minecraft.item.equipment.trim.ArmorTrimPatterns;
 import net.minecraft.predicate.NumberRange;
 import net.minecraft.recipe.ArmorDyeRecipe;
 import net.minecraft.recipe.BannerDuplicateRecipe;
@@ -298,7 +301,7 @@ extends RecipeGenerator {
         this.createShaped(RecipeCategory.BUILDING_BLOCKS, Blocks.BRICKS).input(Character.valueOf('#'), Items.BRICK).pattern("##").pattern("##").criterion("has_brick", (AdvancementCriterion)this.conditionsFromItem(Items.BRICK)).offerTo(this.exporter);
         this.createShapeless(RecipeCategory.MISC, Items.BROWN_DYE).input(Items.COCOA_BEANS).group("brown_dye").criterion("has_cocoa_beans", (AdvancementCriterion)this.conditionsFromItem(Items.COCOA_BEANS)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.MISC, Items.BUCKET).input(Character.valueOf('#'), Items.IRON_INGOT).pattern("# #").pattern(" # ").criterion("has_iron_ingot", (AdvancementCriterion)this.conditionsFromItem(Items.IRON_INGOT)).offerTo(this.exporter);
-        this.createShaped(RecipeCategory.FOOD, Blocks.CAKE).input(Character.valueOf('A'), Items.MILK_BUCKET).input(Character.valueOf('B'), Items.SUGAR).input(Character.valueOf('C'), Items.WHEAT).input(Character.valueOf('E'), Items.EGG).pattern("AAA").pattern("BEB").pattern("CCC").criterion("has_egg", (AdvancementCriterion)this.conditionsFromItem(Items.EGG)).offerTo(this.exporter);
+        this.createShaped(RecipeCategory.FOOD, Blocks.CAKE).input(Character.valueOf('A'), Items.MILK_BUCKET).input(Character.valueOf('B'), Items.SUGAR).input(Character.valueOf('C'), Items.WHEAT).input(Character.valueOf('E'), ItemTags.EGGS).pattern("AAA").pattern("BEB").pattern("CCC").criterion("has_egg", (AdvancementCriterion)this.conditionsFromTag(ItemTags.EGGS)).offerTo(this.exporter);
         ((ShapedRecipeJsonBuilder)this.createShaped(RecipeCategory.DECORATIONS, Blocks.CAMPFIRE).input(Character.valueOf('L'), ItemTags.LOGS).input(Character.valueOf('S'), Items.STICK).input(Character.valueOf('C'), ItemTags.COALS).pattern(" S ").pattern("SCS").pattern("LLL").criterion("has_stick", (AdvancementCriterion)this.conditionsFromItem(Items.STICK))).criterion("has_coal", (AdvancementCriterion)this.conditionsFromTag(ItemTags.COALS)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.TRANSPORTATION, Items.CARROT_ON_A_STICK).input(Character.valueOf('#'), Items.FISHING_ROD).input(Character.valueOf('X'), Items.CARROT).pattern("# ").pattern(" X").criterion("has_carrot", (AdvancementCriterion)this.conditionsFromItem(Items.CARROT)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.TRANSPORTATION, Items.WARPED_FUNGUS_ON_A_STICK).input(Character.valueOf('#'), Items.FISHING_ROD).input(Character.valueOf('X'), Items.WARPED_FUNGUS).pattern("# ").pattern(" X").criterion("has_warped_fungus", (AdvancementCriterion)this.conditionsFromItem(Items.WARPED_FUNGUS)).offerTo(this.exporter);
@@ -385,7 +388,7 @@ extends RecipeGenerator {
         this.offerReversibleCompactingRecipesWithReverseRecipeGroup(RecipeCategory.MISC, Items.GOLD_INGOT, RecipeCategory.BUILDING_BLOCKS, Items.GOLD_BLOCK, "gold_ingot_from_gold_block", "gold_ingot");
         this.offerReversibleCompactingRecipesWithCompactingRecipeGroup(RecipeCategory.MISC, Items.GOLD_NUGGET, RecipeCategory.MISC, Items.GOLD_INGOT, "gold_ingot_from_nuggets", "gold_ingot");
         this.createShapeless(RecipeCategory.BUILDING_BLOCKS, Blocks.GRANITE).input(Blocks.DIORITE).input(Items.QUARTZ).criterion("has_quartz", (AdvancementCriterion)this.conditionsFromItem(Items.QUARTZ)).offerTo(this.exporter);
-        ((ShapelessRecipeJsonBuilder)this.createShapeless(RecipeCategory.MISC, Items.GRAY_DYE, 2).input(Items.BLACK_DYE).input(Items.WHITE_DYE).criterion("has_white_dye", (AdvancementCriterion)this.conditionsFromItem(Items.WHITE_DYE))).criterion("has_black_dye", (AdvancementCriterion)this.conditionsFromItem(Items.BLACK_DYE)).offerTo(this.exporter);
+        ((ShapelessRecipeJsonBuilder)this.createShapeless(RecipeCategory.MISC, Items.GRAY_DYE, 2).input(Items.BLACK_DYE).input(Items.WHITE_DYE).group("gray_dye").criterion("has_white_dye", (AdvancementCriterion)this.conditionsFromItem(Items.WHITE_DYE))).criterion("has_black_dye", (AdvancementCriterion)this.conditionsFromItem(Items.BLACK_DYE)).offerTo(this.exporter);
         this.offerCompactingRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.HAY_BLOCK, Items.WHEAT);
         this.offerPressurePlateRecipe(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE, Items.IRON_INGOT);
         this.createShapeless(RecipeCategory.FOOD, Items.HONEY_BOTTLE, 4).input(Items.HONEY_BLOCK).input(Items.GLASS_BOTTLE, 4).criterion("has_honey_block", (AdvancementCriterion)this.conditionsFromItem(Blocks.HONEY_BLOCK)).offerTo(this.exporter);
@@ -468,12 +471,13 @@ extends RecipeGenerator {
         this.offerCompactingRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.PACKED_ICE, Blocks.ICE);
         this.offerShapelessRecipe(Items.PINK_DYE, Blocks.PEONY, "pink_dye", 2);
         this.offerSingleOutputShapelessRecipe(Items.PINK_DYE, Blocks.PINK_TULIP, "pink_dye");
+        this.offerSingleOutputShapelessRecipe(Items.PINK_DYE, Blocks.CACTUS_FLOWER, "pink_dye");
         ((ShapelessRecipeJsonBuilder)this.createShapeless(RecipeCategory.MISC, Items.PINK_DYE, 2).input(Items.RED_DYE).input(Items.WHITE_DYE).group("pink_dye").criterion("has_white_dye", (AdvancementCriterion)this.conditionsFromItem(Items.WHITE_DYE))).criterion("has_red_dye", (AdvancementCriterion)this.conditionsFromItem(Items.RED_DYE)).offerTo(this.exporter, "pink_dye_from_red_white_dye");
         this.createShaped(RecipeCategory.REDSTONE, Blocks.PISTON).input(Character.valueOf('R'), Items.REDSTONE).input(Character.valueOf('#'), Blocks.COBBLESTONE).input(Character.valueOf('T'), ItemTags.PLANKS).input(Character.valueOf('X'), Items.IRON_INGOT).pattern("TTT").pattern("#X#").pattern("#R#").criterion("has_redstone", (AdvancementCriterion)this.conditionsFromItem(Items.REDSTONE)).offerTo(this.exporter);
         this.offerPolishedStoneRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.POLISHED_BASALT, Blocks.BASALT);
         this.offer2x2CompactingRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.PRISMARINE, Items.PRISMARINE_SHARD);
         this.offerCompactingRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.PRISMARINE_BRICKS, Items.PRISMARINE_SHARD);
-        ((ShapelessRecipeJsonBuilder)this.createShapeless(RecipeCategory.FOOD, Items.PUMPKIN_PIE).input(Blocks.PUMPKIN).input(Items.SUGAR).input(Items.EGG).criterion("has_carved_pumpkin", (AdvancementCriterion)this.conditionsFromItem(Blocks.CARVED_PUMPKIN))).criterion("has_pumpkin", (AdvancementCriterion)this.conditionsFromItem(Blocks.PUMPKIN)).offerTo(this.exporter);
+        ((ShapelessRecipeJsonBuilder)this.createShapeless(RecipeCategory.FOOD, Items.PUMPKIN_PIE).input(Blocks.PUMPKIN).input(Items.SUGAR).input(ItemTags.EGGS).criterion("has_carved_pumpkin", (AdvancementCriterion)this.conditionsFromItem(Blocks.CARVED_PUMPKIN))).criterion("has_pumpkin", (AdvancementCriterion)this.conditionsFromItem(Blocks.PUMPKIN)).offerTo(this.exporter);
         this.createShapeless(RecipeCategory.MISC, Items.PUMPKIN_SEEDS, 4).input(Blocks.PUMPKIN).criterion("has_pumpkin", (AdvancementCriterion)this.conditionsFromItem(Blocks.PUMPKIN)).offerTo(this.exporter);
         ((ShapelessRecipeJsonBuilder)this.createShapeless(RecipeCategory.MISC, Items.PURPLE_DYE, 2).input(Items.BLUE_DYE).input(Items.RED_DYE).criterion("has_blue_dye", (AdvancementCriterion)this.conditionsFromItem(Items.BLUE_DYE))).criterion("has_red_dye", (AdvancementCriterion)this.conditionsFromItem(Items.RED_DYE)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.DECORATIONS, Blocks.SHULKER_BOX).input(Character.valueOf('#'), Blocks.CHEST).input(Character.valueOf('-'), Items.SHULKER_SHELL).pattern("-").pattern("#").pattern("-").criterion("has_shulker_shell", (AdvancementCriterion)this.conditionsFromItem(Items.SHULKER_SHELL)).offerTo(this.exporter);
@@ -555,6 +559,7 @@ extends RecipeGenerator {
         this.createShapeless(RecipeCategory.MISC, Items.WRITABLE_BOOK).input(Items.BOOK).input(Items.INK_SAC).input(Items.FEATHER).criterion("has_book", (AdvancementCriterion)this.conditionsFromItem(Items.BOOK)).offerTo(this.exporter);
         this.offerSingleOutputShapelessRecipe(Items.YELLOW_DYE, Blocks.DANDELION, "yellow_dye");
         this.offerShapelessRecipe(Items.YELLOW_DYE, Blocks.SUNFLOWER, "yellow_dye", 2);
+        this.offerSingleOutputShapelessRecipe(Items.YELLOW_DYE, Blocks.WILDFLOWERS, "yellow_dye");
         this.offerReversibleCompactingRecipes(RecipeCategory.FOOD, Items.DRIED_KELP, RecipeCategory.BUILDING_BLOCKS, Items.DRIED_KELP_BLOCK);
         ((ShapedRecipeJsonBuilder)this.createShaped(RecipeCategory.MISC, Blocks.CONDUIT).input(Character.valueOf('#'), Items.NAUTILUS_SHELL).input(Character.valueOf('X'), Items.HEART_OF_THE_SEA).pattern("###").pattern("#X#").pattern("###").criterion("has_nautilus_core", (AdvancementCriterion)this.conditionsFromItem(Items.HEART_OF_THE_SEA))).criterion("has_nautilus_shell", (AdvancementCriterion)this.conditionsFromItem(Items.NAUTILUS_SHELL)).offerTo(this.exporter);
         this.offerWallRecipe(RecipeCategory.DECORATIONS, Blocks.RED_SANDSTONE_WALL, Blocks.RED_SANDSTONE);
@@ -574,7 +579,7 @@ extends RecipeGenerator {
         this.createShaped(RecipeCategory.DECORATIONS, Blocks.SMITHING_TABLE).input(Character.valueOf('#'), ItemTags.PLANKS).input(Character.valueOf('@'), Items.IRON_INGOT).pattern("@@").pattern("##").pattern("##").criterion("has_iron_ingot", (AdvancementCriterion)this.conditionsFromItem(Items.IRON_INGOT)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.DECORATIONS, Blocks.FLETCHING_TABLE).input(Character.valueOf('#'), ItemTags.PLANKS).input(Character.valueOf('@'), Items.FLINT).pattern("@@").pattern("##").pattern("##").criterion("has_flint", (AdvancementCriterion)this.conditionsFromItem(Items.FLINT)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.DECORATIONS, Blocks.STONECUTTER).input(Character.valueOf('I'), Items.IRON_INGOT).input(Character.valueOf('#'), Blocks.STONE).pattern(" I ").pattern("###").criterion("has_stone", (AdvancementCriterion)this.conditionsFromItem(Blocks.STONE)).offerTo(this.exporter);
-        this.createShaped(RecipeCategory.DECORATIONS, Blocks.LODESTONE).input(Character.valueOf('S'), Items.CHISELED_STONE_BRICKS).input(Character.valueOf('#'), Items.NETHERITE_INGOT).pattern("SSS").pattern("S#S").pattern("SSS").criterion("has_netherite_ingot", (AdvancementCriterion)this.conditionsFromItem(Items.NETHERITE_INGOT)).offerTo(this.exporter);
+        ((ShapedRecipeJsonBuilder)this.createShaped(RecipeCategory.DECORATIONS, Blocks.LODESTONE).input(Character.valueOf('S'), Items.CHISELED_STONE_BRICKS).input(Character.valueOf('#'), Items.IRON_INGOT).pattern("SSS").pattern("S#S").pattern("SSS").criterion("has_iron_ingot", (AdvancementCriterion)this.conditionsFromItem(Items.IRON_INGOT))).criterion("has_lodestone", (AdvancementCriterion)this.conditionsFromItem(Items.LODESTONE)).offerTo(this.exporter);
         this.offerReversibleCompactingRecipesWithReverseRecipeGroup(RecipeCategory.MISC, Items.NETHERITE_INGOT, RecipeCategory.BUILDING_BLOCKS, Items.NETHERITE_BLOCK, "netherite_ingot_from_netherite_block", "netherite_ingot");
         this.createShapeless(RecipeCategory.MISC, Items.NETHERITE_INGOT).input(Items.NETHERITE_SCRAP, 4).input(Items.GOLD_INGOT, 4).group("netherite_ingot").criterion("has_netherite_scrap", (AdvancementCriterion)this.conditionsFromItem(Items.NETHERITE_SCRAP)).offerTo(this.exporter);
         this.createShaped(RecipeCategory.DECORATIONS, Blocks.RESPAWN_ANCHOR).input(Character.valueOf('O'), Blocks.CRYING_OBSIDIAN).input(Character.valueOf('G'), Blocks.GLOWSTONE).pattern("OOO").pattern("GGG").pattern("OOO").criterion("has_obsidian", (AdvancementCriterion)this.conditionsFromItem(Blocks.CRYING_OBSIDIAN)).offerTo(this.exporter);
@@ -653,6 +658,7 @@ extends RecipeGenerator {
         CookingRecipeJsonBuilder.createSmelting(Ingredient.ofItem(Blocks.ANCIENT_DEBRIS), RecipeCategory.MISC, Items.NETHERITE_SCRAP, 2.0f, 200).criterion("has_ancient_debris", (AdvancementCriterion)this.conditionsFromItem(Blocks.ANCIENT_DEBRIS)).offerTo(this.exporter);
         CookingRecipeJsonBuilder.createSmelting(Ingredient.ofItem(Blocks.BASALT), RecipeCategory.BUILDING_BLOCKS, Blocks.SMOOTH_BASALT, 0.1f, 200).criterion("has_basalt", (AdvancementCriterion)this.conditionsFromItem(Blocks.BASALT)).offerTo(this.exporter);
         CookingRecipeJsonBuilder.createSmelting(Ingredient.ofItem(Blocks.COBBLED_DEEPSLATE), RecipeCategory.BUILDING_BLOCKS, Blocks.DEEPSLATE, 0.1f, 200).criterion("has_cobbled_deepslate", (AdvancementCriterion)this.conditionsFromItem(Blocks.COBBLED_DEEPSLATE)).offerTo(this.exporter);
+        CookingRecipeJsonBuilder.createSmelting(this.ingredientFromTag(ItemTags.LEAVES), RecipeCategory.MISC, Blocks.LEAF_LITTER, 0.1f, 200).criterion("has_leaves", (AdvancementCriterion)this.conditionsFromTag(ItemTags.LEAVES)).offerTo(this.exporter);
         this.offerBlasting(COAL_ORES, RecipeCategory.MISC, Items.COAL, 0.1f, 100, "coal");
         this.offerBlasting(IRON_ORES, RecipeCategory.MISC, Items.IRON_INGOT, 0.7f, 100, "iron_ingot");
         this.offerBlasting(COPPER_ORES, RecipeCategory.MISC, Items.COPPER_INGOT, 0.7f, 100, "copper_ingot");
@@ -872,7 +878,7 @@ extends RecipeGenerator {
         this.offerStonecuttingRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.DEEPSLATE_TILE_SLAB, Blocks.DEEPSLATE_TILES, 2);
         this.offerStonecuttingRecipe(RecipeCategory.BUILDING_BLOCKS, Blocks.DEEPSLATE_TILE_STAIRS, Blocks.DEEPSLATE_TILES);
         this.offerStonecuttingRecipe(RecipeCategory.DECORATIONS, Blocks.DEEPSLATE_TILE_WALL, Blocks.DEEPSLATE_TILES);
-        VanillaRecipeGenerator.streamSmithingTemplates().forEach(template -> this.offerSmithingTrimRecipe(template.template(), template.id()));
+        VanillaRecipeGenerator.streamSmithingTemplates().forEach(template -> this.offerSmithingTrimRecipe(template.template(), template.patternId(), template.recipeId()));
         this.offerNetheriteUpgradeRecipe(Items.DIAMOND_CHESTPLATE, RecipeCategory.COMBAT, Items.NETHERITE_CHESTPLATE);
         this.offerNetheriteUpgradeRecipe(Items.DIAMOND_LEGGINGS, RecipeCategory.COMBAT, Items.NETHERITE_LEGGINGS);
         this.offerNetheriteUpgradeRecipe(Items.DIAMOND_HELMET, RecipeCategory.COMBAT, Items.NETHERITE_HELMET);
@@ -1005,7 +1011,12 @@ extends RecipeGenerator {
     }
 
     public static Stream<SmithingTemplate> streamSmithingTemplates() {
-        return Stream.of(Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE, Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.DUNE_ARMOR_TRIM_SMITHING_TEMPLATE, Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE, Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE, Items.HOST_ARMOR_TRIM_SMITHING_TEMPLATE, Items.RAISER_ARMOR_TRIM_SMITHING_TEMPLATE, Items.RIB_ARMOR_TRIM_SMITHING_TEMPLATE, Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, Items.SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE, Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE, Items.SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE, Items.SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE, Items.TIDE_ARMOR_TRIM_SMITHING_TEMPLATE, Items.VEX_ARMOR_TRIM_SMITHING_TEMPLATE, Items.WARD_ARMOR_TRIM_SMITHING_TEMPLATE, Items.WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE, Items.WILD_ARMOR_TRIM_SMITHING_TEMPLATE).map(template -> new SmithingTemplate((Item)template, RegistryKey.of(RegistryKeys.RECIPE, Identifier.ofVanilla(VanillaRecipeGenerator.getItemPath(template) + "_smithing_trim"))));
+        return Stream.of(Pair.of(Items.BOLT_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.BOLT), Pair.of(Items.COAST_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.COAST), Pair.of(Items.DUNE_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.DUNE), Pair.of(Items.EYE_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.EYE), Pair.of(Items.FLOW_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.FLOW), Pair.of(Items.HOST_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.HOST), Pair.of(Items.RAISER_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.RAISER), Pair.of(Items.RIB_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.RIB), Pair.of(Items.SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.SENTRY), Pair.of(Items.SHAPER_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.SHAPER), Pair.of(Items.SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.SILENCE), Pair.of(Items.SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.SNOUT), Pair.of(Items.SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.SPIRE), Pair.of(Items.TIDE_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.TIDE), Pair.of(Items.VEX_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.VEX), Pair.of(Items.WARD_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.WARD), Pair.of(Items.WAYFINDER_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.WAYFINDER), Pair.of(Items.WILD_ARMOR_TRIM_SMITHING_TEMPLATE, ArmorTrimPatterns.WILD)).map(pair -> {
+            Item lv = (Item)pair.getFirst();
+            RegistryKey lv2 = (RegistryKey)pair.getSecond();
+            RegistryKey<Recipe<?>> lv3 = RegistryKey.of(RegistryKeys.RECIPE, Identifier.ofVanilla(VanillaRecipeGenerator.getItemPath(lv) + "_smithing_trim"));
+            return new SmithingTemplate(lv, lv2, lv3);
+        });
     }
 
     private void generateDyedShulkerBoxes() {
@@ -1023,7 +1034,7 @@ extends RecipeGenerator {
         }
     }
 
-    public record SmithingTemplate(Item template, RegistryKey<Recipe<?>> id) {
+    public record SmithingTemplate(Item template, RegistryKey<ArmorTrimPattern> patternId, RegistryKey<Recipe<?>> recipeId) {
     }
 
     public static class Provider

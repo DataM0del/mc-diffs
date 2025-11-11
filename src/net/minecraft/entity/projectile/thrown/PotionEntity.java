@@ -11,20 +11,14 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.CampfireBlock;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.PotionContentsComponent;
-import net.minecraft.entity.AreaEffectCloudEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.passive.AxolotlEntity;
 import net.minecraft.entity.projectile.thrown.ThrownItemEntity;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.potion.Potions;
-import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.BlockHitResult;
@@ -37,27 +31,22 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldEvents;
 import org.jetbrains.annotations.Nullable;
 
-public class PotionEntity
+public abstract class PotionEntity
 extends ThrownItemEntity {
     public static final double field_30667 = 4.0;
-    private static final double field_30668 = 16.0;
+    protected static final double WATER_POTION_EXPLOSION_SQUARED_RADIUS = 16.0;
     public static final Predicate<LivingEntity> AFFECTED_BY_WATER = entity -> entity.hurtByWater() || entity.isOnFire();
 
     public PotionEntity(EntityType<? extends PotionEntity> arg, World arg2) {
         super((EntityType<? extends ThrownItemEntity>)arg, arg2);
     }
 
-    public PotionEntity(World world, LivingEntity owner, ItemStack stack) {
-        super(EntityType.POTION, owner, world, stack);
+    public PotionEntity(EntityType<? extends PotionEntity> type, World world, LivingEntity owner, ItemStack stack) {
+        super(type, owner, world, stack);
     }
 
-    public PotionEntity(World world, double x, double y, double z, ItemStack stack) {
-        super(EntityType.POTION, x, y, z, world, stack);
-    }
-
-    @Override
-    protected Item getDefaultItem() {
-        return Items.SPLASH_POTION;
+    public PotionEntity(EntityType<? extends PotionEntity> type, World world, double x, double y, double z, ItemStack stack) {
+        super(type, x, y, z, world, stack);
     }
 
     @Override
@@ -96,20 +85,16 @@ extends ThrownItemEntity {
         ItemStack lv2 = this.getStack();
         PotionContentsComponent lv3 = lv2.getOrDefault(DataComponentTypes.POTION_CONTENTS, PotionContentsComponent.DEFAULT);
         if (lv3.matches(Potions.WATER)) {
-            this.applyWater(lv);
+            this.explodeWaterPotion(lv);
         } else if (lv3.hasEffects()) {
-            if (this.isLingering()) {
-                this.applyLingeringPotion(lv3);
-            } else {
-                this.applySplashPotion(lv, lv3.getEffects(), hitResult.getType() == HitResult.Type.ENTITY ? ((EntityHitResult)hitResult).getEntity() : null);
-            }
+            this.spawnAreaEffectCloud(lv, lv2, hitResult.getType() == HitResult.Type.ENTITY ? ((EntityHitResult)hitResult).getEntity() : null);
         }
         int i = lv3.potion().isPresent() && lv3.potion().get().value().hasInstantEffect() ? WorldEvents.INSTANT_SPLASH_POTION_SPLASHED : WorldEvents.SPLASH_POTION_SPLASHED;
         lv.syncWorldEvent(i, this.getBlockPos(), lv3.getColor());
         this.discard();
     }
 
-    private void applyWater(ServerWorld world) {
+    private void explodeWaterPotion(ServerWorld world) {
         Box lv = this.getBoundingBox().expand(4.0, 2.0, 4.0);
         List<LivingEntity> list = this.getWorld().getEntitiesByClass(LivingEntity.class, lv, AFFECTED_BY_WATER);
         for (LivingEntity lv2 : list) {
@@ -127,48 +112,7 @@ extends ThrownItemEntity {
         }
     }
 
-    private void applySplashPotion(ServerWorld world, Iterable<StatusEffectInstance> effects, @Nullable Entity entity) {
-        Box lv = this.getBoundingBox().expand(4.0, 2.0, 4.0);
-        List<LivingEntity> list = world.getNonSpectatingEntities(LivingEntity.class, lv);
-        if (!list.isEmpty()) {
-            Entity lv2 = this.getEffectCause();
-            for (LivingEntity lv3 : list) {
-                double d;
-                if (!lv3.isAffectedBySplashPotions() || !((d = this.squaredDistanceTo(lv3)) < 16.0)) continue;
-                double e = lv3 == entity ? 1.0 : 1.0 - Math.sqrt(d) / 4.0;
-                for (StatusEffectInstance lv4 : effects) {
-                    RegistryEntry<StatusEffect> lv5 = lv4.getEffectType();
-                    if (lv5.value().isInstant()) {
-                        lv5.value().applyInstantEffect(world, this, this.getOwner(), lv3, lv4.getAmplifier(), e);
-                        continue;
-                    }
-                    int i = lv4.mapDuration(duration -> (int)(e * (double)duration + 0.5));
-                    StatusEffectInstance lv6 = new StatusEffectInstance(lv5, i, lv4.getAmplifier(), lv4.isAmbient(), lv4.shouldShowParticles());
-                    if (lv6.isDurationBelow(20)) continue;
-                    lv3.addStatusEffect(lv6, lv2);
-                }
-            }
-        }
-    }
-
-    private void applyLingeringPotion(PotionContentsComponent potion) {
-        AreaEffectCloudEntity lv = new AreaEffectCloudEntity(this.getWorld(), this.getX(), this.getY(), this.getZ());
-        Entity entity = this.getOwner();
-        if (entity instanceof LivingEntity) {
-            LivingEntity lv2 = (LivingEntity)entity;
-            lv.setOwner(lv2);
-        }
-        lv.setRadius(3.0f);
-        lv.setRadiusOnUse(-0.5f);
-        lv.setWaitTime(10);
-        lv.setRadiusGrowth(-lv.getRadius() / (float)lv.getDuration());
-        lv.setPotionContents(potion);
-        this.getWorld().spawnEntity(lv);
-    }
-
-    private boolean isLingering() {
-        return this.getStack().isOf(Items.LINGERING_POTION);
-    }
+    protected abstract void spawnAreaEffectCloud(ServerWorld var1, ItemStack var2, @Nullable Entity var3);
 
     private void extinguishFire(BlockPos pos) {
         BlockState lv = this.getWorld().getBlockState(pos);

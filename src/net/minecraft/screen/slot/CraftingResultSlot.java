@@ -56,7 +56,7 @@ extends Slot {
     protected void onCrafted(ItemStack stack) {
         Inventory inventory;
         if (this.amount > 0) {
-            stack.onCraftByPlayer(this.player.getWorld(), this.player, this.amount);
+            stack.onCraftByPlayer(this.player, this.amount);
         }
         if ((inventory = this.inventory) instanceof RecipeUnlocker) {
             RecipeUnlocker lv = (RecipeUnlocker)((Object)inventory);

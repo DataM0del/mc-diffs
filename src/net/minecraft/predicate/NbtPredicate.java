@@ -5,6 +5,7 @@ package net.minecraft.predicate;
 
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.component.ComponentsAccess;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.entity.Entity;
@@ -22,8 +23,8 @@ public record NbtPredicate(NbtCompound nbt) {
     public static final Codec<NbtPredicate> CODEC = StringNbtReader.NBT_COMPOUND_CODEC.xmap(NbtPredicate::new, NbtPredicate::nbt);
     public static final PacketCodec<ByteBuf, NbtPredicate> PACKET_CODEC = PacketCodecs.NBT_COMPOUND.xmap(NbtPredicate::new, NbtPredicate::nbt);
 
-    public boolean test(ItemStack stack) {
-        NbtComponent lv = stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT);
+    public boolean test(ComponentsAccess components) {
+        NbtComponent lv = components.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT);
         return lv.matches(this.nbt);
     }
 
@@ -36,10 +37,11 @@ public record NbtPredicate(NbtCompound nbt) {
     }
 
     public static NbtCompound entityToNbt(Entity entity) {
-        ItemStack lv2;
+        PlayerEntity lv2;
+        ItemStack lv3;
         NbtCompound lv = entity.writeNbt(new NbtCompound());
-        if (entity instanceof PlayerEntity && !(lv2 = ((PlayerEntity)entity).getInventory().getMainHandStack()).isEmpty()) {
-            lv.put("SelectedItem", lv2.toNbt(entity.getRegistryManager()));
+        if (entity instanceof PlayerEntity && !(lv3 = (lv2 = (PlayerEntity)entity).getInventory().getSelectedStack()).isEmpty()) {
+            lv.put("SelectedItem", lv3.toNbt(entity.getRegistryManager()));
         }
         return lv;
     }

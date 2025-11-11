@@ -16,7 +16,7 @@ extends NearestVisibleLivingEntitySensor {
 
     @Override
     protected boolean matches(ServerWorld world, LivingEntity entity, LivingEntity target) {
-        return this.isInRange(entity, target) && target.isInsideWaterOrBubbleColumn() && (this.isAlwaysHostileTo(target) || this.canHunt(entity, target)) && Sensor.testAttackableTargetPredicate(world, entity, target);
+        return this.isInRange(entity, target) && target.isTouchingWater() && (this.isAlwaysHostileTo(target) || this.canHunt(entity, target)) && Sensor.testAttackableTargetPredicate(world, entity, target);
     }
 
     private boolean canHunt(LivingEntity axolotl, LivingEntity target) {

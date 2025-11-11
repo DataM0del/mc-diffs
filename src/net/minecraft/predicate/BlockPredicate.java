@@ -19,6 +19,7 @@ import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.predicate.NbtPredicate;
 import net.minecraft.predicate.StatePredicate;
+import net.minecraft.predicate.component.ComponentsPredicate;
 import net.minecraft.registry.RegistryCodecs;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKeys;
@@ -29,9 +30,9 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldView;
 import org.jetbrains.annotations.Nullable;
 
-public record BlockPredicate(Optional<RegistryEntryList<Block>> blocks, Optional<StatePredicate> state, Optional<NbtPredicate> nbt) {
-    public static final Codec<BlockPredicate> CODEC = RecordCodecBuilder.create(instance -> instance.group(RegistryCodecs.entryList(RegistryKeys.BLOCK).optionalFieldOf("blocks").forGetter(BlockPredicate::blocks), StatePredicate.CODEC.optionalFieldOf("state").forGetter(BlockPredicate::state), NbtPredicate.CODEC.optionalFieldOf("nbt").forGetter(BlockPredicate::nbt)).apply((Applicative<BlockPredicate, ?>)instance, BlockPredicate::new));
-    public static final PacketCodec<RegistryByteBuf, BlockPredicate> PACKET_CODEC = PacketCodec.tuple(PacketCodecs.optional(PacketCodecs.registryEntryList(RegistryKeys.BLOCK)), BlockPredicate::blocks, PacketCodecs.optional(StatePredicate.PACKET_CODEC), BlockPredicate::state, PacketCodecs.optional(NbtPredicate.PACKET_CODEC), BlockPredicate::nbt, BlockPredicate::new);
+public record BlockPredicate(Optional<RegistryEntryList<Block>> blocks, Optional<StatePredicate> state, Optional<NbtPredicate> nbt, ComponentsPredicate components) {
+    public static final Codec<BlockPredicate> CODEC = RecordCodecBuilder.create(instance -> instance.group(RegistryCodecs.entryList(RegistryKeys.BLOCK).optionalFieldOf("blocks").forGetter(BlockPredicate::blocks), StatePredicate.CODEC.optionalFieldOf("state").forGetter(BlockPredicate::state), NbtPredicate.CODEC.optionalFieldOf("nbt").forGetter(BlockPredicate::nbt), ComponentsPredicate.CODEC.forGetter(BlockPredicate::components)).apply((Applicative<BlockPredicate, ?>)instance, BlockPredicate::new));
+    public static final PacketCodec<RegistryByteBuf, BlockPredicate> PACKET_CODEC = PacketCodec.tuple(PacketCodecs.optional(PacketCodecs.registryEntryList(RegistryKeys.BLOCK)), BlockPredicate::blocks, PacketCodecs.optional(StatePredicate.PACKET_CODEC), BlockPredicate::state, PacketCodecs.optional(NbtPredicate.PACKET_CODEC), BlockPredicate::nbt, ComponentsPredicate.PACKET_CODEC, BlockPredicate::components, BlockPredicate::new);
 
     public boolean test(ServerWorld world, BlockPos pos) {
         if (!world.isPosLoaded(pos)) {
@@ -40,14 +41,23 @@ public record BlockPredicate(Optional<RegistryEntryList<Block>> blocks, Optional
         if (!this.testState(world.getBlockState(pos))) {
             return false;
         }
-        return !this.nbt.isPresent() || BlockPredicate.testBlockEntity(world, world.getBlockEntity(pos), this.nbt.get());
+        if (this.nbt.isPresent() || !this.components.isEmpty()) {
+            BlockEntity lv = world.getBlockEntity(pos);
+            if (this.nbt.isPresent() && !BlockPredicate.testNbt(world, lv, this.nbt.get())) {
+                return false;
+            }
+            if (!this.components.isEmpty() && !BlockPredicate.testComponents(lv, this.components)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean test(CachedBlockPosition pos) {
         if (!this.testState(pos.getBlockState())) {
             return false;
         }
-        return !this.nbt.isPresent() || BlockPredicate.testBlockEntity(pos.getWorld(), pos.getBlockEntity(), this.nbt.get());
+        return !this.nbt.isPresent() || BlockPredicate.testNbt(pos.getWorld(), pos.getBlockEntity(), this.nbt.get());
     }
 
     private boolean testState(BlockState state) {
@@ -57,8 +67,12 @@ public record BlockPredicate(Optional<RegistryEntryList<Block>> blocks, Optional
         return !this.state.isPresent() || this.state.get().test(state);
     }
 
-    private static boolean testBlockEntity(WorldView world, @Nullable BlockEntity blockEntity, NbtPredicate nbtPredicate) {
+    private static boolean testNbt(WorldView world, @Nullable BlockEntity blockEntity, NbtPredicate nbtPredicate) {
         return blockEntity != null && nbtPredicate.test(blockEntity.createNbtWithIdentifyingData(world.getRegistryManager()));
+    }
+
+    private static boolean testComponents(@Nullable BlockEntity blockEntity, ComponentsPredicate components) {
+        return blockEntity != null && components.test(blockEntity.createComponentMap());
     }
 
     public boolean hasNbt() {
@@ -69,6 +83,7 @@ public record BlockPredicate(Optional<RegistryEntryList<Block>> blocks, Optional
         private Optional<RegistryEntryList<Block>> blocks = Optional.empty();
         private Optional<StatePredicate> state = Optional.empty();
         private Optional<NbtPredicate> nbt = Optional.empty();
+        private ComponentsPredicate components = ComponentsPredicate.EMPTY;
 
         private Builder() {
         }
@@ -101,8 +116,13 @@ public record BlockPredicate(Optional<RegistryEntryList<Block>> blocks, Optional
             return this;
         }
 
+        public Builder components(ComponentsPredicate components) {
+            this.components = components;
+            return this;
+        }
+
         public BlockPredicate build() {
-            return new BlockPredicate(this.blocks, this.state, this.nbt);
+            return new BlockPredicate(this.blocks, this.state, this.nbt, this.components);
         }
     }
 }

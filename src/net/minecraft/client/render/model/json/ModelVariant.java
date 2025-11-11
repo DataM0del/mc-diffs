@@ -7,85 +7,86 @@
  */
 package net.minecraft.client.render.model.json;
 
-import com.google.common.annotations.VisibleForTesting;
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonDeserializer;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import java.lang.reflect.Type;
+import com.mojang.datafixers.kinds.Applicative;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.render.model.Baker;
+import net.minecraft.client.render.model.BlockModelPart;
+import net.minecraft.client.render.model.GeometryBakedModel;
 import net.minecraft.client.render.model.ModelBakeSettings;
 import net.minecraft.client.render.model.ModelRotation;
+import net.minecraft.client.render.model.ResolvableModel;
+import net.minecraft.client.render.model.json.ModelVariantOperator;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.JsonHelper;
-import net.minecraft.util.math.AffineTransformation;
+import net.minecraft.util.math.AxisRotation;
 
 @Environment(value=EnvType.CLIENT)
-public record ModelVariant(Identifier location, AffineTransformation rotation, boolean uvLock, int weight) implements ModelBakeSettings
+public record ModelVariant(Identifier modelId, ModelState modelState) implements BlockModelPart.Unbaked
 {
-    @Override
-    public AffineTransformation getRotation() {
-        return this.rotation;
+    public static final MapCodec<ModelVariant> MAP_CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Identifier.CODEC.fieldOf("model")).forGetter(ModelVariant::modelId), ModelState.CODEC.forGetter(ModelVariant::modelState)).apply((Applicative<ModelVariant, ?>)instance, ModelVariant::new));
+    public static final Codec<ModelVariant> CODEC = MAP_CODEC.codec();
+
+    public ModelVariant(Identifier model) {
+        this(model, ModelState.DEFAULT);
+    }
+
+    public ModelVariant withRotationX(AxisRotation amount) {
+        return this.setState(this.modelState.setRotationX(amount));
+    }
+
+    public ModelVariant withRotationY(AxisRotation amount) {
+        return this.setState(this.modelState.setRotationY(amount));
+    }
+
+    public ModelVariant withUVLock(boolean uvLock) {
+        return this.setState(this.modelState.setUVLock(uvLock));
+    }
+
+    public ModelVariant withModel(Identifier modelId) {
+        return new ModelVariant(modelId, this.modelState);
+    }
+
+    public ModelVariant setState(ModelState modelState) {
+        return new ModelVariant(this.modelId, modelState);
+    }
+
+    public ModelVariant with(ModelVariantOperator variantOperator) {
+        return (ModelVariant)variantOperator.apply(this);
     }
 
     @Override
-    public boolean isUvLocked() {
-        return this.uvLock;
+    public BlockModelPart bake(Baker baker) {
+        return GeometryBakedModel.create(baker, this.modelId, this.modelState.asModelBakeSettings());
+    }
+
+    @Override
+    public void resolve(ResolvableModel.Resolver resolver) {
+        resolver.markDependency(this.modelId);
     }
 
     @Environment(value=EnvType.CLIENT)
-    public static class Deserializer
-    implements JsonDeserializer<ModelVariant> {
-        @VisibleForTesting
-        static final boolean DEFAULT_UV_LOCK = false;
-        @VisibleForTesting
-        static final int DEFAULT_WEIGHT = 1;
-        @VisibleForTesting
-        static final int DEFAULT_X_ROTATION = 0;
-        @VisibleForTesting
-        static final int DEFAULT_Y_ROTATION = 0;
+    public record ModelState(AxisRotation x, AxisRotation y, boolean uvLock) {
+        public static final MapCodec<ModelState> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(AxisRotation.CODEC.optionalFieldOf("x", AxisRotation.R0).forGetter(ModelState::x), AxisRotation.CODEC.optionalFieldOf("y", AxisRotation.R0).forGetter(ModelState::y), Codec.BOOL.optionalFieldOf("uvlock", false).forGetter(ModelState::uvLock)).apply((Applicative<ModelState, ?>)instance, ModelState::new));
+        public static final ModelState DEFAULT = new ModelState(AxisRotation.R0, AxisRotation.R0, false);
 
-        @Override
-        public ModelVariant deserialize(JsonElement jsonElement, Type type, JsonDeserializationContext jsonDeserializationContext) throws JsonParseException {
-            JsonObject jsonObject = jsonElement.getAsJsonObject();
-            Identifier lv = this.deserializeModel(jsonObject);
-            ModelRotation lv2 = this.deserializeRotation(jsonObject);
-            boolean bl = this.deserializeUvLock(jsonObject);
-            int i = this.deserializeWeight(jsonObject);
-            return new ModelVariant(lv, lv2.getRotation(), bl, i);
+        public ModelBakeSettings asModelBakeSettings() {
+            ModelRotation lv = ModelRotation.rotate(this.x, this.y);
+            return this.uvLock ? lv.getUVModel() : lv;
         }
 
-        private boolean deserializeUvLock(JsonObject object) {
-            return JsonHelper.getBoolean(object, "uvlock", false);
+        public ModelState setRotationX(AxisRotation amount) {
+            return new ModelState(amount, this.y, this.uvLock);
         }
 
-        protected ModelRotation deserializeRotation(JsonObject object) {
-            int j;
-            int i = JsonHelper.getInt(object, "x", 0);
-            ModelRotation lv = ModelRotation.get(i, j = JsonHelper.getInt(object, "y", 0));
-            if (lv == null) {
-                throw new JsonParseException("Invalid BlockModelRotation x: " + i + ", y: " + j);
-            }
-            return lv;
+        public ModelState setRotationY(AxisRotation amount) {
+            return new ModelState(this.x, amount, this.uvLock);
         }
 
-        protected Identifier deserializeModel(JsonObject object) {
-            return Identifier.of(JsonHelper.getString(object, "model"));
-        }
-
-        protected int deserializeWeight(JsonObject object) {
-            int i = JsonHelper.getInt(object, "weight", 1);
-            if (i < 1) {
-                throw new JsonParseException("Invalid weight " + i + " found, expected integer >= 1");
-            }
-            return i;
-        }
-
-        @Override
-        public /* synthetic */ Object deserialize(JsonElement functionJson, Type unused, JsonDeserializationContext context) throws JsonParseException {
-            return this.deserialize(functionJson, unused, context);
+        public ModelState setUVLock(boolean uvLock) {
+            return new ModelState(this.x, this.y, uvLock);
         }
     }
 }

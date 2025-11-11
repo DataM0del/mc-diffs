@@ -8,9 +8,6 @@ import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
-import java.nio.file.FileSystemAlreadyExistsException;
-import java.nio.file.FileSystemNotFoundException;
-import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -32,6 +29,7 @@ import net.minecraft.resource.ResourcePackInfo;
 import net.minecraft.resource.ResourceType;
 import net.minecraft.resource.metadata.ResourceMetadataMap;
 import net.minecraft.util.Util;
+import net.minecraft.util.path.PathResolving;
 import org.slf4j.Logger;
 
 public class DefaultResourcePackBuilder {
@@ -54,7 +52,7 @@ public class DefaultResourcePackBuilder {
                     if (!"jar".equals(string2) && !"file".equals(string2)) {
                         LOGGER.warn("Assets URL '{}' uses unexpected schema", (Object)uRI);
                     }
-                    Path path = DefaultResourcePackBuilder.toPath(uRI);
+                    Path path = PathResolving.toPath(uRI);
                     builder.put(lv, path.getParent());
                 } catch (Exception exception) {
                     LOGGER.error("Couldn't resolve path to vanilla assets", exception);
@@ -68,21 +66,6 @@ public class DefaultResourcePackBuilder {
     private final Map<ResourceType, Set<Path>> paths = new EnumMap<ResourceType, Set<Path>>(ResourceType.class);
     private ResourceMetadataMap metadataMap = ResourceMetadataMap.of();
     private final Set<String> namespaces = new HashSet<String>();
-
-    private static Path toPath(URI uri) throws IOException {
-        try {
-            return Paths.get(uri);
-        } catch (FileSystemNotFoundException fileSystemNotFoundException) {
-        } catch (Throwable throwable) {
-            LOGGER.warn("Unable to get path for: {}", (Object)uri, (Object)throwable);
-        }
-        try {
-            FileSystems.newFileSystem(uri, Collections.emptyMap());
-        } catch (FileSystemAlreadyExistsException fileSystemAlreadyExistsException) {
-            // empty catch block
-        }
-        return Paths.get(uri);
-    }
 
     private boolean exists(Path path) {
         if (!Files.exists(path, new LinkOption[0])) {
@@ -166,12 +149,7 @@ public class DefaultResourcePackBuilder {
     }
 
     public DefaultResourcePack build(ResourcePackInfo info) {
-        EnumMap<ResourceType, List<Path>> map = new EnumMap<ResourceType, List<Path>>(ResourceType.class);
-        for (ResourceType lv : ResourceType.values()) {
-            List<Path> list = DefaultResourcePackBuilder.reverse(this.paths.getOrDefault((Object)lv, Set.of()));
-            map.put(lv, list);
-        }
-        return new DefaultResourcePack(info, this.metadataMap, Set.copyOf(this.namespaces), DefaultResourcePackBuilder.reverse(this.rootPaths), map);
+        return new DefaultResourcePack(info, this.metadataMap, Set.copyOf(this.namespaces), DefaultResourcePackBuilder.reverse(this.rootPaths), Util.mapEnum(ResourceType.class, type -> DefaultResourcePackBuilder.reverse(this.paths.getOrDefault(type, Set.of()))));
     }
 
     private static List<Path> reverse(Collection<Path> paths) {

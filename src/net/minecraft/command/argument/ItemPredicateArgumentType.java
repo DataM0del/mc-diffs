@@ -4,36 +4,30 @@
 package net.minecraft.command.argument;
 
 import com.mojang.brigadier.ImmutableStringReader;
-import com.mojang.brigadier.StringReader;
-import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
-import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Decoder;
+import com.mojang.serialization.Dynamic;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.command.CommandRegistryAccess;
-import net.minecraft.command.argument.packrat.ArgumentParser;
-import net.minecraft.command.argument.packrat.PackratParsing;
+import net.minecraft.command.argument.ItemPredicateParsing;
+import net.minecraft.command.argument.ParserBackedArgumentType;
 import net.minecraft.component.ComponentType;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.predicate.NumberRange;
-import net.minecraft.predicate.item.ItemSubPredicate;
+import net.minecraft.predicate.component.ComponentPredicate;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryOps;
@@ -47,31 +41,24 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 
 public class ItemPredicateArgumentType
-implements ArgumentType<ItemStackPredicateArgument> {
+extends ParserBackedArgumentType<ItemStackPredicateArgument> {
     private static final Collection<String> EXAMPLES = Arrays.asList("stick", "minecraft:stick", "#stick", "#stick{foo:'bar'}");
     static final DynamicCommandExceptionType INVALID_ITEM_ID_EXCEPTION = new DynamicCommandExceptionType(id -> Text.stringifiedTranslatable("argument.item.id.invalid", id));
     static final DynamicCommandExceptionType UNKNOWN_ITEM_TAG_EXCEPTION = new DynamicCommandExceptionType(tag -> Text.stringifiedTranslatable("arguments.item.tag.unknown", tag));
     static final DynamicCommandExceptionType UNKNOWN_ITEM_COMPONENT_EXCEPTION = new DynamicCommandExceptionType(component -> Text.stringifiedTranslatable("arguments.item.component.unknown", component));
-    static final Dynamic2CommandExceptionType MALFORMED_ITEM_COMPONENT_EXCEPTION = new Dynamic2CommandExceptionType((object, object2) -> Text.stringifiedTranslatable("arguments.item.component.malformed", object, object2));
+    static final Dynamic2CommandExceptionType MALFORMED_ITEM_COMPONENT_EXCEPTION = new Dynamic2CommandExceptionType((componentId, component) -> Text.stringifiedTranslatable("arguments.item.component.malformed", componentId, component));
     static final DynamicCommandExceptionType UNKNOWN_ITEM_PREDICATE_EXCEPTION = new DynamicCommandExceptionType(predicate -> Text.stringifiedTranslatable("arguments.item.predicate.unknown", predicate));
-    static final Dynamic2CommandExceptionType MALFORMED_ITEM_PREDICATE_EXCEPTION = new Dynamic2CommandExceptionType((object, object2) -> Text.stringifiedTranslatable("arguments.item.predicate.malformed", object, object2));
+    static final Dynamic2CommandExceptionType MALFORMED_ITEM_PREDICATE_EXCEPTION = new Dynamic2CommandExceptionType((predicateId, predicate) -> Text.stringifiedTranslatable("arguments.item.predicate.malformed", predicateId, predicate));
     private static final Identifier COUNT_ID = Identifier.ofVanilla("count");
     static final Map<Identifier, ComponentCheck> SPECIAL_COMPONENT_CHECKS = Stream.of(new ComponentCheck(COUNT_ID, stack -> true, NumberRange.IntRange.CODEC.map(range -> stack -> range.test(stack.getCount())))).collect(Collectors.toUnmodifiableMap(ComponentCheck::id, check -> check));
     static final Map<Identifier, SubPredicateCheck> SPECIAL_SUB_PREDICATE_CHECKS = Stream.of(new SubPredicateCheck(COUNT_ID, NumberRange.IntRange.CODEC.map(range -> stack -> range.test(stack.getCount())))).collect(Collectors.toUnmodifiableMap(SubPredicateCheck::id, check -> check));
-    private final ArgumentParser<List<Predicate<ItemStack>>> parser;
 
     public ItemPredicateArgumentType(CommandRegistryAccess commandRegistryAccess) {
-        Context lv = new Context(commandRegistryAccess);
-        this.parser = PackratParsing.createParser(lv);
+        super(ItemPredicateParsing.createParser(new Context(commandRegistryAccess)).map(list -> Util.allOf(list)::test));
     }
 
     public static ItemPredicateArgumentType itemPredicate(CommandRegistryAccess commandRegistryAccess) {
         return new ItemPredicateArgumentType(commandRegistryAccess);
-    }
-
-    @Override
-    public ItemStackPredicateArgument parse(StringReader stringReader) throws CommandSyntaxException {
-        return Util.allOf(this.parser.parse(stringReader))::test;
     }
 
     public static ItemStackPredicateArgument getItemStackPredicate(CommandContext<ServerCommandSource> context, String name) {
@@ -79,32 +66,22 @@ implements ArgumentType<ItemStackPredicateArgument> {
     }
 
     @Override
-    public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> context, SuggestionsBuilder builder) {
-        return this.parser.listSuggestions(builder);
-    }
-
-    @Override
     public Collection<String> getExamples() {
         return EXAMPLES;
     }
 
-    @Override
-    public /* synthetic */ Object parse(StringReader reader) throws CommandSyntaxException {
-        return this.parse(reader);
-    }
-
     static class Context
-    implements PackratParsing.Callbacks<Predicate<ItemStack>, ComponentCheck, SubPredicateCheck> {
+    implements ItemPredicateParsing.Callbacks<Predicate<ItemStack>, ComponentCheck, SubPredicateCheck> {
+        private final RegistryWrapper.WrapperLookup registries;
         private final RegistryWrapper.Impl<Item> itemRegistryWrapper;
         private final RegistryWrapper.Impl<ComponentType<?>> dataComponentTypeRegistryWrapper;
-        private final RegistryWrapper.Impl<ItemSubPredicate.Type<?>> itemSubPredicateTypeRegistryWrapper;
-        private final RegistryOps<NbtElement> nbtOps;
+        private final RegistryWrapper.Impl<ComponentPredicate.Type<?>> itemSubPredicateTypeRegistryWrapper;
 
         Context(RegistryWrapper.WrapperLookup registries) {
+            this.registries = registries;
             this.itemRegistryWrapper = registries.getOrThrow(RegistryKeys.ITEM);
             this.dataComponentTypeRegistryWrapper = registries.getOrThrow(RegistryKeys.DATA_COMPONENT_TYPE);
-            this.itemSubPredicateTypeRegistryWrapper = registries.getOrThrow(RegistryKeys.ITEM_SUB_PREDICATE_TYPE);
-            this.nbtOps = registries.getOps(NbtOps.INSTANCE);
+            this.itemSubPredicateTypeRegistryWrapper = registries.getOrThrow(RegistryKeys.DATA_COMPONENT_PREDICATE_TYPE);
         }
 
         @Override
@@ -130,8 +107,8 @@ implements ArgumentType<ItemStackPredicateArgument> {
         }
 
         @Override
-        public Predicate<ItemStack> componentMatchPredicate(ImmutableStringReader immutableStringReader, ComponentCheck arg, NbtElement arg2) throws CommandSyntaxException {
-            return arg.createPredicate(immutableStringReader, this.nbtOps, arg2);
+        public Predicate<ItemStack> componentMatchPredicate(ImmutableStringReader immutableStringReader, ComponentCheck arg, Dynamic<?> dynamic) throws CommandSyntaxException {
+            return arg.createPredicate(immutableStringReader, RegistryOps.withRegistry(dynamic, this.registries));
         }
 
         @Override
@@ -145,12 +122,12 @@ implements ArgumentType<ItemStackPredicateArgument> {
             if (lv != null) {
                 return lv;
             }
-            return this.itemSubPredicateTypeRegistryWrapper.getOptional(RegistryKey.of(RegistryKeys.ITEM_SUB_PREDICATE_TYPE, arg)).map(SubPredicateCheck::new).orElseThrow(() -> UNKNOWN_ITEM_PREDICATE_EXCEPTION.createWithContext(immutableStringReader, arg));
+            return this.itemSubPredicateTypeRegistryWrapper.getOptional(RegistryKey.of(RegistryKeys.DATA_COMPONENT_PREDICATE_TYPE, arg)).map(SubPredicateCheck::new).orElseThrow(() -> UNKNOWN_ITEM_PREDICATE_EXCEPTION.createWithContext(immutableStringReader, arg));
         }
 
         @Override
-        public Predicate<ItemStack> subPredicatePredicate(ImmutableStringReader immutableStringReader, SubPredicateCheck arg, NbtElement arg2) throws CommandSyntaxException {
-            return arg.createPredicate(immutableStringReader, this.nbtOps, arg2);
+        public Predicate<ItemStack> subPredicatePredicate(ImmutableStringReader immutableStringReader, SubPredicateCheck arg, Dynamic<?> dynamic) throws CommandSyntaxException {
+            return arg.createPredicate(immutableStringReader, RegistryOps.withRegistry(dynamic, this.registries));
         }
 
         @Override
@@ -189,8 +166,8 @@ implements ArgumentType<ItemStackPredicateArgument> {
         }
 
         @Override
-        public /* synthetic */ Object subPredicatePredicate(ImmutableStringReader reader, Object check, NbtElement nbt) throws CommandSyntaxException {
-            return this.subPredicatePredicate(reader, (SubPredicateCheck)check, nbt);
+        public /* synthetic */ Object subPredicatePredicate(ImmutableStringReader reader, Object check, Dynamic dynamic) throws CommandSyntaxException {
+            return this.subPredicatePredicate(reader, (SubPredicateCheck)check, dynamic);
         }
 
         @Override
@@ -230,19 +207,19 @@ implements ArgumentType<ItemStackPredicateArgument> {
             }));
         }
 
-        public Predicate<ItemStack> createPredicate(ImmutableStringReader reader, RegistryOps<NbtElement> ops, NbtElement nbt) throws CommandSyntaxException {
-            DataResult<? extends Predicate<ItemStack>> dataResult = this.valueChecker.parse(ops, nbt);
+        public Predicate<ItemStack> createPredicate(ImmutableStringReader reader, Dynamic<?> value) throws CommandSyntaxException {
+            DataResult<? extends Predicate<ItemStack>> dataResult = this.valueChecker.parse(value);
             return dataResult.getOrThrow(error -> MALFORMED_ITEM_COMPONENT_EXCEPTION.createWithContext(reader, this.id.toString(), error));
         }
     }
 
     record SubPredicateCheck(Identifier id, Decoder<? extends Predicate<ItemStack>> type) {
-        public SubPredicateCheck(RegistryEntry.Reference<ItemSubPredicate.Type<?>> type) {
-            this(type.registryKey().getValue(), type.value().codec().map(predicate -> predicate::test));
+        public SubPredicateCheck(RegistryEntry.Reference<ComponentPredicate.Type<?>> type) {
+            this(type.registryKey().getValue(), type.value().getPredicateCodec().map(predicate -> predicate::test));
         }
 
-        public Predicate<ItemStack> createPredicate(ImmutableStringReader reader, RegistryOps<NbtElement> ops, NbtElement nbt) throws CommandSyntaxException {
-            DataResult<? extends Predicate<ItemStack>> dataResult = this.type.parse(ops, nbt);
+        public Predicate<ItemStack> createPredicate(ImmutableStringReader reader, Dynamic<?> value) throws CommandSyntaxException {
+            DataResult<? extends Predicate<ItemStack>> dataResult = this.type.parse(value);
             return dataResult.getOrThrow(error -> MALFORMED_ITEM_PREDICATE_EXCEPTION.createWithContext(reader, this.id.toString(), error));
         }
     }

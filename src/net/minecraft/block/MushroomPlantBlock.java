@@ -30,8 +30,7 @@ public class MushroomPlantBlock
 extends PlantBlock
 implements Fertilizable {
     public static final MapCodec<MushroomPlantBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)RegistryKey.createCodec(RegistryKeys.CONFIGURED_FEATURE).fieldOf("feature")).forGetter(block -> block.featureKey), MushroomPlantBlock.createSettingsCodec()).apply((Applicative<MushroomPlantBlock, ?>)instance, MushroomPlantBlock::new));
-    protected static final float field_31195 = 3.0f;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(5.0, 0.0, 5.0, 11.0, 6.0, 11.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(6.0, 0.0, 6.0);
     private final RegistryKey<ConfiguredFeature<?, ?>> featureKey;
 
     public MapCodec<MushroomPlantBlock> getCodec() {

@@ -49,7 +49,7 @@ extends NoRenderParticle {
             double g = this.entity.getBodyX(d / 4.0);
             double h = this.entity.getBodyY(0.5 + e / 4.0);
             double j = this.entity.getBodyZ(f / 4.0);
-            this.world.addParticle(this.parameters, g, h, j, d, e + 0.2, f);
+            this.world.addParticleClient(this.parameters, g, h, j, d, e + 0.2, f);
         }
         ++this.emitterAge;
         if (this.emitterAge >= this.maxEmitterAge) {

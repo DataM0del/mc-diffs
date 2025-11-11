@@ -19,6 +19,7 @@ import net.minecraft.block.entity.BlockEntityTicker;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.entity.CampfireBlockEntity;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityCollisionHandler;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.pathing.NavigationType;
 import net.minecraft.entity.player.PlayerEntity;
@@ -45,7 +46,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Hand;
-import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
@@ -65,12 +65,12 @@ public class CampfireBlock
 extends BlockWithEntity
 implements Waterloggable {
     public static final MapCodec<CampfireBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Codec.BOOL.fieldOf("spawn_particles")).forGetter(block -> block.emitsParticles), ((MapCodec)Codec.intRange(0, 1000).fieldOf("fire_damage")).forGetter(block -> block.fireDamage), CampfireBlock.createSettingsCodec()).apply((Applicative<CampfireBlock, ?>)instance, CampfireBlock::new));
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 7.0, 16.0);
     public static final BooleanProperty LIT = Properties.LIT;
     public static final BooleanProperty SIGNAL_FIRE = Properties.SIGNAL_FIRE;
     public static final BooleanProperty WATERLOGGED = Properties.WATERLOGGED;
     public static final EnumProperty<Direction> FACING = Properties.HORIZONTAL_FACING;
-    private static final VoxelShape SMOKEY_SHAPE = Block.createCuboidShape(6.0, 0.0, 6.0, 10.0, 16.0, 10.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 7.0);
+    private static final VoxelShape SMOKEY_SHAPE = Block.createColumnShape(4.0, 0.0, 16.0);
     private static final int field_31049 = 5;
     private final boolean emitsParticles;
     private final int fireDamage;
@@ -105,23 +105,11 @@ implements Waterloggable {
     }
 
     @Override
-    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity) {
+    protected void onEntityCollision(BlockState state, World world, BlockPos pos, Entity entity, EntityCollisionHandler handler) {
         if (state.get(LIT).booleanValue() && entity instanceof LivingEntity) {
             entity.serverDamage(world.getDamageSources().campfire(), this.fireDamage);
         }
-        super.onEntityCollision(state, world, pos, entity);
-    }
-
-    @Override
-    protected void onStateReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean moved) {
-        if (state.isOf(newState.getBlock())) {
-            return;
-        }
-        BlockEntity lv = world.getBlockEntity(pos);
-        if (lv instanceof CampfireBlockEntity) {
-            ItemScatterer.spawn(world, pos, ((CampfireBlockEntity)lv).getItemsBeingCooked());
-        }
-        super.onStateReplaced(state, world, pos, newState, moved);
+        super.onEntityCollision(state, world, pos, entity, handler);
     }
 
     @Override
@@ -159,24 +147,20 @@ implements Waterloggable {
             return;
         }
         if (random.nextInt(10) == 0) {
-            world.playSound((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_CAMPFIRE_CRACKLE, SoundCategory.BLOCKS, 0.5f + random.nextFloat(), random.nextFloat() * 0.7f + 0.6f, false);
+            world.playSoundClient((double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, SoundEvents.BLOCK_CAMPFIRE_CRACKLE, SoundCategory.BLOCKS, 0.5f + random.nextFloat(), random.nextFloat() * 0.7f + 0.6f, false);
         }
         if (this.emitsParticles && random.nextInt(5) == 0) {
             for (int i = 0; i < random.nextInt(1) + 1; ++i) {
-                world.addParticle(ParticleTypes.LAVA, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, random.nextFloat() / 2.0f, 5.0E-5, random.nextFloat() / 2.0f);
+                world.addParticleClient(ParticleTypes.LAVA, (double)pos.getX() + 0.5, (double)pos.getY() + 0.5, (double)pos.getZ() + 0.5, random.nextFloat() / 2.0f, 5.0E-5, random.nextFloat() / 2.0f);
             }
         }
     }
 
     public static void extinguish(@Nullable Entity entity, WorldAccess world, BlockPos pos, BlockState state) {
-        BlockEntity lv;
         if (world.isClient()) {
             for (int i = 0; i < 20; ++i) {
                 CampfireBlock.spawnSmokeParticle((World)world, pos, state.get(SIGNAL_FIRE), true);
             }
-        }
-        if ((lv = world.getBlockEntity(pos)) instanceof CampfireBlockEntity) {
-            ((CampfireBlockEntity)lv).spawnItemsBeingCooked();
         }
         world.emitGameEvent(entity, GameEvent.BLOCK_CHANGE, pos);
     }
@@ -212,9 +196,9 @@ implements Waterloggable {
     public static void spawnSmokeParticle(World world, BlockPos pos, boolean isSignal, boolean lotsOfSmoke) {
         Random lv = world.getRandom();
         SimpleParticleType lv2 = isSignal ? ParticleTypes.CAMPFIRE_SIGNAL_SMOKE : ParticleTypes.CAMPFIRE_COSY_SMOKE;
-        world.addImportantParticle(lv2, true, (double)pos.getX() + 0.5 + lv.nextDouble() / 3.0 * (double)(lv.nextBoolean() ? 1 : -1), (double)pos.getY() + lv.nextDouble() + lv.nextDouble(), (double)pos.getZ() + 0.5 + lv.nextDouble() / 3.0 * (double)(lv.nextBoolean() ? 1 : -1), 0.0, 0.07, 0.0);
+        world.addImportantParticleClient(lv2, true, (double)pos.getX() + 0.5 + lv.nextDouble() / 3.0 * (double)(lv.nextBoolean() ? 1 : -1), (double)pos.getY() + lv.nextDouble() + lv.nextDouble(), (double)pos.getZ() + 0.5 + lv.nextDouble() / 3.0 * (double)(lv.nextBoolean() ? 1 : -1), 0.0, 0.07, 0.0);
         if (lotsOfSmoke) {
-            world.addParticle(ParticleTypes.SMOKE, (double)pos.getX() + 0.5 + lv.nextDouble() / 4.0 * (double)(lv.nextBoolean() ? 1 : -1), (double)pos.getY() + 0.4, (double)pos.getZ() + 0.5 + lv.nextDouble() / 4.0 * (double)(lv.nextBoolean() ? 1 : -1), 0.0, 0.005, 0.0);
+            world.addParticleClient(ParticleTypes.SMOKE, (double)pos.getX() + 0.5 + lv.nextDouble() / 4.0 * (double)(lv.nextBoolean() ? 1 : -1), (double)pos.getY() + 0.4, (double)pos.getZ() + 0.5 + lv.nextDouble() / 4.0 * (double)(lv.nextBoolean() ? 1 : -1), 0.0, 0.005, 0.0);
         }
     }
 

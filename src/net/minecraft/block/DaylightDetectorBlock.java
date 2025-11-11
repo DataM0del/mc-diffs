@@ -35,7 +35,7 @@ extends BlockWithEntity {
     public static final MapCodec<DaylightDetectorBlock> CODEC = DaylightDetectorBlock.createCodec(DaylightDetectorBlock::new);
     public static final IntProperty POWER = Properties.POWER;
     public static final BooleanProperty INVERTED = Properties.INVERTED;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 6.0, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 6.0);
 
     public MapCodec<DaylightDetectorBlock> getCodec() {
         return CODEC;

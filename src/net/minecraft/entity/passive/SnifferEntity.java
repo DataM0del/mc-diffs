@@ -289,10 +289,10 @@ extends AnimalEntity {
             if (lv2.getRenderType() != BlockRenderType.INVISIBLE) {
                 for (int i = 0; i < 30; ++i) {
                     Vec3d lv3 = Vec3d.ofCenter(lv).add(0.0, -0.65f, 0.0);
-                    this.getWorld().addParticle(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
+                    this.getWorld().addParticleClient(new BlockStateParticleEffect(ParticleTypes.BLOCK, lv2), lv3.x, lv3.y, lv3.z, 0.0, 0.0, 0.0);
                 }
                 if (this.age % 10 == 0) {
-                    this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), lv2.getSoundGroup().getHitSound(), this.getSoundCategory(), 0.5f, 0.5f, false);
+                    this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), lv2.getSoundGroup().getHitSound(), this.getSoundCategory(), 0.5f, 0.5f, false);
                 }
             }
         }
@@ -371,7 +371,7 @@ extends AnimalEntity {
 
     private void playSearchingSound() {
         if (this.getWorld().isClient() && this.age % 20 == 0) {
-            this.getWorld().playSound(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_SNIFFER_SEARCHING, this.getSoundCategory(), 1.0f, 1.0f, false);
+            this.getWorld().playSoundClient(this.getX(), this.getY(), this.getZ(), SoundEvents.ENTITY_SNIFFER_SEARCHING, this.getSoundCategory(), 1.0f, 1.0f, false);
         }
     }
 
@@ -477,7 +477,7 @@ extends AnimalEntity {
         }
 
         static {
-            INDEX_TO_VALUE = ValueLists.createIdToValueFunction(State::getIndex, State.values(), ValueLists.OutOfBoundsHandling.ZERO);
+            INDEX_TO_VALUE = ValueLists.createIndexToValueFunction(State::getIndex, State.values(), ValueLists.OutOfBoundsHandling.ZERO);
             PACKET_CODEC = PacketCodecs.indexed(INDEX_TO_VALUE, State::getIndex);
         }
     }

@@ -38,7 +38,7 @@ public class FarmlandBlock
 extends Block {
     public static final MapCodec<FarmlandBlock> CODEC = FarmlandBlock.createCodec(FarmlandBlock::new);
     public static final IntProperty MOISTURE = Properties.MOISTURE;
-    protected static final VoxelShape SHAPE = Block.createCuboidShape(0.0, 0.0, 0.0, 16.0, 15.0, 16.0);
+    private static final VoxelShape SHAPE = Block.createColumnShape(16.0, 0.0, 15.0);
     public static final int MAX_MOISTURE = 7;
 
     public MapCodec<FarmlandBlock> getCodec() {
@@ -104,10 +104,10 @@ extends Block {
     }
 
     @Override
-    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, float fallDistance) {
+    public void onLandedUpon(World world, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
         if (world instanceof ServerWorld) {
             ServerWorld lv = (ServerWorld)world;
-            if (world.random.nextFloat() < fallDistance - 0.5f && entity instanceof LivingEntity && (entity instanceof PlayerEntity || lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) && entity.getWidth() * entity.getWidth() * entity.getHeight() > 0.512f) {
+            if ((double)world.random.nextFloat() < fallDistance - 0.5 && entity instanceof LivingEntity && (entity instanceof PlayerEntity || lv.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) && entity.getWidth() * entity.getWidth() * entity.getHeight() > 0.512f) {
                 FarmlandBlock.setToDirt(entity, state, world, pos);
             }
         }

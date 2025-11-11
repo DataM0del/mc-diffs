@@ -3,11 +3,11 @@
  */
 package net.minecraft.block;
 
-import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Maps;
 import com.mojang.datafixers.kinds.Applicative;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.AbstractCandleBlock;
@@ -43,12 +43,9 @@ public class CandleCakeBlock
 extends AbstractCandleBlock {
     public static final MapCodec<CandleCakeBlock> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Registries.BLOCK.getCodec().fieldOf("candle")).forGetter(block -> block.candle), CandleCakeBlock.createSettingsCodec()).apply((Applicative<CandleCakeBlock, ?>)instance, CandleCakeBlock::new));
     public static final BooleanProperty LIT = AbstractCandleBlock.LIT;
-    protected static final float field_31052 = 1.0f;
-    protected static final VoxelShape CAKE_SHAPE = Block.createCuboidShape(1.0, 0.0, 1.0, 15.0, 8.0, 15.0);
-    protected static final VoxelShape CANDLE_SHAPE = Block.createCuboidShape(7.0, 8.0, 7.0, 9.0, 14.0, 9.0);
-    protected static final VoxelShape SHAPE = VoxelShapes.union(CAKE_SHAPE, CANDLE_SHAPE);
+    private static final VoxelShape SHAPE = VoxelShapes.union(Block.createColumnShape(2.0, 8.0, 14.0), Block.createColumnShape(14.0, 0.0, 8.0));
     private static final Map<CandleBlock, CandleCakeBlock> CANDLES_TO_CANDLE_CAKES = Maps.newHashMap();
-    private static final Iterable<Vec3d> PARTICLE_OFFSETS = ImmutableList.of(new Vec3d(0.5, 1.0, 0.5));
+    private static final Iterable<Vec3d> PARTICLE_OFFSETS = List.of(new Vec3d(8.0, 16.0, 8.0).multiply(0.0625));
     private final CandleBlock candle;
 
     public MapCodec<CandleCakeBlock> getCodec() {

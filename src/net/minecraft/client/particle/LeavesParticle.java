@@ -15,18 +15,19 @@ import net.minecraft.client.particle.ParticleTextureSheet;
 import net.minecraft.client.particle.SpriteBillboardParticle;
 import net.minecraft.client.particle.SpriteProvider;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.particle.EntityEffectParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.SimpleParticleType;
 
 @Environment(value=EnvType.CLIENT)
 public class LeavesParticle
 extends SpriteBillboardParticle {
-    private static final float field_43372 = 0.0025f;
+    private static final float SPEED_SCALE = 0.0025f;
     private static final int field_43373 = 300;
     private static final int field_43366 = 300;
-    private float field_43369;
+    private float angularVelocity;
     private final float field_43370;
-    private final float field_43371;
+    private final float angularAcceleration;
     private final float field_55127;
     private boolean field_55128;
     private boolean field_55129;
@@ -34,22 +35,22 @@ extends SpriteBillboardParticle {
     private double field_55131;
     private double field_55132;
 
-    protected LeavesParticle(ClientWorld world, double x, double y, double z, SpriteProvider spriteProvider, float g, float h, boolean bl, boolean bl2, float i, float j) {
+    protected LeavesParticle(ClientWorld world, double x, double y, double z, SpriteProvider spriteProvider, float gravity, float h, boolean bl, boolean bl2, float size, float initialYVelocity) {
         super(world, x, y, z);
         float k;
         this.setSprite(spriteProvider.getSprite(this.random.nextInt(12), 12));
-        this.field_43369 = (float)Math.toRadians(this.random.nextBoolean() ? -30.0 : 30.0);
+        this.angularVelocity = (float)Math.toRadians(this.random.nextBoolean() ? -30.0 : 30.0);
         this.field_43370 = this.random.nextFloat();
-        this.field_43371 = (float)Math.toRadians(this.random.nextBoolean() ? -5.0 : 5.0);
+        this.angularAcceleration = (float)Math.toRadians(this.random.nextBoolean() ? -5.0 : 5.0);
         this.field_55127 = h;
         this.field_55128 = bl;
         this.field_55129 = bl2;
         this.maxAge = 300;
-        this.gravityStrength = g * 1.2f * 0.0025f;
-        this.scale = k = i * (this.random.nextBoolean() ? 0.05f : 0.075f);
+        this.gravityStrength = gravity * 1.2f * 0.0025f;
+        this.scale = k = size * (this.random.nextBoolean() ? 0.05f : 0.075f);
         this.setBoundingBoxSpacing(k, k);
         this.velocityMultiplier = 1.0f;
-        this.velocityY = -j;
+        this.velocityY = -initialYVelocity;
         this.field_55130 = Math.cos(Math.toRadians(this.field_43370 * 60.0f)) * (double)this.field_55127;
         this.field_55131 = Math.sin(Math.toRadians(this.field_43370 * 60.0f)) * (double)this.field_55127;
         this.field_55132 = Math.toRadians(1000.0f + this.field_43370 * 3000.0f);
@@ -62,9 +63,9 @@ extends SpriteBillboardParticle {
 
     @Override
     public void tick() {
-        this.prevPosX = this.x;
-        this.prevPosY = this.y;
-        this.prevPosZ = this.z;
+        this.lastX = this.x;
+        this.lastY = this.y;
+        this.lastZ = this.z;
         if (this.maxAge-- <= 0) {
             this.markDead();
         }
@@ -86,9 +87,9 @@ extends SpriteBillboardParticle {
         this.velocityX += d * (double)0.0025f;
         this.velocityZ += e * (double)0.0025f;
         this.velocityY -= (double)this.gravityStrength;
-        this.field_43369 += this.field_43371 / 20.0f;
-        this.prevAngle = this.angle;
-        this.angle += this.field_43369 / 20.0f;
+        this.angularVelocity += this.angularAcceleration / 20.0f;
+        this.lastAngle = this.angle;
+        this.angle += this.angularVelocity / 20.0f;
         this.move(this.velocityX, this.velocityY, this.velocityZ);
         if (this.onGround || this.maxAge < 299 && (this.velocityX == 0.0 || this.velocityZ == 0.0)) {
             this.markDead();
@@ -99,6 +100,28 @@ extends SpriteBillboardParticle {
         this.velocityX *= (double)this.velocityMultiplier;
         this.velocityY *= (double)this.velocityMultiplier;
         this.velocityZ *= (double)this.velocityMultiplier;
+    }
+
+    @Environment(value=EnvType.CLIENT)
+    public static class TintedLeavesFactory
+    implements ParticleFactory<EntityEffectParticleEffect> {
+        private final SpriteProvider spriteProvider;
+
+        public TintedLeavesFactory(SpriteProvider spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        @Override
+        public Particle createParticle(EntityEffectParticleEffect arg, ClientWorld arg2, double d, double e, double f, double g, double h, double i) {
+            LeavesParticle lv = new LeavesParticle(arg2, d, e, f, this.spriteProvider, 0.07f, 10.0f, true, false, 2.0f, 0.021f);
+            lv.setColor(arg.getRed(), arg.getGreen(), arg.getBlue());
+            return lv;
+        }
+
+        @Override
+        public /* synthetic */ Particle createParticle(ParticleEffect parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+            return this.createParticle((EntityEffectParticleEffect)parameters, world, x, y, z, velocityX, velocityY, velocityZ);
+        }
     }
 
     @Environment(value=EnvType.CLIENT)

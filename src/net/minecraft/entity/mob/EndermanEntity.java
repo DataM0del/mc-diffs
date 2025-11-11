@@ -49,10 +49,10 @@ import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
-import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.potion.Potions;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.RegistryOps;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.registry.tag.FluidTags;
@@ -173,7 +173,7 @@ implements Angerable {
         if (this.age >= this.lastAngrySoundAge + 400) {
             this.lastAngrySoundAge = this.age;
             if (!this.isSilent()) {
-                this.getWorld().playSound(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ENDERMAN_STARE, this.getSoundCategory(), 2.5f, 1.0f, false);
+                this.getWorld().playSoundClient(this.getX(), this.getEyeY(), this.getZ(), SoundEvents.ENTITY_ENDERMAN_STARE, this.getSoundCategory(), 2.5f, 1.0f, false);
             }
         }
     }
@@ -191,7 +191,8 @@ implements Angerable {
         super.writeCustomDataToNbt(nbt);
         BlockState lv = this.getCarriedBlock();
         if (lv != null) {
-            nbt.put("carriedBlockState", NbtHelper.fromBlockState(lv));
+            RegistryOps<NbtElement> lv2 = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+            nbt.put("carriedBlockState", BlockState.CODEC, lv2, lv);
         }
         this.writeAngerToNbt(nbt);
     }
@@ -199,11 +200,8 @@ implements Angerable {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        BlockState lv = null;
-        if (nbt.contains("carriedBlockState", NbtElement.COMPOUND_TYPE) && (lv = NbtHelper.toBlockState(this.getWorld().createCommandRegistryWrapper(RegistryKeys.BLOCK), nbt.getCompound("carriedBlockState"))).isAir()) {
-            lv = null;
-        }
-        this.setCarriedBlock(lv);
+        RegistryOps<NbtElement> lv = this.getRegistryManager().getOps(NbtOps.INSTANCE);
+        this.setCarriedBlock(nbt.get("carriedBlockState", BlockState.CODEC, lv).filter(arg -> !arg.isAir()).orElse(null));
         this.readAngerFromNbt(this.getWorld(), nbt);
     }
 
@@ -218,7 +216,7 @@ implements Angerable {
     public void tickMovement() {
         if (this.getWorld().isClient) {
             for (int i = 0; i < 2; ++i) {
-                this.getWorld().addParticle(ParticleTypes.PORTAL, this.getParticleX(0.5), this.getRandomBodyY() - 0.25, this.getParticleZ(0.5), (this.random.nextDouble() - 0.5) * 2.0, -this.random.nextDouble(), (this.random.nextDouble() - 0.5) * 2.0);
+                this.getWorld().addParticleClient(ParticleTypes.PORTAL, this.getParticleX(0.5), this.getRandomBodyY() - 0.25, this.getParticleZ(0.5), (this.random.nextDouble() - 0.5) * 2.0, -this.random.nextDouble(), (this.random.nextDouble() - 0.5) * 2.0);
             }
         }
         this.jumping = false;
@@ -279,7 +277,7 @@ implements Angerable {
         if (bl3) {
             this.getWorld().emitGameEvent(GameEvent.TELEPORT, lv3, GameEvent.Emitter.of(this));
             if (!this.isSilent()) {
-                this.getWorld().playSound(null, this.prevX, this.prevY, this.prevZ, SoundEvents.ENTITY_ENDERMAN_TELEPORT, this.getSoundCategory(), 1.0f, 1.0f);
+                this.getWorld().playSound(null, this.lastX, this.lastY, this.lastZ, SoundEvents.ENTITY_ENDERMAN_TELEPORT, this.getSoundCategory(), 1.0f, 1.0f);
                 this.playSound(SoundEvents.ENTITY_ENDERMAN_TELEPORT, 1.0f, 1.0f);
             }
         }
@@ -327,23 +325,26 @@ implements Angerable {
 
     @Override
     public boolean damage(ServerWorld world, DamageSource source, float amount) {
+        PotionEntity lv;
+        PotionEntity lv2;
         if (this.isInvulnerableTo(world, source)) {
             return false;
         }
-        boolean bl = source.getSource() instanceof PotionEntity;
-        if (source.isIn(DamageTypeTags.IS_PROJECTILE) || bl) {
-            boolean bl2 = bl && this.damageFromPotion(world, source, (PotionEntity)source.getSource(), amount);
+        Entity entity = source.getSource();
+        PotionEntity potionEntity = lv2 = entity instanceof PotionEntity ? (lv = (PotionEntity)entity) : null;
+        if (source.isIn(DamageTypeTags.IS_PROJECTILE) || lv2 != null) {
+            boolean bl = lv2 != null && this.damageFromPotion(world, source, lv2, amount);
             for (int i = 0; i < 64; ++i) {
                 if (!this.teleportRandomly()) continue;
                 return true;
             }
-            return bl2;
+            return bl;
         }
-        boolean bl2 = super.damage(world, source, amount);
+        boolean bl = super.damage(world, source, amount);
         if (!(source.getAttacker() instanceof LivingEntity) && this.random.nextInt(10) != 0) {
             this.teleportRandomly();
         }
-        return bl2;
+        return bl;
     }
 
     private boolean damageFromPotion(ServerWorld world, DamageSource source, PotionEntity potion, float amount) {
@@ -386,14 +387,16 @@ implements Angerable {
         @Override
         public boolean canStart() {
             this.target = this.enderman.getTarget();
-            if (!(this.target instanceof PlayerEntity)) {
+            LivingEntity livingEntity = this.target;
+            if (!(livingEntity instanceof PlayerEntity)) {
                 return false;
             }
+            PlayerEntity lv = (PlayerEntity)livingEntity;
             double d = this.target.squaredDistanceTo(this.enderman);
             if (d > 256.0) {
                 return false;
             }
-            return this.enderman.isPlayerStaring((PlayerEntity)this.target);
+            return this.enderman.isPlayerStaring(lv);
         }
 
         @Override

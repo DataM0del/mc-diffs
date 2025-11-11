@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -28,7 +29,6 @@ import java.util.stream.Collectors;
 import net.minecraft.SharedConstants;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
@@ -38,7 +38,9 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateManager;
+import net.minecraft.world.SaveProperties;
 import net.minecraft.world.World;
 import net.minecraft.world.dimension.DimensionOptions;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
@@ -82,13 +84,14 @@ implements AutoCloseable {
     static final Pattern REGION_FILE_PATTERN = Pattern.compile("^r\\.(-?[0-9]+)\\.(-?[0-9]+)\\.mca$");
     final PersistentStateManager persistentStateManager;
 
-    public WorldUpdater(LevelStorage.Session session, DataFixer dataFixer, DynamicRegistryManager dynamicRegistryManager, boolean eraseCache, boolean recreateRegionFiles) {
-        this.dimensionOptionsRegistry = dynamicRegistryManager.getOrThrow(RegistryKeys.DIMENSION);
+    public WorldUpdater(LevelStorage.Session session, DataFixer dataFixer, SaveProperties saveProperties, DynamicRegistryManager registries, boolean eraseCache, boolean recreateRegionFiles) {
+        this.dimensionOptionsRegistry = registries.getOrThrow(RegistryKeys.DIMENSION);
         this.worldKeys = this.dimensionOptionsRegistry.getKeys().stream().map(RegistryKeys::toWorldKey).collect(Collectors.toUnmodifiableSet());
         this.eraseCache = eraseCache;
         this.dataFixer = dataFixer;
         this.session = session;
-        this.persistentStateManager = new PersistentStateManager(this.session.getWorldDirectory(World.OVERWORLD).resolve("data"), dataFixer, dynamicRegistryManager);
+        PersistentState.Context lv = new PersistentState.Context(null, saveProperties.getGeneratorOptions().getSeed());
+        this.persistentStateManager = new PersistentStateManager(lv, this.session.getWorldDirectory(World.OVERWORLD).resolve("data"), dataFixer, registries);
         this.recreateRegionFiles = recreateRegionFiles;
         this.updateThread = UPDATE_THREAD_FACTORY.newThread(this::updateWorld);
         this.updateThread.setUncaughtExceptionHandler((thread, throwable) -> {
@@ -201,7 +204,7 @@ implements AutoCloseable {
                 int i = VersionedChunkStorage.getDataVersion(lv);
                 ChunkGenerator lv2 = WorldUpdater.this.dimensionOptionsRegistry.getValueOrThrow(RegistryKeys.toDimensionKey(arg3)).chunkGenerator();
                 NbtCompound lv3 = arg.updateChunkNbt(arg3, () -> WorldUpdater.this.persistentStateManager, lv, lv2.getCodecKey());
-                ChunkPos lv4 = new ChunkPos(lv3.getInt("xPos"), lv3.getInt("zPos"));
+                ChunkPos lv4 = new ChunkPos(lv3.getInt("xPos", 0), lv3.getInt("zPos", 0));
                 if (!lv4.equals(arg2)) {
                     LOGGER.warn("Chunk {} has invalid position {}", (Object)arg2, (Object)lv4);
                 }
@@ -211,9 +214,11 @@ implements AutoCloseable {
                     lv3.remove("Heightmaps");
                     bl = bl || lv3.contains("isLightOn");
                     lv3.remove("isLightOn");
-                    NbtList lv5 = lv3.getList("sections", NbtElement.COMPOUND_TYPE);
+                    NbtList lv5 = lv3.getListOrEmpty("sections");
                     for (int j = 0; j < lv5.size(); ++j) {
-                        NbtCompound lv6 = lv5.getCompound(j);
+                        Optional<NbtCompound> optional = lv5.getCompound(j);
+                        if (optional.isEmpty()) continue;
+                        NbtCompound lv6 = optional.get();
                         bl = bl || lv6.contains("BlockLight");
                         lv6.remove("BlockLight");
                         bl = bl || lv6.contains("SkyLight");

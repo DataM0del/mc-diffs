@@ -95,7 +95,7 @@ extends ScrollableTextFieldWidget {
     }
 
     @Override
-    protected void renderContents(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void renderContents(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
         String string = this.editBox.getText();
         if (string.isEmpty() && !this.isFocused()) {
             context.drawWrappedTextWithShadow(this.textRenderer, this.placeholder, this.getTextX(), this.getTextY(), this.width - this.getPadding(), -857677600);

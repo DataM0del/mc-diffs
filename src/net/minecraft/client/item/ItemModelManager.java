@@ -24,8 +24,8 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
@@ -38,20 +38,19 @@ public class ItemModelManager {
     public ItemModelManager(BakedModelManager bakedModelManager) {
     }
 
-    public void updateForLivingEntity(ItemRenderState renderState, ItemStack stack, ModelTransformationMode transformationMode, boolean leftHand, LivingEntity entity) {
-        this.update(renderState, stack, transformationMode, leftHand, entity.getWorld(), entity, entity.getId() + transformationMode.ordinal());
+    public void updateForLivingEntity(ItemRenderState renderState, ItemStack stack, ItemDisplayContext displayContext, LivingEntity entity) {
+        this.clearAndUpdate(renderState, stack, displayContext, entity.getWorld(), entity, entity.getId() + displayContext.ordinal());
     }
 
-    public void updateForNonLivingEntity(ItemRenderState renderState, ItemStack stack, ModelTransformationMode transformationMode, Entity entity) {
-        this.update(renderState, stack, transformationMode, false, entity.getWorld(), null, entity.getId());
+    public void updateForNonLivingEntity(ItemRenderState renderState, ItemStack stack, ItemDisplayContext displayContext, Entity entity) {
+        this.clearAndUpdate(renderState, stack, displayContext, entity.getWorld(), null, entity.getId());
     }
 
-    public void update(ItemRenderState renderState, ItemStack stack, ModelTransformationMode transformationMode, boolean leftHand, @Nullable World world, @Nullable LivingEntity entity, int seed) {
+    public void clearAndUpdate(ItemRenderState renderState, ItemStack stack, ItemDisplayContext displayContext, @Nullable World world, @Nullable LivingEntity entity, int seed) {
         renderState.clear();
         if (!stack.isEmpty()) {
-            renderState.modelTransformationMode = transformationMode;
-            renderState.leftHand = leftHand;
-            this.update(renderState, stack, transformationMode, world, entity, seed);
+            renderState.displayContext = displayContext;
+            this.update(renderState, stack, displayContext, world, entity, seed);
         }
     }
 
@@ -65,14 +64,14 @@ public class ItemModelManager {
         }
     }
 
-    public void update(ItemRenderState renderState, ItemStack stack, ModelTransformationMode transformationMode, @Nullable World world, @Nullable LivingEntity entity, int seed) {
+    public void update(ItemRenderState renderState, ItemStack stack, ItemDisplayContext displayContext, @Nullable World world, @Nullable LivingEntity entity, int seed) {
         ClientWorld lv2;
         ItemModelManager.resolveProfileComponent(stack);
         Identifier lv = stack.get(DataComponentTypes.ITEM_MODEL);
         if (lv == null) {
             return;
         }
-        this.modelGetter.apply(lv).update(renderState, stack, this, transformationMode, world instanceof ClientWorld ? (lv2 = (ClientWorld)world) : null, entity, seed);
+        this.modelGetter.apply(lv).update(renderState, stack, this, displayContext, world instanceof ClientWorld ? (lv2 = (ClientWorld)world) : null, entity, seed);
     }
 
     public boolean hasHandAnimationOnSwap(ItemStack stack) {

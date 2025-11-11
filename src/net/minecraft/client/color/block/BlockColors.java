@@ -55,7 +55,7 @@ public class BlockColors {
                 return GrassColors.getDefaultColor();
             }
             return BiomeColors.getGrassColor(world, pos);
-        }, Blocks.GRASS_BLOCK, Blocks.FERN, Blocks.SHORT_GRASS, Blocks.POTTED_FERN);
+        }, Blocks.GRASS_BLOCK, Blocks.FERN, Blocks.SHORT_GRASS, Blocks.POTTED_FERN, Blocks.BUSH);
         lv.registerColorProvider((state, world, pos, tintIndex) -> {
             if (tintIndex != 0) {
                 if (world == null || pos == null) {
@@ -64,7 +64,7 @@ public class BlockColors {
                 return BiomeColors.getGrassColor(world, pos);
             }
             return -1;
-        }, Blocks.PINK_PETALS);
+        }, Blocks.PINK_PETALS, Blocks.WILDFLOWERS);
         lv.registerColorProvider((state, world, pos, tintIndex) -> -10380959, Blocks.SPRUCE_LEAVES);
         lv.registerColorProvider((state, world, pos, tintIndex) -> -8345771, Blocks.BIRCH_LEAVES);
         lv.registerColorProvider((state, world, pos, tintIndex) -> {
@@ -73,6 +73,12 @@ public class BlockColors {
             }
             return BiomeColors.getFoliageColor(world, pos);
         }, Blocks.OAK_LEAVES, Blocks.JUNGLE_LEAVES, Blocks.ACACIA_LEAVES, Blocks.DARK_OAK_LEAVES, Blocks.VINE, Blocks.MANGROVE_LEAVES);
+        lv.registerColorProvider((state, world, pos, tintIndex) -> {
+            if (world == null || pos == null) {
+                return -10732494;
+            }
+            return BiomeColors.getDryFoliageColor(world, pos);
+        }, Blocks.LEAF_LITTER);
         lv.registerColorProvider((state, world, pos, tintIndex) -> {
             if (world == null || pos == null) {
                 return -1;

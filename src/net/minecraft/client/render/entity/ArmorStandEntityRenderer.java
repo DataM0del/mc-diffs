@@ -61,7 +61,7 @@ extends LivingEntityRenderer<ArmorStandEntity, ArmorStandEntityRenderState, Armo
     public void updateRenderState(ArmorStandEntity arg, ArmorStandEntityRenderState arg2, float f) {
         super.updateRenderState(arg, arg2, f);
         BipedEntityRenderer.updateBipedRenderState(arg, arg2, f, this.itemModelResolver);
-        arg2.yaw = MathHelper.lerpAngleDegrees(f, arg.prevYaw, arg.getYaw());
+        arg2.yaw = MathHelper.lerpAngleDegrees(f, arg.lastYaw, arg.getYaw());
         arg2.marker = arg.isMarker();
         arg2.small = arg.isSmall();
         arg2.showArms = arg.shouldShowArms();

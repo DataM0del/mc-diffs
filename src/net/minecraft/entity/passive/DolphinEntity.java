@@ -69,7 +69,6 @@ import org.jetbrains.annotations.Nullable;
 
 public class DolphinEntity
 extends WaterAnimalEntity {
-    private static final TrackedData<BlockPos> TREASURE_POS = DataTracker.registerData(DolphinEntity.class, TrackedDataHandlerRegistry.BLOCK_POS);
     private static final TrackedData<Boolean> HAS_FISH = DataTracker.registerData(DolphinEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Integer> MOISTNESS = DataTracker.registerData(DolphinEntity.class, TrackedDataHandlerRegistry.INTEGER);
     static final TargetPredicate CLOSE_PLAYER_PREDICATE = TargetPredicate.createNonAttackable().setBaseMaxDistance(10.0).ignoreVisibility();
@@ -77,6 +76,9 @@ extends WaterAnimalEntity {
     private static final int MAX_MOISTNESS = 2400;
     public static final Predicate<ItemEntity> CAN_TAKE = item -> !item.cannotPickup() && item.isAlive() && item.isTouchingWater();
     public static final float BABY_SCALE_FACTOR = 0.65f;
+    private static final boolean DEFAULT_HAS_FISH = false;
+    @Nullable
+    BlockPos treasurePos;
 
     public DolphinEntity(EntityType<? extends DolphinEntity> arg, World arg2) {
         super((EntityType<? extends WaterAnimalEntity>)arg, arg2);
@@ -109,14 +111,6 @@ extends WaterAnimalEntity {
     protected void tickBreathing(int air) {
     }
 
-    public void setTreasurePos(BlockPos treasurePos) {
-        this.dataTracker.set(TREASURE_POS, treasurePos);
-    }
-
-    public BlockPos getTreasurePos() {
-        return this.dataTracker.get(TREASURE_POS);
-    }
-
     public boolean hasFish() {
         return this.dataTracker.get(HAS_FISH);
     }
@@ -136,7 +130,6 @@ extends WaterAnimalEntity {
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(TREASURE_POS, BlockPos.ORIGIN);
         builder.add(HAS_FISH, false);
         builder.add(MOISTNESS, 2400);
     }
@@ -144,22 +137,15 @@ extends WaterAnimalEntity {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt("TreasurePosX", this.getTreasurePos().getX());
-        nbt.putInt("TreasurePosY", this.getTreasurePos().getY());
-        nbt.putInt("TreasurePosZ", this.getTreasurePos().getZ());
         nbt.putBoolean("GotFish", this.hasFish());
         nbt.putInt("Moistness", this.getMoistness());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        int i = nbt.getInt("TreasurePosX");
-        int j = nbt.getInt("TreasurePosY");
-        int k = nbt.getInt("TreasurePosZ");
-        this.setTreasurePos(new BlockPos(i, j, k));
         super.readCustomDataFromNbt(nbt);
-        this.setHasFish(nbt.getBoolean("GotFish"));
-        this.setMoistness(nbt.getInt("Moistness"));
+        this.setHasFish(nbt.getBoolean("GotFish", false));
+        this.setMoistness(nbt.getInt("Moistness", 2400));
     }
 
     @Override
@@ -234,7 +220,7 @@ extends WaterAnimalEntity {
         if (this.getEquippedStack(EquipmentSlot.MAINHAND).isEmpty() && this.canPickupItem(lv = itemEntity.getStack())) {
             this.triggerItemPickedUpByEntityCriteria(itemEntity);
             this.equipStack(EquipmentSlot.MAINHAND, lv);
-            this.updateDropChances(EquipmentSlot.MAINHAND);
+            this.setDropGuaranteed(EquipmentSlot.MAINHAND);
             this.sendPickup(itemEntity, lv.getCount());
             itemEntity.discard();
         }
@@ -247,7 +233,7 @@ extends WaterAnimalEntity {
             this.setAir(this.getMaxAir());
             return;
         }
-        if (this.isWet()) {
+        if (this.isTouchingWaterOrRain()) {
             this.setMoistness(2400);
         } else {
             this.setMoistness(this.getMoistness() - 1);
@@ -267,8 +253,8 @@ extends WaterAnimalEntity {
             float g = MathHelper.sin(this.getYaw() * ((float)Math.PI / 180)) * 0.3f;
             float h = 1.2f - this.random.nextFloat() * 0.7f;
             for (int i = 0; i < 2; ++i) {
-                this.getWorld().addParticle(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h + (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h + (double)g, 0.0, 0.0, 0.0);
-                this.getWorld().addParticle(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h - (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h - (double)g, 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h + (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h + (double)g, 0.0, 0.0, 0.0);
+                this.getWorld().addParticleClient(ParticleTypes.DOLPHIN, this.getX() - lv.x * (double)h - (double)f, this.getY() - lv.y, this.getZ() - lv.z * (double)h - (double)g, 0.0, 0.0, 0.0);
             }
         }
     }
@@ -287,7 +273,7 @@ extends WaterAnimalEntity {
             double d = this.random.nextGaussian() * 0.01;
             double e = this.random.nextGaussian() * 0.01;
             double f = this.random.nextGaussian() * 0.01;
-            this.getWorld().addParticle(parameters, this.getParticleX(1.0), this.getRandomBodyY() + 0.2, this.getParticleZ(1.0), d, e, f);
+            this.getWorld().addParticleClient(parameters, this.getParticleX(1.0), this.getRandomBodyY() + 0.2, this.getParticleZ(1.0), d, e, f);
         }
     }
 
@@ -347,7 +333,7 @@ extends WaterAnimalEntity {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement() && this.isTouchingWater()) {
+        if (this.isTouchingWater()) {
             this.updateVelocity(this.getMovementSpeed(), movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));
@@ -392,7 +378,10 @@ extends WaterAnimalEntity {
 
         @Override
         public boolean shouldContinue() {
-            BlockPos lv = this.dolphin.getTreasurePos();
+            BlockPos lv = this.dolphin.treasurePos;
+            if (lv == null) {
+                return false;
+            }
             return !BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getPos(), 4.0) && !this.noPathToStructure && this.dolphin.getAir() >= 100;
         }
 
@@ -410,24 +399,27 @@ extends WaterAnimalEntity {
                 this.noPathToStructure = true;
                 return;
             }
-            this.dolphin.setTreasurePos(lv3);
+            this.dolphin.treasurePos = lv3;
             lv.sendEntityStatus(this.dolphin, EntityStatuses.ADD_DOLPHIN_HAPPY_VILLAGER_PARTICLES);
         }
 
         @Override
         public void stop() {
-            BlockPos lv = this.dolphin.getTreasurePos();
-            if (BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getPos(), 4.0) || this.noPathToStructure) {
+            BlockPos lv = this.dolphin.treasurePos;
+            if (lv == null || BlockPos.ofFloored(lv.getX(), this.dolphin.getY(), lv.getZ()).isWithinDistance(this.dolphin.getPos(), 4.0) || this.noPathToStructure) {
                 this.dolphin.setHasFish(false);
             }
         }
 
         @Override
         public void tick() {
+            if (this.dolphin.treasurePos == null) {
+                return;
+            }
             World lv = this.dolphin.getWorld();
             if (this.dolphin.isNearTarget() || this.dolphin.getNavigation().isIdle()) {
                 BlockPos lv4;
-                Vec3d lv2 = Vec3d.ofCenter(this.dolphin.getTreasurePos());
+                Vec3d lv2 = Vec3d.ofCenter(this.dolphin.treasurePos);
                 Vec3d lv3 = NoPenaltyTargeting.findTo(this.dolphin, 16, 1, lv2, 0.3926991f);
                 if (lv3 == null) {
                     lv3 = NoPenaltyTargeting.findTo(this.dolphin, 8, 4, lv2, 1.5707963705062866);

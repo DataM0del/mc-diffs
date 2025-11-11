@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.Defines;
-import net.minecraft.util.PathUtil;
 import net.minecraft.util.StringHelper;
+import net.minecraft.util.path.PathUtil;
 import org.jetbrains.annotations.Nullable;
 
 @Environment(value=EnvType.CLIENT)

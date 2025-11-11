@@ -11,9 +11,8 @@ import java.util.function.Predicate;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.WritableBookContentComponent;
-import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.collection.CollectionPredicate;
-import net.minecraft.predicate.item.ComponentSubPredicate;
+import net.minecraft.predicate.component.ComponentSubPredicate;
 import net.minecraft.text.RawFilteredPair;
 
 public record WritableBookContentPredicate(Optional<CollectionPredicate<RawFilteredPair<String>, RawStringPredicate>> pages) implements ComponentSubPredicate<WritableBookContentComponent>
@@ -26,8 +25,8 @@ public record WritableBookContentPredicate(Optional<CollectionPredicate<RawFilte
     }
 
     @Override
-    public boolean test(ItemStack arg, WritableBookContentComponent arg2) {
-        return !this.pages.isPresent() || this.pages.get().test(arg2.pages());
+    public boolean test(WritableBookContentComponent arg) {
+        return !this.pages.isPresent() || this.pages.get().test(arg.pages());
     }
 
     public record RawStringPredicate(String contents) implements Predicate<RawFilteredPair<String>>

@@ -77,8 +77,8 @@ extends RealmsScreen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        super.render(context, mouseX, mouseY, deltaTicks);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 17, Colors.WHITE);
         context.drawTextWithShadow(this.textRenderer, WORLD_NAME_TEXT, this.width / 2 - 106, RealmsSettingsScreen.row(3), Colors.WHITE);
         context.drawTextWithShadow(this.textRenderer, WORLD_DESCRIPTION_TEXT, this.width / 2 - 106, RealmsSettingsScreen.row(7), Colors.WHITE);

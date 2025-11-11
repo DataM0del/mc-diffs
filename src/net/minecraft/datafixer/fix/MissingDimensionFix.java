@@ -24,8 +24,8 @@ import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
 
 public class MissingDimensionFix
 extends DataFix {
-    public MissingDimensionFix(Schema outputSchema, boolean changesType) {
-        super(outputSchema, changesType);
+    public MissingDimensionFix(Schema schema, boolean bl) {
+        super(schema, bl);
     }
 
     protected static <A> Type<Pair<A, Dynamic<?>>> extract1(String field, Type<A> type) {

@@ -31,6 +31,7 @@ import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
+import net.minecraft.util.AssetInfo;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
@@ -56,7 +57,7 @@ public record Advancement(Optional<Identifier> parent, Optional<AdvancementDispl
         Text lv = display.getTitle();
         Formatting lv2 = display.getFrame().getTitleFormat();
         MutableText lv3 = Texts.setStyleIfAbsent(lv.copy(), Style.EMPTY.withColor(lv2)).append("\n").append(display.getDescription());
-        MutableText lv4 = lv.copy().styled(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, lv3)));
+        MutableText lv4 = lv.copy().styled(style -> style.withHoverEvent(new HoverEvent.ShowText(lv3)));
         return Texts.bracketed(lv4).formatted(lv2);
     }
 
@@ -115,11 +116,11 @@ public record Advancement(Optional<Identifier> parent, Optional<AdvancementDispl
         }
 
         public Builder display(ItemStack icon, Text title, Text description, @Nullable Identifier background, AdvancementFrame frame, boolean showToast, boolean announceToChat, boolean hidden) {
-            return this.display(new AdvancementDisplay(icon, title, description, Optional.ofNullable(background), frame, showToast, announceToChat, hidden));
+            return this.display(new AdvancementDisplay(icon, title, description, Optional.ofNullable(background).map(AssetInfo::new), frame, showToast, announceToChat, hidden));
         }
 
         public Builder display(ItemConvertible icon, Text title, Text description, @Nullable Identifier background, AdvancementFrame frame, boolean showToast, boolean announceToChat, boolean hidden) {
-            return this.display(new AdvancementDisplay(new ItemStack(icon.asItem()), title, description, Optional.ofNullable(background), frame, showToast, announceToChat, hidden));
+            return this.display(new AdvancementDisplay(new ItemStack(icon.asItem()), title, description, Optional.ofNullable(background).map(AssetInfo::new), frame, showToast, announceToChat, hidden));
         }
 
         public Builder display(AdvancementDisplay display) {

@@ -15,7 +15,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.GameProfileRepository;
-import com.mojang.authlib.ProfileLookupCallback;
 import com.mojang.logging.LogUtils;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -40,7 +39,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
@@ -80,22 +78,11 @@ public class UserCache {
         if (!StringHelper.isValidPlayerName(name)) {
             return UserCache.getOfflinePlayerProfile(name);
         }
-        final AtomicReference atomicReference = new AtomicReference();
-        ProfileLookupCallback profileLookupCallback = new ProfileLookupCallback(){
-
-            @Override
-            public void onProfileLookupSucceeded(GameProfile profile) {
-                atomicReference.set(profile);
-            }
-
-            @Override
-            public void onProfileLookupFailed(String string, Exception exception) {
-                atomicReference.set(null);
-            }
-        };
-        repository.findProfilesByNames(new String[]{name}, profileLookupCallback);
-        GameProfile gameProfile = (GameProfile)atomicReference.get();
-        return gameProfile != null ? Optional.of(gameProfile) : UserCache.getOfflinePlayerProfile(name);
+        Optional<GameProfile> optional = repository.findProfileByName(name);
+        if (optional.isEmpty()) {
+            return UserCache.getOfflinePlayerProfile(name);
+        }
+        return optional;
     }
 
     private static Optional<GameProfile> getOfflinePlayerProfile(String name) {

@@ -68,16 +68,17 @@ import org.jetbrains.annotations.Nullable;
 
 public class TurtleEntity
 extends AnimalEntity {
-    private static final TrackedData<BlockPos> HOME_POS = DataTracker.registerData(TurtleEntity.class, TrackedDataHandlerRegistry.BLOCK_POS);
     private static final TrackedData<Boolean> HAS_EGG = DataTracker.registerData(TurtleEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> DIGGING_SAND = DataTracker.registerData(TurtleEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<BlockPos> TRAVEL_POS = DataTracker.registerData(TurtleEntity.class, TrackedDataHandlerRegistry.BLOCK_POS);
-    private static final TrackedData<Boolean> LAND_BOUND = DataTracker.registerData(TurtleEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Boolean> ACTIVELY_TRAVELING = DataTracker.registerData(TurtleEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final float BABY_SCALE = 0.3f;
     private static final EntityDimensions BABY_BASE_DIMENSIONS = EntityType.TURTLE.getDimensions().withAttachments(EntityAttachments.builder().add(EntityAttachmentType.PASSENGER, 0.0f, EntityType.TURTLE.getHeight(), -0.25f)).scaled(0.3f);
+    private static final boolean DEFAULT_HAS_EGG = false;
     int sandDiggingCounter;
-    public static final TargetPredicate.EntityPredicate BABY_TURTLE_ON_LAND_FILTER = (entity, arg2) -> entity.isBaby() && !entity.isTouchingWater();
+    public static final TargetPredicate.EntityPredicate BABY_TURTLE_ON_LAND_FILTER = (entity, world) -> entity.isBaby() && !entity.isTouchingWater();
+    BlockPos homePos = BlockPos.ORIGIN;
+    @Nullable
+    BlockPos travelPos;
+    boolean landBound;
 
     public TurtleEntity(EntityType<? extends TurtleEntity> arg, World arg2) {
         super((EntityType<? extends AnimalEntity>)arg, arg2);
@@ -89,19 +90,7 @@ extends AnimalEntity {
     }
 
     public void setHomePos(BlockPos pos) {
-        this.dataTracker.set(HOME_POS, pos);
-    }
-
-    BlockPos getHomePos() {
-        return this.dataTracker.get(HOME_POS);
-    }
-
-    void setTravelPos(BlockPos pos) {
-        this.dataTracker.set(TRAVEL_POS, pos);
-    }
-
-    BlockPos getTravelPos() {
-        return this.dataTracker.get(TRAVEL_POS);
+        this.homePos = pos;
     }
 
     public boolean hasEgg() {
@@ -121,64 +110,31 @@ extends AnimalEntity {
         this.dataTracker.set(DIGGING_SAND, diggingSand);
     }
 
-    boolean isLandBound() {
-        return this.dataTracker.get(LAND_BOUND);
-    }
-
-    void setLandBound(boolean landBound) {
-        this.dataTracker.set(LAND_BOUND, landBound);
-    }
-
-    boolean isActivelyTraveling() {
-        return this.dataTracker.get(ACTIVELY_TRAVELING);
-    }
-
-    void setActivelyTraveling(boolean traveling) {
-        this.dataTracker.set(ACTIVELY_TRAVELING, traveling);
-    }
-
     @Override
     protected void initDataTracker(DataTracker.Builder builder) {
         super.initDataTracker(builder);
-        builder.add(HOME_POS, BlockPos.ORIGIN);
         builder.add(HAS_EGG, false);
-        builder.add(TRAVEL_POS, BlockPos.ORIGIN);
-        builder.add(LAND_BOUND, false);
-        builder.add(ACTIVELY_TRAVELING, false);
         builder.add(DIGGING_SAND, false);
     }
 
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        nbt.putInt("HomePosX", this.getHomePos().getX());
-        nbt.putInt("HomePosY", this.getHomePos().getY());
-        nbt.putInt("HomePosZ", this.getHomePos().getZ());
-        nbt.putBoolean("HasEgg", this.hasEgg());
-        nbt.putInt("TravelPosX", this.getTravelPos().getX());
-        nbt.putInt("TravelPosY", this.getTravelPos().getY());
-        nbt.putInt("TravelPosZ", this.getTravelPos().getZ());
+        nbt.put("home_pos", BlockPos.CODEC, this.homePos);
+        nbt.putBoolean("has_egg", this.hasEgg());
     }
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
-        int i = nbt.getInt("HomePosX");
-        int j = nbt.getInt("HomePosY");
-        int k = nbt.getInt("HomePosZ");
-        this.setHomePos(new BlockPos(i, j, k));
+        this.setHomePos(nbt.get("home_pos", BlockPos.CODEC).orElse(this.getBlockPos()));
         super.readCustomDataFromNbt(nbt);
-        this.setHasEgg(nbt.getBoolean("HasEgg"));
-        int l = nbt.getInt("TravelPosX");
-        int m = nbt.getInt("TravelPosY");
-        int n = nbt.getInt("TravelPosZ");
-        this.setTravelPos(new BlockPos(l, m, n));
+        this.setHasEgg(nbt.getBoolean("has_egg", false));
     }
 
     @Override
     @Nullable
     public EntityData initialize(ServerWorldAccess world, LocalDifficulty difficulty, SpawnReason spawnReason, @Nullable EntityData entityData) {
         this.setHomePos(this.getBlockPos());
-        this.setTravelPos(BlockPos.ORIGIN);
         return super.initialize(world, difficulty, spawnReason, entityData);
     }
 
@@ -289,7 +245,7 @@ extends AnimalEntity {
 
     @Override
     public float getPathfindingFavor(BlockPos pos, WorldView world) {
-        if (!this.isLandBound() && world.getFluidState(pos).isIn(FluidTags.WATER)) {
+        if (!this.landBound && world.getFluidState(pos).isIn(FluidTags.WATER)) {
             return 10.0f;
         }
         if (TurtleEggBlock.isSandBelow(world, pos)) {
@@ -322,11 +278,11 @@ extends AnimalEntity {
 
     @Override
     public void travel(Vec3d movementInput) {
-        if (this.isLogicalSideForUpdatingMovement() && this.isTouchingWater()) {
+        if (this.isTouchingWater()) {
             this.updateVelocity(0.1f, movementInput);
             this.move(MovementType.SELF, this.getVelocity());
             this.setVelocity(this.getVelocity().multiply(0.9));
-            if (!(this.getTarget() != null || this.isLandBound() && this.getHomePos().isWithinDistance(this.getPos(), 20.0))) {
+            if (!(this.getTarget() != null || this.landBound && this.homePos.isWithinDistance(this.getPos(), 20.0))) {
                 this.setVelocity(this.getVelocity().add(0.0, -0.005, 0.0));
             }
         } else {
@@ -361,7 +317,7 @@ extends AnimalEntity {
         private void updateVelocity() {
             if (this.turtle.isTouchingWater()) {
                 this.turtle.setVelocity(this.turtle.getVelocity().add(0.0, 0.005, 0.0));
-                if (!this.turtle.getHomePos().isWithinDistance(this.turtle.getPos(), 16.0)) {
+                if (!this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 16.0)) {
                     this.turtle.setMovementSpeed(Math.max(this.turtle.getMovementSpeed() / 2.0f, 0.08f));
                 }
                 if (this.turtle.isBaby()) {
@@ -466,7 +422,7 @@ extends AnimalEntity {
 
         @Override
         public boolean canStart() {
-            if (this.turtle.hasEgg() && this.turtle.getHomePos().isWithinDistance(this.turtle.getPos(), 9.0)) {
+            if (this.turtle.hasEgg() && this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 9.0)) {
                 return super.canStart();
             }
             return false;
@@ -474,7 +430,7 @@ extends AnimalEntity {
 
         @Override
         public boolean shouldContinue() {
-            return super.shouldContinue() && this.turtle.hasEgg() && this.turtle.getHomePos().isWithinDistance(this.turtle.getPos(), 9.0);
+            return super.shouldContinue() && this.turtle.hasEgg() && this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 9.0);
         }
 
         @Override
@@ -531,7 +487,7 @@ extends AnimalEntity {
             if (this.turtle.isBaby() && !this.turtle.isTouchingWater()) {
                 return super.canStart();
             }
-            if (!(this.turtle.isLandBound() || this.turtle.isTouchingWater() || this.turtle.hasEgg())) {
+            if (!(this.turtle.landBound || this.turtle.isTouchingWater() || this.turtle.hasEgg())) {
                 return super.canStart();
             }
             return false;
@@ -572,29 +528,29 @@ extends AnimalEntity {
             if (this.turtle.getRandom().nextInt(GoHomeGoal.toGoalTicks(700)) != 0) {
                 return false;
             }
-            return !this.turtle.getHomePos().isWithinDistance(this.turtle.getPos(), 64.0);
+            return !this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 64.0);
         }
 
         @Override
         public void start() {
-            this.turtle.setLandBound(true);
+            this.turtle.landBound = true;
             this.noPath = false;
             this.homeReachingTryTicks = 0;
         }
 
         @Override
         public void stop() {
-            this.turtle.setLandBound(false);
+            this.turtle.landBound = false;
         }
 
         @Override
         public boolean shouldContinue() {
-            return !this.turtle.getHomePos().isWithinDistance(this.turtle.getPos(), 7.0) && !this.noPath && this.homeReachingTryTicks <= this.getTickCount(600);
+            return !this.turtle.homePos.isWithinDistance(this.turtle.getPos(), 7.0) && !this.noPath && this.homeReachingTryTicks <= this.getTickCount(600);
         }
 
         @Override
         public void tick() {
-            BlockPos lv = this.turtle.getHomePos();
+            BlockPos lv = this.turtle.homePos;
             boolean bl = lv.isWithinDistance(this.turtle.getPos(), 16.0);
             if (bl) {
                 ++this.homeReachingTryTicks;
@@ -630,7 +586,7 @@ extends AnimalEntity {
 
         @Override
         public boolean canStart() {
-            return !this.turtle.isLandBound() && !this.turtle.hasEgg() && this.turtle.isTouchingWater();
+            return !this.turtle.landBound && !this.turtle.hasEgg() && this.turtle.isTouchingWater();
         }
 
         @Override
@@ -644,16 +600,18 @@ extends AnimalEntity {
             if ((double)l + this.turtle.getY() > (double)(this.turtle.getWorld().getSeaLevel() - 1)) {
                 l = 0;
             }
-            BlockPos lv2 = BlockPos.ofFloored((double)k + this.turtle.getX(), (double)l + this.turtle.getY(), (double)m + this.turtle.getZ());
-            this.turtle.setTravelPos(lv2);
-            this.turtle.setActivelyTraveling(true);
+            this.turtle.travelPos = BlockPos.ofFloored((double)k + this.turtle.getX(), (double)l + this.turtle.getY(), (double)m + this.turtle.getZ());
             this.noPath = false;
         }
 
         @Override
         public void tick() {
+            if (this.turtle.travelPos == null) {
+                this.noPath = true;
+                return;
+            }
             if (this.turtle.getNavigation().isIdle()) {
-                Vec3d lv = Vec3d.ofBottomCenter(this.turtle.getTravelPos());
+                Vec3d lv = Vec3d.ofBottomCenter(this.turtle.travelPos);
                 Vec3d lv2 = NoPenaltyTargeting.findTo(this.turtle, 16, 3, lv, 0.3141592741012573);
                 if (lv2 == null) {
                     lv2 = NoPenaltyTargeting.findTo(this.turtle, 8, 7, lv, 1.5707963705062866);
@@ -676,12 +634,12 @@ extends AnimalEntity {
 
         @Override
         public boolean shouldContinue() {
-            return !this.turtle.getNavigation().isIdle() && !this.noPath && !this.turtle.isLandBound() && !this.turtle.isInLove() && !this.turtle.hasEgg();
+            return !this.turtle.getNavigation().isIdle() && !this.noPath && !this.turtle.landBound && !this.turtle.isInLove() && !this.turtle.hasEgg();
         }
 
         @Override
         public void stop() {
-            this.turtle.setActivelyTraveling(false);
+            this.turtle.travelPos = null;
             super.stop();
         }
     }
@@ -697,7 +655,7 @@ extends AnimalEntity {
 
         @Override
         public boolean canStart() {
-            if (!(this.mob.isTouchingWater() || this.turtle.isLandBound() || this.turtle.hasEgg())) {
+            if (!(this.mob.isTouchingWater() || this.turtle.landBound || this.turtle.hasEgg())) {
                 return super.canStart();
             }
             return false;
@@ -712,10 +670,12 @@ extends AnimalEntity {
 
         @Override
         public boolean isValidPosition(BlockPos pos) {
-            TurtleEntity lv;
             MobEntity mobEntity = this.entity;
-            if (mobEntity instanceof TurtleEntity && (lv = (TurtleEntity)mobEntity).isActivelyTraveling()) {
-                return this.world.getBlockState(pos).isOf(Blocks.WATER);
+            if (mobEntity instanceof TurtleEntity) {
+                TurtleEntity lv = (TurtleEntity)mobEntity;
+                if (lv.travelPos != null) {
+                    return this.world.getBlockState(pos).isOf(Blocks.WATER);
+                }
             }
             return !this.world.getBlockState(pos.down()).isAir();
         }

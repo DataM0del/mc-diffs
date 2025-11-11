@@ -39,7 +39,7 @@ extends PassiveEntity {
     }
 
     protected void tickBreathing(int air) {
-        if (this.isAlive() && !this.isInsideWaterOrBubbleColumn()) {
+        if (this.isAlive() && !this.isTouchingWater()) {
             this.setAir(air - 1);
             if (this.getAir() == -20) {
                 this.setAir(0);

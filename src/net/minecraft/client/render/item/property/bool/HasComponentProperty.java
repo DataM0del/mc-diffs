@@ -17,8 +17,8 @@ import net.minecraft.client.render.item.property.bool.BooleanProperty;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.ComponentType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.registry.Registries;
 import org.jetbrains.annotations.Nullable;
 
@@ -28,7 +28,7 @@ public record HasComponentProperty(ComponentType<?> componentType, boolean ignor
     public static final MapCodec<HasComponentProperty> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(((MapCodec)Registries.DATA_COMPONENT_TYPE.getCodec().fieldOf("component")).forGetter(HasComponentProperty::componentType), Codec.BOOL.optionalFieldOf("ignore_default", false).forGetter(HasComponentProperty::ignoreDefault)).apply((Applicative<HasComponentProperty, ?>)instance, HasComponentProperty::new));
 
     @Override
-    public boolean getValue(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity user, int seed, ModelTransformationMode modelTransformationMode) {
+    public boolean test(ItemStack stack, @Nullable ClientWorld world, @Nullable LivingEntity entity, int seed, ItemDisplayContext displayContext) {
         return this.ignoreDefault ? stack.hasChangedComponent(this.componentType) : stack.contains(this.componentType);
     }
 

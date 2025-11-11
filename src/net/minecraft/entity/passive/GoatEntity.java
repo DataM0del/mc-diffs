@@ -71,6 +71,9 @@ extends AnimalEntity {
     private static final TrackedData<Boolean> SCREAMING = DataTracker.registerData(GoatEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> LEFT_HORN = DataTracker.registerData(GoatEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private static final TrackedData<Boolean> RIGHT_HORN = DataTracker.registerData(GoatEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final boolean DEFAULT_SCREAMING = false;
+    private static final boolean DEFAULT_LEFT_HORN = true;
+    private static final boolean DEFAULT_RIGHT_HORN = true;
     private boolean preparingRam;
     private int headPitch;
 
@@ -84,7 +87,7 @@ extends AnimalEntity {
     public ItemStack getGoatHornStack() {
         Random lv = Random.create(this.getUuid().hashCode());
         TagKey<Instrument> lv2 = this.isScreaming() ? InstrumentTags.SCREAMING_GOAT_HORNS : InstrumentTags.REGULAR_GOAT_HORNS;
-        return this.getWorld().getRegistryManager().getOrThrow(RegistryKeys.INSTRUMENT).getRandomEntry(lv2, lv).map(arg -> GoatHornItem.getStackForInstrument(Items.GOAT_HORN, arg)).orElseGet(() -> new ItemStack(Items.GOAT_HORN));
+        return this.getWorld().getRegistryManager().getOrThrow(RegistryKeys.INSTRUMENT).getRandomEntry(lv2, lv).map(instrument -> GoatHornItem.getStackForInstrument(Items.GOAT_HORN, instrument)).orElseGet(() -> new ItemStack(Items.GOAT_HORN));
     }
 
     protected Brain.Profile<GoatEntity> createBrainProfile() {
@@ -112,8 +115,8 @@ extends AnimalEntity {
     }
 
     @Override
-    protected int computeFallDamage(float fallDistance, float damageMultiplier) {
-        return super.computeFallDamage(fallDistance, damageMultiplier) - 10;
+    protected int computeFallDamage(double fallDistance, float damagePerDistance) {
+        return super.computeFallDamage(fallDistance, damagePerDistance) - 10;
     }
 
     @Override
@@ -256,9 +259,9 @@ extends AnimalEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.setScreaming(nbt.getBoolean("IsScreamingGoat"));
-        this.dataTracker.set(LEFT_HORN, nbt.getBoolean("HasLeftHorn"));
-        this.dataTracker.set(RIGHT_HORN, nbt.getBoolean("HasRightHorn"));
+        this.setScreaming(nbt.getBoolean("IsScreamingGoat", false));
+        this.dataTracker.set(LEFT_HORN, nbt.getBoolean("HasLeftHorn", true));
+        this.dataTracker.set(RIGHT_HORN, nbt.getBoolean("HasRightHorn", true));
     }
 
     @Override

@@ -29,7 +29,7 @@ public interface ScoreHolder {
     default public Text getStyledDisplayName() {
         Text lv = this.getDisplayName();
         if (lv != null) {
-            return lv.copy().styled(style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal(this.getNameForScoreboard()))));
+            return lv.copy().styled(style -> style.withHoverEvent(new HoverEvent.ShowText(Text.literal(this.getNameForScoreboard()))));
         }
         return Text.literal(this.getNameForScoreboard());
     }

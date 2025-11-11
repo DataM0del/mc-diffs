@@ -71,9 +71,9 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
     private static final Text HIDDEN_OFFLINE_TEXT = Text.translatable("gui.socialInteractions.status_hidden_offline").formatted(Formatting.ITALIC);
     private static final Text BLOCKED_OFFLINE_TEXT = Text.translatable("gui.socialInteractions.status_blocked_offline").formatted(Formatting.ITALIC);
     private static final Text REPORT_DISABLED_TEXT = Text.translatable("gui.socialInteractions.tooltip.report.disabled");
-    private static final Text hideText = Text.translatable("gui.socialInteractions.tooltip.hide");
-    private static final Text showText = Text.translatable("gui.socialInteractions.tooltip.show");
-    private static final Text reportText = Text.translatable("gui.socialInteractions.tooltip.report");
+    private static final Text HIDE_TEXT = Text.translatable("gui.socialInteractions.tooltip.hide");
+    private static final Text SHOW_TEXT = Text.translatable("gui.socialInteractions.tooltip.show");
+    private static final Text REPORT_TEXT = Text.translatable("gui.socialInteractions.tooltip.report");
     private static final int field_32420 = 24;
     private static final int field_32421 = 4;
     public static final int BLACK_COLOR = ColorHelper.getArgb(190, 0, 0, 0);
@@ -119,7 +119,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
                     return SocialInteractionsPlayerListEntry.this.getNarrationMessage(super.getNarrationMessage());
                 }
             };
-            this.hideButton.setTooltip(Tooltip.of(hideText, lv2));
+            this.hideButton.setTooltip(Tooltip.of(HIDE_TEXT, lv2));
             this.hideButton.setTooltipDelay(TOOLTIP_DELAY);
             this.showButton = new TexturedButtonWidget(0, 0, 20, 20, UNMUTE_BUTTON_TEXTURES, button -> {
                 lv4.showPlayer(uuid);
@@ -131,7 +131,7 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
                     return SocialInteractionsPlayerListEntry.this.getNarrationMessage(super.getNarrationMessage());
                 }
             };
-            this.showButton.setTooltip(Tooltip.of(showText, lv3));
+            this.showButton.setTooltip(Tooltip.of(SHOW_TEXT, lv3));
             this.showButton.setTooltipDelay(TOOLTIP_DELAY);
             this.buttons = new ArrayList<ClickableWidget>();
             this.buttons.add(this.hideButton);
@@ -146,11 +146,11 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
         if (!this.canSendReports) {
             return Tooltip.of(REPORT_DISABLED_TEXT);
         }
-        return Tooltip.of(reportText, Text.translatable("gui.socialInteractions.narration.report", this.name));
+        return Tooltip.of(REPORT_TEXT, Text.translatable("gui.socialInteractions.narration.report", this.name));
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickProgress) {
         int s;
         int p = x + 4;
         int q = y + (entryHeight - 24) / 2;
@@ -173,13 +173,13 @@ extends ElementListWidget.Entry<SocialInteractionsPlayerListEntry> {
             float g = this.timeCounter;
             this.hideButton.setX(x + (entryWidth - this.hideButton.getWidth() - 4) - 20 - 4);
             this.hideButton.setY(y + (entryHeight - this.hideButton.getHeight()) / 2);
-            this.hideButton.render(context, mouseX, mouseY, tickDelta);
+            this.hideButton.render(context, mouseX, mouseY, tickProgress);
             this.showButton.setX(x + (entryWidth - this.showButton.getWidth() - 4) - 20 - 4);
             this.showButton.setY(y + (entryHeight - this.showButton.getHeight()) / 2);
-            this.showButton.render(context, mouseX, mouseY, tickDelta);
+            this.showButton.render(context, mouseX, mouseY, tickProgress);
             this.reportButton.setX(x + (entryWidth - this.showButton.getWidth() - 4));
             this.reportButton.setY(y + (entryHeight - this.showButton.getHeight()) / 2);
-            this.reportButton.render(context, mouseX, mouseY, tickDelta);
+            this.reportButton.render(context, mouseX, mouseY, tickProgress);
             if (g == this.timeCounter) {
                 this.timeCounter = 0.0f;
             }

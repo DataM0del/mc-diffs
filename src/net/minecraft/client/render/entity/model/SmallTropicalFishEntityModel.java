@@ -35,11 +35,11 @@ extends EntityModel<TropicalFishEntityRenderState> {
         ModelData lv = new ModelData();
         ModelPartData lv2 = lv.getRoot();
         int i = 22;
-        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-1.0f, -1.5f, -3.0f, 2.0f, 3.0f, 6.0f, dilation), ModelTransform.pivot(0.0f, 22.0f, 0.0f));
-        lv2.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create().uv(22, -6).cuboid(0.0f, -1.5f, 0.0f, 0.0f, 3.0f, 6.0f, dilation), ModelTransform.pivot(0.0f, 22.0f, 3.0f));
+        lv2.addChild(EntityModelPartNames.BODY, ModelPartBuilder.create().uv(0, 0).cuboid(-1.0f, -1.5f, -3.0f, 2.0f, 3.0f, 6.0f, dilation), ModelTransform.origin(0.0f, 22.0f, 0.0f));
+        lv2.addChild(EntityModelPartNames.TAIL, ModelPartBuilder.create().uv(22, -6).cuboid(0.0f, -1.5f, 0.0f, 0.0f, 3.0f, 6.0f, dilation), ModelTransform.origin(0.0f, 22.0f, 3.0f));
         lv2.addChild(EntityModelPartNames.RIGHT_FIN, ModelPartBuilder.create().uv(2, 16).cuboid(-2.0f, -1.0f, 0.0f, 2.0f, 2.0f, 0.0f, dilation), ModelTransform.of(-1.0f, 22.5f, 0.0f, 0.0f, 0.7853982f, 0.0f));
         lv2.addChild(EntityModelPartNames.LEFT_FIN, ModelPartBuilder.create().uv(2, 12).cuboid(0.0f, -1.0f, 0.0f, 2.0f, 2.0f, 0.0f, dilation), ModelTransform.of(1.0f, 22.5f, 0.0f, 0.0f, -0.7853982f, 0.0f));
-        lv2.addChild(EntityModelPartNames.TOP_FIN, ModelPartBuilder.create().uv(10, -5).cuboid(0.0f, -3.0f, 0.0f, 0.0f, 3.0f, 6.0f, dilation), ModelTransform.pivot(0.0f, 20.5f, -3.0f));
+        lv2.addChild(EntityModelPartNames.TOP_FIN, ModelPartBuilder.create().uv(10, -5).cuboid(0.0f, -3.0f, 0.0f, 0.0f, 3.0f, 6.0f, dilation), ModelTransform.origin(0.0f, 20.5f, -3.0f));
         return TexturedModelData.of(lv, 32, 32);
     }
 
